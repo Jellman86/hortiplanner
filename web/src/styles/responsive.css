@@ -380,7 +380,7 @@ button:disabled:is(.link-button, .back, .danger-link):hover {
 }
 
 .purchases-table td:nth-child(3) {
-  min-width: 11rem;
+  min-width: 9.5rem;
 }
 
 .purchases-table :is(th, td) {
