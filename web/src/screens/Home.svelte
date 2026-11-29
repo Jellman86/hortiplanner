@@ -92,6 +92,8 @@
   import { rememberedPlaces } from "../lib/offline";
   import StartBatch from "./work/StartBatch.svelte";
   import Ask from "./Ask.svelte";
+  import Search from "./Search.svelte";
+  import type { SearchTarget } from "../lib/search";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import CameraIcon from "@lucide/svelte/icons/camera";
   import Move from "@lucide/svelte/icons/move";
@@ -151,12 +153,13 @@
     | { name: "place"; id: string }
     | { name: "moveMany"; destination?: string | null }
     | { name: "labelSheets"; trays?: string[] }
-    | { name: "plants" }
+    | { name: "plants"; plantId?: string | null }
     | { name: "ask"; about?: AskAbout | null }
     | {
         name: "manage";
         section: ManageSection | null;
         batchId?: string | null;
+        plantId?: string | null;
       };
 
   /** Where an item that needs a look is dealt with. */
@@ -493,6 +496,53 @@
   const trace = (batchId: string | null) =>
     (view = { name: "manage", section: "trace", batchId });
 
+  /** Goes where a search result leads, afresh even if that screen is already open. */
+  function goTo(target: SearchTarget) {
+    done = null;
+    notice = "";
+    problem = "";
+
+    switch (target.kind) {
+      case "tray":
+        again({ name: "container", label: target.label });
+        break;
+      case "label":
+        // As if it had been scanned on Record work: a place code opens its place, anything else is looked for as a
+        // tray. A place code that isn't found says so on Record work, so it's opened from there.
+        if (isPlaceCode(target.code)) {
+          void goHome();
+        }
+        open(target.code);
+        break;
+      case "plant":
+        again(
+          me.isOwner
+            ? { name: "manage", section: "plants", plantId: target.id }
+            : { name: "plants", plantId: target.id },
+        );
+        break;
+      case "place":
+        again({ name: "place", id: target.id });
+        break;
+      case "batch":
+        again({ name: "manage", section: "trace", batchId: target.batchId });
+        break;
+      case "page":
+        again(pageView(target.page));
+        break;
+      case "settings":
+        again({ name: "settings", page: target.page });
+        break;
+      case "action":
+        if (target.action === "home") {
+          void goHome();
+        } else {
+          again({ name: target.action });
+        }
+        break;
+    }
+  }
+
   // A USB scanner types into the focused box, so it must always be ready.
   async function goHome() {
     view = { name: "home" };
@@ -500,7 +550,10 @@
     showQueue();
     await refresh();
     await tick();
-    scanBox?.focus();
+    // Unless someone has opened Search meanwhile, as they can while Record work loads.
+    if (!document.querySelector(".search-panel:popover-open")) {
+      scanBox?.focus();
+    }
     void sendWaiting();
   }
 
@@ -827,6 +880,7 @@
     <Manage
       section={view.section}
       batchId={view.batchId}
+      plantId={view.plantId}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
@@ -856,7 +910,12 @@
   {:else if view.name === "labelSheets"}
     <LabelSheets onBack={goHome} trayLabels={view.trays ?? []} />
   {:else if view.name === "plants"}
-    <Plants canManage={false} onBack={goHome} onAsk={askAbout} />
+    <Plants
+      canManage={false}
+      plantId={view.plantId}
+      onBack={goHome}
+      onAsk={askAbout}
+    />
   {:else if view.name === "ask"}
     <Ask
       {me}
@@ -1145,6 +1204,12 @@
           <Breadcrumbs />
         {/if}
         <div class="topbar-tools">
+          <Search
+            personId={me.id}
+            isOwner={me.isOwner}
+            canAsk={assistant.canAsk}
+            onGo={goTo}
+          />
           <button
             class="icon-button topbar-new-batch"
             aria-label="New batch"
