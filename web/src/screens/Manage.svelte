@@ -28,6 +28,7 @@
   let {
     section,
     batchId = null,
+    plantId = null,
     onSection,
     onTrace,
     onBack,
@@ -38,6 +39,8 @@
   }: {
     section: ManageSection | null;
     batchId?: string | null;
+    /** A plant to open on Plants, such as one chosen in Search. */
+    plantId?: string | null;
     onSection: (section: ManageSection | null) => void;
     onTrace: (batchId: string | null) => void;
     onBack: () => void;
@@ -84,7 +87,7 @@
 {:else if open === "purchases"}
   <Purchases onBack={back} {onStartBatch} />
 {:else if open === "plants"}
-  <Plants onBack={back} {onAsk} />
+  <Plants onBack={back} {plantId} {onAsk} />
 {:else if open === "suppliers"}
   <Suppliers onBack={back} />
 {:else if open === "places"}

@@ -19,9 +19,12 @@
   let {
     onBack,
     canManage = true,
+    plantId = null,
     onAsk,
   }: {
     onBack: () => void;
+    /** A plant to open straight away, such as one chosen in Search. */
+    plantId?: string | null;
     canManage?: boolean;
     /** Asks Ask Hortiplanner about a plant, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
@@ -52,7 +55,8 @@
   let details = $state<Schemas["SpeciesDetailsResponse"] | null>(null);
   let gathering = $state(false);
   let showForm = $state(false);
-  let cardId = $state<string | null>(null);
+  // svelte-ignore state_referenced_locally
+  let cardId = $state<string | null>(plantId);
   let problem = $state("");
   // For the VAT choice, which only the owner sees.
   let vatRates = $state<{ standard: number; reduced: number } | null>(null);

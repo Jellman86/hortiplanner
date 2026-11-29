@@ -202,7 +202,7 @@ export const hubs: Hub[] = [
 const items = hubs.flatMap((hub) => hub.items);
 
 /** Whether this person may see a page and its part of Hortiplanner is on. */
-const shown = (item: HubItem, isOwner: boolean) =>
+export const shown = (item: HubItem, isOwner: boolean) =>
   (isOwner || !item.ownerOnly) && (!item.features || anyOn(...item.features));
 
 /** The pages of a place this person is shown in its row and in More, in order. */

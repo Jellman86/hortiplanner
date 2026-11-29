@@ -1,0 +1,468 @@
+<script module lang="ts">
+  import type { Schemas } from "../lib/types";
+
+  // Kept while the app is open, so opening the search again shows results at once while they're fetched afresh. They
+  // belong to whoever is signed in, and are dropped when someone else signs in on the same screen.
+  const kept: {
+    person: string | null;
+    containers: Schemas["ContainerResponse"][] | null;
+    plants: Schemas["PlantResponse"][] | null;
+    places: Schemas["LocationResponse"][] | null;
+  } = { person: null, containers: null, plants: null, places: null };
+</script>
+
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { api } from "../api/client";
+  import {
+    rememberContainers,
+    rememberedContainers,
+    rememberedPlaces,
+    rememberPlaces,
+  } from "../lib/offline";
+  import {
+    highlight,
+    moreText,
+    resultsSaid,
+    search,
+    wordsIn,
+    type GroupName,
+    type SearchResult,
+    type SearchTarget,
+  } from "../lib/search";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import Flower2 from "@lucide/svelte/icons/flower-2";
+  import Grid2x2 from "@lucide/svelte/icons/grid-2x2";
+  import MapPin from "@lucide/svelte/icons/map-pin";
+  import RouteIcon from "@lucide/svelte/icons/route";
+  import ScanLine from "@lucide/svelte/icons/scan-line";
+  import SearchIcon from "@lucide/svelte/icons/search";
+
+  // Search in the bar along the top, on a desk: a button that opens a panel just beneath it, also opened with Ctrl+K
+  // (or ⌘K on a Mac). It searches what this person can already see in Hortiplanner, so nothing new is shown to anyone.
+  let {
+    personId,
+    isOwner,
+    canAsk,
+    onGo,
+  }: {
+    personId: string;
+    isOwner: boolean;
+    canAsk: boolean;
+    onGo: (target: SearchTarget) => void;
+  } = $props();
+
+  const icons: Record<GroupName, typeof SearchIcon> = {
+    label: ScanLine,
+    trays: Grid2x2,
+    batches: RouteIcon,
+    plants: Flower2,
+    places: MapPin,
+    pages: ArrowRight,
+  };
+
+  const mac = /Mac|iPhone|iPad/u.test(
+    navigator.platform || navigator.userAgent,
+  );
+  const shortcut = mac ? "⌘K" : "Ctrl+K";
+
+  let button = $state<HTMLButtonElement>();
+  let panel = $state<HTMLElement>();
+  let input = $state<HTMLInputElement>();
+  let list = $state<HTMLElement>();
+  let open = $state(false);
+  let query = $state("");
+  let activeKey = $state<string | null>(null);
+  let place = $state({ top: 0, left: 0, width: 0 });
+  // Whether a result was chosen, so closing doesn't take focus back to the button: the new screen takes it.
+  let chose = false;
+  let focusWasInside = false;
+
+  // svelte-ignore state_referenced_locally
+  if (kept.person !== personId) {
+    Object.assign(kept, {
+      person: personId,
+      containers: null,
+      plants: null,
+      places: null,
+    });
+  }
+
+  let containers = $state(kept.containers ?? []);
+  let plants = $state(kept.plants ?? []);
+  let places = $state(kept.places ?? []);
+  // "loading" only until the first answer, so results already known aren't hidden while they're fetched afresh.
+  let records = $state<"loading" | "ready" | "unavailable">(
+    kept.containers && kept.plants && kept.places ? "ready" : "loading",
+  );
+  let partly = $state(false);
+
+  const groups = $derived(
+    search(query, { containers, plants, places }, { isOwner, canAsk }),
+  );
+  const results = $derived(groups.flatMap((group) => group.results));
+  const active = $derived(
+    results.find((each) => each.key === activeKey) ?? results[0] ?? null,
+  );
+  const typed = $derived(wordsIn(query).length > 0);
+  const said = $derived(
+    records === "loading" ? "" : resultsSaid(groups, query),
+  );
+
+  const optionId = (result: SearchResult) =>
+    `search-option-${result.key.replace(/[^\w-]/gu, "-")}`;
+
+  async function load() {
+    const [trays, plantList, placeList] = await Promise.allSettled([
+      api.GET("/api/containers/active"),
+      api.GET("/api/plants"),
+      api.GET("/api/locations"),
+    ]);
+    const value = <T,>(
+      settled: PromiseSettledResult<{ data?: T }>,
+    ): T | undefined =>
+      settled.status === "fulfilled" ? settled.value.data : undefined;
+
+    const freshTrays = value(trays);
+    const freshPlants = value(plantList);
+    const freshPlaces = value(placeList);
+
+    if (freshTrays) {
+      containers = kept.containers = freshTrays;
+      rememberContainers(freshTrays);
+    } else if (!kept.containers) {
+      // Without a signal, the trays this device last saw will do, as they do for finding a tray on Record work.
+      containers = rememberedContainers();
+    }
+
+    if (freshPlaces) {
+      places = kept.places = freshPlaces;
+      rememberPlaces(freshPlaces);
+    } else if (!kept.places) {
+      places = rememberedPlaces() as Schemas["LocationResponse"][];
+    }
+
+    if (freshPlants) {
+      plants = kept.plants = freshPlants;
+    }
+
+    const any = containers.length > 0 || places.length > 0 || plants.length > 0;
+    partly = !freshTrays || !freshPlants || !freshPlaces;
+    records =
+      !freshTrays && !freshPlants && !freshPlaces && !any
+        ? "unavailable"
+        : "ready";
+  }
+
+  /** Just under the button, lined up with its right edge, and never past the sidebar or the window's edge. */
+  function anchor() {
+    if (!button) {
+      return;
+    }
+
+    const box = button.getBoundingClientRect();
+    const sidebar =
+      document.querySelector(".sidebar")?.getBoundingClientRect().right ?? 0;
+    const gutter = 16;
+    const width = Math.min(640, window.innerWidth - sidebar - gutter * 2);
+    const left = Math.min(
+      Math.max(box.right - width, sidebar + gutter),
+      window.innerWidth - width - gutter,
+    );
+    place = { top: box.bottom + 6, left, width };
+  }
+
+  function show() {
+    if (!open) {
+      panel?.showPopover();
+    }
+  }
+
+  function hide() {
+    if (open) {
+      panel?.hidePopover();
+    }
+  }
+
+  // Set up before it shows, so nothing typed straight after opening is cleared away.
+  function opening(event: ToggleEvent) {
+    open = event.newState === "open";
+
+    if (open) {
+      chose = false;
+      query = "";
+      activeKey = null;
+      anchor();
+      void load().catch(() => {
+        records = records === "loading" ? "unavailable" : records;
+      });
+    } else {
+      focusWasInside = !!panel?.contains(document.activeElement);
+    }
+  }
+
+  function toggled(event: ToggleEvent) {
+    if (event.newState === "open") {
+      input?.focus();
+    } else if (!chose) {
+      // Back to the button, as with any menu, when focus was in the panel.
+      const focused = document.activeElement;
+      if (focusWasInside || !focused || focused === document.body) {
+        button?.focus();
+      }
+    }
+  }
+
+  function choose(result: SearchResult | null) {
+    if (!result) {
+      return;
+    }
+
+    chose = true;
+    hide();
+    onGo(result.target);
+  }
+
+  function step(by: number) {
+    if (results.length === 0) {
+      return;
+    }
+
+    const at = active ? results.indexOf(active) : -1;
+    const next = (at + by + results.length) % results.length;
+    activeKey = results[next].key;
+  }
+
+  function keydown(event: KeyboardEvent) {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        step(1);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        step(-1);
+        break;
+      case "PageDown":
+        event.preventDefault();
+        step(5);
+        break;
+      case "PageUp":
+        event.preventDefault();
+        step(-5);
+        break;
+      case "Enter":
+        event.preventDefault();
+        choose(active);
+        break;
+      case "Escape":
+        event.preventDefault();
+        hide();
+        break;
+      case "Tab":
+        // Tabbing on leaves the panel for the next thing in the bar, then closes it so it isn't left open behind.
+        chose = true;
+        setTimeout(hide);
+        break;
+    }
+  }
+
+  // The chosen row is kept in view as the arrow keys move through a long list.
+  $effect(() => {
+    const key = active?.key;
+    if (key && list) {
+      void tick().then(() =>
+        list
+          ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
+          ?.scrollIntoView({ block: "nearest" }),
+      );
+    }
+  });
+
+  onMount(() => {
+    const shortcutPressed = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() === "k" &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey
+      ) {
+        event.preventDefault();
+        if (open) {
+          input?.focus();
+          input?.select();
+        } else {
+          show();
+        }
+      }
+    };
+    const resized = () => open && anchor();
+
+    window.addEventListener("keydown", shortcutPressed);
+    window.addEventListener("resize", resized);
+    return () => {
+      window.removeEventListener("keydown", shortcutPressed);
+      window.removeEventListener("resize", resized);
+    };
+  });
+</script>
+
+<button
+  bind:this={button}
+  class="icon-button topbar-search"
+  aria-label="Search"
+  title="Search ({shortcut})"
+  aria-keyshortcuts="Control+K Meta+K"
+  aria-expanded={open}
+  aria-controls="search-panel"
+  popovertarget="search-panel"
+>
+  <SearchIcon size={20} aria-hidden="true" />
+</button>
+
+<div
+  id="search-panel"
+  class="search-panel"
+  popover="auto"
+  role="dialog"
+  aria-label="Search Hortiplanner"
+  bind:this={panel}
+  onbeforetoggle={opening}
+  ontoggle={toggled}
+  style:top="{place.top}px"
+  style:left="{place.left}px"
+  style:width="{place.width}px"
+>
+  <div class="search-field">
+    <SearchIcon size={20} aria-hidden="true" />
+    <input
+      bind:this={input}
+      bind:value={query}
+      oninput={() => (activeKey = null)}
+      onkeydown={keydown}
+      type="text"
+      role="combobox"
+      aria-label="Search trays, batches, plants, places and pages"
+      aria-autocomplete="list"
+      aria-expanded={results.length > 0}
+      aria-controls="search-results"
+      aria-activedescendant={active ? optionId(active) : undefined}
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      placeholder="Search for a tray, batch, plant, place or page"
+    />
+    <kbd class="search-key" aria-hidden="true">Esc</kbd>
+  </div>
+
+  <div class="search-body" bind:this={list}>
+    {#if typed && records === "unavailable"}
+      <p class="search-state">
+        <CloudOff size={18} aria-hidden="true" />
+        <span
+          >Trays, plants and places can't be searched without a connection, so
+          only the pages are shown below.</span
+        >
+      </p>
+    {:else if typed && records === "ready" && partly}
+      <p class="search-state">
+        <CloudOff size={18} aria-hidden="true" />
+        <span
+          >Some of Hortiplanner couldn't be reached, so the results may be from
+          earlier on this device.</span
+        >
+      </p>
+    {/if}
+
+    <div
+      id="search-results"
+      role="listbox"
+      aria-label={typed ? "Search results" : "Places to go"}
+    >
+      {#each groups as group (group.name)}
+        {@const Icon = icons[group.name]}
+        <div
+          class="search-group"
+          role="group"
+          aria-labelledby="search-group-{group.name}"
+        >
+          <div
+            class="search-group-heading"
+            id="search-group-{group.name}"
+            role="presentation"
+          >
+            {group.heading}
+          </div>
+          {#each group.results as result (result.key)}
+            <div
+              id={optionId(result)}
+              data-key={result.key}
+              class="search-option"
+              role="option"
+              tabindex="-1"
+              aria-selected={active?.key === result.key}
+              onmousedown={(event) => event.preventDefault()}
+              onmousemove={() => (activeKey = result.key)}
+              onclick={() => choose(result)}
+              onkeydown={keydown}
+            >
+              <span class="search-option-icon" aria-hidden="true"
+                ><Icon size={18} /></span
+              >
+              <span class="search-option-words">
+                <span class="search-option-title"
+                  >{#each highlight(result.title, query) as part, index (index)}{#if part.hit}<mark
+                        >{part.text}</mark
+                      >{:else}{part.text}{/if}{/each}</span
+                >
+                <span class="search-option-detail"
+                  >{result.detail}{#if result.why}<span class="search-why">
+                      · {result.why}</span
+                    >{/if}</span
+                >
+              </span>
+              {#if result.code}
+                <span class="search-code"
+                  >{#each highlight(result.code, query) as part, index (index)}{#if part.hit}<mark
+                        >{part.text}</mark
+                      >{:else}{part.text}{/if}{/each}</span
+                >
+              {/if}
+              <span class="search-enter" aria-hidden="true"
+                ><CornerDownLeft size={16} /></span
+              >
+            </div>
+          {/each}
+          {#if group.more > 0}
+            <p class="search-more">{moreText(group)}</p>
+          {/if}
+        </div>
+      {/each}
+    </div>
+
+    {#if typed && records === "loading"}
+      <p class="search-state" role="status">
+        <span class="search-spinner" aria-hidden="true"></span>
+        <span>Looking through the trays, plants and places…</span>
+      </p>
+    {:else if typed && results.length === 0}
+      <div class="search-empty">
+        <p>Nothing matches “{query.trim()}”.</p>
+        <p class="muted">
+          Try part of a plant's name, a place, or the code on a label, such as
+          C000123.
+        </p>
+      </div>
+    {/if}
+  </div>
+
+  <p class="search-hints" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> to choose</span>
+    <span><kbd>Enter</kbd> to go there</span>
+    <span><kbd>{shortcut}</kbd> to search from anywhere</span>
+  </p>
+  <p class="visually-hidden" aria-live="polite" aria-atomic="true">{said}</p>
+</div>
