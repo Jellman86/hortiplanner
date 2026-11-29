@@ -36,7 +36,9 @@ public sealed class SeedCountingTests(PostgresFixture database)
     [Fact]
     public void An_existing_germination_request_keeps_its_serialized_shape_for_retries()
     {
-        var previous = new { EventId = Guid.NewGuid(), OccurredAt = Sown, CountEventId = (Guid?)null, BatchId = (Guid?)null, Counted = (int?)null, Rough = false };
+        Guid? absentId = null;
+        int? absentCount = null;
+        var previous = new { EventId = Guid.NewGuid(), OccurredAt = Sown, CountEventId = absentId, BatchId = absentId, Counted = absentCount, Rough = false };
         var current = new WorkEndpoints.GerminatedRequest(previous.EventId, previous.OccurredAt);
 
         Assert.Equal(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(current));
