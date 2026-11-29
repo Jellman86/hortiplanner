@@ -328,3 +328,81 @@ describe("highlight", () => {
     ]);
   });
 });
+
+describe("search with codes as Hortiplanner makes them", () => {
+  // Tray codes are C and six figures, batch codes B and six, place codes P and four.
+  const sources: SearchSources = {
+    containers: [
+      tray("C000012", [["b1", "B000001", "lav", "Lavender", "Hidcote"]], null),
+      tray("C000030", [["b12", "B000012", "sal", "Salvia", null]], null),
+    ],
+    plants: [
+      plant("lav", "Lavender", "Hidcote", null),
+      plant("money", "Tomato", "Moneymaker", null),
+    ],
+    places: [place("p12", "Bench 12", "Croft, Bench 12", "P0012")],
+  };
+  const owner = { isOwner: true, canAsk: false };
+  const first = (query: string) => search(query, sources, owner)[0].results[0];
+
+  it("puts a tray's own code above another tray whose batch has the same number", () => {
+    const trays = search("12", sources, owner).find(
+      (group) => group.name === "trays",
+    )!;
+    expect(trays.results.map((each) => each.code)).toEqual([
+      "C000012",
+      "C000030",
+    ]);
+    expect(trays.results[1].why).toBe("From batch B000012");
+  });
+
+  it("finds a code by its letter and number", () => {
+    expect(first("c12").code).toBe("C000012");
+    expect(first("p12").code).toBe("P0012");
+  });
+
+  it("doesn't offer to open a half-typed code that could still be a tray", () => {
+    const groups = search("C0000", sources, owner);
+    expect(groups.some((group) => group.name === "label")).toBe(false);
+    expect(
+      search("C999999", sources, owner).find((group) => group.name === "label")
+        ?.results[0].title,
+    ).toBe("Open the label C999999");
+  });
+
+  it("offers Settings itself for settings", () => {
+    expect(first("settings")).toMatchObject({
+      title: "Settings",
+      target: { kind: "settings", page: null },
+    });
+  });
+
+  it("doesn't take a short word's slip against the start of a longer one", () => {
+    const titles = search("move", sources, owner).flatMap((group) =>
+      group.results.map((each) => each.title),
+    );
+    expect(titles).not.toContain("Money");
+    expect(titles).not.toContain("Tomato 'Moneymaker'");
+  });
+
+  it("finds trays by their stage", () => {
+    const trays = search("sown", sources, owner).find(
+      (group) => group.name === "trays",
+    );
+    expect(trays?.results).toHaveLength(2);
+  });
+
+  it("says how many matched when only the best are shown", () => {
+    const groups = [
+      {
+        name: "trays" as const,
+        heading: "Trays",
+        results: Array.from({ length: 5 }, () => first("c12")),
+        more: 9,
+      },
+    ];
+    expect(resultsSaid(groups, "lav")).toBe(
+      "There are 14 matches, and the best 5 are shown.",
+    );
+  });
+});

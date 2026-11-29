@@ -1437,7 +1437,8 @@ button.link-button.ftree-leaf {
 }
 
 .topbar-tools > button:hover:not(:disabled),
-.topbar-tools > button[aria-current="page"] {
+.topbar-tools > button[aria-current="page"],
+.topbar-tools > .topbar-search[aria-expanded="true"] {
   border-color: color-mix(in srgb, currentcolor 30%, transparent);
   background: color-mix(in srgb, currentcolor 10%, transparent);
 }
@@ -1640,15 +1641,55 @@ button.link-button.ftree-leaf {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* Search, at the right of the bar along the top on a desk only: a phone finds trays from Record work. Its panel is
-   the browser's own popover, so a click outside closes it, placed just under the button by the search itself. */
-.topbar-search {
+/* Search, at the right of the bar along the top on a phone and a desk. Its panel is the browser's own popover, so a
+   click outside closes it, placed by the search itself: just under the button on a desk, and on a phone a sheet the
+   width of the screen just under the bar. */
+.topbar-tools .topbar-search {
+  display: inline-flex;
+}
+
+.search-close {
   display: none;
 }
 
-@media (min-width: 900px) {
-  .topbar-tools .topbar-search {
+/* On a phone: a sheet hanging from the bar, the page dimmed behind it, the results filling what's left above the
+   bottom bar or the keyboard, and no keyboard hints, as there's no keyboard to use them with. */
+@media (max-width: 899px) {
+  .search-panel:popover-open {
+    max-width: none;
+    border-width: 0 0 1px;
+    border-radius: 0 0 1rem 1rem;
+  }
+
+  .search-panel::backdrop {
+    background: rgb(0 0 0 / 0.28);
+  }
+
+  .search-panel .search-body {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .search-panel .search-hints,
+  .search-panel .search-key,
+  .search-panel .search-enter {
+    display: none;
+  }
+
+  /* Room to say what each result is and where, rather than cutting it short. */
+  .search-panel .search-option-detail {
+    white-space: normal;
+  }
+
+  .search-panel .search-close {
     display: inline-flex;
+    flex: none;
+    margin-right: -0.4rem;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
   }
 }
 
@@ -1675,6 +1716,25 @@ button.link-button.ftree-leaf {
 .search-panel:popover-open {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.12s ease-out,
+    transform 0.12s ease-out;
+}
+
+/* A short fade and rise as it opens, and none where less motion is asked for. */
+@starting-style {
+  .search-panel:popover-open {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-panel:popover-open {
+    transition: none;
+  }
 }
 
 .search-field {
@@ -1724,10 +1784,11 @@ button.link-button.ftree-leaf {
   text-align: center;
 }
 
-/* A steady height, so the panel doesn't jump as results come and go while typing. */
+/* A steady height on a desk, so the panel and its footer don't jump as results come and go while typing. The chosen
+   row keeps a little room from the edges as the arrow keys move it. */
 .search-body {
-  min-height: 16rem;
-  max-height: min(30rem, calc(100vh - var(--topbar-height, 3.25rem) - 9rem));
+  height: min(30rem, calc(100vh - var(--topbar-height, 3.25rem) - 9rem));
+  scroll-padding-block: 2.2rem 0.5rem;
   padding: 0.35rem 0.4rem 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1742,9 +1803,9 @@ button.link-button.ftree-leaf {
 .search-group-heading {
   padding: 0.45rem 0.6rem 0.25rem;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -1891,6 +1952,7 @@ button.link-button.ftree-leaf {
 }
 
 .search-empty {
+  width: fit-content;
   margin: 1.25rem 0.6rem;
   padding: 1rem 1.1rem;
   border: 1px dashed var(--border);
@@ -1907,21 +1969,15 @@ button.link-button.ftree-leaf {
 }
 
 .search-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.1rem;
   margin: 0;
   padding: 0.5rem 0.9rem;
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--background) 55%, var(--surface));
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.search-hints kbd + kbd {
-  margin-left: 0.2rem;
+  line-height: 1.7;
 }
 
 .search-hints kbd {
-  margin-right: 0.3rem;
+  margin: 0 0.15rem;
 }

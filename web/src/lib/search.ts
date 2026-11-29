@@ -1,3 +1,11 @@
+import ArrowRight from "@lucide/svelte/icons/arrow-right";
+import Bell from "@lucide/svelte/icons/bell";
+import Move from "@lucide/svelte/icons/move";
+import Plus from "@lucide/svelte/icons/plus";
+import Printer from "@lucide/svelte/icons/printer";
+import ScanLine from "@lucide/svelte/icons/scan-line";
+import Settings from "@lucide/svelte/icons/settings";
+import Sparkles from "@lucide/svelte/icons/sparkles";
 import { kindLabel } from "./places";
 import { stageLabel } from "./production";
 import { hubs, shown, type HubPage } from "./sections";
@@ -5,7 +13,7 @@ import { settingsGroups, type SettingsPage } from "./settings";
 import type { Schemas } from "./types";
 import { plantName } from "./work";
 
-// Search from the bar along the top, on a desk: trays, batches, plants, places, and the pages and everyday actions
+// Search from the bar along the top, on a phone or a desk: trays, batches, plants, places, and the pages and everyday actions
 // this person can reach, all from what Hortiplanner already shows them. Nothing new is fetched for it, so it can't
 // show anyone something they couldn't already open; the server decides what each list holds.
 
@@ -25,7 +33,8 @@ export type SearchTarget =
   | { kind: "place"; id: string }
   | { kind: "batch"; batchId: string }
   | { kind: "page"; page: HubPage }
-  | { kind: "settings"; page: SettingsPage }
+  /** A page of Settings, or Settings itself. */
+  | { kind: "settings"; page: SettingsPage | null }
   | { kind: "action"; action: SearchAction };
 
 export type GroupName =
@@ -42,6 +51,8 @@ export type SearchResult = {
   why?: string;
   /** A label code, shown apart in fixed-width figures. */
   code?: string;
+  /** Its own icon, such as a page's from the sidebar, in place of its group's. */
+  icon?: typeof ArrowRight;
   target: SearchTarget;
   score: number;
 };
@@ -66,7 +77,7 @@ export type SearchContext = {
 };
 
 const headings: Record<GroupName, string> = {
-  label: "Labels",
+  label: "Label",
   trays: "Trays",
   batches: "Batches",
   plants: "Plants",
@@ -75,11 +86,12 @@ const headings: Record<GroupName, string> = {
 };
 
 // The order groups take when their best matches are equally good.
+// Plants before trays, so twelve trays of one plant don't bury the plant itself; a code still wins on its score.
 const order: GroupName[] = [
   "label",
+  "plants",
   "trays",
   "batches",
-  "plants",
   "places",
   "pages",
 ];
@@ -154,6 +166,8 @@ export function scoreOf(query: string, fields: Fields): number {
 
   const typedCode = compact(query);
   const typedNumber = /^\d+$/u.test(typedCode) ? Number(typedCode) : null;
+  // A letter and a number, such as "c12", finds the code with that letter and number: C000012.
+  const lettered = /^([a-z])(\d+)$/u.exec(typedCode);
   let best = 0;
 
   for (const code of fields.codes ?? []) {
@@ -167,6 +181,12 @@ export function scoreOf(query: string, fields: Fields): number {
       best = Math.max(best, 700 - (each.length - typedCode.length));
     } else if (typedNumber !== null && numberIn(code) === typedNumber) {
       best = Math.max(best, 650);
+    } else if (
+      lettered &&
+      each.startsWith(lettered[1]) &&
+      numberIn(code) === Number(lettered[2])
+    ) {
+      best = Math.max(best, 660);
     }
   }
 
@@ -200,7 +220,9 @@ export function scoreOf(query: string, fields: Fields): number {
           nameWords.some(
             (each) =>
               oneSlipApart(word, each) ||
-              oneSlipApart(word, each.slice(0, word.length)),
+              // Against only the start of a longer word, a slip needs a longer word typed, or "move" finds Money.
+              (word.length >= 5 &&
+                oneSlipApart(word, each.slice(0, word.length))),
           )),
     )
   ) {
@@ -285,22 +307,28 @@ function trayResults(query: string, containers: Container[]): SearchResult[] {
     ];
     const title =
       listOf(names) || `Empty ${containerKind(container.kind).toLowerCase()}`;
-    const score = scoreOf(query, {
-      codes: [container.labelCode, ...batchCodes],
+    // Its own code counts for more than its batches', so "12" puts C000012 above the tray of batch B000012.
+    const own = scoreOf(query, {
+      codes: [container.labelCode],
       name: title,
-      other: [container.locationName ?? "", container.potSizeName ?? ""],
+      other: [
+        container.locationName ?? "",
+        container.potSizeName ?? "",
+        container.stage ? stageLabel(container.stage) : "",
+      ],
     });
+    const byBatch = batchCodes
+      .map((code) => ({
+        code,
+        score: scoreOf(query, { codes: [code], name: "" }),
+      }))
+      .sort((a, b) => b.score - a.score)[0];
+    const fromBatch = byBatch && byBatch.score > 0 ? byBatch.score - 50 : 0;
+    const score = Math.max(own, fromBatch);
 
     if (score === 0) {
       return [];
     }
-
-    const typed = compact(query);
-    const byBatch = batchCodes.find(
-      (code) =>
-        compact(code) === typed ||
-        (typed.length >= 2 && compact(code).startsWith(typed)),
-    );
 
     return [
       {
@@ -314,7 +342,7 @@ function trayResults(query: string, containers: Container[]): SearchResult[] {
         ]
           .filter(Boolean)
           .join(" · "),
-        why: byBatch ? `From batch ${byBatch}` : undefined,
+        why: fromBatch > own ? `From batch ${byBatch.code}` : undefined,
         code: container.labelCode,
         target: { kind: "tray", label: container.labelCode },
         score,
@@ -352,7 +380,7 @@ function batchResults(query: string, containers: Container[]): SearchResult[] {
             key: `batch:${batchId}`,
             group: "batches",
             title: batch.name,
-            detail: `In ${traysWord(batch.trays)} now · Opens its trace report`,
+            detail: `It's in ${traysWord(batch.trays)} now, and this opens its trace report.`,
             code: batch.code,
             target: { kind: "batch", batchId },
             score,
@@ -398,9 +426,7 @@ function plantResults(
           title,
           detail: [
             plant.botanicalName,
-            trays > 0
-              ? `Growing in ${traysWord(trays)}`
-              : "Nothing growing now",
+            trays > 0 ? `Growing in ${traysWord(trays)}` : "None growing now",
           ]
             .filter(Boolean)
             .join(" · "),
@@ -411,7 +437,7 @@ function plantResults(
                 each.startsWith(word),
               ),
             )
-              ? plant.category
+              ? `Listed under ${plant.category}`
               : undefined,
           target: { kind: "plant", id: plant.id },
           score,
@@ -456,6 +482,7 @@ type Destination = {
   key: string;
   title: string;
   detail: string;
+  icon?: typeof ArrowRight;
   /** Other words someone might use for it. */
   words?: string;
   target: SearchTarget;
@@ -478,7 +505,8 @@ const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
   money: "takings income spending accounts",
   figures: "statistics survival reports charts",
   costs: "missing costs prices",
-  account: "profile password passkey picture tune me",
+  account:
+    "profile password passkey picture tune me sign out appearance dark light theme",
   nursery: "name address logo vat registration authorisation",
   features: "switches turn on off",
   map: "satellite picture key esri",
@@ -498,6 +526,7 @@ function destinations(context: SearchContext): Destination[] {
   const actions: Destination[] = [
     {
       key: "action:home",
+      icon: ScanLine,
       title: "Record work",
       detail: "Scan a label, find a tray, or see what was recorded lately.",
       words: "home scan record",
@@ -505,6 +534,7 @@ function destinations(context: SearchContext): Destination[] {
     },
     {
       key: "action:start",
+      icon: Plus,
       title: "Start a new batch",
       detail: "Sow seed, take cuttings or bring plants in.",
       words: "new batch sow seed cuttings bought",
@@ -512,6 +542,7 @@ function destinations(context: SearchContext): Destination[] {
     },
     {
       key: "action:moveMany",
+      icon: Move,
       title: "Move several trays",
       detail: "Move a lot of trays to one place in one go.",
       words: "move trays",
@@ -519,6 +550,7 @@ function destinations(context: SearchContext): Destination[] {
     },
     {
       key: "action:labelSheets",
+      icon: Printer,
       title: "Print labels on A4",
       detail: "Print labels for trays, places or plants on sticker sheets.",
       words: "print labels sheets stickers a4",
@@ -526,6 +558,7 @@ function destinations(context: SearchContext): Destination[] {
     },
     {
       key: "action:needs",
+      icon: Bell,
       title: "Needs a look",
       detail: "See what's waiting for someone to deal with it.",
       words: "bell alerts notifications",
@@ -535,6 +568,7 @@ function destinations(context: SearchContext): Destination[] {
       ? [
           {
             key: "action:ask",
+            icon: Sparkles,
             title: "Ask Hortiplanner",
             detail: "Ask a question about the nursery and its plants.",
             words: "assistant ai question chat help",
@@ -550,21 +584,36 @@ function destinations(context: SearchContext): Destination[] {
       .map((item): Destination => ({
         key: `page:${item.page}`,
         title: item.label,
-        detail: hub.label === item.label ? "In the sidebar" : `In ${hub.label}`,
+        detail:
+          hub.label === item.label
+            ? "It's in the sidebar."
+            : `It's under ${hub.label} in the sidebar.`,
+        icon: item.icon,
         words: pageWords[item.page],
         target: { kind: "page", page: item.page },
       })),
   );
 
-  const settings = settingsGroups(context.isOwner).flatMap((group) =>
-    group.items.map((item): Destination => ({
-      key: `settings:${item.page}`,
-      title: item.label,
-      detail: `In Settings, ${group.heading}`,
-      words: `settings ${pageWords[item.page] ?? ""}`,
-      target: { kind: "settings", page: item.page },
-    })),
-  );
+  const settings: Destination[] = [
+    {
+      key: "settings:home",
+      title: "Settings",
+      detail: "It's at the bottom of the sidebar.",
+      icon: Settings,
+      words: "settings preferences setup",
+      target: { kind: "settings", page: null },
+    },
+    ...settingsGroups(context.isOwner).flatMap((group) =>
+      group.items.map((item): Destination => ({
+        key: `settings:${item.page}`,
+        title: item.label,
+        detail: `It's in Settings, under ${group.heading}.`,
+        icon: item.icon,
+        words: `settings ${pageWords[item.page] ?? ""}`,
+        target: { kind: "settings", page: item.page },
+      })),
+    ),
+  ];
 
   return [...actions, ...pages, ...settings];
 }
@@ -623,19 +672,22 @@ export function search(
     ...pageResults(query, context),
   ];
 
-  // A label typed or scanned that isn't among the trays and places shown can still be opened, as Record work would.
+  // A label typed or scanned that isn't among the trays and places shown can still be opened, as Record work would;
+  // but not while it could still be one of them, half typed.
   const typed = query.trim().toUpperCase();
-  if (
-    (trayCode.test(typed) || placeCode.test(typed)) &&
-    !found.some((each) => each.score === 1000)
-  ) {
+  const typedCompact = compact(typed);
+  const couldBe = [
+    ...containers.map((each) => each.labelCode),
+    ...sources.places.map((each) => each.labelCode),
+  ].some((code) => compact(code).startsWith(typedCompact));
+  if ((trayCode.test(typed) || placeCode.test(typed)) && !couldBe) {
     found.push({
       key: `label:${typed}`,
       group: "label",
       title: `Open the label ${typed}`,
       detail: trayCode.test(typed)
         ? "It isn't one of the trays growing now, but it may be an old one."
-        : "It isn't one of the places in the list.",
+        : "It isn't one of the places in use now, but it may be an old one.",
       target: { kind: "label", code: typed },
       score: 1000,
     });
@@ -697,10 +749,13 @@ export function resultsSaid(groups: SearchGroup[], query: string): string {
     (sum, group) => sum + group.results.length,
     0,
   );
+  const total = shownCount + groups.reduce((sum, group) => sum + group.more, 0);
 
-  return shownCount === 0
+  return total === 0
     ? "Nothing matches that."
-    : shownCount === 1
+    : total === 1
       ? "There is 1 match."
-      : `There are ${shownCount} matches.`;
+      : total > shownCount
+        ? `There are ${total} matches, and the best ${shownCount} are shown.`
+        : `There are ${total} matches.`;
 }

@@ -39,6 +39,7 @@
   import RouteIcon from "@lucide/svelte/icons/route";
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import X from "@lucide/svelte/icons/x";
 
   // Search in the bar along the top, on a desk: a button that opens a panel just beneath it, also opened with Ctrl+K
   // (or ⌘K on a Mac). It searches what this person can already see in Hortiplanner, so nothing new is shown to anyone.
@@ -75,7 +76,12 @@
   let open = $state(false);
   let query = $state("");
   let activeKey = $state<string | null>(null);
-  let place = $state({ top: 0, left: 0, width: 0 });
+  let place = $state<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number | null;
+  }>({ top: 0, left: 0, width: 0, maxHeight: null });
   // Whether a result was chosen, so closing doesn't take focus back to the button: the new screen takes it.
   let chose = false;
   let focusWasInside = false;
@@ -103,10 +109,13 @@
     search(query, { containers, plants, places }, { isOwner, canAsk }),
   );
   const results = $derived(groups.flatMap((group) => group.results));
-  const active = $derived(
-    results.find((each) => each.key === activeKey) ?? results[0] ?? null,
-  );
   const typed = $derived(wordsIn(query).length > 0);
+  // Nothing is chosen until something is typed or an arrow pressed, so opening Search and pressing Enter goes nowhere.
+  const active = $derived(
+    results.find((each) => each.key === activeKey) ??
+      (typed ? results[0] : null) ??
+      null,
+  );
   const said = $derived(
     records === "loading" ? "" : resultsSaid(groups, query),
   );
@@ -156,9 +165,36 @@
         : "ready";
   }
 
-  /** Just under the button, lined up with its right edge, and never past the sidebar or the window's edge. */
+  /**
+   * On a desk, just under the button, lined up with its right edge, and never past the sidebar or the window's edge.
+   * On a phone, a sheet the width of the screen just under the bar along the top, ending above the bar along the
+   * bottom, or above the keyboard while it's up, so the results scroll within what can be seen.
+   */
   function anchor() {
     if (!button) {
+      return;
+    }
+
+    if (matchMedia("(max-width: 899px)").matches) {
+      const top =
+        document.querySelector(".topbar")?.getBoundingClientRect().bottom ??
+        button.getBoundingClientRect().bottom;
+      const seen = window.visualViewport;
+      const keyboardOrWindow = seen
+        ? seen.offsetTop + seen.height
+        : window.innerHeight;
+      const bottomBar =
+        document.querySelector(".bottom-nav")?.getBoundingClientRect().top ??
+        window.innerHeight;
+      place = {
+        top,
+        left: 0,
+        width: window.innerWidth,
+        maxHeight: Math.max(
+          160,
+          Math.min(keyboardOrWindow, bottomBar) - top - 8,
+        ),
+      };
       return;
     }
 
@@ -171,7 +207,7 @@
       Math.max(box.right - width, sidebar + gutter),
       window.innerWidth - width - gutter,
     );
-    place = { top: box.bottom + 6, left, width };
+    place = { top: box.bottom + 6, left, width, maxHeight: null };
   }
 
   function show() {
@@ -230,9 +266,19 @@
       return;
     }
 
-    const at = active ? results.indexOf(active) : -1;
+    const at = active ? results.indexOf(active) : by > 0 ? -1 : 0;
     const next = (at + by + results.length) % results.length;
     activeKey = results[next].key;
+    reveal(activeKey);
+  }
+
+  /** Keeps the chosen row in view as the arrow keys move through a long list; a pointer moving over one doesn't. */
+  function reveal(key: string) {
+    void tick().then(() =>
+      list
+        ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
   }
 
   function keydown(event: KeyboardEvent) {
@@ -269,18 +315,6 @@
     }
   }
 
-  // The chosen row is kept in view as the arrow keys move through a long list.
-  $effect(() => {
-    const key = active?.key;
-    if (key && list) {
-      void tick().then(() =>
-        list
-          ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
-          ?.scrollIntoView({ block: "nearest" }),
-      );
-    }
-  });
-
   onMount(() => {
     const shortcutPressed = (event: KeyboardEvent) => {
       if (
@@ -302,9 +336,14 @@
 
     window.addEventListener("keydown", shortcutPressed);
     window.addEventListener("resize", resized);
+    // A phone's keyboard coming up or going down changes what can be seen, not the window.
+    window.visualViewport?.addEventListener("resize", resized);
+    window.visualViewport?.addEventListener("scroll", resized);
     return () => {
       window.removeEventListener("keydown", shortcutPressed);
       window.removeEventListener("resize", resized);
+      window.visualViewport?.removeEventListener("resize", resized);
+      window.visualViewport?.removeEventListener("scroll", resized);
     };
   });
 </script>
@@ -334,6 +373,9 @@
   style:top="{place.top}px"
   style:left="{place.left}px"
   style:width="{place.width}px"
+  style:max-height={place.maxHeight === null
+    ? undefined
+    : `${place.maxHeight}px`}
 >
   <div class="search-field">
     <SearchIcon size={20} aria-hidden="true" />
@@ -344,7 +386,7 @@
       onkeydown={keydown}
       type="text"
       role="combobox"
-      aria-label="Search trays, batches, plants, places and pages"
+      aria-label="Search for a tray, batch, plant, place or page"
       aria-autocomplete="list"
       aria-expanded={results.length > 0}
       aria-controls="search-results"
@@ -356,23 +398,30 @@
       placeholder="Search for a tray, batch, plant, place or page"
     />
     <kbd class="search-key" aria-hidden="true">Esc</kbd>
+    <!-- A phone has no Escape key, so the sheet has a way to close. -->
+    <button
+      type="button"
+      class="icon-button search-close"
+      aria-label="Close search"
+      onclick={hide}><X size={20} aria-hidden="true" /></button
+    >
   </div>
 
   <div class="search-body" bind:this={list}>
     {#if typed && records === "unavailable"}
-      <p class="search-state">
+      <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
         <span
-          >Trays, plants and places can't be searched without a connection, so
-          only the pages are shown below.</span
+          >Hortiplanner can't get to the trays, plants and places just now, so
+          only pages are shown. Close Search and open it again to try once more.</span
         >
       </p>
     {:else if typed && records === "ready" && partly}
-      <p class="search-state">
+      <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
         <span
-          >Some of Hortiplanner couldn't be reached, so the results may be from
-          earlier on this device.</span
+          >Hortiplanner couldn't be reached just now, so some of these may be
+          out of date and some may be missing.</span
         >
       </p>
     {/if}
@@ -380,10 +429,10 @@
     <div
       id="search-results"
       role="listbox"
-      aria-label={typed ? "Search results" : "Places to go"}
+      aria-label={typed ? "Search results" : "Suggestions"}
     >
       {#each groups as group (group.name)}
-        {@const Icon = icons[group.name]}
+        {@const GroupIcon = icons[group.name]}
         <div
           class="search-group"
           role="group"
@@ -397,6 +446,7 @@
             {group.heading}
           </div>
           {#each group.results as result (result.key)}
+            {@const Icon = result.icon ?? GroupIcon}
             <div
               id={optionId(result)}
               data-key={result.key}
@@ -419,8 +469,8 @@
                       >{:else}{part.text}{/if}{/each}</span
                 >
                 <span class="search-option-detail"
-                  >{result.detail}{#if result.why}<span class="search-why">
-                      · {result.why}</span
+                  >{result.detail}{#if result.why}<span class="search-why"
+                      >{` · ${result.why}`}</span
                     >{/if}</span
                 >
               </span>
@@ -460,9 +510,8 @@
   </div>
 
   <p class="search-hints" aria-hidden="true">
-    <span><kbd>↑</kbd><kbd>↓</kbd> to choose</span>
-    <span><kbd>Enter</kbd> to go there</span>
-    <span><kbd>{shortcut}</kbd> to search from anywhere</span>
+    Press <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd>
+    to go to it. <kbd>{shortcut}</kbd> opens Search from any screen.
   </p>
   <p class="visually-hidden" aria-live="polite" aria-atomic="true">{said}</p>
 </div>

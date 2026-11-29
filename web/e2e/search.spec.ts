@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-// Search in the bar along the top, on a desk: a button that opens a panel, also opened with Ctrl+K.
+// Search in the bar along the top: a button that opens a panel, also opened with Ctrl+K on a desk, and a sheet under the
+// bar on a phone.
 const tray = (
   labelCode: string,
   commonName: string,
@@ -93,6 +94,12 @@ async function signIn(page: Page, isOwner = true) {
         tray("C000013", "Lavender", "Hidcote"),
         tray("C000120", "Salvia", "Hot Lips"),
       ],
+      // A tray chosen from the results opens as if scanned.
+      "/api/containers/by-label/C000012": tray(
+        "C000012",
+        "Lavender",
+        "Hidcote",
+      ),
       "/api/plants": [
         plant("lavender", "Lavender", "Hidcote", "Lavandula angustifolia"),
         plant("sea-lavender", "Sea lavender", null, "Limonium platyphyllum"),
@@ -160,11 +167,49 @@ async function signIn(page: Page, isOwner = true) {
   ).toBeFocused();
 }
 
-test("search isn't in the bar on a phone", async ({ page }) => {
+test("on a phone search drops from the bar as a sheet the width of the screen", async ({
+  page,
+}) => {
   await signIn(page);
+  const bar = page.locator(".topbar");
+  const button = bar.getByRole("button", { name: "Search", exact: true });
+  await expect(button).toBeVisible();
+  await button.click();
+
+  const panel = page.getByRole("dialog", { name: "Search Hortiplanner" });
+  const field = panel.getByRole("combobox");
+  await expect(panel).toBeVisible();
+  await expect(field).toBeFocused();
+
+  // Under the bar, edge to edge, and ending above the bar along the bottom.
+  const width = page.viewportSize()!.width;
+  const sheet = (await panel.boundingBox())!;
+  const top = (await bar.boundingBox())!;
+  const bottom = (await page.locator(".bottom-nav").boundingBox())!;
+  expect(sheet.x).toBe(0);
+  expect(Math.round(sheet.width)).toBe(width);
+  expect(sheet.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  expect(sheet.y + sheet.height).toBeLessThanOrEqual(bottom.y);
+  // No keyboard hints where there's no keyboard.
+  await expect(panel.locator(".search-hints")).toBeHidden();
+
+  await field.fill("lav");
   await expect(
-    page.getByRole("button", { name: "Search", exact: true }),
-  ).toHaveCount(0);
+    panel.getByRole("group", { name: "Trays" }).getByRole("option"),
+  ).toHaveCount(2);
+  await panel
+    .getByRole("group", { name: "Trays" })
+    .getByRole("option")
+    .first()
+    .click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("heading", { name: /C000012/ })).toBeVisible();
+
+  // It closes with its own button, as a phone has no Escape key.
+  await button.click();
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Close search" }).click();
+  await expect(panel).toBeHidden();
 });
 
 test("search opens from the bar, finds things and closes with Escape", async ({

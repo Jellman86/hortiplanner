@@ -507,7 +507,11 @@
         again({ name: "container", label: target.label });
         break;
       case "label":
-        // As if it had been scanned: a place code opens its place, anything else is looked for as a tray.
+        // As if it had been scanned on Record work: a place code opens its place, anything else is looked for as a
+        // tray. A place code that isn't found says so on Record work, so it's opened from there.
+        if (isPlaceCode(target.code)) {
+          void goHome();
+        }
         open(target.code);
         break;
       case "plant":
@@ -1200,14 +1204,12 @@
           <Breadcrumbs />
         {/if}
         <div class="topbar-tools">
-          {#if wide}
-            <Search
-              personId={me.id}
-              isOwner={me.isOwner}
-              canAsk={assistant.canAsk}
-              onGo={goTo}
-            />
-          {/if}
+          <Search
+            personId={me.id}
+            isOwner={me.isOwner}
+            canAsk={assistant.canAsk}
+            onGo={goTo}
+          />
           <button
             class="icon-button topbar-new-batch"
             aria-label="New batch"
