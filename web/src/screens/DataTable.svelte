@@ -12,6 +12,7 @@
     onSelect,
     actions,
     chosen,
+    choosingDisabled = false,
     fit = false,
   }: {
     rows: T[];
@@ -22,6 +23,7 @@
     actions?: Snippet<[T]>;
     /** While choosing several: whether a row is chosen. A row's tick box, or anywhere on the row, then chooses it. */
     chosen?: (row: T) => boolean;
+    choosingDisabled?: boolean;
     /** A table of a few columns: as wide as its contents, rather than spread across the page. */
     fit?: boolean;
   } = $props();
@@ -42,7 +44,7 @@
     sortBy !== index ? "none" : ascending ? "ascending" : "descending";
 
   function rowClick(event: MouseEvent, row: T) {
-    if (!onSelect) {
+    if (!onSelect || choosingDisabled) {
       return;
     }
 
@@ -102,6 +104,7 @@
               <input
                 type="checkbox"
                 checked={chosen(row)}
+                disabled={choosingDisabled}
                 aria-label="Choose {cellText(columns[0], row)}"
                 onclick={(event) => event.stopPropagation()}
                 onchange={() => onSelect?.(row)}

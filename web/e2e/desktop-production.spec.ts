@@ -1,7 +1,8 @@
 import { expect, test } from "./fixtures";
 
-// On a desk, Production is a table: choosing several picks trays by a click on the row or its tick box.
-test("production's table chooses trays on a desk", async ({ page }) => {
+test("choose trays by row or tick box and record germination without counting", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const row = (labelCode: string, commonName: string) => ({
     containerId: `tray-${labelCode}`,
@@ -22,8 +23,37 @@ test("production's table chooses trays on a desk", async ({ page }) => {
     locationId: "greenhouse",
     notCounted: false,
   });
+  const production = [
+    {
+      ...row("C000002", "Forking Larkspur"),
+      notCounted: true,
+      quantity: 0,
+      sown: { sownAs: "About", sownAmount: 100 },
+    },
+    row("C000003", "Cornflower"),
+    { ...row("C000004", "Lavender"), stage: "Ready" },
+  ];
+  const recorded: string[] = [];
   await page.route("**/api/**", async (route) => {
-    const url = new URL(route.request().url());
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "POST" && url.pathname.endsWith("/germinated")) {
+      const tray = production.find(
+        (item) =>
+          url.pathname === `/api/containers/${item.containerId}/germinated`,
+      );
+      const body = request.postDataJSON();
+      expect(body).toEqual({
+        eventId: expect.any(String),
+        occurredAt: expect.any(String),
+        onlyIfSown: true,
+      });
+      expect(tray?.stage).toBe("Sown");
+      tray!.stage = "Germinated";
+      recorded.push(tray!.labelCode);
+      await route.fulfill({ status: 201, json: { eventId: body.eventId } });
+      return;
+    }
     const data: Record<string, unknown> = {
       "/api/account/me": {
         id: "owner",
@@ -33,10 +63,7 @@ test("production's table chooses trays on a desk", async ({ page }) => {
       },
       "/api/bench/people": null,
       "/api/backups/status": { known: true, healthy: true },
-      "/api/production": [
-        row("C000002", "Forking Larkspur"),
-        row("C000003", "Cornflower"),
-      ],
+      "/api/production": production,
     };
     await route.fulfill({
       json: Object.hasOwn(data, url.pathname) ? data[url.pathname] : [],
@@ -66,9 +93,60 @@ test("production's table chooses trays on a desk", async ({ page }) => {
     table.getByRole("checkbox", { name: "Choose C000002" }),
   ).not.toBeChecked();
 
-  // Leaving choose mode shows stage pills in the table and opens a tray when clicking anywhere on its row.
-  await page.getByRole("button", { name: "Stop choosing" }).click();
-  await expect(table.locator(".pill").first()).toHaveText("Sown");
+  const actions = page.getByRole("region", {
+    name: "Work on the chosen trays",
+  });
+  const germinated = actions.getByRole("button", {
+    name: "Germinated",
+    exact: true,
+  });
+  const sown = page
+    .getByRole("group", { name: "Stage" })
+    .getByRole("button", { name: /^Sown/ });
+  await table.getByRole("checkbox", { name: "Choose C000004" }).check();
+  await sown.click();
+  await expect(germinated).toHaveCount(0);
+  await expect(
+    actions.getByText(/Germinated is only for trays still at the Sown stage/),
+  ).toBeVisible();
+
+  await actions.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "Choose all 2 shown" }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(germinated).toBeHidden();
+  await actions.getByRole("button", { name: "Actions" }).click();
+  await expect(germinated).toBeVisible();
+  expect(
+    await page
+      .locator("html")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBe(0);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await germinated.click();
+  await expect(
+    actions.getByText(/Record 2 trays as germinated without a count/),
+  ).toBeVisible();
+  await actions.getByRole("button", { name: "Record germination" }).click();
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "2 trays were recorded as germinated without a count.",
+    }),
+  ).toBeVisible();
+  expect(recorded.sort()).toEqual(["C000002", "C000003"]);
+
+  await page
+    .getByRole("group", { name: "Stage" })
+    .getByRole("button", { name: /^Germinated/ })
+    .click();
+  await expect(table.getByRole("row", { name: /C000002/ })).toContainText(
+    "About 100 seeds",
+  );
+  await expect(table.getByRole("row", { name: /C000003/ })).toContainText(
+    "Germinated",
+  );
+  await expect(table.getByRole("row", { name: /C000004/ })).toHaveCount(0);
 });
 
 test("overview stat tiles jump straight to ready trays on a desk", async ({

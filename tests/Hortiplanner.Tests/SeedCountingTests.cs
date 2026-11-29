@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Hortiplanner.Api.Work;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -31,6 +32,40 @@ public sealed class SeedCountingTests(PostgresFixture database)
 
     private static async Task<JsonElement> PlantFiguresAsync(HttpClient owner, Guid plant) =>
         (await owner.GetFromJsonAsync<JsonElement>(Route("/api/figures"), Cancellation)).GetProperty("plants").EnumerateArray().Single(row => row.GetProperty("plantId").GetGuid() == plant);
+
+    [Fact]
+    public void An_existing_germination_request_keeps_its_serialized_shape_for_retries()
+    {
+        Guid? absentId = null;
+        int? absentCount = null;
+        var previous = new { EventId = Guid.NewGuid(), OccurredAt = Sown, CountEventId = absentId, BatchId = absentId, Counted = absentCount, Rough = false };
+        var current = new WorkEndpoints.GerminatedRequest(previous.EventId, previous.OccurredAt);
+
+        Assert.Equal(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(current));
+    }
+
+    [Fact]
+    public async Task Production_can_record_germination_without_counting_and_retry_it_after_the_stage_changes()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (_, _, tray, label) = await SowAsync(nursery);
+        var request = new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, onlyIfSown = true };
+        var path = $"/api/containers/{tray}/germinated";
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, request));
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Staff, path, request));
+
+        var production = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation);
+        var row = Assert.Single(production.EnumerateArray());
+        Assert.Equal("Germinated", row.GetProperty("stage").GetString());
+        Assert.True(row.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(200, row.GetProperty("sown").GetProperty("sownAmount").GetDecimal());
+        Assert.Equal(0, (await LineAsync(nursery.Staff, label)).GetProperty("quantity").GetInt32());
+
+        using var duplicate = await nursery.Staff.PostAsJsonAsync(Route(path), request with { eventId = Guid.NewGuid() }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal("NoLongerSown", (await duplicate.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+    }
 
     [Fact]
     public async Task Seed_sown_without_a_count_is_there_but_not_counted_until_someone_counts_it()

@@ -144,6 +144,31 @@ public sealed class ProductionTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_bulk_germination_from_a_stale_selection_leaves_ready_and_emptied_trays_alone()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+        var plant = await AddPlantAsync(owner);
+        var ready = Container(await StartAsync(owner, plant));
+        await RecordAsync(owner, ready, "ready");
+        var emptied = await StartAsync(owner, plant);
+        await TransferAsync(owner, emptied, 40);
+
+        foreach (var tray in new[] { ready, Container(emptied) })
+        {
+            var request = new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, onlyIfSown = true };
+            Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(owner, $"/api/containers/{tray}/germinated", request));
+        }
+
+        var rows = await ProductionAsync(owner);
+        Assert.Collection(rows.OrderBy(Stage, StringComparer.Ordinal),
+            row => Assert.Equal("PottedOn", Stage(row)),
+            row => Assert.Equal("Ready", Stage(row)));
+    }
+
+    [Fact]
     public async Task Correcting_how_many_were_potted_on_keeps_the_stage()
     {
         await using var app = await CreateAppAsync(database);
