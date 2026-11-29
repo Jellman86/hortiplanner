@@ -295,6 +295,15 @@ export function describeWaiting(eventId: string, description: string) {
   }
 }
 
+/** Keeps a series of writes together under the person who started it. */
+export function recordForCurrentPerson() {
+  const originating = active;
+  return (item: WorkRequest): Promise<Outcome> =>
+    active === originating
+      ? recordWork(item)
+      : Promise.resolve({ kind: "signedOut" });
+}
+
 /** Sends work now, or keeps it on this device if the server can't be reached. */
 export async function recordWork(item: WorkRequest): Promise<Outcome> {
   const originating = active;

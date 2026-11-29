@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   flush,
+  recordForCurrentPerson,
   recordWork,
   stopQueue,
   useQueue,
@@ -272,6 +273,23 @@ describe("originating queue", () => {
   afterEach(() => {
     stopQueue();
     vi.unstubAllGlobals();
+  });
+
+  it("stops a bulk action before sending any work as the next person", async () => {
+    vi.stubGlobal("localStorage", memoryStore());
+    const send = vi.fn(async () => ({
+      ok: true,
+      status: 201,
+      json: async () => ({}),
+    }));
+    vi.stubGlobal("fetch", send);
+    useQueue("Alex");
+    const record = recordForCurrentPerson();
+
+    expect(await record(request("a"))).toMatchObject({ kind: "stored" });
+    useQueue("Kim");
+    expect(await record(request("b"))).toEqual({ kind: "signedOut" });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a lost reply under the person who started the request", async () => {

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
@@ -390,6 +391,22 @@ internal static partial class WorkEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
         await store.LockAsync([id], cancellationToken);
+        if (request.OnlyIfSown)
+        {
+            // Retry the original request even after it moved the tray out of Sown.
+            if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
+            {
+                return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
+            }
+
+            var stages = await ProductionEndpoints.FindStagesAsync([id], db, cancellationToken);
+            if (stages.GetValueOrDefault(id)?.Stage != ProductionStage.Sown
+                || (await store.GetContainerStateAsync(id, cancellationToken)).Contents.Count == 0)
+            {
+                return Refused("NoLongerSown");
+            }
+        }
+
         var work = NewEvent(request.EventId, EventType.Germinated, request.OccurredAt, user, id,
             details: request.CountEventId is { } countId ? new { countEventId = countId } : null);
         var result = await store.AppendAsync(work, cancellationToken);
@@ -796,7 +813,15 @@ internal static partial class WorkEndpoints
         decimal? CostAmount = null,
         bool CostNothing = false);
 
-    internal sealed record GerminatedRequest(Guid EventId, DateTimeOffset OccurredAt, Guid? CountEventId = null, Guid? BatchId = null, int? Counted = null, bool Rough = false);
+    internal sealed record GerminatedRequest(
+        Guid EventId,
+        DateTimeOffset OccurredAt,
+        Guid? CountEventId = null,
+        Guid? BatchId = null,
+        int? Counted = null,
+        bool Rough = false,
+        // Omit false so a single-tray request keeps the fingerprint it had before this field was added.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool OnlyIfSown = false);
 
     /// <param name="All">For a tray nobody has counted: whether all of them were lost, or some.</param>
     internal sealed record LossRequest(Guid EventId, DateTimeOffset OccurredAt, Guid BatchId, int Quantity, LossReason Reason, bool? All = null);

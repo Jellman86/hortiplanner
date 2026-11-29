@@ -75,6 +75,8 @@ export const work = {
     occurredAt?: string,
     details: Partial<Details<Schemas["GerminatedRequest"]>> = {},
   ) => request(onContainer(id, "germinated"), details, occurredAt),
+  germinatedWithoutCount: (id: string) =>
+    work.germinated(id, undefined, { onlyIfSown: true }),
   ready: (id: string, occurredAt?: string) =>
     request(onContainer(id, "ready"), {}, occurredAt),
   lose: (
@@ -242,6 +244,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "Nobody has counted this tray yet. Open it again and say how many you took and how many are left.";
         case "NowCounted":
           return "Someone has counted this tray since. Open it again and say how many were lost.";
+        case "NoLongerSown":
+          return "This tray is no longer in Production at the Sown stage. Open the tray to see what's been recorded.";
         case "Answered":
           return "Someone has already said what this batch cost, so yours wasn't saved. The owner can change it if it's wrong.";
         case "ExaminedForPassport":

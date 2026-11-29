@@ -278,7 +278,8 @@ button.secondary.destructive:hover:not(:disabled) {
   margin-left: 0;
 }
 
-.many-trays.collapsed .many-trays-actions {
+.many-trays.collapsed .many-trays-actions,
+.many-trays.collapsed .many-trays-note {
   display: none;
 }
 
@@ -290,6 +291,10 @@ button.secondary.destructive:hover:not(:disabled) {
 @media (min-width: 900px) {
   .with-sidebar .many-trays.collapsed .many-trays-actions {
     display: grid;
+  }
+
+  .with-sidebar .many-trays.collapsed .many-trays-note {
+    display: block;
   }
 
   .with-sidebar .many-trays.collapsed {

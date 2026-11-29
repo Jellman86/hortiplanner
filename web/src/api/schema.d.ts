@@ -9247,6 +9247,8 @@ export interface components {
             counted?: null | number | string;
             /** @default false */
             rough: boolean;
+            /** @default false */
+            onlyIfSown: boolean;
         };
         GroupFigures: {
             name: string;

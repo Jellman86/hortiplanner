@@ -355,6 +355,10 @@ button.production-row.chosen:hover:not(:disabled) {
   gap: 0.5rem;
 }
 
+.many-trays-actions > :last-child:nth-child(5) {
+  grid-column: 1 / -1;
+}
+
 @media (min-width: 640px) {
   .many-trays-actions {
     grid-template-columns: repeat(4, 1fr);
@@ -362,6 +366,14 @@ button.production-row.chosen:hover:not(:disabled) {
 }
 
 @media (min-width: 900px) {
+  .many-trays-actions:has(> :nth-child(5)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .many-trays-actions > :last-child:nth-child(5) {
+    grid-column: auto;
+  }
+
   .many-trays {
     bottom: 1rem;
   }

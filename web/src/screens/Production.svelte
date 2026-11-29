@@ -44,16 +44,16 @@
   let choosing = $state(false);
   let chosen = $state<Record<string, string>>({});
   let notice = $state("");
-
-  const chosenTrays = $derived(
-    Object.entries(chosen).map(([id, labelCode]) => ({ id, labelCode })),
-  );
+  // While work is being recorded on the chosen trays, the choice stays as it is.
+  let recording = $state(false);
 
   function tap(row: ProductionRow) {
     if (!choosing) {
       onOpen(row.labelCode);
       return;
     }
+
+    if (recording) return;
 
     const next = { ...chosen };
 
@@ -67,6 +67,7 @@
   }
 
   function chooseShown() {
+    if (recording) return;
     chosen = Object.fromEntries([
       ...Object.entries(chosen),
       ...shown.map((row) => [row.containerId, row.labelCode]),
@@ -87,6 +88,18 @@
   let text = $state("");
   let place = $state("");
   let supplier = $state("");
+
+  // Production reports one stage per tray, even on trays with several batches. Filters don't change its stage.
+  const trayStages = $derived(
+    new Map(rows.map((row) => [row.containerId, row.stage])),
+  );
+  const chosenTrays = $derived(
+    Object.entries(chosen).map(([id, labelCode]) => ({
+      id,
+      labelCode,
+      sown: trayStages.get(id) === "Sown",
+    })),
+  );
 
   const now = new Date();
   const daysAt = (since: string | null | undefined) =>
@@ -164,6 +177,7 @@
       <button
         class="secondary"
         aria-pressed={choosing}
+        disabled={recording}
         onclick={() => {
           choosing = !choosing;
           chosen = {};
@@ -171,7 +185,7 @@
         }}>{choosing ? "Stop choosing" : "Choose several"}</button
       >
       {#if choosing}
-        <button class="secondary" onclick={chooseShown}
+        <button class="secondary" disabled={recording} onclick={chooseShown}
           >Choose all {shown.length} shown</button
         >
       {/if}
@@ -253,6 +267,7 @@
         caption="Everything growing"
         onSelect={tap}
         chosen={choosing ? (row) => !!chosen[row.containerId] : undefined}
+        choosingDisabled={recording}
       />
     </div>
   {/if}
@@ -264,6 +279,7 @@
           class="plant-card production-row"
           class:chosen={!!chosen[row.containerId]}
           aria-pressed={choosing ? !!chosen[row.containerId] : undefined}
+          disabled={recording}
           onclick={() => tap(row)}
         >
           <PlantThumb
@@ -296,6 +312,7 @@
   {#if choosing && chosenTrays.length > 0}
     <ManyTrays
       trays={chosenTrays}
+      bind:busy={recording}
       onDone={finished}
       {onLabels}
       onClear={() => (chosen = {})}

@@ -9420,6 +9420,10 @@
           "rough": {
             "type": "boolean",
             "default": false
+          },
+          "onlyIfSown": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
