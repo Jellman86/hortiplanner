@@ -10,7 +10,7 @@ namespace Hortiplanner.Api.Buying;
 /// <summary>Money out. For the owner.</summary>
 internal static class PurchaseEndpoints
 {
-    private const int MaxReceiptBytes = 10 * 1024 * 1024;
+    internal const int MaxReceiptBytes = 10 * 1024 * 1024;
 
     public static void MapPurchaseEndpoints(this IEndpointRouteBuilder app)
     {
@@ -25,7 +25,7 @@ internal static class PurchaseEndpoints
             .Produces<PurchaseRefused>(StatusCodes.Status409Conflict);
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
-        purchases.MapPost("/read-invoice", ReadInvoiceAsync).Produces<InvoiceDraft>();
+        purchases.MapPost("/read-invoice", InvoiceReadEndpoint.ReadAsync).Produces<InvoiceDraft>();
     }
 
     internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -169,29 +169,6 @@ internal static class PurchaseEndpoints
         }
 
         return content.StartsWith("%PDF-"u8) ? "application/pdf" : null;
-    }
-
-    /// <summary>Suggests a purchase from a supplier's PDF invoice, for a person to check before saving.</summary>
-    private static async Task<IResult> ReadInvoiceAsync(HttpRequest request, CancellationToken cancellationToken)
-    {
-        using var buffer = new MemoryStream();
-        await request.Body.CopyToAsync(buffer, cancellationToken);
-        var content = buffer.ToArray();
-
-        if (content.Length is 0 or > MaxReceiptBytes || !content.AsSpan().StartsWith("%PDF-"u8))
-        {
-            return TypedResults.BadRequest();
-        }
-
-        try
-        {
-            return TypedResults.Ok(InvoiceReader.Read(content));
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // A damaged or unusual PDF: the person types the purchase in instead.
-            return TypedResults.UnprocessableEntity();
-        }
     }
 
     private static async Task<IResult> AddReceiptAsync(Guid id, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)

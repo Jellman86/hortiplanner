@@ -10,9 +10,11 @@ async function standIn(
     ratesFail = false,
     purchases = [] as unknown[],
     onCorrect,
+    onRead,
   }: {
     ratesFail?: boolean;
     purchases?: unknown[];
+    onRead?: () => Promise<string>;
     onCorrect?: (
       id: string,
       body: Record<string, unknown>,
@@ -26,6 +28,15 @@ async function standIn(
     if (path === "/api/purchases" && request.method() === "POST") {
       saved.push(request.postDataJSON());
       await route.fulfill({ status: 201, json: {} });
+      return;
+    }
+
+    if (path === "/api/purchases/read-invoice" && onRead) {
+      const body = await onRead();
+      // The reading may have been stopped while it waited.
+      await route
+        .fulfill({ contentType: "application/x-ndjson", body })
+        .catch(() => undefined);
       return;
     }
 
@@ -401,4 +412,157 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   await expect(button(page, "Save purchase")).toBeVisible();
   await expect(button(page, "Cancel")).toHaveCount(0);
   await expect(page.getByText(/10 Apr, INV-42A/)).toBeVisible();
+});
+
+const hillside = "0193a6f0-0000-7000-8000-0000000000b1";
+const pdf = {
+  name: "invoice.pdf",
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.7 made up for the test"),
+};
+
+/** The server's answer, a line at a time, for an invoice with a VAT column, a supplier it knows and a discount. */
+const streamed = [
+  { stage: "Reading" },
+  { stage: "Checking" },
+  {
+    stage: "Done",
+    draft: {
+      reference: "INV-30418",
+      date: "2026-10-05",
+      supplierName: "Hillside Plants",
+      supplierId: hillside,
+      totals: { net: 136.11, vat: 23.17, total: 159.28 },
+      vatRounding: "Total",
+      source: "TextLayer",
+      warnings: [{ code: "DiscountSpread", found: 13.79, printed: null }],
+      lines: [
+        {
+          description: "Lavender 'Hidcote' 9cm",
+          quantity: 24,
+          netCost: 45.36,
+          unitPrice: 2.1,
+          vatBand: "Standard",
+          vat: null,
+          isPlants: true,
+          unsure: false,
+          unsureReason: null,
+        },
+        {
+          description: "Tomato 'Sungold' plug plants",
+          quantity: 50,
+          netCost: 20.25,
+          unitPrice: 0.45,
+          vatBand: "Zero",
+          vat: null,
+          isPlants: true,
+          unsure: true,
+          unsureReason: "DoesntAddUp",
+        },
+        {
+          description: "Carriage",
+          quantity: 1,
+          netCost: 12,
+          unitPrice: 12,
+          vatBand: "Standard",
+          vat: null,
+          isPlants: false,
+          unsure: false,
+          unsureReason: null,
+        },
+      ],
+    },
+  },
+]
+  .map((line) => JSON.stringify(line))
+  .join("\n");
+
+const fileInput = (page: Page) =>
+  page.locator("label.file-link input[type=file]");
+
+test("a read invoice fills in each item's VAT rate, the supplier and what to check, and can be cleared", async ({
+  page,
+}) => {
+  await standIn(page, [], { onRead: () => Promise.resolve(streamed) });
+  await openPurchases(page);
+  await fileInput(page).setInputFiles(pdf);
+
+  const supplier = page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select");
+  const items = page.locator(".card", { has: page.getByLabel("Item") });
+  await expect(items).toHaveCount(3);
+  await expect(supplier).toHaveValue(hillside);
+  await expect(page.getByLabel("VAT rate").nth(0)).toHaveValue("20");
+  await expect(page.getByLabel("VAT rate").nth(1)).toHaveValue("0");
+  await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-30418");
+  await expect(
+    page.getByText(
+      "Filled in 3 items from the invoice. Please check them against it. You can change, add or remove anything before saving.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "The supplier is set to Hillside Plants, from the name on the invoice.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "A discount of £13.79 on the invoice has been taken off the items in proportion.",
+    ),
+  ).toBeVisible();
+  await expect(
+    items
+      .nth(1)
+      .getByText(
+        "The quantity and price on the invoice don't come to this cost, so please check it.",
+      ),
+  ).toBeVisible();
+  await expect(
+    items.nth(2).getByRole("button", { name: "Plants", exact: true }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("VAT at 20%: £11.47")).toBeVisible();
+
+  // Everything stays editable, and clearing the form leaves one empty item.
+  await items.nth(0).getByLabel("Item").fill("Lavender 'Munstead' 9cm");
+  await button(page, "Clear the form").click();
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0).getByLabel("Item")).toHaveValue("");
+  await expect(supplier).toHaveValue("");
+  await expect(page.getByLabel("Invoice reference")).toHaveValue("");
+  await expect(button(page, "Clear the form")).toHaveCount(0);
+});
+
+test("reading an invoice shows its progress and can be stopped, leaving the form as it was", async ({
+  page,
+}) => {
+  let answer: (body: string) => void = () => undefined;
+  await standIn(page, [], {
+    onRead: () => new Promise<string>((resolve) => (answer = resolve)),
+  });
+  await openPurchases(page);
+  const item = page.getByLabel("Item");
+  await item.fill("Compost 50L");
+
+  await fileInput(page).setInputFiles(pdf);
+  const status = page.locator(".reading-progress [role=status]");
+  await expect(status).toHaveText(
+    /^(Sending the invoice…( \d+%)?|Reading the invoice…)$/,
+  );
+  await expect(page.locator(".reading-spinner")).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "Reading the invoice" }),
+  ).toBeVisible();
+  await expectAccessible(page, "Purchases, reading an invoice");
+
+  await button(page, "Stop reading the invoice").click();
+  await expect(
+    page.getByText(
+      "Reading the invoice was stopped, so nothing was filled in.",
+    ),
+  ).toBeVisible();
+  await expect(page.locator(".reading-progress")).toHaveCount(0);
+  await expect(item).toHaveValue("Compost 50L");
+  await expect(button(page, "Clear the form")).toHaveCount(0);
+  answer(streamed);
 });

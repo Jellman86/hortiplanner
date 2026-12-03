@@ -9245,10 +9245,18 @@ export interface components {
         };
         DraftLine: {
             description: string;
-            /** Format: int32 */
+            /** Format: double */
             quantity: null | number | string;
             /** Format: double */
             netCost: number | string;
+            /** Format: double */
+            unitPrice: null | number | string;
+            vatBand: null | string;
+            /** Format: double */
+            vat: null | number | string;
+            isPlants: boolean;
+            unsure: boolean;
+            unsureReason: null | string;
         };
         EditBatchRequest: {
             /** Format: uuid */
@@ -9443,6 +9451,13 @@ export interface components {
             /** Format: date */
             date: null | string;
             lines: components["schemas"]["DraftLine"][];
+            supplierName: null | string;
+            /** Format: uuid */
+            supplierId: null | string;
+            totals: components["schemas"]["InvoiceTotals"];
+            vatRounding: null | string;
+            warnings: components["schemas"]["InvoiceWarning"][];
+            source: string;
         };
         InvoiceIssued: {
             /** Format: uuid */
@@ -9495,6 +9510,21 @@ export interface components {
             credited: boolean;
             /** Format: uuid */
             creditsInvoiceId: null | string;
+        };
+        InvoiceTotals: {
+            /** Format: double */
+            net: null | number | string;
+            /** Format: double */
+            vat: null | number | string;
+            /** Format: double */
+            total: null | number | string;
+        };
+        InvoiceWarning: {
+            code: string;
+            /** Format: double */
+            found: null | number | string;
+            /** Format: double */
+            printed: null | number | string;
         };
         IssueDraft: {
             partA: null | string;
