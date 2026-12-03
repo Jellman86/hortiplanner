@@ -220,8 +220,9 @@ internal static class InvoiceReadEndpoint
             var rows = InvoiceText.Rows(content);
             return (InvoiceReader.Read(rows, nurseryName), rows.Sum(row => row.Words.Count));
         }
-        catch (Exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // An unreadable text layer can still be read from the rendered pages by OCR.
             return (null, 0);
         }
     }
