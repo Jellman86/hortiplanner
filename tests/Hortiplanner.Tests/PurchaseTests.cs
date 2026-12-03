@@ -483,4 +483,68 @@ public sealed class PurchaseTests(PostgresFixture database)
         // Nothing was changed by any of them.
         Assert.Equal(id, (await ListAsync(nursery.Owner)).EnumerateArray().Single().GetProperty("id").GetGuid());
     }
+
+    /// <summary>
+    /// Holds a purchase as a change does, runs a request that must wait for it, then voids the purchase as the change
+    /// would and lets the request go on.
+    /// </summary>
+    private static async Task<HttpStatusCode> WhileBeingChangedAsync(TwoPersonNursery nursery, Guid id, Func<Task<HttpStatusCode>> request)
+    {
+        await using var scope = nursery.App.Services.CreateAsyncScope();
+        var connectionString = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>().Database.GetConnectionString();
+        await using var hold = new NpgsqlConnection(connectionString);
+        await hold.OpenAsync(Cancellation);
+        await using var transaction = await hold.BeginTransactionAsync(Cancellation);
+
+        async Task<object?> RunAsync(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, hold, transaction);
+            command.Parameters.AddWithValue("id", id);
+            return await command.ExecuteScalarAsync(Cancellation);
+        }
+
+        await RunAsync("SELECT 1 FROM purchases WHERE id = @id FOR UPDATE");
+        var waiting = request();
+
+        // Until the request is waiting on the purchase.
+        for (var tries = 0; tries < 200 && !waiting.IsCompleted; tries++)
+        {
+            if (Convert.ToInt64(await RunAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND @id IS NOT NULL"), System.Globalization.CultureInfo.InvariantCulture) > 0)
+            {
+                break;
+            }
+
+            await Task.Delay(50, Cancellation);
+        }
+
+        await RunAsync("UPDATE purchases SET voided_at = now() WHERE id = @id");
+        await transaction.CommitAsync(Cancellation);
+        return await waiting;
+    }
+
+    [Fact]
+    public async Task Paying_a_purchase_being_changed_finds_it_voided()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
+
+        var status = await WhileBeingChangedAsync(nursery, id, () => PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/paid", new { paidOn = Today }));
+
+        Assert.Equal(HttpStatusCode.NotFound, status);
+    }
+
+    [Fact]
+    public async Task A_receipt_for_a_purchase_being_changed_finds_it_voided()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
+
+        var status = await WhileBeingChangedAsync(nursery, id, async () =>
+        {
+            using var reply = await UploadAsync(nursery.Owner, id, Png);
+            return reply.StatusCode;
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, status);
+    }
 }
