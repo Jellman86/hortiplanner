@@ -103,6 +103,15 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await costs.nth(0).click();
   await expect(vats.nth(0)).toHaveValue("0.07");
 
+  // An item put in by mistake can be taken out before saving.
+  await button(page, "Add another item").click();
+  await items.nth(3).getByLabel("Item").fill("Typed by mistake");
+  await costs.nth(3).fill("50");
+  await expect(page.getByText("Cost before VAT: £50.99")).toBeVisible();
+  await items.nth(3).getByRole("button", { name: "Remove this item" }).click();
+  await expect(items).toHaveCount(3);
+  await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
+
   await button(page, "Save purchase").click();
   await expect.poll(() => saved.length).toBe(1);
   const body = saved[0] as { lines: { netCost: number; vat: number }[] };

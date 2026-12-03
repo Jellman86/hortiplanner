@@ -32,6 +32,7 @@
   let ratesKnown = $state<boolean | null>(null);
 
   const emptyLine = () => ({
+    key: crypto.randomUUID(),
     description: "",
     quantity: "",
     net: "",
@@ -97,6 +98,7 @@
 
         if (draft.lines.length > 0) {
           lines = draft.lines.map((line) => ({
+            key: crypto.randomUUID(),
             description: line.description,
             quantity: line.quantity === null ? "" : String(line.quantity),
             net: String(line.netCost),
@@ -294,7 +296,7 @@
           {#if readNote}<p class="muted" role="status">{readNote}</p>{/if}
           <label>Invoice reference <input bind:value={reference} /></label>
 
-          {#each lines as line, index (index)}
+          {#each lines as line, index (line.key)}
             <div class="card">
               <label
                 >Item <input bind:value={line.description} required /></label
@@ -360,6 +362,15 @@
                   /></label
                 >
               </div>
+              {#if lines.length > 1}
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={() =>
+                    (lines = lines.filter((other) => other.key !== line.key))}
+                  ><Trash2 size={16} aria-hidden="true" />Remove this item</button
+                >
+              {/if}
             </div>
           {/each}
 
@@ -629,7 +640,7 @@
   /* The rate and the VAT it comes to, side by side even on a phone. */
   .purchase-vat {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
   }
 
