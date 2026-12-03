@@ -8,78 +8,233 @@ using Microsoft.Extensions.Options;
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
-/// Suggests a purchase from a supplier's PDF invoice, for a person to check before saving. Asked for
+/// Suggests a purchase from a supplier's PDF or photographed invoice, for a person to check before saving. Asked for
 /// "application/x-ndjson", it answers a line at a time as it goes, such as <c>{"stage":"Reading"}</c>, and ends with
 /// <c>{"stage":"Done","draft":{…}}</c>, so a slower reader can show its progress; otherwise it answers with the draft.
 /// </summary>
 internal static class InvoiceReadEndpoint
 {
     private const string Stream = "application/x-ndjson";
+    private const int MinimumTextLayerWords = 25;
+    internal const string OcrUnavailableReason = "OcrUnavailable";
 
     /// <summary>One step of reading an invoice, sent as a line of its own while streaming.</summary>
-    internal sealed record ReadProgress(string Stage, int? Page = null, int? Pages = null, InvoiceDraft? Draft = null);
+    internal sealed record ReadProgress(string Stage, int? Page = null, int? Pages = null, InvoiceDraft? Draft = null, string? Reason = null);
 
-    public static async Task<IResult> ReadAsync(HttpRequest request, HortiplannerDbContext db, TimeProvider clock, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+    private sealed record DraftOutcome(InvoiceDraft? Draft, string? FailureReason = null);
+
+    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null);
+
+    public static async Task<IResult> ReadAsync(
+        HttpRequest request,
+        HortiplannerDbContext db,
+        InvoiceOcrClient ocr,
+        TimeProvider clock,
+        IOptions<JsonOptions> json,
+        CancellationToken cancellationToken)
     {
-        using var buffer = new MemoryStream();
-        await request.Body.CopyToAsync(buffer, cancellationToken);
-        var content = buffer.ToArray();
+        var (content, tooLarge) = await ReadBodyAsync(request.Body, cancellationToken);
 
-        if (content.Length is 0 or > PurchaseEndpoints.MaxReceiptBytes || !content.AsSpan().StartsWith("%PDF-"u8))
+        if (tooLarge)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
+
+        if (content.Length == 0 || InvoiceText.DetectContentType(content) is not { } contentType)
         {
             return TypedResults.BadRequest();
         }
 
         if (!request.Headers.Accept.Any(accept => accept?.Contains(Stream, StringComparison.OrdinalIgnoreCase) == true))
         {
-            var draft = await DraftAsync(content, db, clock, cancellationToken);
-            return draft is null ? TypedResults.UnprocessableEntity() : TypedResults.Ok(draft);
+            return await PlainResultAsync(content, contentType, db, ocr, clock, cancellationToken);
         }
 
-        return Results.Stream(
-            async stream =>
-            {
-                async Task SendAsync(ReadProgress progress)
-                {
-                    await JsonSerializer.SerializeAsync(stream, progress, json.Value.SerializerOptions, cancellationToken);
-                    await stream.WriteAsync("\n"u8.ToArray(), cancellationToken);
-                    await stream.FlushAsync(cancellationToken);
-                }
-
-                await SendAsync(new ReadProgress("Reading"));
-                InvoiceDraft? draft;
-
-                try
-                {
-                    draft = await DraftAsync(content, db, clock, cancellationToken, () => SendAsync(new ReadProgress("Checking")));
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    // The stream always ends with what happened, so the page never waits for nothing.
-                    draft = null;
-                }
-
-                await SendAsync(draft is null ? new ReadProgress("Failed") : new ReadProgress("Done", Draft: draft));
-            },
-            Stream);
+        return Results.Stream(stream => StreamResultAsync(stream, content, contentType, db, ocr, clock, json.Value.SerializerOptions, cancellationToken), Stream);
     }
 
-    /// <summary>The draft, or null when the PDF can't be read, such as a damaged or unusual one.</summary>
-    private static async Task<InvoiceDraft?> DraftAsync(byte[] content, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken, Func<Task>? checking = null)
+    private static async Task<(byte[] Content, bool TooLarge)> ReadBodyAsync(Stream body, CancellationToken cancellationToken)
     {
-        var settings = await db.GetNurserySettingsAsync(cancellationToken);
-        InvoiceReading reading;
+        using var memory = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+
+        while ((read = await body.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            memory.Write(buffer, 0, read);
+
+            if (memory.Length > PurchaseEndpoints.MaxReceiptBytes)
+            {
+                return ([], true);
+            }
+        }
+
+        return (memory.ToArray(), false);
+    }
+
+    private static async Task<IResult> PlainResultAsync(
+        byte[] content,
+        string contentType,
+        HortiplannerDbContext db,
+        InvoiceOcrClient ocr,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await DraftAsync(content, contentType, db, ocr, clock, cancellationToken);
+
+        if (outcome.Draft is not null)
+        {
+            return TypedResults.Ok(outcome.Draft);
+        }
+
+        return string.Equals(outcome.FailureReason, OcrUnavailableReason, StringComparison.Ordinal)
+            ? TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable)
+            : TypedResults.UnprocessableEntity();
+    }
+
+    private static async Task StreamResultAsync(
+        Stream stream,
+        byte[] content,
+        string contentType,
+        HortiplannerDbContext db,
+        InvoiceOcrClient ocr,
+        TimeProvider clock,
+        JsonSerializerOptions jsonOptions,
+        CancellationToken cancellationToken)
+    {
+        async Task SendAsync(ReadProgress progress)
+        {
+            await JsonSerializer.SerializeAsync(stream, progress, jsonOptions, cancellationToken);
+            await stream.WriteAsync("\n"u8.ToArray(), cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+        }
+
+        await SendAsync(new ReadProgress("Reading"));
+        DraftOutcome outcome;
 
         try
         {
-            reading = InvoiceReader.Read(content, settings.NurseryName);
+            outcome = await DraftAsync(
+                content,
+                contentType,
+                db,
+                ocr,
+                clock,
+                cancellationToken,
+                (page, pages) => SendAsync(new ReadProgress("Reading", page, pages)),
+                () => SendAsync(new ReadProgress("Checking")));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The person types the purchase in instead.
-            return null;
+            // The stream always ends with what happened, so the page never waits for nothing.
+            outcome = new DraftOutcome(null);
         }
 
+        await SendAsync(outcome.Draft is null
+            ? new ReadProgress("Failed", Reason: outcome.FailureReason)
+            : new ReadProgress("Done", Draft: outcome.Draft));
+    }
+
+    /// <summary>The draft, or a failure reason when the invoice can't be read.</summary>
+    private static async Task<DraftOutcome> DraftAsync(
+        byte[] content,
+        string contentType,
+        HortiplannerDbContext db,
+        InvoiceOcrClient ocr,
+        TimeProvider clock,
+        CancellationToken cancellationToken,
+        Func<int, int, Task>? onPage = null,
+        Func<Task>? checking = null)
+    {
+        var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        var extraction = string.Equals(contentType, "application/pdf", StringComparison.Ordinal)
+            ? await ExtractPdfAsync(content, settings.NurseryName, ocr, onPage, cancellationToken)
+            : await ExtractPhotoAsync(content, contentType, settings.NurseryName, ocr, onPage, cancellationToken);
+
+        if (extraction.Reading is null)
+        {
+            return new DraftOutcome(null, extraction.FailureReason);
+        }
+
+        var draft = await ReconcileAsync(extraction.Reading, extraction.Source, db, clock, checking, cancellationToken);
+        return new DraftOutcome(draft);
+    }
+
+    private static async Task<Extraction> ExtractPdfAsync(
+        byte[] content,
+        string? nurseryName,
+        InvoiceOcrClient ocr,
+        Func<int, int, Task>? onPage,
+        CancellationToken cancellationToken)
+    {
+        var (pdfReading, wordCount) = TryReadPdfText(content, nurseryName);
+        var looksScanned = pdfReading is not null && pdfReading.Lines.Count == 0 && wordCount < MinimumTextLayerWords;
+
+        if (pdfReading is not null && !looksScanned)
+        {
+            return new Extraction(pdfReading, "TextLayer");
+        }
+
+        if (!ocr.IsConfigured)
+        {
+            return looksScanned && wordCount == 0
+                ? new Extraction(null, "TextLayer", OcrUnavailableReason)
+                : new Extraction(pdfReading, "TextLayer");
+        }
+
+        var ocrRows = await ocr.ReadAsync(content, "application/pdf", onPage, cancellationToken);
+
+        if (ocrRows is not null)
+        {
+            return new Extraction(InvoiceReader.Read(ocrRows, nurseryName), "Ocr");
+        }
+
+        return pdfReading is not null && wordCount > 0
+            ? new Extraction(pdfReading, "TextLayer")
+            : new Extraction(null, "TextLayer", pdfReading is not null ? OcrUnavailableReason : null);
+    }
+
+    private static async Task<Extraction> ExtractPhotoAsync(
+        byte[] content,
+        string contentType,
+        string? nurseryName,
+        InvoiceOcrClient ocr,
+        Func<int, int, Task>? onPage,
+        CancellationToken cancellationToken)
+    {
+        if (!ocr.IsConfigured)
+        {
+            return new Extraction(null, "Ocr", OcrUnavailableReason);
+        }
+
+        var ocrRows = await ocr.ReadAsync(content, contentType, onPage, cancellationToken);
+        return ocrRows is null
+            ? new Extraction(null, "Ocr", OcrUnavailableReason)
+            : new Extraction(InvoiceReader.Read(ocrRows, nurseryName), "Ocr");
+    }
+
+    private static (InvoiceReading? Reading, int WordCount) TryReadPdfText(byte[] content, string? nurseryName)
+    {
+        try
+        {
+            var rows = InvoiceText.Rows(content);
+            return (InvoiceReader.Read(rows, nurseryName), rows.Sum(row => row.Words.Count));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // An unreadable text layer can still be read from the rendered pages by OCR.
+            return (null, 0);
+        }
+    }
+
+    private static async Task<InvoiceDraft?> ReconcileAsync(
+        InvoiceReading reading,
+        string source,
+        HortiplannerDbContext db,
+        TimeProvider clock,
+        Func<Task>? checking,
+        CancellationToken cancellationToken)
+    {
         if (checking is not null && (reading.Totals.Net ?? reading.Totals.Vat ?? reading.Totals.Total) is not null)
         {
             await checking();
@@ -94,7 +249,7 @@ internal static class InvoiceReadEndpoint
 
         try
         {
-            var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(standard, reduced));
+            var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(standard, reduced), source);
             var match = SupplierMatch.Find(suppliers.Select(supplier => (supplier.Id, supplier.Name)).ToList(), reading.SupplierName, reading.Text);
 
             return draft with

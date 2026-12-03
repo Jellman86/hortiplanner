@@ -29,8 +29,27 @@ describe("reading progress", () => {
     expect(stageSentence({ stage: "Cancelled", percent: null })).toBe(
       "Reading the invoice was stopped, so nothing was filled in.",
     );
-    expect(stageSentence({ stage: "Failed", percent: null })).toMatch(
-      /please type the purchase in\.$/,
+    expect(stageSentence({ stage: "Failed", percent: null })).toBe(
+      "That invoice couldn't be read, so please type the purchase in.",
+    );
+    expect(
+      stageSentence({
+        stage: "Failed",
+        percent: null,
+        reason: "OcrUnavailable",
+      }),
+    ).toBe(
+      "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.",
+    );
+    expect(
+      stageSentence({ stage: "Failed", percent: null, reason: "Unsupported" }),
+    ).toBe(
+      "That file isn't a PDF or a photo that can be read. Please choose a PDF, or a JPEG, PNG or WebP photo, or type the purchase in.",
+    );
+    expect(
+      stageSentence({ stage: "Failed", percent: null, reason: "TooLarge" }),
+    ).toBe(
+      "That file is bigger than 10 MB. Please choose a smaller one or type the purchase in.",
     );
   });
 
@@ -56,6 +75,10 @@ describe("reading progress", () => {
       { stage: "Checking", percent: null },
       { stage: "ReadingPage", percent: null, page: 1, pages: 2 },
     ]);
+    expect(stateOf({ stage: "Reading", page: 1, pages: 1 })).toEqual({
+      stage: "Reading",
+      percent: null,
+    });
     expect(stateOf({ stage: "Done", draft: null })).toBeNull();
   });
 });

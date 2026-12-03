@@ -16,6 +16,7 @@ export interface ReadingState {
   percent: number | null;
   page?: number | null;
   pages?: number | null;
+  reason?: string | null;
 }
 
 /** A whole number from 0 to 100, or null when the size isn't known. */
@@ -45,7 +46,19 @@ export function stageSentence(state: ReadingState): string {
     case "Done":
       return "The invoice has been read.";
     case "Failed":
-      return "That PDF couldn't be read. Photos and scans can't be read yet, so please type the purchase in.";
+      if (state.reason === "TooLarge") {
+        return "That file is bigger than 10 MB. Please choose a smaller one or type the purchase in.";
+      }
+
+      if (state.reason === "Unsupported") {
+        return "That file isn't a PDF or a photo that can be read. Please choose a PDF, or a JPEG, PNG or WebP photo, or type the purchase in.";
+      }
+
+      if (state.reason === "OcrUnavailable") {
+        return "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.";
+      }
+
+      return "That invoice couldn't be read, so please type the purchase in.";
     case "Cancelled":
       return "Reading the invoice was stopped, so nothing was filled in.";
   }

@@ -17,7 +17,7 @@ internal static class InvoiceReconciler
     public const string VatUnclear = "VatUnclear";
     public const string NoAmount = "NoAmount";
 
-    public static InvoiceDraft Reconcile(InvoiceReading reading, VatPercentages rates)
+    public static InvoiceDraft Reconcile(InvoiceReading reading, VatPercentages rates, string source = "TextLayer")
     {
         var warnings = new List<InvoiceWarning>();
         var discounts = reading.Discounts.ToList();
@@ -48,7 +48,7 @@ internal static class InvoiceReconciler
             new InvoiceTotals(totals.Net, totals.Vat, totals.Total),
             rounding,
             warnings,
-            "TextLayer");
+            source);
     }
 
     private static DraftLine Draft(WorkLine line) => new(

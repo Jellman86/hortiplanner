@@ -1,12 +1,13 @@
-// Sends a supplier's PDF invoice to be read, reporting how much has been sent and, as the server reads it, each stage
-// it reaches. The server answers a line of JSON at a time, such as {"stage":"Reading"}, and ends with the draft.
+// Sends a supplier's PDF or photographed invoice to be read, reporting how much has been sent and, as the server reads
+// it, each stage it reaches. The server answers a line of JSON at a time, such as {"stage":"Reading"}, and ends with
+// the draft.
 
 import type { Schemas } from "./types";
 import { uploadPercent, type ReadingState } from "./readingProgress";
 
 export type ReadResult =
   | { kind: "read"; draft: Schemas["InvoiceDraft"] }
-  | { kind: "failed" }
+  | { kind: "failed"; reason?: string | null }
   | { kind: "cancelled" };
 
 interface StreamedLine {
@@ -14,6 +15,7 @@ interface StreamedLine {
   page?: number | null;
   pages?: number | null;
   draft?: Schemas["InvoiceDraft"] | null;
+  reason?: string | null;
 }
 
 /** The complete lines in what's arrived so far, and what's left over for the next time. */
@@ -34,7 +36,8 @@ export function completeLines(text: string): {
 export function stateOf(line: StreamedLine): ReadingState | null {
   switch (line.stage) {
     case "Reading":
-      return line.page && line.pages
+      // A single page, such as a photo, reads as the whole invoice rather than "page 1 of 1".
+      return line.page && line.pages && line.pages > 1
         ? {
             stage: "ReadingPage",
             percent: null,
@@ -73,6 +76,8 @@ export function readInvoice(
           onProgress(state);
         } else if (line.stage === "Done" && line.draft) {
           result = { kind: "read", draft: line.draft };
+        } else if (line.stage === "Failed") {
+          result = { kind: "failed", reason: line.reason ?? null };
         }
       }
     };
@@ -101,6 +106,21 @@ export function readInvoice(
     };
     request.onload = () => {
       signal.removeEventListener("abort", stop);
+
+      if (request.status === 413) {
+        resolve({ kind: "failed", reason: "TooLarge" });
+        return;
+      }
+
+      if (request.status === 400) {
+        resolve({ kind: "failed", reason: "Unsupported" });
+        return;
+      }
+
+      if (request.status === 503) {
+        resolve({ kind: "failed", reason: "OcrUnavailable" });
+        return;
+      }
 
       if (request.status < 200 || request.status >= 300) {
         resolve({ kind: "failed" });

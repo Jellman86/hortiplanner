@@ -115,12 +115,22 @@
   let readSupplierId: string | null = null;
   let readDate: string | null = null;
 
-  /** Fills the form from a supplier's PDF invoice, for a person to check before saving. */
+  const maxInvoiceBytes = 10 * 1024 * 1024;
+
+  /** Fills the form from a supplier's PDF or photographed invoice, for a person to check before saving. */
   const readInvoice = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
 
     if (!file) {
+      return;
+    }
+
+    if (file.size > maxInvoiceBytes) {
+      input.value = "";
+      readNote = [
+        stageSentence({ stage: "Failed", percent: null, reason: "TooLarge" }),
+      ];
       return;
     }
 
@@ -143,7 +153,13 @@
         }
 
         if (result.kind === "failed") {
-          readNote = [stageSentence({ stage: "Failed", percent: null })];
+          readNote = [
+            stageSentence({
+              stage: "Failed",
+              percent: null,
+              reason: result.reason ?? null,
+            }),
+          ];
           return;
         }
 
@@ -488,10 +504,10 @@
             {:else}
               <label class="file-link">
                 <FileUp size={16} aria-hidden="true" />
-                <span>Fill in from the supplier's PDF invoice</span>
+                <span>Fill in from an invoice PDF or photo</span>
                 <input
                   type="file"
-                  accept="application/pdf"
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
                   onchange={readInvoice}
                 />
               </label>

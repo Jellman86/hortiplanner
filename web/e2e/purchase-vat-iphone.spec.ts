@@ -276,7 +276,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     ),
   ).toBeVisible();
   await expect(
-    page.getByText("Fill in from the supplier's PDF invoice"),
+    page.getByText("Fill in from an invoice PDF or photo"),
   ).toHaveCount(0);
 
   // Supplier and date are locked because a batch has been started from this purchase.
@@ -565,4 +565,33 @@ test("reading an invoice shows its progress and can be stopped, leaving the form
   await expect(item).toHaveValue("Compost 50L");
   await expect(button(page, "Clear the form")).toHaveCount(0);
   answer(streamed);
+});
+
+test("a photographed invoice can be uploaded and shows a clear message when OCR is unavailable", async ({
+  page,
+}) => {
+  const unavailable = [
+    { stage: "Reading" },
+    { stage: "Failed", reason: "OcrUnavailable" },
+  ]
+    .map((line) => JSON.stringify(line))
+    .join("\n");
+  await standIn(page, [], { onRead: () => Promise.resolve(unavailable) });
+  await openPurchases(page);
+
+  await expect(fileInput(page)).toHaveAttribute(
+    "accept",
+    "application/pdf,image/jpeg,image/png,image/webp",
+  );
+  await fileInput(page).setInputFiles({
+    name: "invoice-photo.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  });
+
+  await expect(
+    page.getByText(
+      "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.",
+    ),
+  ).toBeVisible();
 });
