@@ -1,0 +1,5 @@
+rapidocr==3.10.0
+openvino==2026.5.0
+opencv-python-headless==5.1.0.95
+pypdfium2==5.15.2
+pillow==13.0.0

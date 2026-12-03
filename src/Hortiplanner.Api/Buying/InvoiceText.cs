@@ -69,8 +69,34 @@ internal static class InvoiceText
         return size > 0 ? size : Math.Max(word.BoundingBox.Height * 1.4, 1);
     }
 
+    /// <summary>Goes by the file's own first bytes, so a mislabelled file can't be treated as an invoice.</summary>
+    internal static string? DetectContentType(ReadOnlySpan<byte> content)
+    {
+        if (content.StartsWith("%PDF-"u8))
+        {
+            return "application/pdf";
+        }
+
+        if (content.StartsWith<byte>([0xFF, 0xD8, 0xFF]))
+        {
+            return "image/jpeg";
+        }
+
+        if (content.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            return "image/png";
+        }
+
+        if (content.Length >= 12 && content[..4].SequenceEqual("RIFF"u8) && content[8..12].SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
+        return null;
+    }
+
     /// <summary>Soft hyphens, dashes, curly quotes and non-breaking spaces read as the plain characters they look like.</summary>
-    private static string Clean(string text) => text
+    internal static string Clean(string text) => text
         .Replace('\u00AD', '-')
         .Replace('\u2010', '-')
         .Replace('\u2011', '-')

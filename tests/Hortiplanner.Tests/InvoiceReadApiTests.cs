@@ -1,20 +1,31 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
+using Hortiplanner.Api.Buying;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
 namespace Hortiplanner.Tests;
 
-/// <summary>Reading a supplier's PDF invoice through the API: the supplier it's matched to, and the progress it streams.</summary>
+/// <summary>Reading a supplier's PDF or photographed invoice through the API: supplier matching, OCR fallback, and streamed progress.</summary>
 public sealed class InvoiceReadApiTests(PostgresFixture database)
 {
+    private static readonly byte[] MinimalPng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+
+    // Valid 1-page blank PDF with no text layer, resembling an image-only scan.
+    private static readonly byte[] BlankPdf = Encoding.ASCII.GetBytes(
+        "%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer<< /Size 4 /Root 1 0 R >>\nstartxref\n190\n%%EOF\n");
+
     private static async Task<Guid> AddSupplierAsync(HttpClient owner, string name) =>
         Json(await PostForTextAsync(owner, "/api/suppliers", new { name })).GetProperty("id").GetGuid();
 
-    private static async Task<HttpResponseMessage> ReadAsync(HttpClient owner, byte[] pdf, string? accept = null)
+    private static async Task<HttpResponseMessage> ReadAsync(HttpClient owner, byte[] file, string? accept = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Route("/api/purchases/read-invoice")) { Content = new ByteArrayContent(pdf) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, Route("/api/purchases/read-invoice")) { Content = new ByteArrayContent(file) };
 
         if (accept is not null)
         {
@@ -92,5 +103,126 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
         using var streamed = await ReadAsync(nursery.Owner, pdf, "application/x-ndjson");
         var stages = (await streamed.Content.ReadAsStringAsync(Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Json).ToList();
         Assert.Equal("Done", stages[^1].GetProperty("stage").GetString());
+    }
+
+    [Fact]
+    public async Task Photos_and_textless_scans_report_unavailable_when_ocr_is_not_configured()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+
+        using var photo = await ReadAsync(nursery.Owner, MinimalPng);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, photo.StatusCode);
+
+        using var streamedPhoto = await ReadAsync(nursery.Owner, MinimalPng, "application/x-ndjson");
+        Assert.Equal(HttpStatusCode.OK, streamedPhoto.StatusCode);
+        var photoLines = (await streamedPhoto.Content.ReadAsStringAsync(Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Json).ToList();
+        Assert.Equal("Failed", photoLines[^1].GetProperty("stage").GetString());
+        Assert.Equal("OcrUnavailable", photoLines[^1].GetProperty("reason").GetString());
+
+        using var scan = await ReadAsync(nursery.Owner, BlankPdf, "application/x-ndjson");
+        var scanLines = (await scan.Content.ReadAsStringAsync(Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Json).ToList();
+        Assert.Equal("Failed", scanLines[^1].GetProperty("stage").GetString());
+        Assert.Equal("OcrUnavailable", scanLines[^1].GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task The_ocr_deadline_covers_a_stalled_response_body()
+    {
+        var body = new Pipe();
+        using var handler = new StubOcrHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(body.Reader.AsStream()),
+        });
+        using var http = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(250) };
+        using var settings = new ConfigurationManager { ["InvoiceOcr:Url"] = "http://ocr.local:8081" };
+        var ocr = new InvoiceOcrClient(http, settings, NullLogger<InvoiceOcrClient>.Instance);
+
+        try
+        {
+            Assert.Null(await ocr.ReadAsync(MinimalPng, "image/png", null, Cancellation).WaitAsync(TimeSpan.FromSeconds(5), Cancellation));
+        }
+        finally
+        {
+            await body.Writer.CompleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Photos_and_scanned_pdfs_use_ocr_streaming_progress_while_digital_pdfs_stay_local()
+    {
+        var ocrCalls = 0;
+        var ocrPayload = SampleOcrStream();
+        using var handler = new StubOcrHandler(_ =>
+        {
+            ocrCalls++;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ocrPayload, Encoding.UTF8, "application/x-ndjson"),
+            };
+        });
+
+        await using var app = await CreateAppAsync(database, outsideWorld: handler, settings: ("InvoiceOcr:Url", "http://ocr.local:8081"));
+        using var owner = Client(app);
+        await SetUpOwnerAsync(owner, new TestAuthenticator());
+        var oakridge = await AddSupplierAsync(owner, "Oakridge Growing Supplies");
+
+        // Digital PDF uses the embedded text layer without touching the OCR sidecar.
+        using var digital = await ReadAsync(owner, await InvoiceFixtures.PdfAsync("tax-invoice"));
+        Assert.Equal(HttpStatusCode.OK, digital.StatusCode);
+        Assert.Equal("TextLayer", Json(await digital.Content.ReadAsStringAsync(Cancellation)).GetProperty("source").GetString());
+        Assert.Equal(0, ocrCalls);
+
+        // Photo goes to OCR, streams per-page progress, matches supplier, and sets source to Ocr.
+        using var photoStream = await ReadAsync(owner, MinimalPng, "application/x-ndjson");
+        Assert.Equal(HttpStatusCode.OK, photoStream.StatusCode);
+        var events = (await photoStream.Content.ReadAsStringAsync(Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Json).ToList();
+        Assert.Equal(["Reading", "Reading", "Reading", "Checking", "Done"], events.Select(item => item.GetProperty("stage").GetString()), StringComparer.Ordinal);
+        Assert.Equal((1, 2), (events[1].GetProperty("page").GetInt32(), events[1].GetProperty("pages").GetInt32()));
+        Assert.Equal(2, events[2].GetProperty("page").GetInt32());
+
+        var photoDraft = events[^1].GetProperty("draft");
+        Assert.Equal("Ocr", photoDraft.GetProperty("source").GetString());
+        Assert.Equal(oakridge, photoDraft.GetProperty("supplierId").GetGuid());
+        Assert.Equal("OCR-9001", photoDraft.GetProperty("reference").GetString());
+        Assert.Equal("2026-12-01", photoDraft.GetProperty("date").GetString());
+        Assert.Single(photoDraft.GetProperty("lines").EnumerateArray());
+        Assert.Equal(48.00m, photoDraft.GetProperty("lines")[0].GetProperty("netCost").GetDecimal());
+        Assert.Equal(1, ocrCalls);
+
+        // Textless scanned PDF automatically falls back to OCR.
+        using var scan = await ReadAsync(owner, BlankPdf);
+        Assert.Equal(HttpStatusCode.OK, scan.StatusCode);
+        var scanDraft = Json(await scan.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("Ocr", scanDraft.GetProperty("source").GetString());
+        Assert.Equal("OCR-9001", scanDraft.GetProperty("reference").GetString());
+        Assert.Equal(2, ocrCalls);
+    }
+
+    private static string SampleOcrStream() =>
+        string.Join('\n', [
+            JsonSerializer.Serialize(new { stage = "Reading", page = 1, pages = 2 }),
+            JsonSerializer.Serialize(new { stage = "Reading", page = 2, pages = 2 }),
+            JsonSerializer.Serialize(new
+            {
+                stage = "Done",
+                pages = 2,
+                rows = new object[]
+                {
+                    new { page = 1, y = 760.0, words = new object[] { new { text = "Oakridge", left = 40.0, right = 110.0, bottom = 760.0, size = 14.0 }, new { text = "Growing", left = 115.0, right = 180.0, bottom = 760.0, size = 14.0 }, new { text = "Supplies", left = 185.0, right = 250.0, bottom = 760.0, size = 14.0 } } },
+                    new { page = 1, y = 730.0, words = new object[] { new { text = "Invoice", left = 40.0, right = 90.0, bottom = 730.0, size = 10.0 }, new { text = "No:", left = 95.0, right = 115.0, bottom = 730.0, size = 10.0 }, new { text = "OCR-9001", left = 120.0, right = 185.0, bottom = 730.0, size = 10.0 } } },
+                    new { page = 1, y = 710.0, words = new object[] { new { text = "Date:", left = 40.0, right = 70.0, bottom = 710.0, size = 10.0 }, new { text = "01/12/2026", left = 75.0, right = 140.0, bottom = 710.0, size = 10.0 } } },
+                    new { page = 1, y = 660.0, words = new object[] { new { text = "Description", left = 40.0, right = 120.0, bottom = 660.0, size = 10.0 }, new { text = "Qty", left = 300.0, right = 325.0, bottom = 660.0, size = 10.0 }, new { text = "Net", left = 420.0, right = 460.0, bottom = 660.0, size = 10.0 } } },
+                    new { page = 1, y = 635.0, words = new object[] { new { text = "Lavender", left = 40.0, right = 105.0, bottom = 635.0, size = 10.0 }, new { text = "plugs", left = 110.0, right = 150.0, bottom = 635.0, size = 10.0 }, new { text = "100", left = 300.0, right = 325.0, bottom = 635.0, size = 10.0 }, new { text = "£48.00", left = 420.0, right = 465.0, bottom = 635.0, size = 10.0 } } },
+                    new { page = 2, y = 580.0, words = new object[] { new { text = "Net", left = 320.0, right = 345.0, bottom = 580.0, size = 10.0 }, new { text = "Total", left = 350.0, right = 385.0, bottom = 580.0, size = 10.0 }, new { text = "£48.00", left = 420.0, right = 465.0, bottom = 580.0, size = 10.0 } } },
+                    new { page = 2, y = 560.0, words = new object[] { new { text = "VAT", left = 320.0, right = 345.0, bottom = 560.0, size = 10.0 }, new { text = "£9.60", left = 420.0, right = 465.0, bottom = 560.0, size = 10.0 } } },
+                    new { page = 2, y = 540.0, words = new object[] { new { text = "Total", left = 320.0, right = 355.0, bottom = 540.0, size = 10.0 }, new { text = "£57.60", left = 420.0, right = 465.0, bottom = 540.0, size = 10.0 } } },
+                },
+            }),
+        ]) + "\n";
+
+    private sealed class StubOcrHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
     }
 }

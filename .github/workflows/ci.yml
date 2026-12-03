@@ -147,3 +147,5 @@ jobs:
           persist-credentials: false
       - name: Build the container image
         run: docker build --tag hortiplanner:ci .
+      - name: Build and test the OCR container image
+        run: docker build --tag hortiplanner-ocr:ci ocr
