@@ -97,12 +97,14 @@ internal static class InvoiceTable
             // Descriptions that start above the first item's figures are centred on them; otherwise they hang below.
             var centred = texts.Any(text => text.Row.Page == anchors[0].Row.Page && text.Row.Y > anchors[0].Row.Y);
 
-            foreach (var text in texts)
+            // Find each continuation against the band as it stands after the previous row.
+            var continuations = texts
+                .Select(text => (Text: text, Anchor: centred ? Nearest(text, anchors) : Above(text, anchors, bands)))
+                .Where(continuation => continuation.Anchor is not null);
+
+            foreach (var (text, anchor) in continuations)
             {
-                if ((centred ? Nearest(text, anchors) : Above(text, anchors, bands)) is { } anchor)
-                {
-                    bands[anchor].Add(text);
-                }
+                bands[anchor!].Add(text);
             }
 
             foreach (var anchor in anchors)

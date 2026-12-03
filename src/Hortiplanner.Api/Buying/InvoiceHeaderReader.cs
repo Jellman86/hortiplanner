@@ -34,7 +34,7 @@ internal static partial class InvoiceHeaderReader
     /// <summary>The invoice's date by its label: the invoice date or tax point first, never the date it's due.</summary>
     public static DateOnly? Date(IReadOnlyList<TextRow> rows)
     {
-        var best = (Rank: int.MaxValue, Date: (DateOnly?)null);
+        (int Rank, DateOnly? Date) best = (int.MaxValue, null);
 
         for (var index = 0; index < rows.Count; index++)
         {

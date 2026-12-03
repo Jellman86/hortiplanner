@@ -15,9 +15,8 @@ internal static class InvoiceText
         var rows = new List<TextRow>();
         var pages = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var page in document.GetPages().Take(MostPages))
+        foreach (var pageRows in document.GetPages().Take(MostPages).Select(PageRows))
         {
-            var pageRows = PageRows(page);
             var text = string.Join('\n', pageRows.Select(row => row.Text));
 
             // Some PDFs repeat a whole page, such as a copy for the office, which would double every item.

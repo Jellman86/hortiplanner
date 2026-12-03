@@ -22,8 +22,8 @@ public sealed class InvoiceLayoutTests
 
             foreach (var word in text.Split(' '))
             {
-                words.Add(new TextWord(word, x, x + (5 * word.Length), y, Size));
-                x += (5 * word.Length) + 3;
+                words.Add(new TextWord(word, x, x + (5.0 * word.Length), y, Size));
+                x += (5.0 * word.Length) + 3;
             }
         }
 

@@ -73,8 +73,8 @@ internal static class InvoiceVat
     public static (IReadOnlyList<string> Bands, string? Rounding) Choose(IReadOnlyList<WorkLine> lines, decimal vat, VatPercentages rates)
     {
         var shown = lines.Any(line => line.PrintedBand is not null);
-        var candidates = shown
-            ? new[] { (Goods: (string?)null, Carriage: Standard), (null, Zero) }
+        (string? Goods, string Carriage)[] candidates = shown
+            ? [(null, Standard), (null, Zero)]
             : [(Zero, Standard), (Standard, Standard), (Zero, Zero), (Reduced, Standard)];
         var roundings = lines.Any(line => line.PrintedVat is not null) ? new[] { ByLine, ByTotal } : [ByTotal, ByLine];
 

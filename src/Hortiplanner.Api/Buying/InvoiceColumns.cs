@@ -126,18 +126,24 @@ internal sealed class InvoiceColumns
         var percent = heading.Contains('%', StringComparison.Ordinal);
         var tax = Has("vat", "tax");
 
-        var kind = !tax && (Has("code", "sku", "ref", "reference", "part", "cat") || (Has("no", "#") && Has("item", "product", "stock"))) ? ColumnKind.Code
-            : Has("gross") || (tax && Has("inc", "incl", "including")) ? ColumnKind.Gross
-            : tax && Has("ex", "excl", "excluding", "before", "net") ? ColumnKind.Net
-            : tax && Has("total", "amount", "amt", "value", "£") ? ColumnKind.VatAmount
-            : tax ? ColumnKind.Vat
-            : Has("disc", "discount") || string.Equals(heading.Trim(), "%", StringComparison.Ordinal) ? ColumnKind.Discount
-            : Has("each", "rate") || (Has("unit") && Has("price", "cost")) ? ColumnKind.UnitPrice
-            : Has("total", "amount", "net", "value", "ext", "extension", "line", "goods") ? ColumnKind.Net
-            : Has("qty", "quantity", "qnty", "quan", "qty.") ? ColumnKind.Quantity
-            : Has("description", "item", "items", "product", "products", "details", "particulars", "article", "name", "variety", "plant", "plants", "charge", "charges", "service", "services") ? ColumnKind.Description
-            : Has("price", "cost", "£") ? ColumnKind.UnitPrice
-            : ColumnKind.Ignored;
+        var itemNumber = Has("no", "#") && Has("item", "product", "stock");
+        var codeHeading = Has("code", "sku", "ref", "reference", "part", "cat") || itemNumber;
+        var kind = tax switch
+        {
+            false when codeHeading => ColumnKind.Code,
+            _ when Has("gross") => ColumnKind.Gross,
+            true when Has("inc", "incl", "including") => ColumnKind.Gross,
+            true when Has("ex", "excl", "excluding", "before", "net") => ColumnKind.Net,
+            true when Has("total", "amount", "amt", "value", "£") => ColumnKind.VatAmount,
+            true => ColumnKind.Vat,
+            _ when Has("disc", "discount") || string.Equals(heading.Trim(), "%", StringComparison.Ordinal) => ColumnKind.Discount,
+            _ when Has("each", "rate") || (Has("unit") && Has("price", "cost")) => ColumnKind.UnitPrice,
+            _ when Has("total", "amount", "net", "value", "ext", "extension", "line", "goods") => ColumnKind.Net,
+            _ when Has("qty", "quantity", "qnty", "quan", "qty.") => ColumnKind.Quantity,
+            _ when Has("description", "item", "items", "product", "products", "details", "particulars", "article", "name", "variety", "plant", "plants", "charge", "charges", "service", "services") => ColumnKind.Description,
+            _ when Has("price", "cost", "£") => ColumnKind.UnitPrice,
+            _ => ColumnKind.Ignored,
+        };
 
         return new InvoiceColumn(kind, heading, left, right, Bare: kind == ColumnKind.UnitPrice && !Has("each", "rate", "unit"), Percent: percent);
     }

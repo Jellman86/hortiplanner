@@ -16,8 +16,8 @@ internal static class InvoiceFixtures
 
     private static async Task<byte[]> MakeAsync(string name)
     {
-        var source = Path.Combine(AppContext.BaseDirectory, "Invoices", $"{name}.typ");
-        var output = Path.Combine(Path.GetTempPath(), $"hortiplanner-invoice-{name}-{Guid.NewGuid():N}.pdf");
+        var source = Path.Join(AppContext.BaseDirectory, "Invoices", $"{name}.typ");
+        var output = Path.Join(Path.GetTempPath(), $"hortiplanner-invoice-{name}-{Guid.NewGuid():N}.pdf");
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("Typst__Path") ?? "typst")
         {
             RedirectStandardError = true,
