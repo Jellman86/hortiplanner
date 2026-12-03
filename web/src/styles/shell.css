@@ -441,6 +441,11 @@ button.danger:hover:not(:disabled) {
     max-width: var(--page-work);
   }
 
+  /* Keep the page in its column before the settings list appears after resizing. */
+  .with-sidebar .settings-layout > main {
+    grid-column: 2;
+  }
+
   .with-sidebar .settings-nav {
     position: sticky;
     top: var(--topbar-height);
