@@ -15,6 +15,7 @@ internal static class InvoiceReconciler
     public const string NoTableFound = "NoTableFound";
     public const string DoesntAddUp = "DoesntAddUp";
     public const string VatUnclear = "VatUnclear";
+    public const string NoAmount = "NoAmount";
 
     public static InvoiceDraft Reconcile(InvoiceReading reading, VatPercentages rates)
     {
@@ -82,29 +83,58 @@ internal static class InvoiceReconciler
         }
 
         var goods = lines.Where(line => !line.IsCarriage).ToList();
-        var goodsNet = goods.Sum(line => line.Net);
-        var off = discounts.Sum(discount => discount.Amount ?? InvoiceAmounts.Penny(goodsNet * (discount.Percent ?? 0) / 100));
+        var spread = 0m;
 
-        if (off <= 0)
+        // A discount with a VAT band, such as a credit for some pots, comes off the goods at that rate only.
+        foreach (var group in discounts.GroupBy(discount => discount.Band, StringComparer.Ordinal))
         {
-            return 0;
+            var banded = goods.Where(line => group.Key is not null && string.Equals(line.PrintedBand, group.Key, StringComparison.Ordinal)).ToList();
+            var targets = banded.Count > 0 ? banded : goods;
+            var targetNet = targets.Sum(line => line.Net);
+            var off = group.Sum(discount => discount.Amount ?? InvoiceAmounts.Penny(targetNet * (discount.Percent ?? 0) / 100));
+
+            if (off <= 0)
+            {
+                continue;
+            }
+
+            if (off > targetNet)
+            {
+                warnings.Add(new InvoiceWarning(DiscountNotSpread, off, null));
+                continue;
+            }
+
+            Take(targets, off, group.Sum(discount => discount.Vat ?? 0));
+            spread += off;
         }
 
-        if (off > goodsNet)
+        if (spread > 0)
         {
-            warnings.Add(new InvoiceWarning(DiscountNotSpread, off, null));
-            return 0;
+            warnings.Add(new InvoiceWarning(DiscountSpread, spread, null));
         }
 
-        var shares = Shares(goods.Select(line => line.Net).ToList(), off);
+        return spread;
+    }
 
-        for (var index = 0; index < goods.Count; index++)
+    /// <summary>Takes an amount off some lines in proportion, and the VAT on it off their printed VAT, if they have some.</summary>
+    private static void Take(List<WorkLine> targets, decimal off, decimal vat)
+    {
+        var shares = Shares(targets.Select(line => line.Net).ToList(), off);
+
+        for (var index = 0; index < targets.Count; index++)
         {
-            goods[index].Net -= shares[index];
+            targets[index].Net -= shares[index];
         }
 
-        warnings.Add(new InvoiceWarning(DiscountSpread, off, null));
-        return off;
+        if (vat > 0 && targets.TrueForAll(line => line.PrintedVat is not null) && vat <= targets.Sum(line => line.PrintedVat!.Value))
+        {
+            var vatShares = Shares(targets.Select(line => line.PrintedVat!.Value).ToList(), vat);
+
+            for (var index = 0; index < targets.Count; index++)
+            {
+                targets[index].PrintedVat -= vatShares[index];
+            }
+        }
     }
 
     /// <summary>An amount split in proportion to each figure, in whole pence: the pennies left go to the nearest.</summary>

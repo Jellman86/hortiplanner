@@ -186,6 +186,9 @@ describe("readNotes", () => {
     ).toBe(
       "The VAT on the items comes to £72.00, but the invoice says £72.40, so please check the VAT rate on each item.",
     );
+    expect(unsureSentence("NoAmount")).toBe(
+      "The cost of this item couldn't be read, so please type it in from the invoice.",
+    );
     expect(unsureSentence("DoesntAddUp")).toBe(
       "The quantity and price on the invoice don't come to this cost, so please check it.",
     );

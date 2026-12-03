@@ -8,6 +8,7 @@ namespace Hortiplanner.Api.Buying;
 internal static class InvoiceTable
 {
     private const int MostLines = 200;
+    private const int MostLabelWords = 5;
 
     /// <summary>The items read from every table, the discounts written as lines, and the rows that were used.</summary>
     internal sealed record Result(List<ReadLine> Lines, List<InvoiceDiscount> Discounts, HashSet<TextRow> Used, int? FirstHeading);
@@ -17,9 +18,16 @@ internal static class InvoiceTable
         public string Text(ColumnKind kind) =>
             Columns.Of(kind) is { } column && Words.TryGetValue(column, out var words) ? TextRow.TextOf(words) : string.Empty;
 
-        public decimal? Money(ColumnKind kind) => InvoiceAmounts.Money(Text(kind).Replace("£ ", "£", StringComparison.Ordinal));
+        /// <summary>The amount in a column: pence for line amounts, and up to four decimal places for a price for one.</summary>
+        public decimal? Money(ColumnKind kind) =>
+            InvoiceAmounts.Money(Text(kind).Replace("£ ", "£", StringComparison.Ordinal), places: kind == ColumnKind.UnitPrice ? 4 : 2);
 
         public bool HasMoney => Money(ColumnKind.Net) is not null || Money(ColumnKind.UnitPrice) is not null;
+
+        /// <summary>An item whose figures couldn't be read: it has a description and a quantity, but no amount.</summary>
+        public bool IsUnpriced => !HasMoney && Description.Length > 0 && InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) is not null;
+
+        public bool IsItem => HasMoney || IsUnpriced;
 
         public string Description => Text(ColumnKind.Description);
     }
@@ -73,18 +81,18 @@ internal static class InvoiceTable
 
         return quantity is null
             && (description.Length == 0 ? InvoiceLabels.StartsTotals(cells.Row.Text) && cells.Row.Words.Any(word => InvoiceAmounts.Money(word.Text) is not null)
-                : InvoiceLabels.StartsTotals(description) && !InvoiceLabels.IsCarriage(description) && !InvoiceLabels.IsDiscount(description));
+                : IsTotalsLabel(description));
     }
 
     /// <summary>Turns one table's rows into items, giving each line of wrapped text to the item it belongs to.</summary>
     private static void Finish(List<Cells> table, Result result)
     {
-        var anchors = table.Where(cells => cells.HasMoney && !InvoiceLabels.IsCarriedOver(cells.Row.Text)).ToList();
+        var anchors = table.Where(cells => cells.IsItem && !InvoiceLabels.IsCarriedOver(cells.Row.Text)).ToList();
 
         if (anchors.Count > 0)
         {
             var bands = anchors.ToDictionary(anchor => anchor, anchor => new List<Cells> { anchor });
-            var texts = table.Where(cells => !cells.HasMoney && IsWords(cells.Description)).ToList();
+            var texts = table.Where(cells => !cells.IsItem && IsWords(cells.Description)).ToList();
 
             // Descriptions that start above the first item's figures are centred on them; otherwise they hang below.
             var centred = texts.Any(text => text.Row.Page == anchors[0].Row.Page && text.Row.Y > anchors[0].Row.Y);
@@ -107,7 +115,14 @@ internal static class InvoiceTable
     }
 
     private static bool IsWords(string description) =>
-        description.Length > 0 && !InvoiceLabels.IsLongNumber(description) && !InvoiceLabels.IsCarriedOver(description) && !InvoiceLabels.StartsTotals(description);
+        description.Length > 0 && !InvoiceLabels.IsLongNumber(description) && !InvoiceLabels.IsCarriedOver(description) && !IsTotalsLabel(description);
+
+    /// <summary>A short label such as "Net", "Sub-total" or "VAT" in the description column, but not carriage or a discount.</summary>
+    private static bool IsTotalsLabel(string description) =>
+        description.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MostLabelWords
+        && InvoiceLabels.StartsTotals(description)
+        && !InvoiceLabels.IsCarriage(description)
+        && !InvoiceLabels.IsDiscount(description);
 
     /// <summary>The item whose figures are closest, on the same page.</summary>
     private static Cells? Nearest(Cells text, List<Cells> anchors) =>
@@ -146,8 +161,23 @@ internal static class InvoiceTable
 
         if (InvoiceLabels.IsDiscount(description))
         {
+            // A discount with an amount is a credit, kept with its VAT code; one given only as a percentage isn't.
             var amount = anchor.Money(ColumnKind.Net) ?? anchor.Money(ColumnKind.UnitPrice);
-            result.Discounts.Add(new InvoiceDiscount(amount is null ? null : Math.Abs(amount.Value), InvoiceAmounts.Percent(anchor.Row.Text)));
+
+            if (amount is { } off && off != 0)
+            {
+                var creditVat = InvoiceAmounts.Money(First(ColumnKind.VatAmount));
+                result.Lines.Add(new ReadLine(description, null, null, -Math.Abs(off))
+                {
+                    VatText = First(ColumnKind.Vat) is { Length: > 0 } code ? code : null,
+                    VatAmount = creditVat is null ? null : -Math.Abs(creditVat.Value),
+                });
+            }
+            else
+            {
+                result.Discounts.Add(new InvoiceDiscount(null, InvoiceAmounts.Percent(anchor.Row.Text)));
+            }
+
             band.ForEach(cells => result.Used.Add(cells.Row));
             return;
         }

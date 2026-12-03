@@ -59,7 +59,7 @@ internal static partial class InvoiceReader
         return new ReadLine(description, quantity, null, net) { IsCarriage = InvoiceLabels.IsCarriage(description) };
     }
 
-    [GeneratedRegex(@"£?\s*(?<amount>\d{1,3}(?:,\d{3})*\.\d{2})\s*$", RegexOptions.ExplicitCapture, MatchTimeout)]
+    [GeneratedRegex(@"£?\s*(?<amount>\d{1,3}(?:,\d{3}){0,7}\.\d{2})\s*$", RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex AmountAtEndPattern();
 
     [GeneratedRegex(@"\b(?:sub-?total|total|vat|balance|amount due|paid|payment|discount)\b", RegexOptions.IgnoreCase, MatchTimeout)]

@@ -57,17 +57,18 @@ internal static class InvoiceTotalsReader
             return null;
         }
 
-        // The label sits just before the figure, though often some way to its left in a column of its own.
+        // The label sits just before the figure, often some way to its left in a column of its own, and as far as the
+        // start of the line when nothing else is on it.
         var start = money.Index - 1;
-
-        if (row.Words[money.Index].Left - row.Words[start].Right > 12 * row.Size)
-        {
-            return null;
-        }
 
         while (start > 0 && row.Words[start].Left - row.Words[start - 1].Right <= 1.5 * row.Size)
         {
             start--;
+        }
+
+        if (start > 0 && row.Words[money.Index].Left - row.Words[money.Index - 1].Right > 12 * row.Size)
+        {
+            return null;
         }
 
         var label = TextRow.TextOf(row.Words.Skip(start).Take(money.Index - start));

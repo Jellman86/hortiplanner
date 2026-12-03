@@ -99,6 +99,8 @@ export function unsureSentence(reason: string | null): string {
   switch (reason) {
     case "DoesntAddUp":
       return "The quantity and price on the invoice don't come to this cost, so please check it.";
+    case "NoAmount":
+      return "The cost of this item couldn't be read, so please type it in from the invoice.";
     case "VatUnclear":
       return "The VAT for this item couldn't be read clearly, so please check its VAT rate.";
     default:

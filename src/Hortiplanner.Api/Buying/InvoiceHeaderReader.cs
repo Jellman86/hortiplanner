@@ -11,6 +11,7 @@ internal static partial class InvoiceHeaderReader
 {
     private const int MatchTimeout = 500;
     private const int RowsBelow = 3;
+    private const int NoLabel = 4;
 
     private static readonly string[] DateFormats =
         ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd", "dd/MM/yy", "d/M/yy", "d MMMM yyyy", "d MMM yyyy", "dd MMMM yyyy", "dd MMM yyyy"];
@@ -26,7 +27,7 @@ internal static partial class InvoiceHeaderReader
         }
 
         // An older layout: "Invoice" then "No. 0001" on the line below, as the nursery's own invoices print it.
-        var text = string.Join('\n', rows.Select(row => row.Text));
+        var text = WithoutDates(string.Join('\n', rows.Select(row => row.Text)));
         return OldReferencePattern().Match(text) is { Success: true } reference ? reference.Groups["reference"].Value : null;
     }
 
@@ -37,8 +38,11 @@ internal static partial class InvoiceHeaderReader
 
         for (var index = 0; index < rows.Count; index++)
         {
-            foreach (var segment in rows[index].Segments())
+            var segments = rows[index].Segments();
+
+            for (var at = 0; at < segments.Count; at++)
             {
+                var segment = segments[at];
                 var text = TextRow.TextOf(segment);
 
                 foreach (Match match in DatePattern().Matches(text))
@@ -48,8 +52,11 @@ internal static partial class InvoiceHeaderReader
                         continue;
                     }
 
+                    // The label is before the date: in its own words, or in the words to its left on the same line,
+                    // however far apart, or else just above it.
                     var label = text[..match.Index].Trim();
-                    var rank = Rank(label.Length > 0 ? label : Above(rows, index, segment));
+                    var beside = at > 0 ? Rank(TextRow.TextOf(segments[at - 1])) : NoLabel;
+                    var rank = label.Length > 0 ? Rank(label) : beside < NoLabel ? beside : Rank(Above(rows, index, segment));
 
                     if (rank < best.Rank)
                     {
@@ -68,7 +75,7 @@ internal static partial class InvoiceHeaderReader
         : InvoiceDateLabelPattern().IsMatch(label) ? 1
         : PlainDateLabelPattern().IsMatch(label) ? 2
         : OtherDateLabelPattern().IsMatch(label) ? 3
-        : 4;
+        : NoLabel;
 
     /// <summary>The text just above a segment, where a label sits over its value.</summary>
     private static string Above(IReadOnlyList<TextRow> rows, int index, IReadOnlyList<TextWord> segment)
@@ -95,7 +102,7 @@ internal static partial class InvoiceHeaderReader
                     continue;
                 }
 
-                if (value.Match(text[(found.Index + found.Length)..]) is { Success: true } after)
+                if (value.Match(WithoutDates(text[(found.Index + found.Length)..])) is { Success: true } after)
                 {
                     return after.Value;
                 }
@@ -118,7 +125,7 @@ internal static partial class InvoiceHeaderReader
         {
             var words = next.Words.Where(word => word.Right >= segment[0].Left - 5 && word.Left <= segment[^1].Right + 5);
 
-            if (value.Match(TextRow.TextOf(words)) is { Success: true } found)
+            if (value.Match(WithoutDates(TextRow.TextOf(words))) is { Success: true } found)
             {
                 return found.Value;
             }
@@ -126,6 +133,9 @@ internal static partial class InvoiceHeaderReader
 
         return null;
     }
+
+    /// <summary>The text with its dates blanked out, so no part of a date is taken as a reference.</summary>
+    private static string WithoutDates(string text) => DatePattern().Replace(text, " ");
 
     [GeneratedRegex(@"^(?:(?:tax|sales|vat)\s+)?invoice\s*(?:no\.?|number|num\.?|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex InvoiceNumberPattern();
@@ -136,13 +146,13 @@ internal static partial class InvoiceHeaderReader
     [GeneratedRegex(@"^(?:(?:sales|your|our)\s+)?order\s*(?:no\.?|number|num\.?|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex OrderNumberPattern();
 
-    [GeneratedRegex(@"(?<![\w#])(?!\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b)(?=[A-Z0-9/#\-.]{3,})[A-Z0-9][A-Z0-9/#\-.]*\d[A-Z0-9/#\-.]*", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"(?<![\w#/.\-])(?!\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b)(?=[A-Z0-9/#\-.]{3,})[A-Z0-9][A-Z0-9/#\-.]*\d[A-Z0-9/#\-.]*", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex ReferenceValuePattern();
 
     [GeneratedRegex(@"(?:invoice|inv)\s*(?:no\.?|number|#|ref)?\s*[:#]?\s*(?<reference>[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex OldReferencePattern();
 
-    [GeneratedRegex(@"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2}(?!\d)|\d{1,2} [A-Z][a-z]+ \d{4})\b", RegexOptions.None, MatchTimeout)]
+    [GeneratedRegex(@"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2}(?!\d)|\d{1,2} [A-Za-z]{3,9} \d{4})\b", RegexOptions.None, MatchTimeout)]
     private static partial Regex DatePattern();
 
     [GeneratedRegex(@"\b(?:due|by|until|expires?|payable|pay)\b", RegexOptions.IgnoreCase, MatchTimeout)]

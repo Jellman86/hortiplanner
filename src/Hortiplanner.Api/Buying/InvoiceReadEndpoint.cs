@@ -47,7 +47,18 @@ internal static class InvoiceReadEndpoint
                 }
 
                 await SendAsync(new ReadProgress("Reading"));
-                var draft = await DraftAsync(content, db, clock, cancellationToken, () => SendAsync(new ReadProgress("Checking")));
+                InvoiceDraft? draft;
+
+                try
+                {
+                    draft = await DraftAsync(content, db, clock, cancellationToken, () => SendAsync(new ReadProgress("Checking")));
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // The stream always ends with what happened, so the page never waits for nothing.
+                    draft = null;
+                }
+
                 await SendAsync(draft is null ? new ReadProgress("Failed") : new ReadProgress("Done", Draft: draft));
             },
             Stream);
@@ -76,18 +87,26 @@ internal static class InvoiceReadEndpoint
 
         var day = reading.Date ?? DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var (standard, reduced) = await VatRates.PairAsync(db, day, cancellationToken);
-        var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(standard, reduced));
-
         var suppliers = await db.Suppliers.AsNoTracking()
             .Where(supplier => supplier.ArchivedAt == null)
             .Select(supplier => new { supplier.Id, supplier.Name })
             .ToListAsync(cancellationToken);
-        var match = SupplierMatch.Find(suppliers.Select(supplier => (supplier.Id, supplier.Name)).ToList(), reading.SupplierName, reading.Text);
 
-        return draft with
+        try
         {
-            SupplierId = match?.Id,
-            SupplierName = match is { } found && reading.SupplierName is null ? found.Name : draft.SupplierName,
-        };
+            var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(standard, reduced));
+            var match = SupplierMatch.Find(suppliers.Select(supplier => (supplier.Id, supplier.Name)).ToList(), reading.SupplierName, reading.Text);
+
+            return draft with
+            {
+                SupplierId = match?.Id,
+                SupplierName = match is { } found && reading.SupplierName is null ? found.Name : draft.SupplierName,
+            };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Figures that can't be worked out, such as absurd amounts: the person types the purchase in instead.
+            return null;
+        }
     }
 }

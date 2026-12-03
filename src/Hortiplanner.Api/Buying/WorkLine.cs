@@ -21,7 +21,7 @@ internal sealed class WorkLine(string description, decimal net)
     public string? PrintedBand { get; init; }
 
     /// <summary>The VAT on the line, as printed.</summary>
-    public decimal? PrintedVat { get; init; }
+    public decimal? PrintedVat { get; set; }
 
     public string? Band { get; set; }
 

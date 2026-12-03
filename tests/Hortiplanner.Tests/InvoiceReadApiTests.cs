@@ -76,4 +76,21 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
         using var broken = await ReadAsync(nursery.Owner, "%PDF-1.7 not really"u8.ToArray(), "application/x-ndjson");
         Assert.Contains("\"Failed\"", await broken.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Absurd_amounts_still_give_an_answer_and_the_stream_always_finishes()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var pdf = await InvoiceFixtures.PdfAsync("absurd-amounts");
+
+        using var plain = await ReadAsync(nursery.Owner, pdf);
+        Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
+        var lines = Json(await plain.Content.ReadAsStringAsync(Cancellation)).GetProperty("lines");
+        Assert.Equal("NoAmount", lines[0].GetProperty("unsureReason").GetString());
+        Assert.Equal(6.00m, lines[1].GetProperty("netCost").GetDecimal());
+
+        using var streamed = await ReadAsync(nursery.Owner, pdf, "application/x-ndjson");
+        var stages = (await streamed.Content.ReadAsStringAsync(Cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Json).ToList();
+        Assert.Equal("Done", stages[^1].GetProperty("stage").GetString());
+    }
 }

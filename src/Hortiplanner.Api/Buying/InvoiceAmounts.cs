@@ -8,11 +8,16 @@ internal static partial class InvoiceAmounts
 {
     private const int MatchTimeout = 500;
 
+    /// <summary>No invoice line or total comes near ten million pounds: anything bigger is a misreading, and refused.</summary>
+    private const decimal Largest = 10_000_000m;
+
     /// <summary>
     /// An amount of money in a cell, such as "£1,234.56", "1.07", "-£12.50", "(12.50)" or "12.50 CR". Whole numbers
     /// count only when <paramref name="wholeAllowed"/>, so a registration number in the totals isn't taken as money.
+    /// Amounts have pence; a price for one can have up to four decimal places, such as "0.625", when
+    /// <paramref name="places"/> allows. Amounts of ten million pounds or more are refused.
     /// </summary>
-    public static decimal? Money(string? text, bool wholeAllowed = true)
+    public static decimal? Money(string? text, bool wholeAllowed = true, int places = 2)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -26,7 +31,21 @@ internal static partial class InvoiceAmounts
             return null;
         }
 
-        var value = decimal.Parse(match.Groups["number"].Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
+        var number = match.Groups["number"].Value;
+        var point = number.IndexOf('.', StringComparison.Ordinal);
+
+        if (point >= 0 && number.Length - point - 1 > places)
+        {
+            return null;
+        }
+
+        var value = decimal.Parse(number.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
+
+        if (value >= Largest)
+        {
+            return null;
+        }
+
         var negative = match.Groups["minus"].Success || match.Groups["bracket"].Success || match.Groups["credit"].Success;
         return negative ? -value : value;
     }
@@ -47,6 +66,9 @@ internal static partial class InvoiceAmounts
 
         return null;
     }
+
+    /// <summary>A price for one, which can be in fractions of a penny, such as "0.625".</summary>
+    public static decimal? Price(string? text) => Money(text, places: 4);
 
     /// <summary>A quantity, such as "24", "20.00" or "1,000".</summary>
     public static decimal? Quantity(string? text)
@@ -78,10 +100,10 @@ internal static partial class InvoiceAmounts
 
     public static bool Near(decimal first, decimal second) => Math.Abs(first - second) <= 0.01m;
 
-    [GeneratedRegex(@"^(?<bracket>\()?(?<minus>-)?£?(?:(?<minus>-)£?)?(?<number>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\)?(?:(?<credit>-|CR))?$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?<bracket>\()?(?<minus>-)?£?(?:(?<minus>-)£?)?(?<number>\d{1,3}(?:,\d{3}){1,7}(?:\.\d{1,4})?|\d{1,24}(?:\.\d{1,4})?)\)?(?:(?<credit>-|CR))?$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex MoneyPattern();
 
-    [GeneratedRegex(@"^\s*(?<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:x|off|ea|each)?\s*$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^\s*(?<number>\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,4})?|\d{1,12}(?:\.\d{1,4})?)\s*(?:x|off|ea|each)?\s*$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex QuantityPattern();
 
     [GeneratedRegex(@"(?<number>\d{1,3}(?:\.\d+)?)\s*%", RegexOptions.ExplicitCapture, MatchTimeout)]

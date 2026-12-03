@@ -11,6 +11,7 @@ internal static partial class InvoiceSupplierReader
 {
     private const int MatchTimeout = 500;
     private const int LongestName = 60;
+    private const int CustomerLines = 8;
 
     public static string? Read(IReadOnlyList<TextRow> rows, int? firstHeading, string? ownName)
     {
@@ -23,26 +24,80 @@ internal static partial class InvoiceSupplierReader
         }
 
         var firstPage = rows.Count == 0 ? 0 : rows[0].Page;
-        var heading = rows.Take(firstHeading ?? rows.Count).Where(row => row.Page == firstPage);
-
-        // The customer's name and address sit under a "To" label: those lines are passed over.
-        var customerLefts = new List<double>();
+        var heading = rows.Take(firstHeading ?? rows.Count).Where(row => row.Page == firstPage).ToList();
+        var customer = CustomerBlocks(heading);
 
         foreach (var segment in heading.SelectMany(row => row.Segments()))
         {
             var text = TextRow.TextOf(segment).Trim();
 
-            if (CustomerLabelPattern().IsMatch(text))
-            {
-                customerLefts.Add(segment[0].Left);
-            }
-            else if (IsName(text) && !IsOwn(text, ownName) && !customerLefts.Exists(left => Math.Abs(left - segment[0].Left) < 20))
+            if (IsName(text) && !IsOwn(text, ownName) && !customer.Contains(segment[0]))
             {
                 return text;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The words of the customer's name and address: everything beside a label such as "Bill To:" or "Deliver To:", and
+    /// the lines under it that sit across the same stretch of the page, until a gap.
+    /// </summary>
+    private static HashSet<TextWord> CustomerBlocks(List<TextRow> rows)
+    {
+        var words = new HashSet<TextWord>();
+
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var segments = rows[index].Segments();
+
+            for (var at = 0; at < segments.Count; at++)
+            {
+                if (CustomerLabelPattern().Match(TextRow.TextOf(segments[at])) is not { Success: true })
+                {
+                    continue;
+                }
+
+                // The label's own segment, and the value beside it, if the next segment starts within a short way.
+                var left = segments[at][0].Left - 10;
+                var right = segments[at][^1].Right;
+                segments[at].ToList().ForEach(word => words.Add(word));
+
+                if (at + 1 < segments.Count && segments[at + 1][0].Left - right < 160)
+                {
+                    right = segments[at + 1][^1].Right;
+                    segments[at + 1].ToList().ForEach(word => words.Add(word));
+                }
+
+                Below(rows, index, left, right + 10, words);
+            }
+        }
+
+        return words;
+    }
+
+    private static void Below(List<TextRow> rows, int index, double left, double right, HashSet<TextWord> words)
+    {
+        var previous = rows[index];
+
+        foreach (var row in rows.Skip(index + 1).Take(CustomerLines))
+        {
+            if (previous.Y - row.Y > 3 * row.Size)
+            {
+                return;
+            }
+
+            var inside = row.Segments().Where(segment => segment[^1].Right >= left && segment[0].Left <= right).ToList();
+
+            if (inside.Count == 0)
+            {
+                continue;
+            }
+
+            inside.SelectMany(segment => segment).ToList().ForEach(word => words.Add(word));
+            previous = row;
+        }
     }
 
     /// <summary>A name in the normal way of writing it, to compare one with another.</summary>
@@ -87,7 +142,7 @@ internal static partial class InvoiceSupplierReader
         && !text.Contains('@', StringComparison.Ordinal)
         && !NotANamePattern().IsMatch(text);
 
-    [GeneratedRegex(@"\bto\s*:?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"(?:bill(?:ed)?|invoice[ds]?|deliver(?:ed|y)?|ship(?:ped)?|sold|send|sent|post|charge)\s+to\b|^(?:to|for)\s*:?$|^customer(?:\s+(?:name|details|address))?\s*:|\b(?:invoice|delivery|billing|shipping|customer)\s+address\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CustomerLabelPattern();
 
     [GeneratedRegex(@"^(?<name>[A-Z][\w&'.\- ]{1,60}?)\s+is\s+a\s+trading\s+name\s+of\b", RegexOptions.ExplicitCapture, MatchTimeout)]

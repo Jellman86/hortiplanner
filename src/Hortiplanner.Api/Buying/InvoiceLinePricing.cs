@@ -19,18 +19,20 @@ internal static class InvoiceLinePricing
 
             if (net is not { } cost)
             {
-                continue;
-            }
-
-            // A line taking money off, such as a credit or a voucher, is a discount on the whole invoice.
-            if (cost < 0)
-            {
-                discounts.Add(new InvoiceDiscount(-cost, null));
+                // An item whose amount couldn't be read is kept at nought, for the person to fill in.
+                lines.Add(new WorkLine(read.Description, 0) { Quantity = read.Quantity, IsCarriage = read.IsCarriage, UnsureReason = InvoiceReconciler.NoAmount });
                 continue;
             }
 
             var band = InvoiceVat.BandOf(read.VatText, rates)
-                ?? (read.VatAmount is { } vat ? InvoiceVat.BandOfAmount(cost, vat, rates) : null);
+                ?? (read.VatAmount is { } vat ? InvoiceVat.BandOfAmount(Math.Abs(cost), Math.Abs(vat), rates) : null);
+
+            // A line taking money off, such as a credit or a voucher, comes off the goods at its own VAT rate.
+            if (cost < 0)
+            {
+                discounts.Add(new InvoiceDiscount(-cost, null) { Band = band, Vat = read.VatAmount is { } credit ? Math.Abs(credit) : null });
+                continue;
+            }
 
             lines.Add(new WorkLine(read.Description, cost)
             {

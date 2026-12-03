@@ -41,7 +41,12 @@ internal static partial class InvoiceLabels
     }
 
     /// <summary>A row that starts the totals below the items, such as "Sub-total", "Total Net" or "VAT".</summary>
-    public static bool StartsTotals(string text) => EndOfItemsPattern().IsMatch(text);
+    /// <remarks>
+    /// Anything the totals are read as counts, such as a plain "Net", but not carriage or a discount, which can be
+    /// lines of the table.
+    /// </remarks>
+    public static bool StartsTotals(string text) =>
+        EndOfItemsPattern().IsMatch(text) || KindOf(text) is TotalKind.Net or TotalKind.Vat or TotalKind.Total;
 
     /// <summary>A charge for getting the goods to the nursery.</summary>
     public static bool IsCarriage(string description) => CarriagePattern().IsMatch(description);
