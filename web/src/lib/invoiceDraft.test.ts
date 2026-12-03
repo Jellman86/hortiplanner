@@ -130,7 +130,7 @@ describe("readNotes", () => {
       "Filled in 2 items from the invoice. Please check them against it. You can change, add or remove anything before saving.",
     );
     expect(readNotes(draft({ lines: [] }), rates, null)).toEqual([
-      "No items could be found in that PDF, so please type them in yourself.",
+      "No items could be found in that invoice, so please type them in yourself.",
     ]);
   });
 

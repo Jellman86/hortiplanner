@@ -121,7 +121,7 @@ export function readNotes(
 
   if (count === 0) {
     return [
-      "No items could be found in that PDF, so please type them in yourself.",
+      "No items could be found in that invoice, so please type them in yourself.",
     ];
   }
 
