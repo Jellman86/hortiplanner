@@ -333,4 +333,218 @@ public sealed class PurchaseTests(PostgresFixture database)
         Assert.Single((await ListAsync(nursery.Owner)).EnumerateArray());
     }
 
+    private static Task<HttpResponseMessage> CorrectAsync(HttpClient owner, Guid purchase, object body) =>
+        PostAsync(owner, $"/api/purchases/{purchase}/correct", body);
+
+    private static async Task<(Guid Purchase, Guid Line, Guid Batch, Guid Plant)> BatchFromPurchaseAsync(TwoPersonNursery nursery, Guid supplier, DateOnly purchasedOn)
+    {
+        var purchase = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", Body(supplier,
+            [new { description = "Lavender plugs", quantity = 10, netCost = 20m, vat = 4m }, new { description = "Compost", quantity = (int?)null, netCost = 5m, vat = 1m, isPlants = false }],
+            purchasedOn))).GetProperty("id").GetGuid();
+        var line = (await ListAsync(nursery.Owner))[0].GetProperty("lines").EnumerateArray()
+            .Single(row => string.Equals(row.GetProperty("description").GetString(), "Lavender plugs", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", protectedVariety = false })).GetProperty("id").GetGuid();
+        var batch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 10, source = "BoughtIn", supplierId = supplier, originCountry = "GB", containerKind = "Tray", purchaseLineId = line })).GetProperty("batchId").GetGuid();
+        return (purchase, line, batch, plant);
+    }
+
+    [Fact]
+    public async Task A_changed_purchase_takes_the_place_of_the_old_one_keeping_its_payment_and_receipts()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var id = await AddPurchaseAsync(nursery.Owner, supplier);
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/paid", new { paidOn = Today });
+        using (var receipt = new ByteArrayContent([0x25, 0x50, 0x44, 0x46, 0x2D, 1]))
+        using (var added = await nursery.Owner.PostAsync(Route($"/api/purchases/{id}/receipts"), receipt, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        }
+
+        var changed = Guid.NewGuid();
+        var body = new { id = changed, supplierId = supplier, purchasedOn = Today.AddDays(-1), reference = "INV-205", lines = new[] { new { description = "Compost", quantity = 10, netCost = 45.50m, vat = 9.10m } } };
+        using (var reply = await CorrectAsync(nursery.Owner, id, body))
+        {
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        }
+
+        var purchase = (await ListAsync(nursery.Owner)).EnumerateArray().Single();
+        Assert.Equal(changed, purchase.GetProperty("id").GetGuid());
+        Assert.Equal("INV-205", purchase.GetProperty("reference").GetString());
+        Assert.Equal(45.50m, purchase.GetProperty("netTotal").GetDecimal());
+        Assert.NotEqual(JsonValueKind.Null, purchase.GetProperty("paidOn").ValueKind);
+        var receipts = purchase.GetProperty("receiptIds").EnumerateArray().ToList();
+        Assert.Single(receipts);
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(nursery.Owner, $"/api/purchases/receipts/{receipts[0].GetGuid()}"));
+
+        // The old one is kept, voided, and a retry saves nothing more; a changed retry or a second change of the old one is refused.
+        var all = await ListAsync(nursery.Owner, "?includeVoided=true");
+        Assert.Equal(2, all.GetArrayLength());
+        Assert.True(all.EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == id).GetProperty("voided").GetBoolean());
+        using (var retry = await CorrectAsync(nursery.Owner, id, body))
+        {
+            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        }
+
+        using (var different = await CorrectAsync(nursery.Owner, id, body with { reference = "INV-206" }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, different.StatusCode);
+        }
+
+        using (var again = await CorrectAsync(nursery.Owner, id, body with { id = Guid.NewGuid() }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        }
+
+        Assert.Single((await ListAsync(nursery.Owner)).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_batch_moves_to_the_changed_line_and_takes_its_new_cost()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchasedOn = Today.AddDays(-3);
+        var (purchase, line, batch, plant) = await BatchFromPurchaseAsync(nursery, supplier, purchasedOn);
+
+        var body = new
+        {
+            supplierId = supplier,
+            purchasedOn,
+            lines = new object[] { new { description = "Lavender plugs", quantity = 10, netCost = 30m, vat = 6m, replacesLineId = line } },
+        };
+        using (var reply = await CorrectAsync(nursery.Owner, purchase, body))
+        {
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        }
+
+        var changed = (await ListAsync(nursery.Owner))[0].GetProperty("lines").EnumerateArray().Single();
+        Assert.Equal(1, changed.GetProperty("batchCount").GetInt32());
+        var costing = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}/costing"), Cancellation);
+        Assert.Equal("Purchase", costing.GetProperty("material").GetProperty("state").GetString());
+        Assert.Equal(36m, costing.GetProperty("material").GetProperty("cost").GetProperty("withVat").GetDecimal());
+
+        // The batch can still be corrected, as its purchase is a live one.
+        using var edited = await nursery.Staff.PutAsJsonAsync(Route($"/api/batches/{batch}"), new { plantId = plant, source = "BoughtIn", originCountry = "GB", supplierId = supplier, sourceReference = "L3" }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_line_a_batch_came_from_keeps_its_place_and_its_supplier_and_day()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchasedOn = Today.AddDays(-3);
+        var (purchase, line, _, _) = await BatchFromPurchaseAsync(nursery, supplier, purchasedOn);
+
+        async Task<string?> RefusedAsync(object body)
+        {
+            using var reply = await CorrectAsync(nursery.Owner, purchase, body);
+            Assert.Equal(HttpStatusCode.Conflict, reply.StatusCode);
+            return (await reply.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("reason").GetString();
+        }
+
+        var compost = new { description = "Compost", netCost = 5m, vat = 1m, isPlants = (bool?)false, replacesLineId = (Guid?)null };
+        Assert.Equal("BatchLineRemoved", await RefusedAsync(new { supplierId = supplier, purchasedOn, lines = new[] { compost } }));
+        Assert.Equal("BatchLineNotPlants", await RefusedAsync(new { supplierId = supplier, purchasedOn, lines = new[] { compost with { replacesLineId = line } } }));
+        var plugs = new { description = "Lavender plugs", netCost = 20m, vat = 4m, replacesLineId = line };
+        Assert.Equal("BatchLocksHeader", await RefusedAsync(new { supplierId = supplier, purchasedOn = purchasedOn.AddDays(-1), lines = new[] { plugs } }));
+        var other = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Valley Seeds" })).GetProperty("id").GetGuid();
+        Assert.Equal("BatchLocksHeader", await RefusedAsync(new { supplierId = other, purchasedOn, lines = new[] { plugs } }));
+
+        // The compost line, with no batch, can go.
+        using var saved = await CorrectAsync(nursery.Owner, purchase, new { supplierId = supplier, purchasedOn, lines = new[] { plugs } });
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_change_needs_lines_from_this_purchase_and_is_for_the_owner()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var id = await AddPurchaseAsync(nursery.Owner, supplier);
+        var otherLine = Guid.NewGuid();
+        var line = new { description = "Compost", netCost = 5m, vat = 1m, replacesLineId = (Guid?)null };
+
+        async Task<HttpStatusCode> StatusAsync(Guid purchase, object body)
+        {
+            using var reply = await CorrectAsync(nursery.Owner, purchase, body);
+            return reply.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(id, new { supplierId = supplier, purchasedOn = Today, lines = Array.Empty<object>() }));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(id, new { supplierId = supplier, purchasedOn = Today, lines = new[] { line with { replacesLineId = otherLine } } }));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(id, new { supplierId = supplier, purchasedOn = Today.AddDays(5), lines = new[] { line } }));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(id, new { supplierId = Guid.NewGuid(), purchasedOn = Today, lines = new[] { line } }));
+        Assert.Equal(HttpStatusCode.Conflict, await StatusAsync(id, new { id, supplierId = supplier, purchasedOn = Today, lines = new[] { line } }));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(Guid.NewGuid(), new { supplierId = supplier, purchasedOn = Today, lines = new[] { line } }));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, $"/api/purchases/{id}/correct", new { supplierId = supplier, purchasedOn = Today, lines = new[] { line } }));
+
+        // Nothing was changed by any of them.
+        Assert.Equal(id, (await ListAsync(nursery.Owner)).EnumerateArray().Single().GetProperty("id").GetGuid());
+    }
+
+    /// <summary>
+    /// Holds a purchase as a change does, runs a request that must wait for it, then voids the purchase as the change
+    /// would and lets the request go on.
+    /// </summary>
+    private static async Task<HttpStatusCode> WhileBeingChangedAsync(TwoPersonNursery nursery, Guid id, Func<Task<HttpStatusCode>> request)
+    {
+        await using var scope = nursery.App.Services.CreateAsyncScope();
+        var connectionString = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>().Database.GetConnectionString();
+        await using var hold = new NpgsqlConnection(connectionString);
+        await hold.OpenAsync(Cancellation);
+        await using var transaction = await hold.BeginTransactionAsync(Cancellation);
+
+        async Task<object?> RunAsync(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, hold, transaction);
+            command.Parameters.AddWithValue("id", id);
+            return await command.ExecuteScalarAsync(Cancellation);
+        }
+
+        await RunAsync("SELECT 1 FROM purchases WHERE id = @id FOR UPDATE");
+        var waiting = request();
+
+        // Until the request is waiting on the purchase.
+        for (var tries = 0; tries < 200 && !waiting.IsCompleted; tries++)
+        {
+            if (Convert.ToInt64(await RunAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND @id IS NOT NULL"), System.Globalization.CultureInfo.InvariantCulture) > 0)
+            {
+                break;
+            }
+
+            await Task.Delay(50, Cancellation);
+        }
+
+        await RunAsync("UPDATE purchases SET voided_at = now() WHERE id = @id");
+        await transaction.CommitAsync(Cancellation);
+        return await waiting;
+    }
+
+    [Fact]
+    public async Task Paying_a_purchase_being_changed_finds_it_voided()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
+
+        var status = await WhileBeingChangedAsync(nursery, id, () => PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/paid", new { paidOn = Today }));
+
+        Assert.Equal(HttpStatusCode.NotFound, status);
+    }
+
+    [Fact]
+    public async Task A_receipt_for_a_purchase_being_changed_finds_it_voided()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
+
+        var status = await WhileBeingChangedAsync(nursery, id, async () =>
+        {
+            using var reply = await UploadAsync(nursery.Owner, id, Png);
+            return reply.StatusCode;
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, status);
+    }
 }

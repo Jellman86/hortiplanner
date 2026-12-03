@@ -2139,6 +2139,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("reference");
 
+                    b.Property<Guid?>("ReplacesPurchaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_purchase_id");
+
                     b.Property<string>("RequestFingerprint")
                         .HasColumnType("text")
                         .HasColumnName("request_fingerprint");
@@ -2156,6 +2160,11 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("RecordedBy")
                         .HasDatabaseName("ix_purchases_recorded_by");
+
+                    b.HasIndex("ReplacesPurchaseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchases_replaces_purchase_id")
+                        .HasFilter("replaces_purchase_id IS NOT NULL");
 
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_purchases_supplier_id");
@@ -3623,6 +3632,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_purchases_asp_net_users_recorded_by");
+
+                    b.HasOne("Hortiplanner.Api.Data.Purchase", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesPurchaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchases_purchases_replaces_purchase_id");
 
                     b.HasOne("Hortiplanner.Api.Data.Supplier", null)
                         .WithMany()

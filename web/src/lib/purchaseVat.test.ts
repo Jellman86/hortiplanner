@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   lineVat,
+  purchaseRates,
+  matchPurchaseVatRates,
   pence,
   purchaseTotals,
   workedOutVat,
@@ -91,5 +93,97 @@ describe("purchaseTotals", () => {
     expect(purchaseTotals([line("10", 0, "1.00")]).vat).toEqual([
       { rate: 0, vat: 1 },
     ]);
+  });
+});
+
+describe("matchPurchaseVatRates", () => {
+  it("picks the rate whose worked-out VAT matches each saved line", () => {
+    const matched = matchPurchaseVatRates(
+      [
+        { netCost: 10, vat: 2 },
+        { netCost: 4, vat: 0.2 },
+        { netCost: 6, vat: 0 },
+      ],
+      20,
+      5,
+    );
+
+    expect(matched).toEqual([
+      { net: "10.00", vatRate: 20, vat: "", vatTyped: false },
+      { net: "4.00", vatRate: 5, vat: "", vatTyped: false },
+      { net: "6.00", vatRate: 0, vat: "", vatTyped: false },
+    ]);
+    expect(lineVat(matched)).toEqual(["2.00", "0.20", "0.00"]);
+  });
+
+  it("matches lines that shared a rounded invoice total without changing a penny", () => {
+    const matched = matchPurchaseVatRates(
+      [
+        { netCost: 0.33, vat: 0.07 },
+        { netCost: 0.33, vat: 0.07 },
+        { netCost: 0.33, vat: 0.06 },
+      ],
+      20,
+      5,
+    );
+
+    expect(matched.every((item) => item.vatRate === 20 && !item.vatTyped)).toBe(
+      true,
+    );
+    expect(lineVat(matched)).toEqual(["0.07", "0.07", "0.06"]);
+  });
+
+  it("keeps the saved VAT as typed when no rate matches", () => {
+    const matched = matchPurchaseVatRates(
+      [
+        { netCost: 10, vat: 1.5 },
+        { netCost: 0.33, vat: 0.06 },
+      ],
+      20,
+      5,
+    );
+
+    expect(matched).toEqual([
+      { net: "10.00", vatRate: 20, vat: "1.50", vatTyped: true },
+      { net: "0.33", vatRate: 20, vat: "0.06", vatTyped: true },
+    ]);
+    expect(lineVat(matched)).toEqual(["1.50", "0.06"]);
+  });
+
+  it("keeps every saved figure as typed when the VAT rates aren't known", () => {
+    const matched = matchPurchaseVatRates(
+      [
+        { netCost: 10, vat: 2 },
+        { netCost: 6, vat: 0 },
+      ],
+      20,
+      5,
+      false,
+    );
+
+    expect(matched).toEqual([
+      { net: "10.00", vatRate: 20, vat: "2.00", vatTyped: true },
+      { net: "6.00", vatRate: 20, vat: "0.00", vatTyped: true },
+    ]);
+  });
+
+  it("uses the configured standard and reduced rates", () => {
+    const matched = matchPurchaseVatRates(
+      [{ netCost: 19.99, vat: 3.5 }],
+      17.5,
+      5,
+    );
+
+    expect(matched).toEqual([
+      { net: "19.99", vatRate: 17.5, vat: "", vatTyped: false },
+    ]);
+    expect(lineVat(matched)).toEqual(["3.50"]);
+  });
+});
+
+describe("purchaseRates", () => {
+  it("offers the standard and reduced rates and none, each once", () => {
+    expect(purchaseRates(20, 5)).toEqual([20, 5, 0]);
+    expect(purchaseRates(17.5, 17.5)).toEqual([17.5, 0]);
   });
 });

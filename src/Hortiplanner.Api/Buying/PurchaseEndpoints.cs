@@ -19,22 +19,26 @@ internal static class PurchaseEndpoints
         purchases.MapPost("/", AddAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapPost("/{id:guid}/paid", SetPaidAsync);
         purchases.MapPost("/{id:guid}/void", VoidAsync);
+        purchases.MapPost("/{id:guid}/correct", PurchaseCorrections.CorrectAsync)
+            .Produces<PurchaseCreated>(StatusCodes.Status201Created)
+            .Produces<PurchaseCreated>()
+            .Produces<PurchaseRefused>(StatusCodes.Status409Conflict);
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
         purchases.MapPost("/read-invoice", ReadInvoiceAsync).Produces<InvoiceDraft>();
     }
 
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static bool IsMoney(decimal value) => value >= 0 && value == decimal.Round(value, 2);
 
-    private static bool IsValid(LineRequest line) =>
+    internal static bool IsValid(LineRequest line) =>
         Clean(line.Description) is not null
         && IsMoney(line.NetCost)
         && IsMoney(line.Vat)
         && line.Quantity is null or > 0;
 
-    private static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+    internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
 
     private static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, CancellationToken cancellationToken = default)
     {
@@ -124,6 +128,10 @@ internal static class PurchaseEndpoints
             return TypedResults.BadRequest();
         }
 
+        // Locked before it's read, so a purchase being changed meanwhile is paid in its corrected form, not the voided one.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchases WHERE id = {id} FOR UPDATE", cancellationToken);
+
         if (await db.Purchases.FindAsync([id], cancellationToken) is not { VoidedAt: null } purchase)
         {
             return TypedResults.NotFound();
@@ -131,6 +139,7 @@ internal static class PurchaseEndpoints
 
         purchase.PaidOn = request.PaidOn;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
@@ -213,6 +222,17 @@ internal static class PurchaseEndpoints
             return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
+        // Checked again once the file is in, holding the purchase, so a receipt can't land on one changed meanwhile.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var live = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM purchases WHERE id = {id} AND voided_at IS NULL FOR SHARE")
+            .ToListAsync(cancellationToken);
+
+        if (live.Count == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
         var receipt = new PurchaseReceipt
         {
             PurchaseId = id,
@@ -223,6 +243,7 @@ internal static class PurchaseEndpoints
 
         db.PurchaseReceipts.Add(receipt);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/purchases/receipts/{receipt.Id}", new PurchaseCreated(receipt.Id));
     }
 
@@ -242,6 +263,17 @@ internal static class PurchaseEndpoints
     internal sealed record PurchaseRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<LineRequest> Lines, Guid? Id = null);
 
     internal sealed record PurchaseCreated(Guid Id);
+
+    internal sealed record CorrectionLine(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, Guid? ReplacesLineId = null)
+    {
+        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants);
+    }
+
+    /// <summary>The purchase as it should have been, each line saying which of the old lines it corrects, if any.</summary>
+    internal sealed record CorrectionRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<CorrectionLine> Lines, Guid? Id = null);
+
+    /// <summary>Why a change was refused: IdInUse, BatchLineRemoved, BatchLineNotPlants or BatchLocksHeader.</summary>
+    internal sealed record PurchaseRefused(string Reason);
 
     internal sealed record PaidRequest(DateOnly? PaidOn);
 

@@ -9,6 +9,8 @@ export async function showForm() {
   const form = document.querySelector<HTMLFormElement>("form[data-edit-form]");
   form?.scrollIntoView({ behavior: "smooth", block: "start" });
   form
-    ?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select")
+    ?.querySelector<HTMLInputElement | HTMLSelectElement>(
+      "input:not(:disabled), select:not(:disabled)",
+    )
     ?.focus({ preventScroll: true });
 }
