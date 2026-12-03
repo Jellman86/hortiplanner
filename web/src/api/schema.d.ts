@@ -7882,6 +7882,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchases/{id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CorrectionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseCreated"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseCreated"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchases/{id}/receipts": {
         parameters: {
             query?: never;
@@ -9049,6 +9108,29 @@ export interface components {
         };
         ConversationTitle: {
             title: null | string;
+        };
+        CorrectionLine: {
+            description: string;
+            /** Format: int32 */
+            quantity: null | number | string;
+            /** Format: double */
+            netCost: number | string;
+            /** Format: double */
+            vat: number | string;
+            isPlants?: null | boolean;
+            /** Format: uuid */
+            replacesLineId?: null | string;
+        };
+        CorrectionRequest: {
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: date */
+            purchasedOn: string;
+            reference: null | string;
+            notes: null | string;
+            lines: components["schemas"]["CorrectionLine"][];
+            /** Format: uuid */
+            id?: null | string;
         };
         CorrectRequest: {
             /** Format: uuid */
@@ -10260,6 +10342,9 @@ export interface components {
         PurchaseCreated: {
             /** Format: uuid */
             id: string;
+        };
+        PurchaseRefused: {
+            reason: string;
         };
         PurchaseRequest: {
             /** Format: uuid */

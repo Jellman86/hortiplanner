@@ -1,0 +1,166 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Hortiplanner.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using static Hortiplanner.Api.Buying.PurchaseEndpoints;
+
+namespace Hortiplanner.Api.Buying;
+
+/// <summary>
+/// Changing a purchase: in one go it is voided and the corrected one saved in its place, keeping when it was paid and
+/// its receipts. A batch started from one of its lines moves to the corrected line, so it keeps its cost; such a line
+/// can't be taken off or made into compost, and the supplier and day stay as they are, because the batch's own
+/// supplier and start came from them.
+/// </summary>
+internal static class PurchaseCorrections
+{
+    public static async Task<IResult> CorrectAsync(Guid id, CorrectionRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var newId = request.Id ?? Guid.CreateVersion7();
+        await store.LockRequestAsync(newId, cancellationToken);
+        var person = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var fingerprint = RequestFingerprint.For(new { id, request });
+
+        if (await db.Purchases.AsNoTracking().FirstOrDefaultAsync(purchase => purchase.Id == newId, cancellationToken) is { } stored)
+        {
+            return stored.RecordedBy == person && stored.ReplacesPurchaseId == id && string.Equals(stored.RequestFingerprint, fingerprint, StringComparison.Ordinal)
+                ? TypedResults.Ok(new PurchaseCreated(stored.Id)) : TypedResults.Conflict(new PurchaseRefused("IdInUse"));
+        }
+
+        // Held until saved, so a batch can't be started from one of its lines, nor the purchase paid or voided, meanwhile.
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchases WHERE id = {id} FOR UPDATE", cancellationToken);
+        var old = await db.Purchases.Include(purchase => purchase.Lines).SingleOrDefaultAsync(purchase => purchase.Id == id, cancellationToken);
+
+        if (old is not { VoidedAt: null })
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!IsValid(request, old, newId))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var oldLineIds = old.Lines.Select(line => line.Id).ToList();
+        var batches = await db.Batches
+            .Where(batch => batch.PurchaseLineId != null && oldLineIds.Contains(batch.PurchaseLineId.Value))
+            .ToListAsync(cancellationToken);
+
+        if (RefusalFor(request, old, batches) is { } refused)
+        {
+            return TypedResults.Conflict(new PurchaseRefused(refused));
+        }
+
+        var (corrected, moved) = Corrected(request, old, newId, person, fingerprint);
+        old.VoidedAt = DateTimeOffset.UtcNow;
+        db.Purchases.Add(corrected);
+        MoveBatches(batches, moved, person, db);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return TypedResults.BadRequest();
+        }
+
+        // The receipts stay with the purchase: copied in the database, so a large file isn't read in to do it.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO purchase_receipts (id, purchase_id, content_type, content, uploaded_by, created_at)
+            SELECT gen_random_uuid(), {newId}, content_type, content, uploaded_by, created_at
+            FROM purchase_receipts WHERE purchase_id = {id} ORDER BY id
+            """, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Created($"/api/purchases/{newId}", new PurchaseCreated(newId));
+    }
+
+    private static bool IsValid(CorrectionRequest request, Purchase old, Guid newId)
+    {
+        var replaced = request.Lines.Select(line => line.ReplacesLineId).OfType<Guid>().ToList();
+        return newId != Guid.Empty
+            && newId != old.Id
+            && request.Lines.Count > 0
+            && request.Lines.All(line => PurchaseEndpoints.IsValid(line.AsLine()))
+            && request.PurchasedOn <= LatestAllowedDate
+            && replaced.Distinct().Count() == replaced.Count
+            && replaced.All(lineId => old.Lines.Any(line => line.Id == lineId));
+    }
+
+    /// <summary>Why the change can't be made to a purchase that batches were started from, or null if it can.</summary>
+    private static string? RefusalFor(CorrectionRequest request, Purchase old, List<Batch> batches)
+    {
+        var started = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
+
+        if (started.Count == 0)
+        {
+            return null;
+        }
+
+        if (!started.All(lineId => request.Lines.Any(line => line.ReplacesLineId == lineId)))
+        {
+            return "BatchLineRemoved";
+        }
+
+        if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.IsPlants == false))
+        {
+            return "BatchLineNotPlants";
+        }
+
+        return request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn ? "BatchLocksHeader" : null;
+    }
+
+    private static (Purchase Corrected, Dictionary<Guid, Guid> Moved) Corrected(CorrectionRequest request, Purchase old, Guid newId, Guid person, string fingerprint)
+    {
+        var corrected = new Purchase
+        {
+            Id = newId,
+            RequestFingerprint = fingerprint,
+            SupplierId = request.SupplierId,
+            PurchasedOn = request.PurchasedOn,
+            Reference = Clean(request.Reference),
+            Notes = Clean(request.Notes),
+            RecordedBy = person,
+            ReplacesPurchaseId = old.Id,
+            PaidOn = old.PaidOn,
+        };
+
+        var moved = new Dictionary<Guid, Guid>();
+        foreach (var line in request.Lines)
+        {
+            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, IsPlants = line.IsPlants };
+            corrected.Lines.Add(added);
+            if (line.ReplacesLineId is { } lineId)
+            {
+                moved[lineId] = added.Id;
+            }
+        }
+
+        return (corrected, moved);
+    }
+
+    /// <summary>Each batch moves to the corrected line, and the move is kept in the batch's history.</summary>
+    private static void MoveBatches(List<Batch> batches, Dictionary<Guid, Guid> moved, Guid person, HortiplannerDbContext db)
+    {
+        foreach (var batch in batches)
+        {
+            var from = batch.PurchaseLineId!.Value;
+            var to = moved[from];
+            db.CatalogueChanges.Add(new CatalogueChange
+            {
+                Entity = nameof(Batch),
+                EntityKey = batch.Id.ToString(),
+                Action = "Modified",
+                ChangedBy = person,
+                Changes = JsonSerializer.Serialize(new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["PurchaseLine"] = new { Before = from.ToString(), After = to.ToString() },
+                }),
+            });
+            batch.PurchaseLineId = to;
+        }
+    }
+}

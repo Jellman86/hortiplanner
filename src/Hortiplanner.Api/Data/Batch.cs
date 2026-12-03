@@ -19,8 +19,11 @@ internal sealed class Batch
 
     public Guid? SupplierId { get; set; }
 
-    /// <summary>The purchase line these plants arrived on, if there is one.</summary>
-    public Guid? PurchaseLineId { get; init; }
+    /// <summary>
+    /// The purchase line these plants arrived on, if there is one. It moves to the corrected line when the purchase is
+    /// changed, so the batch keeps its cost.
+    /// </summary>
+    public Guid? PurchaseLineId { get; set; }
 
     public Guid? ParentBatchId { get; init; }
 

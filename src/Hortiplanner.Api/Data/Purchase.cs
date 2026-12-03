@@ -1,6 +1,9 @@
 namespace Hortiplanner.Api.Data;
 
-/// <summary>A record of buying from a supplier. A mistake is voided and entered again, never edited.</summary>
+/// <summary>
+/// A record of buying from a supplier. Never edited: a mistake is voided and entered again, or changed, which voids
+/// it and records the corrected purchase in its place in one go.
+/// </summary>
 internal sealed class Purchase : IAudited
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
@@ -22,6 +25,9 @@ internal sealed class Purchase : IAudited
     public required Guid RecordedBy { get; init; }
 
     public string? RequestFingerprint { get; init; }
+
+    /// <summary>The purchase this one corrected, which was voided when this was saved.</summary>
+    public Guid? ReplacesPurchaseId { get; init; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

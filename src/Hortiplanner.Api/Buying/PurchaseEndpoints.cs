@@ -19,22 +19,26 @@ internal static class PurchaseEndpoints
         purchases.MapPost("/", AddAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapPost("/{id:guid}/paid", SetPaidAsync);
         purchases.MapPost("/{id:guid}/void", VoidAsync);
+        purchases.MapPost("/{id:guid}/correct", PurchaseCorrections.CorrectAsync)
+            .Produces<PurchaseCreated>(StatusCodes.Status201Created)
+            .Produces<PurchaseCreated>()
+            .Produces<PurchaseRefused>(StatusCodes.Status409Conflict);
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
         purchases.MapPost("/read-invoice", ReadInvoiceAsync).Produces<InvoiceDraft>();
     }
 
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static bool IsMoney(decimal value) => value >= 0 && value == decimal.Round(value, 2);
 
-    private static bool IsValid(LineRequest line) =>
+    internal static bool IsValid(LineRequest line) =>
         Clean(line.Description) is not null
         && IsMoney(line.NetCost)
         && IsMoney(line.Vat)
         && line.Quantity is null or > 0;
 
-    private static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+    internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
 
     private static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, CancellationToken cancellationToken = default)
     {
@@ -242,6 +246,17 @@ internal static class PurchaseEndpoints
     internal sealed record PurchaseRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<LineRequest> Lines, Guid? Id = null);
 
     internal sealed record PurchaseCreated(Guid Id);
+
+    internal sealed record CorrectionLine(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, Guid? ReplacesLineId = null)
+    {
+        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants);
+    }
+
+    /// <summary>The purchase as it should have been, each line saying which of the old lines it corrects, if any.</summary>
+    internal sealed record CorrectionRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<CorrectionLine> Lines, Guid? Id = null);
+
+    /// <summary>Why a change was refused: IdInUse, BatchLineRemoved, BatchLineNotPlants or BatchLocksHeader.</summary>
+    internal sealed record PurchaseRefused(string Reason);
 
     internal sealed record PaidRequest(DateOnly? PaidOn);
 
