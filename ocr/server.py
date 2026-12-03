@@ -55,7 +55,7 @@ class OcrHandler(BaseHTTPRequestHandler):
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
-    def _read_body(self) -> bytes | None:
+    def _body_length(self) -> int | None:
         header = self.headers.get("Content-Length")
         if header is None:
             self._send_json(HTTPStatus.LENGTH_REQUIRED, {"error": "length_required"})
@@ -70,33 +70,34 @@ class OcrHandler(BaseHTTPRequestHandler):
         if length > MAX_UPLOAD_BYTES:
             self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "too_large"})
             return None
-        body = self.rfile.read(length)
-        if len(body) != length:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "incomplete_body"})
-            return None
-        return body
+        return length
 
     def do_POST(self) -> None:  # noqa: N802
         if self.path != "/ocr":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
             return
 
+        length = self._body_length()
+        if length is None:
+            return
         if not self.server.job.acquire(blocking=False):
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "busy"})
             return
 
         try:
-            body = self._read_body()
-            if body is None:
+            body = self.rfile.read(length)
+            complete = len(body) == length
+            content_type = detect_content_type(body) if complete else None
+            if content_type is not None:
+                self._stream_ocr(body, content_type)
                 return
-            content_type = detect_content_type(body)
-            if content_type is None:
-                self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "unsupported_media_type"})
-                return
-
-            self._stream_ocr(body, content_type)
         finally:
             self.server.job.release()
+
+        if complete:
+            self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "unsupported_media_type"})
+        else:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "incomplete_body"})
 
     def _stream_ocr(self, body: bytes, content_type: str) -> None:
         self.send_response(HTTPStatus.OK)

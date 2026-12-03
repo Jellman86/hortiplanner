@@ -152,13 +152,13 @@ class OcrUnitTests(unittest.TestCase):
                 headers={"Content-Length": str(MAX_UPLOAD_BYTES + 1)},
                 method="POST",
             )
-            with self.assertRaises(urllib.error.HTTPError) as ctx2:
-                urllib.request.urlopen(oversized, timeout=5)
-            self.assertEqual(ctx2.exception.code, 413)
-
-            with server.job, self.assertRaises(urllib.error.HTTPError) as busy:
-                urllib.request.urlopen(req, timeout=5)
-            self.assertEqual(busy.exception.code, 503)
+            with server.job:
+                with self.assertRaises(urllib.error.HTTPError) as too_large:
+                    urllib.request.urlopen(oversized, timeout=5)
+                self.assertEqual(too_large.exception.code, 413)
+                with self.assertRaises(urllib.error.HTTPError) as busy:
+                    urllib.request.urlopen(req, timeout=5)
+                self.assertEqual(busy.exception.code, 503)
         finally:
             server.shutdown()
             server.server_close()
