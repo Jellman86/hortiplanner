@@ -11,6 +11,16 @@
   import { onMount } from "svelte";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
+  import Eraser from "@lucide/svelte/icons/eraser";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import ReadingProgress from "../ReadingProgress.svelte";
+  import {
+    draftFormLines,
+    readNotes,
+    unsureSentence,
+  } from "../../lib/invoiceDraft";
+  import { readInvoice as sendInvoice } from "../../lib/upload";
+  import { stageSentence, type ReadingState } from "../../lib/readingProgress";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -42,6 +52,8 @@
     vat: string;
     vatTyped: boolean;
     isPlants: boolean;
+    /** Why a line read from an invoice is in doubt, or null. */
+    unsureReason: string | null;
   }
 
   const today = () => isoDay(new Date());
@@ -63,6 +75,7 @@
     vat: "",
     vatTyped: false,
     isPlants: true,
+    unsureReason: null,
   });
 
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
@@ -92,8 +105,15 @@
   );
   let requestId = crypto.randomUUID();
   let busy = $state(false);
-  let reading = $state(false);
-  let readNote = $state("");
+  // How reading an invoice is going, or null when nothing is being read.
+  let progress = $state<ReadingState | null>(null);
+  let stopReading: AbortController | null = null;
+  // The note after reading an invoice, a sentence or two to each paragraph.
+  let readNote = $state<string[]>([]);
+  // What the invoice filled in, so "Clear the form" keeps only what the person chose themselves.
+  let filledFromInvoice = $state(false);
+  let readSupplierId: string | null = null;
+  let readDate: string | null = null;
 
   /** Fills the form from a supplier's PDF invoice, for a person to check before saving. */
   const readInvoice = (event: Event) => {
@@ -105,53 +125,83 @@
     }
 
     return attempt(async () => {
-      reading = true;
+      const controller = new AbortController();
+      stopReading = controller;
+      readNote = [];
 
       try {
-        const response = await fetch("/api/purchases/read-invoice", {
-          method: "POST",
-          body: file,
-        });
+        const result = await sendInvoice(
+          file,
+          (state) => (progress = state),
+          controller.signal,
+        );
         input.value = "";
 
-        if (!response.ok) {
-          readNote =
-            "That PDF couldn't be read. Photos and scans can't be read, so please type it in.";
+        if (result.kind === "cancelled") {
+          readNote = [stageSentence({ stage: "Cancelled", percent: null })];
           return;
         }
 
-        const draft = (await response.json()) as Schemas["InvoiceDraft"];
-        reference = draft.reference ?? reference;
-        purchasedOn = draft.date ?? purchasedOn;
-
-        if (draft.lines.length > 0) {
-          lines = draft.lines.map((line) => ({
-            key: crypto.randomUUID(),
-            replacesLineId: null,
-            batchCount: 0,
-            description: line.description,
-            quantity: line.quantity === null ? "" : String(line.quantity),
-            net: String(line.netCost),
-            vatRate: standardRate,
-            vat: "",
-            vatTyped: ratesKnown === false,
-            isPlants: true,
-          }));
+        if (result.kind === "failed") {
+          readNote = [stageSentence({ stage: "Failed", percent: null })];
+          return;
         }
 
-        readNote =
-          draft.lines.length === 0
-            ? "No item lines could be found in that PDF, so please type them in."
-            : ratesKnown === false
-              ? `Filled in ${draft.lines.length === 1 ? "1 line" : `${draft.lines.length} lines`} from the invoice. Please check ${draft.lines.length === 1 ? "it" : "each one"}, mark compost and pots, and add the VAT.`
-              : draft.lines.length === 1
-                ? "Filled in 1 line from the invoice, with VAT at the standard rate. Please check it, mark compost and pots, and change the VAT rate if the invoice shows a different one."
-                : `Filled in ${draft.lines.length} lines from the invoice, with VAT at the standard rate. Please check each one, mark compost and pots, and change the VAT rate on any line where the invoice shows a different one.`;
+        fillFromDraft(result.draft);
       } finally {
-        reading = false;
+        progress = null;
+        stopReading = null;
       }
     }, setProblem);
   };
+
+  function fillFromDraft(draft: Schemas["InvoiceDraft"]) {
+    const rates = {
+      standard: standardRate,
+      reduced: reducedRate,
+      known: ratesKnown !== false,
+    };
+    const supplier = suppliers.find((option) => option.id === draft.supplierId);
+    reference = draft.reference ?? reference;
+    purchasedOn = draft.date ?? purchasedOn;
+    readDate = draft.date ?? null;
+
+    if (supplier) {
+      supplierId = supplier.id;
+      readSupplierId = supplier.id;
+    }
+
+    if (draft.lines.length > 0) {
+      lines = draftFormLines(draft, rates).map((line) => ({
+        ...line,
+        key: crypto.randomUUID(),
+        replacesLineId: null,
+        batchCount: 0,
+      }));
+    }
+
+    filledFromInvoice = true;
+    readNote = readNotes(draft, rates, supplier?.name ?? null);
+  }
+
+  /** Empties the form after an invoice filled it in, keeping the supplier and date only if the person chose them. */
+  function clearForm() {
+    if (supplierId === readSupplierId) {
+      supplierId = "";
+    }
+
+    if (purchasedOn === readDate) {
+      purchasedOn = today();
+    }
+
+    reference = "";
+    lines = [emptyLine()];
+    readNote = [];
+    filledFromInvoice = false;
+    readSupplierId = null;
+    readDate = null;
+    problem = "";
+  }
   let problem = $state("");
 
   const setProblem = (message: string) => (problem = message);
@@ -208,7 +258,8 @@
     supplierId = "";
     purchasedOn = today();
     reference = "";
-    readNote = "";
+    readNote = [];
+    filledFromInvoice = false;
     lines = [emptyLine()];
     problem = "";
   }
@@ -219,7 +270,8 @@
     supplierId = purchase.supplierId;
     purchasedOn = purchase.purchasedOn;
     reference = purchase.reference ?? "";
-    readNote = "";
+    readNote = [];
+    filledFromInvoice = false;
     problem = "";
     const matchedVat = matchPurchaseVatRates(
       purchase.lines,
@@ -238,6 +290,7 @@
       vat: matchedVat[index].vat,
       vatTyped: matchedVat[index].vatTyped,
       isPlants: line.isPlants !== false,
+      unsureReason: null,
     }));
     panelOpen = true;
     void showForm();
@@ -308,6 +361,8 @@
             requestId = crypto.randomUUID();
             reference = "";
             lines = [emptyLine()];
+            readNote = [];
+            filledFromInvoice = false;
             problem = "";
             await load();
           } else {
@@ -422,21 +477,37 @@
             </p>
           {/if}
           {#if !editing}
-            <label class="file-link">
-              <FileUp size={16} aria-hidden="true" />
-              <span
-                >{reading
-                  ? "Reading the invoice…"
-                  : "Fill in from the supplier's PDF invoice"}</span
-              >
-              <input
-                type="file"
-                accept="application/pdf"
-                onchange={readInvoice}
-                disabled={reading}
+            {#if progress}
+              <ReadingProgress
+                stage={progress.stage}
+                percent={progress.percent}
+                page={progress.page ?? null}
+                pages={progress.pages ?? null}
+                onCancel={() => stopReading?.abort()}
               />
-            </label>
-            {#if readNote}<p class="muted" role="status">{readNote}</p>{/if}
+            {:else}
+              <label class="file-link">
+                <FileUp size={16} aria-hidden="true" />
+                <span>Fill in from the supplier's PDF invoice</span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onchange={readInvoice}
+                />
+              </label>
+            {/if}
+            {#if readNote.length > 0}
+              <div class="read-note muted" role="status">
+                {#each readNote as sentence, index (index)}<p>
+                    {sentence}
+                  </p>{/each}
+              </div>
+            {/if}
+            {#if filledFromInvoice && !progress}
+              <button type="button" class="secondary" onclick={clearForm}
+                ><Eraser size={16} aria-hidden="true" />Clear the form</button
+              >
+            {/if}
           {/if}
           <label>Invoice reference <input bind:value={reference} /></label>
 
@@ -445,6 +516,12 @@
               <label
                 >Item <input bind:value={line.description} required /></label
               >
+              {#if line.unsureReason}
+                <p class="unsure-note">
+                  <TriangleAlert size={16} aria-hidden="true" />
+                  <span>{unsureSentence(line.unsureReason)}</span>
+                </p>
+              {/if}
               <div class="segmented two" role="group" aria-label="What it is">
                 <button
                   type="button"
@@ -839,5 +916,28 @@
 
   .purchase-sums p {
     margin: 0;
+  }
+
+  .read-note {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .read-note p {
+    margin: 0;
+  }
+
+  /* An item read from an invoice that didn't add up says what to check. */
+  .unsure-note {
+    display: flex;
+    gap: 0.4rem;
+    align-items: flex-start;
+    margin: 0;
+    color: var(--warning);
+  }
+
+  .unsure-note :global(svg) {
+    flex: none;
+    margin-top: 0.15rem;
   }
 </style>
