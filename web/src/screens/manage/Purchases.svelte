@@ -13,6 +13,8 @@
   import { dayLabel } from "../../lib/dates";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { money, type BatchPrefill } from "../../lib/work";
+  import { vatChoices } from "../../lib/invoices";
+  import { lineVat, purchaseTotals } from "../../lib/purchaseVat";
 
   let {
     onBack,
@@ -23,11 +25,21 @@
   } = $props();
 
   const today = () => isoDay(new Date());
+  // Until the rates are fetched, a new item starts at the usual standard rate.
+  let standardRate = $state(20);
+  let reducedRate = $state(5);
+  // Null while fetching; false when the rates couldn't be fetched, so the VAT is typed in by hand.
+  let ratesKnown = $state<boolean | null>(null);
+
   const emptyLine = () => ({
+    key: crypto.randomUUID(),
     description: "",
     quantity: "",
     net: "",
+    vatRate: standardRate,
+    // The VAT is worked out from the rate until the person types their own figure in.
     vat: "",
+    vatTyped: false,
     isPlants: true,
   });
 
@@ -37,6 +49,19 @@
   let purchasedOn = $state(today());
   let reference = $state("");
   let lines = $state([emptyLine()]);
+  // What each item's VAT box shows and what's saved: typed in, or worked out the way the invoice works it out.
+  const vats = $derived(
+    ratesKnown === false ? lines.map((line) => line.vat) : lineVat(lines),
+  );
+  const sums = $derived(
+    purchaseTotals(
+      lines.map((line, index) => ({
+        ...line,
+        vat: vats[index],
+        vatTyped: true,
+      })),
+    ),
+  );
   let requestId = crypto.randomUUID();
   let busy = $state(false);
   let reading = $state(false);
@@ -73,18 +98,25 @@
 
         if (draft.lines.length > 0) {
           lines = draft.lines.map((line) => ({
+            key: crypto.randomUUID(),
             description: line.description,
             quantity: line.quantity === null ? "" : String(line.quantity),
             net: String(line.netCost),
+            vatRate: standardRate,
             vat: "",
+            vatTyped: ratesKnown === false,
             isPlants: true,
           }));
         }
 
         readNote =
-          draft.lines.length > 0
-            ? `Filled in ${draft.lines.length} line${draft.lines.length === 1 ? "" : "s"} from the invoice. Please check each one, mark compost and pots, and add the VAT.`
-            : "No item lines could be found in that PDF, so please type them in.";
+          draft.lines.length === 0
+            ? "No item lines could be found in that PDF, so please type them in."
+            : ratesKnown === false
+              ? `Filled in ${draft.lines.length === 1 ? "1 line" : `${draft.lines.length} lines`} from the invoice. Please check ${draft.lines.length === 1 ? "it" : "each one"}, mark compost and pots, and add the VAT.`
+              : draft.lines.length === 1
+                ? "Filled in 1 line from the invoice, with VAT at the standard rate. Please check it, mark compost and pots, and change the VAT rate if the invoice shows a different one."
+                : `Filled in ${draft.lines.length} lines from the invoice, with VAT at the standard rate. Please check each one, mark compost and pots, and change the VAT rate on any line where the invoice shows a different one.`;
       } finally {
         reading = false;
       }
@@ -104,13 +136,37 @@
       ),
   );
 
+  /** The standard and reduced rates set under Settings, which a new item starts at. */
+  async function loadRates() {
+    try {
+      const { data } = await api.GET("/api/settings/vat-rates");
+
+      if (!data) {
+        ratesKnown = false;
+        return;
+      }
+
+      const untouched = lines.every((line) => line.net.trim() === "");
+      standardRate = Number(data.standard);
+      reducedRate = Number(data.reduced);
+      ratesKnown = true;
+
+      // Lines started before the rates arrived move to them, as long as nothing has been typed yet.
+      if (untouched) {
+        lines = lines.map((line) => ({ ...line, vatRate: standardRate }));
+      }
+    } catch {
+      ratesKnown = false;
+    }
+  }
+
   async function load() {
     purchases = (await api.GET("/api/purchases")).data ?? [];
   }
 
   onMount(() =>
     attempt(async () => {
-      await load();
+      await Promise.all([load(), loadRates()]);
       suppliers = (await api.GET("/api/suppliers")).data ?? [];
     }, setProblem),
   );
@@ -129,12 +185,12 @@
             purchasedOn,
             reference: optional(reference),
             notes: null,
-            lines: lines.map((line) => ({
+            lines: lines.map((line, index) => ({
               description: line.description,
               quantity:
                 line.quantity.trim() === "" ? null : Number(line.quantity),
               netCost: Number(line.net),
-              vat: Number(line.vat || 0),
+              vat: Number(vats[index] || 0),
               isPlants: line.isPlants,
             })),
           },
@@ -240,7 +296,7 @@
           {#if readNote}<p class="muted" role="status">{readNote}</p>{/if}
           <label>Invoice reference <input bind:value={reference} /></label>
 
-          {#each lines as line, index (index)}
+          {#each lines as line, index (line.key)}
             <div class="card">
               <label
                 >Item <input bind:value={line.description} required /></label
@@ -271,20 +327,85 @@
                   required
                 /></label
               >
-              <label
-                >VAT (£) <input
-                  bind:value={line.vat}
-                  inputmode="decimal"
-                /></label
-              >
+              <div class="purchase-vat">
+                {#if ratesKnown !== false}
+                  <label>
+                    VAT rate
+                    <select
+                      value={line.vatRate}
+                      onchange={(event) => {
+                        line.vatRate = Number(event.currentTarget.value);
+                        // A new rate means the VAT is worked out again.
+                        line.vatTyped = false;
+                      }}
+                    >
+                      {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
+                          value={choice.rate}>{choice.label}</option
+                        >{/each}
+                    </select>
+                  </label>
+                {/if}
+                <label
+                  >VAT (£) <input
+                    value={vats[index]}
+                    oninput={(event) => {
+                      line.vat = event.currentTarget.value;
+                      line.vatTyped = true;
+                    }}
+                    onblur={() => {
+                      // A box left empty goes back to the VAT worked out for it.
+                      if (ratesKnown !== false && line.vat.trim() === "") {
+                        line.vatTyped = false;
+                      }
+                    }}
+                    inputmode="decimal"
+                  /></label
+                >
+              </div>
+              {#if lines.length > 1}
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={() =>
+                    (lines = lines.filter((other) => other.key !== line.key))}
+                  ><Trash2 size={16} aria-hidden="true" />Remove this item</button
+                >
+              {/if}
             </div>
           {/each}
+
+          {#if ratesKnown === false}
+            <p class="muted" role="status">
+              The VAT rates couldn't be fetched just now, so please type in the
+              VAT for each item.
+            </p>
+          {/if}
 
           <button
             type="button"
             class="secondary"
             onclick={() => lines.push(emptyLine())}>Add another item</button
           >
+          <div class="card purchase-sums">
+            <p>Cost before VAT: {money(sums.net)}</p>
+            {#if ratesKnown === false}
+              <p>
+                VAT: {money(sums.vat.reduce((sum, rate) => sum + rate.vat, 0))}
+              </p>
+            {:else}
+              {#each sums.vat as rate (rate.rate)}<p>
+                  VAT at {rate.rate}%: {money(rate.vat)}
+                </p>{/each}
+            {/if}
+            <strong>Total with VAT: {money(sums.total)}</strong>
+            {#if ratesKnown}
+              <p class="muted">
+                The VAT on each item is worked out from its rate, so that it
+                adds up to the VAT on the total, as most invoices show it. If a
+                figure doesn't match the invoice, you can type the right one in.
+              </p>
+            {/if}
+          </div>
           <button type="submit" disabled={busy}>Save purchase</button>
         </form>
       </FormPanel>
@@ -514,3 +635,21 @@
 
   <button class="back mobile-only" onclick={onBack}>Back</button>
 </main>
+
+<style>
+  /* The rate and the VAT it comes to, side by side even on a phone. */
+  .purchase-vat {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .purchase-sums {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .purchase-sums p {
+    margin: 0;
+  }
+</style>
