@@ -150,7 +150,7 @@ export function readNotes(
 
   if (draft.lines.some((line) => !line.isPlants)) {
     notes.push(
-      "The delivery charge has a line of its own, marked as something other than plants.",
+      "The delivery charge has a line of its own, marked as compost, pots and other things rather than plants.",
     );
   }
 

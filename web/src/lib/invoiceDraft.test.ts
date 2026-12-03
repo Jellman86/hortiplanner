@@ -151,7 +151,7 @@ describe("readNotes", () => {
       "Each item's VAT rate is the one that matches the VAT on the invoice.",
     );
     expect(notes).toContain(
-      "The delivery charge has a line of its own, marked as something other than plants.",
+      "The delivery charge has a line of its own, marked as compost, pots and other things rather than plants.",
     );
     expect(notes).toContain(
       "The supplier is set to Oakridge Growing Supplies, from the name on the invoice.",
