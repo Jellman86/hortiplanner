@@ -1,0 +1,203 @@
+namespace Hortiplanner.Api.Buying;
+
+/// <summary>
+/// Works out each line's cost and VAT from what was read, and checks them against the invoice's own totals. Nothing that
+/// doesn't add up is dropped: the line is marked as in doubt, or a warning says what to check.
+/// </summary>
+internal static class InvoiceReconciler
+{
+    public const string LinesDontAddUp = "LinesDontAddUp";
+    public const string VatDoesntMatch = "VatDoesntMatch";
+    public const string TotalDoesntMatch = "TotalDoesntMatch";
+    public const string DiscountSpread = "DiscountSpread";
+    public const string DiscountNotSpread = "DiscountNotSpread";
+    public const string DiscountsDontAddUp = "DiscountsDontAddUp";
+    public const string NoTableFound = "NoTableFound";
+    public const string DoesntAddUp = "DoesntAddUp";
+    public const string VatUnclear = "VatUnclear";
+
+    public static InvoiceDraft Reconcile(InvoiceReading reading, VatPercentages rates)
+    {
+        var warnings = new List<InvoiceWarning>();
+        var discounts = reading.Discounts.ToList();
+        var lines = InvoiceLinePricing.Price(reading, rates, discounts);
+        var totals = reading.Totals;
+
+        if (!reading.TableFound && lines.Count > 0)
+        {
+            warnings.Add(new InvoiceWarning(NoTableFound, null, null));
+        }
+
+        if (totals.Carriage is > 0 && !lines.Exists(line => line.IsCarriage))
+        {
+            lines.Add(new WorkLine(InvoiceLabels.CarriageName(totals.CarriageLabel ?? string.Empty), totals.Carriage.Value) { IsCarriage = true });
+        }
+
+        var goods = lines.Where(line => !line.IsCarriage).Sum(line => line.Net);
+        var spread = Discount(lines, discounts, totals, warnings);
+        var rounding = ChooseVat(lines, totals, rates, warnings);
+        Check(lines, totals, goods, spread, warnings, rates);
+
+        return new InvoiceDraft(
+            reading.Reference,
+            reading.Date,
+            [.. lines.Select(Draft)],
+            reading.SupplierName,
+            null,
+            new InvoiceTotals(totals.Net, totals.Vat, totals.Total),
+            rounding,
+            warnings,
+            "TextLayer");
+    }
+
+    private static DraftLine Draft(WorkLine line) => new(
+        line.Description,
+        line.Quantity,
+        line.Net,
+        line.UnitPrice,
+        line.Band,
+        line.Vat,
+        !line.IsCarriage,
+        line.UnsureReason is not null,
+        line.UnsureReason);
+
+    /// <summary>
+    /// Takes a discount on the whole invoice off the goods, in proportion to each line's cost, to the penny, so the
+    /// lines add up to what was paid. Returns the amount taken off.
+    /// </summary>
+    private static decimal Discount(List<WorkLine> lines, List<InvoiceDiscount> discounts, PrintedTotals totals, List<InvoiceWarning> warnings)
+    {
+        var lineDiscounts = lines.Sum(line => line.LineDiscount);
+
+        if (totals.Discount is { } printed && discounts.Count == 0)
+        {
+            if (lineDiscounts == 0)
+            {
+                discounts.Add(printed);
+            }
+            else if (printed.Amount is { } amount && !InvoiceAmounts.Near(amount, lineDiscounts))
+            {
+                warnings.Add(new InvoiceWarning(DiscountsDontAddUp, lineDiscounts, amount));
+            }
+        }
+
+        var goods = lines.Where(line => !line.IsCarriage).ToList();
+        var goodsNet = goods.Sum(line => line.Net);
+        var off = discounts.Sum(discount => discount.Amount ?? InvoiceAmounts.Penny(goodsNet * (discount.Percent ?? 0) / 100));
+
+        if (off <= 0)
+        {
+            return 0;
+        }
+
+        if (off > goodsNet)
+        {
+            warnings.Add(new InvoiceWarning(DiscountNotSpread, off, null));
+            return 0;
+        }
+
+        var shares = Shares(goods.Select(line => line.Net).ToList(), off);
+
+        for (var index = 0; index < goods.Count; index++)
+        {
+            goods[index].Net -= shares[index];
+        }
+
+        warnings.Add(new InvoiceWarning(DiscountSpread, off, null));
+        return off;
+    }
+
+    /// <summary>An amount split in proportion to each figure, in whole pence: the pennies left go to the nearest.</summary>
+    internal static List<decimal> Shares(List<decimal> figures, decimal amount)
+    {
+        var total = figures.Sum();
+        var pence = decimal.Round(amount * 100);
+        var exact = figures.Select(figure => total == 0 ? 0 : pence * figure / total).ToList();
+        var whole = exact.Select(decimal.Floor).ToList();
+        var left = pence - whole.Sum();
+
+        foreach (var index in exact.Select((value, index) => (Part: value - whole[index], index)).OrderByDescending(pair => pair.Part).ThenBy(pair => pair.index).Select(pair => pair.index))
+        {
+            if (left <= 0)
+            {
+                break;
+            }
+
+            whole[index] += 1;
+            left -= 1;
+        }
+
+        return whole.Select(value => value / 100).ToList();
+    }
+
+    /// <summary>Chooses each line's VAT band so the VAT matches the invoice's, and says how it was rounded.</summary>
+    private static string? ChooseVat(List<WorkLine> lines, PrintedTotals totals, VatPercentages rates, List<InvoiceWarning> warnings)
+    {
+        if (lines.Count == 0)
+        {
+            return null;
+        }
+
+        // With no VAT printed, a printed total still tells what the VAT came to.
+        var vat = totals.Vat ?? (totals.Total is { } total && total >= lines.Sum(line => line.Net) ? total - lines.Sum(line => line.Net) : null);
+
+        if (vat is null)
+        {
+            lines.ForEach(line => line.Band = line.PrintedBand);
+            return null;
+        }
+
+        var (bands, rounding) = InvoiceVat.Choose(lines, vat.Value, rates);
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            lines[index].Band = bands[index];
+            lines[index].Vat = lines[index].PrintedVat
+                ?? (string.Equals(rounding, InvoiceVat.ByLine, StringComparison.Ordinal) ? InvoiceAmounts.Penny(lines[index].Net * rates.Of(bands[index]) / 100) : null);
+        }
+
+        if (rounding is null && totals.Vat is { } printed)
+        {
+            var byLine = lines.Exists(line => line.PrintedVat is not null) ? InvoiceVat.ByLine : InvoiceVat.ByTotal;
+            warnings.Add(new InvoiceWarning(VatDoesntMatch, InvoiceVat.Worked(lines, bands, byLine, rates), printed));
+        }
+
+        return rounding;
+    }
+
+    /// <summary>Checks the lines against the invoice's net total, and the lines with VAT against its total.</summary>
+    private static void Check(List<WorkLine> lines, PrintedTotals totals, decimal goods, decimal spread, List<InvoiceWarning> warnings, VatPercentages rates)
+    {
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        var all = lines.Sum(line => line.Net);
+        var carriage = lines.Where(line => line.IsCarriage).Sum(line => line.Net);
+        var lineDiscounts = lines.Sum(line => line.LineDiscount);
+
+        if (totals.Net is { } net)
+        {
+            // The net total may be before or after discounts, and with or without delivery.
+            var ways = new[] { goods, goods + lineDiscounts, goods - spread }.SelectMany(way => new[] { way, way + carriage });
+
+            if (!ways.Any(way => InvoiceAmounts.Near(way, net)))
+            {
+                warnings.Add(new InvoiceWarning(LinesDontAddUp, all, net));
+                return;
+            }
+        }
+
+        if (totals.Total is { } total)
+        {
+            var bands = lines.Select(line => line.Band ?? InvoiceVat.Standard).ToList();
+            var vat = totals.Vat ?? InvoiceVat.Worked(lines, bands, InvoiceVat.ByTotal, rates);
+
+            if (!InvoiceAmounts.Near(all + vat, total))
+            {
+                warnings.Add(new InvoiceWarning(TotalDoesntMatch, all + vat, total));
+            }
+        }
+    }
+}

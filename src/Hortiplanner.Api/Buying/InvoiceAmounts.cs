@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Hortiplanner.Api.Buying;
+
+/// <summary>Reads amounts of money, quantities and percentages as invoices print them.</summary>
+internal static partial class InvoiceAmounts
+{
+    private const int MatchTimeout = 500;
+
+    /// <summary>
+    /// An amount of money in a cell, such as "£1,234.56", "1.07", "-£12.50", "(12.50)" or "12.50 CR". Whole numbers
+    /// count only when <paramref name="wholeAllowed"/>, so a registration number in the totals isn't taken as money.
+    /// </summary>
+    public static decimal? Money(string? text, bool wholeAllowed = true)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var cleaned = text.Replace("GBP", string.Empty, StringComparison.OrdinalIgnoreCase).Replace(" ", string.Empty, StringComparison.Ordinal);
+
+        if (MoneyPattern().Match(cleaned) is not { Success: true } match || (!wholeAllowed && !match.Groups["number"].Value.Contains('.', StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var value = decimal.Parse(match.Groups["number"].Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
+        var negative = match.Groups["minus"].Success || match.Groups["bracket"].Success || match.Groups["credit"].Success;
+        return negative ? -value : value;
+    }
+
+    /// <summary>The last amount of money in a row of words, with pence, and where it is.</summary>
+    public static (decimal Amount, int Index)? LastMoney(IReadOnlyList<TextWord> words)
+    {
+        for (var index = words.Count - 1; index >= 0; index--)
+        {
+            // "£ 12.50" can come as two words.
+            var text = index > 0 && words[index - 1].Text is "£" or "-£" ? words[index - 1].Text + words[index].Text : words[index].Text;
+
+            if (Money(text, wholeAllowed: false) is { } amount)
+            {
+                return (amount, index > 0 && words[index - 1].Text is "£" or "-£" ? index - 1 : index);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A quantity, such as "24", "20.00" or "1,000".</summary>
+    public static decimal? Quantity(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || QuantityPattern().Match(text) is not { Success: true } match)
+        {
+            return null;
+        }
+
+        var value = decimal.Parse(match.Groups["number"].Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
+        return value is > 0 and < 1_000_000 ? Tidy(value) : null;
+    }
+
+    /// <summary>A percentage written with a sign, such as "10%" or "12.5 %".</summary>
+    public static decimal? Percent(string? text) =>
+        text is not null && PercentPattern().Match(text) is { Success: true } match
+            ? decimal.Parse(match.Groups["number"].Value, NumberStyles.Number, CultureInfo.InvariantCulture)
+            : null;
+
+    /// <summary>A plain number, such as "20" or "17.50".</summary>
+    public static decimal? Number(string? text) =>
+        text is not null && decimal.TryParse(text.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    /// <summary>Drops trailing zeros, so 20.00 reads as 20.</summary>
+    public static decimal Tidy(decimal value) => value / 1.000000000000000000000000000000000m;
+
+    /// <summary>Rounded to the penny, halves up, as invoices round.</summary>
+    public static decimal Penny(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    public static bool Near(decimal first, decimal second) => Math.Abs(first - second) <= 0.01m;
+
+    [GeneratedRegex(@"^(?<bracket>\()?(?<minus>-)?£?(?:(?<minus>-)£?)?(?<number>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\)?(?:(?<credit>-|CR))?$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex MoneyPattern();
+
+    [GeneratedRegex(@"^\s*(?<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:x|off|ea|each)?\s*$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex QuantityPattern();
+
+    [GeneratedRegex(@"(?<number>\d{1,3}(?:\.\d+)?)\s*%", RegexOptions.ExplicitCapture, MatchTimeout)]
+    private static partial Regex PercentPattern();
+}

@@ -1,64 +1,52 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using UglyToad.PdfPig;
-using UglyToad.PdfPig.Content;
 
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
-/// Suggests a purchase from a supplier's PDF invoice: its reference, date and item lines. Only the
-/// text in the PDF is read, nothing is sent anywhere, and a person checks everything before saving.
+/// Suggests a purchase from a supplier's PDF invoice: its reference, date, supplier and item lines. Only the text in the
+/// PDF is read, nothing is sent anywhere, and a person checks everything before saving. The item table is read column by
+/// column from its headings; when no headings can be found, lines that end in an amount are picked out one by one.
 /// </summary>
 internal static partial class InvoiceReader
 {
     private const int MatchTimeout = 500;
-    private const int MostLines = 60;
-    private const int MostPages = 10;
-    private const double SameLine = 2.5;
+    private const int MostLines = 200;
 
-    public static InvoiceDraft Read(byte[] pdf)
+    /// <summary>Reads the invoice. <paramref name="ownName"/> is the nursery's name, so it's never taken as the supplier.</summary>
+    public static InvoiceReading Read(byte[] pdf, string? ownName = null) => Read(InvoiceText.Rows(pdf), ownName);
+
+    public static InvoiceReading Read(IReadOnlyList<TextRow> rows, string? ownName)
     {
-        using var document = PdfDocument.Open(pdf);
-        var lines = document.GetPages().Take(MostPages).SelectMany(TextLines).ToList();
-        var text = string.Join('\n', lines);
+        var table = InvoiceTable.Read(rows);
+        var found = table.Lines.Count > 0;
+        var lines = found ? table.Lines : [.. rows.Select(ItemOf).OfType<ReadLine>().Take(MostLines)];
+        var rest = found ? rows.Where(row => !table.Used.Contains(row)) : rows.Where(row => ItemOf(row) is null);
 
-        return new InvoiceDraft(
-            ReferencePattern().Match(text) is { Success: true } reference ? reference.Groups["reference"].Value : null,
-            FindDate(text),
-            lines.Select(ItemOf).OfType<DraftLine>().Take(MostLines).ToList());
-    }
-
-    /// <summary>Words gathered into lines by where they sit on the page, top to bottom.</summary>
-    private static IEnumerable<string> TextLines(Page page)
-    {
-        var rows = new List<(double Y, List<Word> Words)>();
-
-        foreach (var word in page.GetWords().OrderByDescending(word => word.BoundingBox.Bottom))
+        return new InvoiceReading(
+            InvoiceHeaderReader.Reference(rows),
+            InvoiceHeaderReader.Date(rows),
+            InvoiceSupplierReader.Read(rows, table.FirstHeading, ownName),
+            lines,
+            InvoiceTotalsReader.Read(rest.ToList()),
+            table.Discounts,
+            found)
         {
-            var row = rows.FirstOrDefault(entry => Math.Abs(entry.Y - word.BoundingBox.Bottom) < SameLine);
-
-            if (row.Words is null)
-            {
-                rows.Add((word.BoundingBox.Bottom, [word]));
-            }
-            else
-            {
-                row.Words.Add(word);
-            }
-        }
-
-        return rows.Select(row => string.Join(' ', row.Words.OrderBy(word => word.BoundingBox.Left).Select(word => word.Text)));
+            Text = string.Join('\n', rows.Select(row => row.Text)),
+        };
     }
 
-    /// <summary>A line with words, a quantity and a final amount, that isn't a total.</summary>
-    private static DraftLine? ItemOf(string line)
+    /// <summary>Without a table: a line with words, a quantity and a final amount, that isn't a total.</summary>
+    private static ReadLine? ItemOf(TextRow row)
     {
+        var line = row.Text;
+
         if (NotAnItemPattern().IsMatch(line) || AmountAtEndPattern().Match(line) is not { Success: true } amount)
         {
             return null;
         }
 
-        var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var tokens = line[..amount.Index].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var description = string.Join(' ', tokens.Where(token => token.Any(char.IsLetter)));
         var quantity = tokens.Select(token => int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (int?)null).FirstOrDefault(number => number is > 0 and < 100_000);
 
@@ -68,27 +56,8 @@ internal static partial class InvoiceReader
         }
 
         var net = decimal.Parse(amount.Groups["amount"].Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
-        return new DraftLine(description, quantity, net);
+        return new ReadLine(description, quantity, null, net) { IsCarriage = InvoiceLabels.IsCarriage(description) };
     }
-
-    private static DateOnly? FindDate(string text)
-    {
-        foreach (Match match in DatePattern().Matches(text))
-        {
-            if (DateOnly.TryParseExact(match.Value, ["dd/MM/yyyy", "d/M/yyyy", "d MMMM yyyy", "d MMM yyyy", "dd.MM.yyyy", "yyyy-MM-dd"], CultureInfo.GetCultureInfo("en-GB"), DateTimeStyles.None, out var date))
-            {
-                return date;
-            }
-        }
-
-        return null;
-    }
-
-    [GeneratedRegex(@"(?:invoice|inv)\s*(?:no\.?|number|#|ref)?\s*[:#]?\s*(?<reference>[A-Z0-9][A-Z0-9/\-]{2,})", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, MatchTimeout)]
-    private static partial Regex ReferencePattern();
-
-    [GeneratedRegex(@"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2} [A-Z][a-z]+ \d{4})\b", RegexOptions.None, MatchTimeout)]
-    private static partial Regex DatePattern();
 
     [GeneratedRegex(@"£?\s*(?<amount>\d{1,3}(?:,\d{3})*\.\d{2})\s*$", RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex AmountAtEndPattern();
