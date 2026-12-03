@@ -6317,7 +6317,7 @@
     "/api/purchases/read-invoice": {
       "post": {
         "tags": [
-          "PurchaseEndpoints"
+          "InvoiceReadEndpoint"
         ],
         "responses": {
           "200": {
@@ -9197,7 +9197,13 @@
         "required": [
           "description",
           "quantity",
-          "netCost"
+          "netCost",
+          "unitPrice",
+          "vatBand",
+          "vat",
+          "isPlants",
+          "unsure",
+          "unsureReason"
         ],
         "type": "object",
         "properties": {
@@ -9205,13 +9211,13 @@
             "type": "string"
           },
           "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
-              "integer",
+              "number",
               "string"
             ],
-            "format": "int32"
+            "format": "double"
           },
           "netCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -9220,6 +9226,42 @@
               "string"
             ],
             "format": "double"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatBand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isPlants": {
+            "type": "boolean"
+          },
+          "unsure": {
+            "type": "boolean"
+          },
+          "unsureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10010,7 +10052,13 @@
         "required": [
           "reference",
           "date",
-          "lines"
+          "lines",
+          "supplierName",
+          "supplierId",
+          "totals",
+          "vatRounding",
+          "warnings",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -10032,6 +10080,37 @@
             "items": {
               "$ref": "#/components/schemas/DraftLine"
             }
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/InvoiceTotals"
+          },
+          "vatRounding": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarning"
+            }
+          },
+          "source": {
+            "type": "string"
           }
         }
       },
@@ -10233,6 +10312,74 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "InvoiceTotals": {
+        "required": [
+          "net",
+          "vat",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "InvoiceWarning": {
+        "required": [
+          "code",
+          "found",
+          "printed"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "found": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "printed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -16735,6 +16882,9 @@
     },
     {
       "name": "PurchaseCorrections"
+    },
+    {
+      "name": "InvoiceReadEndpoint"
     },
     {
       "name": "MoneyEndpoints"

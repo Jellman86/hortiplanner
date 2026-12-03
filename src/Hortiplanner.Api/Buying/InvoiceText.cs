@@ -70,14 +70,18 @@ internal static class InvoiceText
         return size > 0 ? size : Math.Max(word.BoundingBox.Height * 1.4, 1);
     }
 
-    /// <summary>Soft hyphens, dashes and non-breaking spaces read as the plain characters they look like.</summary>
+    /// <summary>Soft hyphens, dashes, curly quotes and non-breaking spaces read as the plain characters they look like.</summary>
     private static string Clean(string text) => text
-        .Replace('­', '-')
-        .Replace('‐', '-')
-        .Replace('‑', '-')
-        .Replace('–', '-')
-        .Replace('—', '-')
-        .Replace('−', '-')
-        .Replace(' ', ' ')
+        .Replace('\u00AD', '-')
+        .Replace('\u2010', '-')
+        .Replace('\u2011', '-')
+        .Replace('\u2013', '-')
+        .Replace('\u2014', '-')
+        .Replace('\u2212', '-')
+        .Replace('\u2018', '\'')
+        .Replace('\u2019', '\'')
+        .Replace('\u201C', '"')
+        .Replace('\u201D', '"')
+        .Replace('\u00A0', ' ')
         .Trim();
 }

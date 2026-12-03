@@ -126,7 +126,7 @@ internal sealed class InvoiceColumns
         var percent = heading.Contains('%', StringComparison.Ordinal);
         var tax = Has("vat", "tax");
 
-        var kind = Has("code", "sku", "ref", "reference", "part", "cat") || (Has("no", "#") && Has("item", "product", "stock")) ? ColumnKind.Code
+        var kind = !tax && (Has("code", "sku", "ref", "reference", "part", "cat") || (Has("no", "#") && Has("item", "product", "stock"))) ? ColumnKind.Code
             : Has("gross") || (tax && Has("inc", "incl", "including")) ? ColumnKind.Gross
             : tax && Has("ex", "excl", "excluding", "before", "net") ? ColumnKind.Net
             : tax && Has("total", "amount", "amt", "value", "£") ? ColumnKind.VatAmount

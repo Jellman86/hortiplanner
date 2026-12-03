@@ -60,7 +60,7 @@ internal static class InvoiceTotalsReader
         // The label sits just before the figure, though often some way to its left in a column of its own.
         var start = money.Index - 1;
 
-        if (row.Words[money.Index].Left - row.Words[start].Right > 9 * row.Size)
+        if (row.Words[money.Index].Left - row.Words[start].Right > 12 * row.Size)
         {
             return null;
         }
