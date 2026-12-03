@@ -299,7 +299,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Invoice reference").fill("INV-204");
   await page.getByLabel("Item").fill("Compost");
   await page.getByLabel("Cost before VAT (£)").fill("45.50");
-  await page.getByLabel("VAT (£)", { exact: true }).fill("9.10");
+  // The VAT is worked out at the standard rate, and the totals are there to check against the invoice.
+  await expect(chooser(page, "VAT rate")).toHaveValue("20");
+  await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue("9.10");
+  await expect(page.getByText("VAT at 20%: £9.10")).toBeVisible();
+  await expect(page.getByText("Total with VAT: £54.60")).toBeVisible();
   await button(page, "Save purchase").click();
   await expect(page.getByText("Hillside Plants: £54.60")).toBeVisible();
   await expect(
