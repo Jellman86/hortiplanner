@@ -11,6 +11,11 @@ export interface PurchaseVatLine {
   vatTyped: boolean;
 }
 
+/** The rates an item can be at: the standard and reduced rates set under Settings, and none, each once. */
+export function purchaseRates(standard: number, reduced: number): number[] {
+  return [...new Set([standard, reduced, 0])];
+}
+
 /** A typed amount in whole pence, or null when it isn't a number. */
 export function pence(text: string): number | null {
   const trimmed = text.trim().replace(/^£\s*/, "");

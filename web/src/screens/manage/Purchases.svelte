@@ -15,11 +15,11 @@
   import { dayLabel } from "../../lib/dates";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { money, type BatchPrefill } from "../../lib/work";
-  import { vatChoices } from "../../lib/invoices";
   import { correctionProblem } from "../../lib/purchaseCorrection";
   import {
     lineVat,
     matchPurchaseVatRates,
+    purchaseRates,
     purchaseTotals,
   } from "../../lib/purchaseVat";
 
@@ -486,8 +486,8 @@
                         line.vatTyped = false;
                       }}
                     >
-                      {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
-                          value={choice.rate}>{choice.label}</option
+                      {#each purchaseRates(standardRate, reducedRate) as rate (rate)}<option
+                          value={rate}>{rate}%</option
                         >{/each}
                     </select>
                   </label>
@@ -560,17 +560,19 @@
               </p>
             {/if}
           </div>
-          <button type="submit" disabled={busy}
-            >{editing ? "Save changes" : "Save purchase"}</button
-          >
-          {#if editing}
-            <button
-              type="button"
-              class="secondary"
-              disabled={busy}
-              onclick={reset}>Cancel</button
+          <div class="form-actions">
+            <button type="submit" disabled={busy}
+              >{editing ? "Save changes" : "Save purchase"}</button
             >
-          {/if}
+            {#if editing}
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={reset}>Cancel</button
+              >
+            {/if}
+          </div>
         </form>
       </FormPanel>
     </section>
@@ -587,7 +589,7 @@
 
       <div class="narrow-only stack">
         {#each purchases as purchase (purchase.id)}
-          <div class="card">
+          <div class="card" class:changing={editing?.id === purchase.id}>
             <strong
               >{purchase.supplierName}: {money(
                 Number(purchase.netTotal) + Number(purchase.vatTotal),
@@ -695,7 +697,7 @@
               </thead>
               <tbody>
                 {#each purchases as purchase (purchase.id)}
-                  <tr>
+                  <tr class:changing={editing?.id === purchase.id}>
                     <td class="nowrap">{dayLabel(purchase.purchasedOn)}</td>
                     <td>
                       {purchase.supplierName}
@@ -809,11 +811,25 @@
 </main>
 
 <style>
-  /* The rate and the VAT it comes to, side by side where the rate's name fits, and one above the other on a phone. */
+  /* The rate and the VAT it comes to, side by side at every width: the rate is said as the invoice prints it. */
   .purchase-vat {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  /* The purchase being changed stands out in the list, so it's clear which one the form is for. */
+  .card.changing,
+  tr.changing > :global(td) {
+    background: var(--accent-surface);
+  }
+
+  .card.changing {
+    border-color: var(--accent);
+  }
+
+  tr.changing > :global(td:first-child) {
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .purchase-sums {

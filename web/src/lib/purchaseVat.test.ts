@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lineVat,
+  purchaseRates,
   matchPurchaseVatRates,
   pence,
   purchaseTotals,
@@ -177,5 +178,12 @@ describe("matchPurchaseVatRates", () => {
       { net: "19.99", vatRate: 17.5, vat: "", vatTyped: false },
     ]);
     expect(lineVat(matched)).toEqual(["3.50"]);
+  });
+});
+
+describe("purchaseRates", () => {
+  it("offers the standard and reduced rates and none, each once", () => {
+    expect(purchaseRates(20, 5)).toEqual([20, 5, 0]);
+    expect(purchaseRates(17.5, 17.5)).toEqual([17.5, 0]);
   });
 });
