@@ -2,10 +2,12 @@
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
   import Coins from "@lucide/svelte/icons/coins";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { isoDay } from "../../lib/days";
   import DayPicker from "../DayPicker.svelte";
   import FormPanel from "../FormPanel.svelte";
+  import { showForm } from "../../lib/showForm";
   import { onMount } from "svelte";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
@@ -14,7 +16,12 @@
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { money, type BatchPrefill } from "../../lib/work";
   import { vatChoices } from "../../lib/invoices";
-  import { lineVat, purchaseTotals } from "../../lib/purchaseVat";
+  import { correctionProblem } from "../../lib/purchaseCorrection";
+  import {
+    lineVat,
+    matchPurchaseVatRates,
+    purchaseTotals,
+  } from "../../lib/purchaseVat";
 
   let {
     onBack,
@@ -24,6 +31,19 @@
     onStartBatch: (prefill: BatchPrefill) => void;
   } = $props();
 
+  interface FormLine {
+    key: string;
+    replacesLineId: string | null;
+    batchCount: number;
+    description: string;
+    quantity: string;
+    net: string;
+    vatRate: number;
+    vat: string;
+    vatTyped: boolean;
+    isPlants: boolean;
+  }
+
   const today = () => isoDay(new Date());
   // Until the rates are fetched, a new item starts at the usual standard rate.
   let standardRate = $state(20);
@@ -31,8 +51,10 @@
   // Null while fetching; false when the rates couldn't be fetched, so the VAT is typed in by hand.
   let ratesKnown = $state<boolean | null>(null);
 
-  const emptyLine = () => ({
+  const emptyLine = (): FormLine => ({
     key: crypto.randomUUID(),
+    replacesLineId: null,
+    batchCount: 0,
     description: "",
     quantity: "",
     net: "",
@@ -45,10 +67,16 @@
 
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
+  let editing = $state<Schemas["PurchaseResponse"] | null>(null);
+  let panelOpen = $state(false);
   let supplierId = $state("");
   let purchasedOn = $state(today());
   let reference = $state("");
-  let lines = $state([emptyLine()]);
+  let lines = $state<FormLine[]>([emptyLine()]);
+  const totalBatches = $derived(
+    lines.reduce((sum, line) => sum + line.batchCount, 0),
+  );
+  const headerLocked = $derived(editing !== null && totalBatches > 0);
   // What each item's VAT box shows and what's saved: typed in, or worked out the way the invoice works it out.
   const vats = $derived(
     ratesKnown === false ? lines.map((line) => line.vat) : lineVat(lines),
@@ -99,6 +127,8 @@
         if (draft.lines.length > 0) {
           lines = draft.lines.map((line) => ({
             key: crypto.randomUUID(),
+            replacesLineId: null,
+            batchCount: 0,
             description: line.description,
             quantity: line.quantity === null ? "" : String(line.quantity),
             net: String(line.netCost),
@@ -146,7 +176,8 @@
         return;
       }
 
-      const untouched = lines.every((line) => line.net.trim() === "");
+      const untouched =
+        !editing && lines.every((line) => line.net.trim() === "");
       standardRate = Number(data.standard);
       reducedRate = Number(data.reduced);
       ratesKnown = true;
@@ -171,6 +202,47 @@
     }, setProblem),
   );
 
+  function reset() {
+    editing = null;
+    requestId = crypto.randomUUID();
+    supplierId = "";
+    purchasedOn = today();
+    reference = "";
+    readNote = "";
+    lines = [emptyLine()];
+    problem = "";
+  }
+
+  function editPurchase(purchase: Schemas["PurchaseResponse"]) {
+    editing = purchase;
+    requestId = crypto.randomUUID();
+    supplierId = purchase.supplierId;
+    purchasedOn = purchase.purchasedOn;
+    reference = purchase.reference ?? "";
+    readNote = "";
+    problem = "";
+    const matchedVat = matchPurchaseVatRates(
+      purchase.lines,
+      standardRate,
+      reducedRate,
+      ratesKnown !== false,
+    );
+    lines = purchase.lines.map((line, index) => ({
+      key: crypto.randomUUID(),
+      replacesLineId: line.id,
+      batchCount: Number(line.batchCount ?? 0),
+      description: line.description,
+      quantity: line.quantity == null ? "" : String(line.quantity),
+      net: matchedVat[index].net,
+      vatRate: matchedVat[index].vatRate,
+      vat: matchedVat[index].vat,
+      vatTyped: matchedVat[index].vatTyped,
+      isPlants: line.isPlants !== false,
+    }));
+    panelOpen = true;
+    void showForm();
+  }
+
   const save = (event: SubmitEvent) => {
     event.preventDefault();
 
@@ -178,31 +250,69 @@
     return attempt(async () => {
       busy = true;
       try {
-        const { response } = await api.POST("/api/purchases", {
-          body: {
-            id: requestId,
-            supplierId,
-            purchasedOn,
-            reference: optional(reference),
-            notes: null,
-            lines: lines.map((line, index) => ({
-              description: line.description,
-              quantity:
-                line.quantity.trim() === "" ? null : Number(line.quantity),
-              netCost: Number(line.net),
-              vat: Number(vats[index] || 0),
-              isPlants: line.isPlants,
-            })),
-          },
-        });
+        if (editing) {
+          const { response, error } = await api.POST(
+            "/api/purchases/{id}/correct",
+            {
+              params: { path: { id: editing.id } },
+              body: {
+                id: requestId,
+                supplierId,
+                purchasedOn,
+                reference: optional(reference),
+                notes: editing.notes ?? null,
+                lines: lines.map((line, index) => ({
+                  description: line.description,
+                  quantity:
+                    line.quantity.trim() === "" ? null : Number(line.quantity),
+                  netCost: Number(line.net),
+                  vat: Number(vats[index] || 0),
+                  isPlants: line.isPlants,
+                  replacesLineId: line.replacesLineId,
+                })),
+              },
+            },
+          );
 
-        if (response.ok) {
-          requestId = crypto.randomUUID();
-          reference = "";
-          lines = [emptyLine()];
-          await load();
+          if (response.ok) {
+            reset();
+            await load();
+          } else {
+            const reason = (error as { reason?: string } | undefined)?.reason;
+            problem = correctionProblem(response.status, reason);
+
+            if (response.status === 404 || reason === "IdInUse") {
+              await load();
+            }
+          }
         } else {
-          problem = "Please check the supplier, date and amounts.";
+          const { response } = await api.POST("/api/purchases", {
+            body: {
+              id: requestId,
+              supplierId,
+              purchasedOn,
+              reference: optional(reference),
+              notes: null,
+              lines: lines.map((line, index) => ({
+                description: line.description,
+                quantity:
+                  line.quantity.trim() === "" ? null : Number(line.quantity),
+                netCost: Number(line.net),
+                vat: Number(vats[index] || 0),
+                isPlants: line.isPlants,
+              })),
+            },
+          });
+
+          if (response.ok) {
+            requestId = crypto.randomUUID();
+            reference = "";
+            lines = [emptyLine()];
+            problem = "";
+            await load();
+          } else {
+            problem = "Please check the supplier, date and amounts.";
+          }
         }
       } finally {
         busy = false;
@@ -255,6 +365,11 @@
       await api.POST("/api/purchases/{id}/void", {
         params: { path: { id: purchase.id } },
       });
+
+      if (editing?.id === purchase.id) {
+        reset();
+      }
+
       await load();
     }, setProblem);
   };
@@ -266,34 +381,63 @@
 
   <div class="split wide-list">
     <section>
-      <FormPanel label="Add a purchase">
-        <form class="form-card stack" onsubmit={save}>
-          <h2 class="form-heading">Add a purchase</h2>
+      <FormPanel
+        label={editing ? "Change this purchase" : "Add a purchase"}
+        bind:open={panelOpen}
+      >
+        <form class="form-card stack" onsubmit={save} data-edit-form>
+          <h2 class="form-heading">
+            {editing ? "Change this purchase" : "Add a purchase"}
+          </h2>
+          {#if editing}
+            <p class="muted">
+              Whether it's been paid, and any receipts, stay with this purchase
+              when you save your changes.
+            </p>
+          {/if}
           <label>
             Supplier
-            <select bind:value={supplierId} required>
+            <select bind:value={supplierId} required disabled={headerLocked}>
               <option value="">Choose…</option>
+              {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
+                <option value={editing.supplierId}
+                  >{editing.supplierName}</option
+                >
+              {/if}
               {#each suppliers as supplier (supplier.id)}
                 <option value={supplier.id}>{supplier.name}</option>
               {/each}
             </select>
           </label>
-          <DayPicker bind:value={purchasedOn} label="Date" />
-          <label class="file-link">
-            <FileUp size={16} aria-hidden="true" />
-            <span
-              >{reading
-                ? "Reading the invoice…"
-                : "Fill in from the supplier's PDF invoice"}</span
-            >
-            <input
-              type="file"
-              accept="application/pdf"
-              onchange={readInvoice}
-              disabled={reading}
-            />
-          </label>
-          {#if readNote}<p class="muted" role="status">{readNote}</p>{/if}
+          <DayPicker
+            bind:value={purchasedOn}
+            label="Date"
+            disabled={headerLocked}
+          />
+          {#if headerLocked}
+            <p class="muted">
+              {totalBatches === 1
+                ? "A batch has already been started from this purchase, so the supplier and date can't be changed."
+                : "Batches have already been started from this purchase, so the supplier and date can't be changed."}
+            </p>
+          {/if}
+          {#if !editing}
+            <label class="file-link">
+              <FileUp size={16} aria-hidden="true" />
+              <span
+                >{reading
+                  ? "Reading the invoice…"
+                  : "Fill in from the supplier's PDF invoice"}</span
+              >
+              <input
+                type="file"
+                accept="application/pdf"
+                onchange={readInvoice}
+                disabled={reading}
+              />
+            </label>
+            {#if readNote}<p class="muted" role="status">{readNote}</p>{/if}
+          {/if}
           <label>Invoice reference <input bind:value={reference} /></label>
 
           {#each lines as line, index (line.key)}
@@ -305,13 +449,16 @@
                 <button
                   type="button"
                   aria-pressed={line.isPlants}
+                  disabled={line.batchCount > 0 && !line.isPlants}
                   onclick={() => (line.isPlants = true)}>Plants</button
                 >
                 <button
                   type="button"
                   aria-pressed={!line.isPlants}
-                  onclick={() => (line.isPlants = false)}
-                  >Compost, pots and other things</button
+                  disabled={line.batchCount > 0}
+                  onclick={() => {
+                    if (line.batchCount === 0) line.isPlants = false;
+                  }}>Compost, pots and other things</button
                 >
               </div>
               <label
@@ -362,7 +509,7 @@
                   /></label
                 >
               </div>
-              {#if lines.length > 1}
+              {#if lines.length > 1 && line.batchCount === 0}
                 <button
                   type="button"
                   class="link-button"
@@ -370,6 +517,13 @@
                     (lines = lines.filter((other) => other.key !== line.key))}
                   ><Trash2 size={16} aria-hidden="true" />Remove this item</button
                 >
+              {/if}
+              {#if line.batchCount > 0}
+                <p class="muted">
+                  {line.batchCount === 1
+                    ? "A batch was started from this item, so it stays as plants and can't be removed."
+                    : `${line.batchCount} batches were started from this item, so it stays as plants and can't be removed.`}
+                </p>
               {/if}
             </div>
           {/each}
@@ -406,7 +560,17 @@
               </p>
             {/if}
           </div>
-          <button type="submit" disabled={busy}>Save purchase</button>
+          <button type="submit" disabled={busy}
+            >{editing ? "Save changes" : "Save purchase"}</button
+          >
+          {#if editing}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={reset}>Cancel</button
+            >
+          {/if}
         </form>
       </FormPanel>
     </section>
@@ -498,6 +662,9 @@
                   onchange={(event) => addReceipt(purchase.id, event)}
                 />
               </label>
+              <button class="link-button" onclick={() => editPurchase(purchase)}
+                ><Pencil size={16} aria-hidden="true" />Change</button
+              >
               <button
                 class="link-button danger-link"
                 onclick={() => voidPurchase(purchase)}
@@ -615,6 +782,11 @@
                           />
                         </label>
                         <button
+                          class="link-button"
+                          onclick={() => editPurchase(purchase)}
+                          ><Pencil size={16} aria-hidden="true" />Change</button
+                        >
+                        <button
                           class="link-button danger-link"
                           onclick={() => voidPurchase(purchase)}
                           ><Trash2 size={16} aria-hidden="true" />Void</button
@@ -637,10 +809,10 @@
 </main>
 
 <style>
-  /* The rate and the VAT it comes to, side by side even on a phone. */
+  /* The rate and the VAT it comes to, side by side where the rate's name fits, and one above the other on a phone. */
   .purchase-vat {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: 0.5rem;
   }
 

@@ -6,7 +6,18 @@ import { expect, test } from "./fixtures";
 async function standIn(
   page: Page,
   saved: unknown[],
-  { ratesFail = false } = {},
+  {
+    ratesFail = false,
+    purchases = [] as unknown[],
+    onCorrect,
+  }: {
+    ratesFail?: boolean;
+    purchases?: unknown[];
+    onCorrect?: (
+      id: string,
+      body: Record<string, unknown>,
+    ) => { status: number; json: unknown };
+  } = {},
 ) {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -15,6 +26,21 @@ async function standIn(
     if (path === "/api/purchases" && request.method() === "POST") {
       saved.push(request.postDataJSON());
       await route.fulfill({ status: 201, json: {} });
+      return;
+    }
+
+    const correctMatch = /^\/api\/purchases\/([^/]+)\/correct$/.exec(path);
+    if (correctMatch && request.method() === "POST" && onCorrect) {
+      const reply = onCorrect(
+        correctMatch[1],
+        request.postDataJSON() as Record<string, unknown>,
+      );
+      await route.fulfill({ status: reply.status, json: reply.json });
+      return;
+    }
+
+    if (path === "/api/purchases" && request.method() === "GET") {
+      await route.fulfill({ json: purchases });
       return;
     }
 
@@ -136,4 +162,243 @@ test("without the VAT rates, the VAT is typed in by hand", async ({ page }) => {
   await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue("");
   await page.getByLabel("VAT (£)", { exact: true }).fill("2");
   await expect(page.getByText("Total with VAT: £12.00")).toBeVisible();
+});
+
+test("a saved purchase can be changed, keeping batch lines, supplier and date fixed", async ({
+  page,
+}) => {
+  const purchaseId = "0193a6f0-0000-7000-8000-0000000000c1";
+  const supplierId = "0193a6f0-0000-7000-8000-0000000000b1";
+  const batchLineId = "0193a6f0-0000-7000-8000-0000000000e1";
+  const compostLineId = "0193a6f0-0000-7000-8000-0000000000e2";
+
+  const purchases: Record<string, unknown>[] = [
+    {
+      id: purchaseId,
+      supplierId,
+      supplierName: "Hillside Plants",
+      purchasedOn: "2026-04-10",
+      reference: "INV-42",
+      notes: "Left by the gate",
+      paidOn: "2026-04-12",
+      voided: false,
+      netTotal: 15,
+      vatTotal: 2.75,
+      lines: [
+        {
+          id: batchLineId,
+          description: "Lavender plugs",
+          quantity: 100,
+          netCost: 10,
+          vat: 2,
+          batchCount: 1,
+          isPlants: true,
+        },
+        {
+          id: compostLineId,
+          description: "Peat-free compost",
+          quantity: 5,
+          netCost: 5,
+          vat: 0.75,
+          batchCount: 0,
+          isPlants: false,
+        },
+      ],
+      receiptIds: ["0193a6f0-0000-7000-8000-0000000000d1"],
+    },
+  ];
+
+  const corrections: { id: string; body: Record<string, unknown> }[] = [];
+  await standIn(page, [], {
+    purchases,
+    onCorrect: (id, body) => {
+      corrections.push({ id, body });
+
+      if (corrections.length === 1) {
+        return { status: 409, json: { reason: "BatchLineRemoved" } };
+      }
+
+      purchases.splice(0, purchases.length, {
+        ...purchases[0],
+        id: body.id,
+        reference: body.reference,
+        netTotal: 16,
+        vatTotal: 2.4,
+        lines: [
+          {
+            id: "0193a6f0-0000-7000-8000-0000000000f1",
+            description: "Lavender plugs",
+            quantity: 100,
+            netCost: 12,
+            vat: 2.4,
+            batchCount: 1,
+            isPlants: true,
+          },
+          {
+            id: "0193a6f0-0000-7000-8000-0000000000f2",
+            description: "Pots",
+            quantity: null,
+            netCost: 4,
+            vat: 0,
+            batchCount: 0,
+            isPlants: false,
+          },
+        ],
+      });
+      return { status: 201, json: { id: body.id } };
+    },
+  });
+
+  await page.goto("/");
+  await button(page, "More").click();
+  await button(page, "Purchases").click();
+
+  await button(page, "Change").click();
+
+  // The form opens on a phone with the purchase filled in and the PDF filler hidden.
+  await expect(
+    page.getByRole("heading", { name: "Change this purchase" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Whether it's been paid, and any receipts, stay with this purchase when you save your changes.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Fill in from the supplier's PDF invoice"),
+  ).toHaveCount(0);
+
+  // Supplier and date are locked because a batch has been started from this purchase.
+  const supplierSelect = page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select");
+  await expect(supplierSelect).toHaveValue(supplierId);
+  await expect(supplierSelect).toBeDisabled();
+  const dateFieldset = page.locator("fieldset.day-picker");
+  await expect(
+    dateFieldset.getByRole("button", { name: "Today" }),
+  ).toBeDisabled();
+  await expect(
+    dateFieldset.getByRole("button", { name: "Yesterday" }),
+  ).toBeDisabled();
+  await expect(
+    dateFieldset.getByRole("button", { name: /10 Apr/ }),
+  ).toBeDisabled();
+  await expect(
+    page.getByText(
+      "A batch has already been started from this purchase, so the supplier and date can't be changed.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-42");
+
+  // Prefilled lines: matched 20% VAT on the batch line, kept-as-typed VAT on the compost line.
+  const items = page.locator(".card", { has: page.getByLabel("Item") });
+  await expect(items).toHaveCount(2);
+
+  const batchCard = items.nth(0);
+  await expect(batchCard.getByLabel("Item")).toHaveValue("Lavender plugs");
+  await expect(batchCard.getByLabel("Quantity")).toHaveValue("100");
+  await expect(batchCard.getByLabel("Cost before VAT (£)")).toHaveValue(
+    "10.00",
+  );
+  await expect(batchCard.getByLabel("VAT rate")).toHaveValue("20");
+  await expect(batchCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "2.00",
+  );
+  await expect(
+    batchCard.getByRole("button", { name: "Plants" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    batchCard.getByRole("button", { name: "Compost, pots and other things" }),
+  ).toBeDisabled();
+  await expect(
+    batchCard.getByRole("button", { name: "Remove this item" }),
+  ).toHaveCount(0);
+  await expect(
+    batchCard.getByText(
+      "A batch was started from this item, so it stays as plants and can't be removed.",
+    ),
+  ).toBeVisible();
+
+  const compostCard = items.nth(1);
+  await expect(compostCard.getByLabel("Item")).toHaveValue("Peat-free compost");
+  await expect(compostCard.getByLabel("Quantity")).toHaveValue("5");
+  await expect(compostCard.getByLabel("Cost before VAT (£)")).toHaveValue(
+    "5.00",
+  );
+  await expect(compostCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "0.75",
+  );
+  await expect(
+    compostCard.getByRole("button", { name: "Compost, pots and other things" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await expectAccessible(page, "Purchases, changing one with a batch");
+
+  // Remove the compost line, update the batch line's cost, and add a new zero-rated line.
+  await compostCard.getByRole("button", { name: "Remove this item" }).click();
+  await expect(items).toHaveCount(1);
+
+  await batchCard.getByLabel("Cost before VAT (£)").fill("12.00");
+  await expect(batchCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "2.40",
+  );
+  await page.getByLabel("Invoice reference").fill("INV-42A");
+
+  await button(page, "Add another item").click();
+  const addedCard = items.nth(1);
+  await addedCard.getByLabel("Item").fill("Pots");
+  await addedCard
+    .getByRole("button", { name: "Compost, pots and other things" })
+    .click();
+  await addedCard.getByLabel("Cost before VAT (£)").fill("4");
+  await addedCard.getByLabel("VAT rate").selectOption("0");
+  await expect(addedCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "0.00",
+  );
+
+  // First try returns 409 BatchLineRemoved and shows its plain-English message.
+  await button(page, "Save changes").click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "A batch has just been started from an item you removed, so your changes weren't saved. Please choose Cancel, then Change again to see which items have batches.",
+  );
+
+  // Retrying keeps the same client id, saves the correction, clears the form, and reloads the list.
+  await button(page, "Save changes").click();
+  await expect.poll(() => corrections.length).toBe(2);
+  expect(corrections[0].id).toBe(purchaseId);
+  expect(corrections[1].id).toBe(purchaseId);
+  expect(corrections[1].body.id).toBe(corrections[0].body.id);
+  expect(corrections[1].body).toEqual({
+    id: corrections[0].body.id,
+    supplierId,
+    purchasedOn: "2026-04-10",
+    reference: "INV-42A",
+    notes: "Left by the gate",
+    lines: [
+      {
+        description: "Lavender plugs",
+        quantity: 100,
+        netCost: 12,
+        vat: 2.4,
+        isPlants: true,
+        replacesLineId: batchLineId,
+      },
+      {
+        description: "Pots",
+        quantity: null,
+        netCost: 4,
+        vat: 0,
+        isPlants: false,
+        replacesLineId: null,
+      },
+    ],
+  });
+
+  await expect(
+    page.getByRole("heading", { name: "Add a purchase" }),
+  ).toBeVisible();
+  await expect(button(page, "Save purchase")).toBeVisible();
+  await expect(button(page, "Cancel")).toHaveCount(0);
+  await expect(page.getByText(/10 Apr, INV-42A/)).toBeVisible();
 });

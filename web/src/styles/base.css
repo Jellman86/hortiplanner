@@ -650,6 +650,14 @@ button.link-button.danger-link:hover:not(:disabled) {
   background: color-mix(in srgb, var(--problem) 8%, var(--surface));
 }
 
+button.link-button:disabled {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--line) 60%, var(--surface));
+  color: var(--muted);
+  box-shadow: none;
+  cursor: default;
+}
+
 .card-actions {
   margin-top: 0.25rem;
   padding-top: 0.6rem;
@@ -1572,6 +1580,13 @@ label.tick {
 /* Inside a card every field has the same fill, so none looks already filled in. */
 .form-card :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   background-color: var(--background);
+}
+
+.form-card
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):disabled {
+  background-color: color-mix(in srgb, var(--line) 60%, var(--surface));
+  color: var(--muted);
+  cursor: default;
 }
 
 .form-card input.suggested {

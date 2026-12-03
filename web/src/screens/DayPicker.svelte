@@ -19,11 +19,13 @@
     label,
     min = null,
     max = isoDay(new Date()),
+    disabled = false,
   }: {
     value: string;
     label: string;
     min?: string | null;
     max?: string | null;
+    disabled?: boolean;
   } = $props();
 
   const now = new Date();
@@ -73,38 +75,48 @@
     shown = `${year}-${String(month + 1).padStart(2, "0")}-01`;
   }
 
+  $effect(() => {
+    if (disabled) {
+      open = false;
+    }
+  });
+
   function toggle() {
+    if (disabled) return;
     shown = addMonths(value || today, 0);
     open = !open;
   }
 
   function pick(day: string) {
+    if (disabled) return;
     value = day;
     open = false;
   }
 </script>
 
-<fieldset class="day-picker">
+<fieldset class="day-picker" {disabled}>
   <legend class="field-label">{label}</legend>
   <div class="day-choices">
     {#each quick as item (item.day)}
       <button
         type="button"
+        {disabled}
         aria-pressed={value === item.day}
         onclick={() => pick(item.day)}>{item.words}</button
       >
     {/each}
     <button
       type="button"
+      {disabled}
       aria-pressed={other && !!value}
-      aria-expanded={open}
+      aria-expanded={open && !disabled}
       onclick={toggle}
-      ><CalendarDays size={18} />
+      ><CalendarDays size={18} aria-hidden="true" />
       {other && value ? dayWords(value, now) : "Another day"}</button
     >
   </div>
 
-  {#if open}
+  {#if open && !disabled}
     <div class="calendar">
       <div class="calendar-head">
         <button

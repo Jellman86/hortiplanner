@@ -107,3 +107,98 @@ export function purchaseTotals(lines: PurchaseVatLine[]): {
     total: (net + vats.reduce((sum, amount) => sum + amount, 0)) / 100,
   };
 }
+
+/**
+ * Picks the VAT rate for each saved line of a purchase: the rate whose worked-out VAT matches what was saved,
+ * or keeps the saved figure as typed when none does (or when the rates aren't known).
+ */
+export function matchPurchaseVatRates(
+  lines: { netCost: number | string; vat: number | string }[],
+  standardRate: number,
+  reducedRate: number,
+  ratesKnown = true,
+): PurchaseVatLine[] {
+  const saved = lines.map((line) => ({
+    net: Number(line.netCost).toFixed(2),
+    vat: Number(line.vat).toFixed(2),
+  }));
+
+  if (!ratesKnown) {
+    return saved.map((line) => ({
+      net: line.net,
+      vatRate: standardRate,
+      vat: line.vat,
+      vatTyped: true,
+    }));
+  }
+
+  const candidates = [...new Set([standardRate, reducedRate, 0])];
+
+  // Pick a candidate rate per line: an exact single-line match first, or within a penny for lines that
+  // shared a rounded invoice total.
+  const matched: PurchaseVatLine[] = saved.map((line) => {
+    const netPence = pence(line.net);
+    const vatPence = pence(line.vat);
+
+    if (netPence === null || vatPence === null) {
+      return {
+        net: line.net,
+        vatRate: standardRate,
+        vat: line.vat,
+        vatTyped: true,
+      };
+    }
+
+    const exact = candidates.find(
+      (rate) => Math.round((netPence * rate) / 100 + 1e-9) === vatPence,
+    );
+
+    if (exact !== undefined) {
+      return { net: line.net, vatRate: exact, vat: "", vatTyped: false };
+    }
+
+    const nearby = candidates.find((rate) => {
+      const share = (netPence * rate) / 100;
+      return (
+        rate > 0 &&
+        (Math.floor(share + 1e-9) === vatPence ||
+          Math.ceil(share - 1e-9) === vatPence)
+      );
+    });
+
+    if (nearby !== undefined) {
+      return { net: line.net, vatRate: nearby, vat: "", vatTyped: false };
+    }
+
+    return {
+      net: line.net,
+      vatRate: standardRate,
+      vat: line.vat,
+      vatTyped: true,
+    };
+  });
+
+  // Check the worked-out VAT across the whole purchase: any line that doesn't land on its saved penny
+  // keeps its saved figure as typed, so opening a purchase never changes a figure by itself.
+  for (;;) {
+    const worked = workedOutVat(matched);
+    let changed = false;
+
+    for (let index = 0; index < matched.length; index += 1) {
+      if (!matched[index].vatTyped && worked[index] !== saved[index].vat) {
+        matched[index] = {
+          ...matched[index],
+          vat: saved[index].vat,
+          vatTyped: true,
+        };
+        changed = true;
+      }
+    }
+
+    if (!changed) {
+      break;
+    }
+  }
+
+  return matched;
+}
