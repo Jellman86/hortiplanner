@@ -1,6 +1,20 @@
 # Local OCR sidecar for scanned supplier PDFs and phone photos.
 # Runs on the private Docker network with no outbound internet access: models are baked in at build time.
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS python-base
+
+# The PyPI wheel includes video libraries. Build only the image operations and the modules required by Python bindings.
+FROM python-base AS opencv-build
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends cmake g++ ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt /requirements.txt
+RUN opencv_requirement="$(sed -n '/^opencv-python-headless==/p' /requirements.txt)" \
+    && test -n "$opencv_requirement" \
+    && CMAKE_BUILD_PARALLEL_LEVEL=4 \
+       CMAKE_ARGS="-DBUILD_LIST=core,features,imgproc,python3 -DCPU_DISPATCH=AVX2 -DWITH_FFMPEG=OFF -DWITH_IPP=OFF" \
+       pip wheel --no-cache-dir --no-deps --no-binary opencv-python-headless --wheel-dir /wheels "$opencv_requirement"
+
+FROM python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -17,7 +31,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=bind,from=opencv-build,source=/wheels,target=/wheels \
+    pip install --no-cache-dir /wheels/*.whl -r requirements.txt
 
 COPY rectify.py recognise.py server.py test_ocr.py ./
 
