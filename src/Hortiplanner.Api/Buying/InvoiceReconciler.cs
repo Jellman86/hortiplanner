@@ -82,6 +82,11 @@ internal static class InvoiceReconciler
             }
         }
 
+        if (totals.LoyaltyCredit is { } loyalty)
+        {
+            discounts.Add(new InvoiceDiscount(loyalty, null));
+        }
+
         var goods = lines.Where(line => !line.IsCarriage).ToList();
         var spread = 0m;
 

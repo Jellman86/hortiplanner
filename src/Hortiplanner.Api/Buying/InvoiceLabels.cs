@@ -12,6 +12,7 @@ internal static partial class InvoiceLabels
     {
         None,
         Discount,
+        LoyaltyCredit,
         Carriage,
         Net,
         Vat,
@@ -32,6 +33,7 @@ internal static partial class InvoiceLabels
         return text.Length == 0 ? TotalKind.None
             : SettlementPattern().IsMatch(text) ? TotalKind.None
             : DiscountLabelPattern().IsMatch(text) ? TotalKind.Discount
+            : LoyaltyPointsPattern().IsMatch(text) ? TotalKind.LoyaltyCredit
             : CarriageLabelPattern().IsMatch(text) ? TotalKind.Carriage
             : TotalIncludingPattern().IsMatch(text) ? TotalKind.Total
             : NetLabelPattern().IsMatch(text) ? TotalKind.Net
@@ -75,6 +77,9 @@ internal static partial class InvoiceLabels
 
     [GeneratedRegex(@"^(?:(?:total|less|trade|special|loyalty|promo(?:tional)?|order|bulk|customer|account|volume)\s+)*disc(?:ount)?\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex DiscountLabelPattern();
+
+    [GeneratedRegex(@"^(?:loyalty|reward)\s+points(?:\s+(?:redeemed|used))?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex LoyaltyPointsPattern();
 
     [GeneratedRegex(@"^(?:(?:total|add|plus)\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p|charges?)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CarriageLabelPattern();

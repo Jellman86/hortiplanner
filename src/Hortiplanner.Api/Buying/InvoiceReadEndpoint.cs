@@ -255,7 +255,9 @@ internal static class InvoiceReadEndpoint
             return draft with
             {
                 SupplierId = match?.Id,
-                SupplierName = match is { } found && reading.SupplierName is null ? found.Name : draft.SupplierName,
+                SupplierName = match is { } found && (reading.SupplierName is null || InvoiceSupplierReader.ContactName(reading.SupplierName) is not null)
+                    ? found.Name
+                    : draft.SupplierName,
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

@@ -51,16 +51,23 @@ internal static partial class InvoiceAmounts
     }
 
     /// <summary>The last amount of money in a row of words, with pence, and where it is.</summary>
-    public static (decimal Amount, int Index)? LastMoney(IReadOnlyList<TextWord> words)
+    public static (decimal Amount, int Index, bool HasMinus)? LastMoney(IReadOnlyList<TextWord> words)
     {
         for (var index = words.Count - 1; index >= 0; index--)
         {
-            // "£ 12.50" can come as two words.
-            var text = index > 0 && words[index - 1].Text is "£" or "-£" ? words[index - 1].Text + words[index].Text : words[index].Text;
+            // The £ sign and minus can each be a separate word, as in "- £ 12.50".
+            var start = index;
+
+            while (start > 0 && index - start < 2 && words[start - 1].Text is "-" or "£" or "-£")
+            {
+                start--;
+            }
+
+            var text = TextRow.TextOf(words.Skip(start).Take(index - start + 1));
 
             if (Money(text, wholeAllowed: false) is { } amount)
             {
-                return (amount, index > 0 && words[index - 1].Text is "£" or "-£" ? index - 1 : index);
+                return (amount, start, text.Contains('-', StringComparison.Ordinal));
             }
         }
 

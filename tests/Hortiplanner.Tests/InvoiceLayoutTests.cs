@@ -120,6 +120,69 @@ public sealed class InvoiceLayoutTests
     }
 
     [Fact]
+    public void A_supplier_email_identifies_an_invoice_whose_letterhead_is_an_image()
+    {
+        var contact = Row(770, ("E-mail address: sales@brookfieldbulbs.co.uk", 40));
+        var town = Row(715, ("Mereford", 390));
+        var heading = Headings(680);
+        var item = Row(666, ("Snowdrop bulbs", 40), ("1", 250), ("12.00", 310), ("12.00", 380));
+        var reading = InvoiceReader.Read([contact, town, heading, item], null);
+
+        Assert.Equal("brookfieldbulbs.co.uk", reading.SupplierName);
+        var supplier = (Guid.NewGuid(), "Brookfield Bulbs Ltd");
+        Assert.Equal(supplier, SupplierMatch.Find([supplier], reading.SupplierName, reading.Text));
+        Assert.Null(SupplierMatch.Find([supplier, (Guid.NewGuid(), "Brookfield Bulbs")], reading.SupplierName, reading.Text));
+
+        var logo = Row(745, ("BROOKFIELD BULBS", 390));
+        logo = logo with { Words = [.. logo.Words.Select(word => word with { Size = 25 })] };
+        Assert.Equal("BROOKFIELD BULBS", InvoiceReader.Read([contact, logo, town, heading, item], null).SupplierName);
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(13)]
+    public void Words_above_and_below_an_unlabelled_item_belong_to_its_figures(int size)
+    {
+        TextRow Large(TextRow row) => row with { Words = [.. row.Words.Select(word => word with { Size = size })] };
+
+        var draft = Draft(
+            Headings(722),
+            Large(Row(700, ("Primrose plugs", 40), ("2", 250), ("3.00", 310), ("6.00", 380))),
+            Large(Row(677, ("Snowdrop bulbs", 40))),
+            Large(Row(671, ("1", 250), ("12.00", 310), ("12.00", 380))),
+            Large(Row(665, ("Pack size: twenty", 40))),
+            Row(640, ("Total", 320), ("18.00", 380)));
+
+        Assert.Equal(["Primrose plugs", "Snowdrop bulbs Pack size: twenty"], draft.Lines.Select(line => line.Description), StringComparer.Ordinal);
+        Assert.Equal([6m, 12m], draft.Lines.Select(line => line.NetCost));
+        Assert.Empty(draft.Warnings);
+    }
+
+    [Theory]
+    [InlineData("-£2.50")]
+    [InlineData("- £2.50")]
+    [InlineData("- £ 2.50")]
+    public void A_trade_discount_and_redeemed_points_both_come_off_the_goods(string discount)
+    {
+        var draft = Draft(
+            Row(760, ("Loyalty points", 280), ("(£5.00)", 450)),
+            Headings(720),
+            Row(700, ("Snowdrop bulbs", 40), ("2", 250), ("10.00", 310), ("20.00", 380)),
+            Row(680, ("Daffodil bulbs", 40), ("1", 250), ("10.00", 310), ("10.00", 380)),
+            Row(652, ("Subtotal:", 280), ("£30.00", 450)),
+            Row(637, ("Trade discount:", 280), (discount, 450)),
+            Row(622, ("Delivery:", 280), ("£4.00", 450)),
+            Row(607, ("Loyalty points:", 280), ("- £1.50", 450)),
+            Row(592, ("VAT:", 280), ("£0.00", 450)),
+            Row(577, ("Total:", 280), ("£30.00", 450)),
+            Row(562, ("Loyalty points:", 280), ("(£5.00)", 450)));
+
+        Assert.Equal(30m, draft.Lines.Sum(line => line.NetCost));
+        Assert.Equal([17.33m, 8.67m, 4m], draft.Lines.Select(line => line.NetCost));
+        Assert.Equal([new InvoiceWarning("DiscountSpread", 4m, null)], draft.Warnings);
+    }
+
+    [Fact]
     public void A_due_date_printed_first_with_its_label_far_from_it_is_passed_over()
     {
         var reading = InvoiceReader.Read(
