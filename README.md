@@ -19,6 +19,15 @@ Hortiplanner is for the people doing the work. Scan a label, press what happened
 
 The first release targets nurseries in England and Wales.
 
+## Try reading a supplier invoice
+
+1. In **Manage**, open **Purchases** and choose **Add a purchase**.
+2. Choose **Fill in from an invoice PDF or photo**. You can use a digital PDF, a scanned PDF, or a JPEG, PNG or WebP photo up to 10 MB.
+3. Check the supplier, date and reference against the invoice. Check each item, quantity and amount, including any discounts, delivery charges and VAT. Correct any differences in the form before saving.
+4. To try the reader without saving a purchase, choose **Clear the form** after checking the draft. You can also stop reading while it is in progress.
+
+Hortiplanner reads the file within its own deployment. If a scan or photo is hard to read, try the supplier’s digital PDF or enter the purchase by hand.
+
 ## Technology
 
 ASP.NET Core on .NET 10, PostgreSQL, Svelte 5 and Docker, followed by a native iPhone app.
