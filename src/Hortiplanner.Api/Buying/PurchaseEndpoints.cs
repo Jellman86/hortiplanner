@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -27,6 +29,7 @@ internal static class PurchaseEndpoints
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
         purchases.MapPost("/read-invoice", InvoiceReadEndpoint.ReadAsync).Produces<InvoiceDraft>();
+        purchases.MapPost("/parse-seed-lines", ParseSeedLinesAsync).Produces<IReadOnlyList<ParsedSeedLine>>();
     }
 
     internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -107,25 +110,48 @@ internal static class PurchaseEndpoints
             .GroupBy(batch => batch.PurchaseLineId!.Value)
             .ToDictionaryAsync(group => group.Key, group => group.Count(), cancellationToken);
 
-        return purchases.ConvertAll(purchase =>
-        {
-            var purchaseReceipts = receipts[purchase.Id].ToList();
-            return new PurchaseResponse(
-                purchase.Id,
-                purchase.SupplierId,
-                supplierNames[purchase.SupplierId],
-                purchase.PurchasedOn,
-                purchase.Reference,
-                purchase.Notes,
-                purchase.PaidOn,
-                purchase.VoidedAt is not null,
-                purchase.Lines.Sum(line => line.NetCost),
-                purchase.Lines.Sum(line => line.Vat),
-                purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(line.Id, line.Description, line.Quantity, line.NetCost, line.Vat, batchCounts.GetValueOrDefault(line.Id), line.Kind != PurchaseLineKind.Sundries, line.Kind)).ToList(),
-                purchaseReceipts.ConvertAll(receipt => receipt.Id),
-                supplierLogos.Contains(purchase.SupplierId),
-                purchaseReceipts);
-        });
+        var stockByLine = lineIds.Length == 0
+            ? []
+            : await db.SeedStock.AsNoTracking()
+                .Where(stock => stock.PurchaseLineId != null && lineIds.Contains(stock.PurchaseLineId.Value))
+                .ToDictionaryAsync(stock => stock.PurchaseLineId!.Value, stock => stock.Id, cancellationToken);
+
+        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine));
+    }
+
+    private static PurchaseResponse ShapePurchase(
+        Purchase purchase,
+        Dictionary<Guid, string> supplierNames,
+        HashSet<Guid> supplierLogos,
+        ILookup<Guid, ReceiptSummary> receipts,
+        Dictionary<Guid, int> batchCounts,
+        Dictionary<Guid, Guid> stockByLine)
+    {
+        var purchaseReceipts = receipts[purchase.Id].ToList();
+        return new PurchaseResponse(
+            purchase.Id,
+            purchase.SupplierId,
+            supplierNames[purchase.SupplierId],
+            purchase.PurchasedOn,
+            purchase.Reference,
+            purchase.Notes,
+            purchase.PaidOn,
+            purchase.VoidedAt is not null,
+            purchase.Lines.Sum(line => line.NetCost),
+            purchase.Lines.Sum(line => line.Vat),
+            purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(
+                line.Id,
+                line.Description,
+                line.Quantity,
+                line.NetCost,
+                line.Vat,
+                batchCounts.GetValueOrDefault(line.Id),
+                line.Kind != PurchaseLineKind.Sundries,
+                line.Kind,
+                stockByLine.TryGetValue(line.Id, out var stockId) ? stockId : null)).ToList(),
+            purchaseReceipts.ConvertAll(receipt => receipt.Id),
+            supplierLogos.Contains(purchase.SupplierId),
+            purchaseReceipts);
     }
 
     private static async Task<IResult> AddAsync(PurchaseRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
@@ -161,6 +187,16 @@ internal static class PurchaseEndpoints
         }
 
         db.Purchases.Add(purchase);
+
+        var seedLines = purchase.Lines.Where(line => line.Kind == PurchaseLineKind.Seed).ToList();
+        if (seedLines.Count > 0)
+        {
+            var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+            foreach (var seedLine in seedLines)
+            {
+                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(purchase, seedLine, matcher, person));
+            }
+        }
 
         try
         {
@@ -198,14 +234,56 @@ internal static class PurchaseEndpoints
 
     private static async Task<IResult> VoidAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (await db.Purchases.FindAsync([id], cancellationToken) is not { } purchase)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchases WHERE id = {id} FOR UPDATE", cancellationToken);
+
+        if (await db.Purchases.Include(p => p.Lines).FirstOrDefaultAsync(p => p.Id == id, cancellationToken) is not { } purchase)
         {
             return TypedResults.NotFound();
         }
 
-        purchase.VoidedAt ??= DateTimeOffset.UtcNow;
+        var now = DateTimeOffset.UtcNow;
+        purchase.VoidedAt ??= now;
+
+        var lineIds = purchase.Lines.Select(line => line.Id).ToArray();
+        var stockIds = lineIds.Length == 0
+            ? []
+            : await db.SeedStock.AsNoTracking()
+                .Where(stock => stock.PurchaseLineId != null && lineIds.Contains(stock.PurchaseLineId.Value))
+                .Select(stock => stock.Id)
+                .ToArrayAsync(cancellationToken);
+
+        if (stockIds.Length > 0)
+        {
+            await SeedStockAccounting.LockStockAsync(db, stockIds, cancellationToken);
+            var linkedStock = await db.SeedStock.Where(stock => stockIds.Contains(stock.Id)).ToListAsync(cancellationToken);
+            foreach (var stock in linkedStock)
+            {
+                stock.FinancialVoidedAt ??= now;
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> ParseSeedLinesAsync(ParseSeedLinesRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (request.Descriptions.Count > 200)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+        var results = request.Descriptions.Select(description =>
+        {
+            var parsed = SeedLineParser.Parse(description ?? string.Empty);
+            var match = matcher.Match(parsed.PlantQuery);
+            return new ParsedSeedLine(parsed, match.SuggestedPlantId, match.Candidates);
+        }).ToList();
+
+        return TypedResults.Ok<IReadOnlyList<ParsedSeedLine>>(results);
     }
 
     /// <summary>Goes by the file's own first bytes, so a mislabelled file can't be served as something else.</summary>
@@ -332,7 +410,14 @@ internal static class PurchaseEndpoints
     internal sealed record PaidRequest(DateOnly? PaidOn);
 
     /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
-    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind);
+    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null);
+
+    internal sealed record ParseSeedLinesRequest(IReadOnlyList<string> Descriptions);
+
+    internal sealed record ParsedSeedLine(
+        SeedLineParser.DraftSeedDetails SeedDetails,
+        Guid? SuggestedPlantId,
+        IReadOnlyList<PlantMatcher.MatchedPlant> PlantMatches);
 
     internal sealed record ReceiptSummary(Guid Id, string ContentType);
 

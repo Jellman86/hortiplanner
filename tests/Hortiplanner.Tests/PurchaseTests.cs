@@ -589,18 +589,18 @@ public sealed class PurchaseTests(PostgresFixture database)
         var lines = await LinesByDescriptionAsync(nursery.Owner);
         var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Sweet pea", protectedVariety = false })).GetProperty("id").GetGuid();
 
-        object Sow(Guid line, DateTimeOffset at) => new { eventId = Guid.NewGuid(), occurredAt = at, plantId = plant, quantity = 50, source = "SeedLot", originCountry = "GB", containerKind = "Tray", purchaseLineId = line };
-        async Task<DateOnly> StartedOnAsync(Guid line, DateTimeOffset at)
+        object SowFromStock(Guid stockId, DateTimeOffset at) => new { eventId = Guid.NewGuid(), occurredAt = at, plantId = plant, quantity = 50, source = "SeedLot", originCountry = "GB", containerKind = "Tray", seedStockId = stockId, seedStockUsed = 0.25m };
+        async Task<DateOnly> StartedOnAsync(Guid stockId, DateTimeOffset at)
         {
-            var batch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Sow(line, at))).GetProperty("batchId").GetGuid();
+            var batch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", SowFromStock(stockId, at))).GetProperty("batchId").GetGuid();
             var started = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}"), Cancellation)).GetProperty("startedAt").GetDateTimeOffset();
             return DateOnly.FromDateTime(started.LocalDateTime);
         }
 
-        var seed = lines["Sweet pea seed"].GetProperty("id").GetGuid();
-        Assert.Equal(Today.AddDays(-2), await StartedOnAsync(seed, DateTimeOffset.Now.AddDays(-2)));
-        Assert.Equal(purchasedOn, await StartedOnAsync(seed, DateTimeOffset.Now.AddDays(-20)));
-        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, "/api/batches", Sow(lines["Compost"].GetProperty("id").GetGuid(), DateTimeOffset.Now)));
+        var seedStock = lines["Sweet pea seed"].GetProperty("seedStockId").GetGuid();
+        Assert.Equal(Today.AddDays(-2), await StartedOnAsync(seedStock, DateTimeOffset.Now.AddDays(-2)));
+        Assert.Equal(purchasedOn, await StartedOnAsync(seedStock, DateTimeOffset.Now.AddDays(-20)));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.Now, plantId = plant, quantity = 50, source = "SeedLot", originCountry = "GB", containerKind = "Tray", purchaseLineId = lines["Compost"].GetProperty("id").GetGuid() }));
     }
 
     [Fact]

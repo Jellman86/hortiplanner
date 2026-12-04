@@ -135,9 +135,27 @@ internal static partial class WorkEndpoints
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(await DescribeStartedBatchAsync(request.EventId, db, cancellationToken)) : Refused("IdInUse");
         }
         var purchase = request.PurchaseLineId is { } lineId ? await BatchPurchaseAsync(lineId, db, cancellationToken) : null;
-        if (request.PurchaseLineId is not null && (purchase is null || request.Source == BatchSource.Cuttings))
+        if (request.PurchaseLineId is not null && (purchase is null || request.Source == BatchSource.Cuttings || request.SeedStockId is not null))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (request.SeedStockUsed is not null && (request.SeedStockId is null || request.SeedStockUsed <= 0m))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var fromPurchase = purchase is not null;
+        if (request.SeedStockId is { } stockId)
+        {
+            var stockCheck = await ApplySeedStockAsync(stockId, request, db, clock, cancellationToken);
+            if (stockCheck.Error is { } error)
+            {
+                return error;
+            }
+
+            request = stockCheck.Updated!;
+            fromPurchase = fromPurchase || stockCheck.FromPurchase;
         }
 
         if (purchase is not null)
@@ -151,7 +169,7 @@ internal static partial class WorkEndpoints
             request = request with { SupplierId = purchase.SupplierId, OccurredAt = PurchaseLinkedStart(purchase, request.Source, request.OccurredAt, clock) };
         }
 
-        var result = await SaveNewBatchAsync(request, user, db, store, device, clock, purchase is not null, cancellationToken);
+        var result = await SaveNewBatchAsync(request, user, db, store, device, clock, fromPurchase, cancellationToken);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -224,8 +242,69 @@ internal static partial class WorkEndpoints
         db.Purchases.FromSqlInterpolated($"""
             SELECT p.* FROM purchases p JOIN purchase_lines l ON l.purchase_id = p.id
             WHERE l.id = {lineId} AND l.kind IN ('Seed', 'Plants') AND p.voided_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM seed_stock ss WHERE ss.purchase_line_id = l.id)
             FOR SHARE OF p
             """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+
+    private static async Task<(StartBatchRequest? Updated, bool FromPurchase, IResult? Error)> ApplySeedStockAsync(
+        Guid stockId,
+        StartBatchRequest request,
+        HortiplannerDbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (request.Source != BatchSource.SeedLot)
+        {
+            return (null, false, TypedResults.BadRequest());
+        }
+
+        // Strict lock order: request lock (already held) -> seed_stock -> containers.
+        await SeedStockAccounting.LockStockAsync(db, [stockId], cancellationToken);
+        var stock = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(row => row.Id == stockId, cancellationToken);
+        if (stock is null || (stock.PlantId is { } stockPlantId && stockPlantId != request.PlantId))
+        {
+            return (null, false, TypedResults.BadRequest());
+        }
+
+        var usage = await SeedStockAccounting.LoadStandingUsageAsync(db, [stockId], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stockId).ToListAsync(cancellationToken);
+        var balance = SeedStockAccounting.Compute(stock, usage, adjustments);
+        if (balance.Status is SeedStockAccounting.SeedStockStatus.UsedUp or SeedStockAccounting.SeedStockStatus.Discarded)
+        {
+            return (null, false, Refused("SeedStockUnavailable"));
+        }
+
+        var occurredAt = request.OccurredAt;
+        var fromPurchase = false;
+        if (stock.FinancialVoidedAt is null && stock.PurchaseLineId is { } lineId)
+        {
+            var linkedPurchase = await db.PurchaseLines.AsNoTracking()
+                .Where(line => line.Id == lineId)
+                .Join(db.Purchases.Where(p => p.VoidedAt == null), line => line.PurchaseId, p => p.Id, (_, p) => p)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (linkedPurchase is not null)
+            {
+                if (PurchaseStart(linkedPurchase, clock) > clock.GetUtcNow())
+                {
+                    return (null, false, TypedResults.BadRequest());
+                }
+
+                occurredAt = PurchaseLinkedStart(linkedPurchase, BatchSource.SeedLot, request.OccurredAt, clock);
+                fromPurchase = true;
+            }
+        }
+
+        var updated = request with
+        {
+            OccurredAt = occurredAt,
+            SupplierId = request.SupplierId ?? stock.SupplierId,
+            SourceReference = Clean(request.SourceReference) ?? stock.SourceReference,
+            SowBy = request.SowBy ?? stock.SowBy,
+            OriginCountry = string.IsNullOrWhiteSpace(request.OriginCountry) ? stock.OriginCountry : request.OriginCountry,
+            PacketSays = Clean(request.PacketSays) ?? stock.PacketSays,
+        };
+        return (updated, fromPurchase, null);
+    }
 
     /// <summary>
     /// When a batch from a purchase starts. Plants bought in arrive on the purchase's day; seed is often sown weeks later, so
@@ -253,6 +332,7 @@ internal static partial class WorkEndpoints
         if ((request.CostAmount is null && !request.CostNothing)
             || request.Source == BatchSource.Cuttings
             || request.PurchaseLineId is not null
+            || request.SeedStockId is not null
             || !await db.Plants.AnyAsync(plant => plant.Id == request.PlantId, cancellationToken))
         {
             return;
@@ -284,6 +364,8 @@ internal static partial class WorkEndpoints
         SourceReference = Clean(request.SourceReference),
         SupplierId = request.SupplierId,
         PurchaseLineId = request.PurchaseLineId,
+        SeedStockId = request.SeedStockId,
+        SeedStockUsed = request.SeedStockUsed is { } used ? decimal.Round(used, 3) : null,
         ParentBatchId = request.ParentBatchId,
         MotherPlant = mother?.Name ?? Clean(request.MotherPlant),
         MotherPlantId = mother?.Id,
@@ -836,7 +918,9 @@ internal static partial class WorkEndpoints
         Guid? MotherPlantId = null,
         decimal? CostAmount = null,
         bool CostNothing = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedPassportDetails? SeedPassport = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedPassportDetails? SeedPassport = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SeedStockId = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? SeedStockUsed = null);
 
     internal sealed record GerminatedRequest(
         Guid EventId,

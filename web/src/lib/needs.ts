@@ -9,6 +9,7 @@ export const placeNames: Record<string, string> = {
   nursery: "Nursery details",
   invoices: "Invoices",
   production: "Production",
+  "seed-stock": "Seed stock",
   jobs: "Jobs",
   costs: "Costs to fill in",
 };

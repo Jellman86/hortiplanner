@@ -1,5 +1,6 @@
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Figures;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,11 +29,18 @@ internal static class BatchCostings
         }
 
         var answered = Standing(db.BatchCosts).Where(cost => cost.Kind == CostKind.Material && cost.Answer != CostAnswer.Removed);
+        var answeredStock = SeedStockAccounting.StandingCosts(db.SeedStockCosts).Where(cost => cost.Answer != CostAnswer.Removed);
 
         return (await db.Batches.AsNoTracking()
             .Where(batch => batchIds.Contains(batch.Id) && batch.Source != BatchSource.Cuttings)
             .Where(batch => batch.PurchaseLineId == null
                 || !db.PurchaseLines.Any(line => line.Id == batch.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
+            .Where(batch => batch.SeedStockId == null
+                || (!db.SeedStock.Any(stock => stock.Id == batch.SeedStockId
+                        && stock.FinancialVoidedAt == null
+                        && stock.PurchaseLineId != null
+                        && db.PurchaseLines.Any(line => line.Id == stock.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
+                    && !answeredStock.Any(cost => cost.SeedStockId == batch.SeedStockId)))
             .Where(batch => !answered.Any(cost => cost.BatchId == batch.Id))
             // A batch whose start was undone was a mistake, with nothing to cost: it has no work left standing.
             .Where(batch => db.EventLines.Any(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId)))
@@ -60,6 +68,7 @@ internal static class BatchCostings
                 batch.TraceabilityCode,
                 batch.Source,
                 batch.PurchaseLineId,
+                batch.SeedStockId,
                 plant.VatBand,
             })
             .ToListAsync(cancellationToken);
@@ -72,6 +81,7 @@ internal static class BatchCostings
 
         var history = await HistoryAsync(batchIds, db, cancellationToken);
         var purchases = await PurchaseSharesAsync(batches.Select(batch => batch.PurchaseLineId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
+        var seedStock = await SeedStockCostShares.LoadAsync(batches.Select(batch => batch.SeedStockId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
         var ledger = await BatchLedger.LoadAsync(db, batchIds, cancellationToken);
         var potting = await PotAllowances.ForBatchesAsync(ledger, db, clock, cancellationToken);
         var rows = ledger.Rows.ToLookup(row => row.Line.BatchId);
@@ -84,7 +94,7 @@ internal static class BatchCostings
         foreach (var batch in batches)
         {
             var entries = history[batch.Id].ToList();
-            var material = Material(batch.Source, entries, purchases.GetValueOrDefault(batch.Id));
+            var material = Material(batch.Source, entries, purchases.GetValueOrDefault(batch.Id), seedStock.GetValueOrDefault(batch.Id));
             var others = entries.Where(entry => entry is { Kind: CostKind.Other, Replaced: false, Answer: CostAnswer.Amount }).ToList();
             var (pots, charges) = potting.TryGetValue(batch.Id, out var potCost) ? potCost : ((PotAllowances.PotsCost?)null, []);
             var total = Total(material, pots, others);
@@ -194,14 +204,19 @@ internal static class BatchCostings
         return shares;
     }
 
-    /// <summary>The seed or plants: a purchase first, then what someone said, then cuttings costing nothing.</summary>
-    private static MaterialCost Material(BatchSource source, List<CostEntry> history, PurchaseSource? purchase)
+    /// <summary>The seed or plants: a purchase or seed stock first, then what someone said, then cuttings costing nothing.</summary>
+    private static MaterialCost Material(BatchSource source, List<CostEntry> history, PurchaseSource? purchase, SeedStockCostShares.StockMaterial? stock)
     {
         var said = history.LastOrDefault(entry => entry is { Kind: CostKind.Material, Replaced: false });
 
         if (purchase is not null)
         {
             return new MaterialCost(MaterialState.Purchase, purchase.Share, null, purchase, said is { Answer: CostAnswer.Amount or CostAnswer.Free } ? said : null);
+        }
+
+        if (stock is not null)
+        {
+            return new MaterialCost(stock.State, stock.Cost, null, stock.Purchase, said is { Answer: CostAnswer.Amount or CostAnswer.Free } ? said : null);
         }
 
         return said?.Answer switch

@@ -169,7 +169,7 @@ internal static class PassportRegisterEndpoints
         DateOnly ReceivedOn,
         string Supplier,
         string? SupplierRegistration,
-        Guid BatchId,
+        Guid? BatchId,
         string BatchCode,
         string PlantName,
         string PartA,

@@ -20,6 +20,7 @@
   import Plants from "./manage/Plants.svelte";
   import CostsToFillIn from "./manage/CostsToFillIn.svelte";
   import Purchases from "./manage/Purchases.svelte";
+  import SeedStock from "./manage/SeedStock.svelte";
   import Suppliers from "./manage/Suppliers.svelte";
   import Trace from "./manage/Trace.svelte";
   import Register from "./manage/Register.svelte";
@@ -28,6 +29,7 @@
 
   let {
     section,
+    isOwner = true,
     batchId = null,
     plantId = null,
     onSection,
@@ -39,6 +41,7 @@
     onAsk,
   }: {
     section: ManageSection | null;
+    isOwner?: boolean;
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
@@ -55,6 +58,7 @@
   const nav = getHubNav();
   let linkedPurchaseId = $state<string | null>(null);
   let linkedSupplierId = $state<string | null>(null);
+  let linkedSeedStockId = $state<string | null>(null);
 
   function openPurchase(id: string) {
     linkedPurchaseId = id;
@@ -66,9 +70,15 @@
     onSection("suppliers");
   }
 
+  function openSeedStock(id: string) {
+    linkedSeedStockId = id;
+    onSection("seed-stock");
+  }
+
   $effect(() => {
     if (section !== "purchases") linkedPurchaseId = null;
     if (section !== "suppliers") linkedSupplierId = null;
+    if (section !== "seed-stock") linkedSeedStockId = null;
   });
 
   /**
@@ -81,7 +91,7 @@
     if (hub?.hub === "home") {
       onBack();
     } else if (hub?.inPhoneBar && nav) {
-      nav.open(firstPage(hub, true));
+      nav.open(firstPage(hub, isOwner));
     } else {
       onSection(null);
     }
@@ -90,13 +100,22 @@
   const open = $derived(section && isManageSectionOn(section) ? section : null);
   // More lists the places that aren't in the phone's bar along the bottom, each with its pages.
   const groups = $derived(
-    visibleHubs(true)
+    visibleHubs(isOwner)
       .filter((hub) => !hub.inPhoneBar)
-      .map((hub) => ({ hub, pages: listedPages(hub, true) })),
+      .map((hub) => ({ hub, pages: listedPages(hub, isOwner) })),
   );
 </script>
 
-{#if open === "figures"}
+{#if open === "seed-stock"}
+  <SeedStock
+    {isOwner}
+    seedStockId={linkedSeedStockId}
+    onBack={back}
+    {onStartBatch}
+    onTrace={isOwner ? (id) => onTrace(id) : undefined}
+    onOpenPurchase={isOwner ? openPurchase : undefined}
+  />
+{:else if open === "figures"}
   <Figures onBack={back} onCosts={() => onSection("costs")} />
 {:else if open === "costs"}
   <CostsToFillIn onBack={() => onSection("figures")} />
@@ -108,6 +127,7 @@
     onBack={back}
     {onStartBatch}
     onOpenSupplier={openSupplier}
+    onOpenSeedStock={openSeedStock}
   />
 {:else if open === "plants"}
   <Plants onBack={back} {plantId} {onAsk} />

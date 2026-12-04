@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Assistant;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -592,7 +593,13 @@ internal static class CatalogueEndpoints
         }
 
         var trays = await TraysStandingInAsync(id, store, cancellationToken);
-        return trays > 0 ? new ArchiveRefused("HasTrays", trays) : null;
+        if (trays > 0)
+        {
+            return new ArchiveRefused("HasTrays", trays);
+        }
+
+        var seedStock = await SeedStockAccounting.ActiveAtLocationAsync(id, db, cancellationToken);
+        return seedStock > 0 ? new ArchiveRefused("HasSeedStock", seedStock) : null;
     }
 
     private static async Task<IResult> AddLocationAsync(LocationRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)

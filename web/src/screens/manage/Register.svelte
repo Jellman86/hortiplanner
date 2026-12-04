@@ -147,9 +147,15 @@
                     ? `, passport ${row.supplierPassportCodes}`
                     : ""}</span
                 >{/if}
-              <button class="link-button" onclick={() => onTrace(row.batchId)}
-                >Trace batch {row.batchCode}</button
-              >
+              {#if row.batchId}
+                <button
+                  class="link-button"
+                  onclick={() => onTrace(row.batchId!)}
+                  >Trace batch {row.batchCode}</button
+                >
+              {:else}
+                <span class="muted">Held in seed stock</span>
+              {/if}
             </div>
           {/each}
         </div>
@@ -200,13 +206,17 @@
                         >Passport {row.supplierPassportCodes}</span
                       >{/if}</td
                   >
-                  <td
-                    ><button
-                      class="link-button"
-                      onclick={() => onTrace(row.batchId)}
-                      >{row.batchCode}</button
-                    ></td
-                  >
+                  <td>
+                    {#if row.batchId}
+                      <button
+                        class="link-button"
+                        onclick={() => onTrace(row.batchId!)}
+                        >{row.batchCode}</button
+                      >
+                    {:else}
+                      <span class="muted">Seed stock</span>
+                    {/if}
+                  </td>
                 </tr>
               {/each}
             </tbody>
@@ -246,9 +256,15 @@
               <span class="muted"
                 >{receivedStatus(row.status)}. Recorded by {row.recordedBy}.</span
               >
-              <button class="link-button" onclick={() => onTrace(row.batchId)}
-                >Trace batch {row.batchCode}</button
-              >
+              {#if row.batchId}
+                <button
+                  class="link-button"
+                  onclick={() => onTrace(row.batchId!)}
+                  >Trace batch {row.batchCode}</button
+                >
+              {:else}
+                <span class="muted">Held in seed stock</span>
+              {/if}
             </div>
           {/each}
         </div>
@@ -290,13 +306,17 @@
                       >Recorded by {row.recordedBy}</span
                     ></td
                   >
-                  <td
-                    ><button
-                      class="link-button"
-                      onclick={() => onTrace(row.batchId)}
-                      >{row.batchCode}</button
-                    ></td
-                  >
+                  <td>
+                    {#if row.batchId}
+                      <button
+                        class="link-button"
+                        onclick={() => onTrace(row.batchId!)}
+                        >{row.batchCode}</button
+                      >
+                    {:else}
+                      <span class="muted">Seed stock</span>
+                    {/if}
+                  </td>
                 </tr>
               {/each}
             </tbody>

@@ -149,6 +149,7 @@ app.MapMoneyFigureEndpoints();
 app.MapFeatureEndpoints();
 app.MapClearRecordsEndpoints();
 app.MapProductionEndpoints();
+app.MapSeedStockEndpoints();
 app.MapLabelEndpoints();
 app.MapFigureEndpoints();
 app.MapReceivedPassportEndpoints();

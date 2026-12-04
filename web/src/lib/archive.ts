@@ -22,6 +22,12 @@ export function refusalWords(problem: string, count: number): string {
       : `It still has ${count} places inside it. Move them, or stop using them, first.`;
   }
 
+  if (problem === "HasSeedStock") {
+    return count === 1
+      ? "It still holds seed in stock. Move that seed somewhere else in Seed stock first."
+      : `It still holds ${count} seed stock items. Move them somewhere else in Seed stock first.`;
+  }
+
   return count === 1
     ? "It still has a tray on it. Move the tray somewhere else first."
     : `It still has ${count} trays on it. Move them somewhere else first.`;

@@ -62,6 +62,7 @@ internal static class ExportEndpoints
             await AdjustmentsAsync(db, cancellationToken),
             await LegacyCountsAsync(db, cancellationToken),
             await PurchasesAsync(db, names, cancellationToken),
+            await SeedStockAsync(db, names, cancellationToken),
             await InvoicesAsync(db, names, cancellationToken),
             await TillAsync(db, cancellationToken),
             await PassportsIssuedAsync(db, names, cancellationToken),
@@ -285,13 +286,21 @@ internal static class ExportEndpoints
                     names.Containers.GetValueOrDefault(passport.ContainerId), names.People.GetValueOrDefault(passport.IssuedBy),
                 }));
 
-    private static async Task<Sheet> PassportsReceivedAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
-        new("passports-received", ["Received", "From", "Batch", "A", "B", "C", "D", "E", "Status"],
+    private static async Task<Sheet> PassportsReceivedAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken)
+    {
+        var stockNames = await db.SeedStock.AsNoTracking()
+            .ToDictionaryAsync(item => item.Id, item => string.IsNullOrWhiteSpace(item.SourceReference) ? item.Description : $"{item.Description} ({item.SourceReference})", cancellationToken);
+        return new("passports-received", ["Received", "From", "Batch", "Seed stock", "A", "B", "C", "D", "E", "Status"],
             (await db.Set<ReceivedPassport>().AsNoTracking().OrderBy(passport => passport.ReceivedOn).ToListAsync(cancellationToken))
                 .Select(passport => new object?[]
                 {
-                    passport.ReceivedOn, names.Supplier(passport.SupplierId), names.Batch(passport.BatchId), passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.PartE, passport.Status,
+                    passport.ReceivedOn,
+                    names.Supplier(passport.SupplierId),
+                    names.Batch(passport.BatchId),
+                    passport.SeedStockId is { } stockId ? stockNames.GetValueOrDefault(stockId) : null,
+                    passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.PartE, passport.Status,
                 }));
+    }
 
     private static async Task<Sheet> ConsignmentsAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken)
     {
@@ -312,6 +321,26 @@ internal static class ExportEndpoints
             (await db.Jobs.AsNoTracking().OrderBy(job => job.Title).ToListAsync(cancellationToken))
                 .Select(job => new object?[] { job.Title, job.EveryDays, job.NextDue, lastDone.TryGetValue(job.Id, out var last) ? last : null, job.Notes, job.ArchivedAt != null }));
     }
+
+    private static async Task<Sheet> SeedStockAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
+        new("seed-stock", ["Description", "Plant", "Supplier", "Place", "Unit", "Initial amount", "Seeds per packet", "Packet says", "Lot or reference", "Sow by", "Origin", "Supplier document", "Notes"],
+            (await db.SeedStock.AsNoTracking().OrderBy(item => item.CreatedAt).ToListAsync(cancellationToken))
+                .Select(item => new object?[]
+                {
+                    item.Description,
+                    item.PlantId is { } plantId && names.Plants.TryGetValue(plantId, out var plant) ? plant.CommonName : null,
+                    names.Supplier(item.SupplierId),
+                    item.LocationId is { } locationId ? names.Places.GetValueOrDefault(locationId) : null,
+                    item.Unit,
+                    item.InitialAmount,
+                    item.SeedsPerPacket,
+                    item.PacketSays,
+                    item.SourceReference,
+                    item.SowBy,
+                    item.OriginCountry,
+                    item.SupplierDocumentRef,
+                    item.Notes,
+                }));
 
     private static async Task<Sheet> MothersAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken)
     {

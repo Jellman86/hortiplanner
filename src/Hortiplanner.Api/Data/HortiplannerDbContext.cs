@@ -63,6 +63,12 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<SupplierLogo> SupplierLogos => Set<SupplierLogo>();
 
+    public DbSet<SeedStock> SeedStock => Set<SeedStock>();
+
+    public DbSet<SeedStockAdjustment> SeedStockAdjustments => Set<SeedStockAdjustment>();
+
+    public DbSet<SeedStockCost> SeedStockCosts => Set<SeedStockCost>();
+
     public DbSet<Location> Locations => Set<Location>();
 
     public DbSet<LocationChange> LocationChanges => Set<LocationChange>();
@@ -156,20 +162,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.ChangedBy).OnDelete(DeleteBehavior.Restrict);
         });
 
-        var passportStatuses = string.Join(", ", Enum.GetNames<ReceivedPassportStatus>().Select(name => $"'{name}'"));
-
-        modelBuilder.Entity<ReceivedPassport>(entity =>
-        {
-            entity.ToTable("received_passports", table => table.HasCheckConstraint("ck_received_passports_status", $"status IN ({passportStatuses})"));
-            entity.Property(e => e.Id).ValueGeneratedNever();
-            entity.Property(e => e.Status).HasConversion<string>();
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
-            entity.HasIndex(e => e.BatchId);
-            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.BatchId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
-        });
-
+        ConfigureReceivedPassports(modelBuilder);
         ConfigureIssuedPassports(modelBuilder);
         ConfigureJobsAndMothers(modelBuilder);
         ConfigureAssistant(modelBuilder);
@@ -177,6 +170,94 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureReviewRecords(modelBuilder);
         ConfigureSensors(modelBuilder);
         ConfigurePurchases(modelBuilder);
+        ConfigureSeedStock(modelBuilder);
+    }
+
+    private static void ConfigureReceivedPassports(ModelBuilder modelBuilder)
+    {
+        var passportStatuses = string.Join(", ", Enum.GetNames<ReceivedPassportStatus>().Select(name => $"'{name}'"));
+
+        modelBuilder.Entity<ReceivedPassport>(entity =>
+        {
+            entity.ToTable("received_passports", table =>
+            {
+                table.HasCheckConstraint("ck_received_passports_status", $"status IN ({passportStatuses})");
+                table.HasCheckConstraint("ck_received_passports_subject", "(batch_id IS NOT NULL) <> (seed_stock_id IS NOT NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Status).HasConversion<string>();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.BatchId);
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureSeedStock(ModelBuilder modelBuilder)
+    {
+        var units = string.Join(", ", Enum.GetNames<SeedStockUnit>().Select(name => $"'{name}'"));
+        modelBuilder.Entity<SeedStock>(entity =>
+        {
+            entity.ToTable("seed_stock", table =>
+            {
+                table.HasCheckConstraint("ck_seed_stock_unit", $"unit IN ({units})");
+                table.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
+                table.HasCheckConstraint("ck_seed_stock_seeds_per_packet", "seeds_per_packet IS NULL OR seeds_per_packet > 0");
+                table.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Unit).HasConversion<string>();
+            entity.Property(e => e.InitialAmount).HasPrecision(10, 3);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.PurchaseLineId).IsUnique().HasFilter("purchase_line_id IS NOT NULL");
+            entity.HasIndex(e => e.PlantId);
+            entity.HasIndex(e => e.LocationId);
+            entity.HasOne<Plant>().WithMany().HasForeignKey(e => e.PlantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Location>().WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        });
+        ConfigureSeedStockLedger(modelBuilder);
+    }
+
+    private static void ConfigureSeedStockLedger(ModelBuilder modelBuilder)
+    {
+        var adjustmentKinds = string.Join(", ", Enum.GetNames<SeedStockAdjustmentKind>().Select(name => $"'{name}'"));
+        modelBuilder.Entity<SeedStockAdjustment>(entity =>
+        {
+            entity.ToTable("seed_stock_adjustments", table => table.HasCheckConstraint("ck_seed_stock_adjustments_kind", $"kind IN ({adjustmentKinds})"));
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>();
+            entity.Property(e => e.Amount).HasPrecision(10, 3);
+            entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        var costAnswers = string.Join(", ", Enum.GetNames<CostAnswer>().Select(name => $"'{name}'"));
+        modelBuilder.Entity<SeedStockCost>(entity =>
+        {
+            entity.ToTable("seed_stock_costs", table => table.HasCheckConstraint("ck_seed_stock_costs_answer", $"answer IN ({costAnswers})"));
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Answer).HasConversion<string>();
+            entity.Property(e => e.VatBand).HasConversion<string>();
+            entity.Property(e => e.AmountPaid).HasPrecision(10, 2);
+            entity.Property(e => e.VatRate).HasPrecision(5, 2);
+            entity.Property(e => e.VatSaid).HasPrecision(10, 2);
+            entity.Property(e => e.NetCost).HasPrecision(10, 2);
+            entity.Property(e => e.Vat).HasPrecision(10, 2);
+            entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasIndex(e => e.ReplacesId).IsUnique().HasFilter("replaces_id IS NOT NULL");
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SeedStockCost>().WithMany().HasForeignKey(e => e.ReplacesId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     private static void ConfigureReviewRecords(ModelBuilder modelBuilder)
@@ -567,26 +648,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
     {
         var batchSources = string.Join(", ", Enum.GetNames<BatchSource>().Select(name => $"'{name}'"));
 
-        modelBuilder.Entity<Batch>(entity =>
-        {
-            entity.ToTable(table =>
-            {
-                table.HasCheckConstraint("ck_batches_source", $"source IN ({batchSources})");
-                table.HasCheckConstraint("ck_batches_origin_country", "origin_country ~ '^[A-Z]{2}$'");
-            });
-            entity.Property(e => e.Id).ValueGeneratedNever();
-            entity.Property(e => e.TraceabilityCode).HasColumnType("citext");
-            entity.Property(e => e.Source).HasConversion<string>();
-            entity.Property(e => e.SownAs).HasConversion<string>();
-            entity.Property(e => e.PacketShare).HasConversion<string>();
-            entity.Property(e => e.SownAmount).HasPrecision(10, 3);
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
-            entity.HasIndex(e => e.TraceabilityCode).IsUnique();
-            entity.HasOne<Plant>().WithMany().HasForeignKey(e => e.PlantId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.ParentBatchId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
-        });
+        ConfigureBatch(modelBuilder, batchSources);
 
         var containerKinds = string.Join(", ", Enum.GetNames<ContainerKind>().Select(name => $"'{name}'"));
 
@@ -772,6 +834,33 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.ContentType).HasMaxLength(64);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").ValueGeneratedOnAdd();
             entity.HasOne<Supplier>().WithOne().HasForeignKey<SupplierLogo>(e => e.SupplierId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+    private static void ConfigureBatch(ModelBuilder modelBuilder, string batchSources) =>
+        modelBuilder.Entity<Batch>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("ck_batches_source", $"source IN ({batchSources})");
+                table.HasCheckConstraint("ck_batches_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+                table.HasCheckConstraint("ck_batches_single_acquisition", "NOT (purchase_line_id IS NOT NULL AND seed_stock_id IS NOT NULL)");
+                table.HasCheckConstraint("ck_batches_seed_stock_used", "seed_stock_used IS NULL OR seed_stock_used > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.TraceabilityCode).HasColumnType("citext");
+            entity.Property(e => e.Source).HasConversion<string>();
+            entity.Property(e => e.SownAs).HasConversion<string>();
+            entity.Property(e => e.PacketShare).HasConversion<string>();
+            entity.Property(e => e.SownAmount).HasPrecision(10, 3);
+            entity.Property(e => e.SeedStockUsed).HasPrecision(10, 3);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.TraceabilityCode).IsUnique();
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasOne<Plant>().WithMany().HasForeignKey(e => e.PlantId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.ParentBatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
         });
 
     private static void ConfigureLocationHistory(ModelBuilder modelBuilder) =>

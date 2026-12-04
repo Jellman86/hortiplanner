@@ -1,7 +1,13 @@
 <script lang="ts">
   import { isOn } from "../../lib/features.svelte";
   import Camera from "@lucide/svelte/icons/camera";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
   import { onDestroy, onMount, tick } from "svelte";
+  import {
+    formatSeedAmount,
+    sowingUsedAmount,
+    type SeedStockItem,
+  } from "../../lib/seedStock";
   import {
     focusHeading,
     onStepChange,
@@ -89,6 +95,24 @@
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let places = $state<{ id: string; label: string }[]>([]);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
+  let activeSeedStock = $state<SeedStockItem[]>([]);
+  let showStockPicker = $state(false);
+  let chosenStock = $state<{
+    id: string;
+    description: string;
+    plantId: string | null;
+    unit: Schemas["SeedStockUnit"];
+    remainingAmount: number;
+    remainingUncertain: boolean;
+    seedsPerPacket: number | null;
+    packetSays: string | null;
+    supplierId: string | null;
+    sourceReference: string | null;
+    sowBy: string | null;
+    originCountry: string;
+    hasValidPassport: boolean;
+  } | null>(null);
+  let packetCount = $state(1);
 
   let stage = $state(1);
   let picked = $state<PickedPlant | null>(null);
@@ -114,6 +138,7 @@
   const showSeedPassport = $derived(
     source === "SeedLot" &&
       isOn("Passports") &&
+      !chosenStock?.hasValidPassport &&
       promptForSeedPassport(seedBotanical, picked?.commonName),
   );
   const passportIncomplete = $derived(
@@ -445,16 +470,131 @@
     return picked ? plantName(picked.commonName, picked.variety) : "";
   });
 
+  const usedFromStock = $derived(
+    chosenStock && seed
+      ? sowingUsedAmount({
+          unit: chosenStock.unit,
+          sownAs,
+          packetShare,
+          packetCount,
+          quantity,
+          aboutSeeds,
+          grams,
+          seedsPerPacket: chosenStock.seedsPerPacket,
+        })
+      : null,
+  );
+  const stockRemainderPreview = $derived.by(() => {
+    if (!chosenStock || !seed) return "";
+    if (usedFromStock === null) {
+      return "Amount not measured — mark the packet finished in Seed stock once it runs out.";
+    }
+    const left = Math.max(
+      0,
+      Math.round((chosenStock.remainingAmount - usedFromStock) * 1000) / 1000,
+    );
+    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)} — ${formatSeedAmount(left, chosenStock.unit)} left.`;
+  });
+
+  function applyStock(
+    stock: {
+      id: string;
+      description: string;
+      plantId: string | null;
+      unit: Schemas["SeedStockUnit"];
+      remainingAmount: number;
+      remainingUncertain: boolean;
+      seedsPerPacket: number | null;
+      packetSays: string | null;
+      supplierId: string | null;
+      sourceReference: string | null;
+      sowBy: string | null;
+      originCountry: string;
+      hasValidPassport: boolean;
+    },
+    autoAdvance = true,
+  ) {
+    chosenStock = stock;
+    showStockPicker = false;
+    source = "SeedLot";
+    supplierId = stock.supplierId ?? "";
+    sourceReference = stock.sourceReference ?? "";
+    sowBy = stock.sowBy ?? "";
+    originCountry = stock.originCountry || "GB";
+    packetSays = stock.packetSays ?? "";
+    packetCount = 1;
+    if (stock.unit === "Packets") {
+      sownAs = "Packet";
+      packetShare = stock.remainingAmount < 1 ? "Half" : "Whole";
+    } else if (stock.unit === "Grams") {
+      sownAs = "Grams";
+    } else {
+      sownAs = "Counted";
+    }
+
+    if (stock.plantId) {
+      const match = plants.find((p) => p.id === stock.plantId);
+      if (match) {
+        picked = {
+          kind: "plant",
+          id: match.id,
+          commonName: match.commonName,
+          variety: match.variety ?? null,
+          botanicalName: match.botanicalName ?? null,
+          photoUrl: match.hasPhoto ? `/api/plants/${match.id}/photo` : null,
+        };
+        plantId = match.id;
+        if (autoAdvance) {
+          goTo(2);
+        }
+      }
+    }
+  }
+
   onMount(() =>
     attempt(async () => {
-      plants = (await api.GET("/api/plants")).data ?? [];
-      suppliers = (await api.GET("/api/suppliers")).data ?? [];
-      places = workPlaces((await api.GET("/api/locations")).data ?? []);
-      potSizes = (await api.GET("/api/pot-sizes")).data ?? [];
+      const [plantsRes, suppliersRes, locationsRes, potRes, stockRes] =
+        await Promise.all([
+          api.GET("/api/plants"),
+          api.GET("/api/suppliers"),
+          api.GET("/api/locations"),
+          api.GET("/api/pot-sizes"),
+          api.GET("/api/seed-stock"),
+        ]);
+      plants = plantsRes.data ?? [];
+      suppliers = suppliersRes.data ?? [];
+      places = workPlaces(locationsRes.data ?? []);
+      potSizes = potRes.data ?? [];
+      activeSeedStock = stockRes.data ?? [];
       locationId = places[0]?.id ?? "";
       potSizeId = potSizes[0]?.id ?? "";
 
-      if (prefill) {
+      if (prefill?.seedStockId) {
+        const live = activeSeedStock.find((s) => s.id === prefill.seedStockId);
+        applyStock({
+          id: prefill.seedStockId,
+          description: live?.description ?? prefill.description,
+          plantId: live?.plantId ?? prefill.plantId ?? null,
+          unit: live?.unit ?? prefill.unit ?? "Packets",
+          remainingAmount: Number(
+            live?.remainingAmount ?? prefill.remainingAmount ?? 1,
+          ),
+          remainingUncertain:
+            live?.remainingUncertain ?? prefill.remainingUncertain ?? false,
+          seedsPerPacket:
+            live?.seedsPerPacket != null
+              ? Number(live.seedsPerPacket)
+              : (prefill.seedsPerPacket ?? null),
+          packetSays: live?.packetSays ?? prefill.packetSays ?? null,
+          supplierId: live?.supplierId ?? (prefill.supplierId || null),
+          sourceReference:
+            live?.sourceReference ?? prefill.sourceReference ?? null,
+          sowBy: live?.sowBy ?? prefill.sowBy ?? null,
+          originCountry: live?.originCountry ?? prefill.originCountry ?? "GB",
+          hasValidPassport:
+            live?.hasValidPassport ?? prefill.hasValidPassport ?? false,
+        });
+      } else if (prefill) {
         source = prefill.source ?? "BoughtIn";
         supplierId = prefill.supplierId;
 
@@ -590,6 +730,12 @@
       return;
     }
 
+    if (stage === 2 && chosenStock && whereFromDone) {
+      // Where from? is already known from seed stock; still editable via Change on the check step.
+      goTo(4);
+      return;
+    }
+
     goTo(stage + 1);
   }
 
@@ -606,9 +752,12 @@
     setTimeout(() => (moving = false), 1000);
   }
 
-  // Cuttings taken here cost nothing to buy, and a batch from a purchase takes its cost from there.
+  // Cuttings taken here cost nothing to buy, and a batch from a purchase or seed stock takes its cost from there.
   const asksCost = $derived(
-    isOn("Costs") && source !== "Cuttings" && !prefill?.purchaseLineId,
+    isOn("Costs") &&
+      source !== "Cuttings" &&
+      !prefill?.purchaseLineId &&
+      !chosenStock,
   );
   const paid = $derived(
     !asksCost ? null : costNothing ? 0 : cost.trim() ? readMoney(cost) : null,
@@ -923,7 +1072,11 @@
               containerKind,
               locationId: locationId || null,
               potSizeId: potSizeId || null,
-              purchaseLineId: prefill?.purchaseLineId ?? null,
+              purchaseLineId: chosenStock
+                ? null
+                : (prefill?.purchaseLineId ?? null),
+              seedStockId: chosenStock?.id ?? null,
+              seedStockUsed: chosenStock ? usedFromStock : null,
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.
               costAmount: paid ? paid : null,
@@ -968,10 +1121,69 @@
       <span class:reached={index < stage}></span>
     {/each}
   </div>
-  {#if prefill}<p class="muted">From purchase: {prefill.description}</p>{/if}
+  {#if chosenStock}
+    <p class="muted">
+      From seed stock: {chosenStock.description} · {formatSeedAmount(
+        chosenStock.remainingAmount,
+        chosenStock.unit,
+        chosenStock.remainingUncertain,
+      )} left
+    </p>
+  {:else if prefill}
+    <p class="muted">From purchase: {prefill.description}</p>
+  {/if}
 
   {#if stage === 1 && !confirming}
-    {#if !prefill}
+    {#if !prefill && activeSeedStock.length > 0}
+      <div class="card stack tight">
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => (showStockPicker = !showStockPicker)}
+        >
+          <PackageOpen size={18} aria-hidden="true" />
+          {showStockPicker
+            ? "Hide seed stock"
+            : `Pick from seed stock (${activeSeedStock.length})`}
+        </button>
+        {#if showStockPicker}
+          <div class="stack tight">
+            {#each activeSeedStock as item (item.id)}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() =>
+                  applyStock({
+                    id: item.id,
+                    description: item.description,
+                    plantId: item.plantId ?? null,
+                    unit: item.unit,
+                    remainingAmount: Number(item.remainingAmount),
+                    remainingUncertain: item.remainingUncertain,
+                    seedsPerPacket:
+                      item.seedsPerPacket != null
+                        ? Number(item.seedsPerPacket)
+                        : null,
+                    packetSays: item.packetSays ?? null,
+                    supplierId: item.supplierId ?? null,
+                    sourceReference: item.sourceReference ?? null,
+                    sowBy: item.sowBy ?? null,
+                    originCountry: item.originCountry,
+                    hasValidPassport: item.hasValidPassport,
+                  })}
+              >
+                {item.plantName ?? item.description} · {formatSeedAmount(
+                  item.remainingAmount,
+                  item.unit,
+                  item.remainingUncertain,
+                )} left
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+    {#if !prefill && !chosenStock}
       <ReadLabel onUse={usePacket} />
     {/if}
     {#if packetName}
@@ -1062,6 +1274,15 @@
           >
         {/each}
       </div>
+      {#if chosenStock && chosenStock.unit === "Packets" && packetShare === "Whole" && chosenStock.remainingAmount > 1}
+        <p class="muted">How many whole packets?</p>
+        <Stepper
+          bind:value={packetCount}
+          presets={[1, 2, 3, 5].filter(
+            (n) => n <= chosenStock!.remainingAmount,
+          )}
+        />
+      {/if}
       <label
         >What does the packet say? (optional) {@render tag("packetSays")}
         <input
@@ -1071,6 +1292,9 @@
           placeholder="approx. 250 seeds, or 1 g"
         /></label
       >
+    {/if}
+    {#if stockRemainderPreview}
+      <p class="muted">{stockRemainderPreview}</p>
     {/if}
     {#if !counting}
       <p class="muted">
