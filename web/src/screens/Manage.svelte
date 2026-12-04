@@ -22,6 +22,7 @@
   import Purchases from "./manage/Purchases.svelte";
   import Suppliers from "./manage/Suppliers.svelte";
   import Trace from "./manage/Trace.svelte";
+  import Register from "./manage/Register.svelte";
   import Jobs from "./manage/Jobs.svelte";
   import MotherPlants from "./manage/MotherPlants.svelte";
 
@@ -100,6 +101,8 @@
   <Jobs onBack={back} />
 {:else if open === "trace"}
   <Trace {batchId} onChoose={onTrace} onBack={back} {onOpenTray} {onAsk} />
+{:else if open === "register"}
+  <Register onBack={back} onTrace={(id) => onTrace(id)} />
 {:else if open === "invoices"}
   <Invoices onBack={back} />
 {:else if open === "consignments"}

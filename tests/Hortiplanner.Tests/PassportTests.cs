@@ -136,6 +136,36 @@ public sealed class PassportTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task An_examination_lists_a_batch_kept_in_the_tray_by_a_counts_adjustment()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var started = DateTimeOffset.UtcNow;
+        var (batch, tray) = await BuyInAsync(nursery);
+        await Task.Delay(50, Cancellation);
+        var counted = DateTimeOffset.UtcNow;
+        var lost = started + ((counted - started) / 2);
+        using (var response = await PostAsync(nursery.Staff, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = counted, batchId = batch, counted = 10, rough = false }))
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        // 40 bought in; a count finds 10; a loss of 20 from before the count arrives afterwards, so the count absorbs it.
+        using (var response = await PostAsync(nursery.Staff, $"/api/containers/{tray}/losses", new { eventId = Guid.NewGuid(), occurredAt = lost, batchId = batch, quantity = 20, reason = "Pest" }))
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+        using (var issued = await IssueAsync(nursery.Owner, batch, tray, quantity: 5, expectedPartD: "NL"))
+        {
+            Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Cancellation));
+        }
+
+        var register = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/passport-register"), Cancellation);
+        var examination = Assert.Single(register.GetProperty("examinations").EnumerateArray());
+        Assert.Single(examination.GetProperty("batchCodes").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_passport_is_issued_after_an_examination_and_kept_with_who_it_went_to()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

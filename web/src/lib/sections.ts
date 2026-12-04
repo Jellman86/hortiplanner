@@ -1,4 +1,5 @@
 import ChartColumn from "@lucide/svelte/icons/chart-column";
+import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import Contact from "@lucide/svelte/icons/contact";
 import FileText from "@lucide/svelte/icons/file-text";
@@ -27,6 +28,7 @@ export type ManageSection =
   | "plants"
   | "places"
   | "trace"
+  | "register"
   | "jobs"
   | "mothers"
   | "climate"
@@ -96,6 +98,13 @@ export const hubs: Hub[] = [
         page: "trace",
         label: "Trace a batch",
         icon: RouteIcon,
+        ownerOnly: true,
+      },
+      {
+        page: "register",
+        label: "Plant health register",
+        icon: ClipboardCheck,
+        features: ["Passports"],
         ownerOnly: true,
       },
     ],

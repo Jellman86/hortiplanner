@@ -3,6 +3,7 @@
   .sidebar,
   .bottom-nav,
   .topbar,
+  .hub-nav,
   .no-print {
     display: none !important;
   }

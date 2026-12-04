@@ -109,6 +109,12 @@ internal static class PassportRegisterEndpoints
     {
         using var details = JsonDocument.Parse(payload);
         var root = details.RootElement;
+
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return ("No findings were written down.", false);
+        }
+
         var findings = root.TryGetProperty("findings", out var said) && said.ValueKind == JsonValueKind.String ? said.GetString() : null;
         var forPassport = root.TryGetProperty("forPassport", out var passport) && passport.ValueKind == JsonValueKind.True;
         return (findings ?? "No findings were written down.", forPassport);

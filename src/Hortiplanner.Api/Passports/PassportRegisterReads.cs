@@ -130,7 +130,10 @@ internal static class PassportRegisterReads
 
     private sealed record Movement(Guid BatchId, string BatchCode, int Change, DateTimeOffset At);
 
-    /// <summary>Every standing movement of plants in and out of each tray, to know which batches were in it at a time.</summary>
+    /// <summary>
+    /// Every standing movement of plants in and out of each tray, with the adjustments its counts absorbed, to know which
+    /// batches were in it at a time.
+    /// </summary>
     private static async Task<ILookup<Guid, Movement>> ContentsAsync(HortiplannerDbContext db, List<Guid> trayIds, CancellationToken cancellationToken)
     {
         var rows = await db.EventLines.AsNoTracking()
@@ -138,7 +141,15 @@ internal static class PassportRegisterReads
             .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => new { line.ContainerId, line.BatchId, line.QuantityChange, At = line.EffectiveAt ?? e.OccurredAt })
             .Join(db.Batches, row => row.BatchId, batch => batch.Id, (row, batch) => new { row.ContainerId, row.BatchId, batch.TraceabilityCode, row.QuantityChange, row.At })
             .ToListAsync(cancellationToken);
-        return rows.ToLookup(row => row.ContainerId, row => new Movement(row.BatchId, row.TraceabilityCode, row.QuantityChange, row.At));
+        // A count's adjustments keep its number true when earlier work arrives after it; they take effect at the count.
+        var adjustments = await db.CountAdjustments.AsNoTracking()
+            .Where(adjustment => trayIds.Contains(adjustment.ContainerId)
+                && !db.Events.Any(c => c.CorrectsEventId == adjustment.EventId || c.CorrectsEventId == adjustment.CountEventId))
+            .Join(db.Events, adjustment => adjustment.CountEventId, count => count.Id, (adjustment, count) => new { adjustment.ContainerId, adjustment.BatchId, adjustment.QuantityChange, At = count.OccurredAt })
+            .Join(db.Batches, row => row.BatchId, batch => batch.Id, (row, batch) => new { row.ContainerId, row.BatchId, batch.TraceabilityCode, row.QuantityChange, row.At })
+            .ToListAsync(cancellationToken);
+
+        return rows.Concat(adjustments).ToLookup(row => row.ContainerId, row => new Movement(row.BatchId, row.TraceabilityCode, row.QuantityChange, row.At));
     }
 
     private static List<string> InTrayAt(IEnumerable<Movement> movements, DateTimeOffset at) =>
