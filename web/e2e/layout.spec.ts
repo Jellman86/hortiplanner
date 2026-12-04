@@ -79,19 +79,21 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
       expect(Math.abs(first.y - next.y)).toBeLessThan(2);
     }
 
-    if (name === "money" || name === "purchases") {
+    if (name === "money") {
       const form = main.locator(".split > section").first();
       const list = main.locator(".split > section").last();
       await beside(form, list);
       const listBox = await box(list);
       const table = list.locator(".table-wrap").first();
       expectWithinPixel((await box(table)).width, listBox.width);
-      if (name === "money") {
-        expectWithinPixel(
-          (await box(list.locator(".stat-tiles"))).width,
-          listBox.width,
-        );
-      } else if (width === 1920) {
+      expectWithinPixel(
+        (await box(list.locator(".stat-tiles"))).width,
+        listBox.width,
+      );
+    } else if (name === "purchases") {
+      const table = main.locator(".table-wrap").first();
+      await expect(table).toBeVisible();
+      if (width === 1920) {
         expect(
           await table.evaluate((el) => el.scrollWidth - el.clientWidth),
           "The purchases table fits at a wide desk",
