@@ -25,6 +25,12 @@ internal sealed class Batch
     /// </summary>
     public Guid? PurchaseLineId { get; set; }
 
+    /// <summary>The seed stock item this batch was sown from. Mutually exclusive with <see cref="PurchaseLineId"/>.</summary>
+    public Guid? SeedStockId { get; set; }
+
+    /// <summary>How much of the seed stock was used in this sowing, in the stock item's own unit. Null when unmeasured.</summary>
+    public decimal? SeedStockUsed { get; set; }
+
     public Guid? ParentBatchId { get; init; }
 
     public string? MotherPlant { get; set; }

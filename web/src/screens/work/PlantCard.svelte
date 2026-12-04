@@ -5,6 +5,7 @@
   import { aboutPlant, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import { formatSeedAmount, type SeedStockItem } from "../../lib/seedStock";
   import { plantName, type PickedPlant } from "../../lib/work";
   import ArticleSection from "./ArticleSection.svelte";
   import Loading from "./Loading.svelte";
@@ -32,6 +33,7 @@
   } = $props();
 
   let card = $state<Schemas["PlantCardResponse"] | null>(null);
+  let seedInStock = $state<SeedStockItem[]>([]);
   let note = $state("");
   let problem = $state("");
   let busy = $state(false);
@@ -40,12 +42,16 @@
   const setProblem = (message: string) => (problem = message);
 
   async function load() {
-    card =
-      (
-        await api.GET("/api/plants/{id}/card", {
-          params: { path: { id: plantId } },
-        })
-      ).data ?? null;
+    const [cardRes, stockRes] = await Promise.all([
+      api.GET("/api/plants/{id}/card", {
+        params: { path: { id: plantId } },
+      }),
+      api.GET("/api/seed-stock", {
+        params: { query: { plantId } },
+      }),
+    ]);
+    card = cardRes.data ?? null;
+    seedInStock = stockRes.data ?? [];
   }
 
   onMount(() => void attempt(load, setProblem));
@@ -176,6 +182,23 @@
                 <dd>{value}</dd>
               {/each}
             </dl>
+          {/if}
+
+          {#if seedInStock.length > 0}
+            <div class="card stack tight">
+              <strong>Seed in stock</strong>
+              {#each seedInStock as stock (stock.id)}
+                <p class="muted" style="margin: 0">
+                  {formatSeedAmount(
+                    stock.remainingAmount,
+                    stock.unit,
+                    stock.remainingUncertain,
+                  )} left{#if stock.locationName}
+                    · {stock.locationName}{/if}{#if stock.supplierName}
+                    · {stock.supplierName}{/if}
+                </p>
+              {/each}
+            </div>
           {/if}
 
           <div class="plant-actions">

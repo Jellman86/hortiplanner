@@ -1,0 +1,50 @@
+namespace Hortiplanner.Api.Data;
+
+/// <summary>
+/// Seed held in the nursery before sowing. Remaining balance and status are always derived from
+/// <see cref="InitialAmount"/>, standing sown batches linked by <see cref="Batch.SeedStockId"/>,
+/// and append-only <see cref="SeedStockAdjustment"/> entries.
+/// </summary>
+internal sealed class SeedStock : IAudited
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public Guid? PlantId { get; set; }
+
+    public required string Description { get; set; }
+
+    /// <summary>The purchase line this seed came from, at most one stock record per line.</summary>
+    public Guid? PurchaseLineId { get; set; }
+
+    public Guid? SupplierId { get; set; }
+
+    /// <summary>Where the seed is stored (e.g. seed fridge or shed cupboard).</summary>
+    public Guid? LocationId { get; set; }
+
+    public SeedStockUnit Unit { get; set; } = SeedStockUnit.Packets;
+
+    public required decimal InitialAmount { get; set; }
+
+    public int? SeedsPerPacket { get; set; }
+
+    public string? PacketSays { get; set; }
+
+    public string? SourceReference { get; set; }
+
+    public DateOnly? SowBy { get; set; }
+
+    public required string OriginCountry { get; set; } = "GB";
+
+    public string? SupplierDocumentRef { get; set; }
+
+    public string? Notes { get; set; }
+
+    /// <summary>Set when the linked purchase was voided without replacing it; distinct from physical discard.</summary>
+    public DateTimeOffset? FinancialVoidedAt { get; set; }
+
+    public required Guid CreatedBy { get; init; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public string? RequestFingerprint { get; init; }
+}

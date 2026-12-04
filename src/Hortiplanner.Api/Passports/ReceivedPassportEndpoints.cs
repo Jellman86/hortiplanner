@@ -14,9 +14,10 @@ internal static class ReceivedPassportEndpoints
     public static void MapReceivedPassportEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/batches/{id:guid}/received-passport-draft", GetDraftAsync).Produces<PassportDraft>().RequireFeature(NurseryFeature.Passports);
+        app.MapGet("/api/seed-stock/{id:guid}/received-passport-draft", GetSeedStockDraftAsync).Produces<PassportDraft>().RequireFeature(NurseryFeature.Passports);
 
         var passports = app.MapGroup("/api/received-passports").RequireFeature(NurseryFeature.Passports);
-        passports.MapGet("/", ListAsync);
+        passports.MapGet("/", ListAsync).Produces<List<PassportResponse>>();
         passports.MapPost("/", AddAsync).Produces<PassportCreated>(StatusCodes.Status201Created);
         passports.MapPost("/{id:guid}/status", SetStatusAsync);
     }
@@ -39,17 +40,66 @@ internal static class ReceivedPassportEndpoints
         return draft is null ? TypedResults.NotFound() : TypedResults.Ok(draft);
     }
 
-    private static async Task<List<PassportResponse>> ListAsync(Guid batchId, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> GetSeedStockDraftAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        var item = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(stock => stock.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var botanical = item.PlantId is { } plantId
+            ? await db.Plants.AsNoTracking().Where(plant => plant.Id == plantId).Select(plant => plant.BotanicalName).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        var registration = item.SupplierId is { } supplierId
+            ? await db.Suppliers.AsNoTracking().Where(supplier => supplier.Id == supplierId).Select(supplier => supplier.PassportRegistrationNumber).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return TypedResults.Ok(new PassportDraft(item.SupplierId, botanical, registration, item.OriginCountry, item.SourceReference));
+    }
+
+    private static async Task<IResult> ListAsync(HortiplannerDbContext db, Guid? batchId = null, Guid? seedStockId = null, CancellationToken cancellationToken = default)
+    {
+        if ((batchId is null) == (seedStockId is null))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (seedStockId is { } sid)
+        {
+            var stockRows = await db.Set<ReceivedPassport>()
+                .AsNoTracking()
+                .Where(passport => passport.SeedStockId == sid)
+                .OrderByDescending(passport => passport.ReceivedOn)
+                .ThenByDescending(passport => passport.Id)
+                .Join(db.Suppliers, passport => passport.SupplierId, supplier => supplier.Id, (passport, supplier) => new PassportResponse(
+                    passport.Id,
+                    passport.BatchId,
+                    passport.SupplierId,
+                    supplier.Name,
+                    passport.ReceivedOn,
+                    passport.PartA,
+                    passport.PartB,
+                    passport.PartC,
+                    passport.PartD,
+                    passport.PartE,
+                    passport.Status,
+                    false,
+                    passport.SeedStockId))
+                .ToListAsync(cancellationToken);
+            return TypedResults.Ok(stockRows);
+        }
+
+        var bid = batchId!.Value;
+        var linkedStock = await db.Batches.AsNoTracking().Where(batch => batch.Id == bid).Select(batch => batch.SeedStockId).FirstOrDefaultAsync(cancellationToken);
         var changed = await db.Events
             .Where(e => !db.Events.Any(c => c.CorrectsEventId == e.Id)
                 && (ChangesThePlants.Contains(e.Type)
                     || (e.Type == EventType.Corrected && db.Events.Any(o => o.Id == e.CorrectsEventId && ChangesThePlants.Contains(o.Type)))))
-            .AnyAsync(e => e.Lines.Any(line => line.BatchId == batchId), cancellationToken);
+            .AnyAsync(e => e.Lines.Any(line => line.BatchId == bid), cancellationToken);
 
-        return await db.Set<ReceivedPassport>()
+        var rows = await db.Set<ReceivedPassport>()
             .AsNoTracking()
-            .Where(passport => passport.BatchId == batchId)
+            .Where(passport => passport.BatchId == bid || (linkedStock != null && passport.SeedStockId == linkedStock))
             .OrderByDescending(passport => passport.ReceivedOn)
             .ThenByDescending(passport => passport.Id)
             .Join(db.Suppliers, passport => passport.SupplierId, supplier => supplier.Id, (passport, supplier) => new PassportResponse(
@@ -64,13 +114,18 @@ internal static class ReceivedPassportEndpoints
                 passport.PartD,
                 passport.PartE,
                 passport.Status,
-                changed))
+                changed,
+                passport.SeedStockId))
             .ToListAsync(cancellationToken);
+        return TypedResults.Ok(rows);
     }
 
     private static async Task<IResult> AddAsync(PassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (Clean(request.PartA) is not { } partA
+        var hasBatch = request.BatchId is { } batchId && batchId != Guid.Empty;
+        var hasStock = request.SeedStockId is { } stockId && stockId != Guid.Empty;
+        if (hasBatch == hasStock
+            || Clean(request.PartA) is not { } partA
             || Clean(request.PartB) is not { } partB
             || Clean(request.PartD) is not { } partD
             || request.ReceivedOn > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
@@ -80,7 +135,8 @@ internal static class ReceivedPassportEndpoints
 
         var passport = new ReceivedPassport
         {
-            BatchId = request.BatchId,
+            BatchId = hasBatch ? request.BatchId : null,
+            SeedStockId = hasStock ? request.SeedStockId : null,
             SupplierId = request.SupplierId,
             ReceivedOn = request.ReceivedOn,
             PartA = partA,
@@ -98,7 +154,7 @@ internal static class ReceivedPassportEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return Created(passport.Id);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.CheckViolation })
         {
             return TypedResults.BadRequest();
         }
@@ -119,17 +175,18 @@ internal static class ReceivedPassportEndpoints
         return TypedResults.NoContent();
     }
 
-    internal sealed record PassportDraft(Guid? SupplierId, string? PartA, string? PartB, string PartD);
+    internal sealed record PassportDraft(Guid? SupplierId, string? PartA, string? PartB, string PartD, string? PartC = null);
 
     internal sealed record PassportRequest(
-        Guid BatchId,
+        Guid? BatchId,
         Guid SupplierId,
         DateOnly ReceivedOn,
         string PartA,
         string PartB,
         string? PartC,
         string PartD,
-        string? PartE);
+        string? PartE,
+        Guid? SeedStockId = null);
 
     internal sealed record PassportCreated(Guid Id);
 
@@ -137,7 +194,7 @@ internal static class ReceivedPassportEndpoints
 
     internal sealed record PassportResponse(
         Guid Id,
-        Guid BatchId,
+        Guid? BatchId,
         Guid SupplierId,
         string SupplierName,
         DateOnly ReceivedOn,
@@ -147,5 +204,6 @@ internal static class ReceivedPassportEndpoints
         string PartD,
         string? PartE,
         ReceivedPassportStatus Status,
-        bool PlantsChangedSince);
+        bool PlantsChangedSince,
+        Guid? SeedStockId = null);
 }

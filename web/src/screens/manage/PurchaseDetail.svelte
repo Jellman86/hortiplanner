@@ -1,13 +1,16 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Check from "@lucide/svelte/icons/check";
   import Coins from "@lucide/svelte/icons/coins";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileDown from "@lucide/svelte/icons/file-down";
   import FileText from "@lucide/svelte/icons/file-text";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { batchSourceFor } from "../../lib/purchaseLines";
@@ -18,15 +21,25 @@
     purchaseTotal,
     type Purchase,
   } from "../../lib/purchases";
-  import { money, type BatchPrefill } from "../../lib/work";
+  import {
+    formatSeedAmount,
+    seedStockPrefill,
+    type SeedStockItem,
+  } from "../../lib/seedStock";
+  import { sowByWords } from "../../lib/sowBy";
+  import { attempt, type Schemas } from "../../lib/types";
+  import { money, plantName, type BatchPrefill } from "../../lib/work";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
     purchase,
     busy = false,
     problem = "",
+    checkNewSeed = false,
     onBack,
     onOpenSupplier,
+    onOpenSeedStock,
+    onPurchaseChanged,
     onEdit,
     onSetPaid,
     onAddReceipt,
@@ -36,8 +49,11 @@
     purchase: Purchase;
     busy?: boolean;
     problem?: string;
+    checkNewSeed?: boolean;
     onBack: () => void;
     onOpenSupplier?: (supplierId: string) => void;
+    onOpenSeedStock?: (seedStockId: string) => void;
+    onPurchaseChanged?: () => Promise<void>;
     onEdit: (purchase: Purchase) => void;
     onSetPaid: (id: string, paidOn: string | null) => void;
     onAddReceipt: (id: string, event: Event) => void;
@@ -56,6 +72,164 @@
   );
   const total = $derived(purchaseTotal(purchase));
   const summary = $derived(purchaseItemSummary(purchase.lines));
+
+  // Seed stock linked to this purchase ("Check your new seed" & quick actions).
+  let seedItems = $state<SeedStockItem[]>([]);
+  let plants = $state<Schemas["PlantResponse"][]>([]);
+  let locations = $state<Schemas["LocationResponse"][]>([]);
+  // svelte-ignore state_referenced_locally
+  let checkingSeed = $state(checkNewSeed);
+  let sharedLocationId = $state("");
+  let seedDrafts = $state<
+    Record<string, { plantId: string; locationId: string }>
+  >({});
+  let seedBusy = $state(false);
+  let seedNotice = $state("");
+  let seedProblem = $state("");
+
+  const hasSeedLines = $derived(
+    purchase.lines.some((line) => line.kind === "Seed"),
+  );
+  const stockByLine = $derived(
+    new Map(
+      seedItems
+        .filter((item) => item.purchaseLineId)
+        .map((item) => [item.purchaseLineId!, item]),
+    ),
+  );
+
+  async function loadSeedStock() {
+    if (!hasSeedLines) {
+      seedItems = [];
+      return;
+    }
+    const [stockRes, plantsRes, locationsRes] = await Promise.all([
+      api.GET("/api/seed-stock", {
+        params: { query: { purchaseId: purchase.id, includeFinished: true } },
+      }),
+      plants.length > 0
+        ? Promise.resolve({ data: plants })
+        : api.GET("/api/plants"),
+      locations.length > 0
+        ? Promise.resolve({ data: locations })
+        : api.GET("/api/locations"),
+    ]);
+    seedItems = stockRes.data ?? [];
+    plants = plantsRes.data ?? [];
+    locations = locationsRes.data ?? [];
+    const nextDrafts: Record<string, { plantId: string; locationId: string }> =
+      {};
+    for (const item of seedItems) {
+      nextDrafts[item.id] = {
+        plantId: item.plantId ?? "",
+        locationId: item.locationId ?? "",
+      };
+    }
+    seedDrafts = nextDrafts;
+  }
+
+  $effect(() => {
+    void purchase.id;
+    void hasSeedLines;
+    void attempt(loadSeedStock, (message) => (seedProblem = message));
+  });
+
+  $effect(() => {
+    if (checkNewSeed) {
+      checkingSeed = true;
+    }
+  });
+
+  function applySharedLocation() {
+    if (!sharedLocationId) return;
+    const next: Record<string, { plantId: string; locationId: string }> = {};
+    for (const item of seedItems) {
+      const current = seedDrafts[item.id] ?? {
+        plantId: item.plantId ?? "",
+        locationId: item.locationId ?? "",
+      };
+      next[item.id] = { ...current, locationId: sharedLocationId };
+    }
+    seedDrafts = next;
+  }
+
+  const saveSeedChecks = () =>
+    attempt(
+      async () => {
+        seedBusy = true;
+        seedProblem = "";
+        seedNotice = "";
+        try {
+          for (const item of seedItems) {
+            const draft = seedDrafts[item.id];
+            if (!draft) continue;
+            const nextPlant = draft.plantId || null;
+            const nextLoc = draft.locationId || null;
+            if (
+              nextPlant === (item.plantId ?? null) &&
+              nextLoc === (item.locationId ?? null)
+            ) {
+              continue;
+            }
+            const { response } = await api.PUT("/api/seed-stock/{id}", {
+              params: { path: { id: item.id } },
+              body: {
+                description: item.description,
+                unit: item.unit,
+                initialAmount: item.initialAmount,
+                plantId: nextPlant,
+                supplierId: item.supplierId ?? null,
+                locationId: nextLoc,
+                seedsPerPacket: item.seedsPerPacket ?? null,
+                packetSays: item.packetSays ?? null,
+                sourceReference: item.sourceReference ?? null,
+                sowBy: item.sowBy ?? null,
+                originCountry: item.originCountry,
+                supplierDocumentRef: item.supplierDocumentRef ?? null,
+                notes: item.notes ?? null,
+              },
+            });
+            if (!response.ok) {
+              seedProblem =
+                "One of the seed entries couldn't be updated. Please try again.";
+              return;
+            }
+          }
+          await loadSeedStock();
+          seedNotice = "Seed stock details updated.";
+          checkingSeed = false;
+        } finally {
+          seedBusy = false;
+        }
+      },
+      (message) => (seedProblem = message),
+    );
+
+  const convertLegacyLine = (lineId: string) =>
+    attempt(
+      async () => {
+        seedBusy = true;
+        seedProblem = "";
+        try {
+          const { response } = await api.POST(
+            "/api/seed-stock/from-purchase-line/{lineId}",
+            { params: { path: { lineId } } },
+          );
+          if (response.ok) {
+            await onPurchaseChanged?.();
+            await loadSeedStock();
+            checkingSeed = true;
+            seedNotice = "Added to seed stock.";
+          } else {
+            seedProblem =
+              "This line couldn't be moved into seed stock because a batch was already started directly from it.";
+          }
+        } finally {
+          seedBusy = false;
+        }
+      },
+      (message) => (seedProblem = message),
+    );
 </script>
 
 <div class="purchase-detail stack">
@@ -175,6 +349,16 @@
           Open supplier
         </button>
       {/if}
+      {#if seedItems.length > 0}
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => (checkingSeed = !checkingSeed)}
+        >
+          <PackageOpen size={16} aria-hidden="true" />
+          {checkingSeed ? "Hide seed check" : "Check your new seed"}
+        </button>
+      {/if}
       <button
         type="button"
         class="link-button danger-link"
@@ -186,6 +370,134 @@
       </button>
     </div>
   </header>
+
+  {#if seedNotice}<p class="card done" role="status">{seedNotice}</p>{/if}
+  {#if seedProblem}<p class="problem" role="alert">{seedProblem}</p>{/if}
+
+  {#if checkingSeed && seedItems.length > 0}
+    <section
+      class="card stack seed-check-card"
+      aria-label="Check your new seed"
+    >
+      <div class="section-head">
+        <h2>Check your new seed</h2>
+        <span class="muted"
+          >{seedItems.length}
+          {seedItems.length === 1 ? "seed line" : "seed lines"} added to seed stock</span
+        >
+      </div>
+      <p class="muted">
+        Choose where these packets are kept and link each one to a plant so
+        anyone can sow straight from seed stock. You can skip this and finish it
+        later in Seed stock.
+      </p>
+
+      {#if locations.length > 0}
+        <div class="shared-place-row">
+          <label class="grow">
+            Where are these kept?
+            <select bind:value={sharedLocationId}>
+              <option value="">Choose a storage place…</option>
+              {#each locations as loc (loc.id)}
+                <option value={loc.id}>{loc.path ?? loc.name}</option>
+              {/each}
+            </select>
+          </label>
+          <button
+            type="button"
+            class="secondary inline-btn"
+            disabled={!sharedLocationId}
+            onclick={applySharedLocation}
+          >
+            Apply to all
+          </button>
+        </div>
+      {/if}
+
+      <ul class="detail-lines">
+        {#each seedItems as item (item.id)}
+          {@const draft = seedDrafts[item.id] ?? {
+            plantId: item.plantId ?? "",
+            locationId: item.locationId ?? "",
+          }}
+          <li class="seed-check-row">
+            <div class="seed-check-info">
+              <strong>{item.description}</strong>
+              <p class="muted line-meta">
+                {formatSeedAmount(item.initialAmount, item.unit)}
+                {#if item.seedsPerPacket}· {item.seedsPerPacket} seeds/pkt{/if}
+                {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
+                {#if item.sourceReference}· Lot {item.sourceReference}{/if}
+              </p>
+            </div>
+            <div class="seed-check-fields">
+              <label>
+                Plant
+                <select
+                  value={draft.plantId}
+                  onchange={(e) => {
+                    seedDrafts = {
+                      ...seedDrafts,
+                      [item.id]: {
+                        ...draft,
+                        plantId: e.currentTarget.value,
+                      },
+                    };
+                  }}
+                >
+                  <option value="">Not linked yet</option>
+                  {#each plants as plant (plant.id)}
+                    <option value={plant.id}
+                      >{plantName(plant.commonName, plant.variety)}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+              <label>
+                Stored in
+                <select
+                  value={draft.locationId}
+                  onchange={(e) => {
+                    seedDrafts = {
+                      ...seedDrafts,
+                      [item.id]: {
+                        ...draft,
+                        locationId: e.currentTarget.value,
+                      },
+                    };
+                  }}
+                >
+                  <option value="">Not set</option>
+                  {#each locations as loc (loc.id)}
+                    <option value={loc.id}>{loc.path ?? loc.name}</option>
+                  {/each}
+                </select>
+              </label>
+            </div>
+          </li>
+        {/each}
+      </ul>
+
+      <div class="seed-check-actions">
+        <button
+          type="button"
+          class="inline-btn"
+          disabled={seedBusy}
+          onclick={saveSeedChecks}
+        >
+          <Check size={16} aria-hidden="true" />
+          Save seed details
+        </button>
+        <button
+          type="button"
+          class="secondary inline-btn"
+          onclick={() => (checkingSeed = false)}
+        >
+          Skip for now
+        </button>
+      </div>
+    </section>
+  {/if}
 
   <div class="detail-columns">
     <section class="card stack" aria-label="Items bought">
@@ -217,6 +529,30 @@
             <div class="line-action">
               {#if line.kind === "Sundries"}
                 <span class="muted">Supplies</span>
+              {:else if line.kind === "Seed" && line.seedStockId}
+                {@const stock = stockByLine.get(line.id)}
+                <div class="line-action-group">
+                  {#if stock && (stock.status === "Held" || stock.status === "PartlySown")}
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => onStartBatch(seedStockPrefill(stock))}
+                    >
+                      <Sprout size={16} aria-hidden="true" />
+                      Sow from this
+                    </button>
+                  {/if}
+                  {#if onOpenSeedStock}
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => onOpenSeedStock(line.seedStockId!)}
+                    >
+                      <PackageOpen size={16} aria-hidden="true" />
+                      Seed stock
+                    </button>
+                  {/if}
+                </div>
               {:else if Number(line.batchCount) > 0}
                 <span class="status-pill paid">
                   {Number(line.batchCount) === 1
@@ -224,22 +560,35 @@
                     : `${line.batchCount} batches started`}
                 </span>
               {:else}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() =>
-                    onStartBatch({
-                      supplierId: purchase.supplierId,
-                      quantity: Number(line.quantity ?? 1),
-                      purchaseLineId: line.id,
-                      description: line.description,
-                      receivedOn: purchase.purchasedOn,
-                      source: batchSourceFor(line.kind),
-                    })}
-                >
-                  <Sprout size={16} aria-hidden="true" />
-                  Start a batch
-                </button>
+                <div class="line-action-group">
+                  {#if line.kind === "Seed"}
+                    <button
+                      type="button"
+                      class="secondary"
+                      disabled={seedBusy}
+                      onclick={() => convertLegacyLine(line.id)}
+                    >
+                      <PackageOpen size={16} aria-hidden="true" />
+                      Add to seed stock
+                    </button>
+                  {/if}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() =>
+                      onStartBatch({
+                        supplierId: purchase.supplierId,
+                        quantity: Number(line.quantity ?? 1),
+                        purchaseLineId: line.id,
+                        description: line.description,
+                        receivedOn: purchase.purchasedOn,
+                        source: batchSourceFor(line.kind),
+                      })}
+                  >
+                    <Sprout size={16} aria-hidden="true" />
+                    Start a batch
+                  </button>
+                </div>
               {/if}
             </div>
           </li>
@@ -475,8 +824,53 @@
     color: var(--text);
   }
 
-  .line-action button {
+  .line-action button,
+  .inline-btn {
     width: auto;
+  }
+
+  .line-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .seed-check-card {
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+  }
+
+  .shared-place-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: flex-end;
+  }
+
+  .seed-check-row {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+
+  .seed-check-fields {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  @media (min-width: 44rem) {
+    .seed-check-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .seed-check-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .status-pill,

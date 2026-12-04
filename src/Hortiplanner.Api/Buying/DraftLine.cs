@@ -1,3 +1,4 @@
+using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 
 namespace Hortiplanner.Api.Buying;
@@ -7,8 +8,8 @@ namespace Hortiplanner.Api.Buying;
 /// discount. <see cref="VatBand"/> is "Standard", "Reduced" or "Zero", or null when the invoice doesn't show it.
 /// <see cref="Vat"/> is the line's own VAT when the invoice prints it or rounds it line by line. A line in doubt is
 /// <see cref="Unsure"/>, with a code such as "DoesntAddUp" or "VatUnclear" saying why. <see cref="Kind"/> is Sundries for
-/// carriage and charges and Plants otherwise: seed isn't guessed, as "seed" is as often in "seed compost" as in a
-/// packet's name. <see cref="IsPlants"/> is kept for older apps.
+/// carriage and charges and Plants otherwise, or Seed when suggested from line text or a seed supplier.
+/// <see cref="IsPlants"/> is kept for older apps.
 /// </summary>
 internal sealed record DraftLine(
     string Description,
@@ -20,4 +21,9 @@ internal sealed record DraftLine(
     bool IsPlants,
     bool Unsure,
     string? UnsureReason,
-    PurchaseLineKind Kind);
+    PurchaseLineKind Kind,
+    bool KindSuggested = false,
+    string? KindReason = null,
+    SeedLineParser.DraftSeedDetails? SeedDetails = null,
+    Guid? SuggestedPlantId = null,
+    IReadOnlyList<PlantMatcher.MatchedPlant>? PlantMatches = null);

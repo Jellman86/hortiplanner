@@ -7,6 +7,7 @@ import Flower2 from "@lucide/svelte/icons/flower-2";
 import HandCoins from "@lucide/svelte/icons/hand-coins";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import Package from "@lucide/svelte/icons/package";
+import PackageOpen from "@lucide/svelte/icons/package-open";
 import PoundSterling from "@lucide/svelte/icons/pound-sterling";
 import ReceiptText from "@lucide/svelte/icons/receipt-text";
 import RouteIcon from "@lucide/svelte/icons/route";
@@ -25,6 +26,7 @@ import { anyOn, type Feature } from "./features.svelte";
 
 /** The owner's pages, opened as `{ name: "manage", section }`; the name is kept so remembered screens still open. */
 export type ManageSection =
+  | "seed-stock"
   | "plants"
   | "places"
   | "trace"
@@ -94,6 +96,7 @@ export const hubs: Hub[] = [
     inPhoneBar: true,
     items: [
       { page: "production", label: "Production", icon: Sprout },
+      { page: "seed-stock", label: "Seed stock", icon: PackageOpen },
       {
         page: "trace",
         label: "Trace a batch",

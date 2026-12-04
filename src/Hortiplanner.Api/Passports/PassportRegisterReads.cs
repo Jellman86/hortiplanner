@@ -62,18 +62,26 @@ internal static class PassportRegisterReads
             .Where(e => examinationIds.Contains(e.Id))
             .Select(e => new { e.Id, e.OccurredAt, e.RecordedBy, e.Payload })
             .ToDictionaryAsync(e => e.Id, cancellationToken);
-        var received = (await db.Set<ReceivedPassport>().AsNoTracking()
-                .Where(passport => batchIds.Contains(passport.BatchId) && passport.PartC != null)
-                .Select(passport => new { passport.BatchId, passport.PartC })
-                .ToListAsync(cancellationToken))
-            .ToLookup(passport => passport.BatchId, passport => passport.PartC!);
+        var batchStock = await db.Batches.AsNoTracking()
+            .Where(batch => batchIds.Contains(batch.Id) && batch.SeedStockId != null)
+            .ToDictionaryAsync(batch => batch.Id, batch => batch.SeedStockId!.Value, cancellationToken);
+        var stockIds = batchStock.Values.Distinct().ToList();
+        var receivedRows = await db.Set<ReceivedPassport>().AsNoTracking()
+            .Where(passport => passport.PartC != null
+                && ((passport.BatchId != null && batchIds.Contains(passport.BatchId.Value))
+                    || (passport.SeedStockId != null && stockIds.Contains(passport.SeedStockId.Value))))
+            .Select(passport => new { passport.BatchId, passport.SeedStockId, passport.PartC })
+            .ToListAsync(cancellationToken);
+        var receivedByBatch = receivedRows.Where(row => row.BatchId != null).ToLookup(row => row.BatchId!.Value, row => row.PartC!);
+        var receivedByStock = receivedRows.Where(row => row.SeedStockId != null).ToLookup(row => row.SeedStockId!.Value, row => row.PartC!);
 
         return issued.ConvertAll(passport =>
         {
             var batch = batches[passport.BatchId];
             var examination = examinations.GetValueOrDefault(passport.ExaminationEventId);
             var package = passport.PackageId is { } packageId ? packages.GetValueOrDefault(packageId) : default;
-            var codes = received[passport.BatchId].Distinct(StringComparer.Ordinal).ToList();
+            var stockCodes = batchStock.TryGetValue(passport.BatchId, out var stockId) ? receivedByStock[stockId] : [];
+            var codes = receivedByBatch[passport.BatchId].Concat(stockCodes).Distinct(StringComparer.Ordinal).ToList();
             return new RegisterIssued(
                 passport.Id, passport.IssuedOn, passport.IssuedTo, passport.Quantity,
                 passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.OriginRule, passport.ActiveGrowthConfirmed,
@@ -94,15 +102,33 @@ internal static class PassportRegisterReads
             .OrderByDescending(passport => passport.ReceivedOn)
             .ThenByDescending(passport => passport.Id)
             .ToListAsync(cancellationToken);
-        var batches = await BatchesAsync(db, received.Select(passport => passport.BatchId).Distinct().ToList(), cancellationToken);
+        var batches = await BatchesAsync(db, received.Select(passport => passport.BatchId).OfType<Guid>().Distinct().ToList(), cancellationToken);
+        var stockIds = received.Select(passport => passport.SeedStockId).OfType<Guid>().Distinct().ToList();
+        var stock = stockIds.Count == 0
+            ? []
+            : await db.SeedStock.AsNoTracking()
+                .Where(item => stockIds.Contains(item.Id))
+                .ToDictionaryAsync(item => item.Id, item => new { item.PlantId, item.Description, item.SourceReference }, cancellationToken);
 
         return received.ConvertAll(passport =>
         {
-            var batch = batches[passport.BatchId];
             var supplier = names.Suppliers.GetValueOrDefault(passport.SupplierId, ("Unknown supplier", null));
+            if (passport.BatchId is { } batchId && batches.TryGetValue(batchId, out var batch))
+            {
+                return new RegisterReceived(
+                    passport.Id, passport.ReceivedOn, supplier.Name, supplier.Registration,
+                    batchId, batch.Code, names.Plants.GetValueOrDefault(batch.PlantId, "Unknown plant"),
+                    passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.PartE, passport.Status, Person(names, passport.RecordedBy));
+            }
+
+            var item = passport.SeedStockId is { } sid ? stock.GetValueOrDefault(sid) : null;
+            var plantName = item?.PlantId is { } pid
+                ? names.Plants.GetValueOrDefault(pid, item.Description)
+                : item?.Description ?? passport.PartA;
+            var label = string.IsNullOrWhiteSpace(item?.SourceReference) ? "Seed stock" : $"Seed stock ({item.SourceReference})";
             return new RegisterReceived(
                 passport.Id, passport.ReceivedOn, supplier.Name, supplier.Registration,
-                passport.BatchId, batch.Code, names.Plants.GetValueOrDefault(batch.PlantId, "Unknown plant"),
+                null, label, plantName,
                 passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.PartE, passport.Status, Person(names, passport.RecordedBy));
         });
     }

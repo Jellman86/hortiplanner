@@ -4,6 +4,7 @@ using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Operations;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,6 +61,8 @@ internal static class AlertEndpoints
 
         var trays = await TraysAsync(db, store, clock, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
+
+        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, !off.Contains(NurseryFeature.Passports), cancellationToken));
 
         // Tidying up comes last.
         alerts.AddIfAny(forOwner && !off.Contains(NurseryFeature.Costs) ? await NoCostAsync(db, clock, cancellationToken) : null);
@@ -227,6 +230,57 @@ internal static class AlertEndpoints
                 "production",
                 ready,
                 "Tidy"));
+        }
+
+        return alerts;
+    }
+
+    private static async Task<List<Alert>> SeedStockAlertsAsync(
+        HortiplannerDbContext db,
+        DateOnly today,
+        bool forOwner,
+        bool checkPassports,
+        CancellationToken cancellationToken)
+    {
+        var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        // Never expose costs here; only stock status, sow-by dates and passport compliance are read.
+        var shaped = await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken);
+        var active = shaped.Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown).ToList();
+        var alerts = new List<Alert>();
+
+        var dueSoon = active.Where(item => item.SowBy is { } sowBy && sowBy <= today.AddDays(30)).ToList();
+        if (dueSoon.Count > 0)
+        {
+            var expired = dueSoon.Any(item => item.SowBy!.Value < today);
+            alerts.Add(new Alert(
+                "SeedSowBy",
+                $"{Plural(dueSoon.Count, "seed packet is", "seed packets are")} near or past its sow-by date",
+                expired
+                    ? "Some seed in stock is past its sow-by date. Check whether it is still worth sowing or mark it as discarded."
+                    : "Some seed in stock reaches its sow-by date within 30 days. Open Seed stock to check what to sow next.",
+                "seed-stock",
+                dueSoon.Count,
+                expired ? "Soon" : "Tidy"));
+        }
+
+        if (forOwner && checkPassports)
+        {
+            var missingPassport = active.Count(item => item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
+            if (missingPassport > 0)
+            {
+                alerts.Add(new Alert(
+                    "SeedPassportMissing",
+                    $"{Plural(missingPassport, "seed lot needs", "seed lots need")} a received plant passport",
+                    "These seeds are on the GB plant passport list and don't have a received passport recorded yet.",
+                    "seed-stock",
+                    missingPassport,
+                    "Soon"));
+            }
         }
 
         return alerts;

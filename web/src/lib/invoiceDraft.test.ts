@@ -29,6 +29,7 @@ const line = (
   unsure: false,
   unsureReason: null,
   kind: "Plants",
+  kindSuggested: false,
   ...overrides,
 });
 

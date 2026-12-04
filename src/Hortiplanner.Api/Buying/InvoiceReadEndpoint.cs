@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.Json;
@@ -289,7 +290,7 @@ internal static class InvoiceReadEndpoint
             var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(standard, reduced), source);
             var match = SupplierMatch.Find(suppliers.Select(supplier => (supplier.Id, supplier.Name)).ToList(), reading.SupplierName, reading.Text);
 
-            return draft with
+            var reconciled = draft with
             {
                 VatRates = new InvoiceVatRates(standard, reduced),
                 SupplierId = match?.Id,
@@ -297,11 +298,89 @@ internal static class InvoiceReadEndpoint
                     ? found.Name
                     : draft.SupplierName,
             };
+
+            return await TryEnrichSeedLinesAsync(reconciled, db, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Figures that can't be worked out, such as absurd amounts: the person types the purchase in instead.
             return null;
         }
+    }
+
+    private static async Task<InvoiceDraft> TryEnrichSeedLinesAsync(InvoiceDraft draft, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (draft.Lines.Count == 0)
+            {
+                return draft;
+            }
+
+            var supplierSuppliesSeed = await IsSeedSupplierAsync(draft.SupplierId, db, cancellationToken);
+            var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+            var enriched = draft.Lines.Select(line => EnrichLine(line, supplierSuppliesSeed, matcher)).ToList();
+            return draft with { Lines = enriched };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Enrichment must never discard a valid reconciled invoice draft.
+            return draft;
+        }
+    }
+
+    private static async Task<bool> IsSeedSupplierAsync(Guid? supplierId, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (supplierId is not { } id)
+        {
+            return false;
+        }
+
+        var supplies = await db.Suppliers.AsNoTracking()
+            .Where(supplier => supplier.Id == id)
+            .Select(supplier => supplier.Supplies)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (supplies is not null && supplies.Contains("seed", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var history = await db.PurchaseLines.AsNoTracking()
+            .Join(db.Purchases.Where(p => p.SupplierId == id && p.VoidedAt == null), l => l.PurchaseId, p => p.Id, (l, _) => l.Kind)
+            .Where(kind => kind != PurchaseLineKind.Sundries)
+            .ToListAsync(cancellationToken);
+
+        return history.Count >= 3 && history.Count(kind => kind == PurchaseLineKind.Seed) * 10 >= history.Count * 7;
+    }
+
+    private static DraftLine EnrichLine(DraftLine line, bool supplierSuppliesSeed, PlantMatcher matcher)
+    {
+        if (line.Kind == PurchaseLineKind.Sundries || SeedLineParser.IsSundryCue(line.Description))
+        {
+            return line;
+        }
+
+        string? reason = SeedLineParser.IsSeedCue(line.Description)
+            ? "LineText"
+            : supplierSuppliesSeed
+                ? "Supplier"
+                : null;
+        if (reason is null)
+        {
+            return line;
+        }
+
+        var details = SeedLineParser.Parse(line.Description);
+        var match = matcher.Match(details.PlantQuery);
+        return line with
+        {
+            Kind = PurchaseLineKind.Seed,
+            KindSuggested = true,
+            KindReason = reason,
+            SeedDetails = details,
+            SuggestedPlantId = match.SuggestedPlantId,
+            PlantMatches = match.Candidates,
+        };
     }
 }

@@ -283,6 +283,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "Someone has already said what this batch cost, so yours wasn't saved. The owner can change it if it's wrong.";
         case "ExaminedForPassport":
           return "That examination belongs to a plant passport, so it can't be undone.";
+        case "SeedStockUnavailable":
+          return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
         default:
           return "That has already been corrected.";
       }
@@ -349,12 +351,24 @@ export type PickedPlant =
 export interface BatchPrefill {
   supplierId: string;
   quantity: number;
-  purchaseLineId: string;
+  purchaseLineId?: string | null;
   description: string;
   /** When the purchase was made, as the day the plants most likely arrived. */
   receivedOn?: string;
   /** A seed line starts a seed lot sown here; a plants line starts plants bought in. */
   source?: Schemas["BatchSource"];
+  seedStockId?: string;
+  plantId?: string | null;
+  plantName?: string | null;
+  unit?: Schemas["SeedStockUnit"];
+  remainingAmount?: number;
+  remainingUncertain?: boolean;
+  seedsPerPacket?: number | null;
+  packetSays?: string | null;
+  sourceReference?: string | null;
+  sowBy?: string | null;
+  originCountry?: string | null;
+  hasValidPassport?: boolean;
 }
 
 const pounds = new Intl.NumberFormat("en-GB", {

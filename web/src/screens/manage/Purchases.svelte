@@ -70,11 +70,13 @@
     onBack,
     onStartBatch,
     onOpenSupplier,
+    onOpenSeedStock,
   }: {
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenSupplier?: (supplierId: string) => void;
+    onOpenSeedStock?: (seedStockId: string) => void;
   } = $props();
 
   interface FormLine {
@@ -90,6 +92,8 @@
     kind: Schemas["PurchaseLineKind"];
     /** Why a line read from an invoice is in doubt, or null. */
     unsureReason: string | null;
+    kindSuggested?: boolean;
+    seedDetails?: Schemas["DraftSeedDetails"] | null;
   }
 
   const today = () => isoDay(new Date());
@@ -104,6 +108,7 @@
   // Navigation within Purchases: list, add/edit form, or single purchase details.
   let view = $state<"list" | "form" | "detail">("list");
   let selectedId = $state<string | null>(null);
+  let checkNewSeed = $state(false);
   let editing = $state<Purchase | null>(null);
 
   // List filters and sorting.
@@ -756,11 +761,13 @@
                   "The purchase was saved, but its invoice couldn't be attached as a receipt. You can add it below.";
               }
             }
+            const savedSeedLines = lines.some((line) => line.kind === "Seed");
             reset();
             await load();
             problem = receiptWarning;
             if (createdId && purchases.some((item) => item.id === createdId)) {
               selectedId = createdId;
+              checkNewSeed = savedSeedLines;
               view = "detail";
             } else {
               view = "list";
@@ -859,8 +866,14 @@
       purchase={selectedPurchase}
       {busy}
       {problem}
-      onBack={openList}
+      {checkNewSeed}
+      onBack={() => {
+        checkNewSeed = false;
+        openList();
+      }}
       {onOpenSupplier}
+      {onOpenSeedStock}
+      onPurchaseChanged={load}
       onEdit={editPurchase}
       onSetPaid={setPaid}
       onAddReceipt={addReceipt}
@@ -1103,10 +1116,22 @@
                       aria-pressed={line.kind === kind}
                       disabled={reading ||
                         (kind === "Sundries" && line.batchCount > 0)}
-                      onclick={() => (line.kind = kind)}>{kind}</button
+                      onclick={() => {
+                        line.kind = kind;
+                        line.kindSuggested = false;
+                      }}>{kind}</button
                     >
                   {/each}
                 </div>
+                {#if line.kind === "Seed" && line.kindSuggested}
+                  <p class="muted kind-hint">
+                    Suggested as seed{#if line.seedDetails?.seedsPerPacket}
+                      · {line.seedDetails.seedsPerPacket} seeds/pkt{/if}{#if line.seedDetails?.sowBy}
+                      · Sow by {line.seedDetails
+                        .sowBy}{/if}{#if line.seedDetails?.sourceReference}
+                      · Lot {line.seedDetails.sourceReference}{/if}.
+                  </p>
+                {/if}
                 {#if line.kind === "Sundries"}
                   <p class="muted kind-hint">
                     Sundries cover compost, pots, carriage and other supplies
@@ -1214,13 +1239,31 @@
               </p>
             {/if}
 
-            <button
-              type="button"
-              class="secondary"
-              onclick={() => lines.push(emptyLine())}
-            >
-              Add another item
-            </button>
+            <div class="row">
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => lines.push(emptyLine())}
+              >
+                Add another item
+              </button>
+              {#if lines.some((line) => line.kind === "Plants")}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => {
+                    for (const line of lines) {
+                      if (line.kind === "Plants") {
+                        line.kind = "Seed";
+                        line.kindSuggested = false;
+                      }
+                    }
+                  }}
+                >
+                  Mark all plants as seed
+                </button>
+              {/if}
+            </div>
             <div class="card purchase-sums">
               <p>Cost before VAT: {money(sums.net)}</p>
               {#if ratesKnown === false}

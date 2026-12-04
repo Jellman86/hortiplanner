@@ -5,7 +5,10 @@ internal sealed class ReceivedPassport : IAudited
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
 
-    public required Guid BatchId { get; init; }
+    public Guid? BatchId { get; init; }
+
+    /// <summary>The seed stock item this passport arrived with, when recorded before sowing.</summary>
+    public Guid? SeedStockId { get; init; }
 
     /// <summary>Who supplied it, which operators must record.</summary>
     public required Guid SupplierId { get; init; }

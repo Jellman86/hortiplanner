@@ -939,6 +939,36 @@
         }
       }
     },
+    "/api/seed-stock/{id}/received-passport-draft": {
+      "get": {
+        "tags": [
+          "ReceivedPassportEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassportDraft"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trace": {
       "get": {
         "tags": [
@@ -5099,6 +5129,350 @@
         }
       }
     },
+    "/api/seed-stock": {
+      "get": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "purchaseId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeFinished",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeedStockResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSeedStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}": {
+      "get": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSeedStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/adjust": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustSeedStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/cost": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeedStockCostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/from-purchase-line/{lineId}": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/labels/containers/{label}": {
       "get": {
         "tags": [
@@ -5379,7 +5753,14 @@
           {
             "name": "batchId",
             "in": "query",
-            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "seedStockId",
+            "in": "query",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -6704,6 +7085,38 @@
         }
       }
     },
+    "/api/purchases/parse-seed-lines": {
+      "post": {
+        "tags": [
+          "PurchaseEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseSeedLinesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ParsedSeedLine"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/money/takings": {
       "get": {
         "tags": [
@@ -7297,6 +7710,112 @@
           }
         }
       },
+      "AddSeedStockRequest": {
+        "required": [
+          "description",
+          "unit",
+          "initialAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/SeedStockUnit"
+          },
+          "initialAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "originCountry": {
+            "type": "string",
+            "default": "GB"
+          },
+          "supplierDocumentRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cost": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SetSeedStockCostRequest"
+              }
+            ]
+          }
+        }
+      },
       "AddStaffRequest": {
         "required": [
           "name",
@@ -7323,6 +7842,37 @@
           },
           "nameOnly": {
             "type": "boolean"
+          }
+        }
+      },
+      "AdjustSeedStockRequest": {
+        "required": [
+          "adjustmentId",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "adjustmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SeedStockAdjustmentKind"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9640,6 +10190,92 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "kindSuggested": {
+            "type": "boolean",
+            "default": false
+          },
+          "kindReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seedDetails": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DraftSeedDetails"
+              }
+            ]
+          },
+          "suggestedPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantMatches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MatchedPlant"
+            }
+          }
+        }
+      },
+      "DraftSeedDetails": {
+        "required": [
+          "plantQuery",
+          "seedsPerPacket",
+          "packetSays",
+          "sourceReference",
+          "sowBy",
+          "unsureFields"
+        ],
+        "type": "object",
+        "properties": {
+          "plantQuery": {
+            "type": "string"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "unsureFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -11420,6 +12056,13 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -11641,6 +12284,36 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "MatchedPlant": {
+        "required": [
+          "id",
+          "commonName",
+          "variety",
+          "botanicalName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commonName": {
+            "type": "string"
+          },
+          "variety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12682,6 +13355,46 @@
           }
         }
       },
+      "ParsedSeedLine": {
+        "required": [
+          "seedDetails",
+          "suggestedPlantId",
+          "plantMatches"
+        ],
+        "type": "object",
+        "properties": {
+          "seedDetails": {
+            "$ref": "#/components/schemas/DraftSeedDetails"
+          },
+          "suggestedPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantMatches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchedPlant"
+            }
+          }
+        }
+      },
+      "ParseSeedLinesRequest": {
+        "required": [
+          "descriptions"
+        ],
+        "type": "object",
+        "properties": {
+          "descriptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PassportCreated": {
         "required": [
           "id"
@@ -12724,6 +13437,12 @@
           },
           "partD": {
             "type": "string"
+          },
+          "partC": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12806,7 +13525,10 @@
         "type": "object",
         "properties": {
           "batchId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "supplierId": {
@@ -12837,6 +13559,13 @@
               "null",
               "string"
             ]
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -12862,7 +13591,10 @@
             "format": "uuid"
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "supplierId": {
@@ -12902,6 +13634,13 @@
           },
           "plantsChangedSince": {
             "type": "boolean"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15282,7 +16021,10 @@
             ]
           },
           "batchId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "batchCode": {
@@ -15602,6 +16344,13 @@
           }
         }
       },
+      "SeedPassportRequirement": {
+        "enum": [
+          "NotRequired",
+          "NeedsReview",
+          "Required"
+        ]
+      },
       "SeedSown": {
         "required": [
           "sownAs",
@@ -15640,6 +16389,452 @@
             ]
           }
         }
+      },
+      "SeedStockAdjustmentItem": {
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "note",
+          "recordedBy",
+          "recordedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SeedStockAdjustmentKind"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordedBy": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SeedStockAdjustmentKind": {
+        "enum": [
+          "Discard",
+          "Finish",
+          "Adjust"
+        ]
+      },
+      "SeedStockBatchItem": {
+        "required": [
+          "batchId",
+          "traceabilityCode",
+          "plantName",
+          "used",
+          "sownAt"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "used": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sownAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SeedStockCreated": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SeedStockDetailResponse": {
+        "required": [
+          "item",
+          "batches",
+          "adjustments",
+          "passports"
+        ],
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SeedStockResponse"
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedStockBatchItem"
+            }
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedStockAdjustmentItem"
+            }
+          },
+          "passports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedStockPassportItem"
+            }
+          }
+        }
+      },
+      "SeedStockPassportItem": {
+        "required": [
+          "id",
+          "status",
+          "receivedOn",
+          "partA",
+          "partB",
+          "partC",
+          "partD",
+          "partE"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReceivedPassportStatus"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "partA": {
+            "type": "string"
+          },
+          "partB": {
+            "type": "string"
+          },
+          "partC": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partD": {
+            "type": "string"
+          },
+          "partE": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SeedStockRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
+      "SeedStockResponse": {
+        "required": [
+          "id",
+          "plantId",
+          "plantName",
+          "botanicalName",
+          "description",
+          "purchaseId",
+          "purchaseLineId",
+          "supplierId",
+          "supplierName",
+          "locationId",
+          "locationName",
+          "unit",
+          "initialAmount",
+          "remainingAmount",
+          "usedAmount",
+          "remainingUncertain",
+          "status",
+          "batchCount",
+          "unitLocked",
+          "seedsPerPacket",
+          "packetSays",
+          "sourceReference",
+          "sowBy",
+          "originCountry",
+          "supplierDocumentRef",
+          "notes",
+          "financialVoided",
+          "passportRequirement",
+          "hasValidPassport",
+          "netCost",
+          "vat",
+          "costAnswer",
+          "acquiredOn",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchaseLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "$ref": "#/components/schemas/SeedStockUnit"
+          },
+          "initialAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "remainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "usedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "remainingUncertain": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SeedStockStatus"
+          },
+          "batchCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unitLocked": {
+            "type": "boolean"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "originCountry": {
+            "type": "string"
+          },
+          "supplierDocumentRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "financialVoided": {
+            "type": "boolean"
+          },
+          "passportRequirement": {
+            "$ref": "#/components/schemas/SeedPassportRequirement"
+          },
+          "hasValidPassport": {
+            "type": "boolean"
+          },
+          "netCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "costAnswer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CostAnswer"
+              }
+            ]
+          },
+          "acquiredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SeedStockStatus": {
+        "enum": [
+          "Held",
+          "PartlySown",
+          "UsedUp",
+          "Discarded"
+        ]
+      },
+      "SeedStockUnit": {
+        "enum": [
+          "Packets",
+          "Seeds",
+          "Grams"
+        ]
       },
       "SensorKey": {
         "required": [
@@ -15785,6 +16980,60 @@
         "properties": {
           "pin": {
             "type": "string"
+          }
+        }
+      },
+      "SetSeedStockCostRequest": {
+        "required": [
+          "eventId",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/CostAnswer"
+          },
+          "acquiredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "vatBand": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VatBand"
+              }
+            ]
+          },
+          "includesVat": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16397,6 +17646,22 @@
                 "$ref": "#/components/schemas/SeedPassportDetails"
               }
             ]
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -17488,6 +18753,95 @@
           }
         }
       },
+      "UpdateSeedStockRequest": {
+        "required": [
+          "description",
+          "unit",
+          "initialAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/SeedStockUnit"
+          },
+          "initialAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "originCountry": {
+            "type": "string",
+            "default": "GB"
+          },
+          "supplierDocumentRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "UsePictureRequest": {
         "required": [
           "use"
@@ -17815,6 +19169,9 @@
     },
     {
       "name": "FeatureEndpoints"
+    },
+    {
+      "name": "SeedStockEndpoints"
     },
     {
       "name": "LabelEndpoints"

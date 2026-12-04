@@ -50,12 +50,18 @@ internal static class TraceEndpoints
 
             // An inspector may start from a supplier's passport code, the supplier, or who plants went to.
             var receivedCode = db.Set<ReceivedPassport>()
-                .Where(passport => EF.Functions.ILike(passport.PartC!, contains, Escape))
-                .Select(passport => passport.BatchId);
+                .Where(passport => passport.BatchId != null && EF.Functions.ILike(passport.PartC!, contains, Escape))
+                .Select(passport => passport.BatchId!.Value);
+            var stockReceivedCode = db.Set<ReceivedPassport>()
+                .Where(passport => passport.SeedStockId != null && EF.Functions.ILike(passport.PartC!, contains, Escape))
+                .Select(passport => passport.SeedStockId!.Value);
             var fromSupplier = db.Suppliers.Where(supplier => EF.Functions.ILike(supplier.Name, contains, Escape)).Select(supplier => supplier.Id);
             var receivedFromSupplier = db.Set<ReceivedPassport>()
-                .Where(passport => fromSupplier.Contains(passport.SupplierId))
-                .Select(passport => passport.BatchId);
+                .Where(passport => passport.BatchId != null && fromSupplier.Contains(passport.SupplierId))
+                .Select(passport => passport.BatchId!.Value);
+            var stockFromSupplier = db.Set<ReceivedPassport>()
+                .Where(passport => passport.SeedStockId != null && fromSupplier.Contains(passport.SupplierId))
+                .Select(passport => passport.SeedStockId!.Value);
             var wentTo = db.IssuedPassports
                 .Where(passport => EF.Functions.ILike(passport.IssuedTo, contains, Escape))
                 .Select(passport => passport.BatchId);
@@ -67,8 +73,10 @@ internal static class TraceEndpoints
                         || EF.Functions.ILike(plant.Variety!, contains, Escape)
                         || EF.Functions.ILike(plant.BotanicalName!, contains, Escape)))
                 || receivedCode.Contains(batch.Id)
+                || (batch.SeedStockId != null && stockReceivedCode.Contains(batch.SeedStockId.Value))
                 || (batch.SupplierId != null && fromSupplier.Contains(batch.SupplierId.Value))
                 || receivedFromSupplier.Contains(batch.Id)
+                || (batch.SeedStockId != null && stockFromSupplier.Contains(batch.SeedStockId.Value))
                 || wentTo.Contains(batch.Id));
         }
 
@@ -223,10 +231,12 @@ internal static class TraceEndpoints
             .ToList();
     }
 
-    private static Task<List<TracePassport>> LoadPassportsAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        db.Set<ReceivedPassport>()
+    private static async Task<List<TracePassport>> LoadPassportsAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var stockId = await db.Batches.AsNoTracking().Where(batch => batch.Id == id).Select(batch => batch.SeedStockId).FirstOrDefaultAsync(cancellationToken);
+        return await db.Set<ReceivedPassport>()
             .AsNoTracking()
-            .Where(passport => passport.BatchId == id)
+            .Where(passport => passport.BatchId == id || (stockId != null && passport.SeedStockId == stockId))
             .OrderBy(passport => passport.ReceivedOn)
             .Join(db.Suppliers, passport => passport.SupplierId, supplier => supplier.Id, (passport, supplier) => new TracePassport(
                 passport.ReceivedOn,
@@ -238,6 +248,7 @@ internal static class TraceEndpoints
                 passport.PartE,
                 passport.Status))
             .ToListAsync(cancellationToken);
+    }
 
     /// <summary>Invoices that took plants of this batch, with whether a credit note later cancelled them.</summary>
     private static async Task<List<TraceSale>> LoadSalesAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)

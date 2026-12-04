@@ -348,6 +348,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("purchase_line_id");
 
+                    b.Property<Guid?>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
+                    b.Property<decimal?>("SeedStockUsed")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("seed_stock_used");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text")
@@ -391,6 +400,9 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasIndex("PurchaseLineId")
                         .HasDatabaseName("ix_batches_purchase_line_id");
 
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_batches_seed_stock_id");
+
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_batches_supplier_id");
 
@@ -405,6 +417,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("batches", null, t =>
                         {
                             t.HasCheckConstraint("ck_batches_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("ck_batches_seed_stock_used", "seed_stock_used IS NULL OR seed_stock_used > 0");
+
+                            t.HasCheckConstraint("ck_batches_single_acquisition", "NOT (purchase_line_id IS NOT NULL AND seed_stock_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_batches_source", "source IN ('SeedLot', 'BoughtIn', 'Cuttings')");
                         });
@@ -2270,7 +2286,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("BatchId")
+                    b.Property<Guid?>("BatchId")
                         .HasColumnType("uuid")
                         .HasColumnName("batch_id");
 
@@ -2311,6 +2327,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by");
 
+                    b.Property<Guid?>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2329,12 +2349,280 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasIndex("RecordedBy")
                         .HasDatabaseName("ix_received_passports_recorded_by");
 
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_received_passports_seed_stock_id");
+
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_received_passports_supplier_id");
 
                     b.ToTable("received_passports", null, t =>
                         {
                             t.HasCheckConstraint("ck_received_passports_status", "status IN ('Held', 'UsedUp', 'NoLongerValid')");
+
+                            t.HasCheckConstraint("ck_received_passports_subject", "(batch_id IS NOT NULL) <> (seed_stock_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("FinancialVoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("financial_voided_at");
+
+                    b.Property<decimal>("InitialAmount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("initial_amount");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("OriginCountry")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origin_country");
+
+                    b.Property<string>("PacketSays")
+                        .HasColumnType("text")
+                        .HasColumnName("packet_says");
+
+                    b.Property<Guid?>("PlantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plant_id");
+
+                    b.Property<Guid?>("PurchaseLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_line_id");
+
+                    b.Property<string>("RequestFingerprint")
+                        .HasColumnType("text")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<int?>("SeedsPerPacket")
+                        .HasColumnType("integer")
+                        .HasColumnName("seeds_per_packet");
+
+                    b.Property<string>("SourceReference")
+                        .HasColumnType("text")
+                        .HasColumnName("source_reference");
+
+                    b.Property<DateOnly?>("SowBy")
+                        .HasColumnType("date")
+                        .HasColumnName("sow_by");
+
+                    b.Property<string>("SupplierDocumentRef")
+                        .HasColumnType("text")
+                        .HasColumnName("supplier_document_ref");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_stock");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_seed_stock_created_by");
+
+                    b.HasIndex("LocationId")
+                        .HasDatabaseName("ix_seed_stock_location_id");
+
+                    b.HasIndex("PlantId")
+                        .HasDatabaseName("ix_seed_stock_plant_id");
+
+                    b.HasIndex("PurchaseLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seed_stock_purchase_line_id")
+                        .HasFilter("purchase_line_id IS NOT NULL");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_seed_stock_supplier_id");
+
+                    b.ToTable("seed_stock", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
+
+                            t.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("ck_seed_stock_seeds_per_packet", "seeds_per_packet IS NULL OR seeds_per_packet > 0");
+
+                            t.HasCheckConstraint("ck_seed_stock_unit", "unit IN ('Packets', 'Seeds', 'Grams')");
+                        });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<string>("RequestFingerprint")
+                        .HasColumnType("text")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<Guid>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_stock_adjustments");
+
+                    b.HasIndex("RecordedBy")
+                        .HasDatabaseName("ix_seed_stock_adjustments_recorded_by");
+
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_seed_stock_adjustments_seed_stock_id");
+
+                    b.ToTable("seed_stock_adjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_seed_stock_adjustments_kind", "kind IN ('Discard', 'Finish', 'Adjust')");
+                        });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockCost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("AcquiredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("acquired_on");
+
+                    b.Property<decimal?>("AmountPaid")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("answer");
+
+                    b.Property<bool?>("IncludesVat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("includes_vat");
+
+                    b.Property<decimal?>("NetCost")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("net_cost");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<Guid?>("ReplacesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_id");
+
+                    b.Property<string>("RequestFingerprint")
+                        .HasColumnType("text")
+                        .HasColumnName("request_fingerprint");
+
+                    b.Property<Guid>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
+                    b.Property<decimal?>("Vat")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("vat");
+
+                    b.Property<string>("VatBand")
+                        .HasColumnType("text")
+                        .HasColumnName("vat_band");
+
+                    b.Property<decimal?>("VatRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("vat_rate");
+
+                    b.Property<decimal?>("VatSaid")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("vat_said");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_stock_costs");
+
+                    b.HasIndex("RecordedBy")
+                        .HasDatabaseName("ix_seed_stock_costs_recorded_by");
+
+                    b.HasIndex("ReplacesId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seed_stock_costs_replaces_id")
+                        .HasFilter("replaces_id IS NOT NULL");
+
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_seed_stock_costs_seed_stock_id");
+
+                    b.ToTable("seed_stock_costs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_seed_stock_costs_answer", "answer IN ('Amount', 'Free', 'NotKnown', 'Removed')");
                         });
                 });
 
@@ -3194,6 +3482,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_batches_purchase_lines_purchase_line_id");
 
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_batches_seed_stock_seed_stock_id");
+
                     b.HasOne("Hortiplanner.Api.Data.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
@@ -3712,7 +4006,6 @@ namespace Hortiplanner.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("BatchId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_received_passports_batches_batch_id");
 
                     b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
@@ -3722,12 +4015,92 @@ namespace Hortiplanner.Api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_received_passports_asp_net_users_recorded_by");
 
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_received_passports_seed_stock_seed_stock_id");
+
                     b.HasOne("Hortiplanner.Api.Data.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_received_passports_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_asp_net_users_created_by");
+
+                    b.HasOne("Hortiplanner.Api.Data.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_locations_location_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.Plant", null)
+                        .WithMany()
+                        .HasForeignKey("PlantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_plants_plant_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.PurchaseLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_purchase_lines_purchase_line_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_suppliers_supplier_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockAdjustment", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_adjustments_asp_net_users_recorded_by");
+
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_adjustments_seed_stock_seed_stock_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockCost", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_costs_asp_net_users_recorded_by");
+
+                    b.HasOne("Hortiplanner.Api.Data.SeedStockCost", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_costs_seed_stock_costs_replaces_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_costs_seed_stock_seed_stock_id");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Sensor", b =>

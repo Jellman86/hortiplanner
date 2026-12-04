@@ -171,6 +171,8 @@
         return { name: "settings", page: "nursery" };
       case "production":
         return { name: "production" };
+      case "seed-stock":
+        return { name: "manage", section: "seed-stock" };
       case "jobs":
         return { name: "manage", section: "jobs" };
       case "invoices":
@@ -879,6 +881,7 @@
   {#if view.name === "manage"}
     <Manage
       section={view.section}
+      isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
       onSection={(section) => (view = { name: "manage", section })}
@@ -1110,6 +1113,12 @@
                 class="secondary"
                 onclick={() => (view = { name: "production" })}
                 >Production</button
+              >
+              <button
+                class="secondary"
+                onclick={() =>
+                  (view = { name: "manage", section: "seed-stock" })}
+                >Seed stock</button
               >
               <button
                 class="secondary"

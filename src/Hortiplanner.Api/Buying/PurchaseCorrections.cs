@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static Hortiplanner.Api.Buying.PurchaseEndpoints;
@@ -48,15 +50,20 @@ internal static class PurchaseCorrections
             .Where(batch => batch.PurchaseLineId != null && oldLineIds.Contains(batch.PurchaseLineId.Value))
             .ToListAsync(cancellationToken);
 
-        if (RefusalFor(request, old, batches) is { } refused)
+        var (linkedStock, consumedStock) = await LoadAndLockSeedStockAsync(oldLineIds, db, cancellationToken);
+
+        if (RefusalFor(request, old, batches, linkedStock, consumedStock) is { } refused)
         {
             return TypedResults.Conflict(new PurchaseRefused(refused));
         }
 
+        var now = DateTimeOffset.UtcNow;
         var (corrected, moved) = Corrected(request, old, newId, person, fingerprint);
-        old.VoidedAt = DateTimeOffset.UtcNow;
+        old.VoidedAt = now;
         db.Purchases.Add(corrected);
         MoveBatches(batches, moved, person, db);
+        var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
+        await MoveSeedStockAsync(corrected, linkedStock, moved, directBatchLines, now, person, db, cancellationToken);
 
         try
         {
@@ -67,16 +74,36 @@ internal static class PurchaseCorrections
             return TypedResults.BadRequest();
         }
 
-        // The receipts stay with the purchase: copied in the database, so a large file isn't read in to do it.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO purchase_receipts (id, purchase_id, content_type, content, uploaded_by, created_at)
-            SELECT gen_random_uuid(), {newId}, content_type, content, uploaded_by, created_at
-            FROM purchase_receipts WHERE purchase_id = {id} ORDER BY id
-            """, cancellationToken);
-
+        await CopyReceiptsAsync(id, newId, db, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/purchases/{newId}", new PurchaseCreated(newId));
     }
+
+    private static async Task<(List<SeedStock> Linked, HashSet<Guid> Consumed)> LoadAndLockSeedStockAsync(
+        List<Guid> oldLineIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var stockIds = await db.SeedStock.AsNoTracking()
+            .Where(stock => stock.PurchaseLineId != null && oldLineIds.Contains(stock.PurchaseLineId.Value))
+            .Select(stock => stock.Id)
+            .ToArrayAsync(cancellationToken);
+        await SeedStockAccounting.LockStockAsync(db, stockIds, cancellationToken);
+        var linkedStock = stockIds.Length == 0
+            ? []
+            : await db.SeedStock.Where(stock => stockIds.Contains(stock.Id)).ToListAsync(cancellationToken);
+        var consumedStock = (await SeedStockAccounting.LoadStandingUsageAsync(db, stockIds, cancellationToken))
+            .Select(usage => usage.SeedStockId)
+            .ToHashSet();
+        return (linkedStock, consumedStock);
+    }
+
+    private static Task<int> CopyReceiptsAsync(Guid oldId, Guid newId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO purchase_receipts (id, purchase_id, content_type, content, uploaded_by, created_at)
+            SELECT gen_random_uuid(), {newId}, content_type, content, uploaded_by, created_at
+            FROM purchase_receipts WHERE purchase_id = {oldId} ORDER BY id
+            """, cancellationToken);
 
     private static bool IsValid(CorrectionRequest request, Purchase old, Guid newId)
     {
@@ -90,27 +117,99 @@ internal static class PurchaseCorrections
             && replaced.All(lineId => old.Lines.Any(line => line.Id == lineId));
     }
 
-    /// <summary>Why the change can't be made to a purchase that batches were started from, or null if it can.</summary>
-    private static string? RefusalFor(CorrectionRequest request, Purchase old, List<Batch> batches)
+    /// <summary>Why the change can't be made to a purchase that batches or sown seed stock came from, or null if it can.</summary>
+    private static string? RefusalFor(
+        CorrectionRequest request,
+        Purchase old,
+        List<Batch> batches,
+        List<SeedStock> linkedStock,
+        HashSet<Guid> consumedStock)
     {
         var started = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
+        if (started.Count > 0)
+        {
+            if (!started.All(lineId => request.Lines.Any(line => line.ReplacesLineId == lineId)))
+            {
+                return "BatchLineRemoved";
+            }
 
-        if (started.Count == 0)
+            if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.AsLine().ResolvedKind() == PurchaseLineKind.Sundries))
+            {
+                return "BatchLineNotPlants";
+            }
+
+            if (request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn)
+            {
+                return "BatchLocksHeader";
+            }
+        }
+
+        var consumedLines = linkedStock
+            .Where(stock => consumedStock.Contains(stock.Id) && stock.PurchaseLineId != null)
+            .Select(stock => stock.PurchaseLineId!.Value)
+            .ToHashSet();
+
+        if (consumedLines.Count == 0)
         {
             return null;
         }
 
-        if (!started.All(lineId => request.Lines.Any(line => line.ReplacesLineId == lineId)))
+        if (!consumedLines.All(lineId => request.Lines.Any(line => line.ReplacesLineId == lineId)))
         {
-            return "BatchLineRemoved";
+            return "SeedStockLineRemoved";
         }
 
-        if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.AsLine().ResolvedKind() == PurchaseLineKind.Sundries))
+        if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && consumedLines.Contains(lineId) && line.AsLine().ResolvedKind() != PurchaseLineKind.Seed))
         {
-            return "BatchLineNotPlants";
+            return "SeedStockLineNotSeed";
         }
 
-        return request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn ? "BatchLocksHeader" : null;
+        return request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn ? "SeedStockLocksHeader" : null;
+    }
+
+    private static async Task MoveSeedStockAsync(
+        Purchase corrected,
+        List<SeedStock> linkedStock,
+        Dictionary<Guid, Guid> moved,
+        HashSet<Guid> directBatchLines,
+        DateTimeOffset now,
+        Guid person,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var newLinesById = corrected.Lines.ToDictionary(line => line.Id);
+        var carriedLineIds = new HashSet<Guid>();
+
+        foreach (var stock in linkedStock)
+        {
+            if (stock.PurchaseLineId is { } oldLineId
+                && moved.TryGetValue(oldLineId, out var newLineId)
+                && newLinesById.TryGetValue(newLineId, out var replacement)
+                && replacement.Kind == PurchaseLineKind.Seed)
+            {
+                stock.PurchaseLineId = newLineId;
+                stock.SupplierId = corrected.SupplierId;
+                stock.SupplierDocumentRef = corrected.Reference;
+                stock.FinancialVoidedAt = null;
+                carriedLineIds.Add(newLineId);
+            }
+            else
+            {
+                stock.FinancialVoidedAt ??= now;
+            }
+        }
+
+        var newSeedLines = corrected.Lines
+            .Where(line => line.Kind == PurchaseLineKind.Seed && !carriedLineIds.Contains(line.Id) && !directBatchLines.Contains(line.Id))
+            .ToList();
+        if (newSeedLines.Count > 0)
+        {
+            var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+            foreach (var line in newSeedLines)
+            {
+                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(corrected, line, matcher, person));
+            }
+        }
     }
 
     private static (Purchase Corrected, Dictionary<Guid, Guid> Moved) Corrected(CorrectionRequest request, Purchase old, Guid newId, Guid person, string fingerprint)

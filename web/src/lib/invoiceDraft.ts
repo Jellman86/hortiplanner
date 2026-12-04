@@ -17,6 +17,8 @@ export interface DraftFormLine {
   vatTyped: boolean;
   kind: Schemas["PurchaseLineKind"];
   unsureReason: string | null;
+  kindSuggested?: boolean;
+  seedDetails?: Schemas["DraftSeedDetails"] | null;
 }
 
 export interface Rates {
@@ -62,6 +64,8 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
       vatTyped: !rates.known || vat !== null,
       kind: line.kind,
       unsureReason: line.unsure ? (line.unsureReason ?? "Unsure") : null,
+      kindSuggested: line.kindSuggested ?? false,
+      seedDetails: line.seedDetails ?? null,
     };
   });
 }
