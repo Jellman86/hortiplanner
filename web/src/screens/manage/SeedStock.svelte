@@ -542,6 +542,26 @@
                   {#if item.supplierName}· {item.supplierName}{/if}
                   {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
                 </p>
+                {#if active && Number(item.initialAmount) > 0 && !item.remainingUncertain}
+                  {@const pct = Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      Math.round(
+                        (Number(item.remainingAmount) /
+                          Number(item.initialAmount)) *
+                          100,
+                      ),
+                    ),
+                  )}
+                  <div class="stock-progress" aria-hidden="true">
+                    <div
+                      class="stock-progress-fill"
+                      class:low={pct <= 25}
+                      style={`width: ${pct}%`}
+                    ></div>
+                  </div>
+                {/if}
                 {#if reasons.length > 0 || item.hasValidPassport}
                   <div class="stock-pills">
                     {#if item.hasValidPassport}
@@ -616,9 +636,15 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0 0.75rem;
-    border: 1px solid var(--line);
+    border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface);
+  }
+
+  .search-field:focus-within {
+    border-color: var(--accent);
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .search-field input {
@@ -628,7 +654,8 @@
     min-height: 2.5rem;
   }
 
-  .search-field input:focus {
+  .search-field input:focus,
+  .search-field input:focus-visible {
     outline: none;
   }
 
@@ -686,6 +713,27 @@
 
   .stock-qty {
     color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stock-progress {
+    height: 0.35rem;
+    max-width: 14rem;
+    margin-top: 0.2rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .stock-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: width 0.2s ease;
+  }
+
+  .stock-progress-fill.low {
+    background: var(--warning);
   }
 
   .stock-pills {

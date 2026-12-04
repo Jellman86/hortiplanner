@@ -910,7 +910,7 @@
     padding: 0.7rem 0.85rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .detail-row p {

@@ -28,11 +28,13 @@ h3 {
 
 h1 {
   font-size: 1.7rem;
+  letter-spacing: -0.02em;
 }
 
 h2 {
   margin-top: 0.5rem;
   font-size: 1.25rem;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -62,13 +64,16 @@ input,
 select {
   width: 100%;
   min-height: var(--target);
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
+  padding: 0 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
   border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   font: inherit;
   font-weight: 400;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 input[type="file"] {
@@ -88,7 +93,7 @@ a.button {
   justify-content: center;
   gap: 0.5rem;
   min-height: var(--target);
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.05rem;
   border: 1px solid var(--primary);
   border-radius: var(--radius);
   background: var(--primary);
@@ -98,11 +103,14 @@ a.button {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
-    color 0.12s ease;
+    color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 /* Navigation and pressed-flat buttons stay flat: only buttons that stand on the page lift off it. */
@@ -226,10 +234,10 @@ a {
 .card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.85rem;
+  gap: 0.55rem;
+  padding: 0.95rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -250,36 +258,32 @@ a {
   display: none;
 }
 
-/* Notices share one shape: a card with a thick edge in the colour of what it says. Blue for saved or worth
-   knowing, amber for take care, red for a problem, and the plain border for anything else. Saved is clear at a
-   glance, even in sunlight, and not the green of things to press. */
+/* Notices share one calm hairline card shape: tinted all the way round with a crisp perimeter border
+   rather than a heavy coloured bar down the left edge. */
 .notice,
 .card.done,
 .card.problem,
 .alert-card,
 .caution {
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, var(--line));
+  background: var(--surface-subtle);
 }
 
 .card.done,
 .alert-card {
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-  border-left-color: var(--accent);
-  background: var(--accent-surface);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: color-mix(in srgb, var(--accent-surface) 78%, var(--surface));
 }
 
-/* Something that needs a look: amber when it has a date coming or gone, red when it's a problem. */
+/* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem. */
 .alert-card.level-soon {
-  border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
-  border-left-color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
 }
 
 .alert-card.level-problem {
-  border-color: color-mix(in srgb, var(--problem) 35%, var(--line));
-  border-left-color: var(--problem);
-  background: color-mix(in srgb, var(--problem) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
+  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
 }
 
 .done-heading {
@@ -290,9 +294,8 @@ a {
 }
 
 .card.problem {
-  border-color: color-mix(in srgb, var(--problem) 35%, var(--line));
-  border-left-color: var(--problem);
-  background: color-mix(in srgb, var(--problem) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
+  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
 }
 
 /* A notice's one action is as wide as its words, beside the text when there's room. */
@@ -402,16 +405,37 @@ a {
   gap: 0.75rem;
 }
 
+.stage-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.stage-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stage-summary strong {
+  color: var(--text);
+}
+
 .stage-bar {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .stage-bar span {
   flex: 1;
-  height: 0.3rem;
-  border-radius: 1rem;
+  height: 0.4rem;
+  border-radius: 999px;
   background: var(--line);
+  transition: background-color 0.16s ease;
 }
 
 .stage-bar span.reached {
@@ -426,9 +450,9 @@ a {
   justify-content: flex-start;
   gap: 0.75rem;
   min-height: var(--target);
-  padding: 0.5rem 0.65rem;
+  padding: 0.55rem 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--surface);
   color: var(--text);
   font-weight: 400;
@@ -441,6 +465,7 @@ button.plant-card:hover:not(:disabled),
 .photo-choice:hover {
   border-color: var(--primary);
   background: var(--surface);
+  box-shadow: var(--shadow-lift);
   color: var(--text);
 }
 
@@ -477,8 +502,9 @@ button.plant-card:hover:not(:disabled),
   justify-content: center;
   width: 3.25rem;
   height: 3.25rem;
-  border-radius: 0.5rem;
-  background: var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--line) 65%, var(--surface));
   color: var(--muted);
   object-fit: cover;
 }
@@ -828,10 +854,10 @@ button.place-row:hover:not(:disabled) {
 .stat-tile {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.85rem 1rem;
+  gap: 0.2rem;
+  padding: 0.9rem 1.05rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -848,7 +874,8 @@ button.stat-tile-button {
 
 button.stat-tile-button:hover:not(:disabled) {
   border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+  box-shadow: var(--shadow-lift);
   color: var(--text);
 }
 
@@ -884,8 +911,9 @@ button.stat-tile-button:hover:not(:disabled) {
 
 .stat-tile strong {
   font-family: var(--heading);
-  font-size: 1.8rem;
-  line-height: 1.1;
+  font-size: 1.75rem;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-tile span {
@@ -1019,11 +1047,10 @@ button.stat-tile-button:hover:not(:disabled) {
 }
 
 .caution {
-  padding: 0.6rem 0.75rem;
-  border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
-  border-left-color: var(--warning);
+  padding: 0.7rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 36%, var(--line));
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
   font-weight: 600;
 }
 
@@ -1130,7 +1157,7 @@ button.stat-tile-button:hover:not(:disabled) {
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -1150,7 +1177,7 @@ button.stat-tile-button:hover:not(:disabled) {
 
 .data-table th,
 .data-table td {
-  padding: 0.55rem 0.85rem;
+  padding: 0.65rem 0.9rem;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
@@ -1161,7 +1188,7 @@ button.stat-tile-button:hover:not(:disabled) {
 }
 
 .data-table tbody tr:hover {
-  background: color-mix(in srgb, var(--line) 35%, transparent);
+  background: color-mix(in srgb, var(--surface-subtle) 80%, var(--line));
 }
 
 .data-table .numeric {
@@ -1171,9 +1198,12 @@ button.stat-tile-button:hover:not(:disabled) {
 .data-table th {
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -1299,7 +1329,7 @@ label.tick {
 }
 
 .bottom-nav span {
-  font-size: 0.8125rem;
+  font-size: 0.72rem;
   white-space: nowrap;
 }
 
@@ -1557,9 +1587,9 @@ label.tick {
 .form-card {
   min-width: 0;
   margin: 0;
-  padding: 1rem;
+  padding: 1.1rem;
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -1783,6 +1813,70 @@ label.tick {
   width: 6rem;
   height: 6rem;
   margin: 1rem auto 0;
+  object-fit: contain;
+}
+
+/* App icon chooser in My account: two across on a narrow phone, five across (two neat rows of five) on wider screens. */
+.app-icon-section {
+  max-width: 38rem;
+}
+
+.app-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (min-width: 640px) {
+  .app-icon-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+button.app-icon-choice {
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 0;
+  padding: 0.7rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+button.app-icon-choice:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface-subtle);
+  color: var(--text);
+  box-shadow: var(--shadow-lift);
+}
+
+button.app-icon-choice[aria-pressed="true"],
+button.app-icon-choice[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--primary);
+  color: var(--text);
+}
+
+.app-icon-art {
+  display: inline-grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+}
+
+.app-icon-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .stepper {

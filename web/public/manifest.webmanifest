@@ -3,8 +3,8 @@
   "short_name": "Hortiplanner",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f4ea",
-  "theme_color": "#26391f",
+  "background_color": "#f5f2e9",
+  "theme_color": "#1c3122",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -1381,8 +1381,7 @@
               aria-pressed={unpaidOnly}
               onclick={() => (unpaidOnly = !unpaidOnly)}
             >
-              Not paid{#if unpaidCount > 0}
-                ({unpaidCount}){/if}
+              {unpaidCount > 0 ? `Not paid (${unpaidCount})` : "Not paid"}
             </button>
             <button
               type="button"
@@ -1390,8 +1389,9 @@
               aria-pressed={seedOnly}
               onclick={() => (seedOnly = !seedOnly)}
             >
-              Has seed{#if seedPurchaseCount > 0}
-                ({seedPurchaseCount}){/if}
+              {seedPurchaseCount > 0
+                ? `Has seed (${seedPurchaseCount})`
+                : "Has seed"}
             </button>
           </div>
           <label class="narrow-only mobile-sort">
@@ -1664,6 +1664,7 @@
 <style>
   .purchases-hero {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 1rem;
     align-items: center;
@@ -1693,6 +1694,7 @@
   .search-field {
     position: relative;
     display: flex;
+    flex-direction: row;
     flex: 1 1 15rem;
     align-items: center;
     min-width: 0;
@@ -1700,7 +1702,9 @@
 
   .search-field :global(svg) {
     position: absolute;
+    top: 50%;
     left: 0.75rem;
+    transform: translateY(-50%);
     color: var(--muted);
     pointer-events: none;
   }
@@ -1718,18 +1722,20 @@
 
   .pill-button {
     width: auto;
-    padding: 0.45rem 0.85rem;
+    min-height: 2.4rem;
+    padding: 0.4rem 0.85rem;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--surface);
+    box-shadow: none;
     color: var(--text);
     font-weight: 600;
   }
 
   .pill-button[aria-pressed="true"] {
-    border-color: var(--primary);
-    background: var(--accent-surface);
-    color: var(--primary);
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .mobile-sort {
@@ -1782,22 +1788,30 @@
     gap: 0.3rem;
     align-items: center;
     width: auto;
+    min-height: 0;
+    margin-left: -0.35rem;
     padding: 0.2rem 0.35rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius);
+    border: 0;
+    border-radius: 0.4rem;
     background: transparent;
+    box-shadow: none;
     color: inherit;
     font: inherit;
     font-weight: 700;
+    letter-spacing: inherit;
+    text-transform: inherit;
   }
 
-  .sort-header:hover {
-    border-color: var(--line);
-    background: var(--bg);
+  .sort-header:hover:not(:disabled) {
+    border: 0;
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+    color: var(--primary);
   }
 
   .sort-header.numeric {
     justify-content: flex-end;
+    margin-left: 0;
+    margin-right: -0.35rem;
   }
 
   .row-supplier-btn {
@@ -1805,10 +1819,12 @@
     gap: 0.65rem;
     align-items: center;
     width: auto;
+    min-height: 0;
     padding: 0.15rem 0.25rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
     background: transparent;
+    box-shadow: none;
     color: inherit;
     text-align: left;
     font-weight: 400;
@@ -1816,7 +1832,7 @@
 
   .row-supplier-btn:hover {
     border-color: var(--line);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .row-supplier-text {
@@ -1830,10 +1846,12 @@
 
   .items-summary-trigger {
     width: auto;
+    min-height: 0;
     padding: 0.25rem 0.45rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
     background: transparent;
+    box-shadow: none;
     color: var(--text);
     font-weight: 500;
     text-align: left;
@@ -1842,7 +1860,7 @@
   .items-summary-trigger:hover,
   .items-summary-trigger:focus-visible {
     border-color: var(--line);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .row-popover {
@@ -1952,7 +1970,7 @@
     height: 40rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .draft-preview-image {
@@ -1965,7 +1983,7 @@
   }
 
   .invoice-step {
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .invoice-step-head h2 {
@@ -2138,9 +2156,8 @@
   }
 
   .card.unsure-card {
-    border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
-    border-left: 4px solid var(--warning);
-    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--line));
+    background: color-mix(in srgb, var(--warning) 8%, var(--surface));
   }
 
   .unsure-banner {

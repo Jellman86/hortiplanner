@@ -1,6 +1,9 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
+import { initAppIcon } from "./lib/appIcon.svelte";
+
+initAppIcon();
 
 const target = document.getElementById("app");
 if (!target) {

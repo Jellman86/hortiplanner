@@ -62,6 +62,7 @@
     saveCollapsed,
     type Theme,
   } from "../lib/theme";
+  import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import BottomNav from "./BottomNav.svelte";
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
@@ -1206,7 +1207,9 @@
       <header class="topbar" bind:this={topbar}>
         <span class="topbar-brand-text">
           <!-- On a phone, Record in the bar at the bottom goes back to Record work. -->
-          <img src="/logo-96.png" alt="" width="32" height="32" />
+          <span class="brand-mark brand-mark-sm">
+            <img src={currentAppIconSrc()} alt="" width="28" height="28" />
+          </span>
           <span class="topbar-name">Hortiplanner</span>
         </span>
         {#if wide}

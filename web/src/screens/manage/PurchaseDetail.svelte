@@ -800,7 +800,7 @@
     padding: 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .line-main {
@@ -853,7 +853,7 @@
     padding: 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .seed-check-fields {
@@ -930,14 +930,14 @@
     height: 38rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .receipt-image-wrap {
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--bg);
+    background: var(--surface-subtle);
   }
 
   .receipt-image {

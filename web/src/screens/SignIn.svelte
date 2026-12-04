@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { onMount } from "svelte";
   import Avatar from "./Avatar.svelte";
   import { api } from "../api/client";
@@ -136,7 +137,7 @@
 </script>
 
 <main>
-  <img class="hero-logo" src="/icon-192.png" alt="" />
+  <img class="hero-logo" src={currentAppIconSrc()} alt="" />
   <h1>Hortiplanner</h1>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 

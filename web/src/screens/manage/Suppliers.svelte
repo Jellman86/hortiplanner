@@ -361,7 +361,7 @@
     padding: 0.15rem 0.5rem;
     border: 1px solid var(--line);
     border-radius: 999px;
-    background: var(--bg);
+    background: var(--surface-subtle);
     color: var(--muted);
     font-size: 0.78rem;
     font-weight: 600;
