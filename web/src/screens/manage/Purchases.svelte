@@ -1302,6 +1302,7 @@
   /* Seed, Plants and Sundries, three equal buttons on one row even on a phone. */
   .segmented.purchase-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
   }
 
   .kind-hint {
@@ -1309,7 +1310,8 @@
   }
 
   .segmented.purchase-kind button {
-    padding: 0.4rem 0.65rem;
+    /* Narrow sides, so "Sundries" stays on one line even in the desk's form column. */
+    padding: 0.4rem 0.25rem;
     line-height: 1.25;
     hyphens: none;
   }

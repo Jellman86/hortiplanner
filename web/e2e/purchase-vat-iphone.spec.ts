@@ -10,12 +10,14 @@ async function standIn(
     ratesFail = false,
     rateChanges = [] as unknown[],
     purchases = [] as unknown[],
+    plants = [] as unknown[],
     onCorrect,
     onRead,
   }: {
     ratesFail?: boolean;
     rateChanges?: unknown[];
     purchases?: unknown[];
+    plants?: unknown[];
     onRead?: () => Promise<string>;
     onCorrect?: (
       id: string,
@@ -78,6 +80,7 @@ async function standIn(
       "/api/suppliers": [
         { id: "0193a6f0-0000-7000-8000-0000000000b1", name: "Hillside Plants" },
       ],
+      "/api/plants": plants,
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
     };
     await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
@@ -151,26 +154,13 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expect(items).toHaveCount(3);
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
 
-  // Each item is seed, plants or sundries, as three buttons on one row.
-  await items.nth(2).getByRole("button", { name: "Seed", exact: true }).click();
-  await expect(
-    items.nth(2).getByRole("button", { name: "Seed", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-
   await button(page, "Save purchase").click();
   await expect.poll(() => saved.length).toBe(1);
-  const body = saved[0] as {
-    lines: { netCost: number; vat: number; kind: string }[];
-  };
+  const body = saved[0] as { lines: { netCost: number; vat: number }[] };
   expect(body.lines.map((line) => [line.netCost, line.vat])).toEqual([
     [0.33, 0.07],
     [0.33, 0.06],
     [0.33, 0],
-  ]);
-  expect(body.lines.map((line) => line.kind)).toEqual([
-    "Plants",
-    "Plants",
-    "Seed",
   ]);
 });
 
@@ -336,14 +326,14 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     "2.00",
   );
   await expect(
-    batchCard.getByRole("button", { name: "Plants" }),
+    batchCard.getByRole("button", { name: "Seed", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    batchCard.getByRole("button", { name: "Plants", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     batchCard.getByRole("button", { name: "Sundries", exact: true }),
   ).toBeDisabled();
-  await expect(
-    batchCard.getByRole("button", { name: "Seed", exact: true }),
-  ).toBeEnabled();
   await expect(
     batchCard.getByRole("button", { name: "Remove this item" }),
   ).toHaveCount(0);
@@ -581,6 +571,9 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
   await expect(
     items.nth(2).getByRole("button", { name: "Plants", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    items.nth(2).getByRole("button", { name: "Sundries", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("VAT at 20%: £11.47")).toBeVisible();
   await expect(
     page.getByText("The invoice's total is £159.28, with £23.17 of VAT."),
@@ -1054,4 +1047,232 @@ test("unread scanned pages stay amber and a read with no items never turns blue"
   await expect(
     notice.getByRole("button", { name: "Clear the form" }),
   ).toBeVisible();
+});
+
+test("seed, plants and sundries fit on one row, save kind, and start a seed lot from a seed line", async ({
+  page,
+}) => {
+  const now = new Date();
+  const isoLocal = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const twoDaysAgoDate = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 2,
+  );
+  const threeDaysAgoDate = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 3,
+  );
+  const purchasedOn = isoLocal(twoDaysAgoDate);
+  const beforePurchaseLabel = threeDaysAgoDate.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const saved: unknown[] = [];
+  await standIn(page, saved, {
+    plants: [
+      {
+        id: "0193a6f0-0000-7000-8000-0000000000a1",
+        commonName: "Lavender",
+        variety: "Hidcote",
+        botanicalName: "Lavandula angustifolia",
+        hasPhoto: false,
+      },
+    ],
+    purchases: [
+      {
+        id: "0193a6f0-0000-7000-8000-0000000000c3",
+        supplierId: hillside,
+        supplierName: "Hillside Plants",
+        purchasedOn,
+        reference: "INV-SEED",
+        notes: null,
+        paidOn: null,
+        voided: false,
+        netTotal: 32,
+        vatTotal: 4.4,
+        lines: [
+          {
+            id: "0193a6f0-0000-7000-8000-0000000000e3",
+            description: "Lavender 'Hidcote' seed",
+            quantity: 5,
+            netCost: 10,
+            vat: 0,
+            batchCount: 0,
+            isPlants: true,
+            kind: "Seed",
+          },
+          {
+            id: "0193a6f0-0000-7000-8000-0000000000e4",
+            description: "Rosemary plugs",
+            quantity: 24,
+            netCost: 12,
+            vat: 2.4,
+            batchCount: 0,
+            isPlants: true,
+            kind: "Plants",
+          },
+          {
+            id: "0193a6f0-0000-7000-8000-0000000000e5",
+            description: "Carriage",
+            quantity: 1,
+            netCost: 10,
+            vat: 2,
+            batchCount: 0,
+            isPlants: false,
+            kind: "Sundries",
+          },
+        ],
+        receiptIds: [],
+      },
+    ],
+  });
+
+  await openPurchases(page);
+
+  const kindGroup = page.getByRole("group", { name: "What it is" });
+  const seedButton = kindGroup.getByRole("button", {
+    name: "Seed",
+    exact: true,
+  });
+  const plantsButton = kindGroup.getByRole("button", {
+    name: "Plants",
+    exact: true,
+  });
+  const sundriesButton = kindGroup.getByRole("button", {
+    name: "Sundries",
+    exact: true,
+  });
+
+  // New lines start as Plants, and all three buttons fit on one row with equal width and no clipping.
+  await expect(plantsButton).toHaveAttribute("aria-pressed", "true");
+  const boxes = await Promise.all([
+    seedButton.boundingBox(),
+    plantsButton.boundingBox(),
+    sundriesButton.boundingBox(),
+  ]);
+  expect(boxes.every((box) => box !== null)).toBe(true);
+  const [seedBox, plantsBox, sundriesBox] = boxes as NonNullable<
+    (typeof boxes)[number]
+  >[];
+  expect(Math.abs(seedBox.y - plantsBox.y)).toBeLessThan(2);
+  expect(Math.abs(plantsBox.y - sundriesBox.y)).toBeLessThan(2);
+  expect(Math.abs(seedBox.width - plantsBox.width)).toBeLessThan(2);
+  expect(Math.abs(plantsBox.width - sundriesBox.width)).toBeLessThan(2);
+  for (const choice of [seedButton, plantsButton, sundriesButton]) {
+    const fits = await choice.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1,
+    );
+    expect(fits).toBe(true);
+  }
+
+  // The sundries explanation shows only while Sundries is selected.
+  const sundriesHelp = page.getByText(
+    "Sundries cover compost, pots, carriage and other supplies that don't become batches.",
+  );
+  await expect(sundriesHelp).toHaveCount(0);
+  await sundriesButton.click();
+  await expect(sundriesHelp).toBeVisible();
+  await seedButton.click();
+  await expect(sundriesHelp).toHaveCount(0);
+  await expect(seedButton).toHaveAttribute("aria-pressed", "true");
+
+  // Saving a Seed line sends kind: "Seed".
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption({ label: "Hillside Plants" });
+  await page.getByLabel("Item").fill("Sweet pea seed");
+  await page.getByLabel("Quantity").fill("3");
+  await page.getByLabel("Cost before VAT (£)").fill("6.00");
+  await page.getByLabel("VAT rate").selectOption("0");
+  await expectAccessible(page, "Purchases, adding a seed item");
+
+  await button(page, "Save purchase").click();
+  await expect.poll(() => saved.length).toBe(1);
+  const posted = saved[0] as { lines: { description: string; kind: string }[] };
+  expect(posted.lines).toEqual([
+    expect.objectContaining({ description: "Sweet pea seed", kind: "Seed" }),
+  ]);
+
+  // In the purchase list, Start a batch shows on Seed and Plants lines, and never on Sundries.
+  const narrowList = page.locator(".narrow-only");
+  const listLines = narrowList.locator(".line");
+  await expect(listLines).toHaveCount(3);
+  await expect(
+    listLines.nth(0).getByRole("button", { name: "Start a batch" }),
+  ).toBeVisible();
+  await expect(
+    listLines.nth(1).getByRole("button", { name: "Start a batch" }),
+  ).toBeVisible();
+  await expect(
+    listLines.nth(2).getByRole("button", { name: "Start a batch" }),
+  ).toHaveCount(0);
+
+  // Starting a batch from the Seed line opens New batch as a seed lot.
+  await listLines.nth(0).getByRole("button", { name: "Start a batch" }).click();
+  await expect(
+    page.getByText("From purchase: Lavender 'Hidcote' seed"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Lavender 'Hidcote'/ }).click();
+
+  // Step 2: shows the seed measure choices and does not prefill the 5 packets as 5 seeds.
+  await expect(page.getByText("How much seed went in?")).toBeVisible();
+  await expect(page.getByTestId("quantity")).toHaveText("1");
+  await button(page, "Next").click();
+
+  // Step 3: Seed is selected, sowing day starts on today with purchase date as earliest allowed,
+  // supplier is prefilled, Sow by is shown, and origin stays GB.
+  await expect(button(page, "Seed")).toHaveAttribute("aria-pressed", "true");
+  const dateFieldset = page.getByRole("group", {
+    name: "When were they sown?",
+  });
+  await expect(dateFieldset).toBeVisible();
+  await expect(
+    dateFieldset.getByRole("button", { name: "Today", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    dateFieldset.getByRole("button", { name: "Yesterday", exact: true }),
+  ).toBeEnabled();
+  await dateFieldset.getByRole("button", { name: "Another day" }).click();
+  if (threeDaysAgoDate.getMonth() !== now.getMonth()) {
+    const previousMonth = dateFieldset.getByRole("button", {
+      name: "Previous month",
+    });
+
+    if (twoDaysAgoDate.getMonth() === now.getMonth()) {
+      await expect(previousMonth).toBeDisabled();
+    } else {
+      await previousMonth.click();
+      await expect(
+        dateFieldset.getByRole("button", {
+          name: beforePurchaseLabel,
+          exact: true,
+        }),
+      ).toBeDisabled();
+    }
+  } else {
+    await expect(
+      dateFieldset.getByRole("button", {
+        name: beforePurchaseLabel,
+        exact: true,
+      }),
+    ).toBeDisabled();
+  }
+
+  await expect(
+    page.locator("label", { hasText: /^\s*Supplier/ }).locator("select"),
+  ).toHaveValue(hillside);
+  await expect(page.getByText("Sow by")).toBeVisible();
+  await expect(
+    page
+      .locator("label", { hasText: /^\s*Country of origin/ })
+      .locator("select"),
+  ).toHaveValue("GB");
+  await expectAccessible(page, "Start batch from seed purchase, where from");
 });
