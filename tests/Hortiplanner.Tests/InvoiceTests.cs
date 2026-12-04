@@ -146,6 +146,23 @@ public sealed class InvoiceTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_credit_note_puts_the_plants_back_even_after_the_tray_was_counted()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var customer = await AddCustomerAsync(nursery.Owner);
+        var (container, batch, label) = await TrayAsync(nursery, 40);
+        var invoice = await IssuedAsync(nursery.Owner, customer, Line("Lavender", 30, 3m, containerId: container, batchId: batch));
+        Assert.Equal(10, await QuantityAsync(nursery.Staff, label));
+
+        // A count after the sale finds the 10 that are left; the credit note then brings the 30 back.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{container}/count", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId = batch, counted = 10 }));
+        using var credit = await PostAsync(nursery.Owner, $"/api/invoices/{invoice.GetProperty("id").GetGuid()}/credit");
+        Assert.Equal(HttpStatusCode.Created, credit.StatusCode);
+
+        Assert.Equal(40, await QuantityAsync(nursery.Staff, label));
+    }
+
+    [Fact]
     public async Task Unpaid_invoices_are_owed_to_the_nursery_until_paid_or_credited()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

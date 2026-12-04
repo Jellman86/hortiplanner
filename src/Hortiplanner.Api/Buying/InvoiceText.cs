@@ -8,7 +8,10 @@ internal static class InvoiceText
 {
     private const int MostPages = 10;
     private const double SameLine = 2.5;
-    private const double PageImageFraction = 0.6;
+    private const double Inch = 72;
+    private const double SmallestScanShare = 0.12;
+    private const double ScanAreaShare = 0.12;
+    private const double StripsAreaShare = 0.20;
     internal const int MinimumTextLayerWords = 25;
 
     public static List<TextRow> Rows(byte[] pdf) => Read(pdf, findScans: false).Rows;
@@ -44,10 +47,44 @@ internal static class InvoiceText
             .SelectMany(page => page)];
     }
 
-    /// <summary>Distinguishes an image of the page from a logo or an otherwise blank sheet.</summary>
-    private static bool HasPageImage(Page page) => page.GetImages().Any(image =>
-        Math.Min(page.Width, image.BoundingBox.Right) - Math.Max(0, image.BoundingBox.Left) >= PageImageFraction * page.Width
-        && Math.Min(page.Height, image.BoundingBox.Top) - Math.Max(0, image.BoundingBox.Bottom) >= PageImageFraction * page.Height);
+    /// <summary>
+    /// Distinguishes a scan, whether it fills the page or is set into it, such as a receipt or a strip of a delivery note,
+    /// from a logo, a signature or a ruled line. Judged by where each image sits on the page, not by its pixels.
+    /// </summary>
+    private static bool HasPageImage(Page page)
+    {
+        if (page.Width <= 0 || page.Height <= 0)
+        {
+            return false;
+        }
+
+        var pageArea = page.Width * page.Height;
+        var boxes = page.GetImages()
+            .Select(image => (
+                Left: Math.Max(0, image.BoundingBox.Left),
+                Right: Math.Min(page.Width, image.BoundingBox.Right),
+                Bottom: Math.Max(0, image.BoundingBox.Bottom),
+                Top: Math.Min(page.Height, image.BoundingBox.Top)))
+            .Where(box => box.Right - box.Left >= Inch && box.Top - box.Bottom >= Inch
+                && Math.Min((box.Right - box.Left) / page.Width, (box.Top - box.Bottom) / page.Height) >= SmallestScanShare)
+            .ToList();
+
+        if (boxes.Count == 0)
+        {
+            return false;
+        }
+
+        if (boxes.Any(box => (box.Right - box.Left) * (box.Top - box.Bottom) >= ScanAreaShare * pageArea))
+        {
+            return true;
+        }
+
+        // A scan in strips: together they cover a fair part of the page, across a good stretch of it.
+        var covered = Math.Min(pageArea, boxes.Sum(box => (box.Right - box.Left) * (box.Top - box.Bottom)));
+        var across = (boxes.Max(box => box.Right) - boxes.Min(box => box.Left)) / page.Width;
+        var down = (boxes.Max(box => box.Top) - boxes.Min(box => box.Bottom)) / page.Height;
+        return covered >= StripsAreaShare * pageArea && Math.Max(across, down) >= 0.35 && Math.Min(across, down) >= 0.15;
+    }
 
     private static List<TextRow> PageRows(Page page)
     {

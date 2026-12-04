@@ -26,6 +26,7 @@ internal static class VatRateEndpoints
         var changes = await db.VatRateChanges.AsNoTracking()
             .OrderBy(change => change.From)
             .ThenBy(change => change.SetAt)
+            .ThenBy(change => change.Id)
             .Select(change => new VatRateHistory(
                 change.Band,
                 change.Percent,

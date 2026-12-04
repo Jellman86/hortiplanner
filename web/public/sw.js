@@ -5,6 +5,18 @@ const metaCacheName = "hortiplanner-meta";
 const activeReleaseUrl = "/__hortiplanner_active_release__";
 const releasePrefix = "hortiplanner-rel-";
 const stagingPrefix = "hortiplanner-stage-";
+// Written last into a release's cache, so a copy that was cut short is never taken for a whole release.
+const completeUrl = "/__hortiplanner_release_complete__";
+// One update per release at a time, however many pages open meanwhile.
+const inFlight = new Map();
+
+async function isComplete(name) {
+  if (!(await caches.has(name))) {
+    return false;
+  }
+  const cache = await caches.open(name);
+  return (await cache.match(completeUrl)) !== undefined;
+}
 
 function extractAssets(html) {
   const assets = new Set();
@@ -29,13 +41,17 @@ async function activeReleaseName() {
   const stored = await meta.match(activeReleaseUrl);
   if (stored) {
     const name = (await stored.text()).trim();
-    if (name && (await caches.has(name))) {
+    if (name && (await isComplete(name))) {
       return name;
     }
   }
 
-  const names = await caches.keys();
-  return names.find((name) => name.startsWith(releasePrefix)) ?? null;
+  for (const name of await caches.keys()) {
+    if (name.startsWith(releasePrefix) && (await isComplete(name))) {
+      return name;
+    }
+  }
+  return null;
 }
 
 async function pruneOldCaches(keep) {
@@ -58,11 +74,26 @@ async function stageRelease(htmlResponse) {
   const assets = extractAssets(html);
   const targetName = releaseNameFor(assets);
 
-  if (await caches.has(targetName)) {
+  if (!inFlight.has(targetName)) {
+    inFlight.set(
+      targetName,
+      stageReleaseNamed(htmlResponse, assets, targetName).finally(() =>
+        inFlight.delete(targetName),
+      ),
+    );
+  }
+  return inFlight.get(targetName);
+}
+
+async function stageReleaseNamed(htmlResponse, assets, targetName) {
+  if (await isComplete(targetName)) {
     const meta = await caches.open(metaCacheName);
     await meta.put(activeReleaseUrl, new Response(targetName));
     return targetName;
   }
+
+  // A copy cut short last time is thrown away and made again.
+  await caches.delete(targetName);
 
   const stageName = `${stagingPrefix}${targetName.slice(releasePrefix.length)}-${Date.now()}`;
   const stage = await caches.open(stageName);
@@ -81,14 +112,20 @@ async function stageRelease(htmlResponse) {
 
     const target = await caches.open(targetName);
     const keys = await stage.keys();
-    await Promise.all(
-      keys.map(async (req) => {
-        const res = await stage.match(req);
-        if (res) {
-          await target.put(req, res);
-        }
-      }),
-    );
+    try {
+      await Promise.all(
+        keys.map(async (req) => {
+          const res = await stage.match(req);
+          if (res) {
+            await target.put(req, res);
+          }
+        }),
+      );
+      await target.put(completeUrl, new Response("complete"));
+    } catch (error) {
+      await caches.delete(targetName);
+      throw error;
+    }
 
     const meta = await caches.open(metaCacheName);
     await meta.put(activeReleaseUrl, new Response(targetName));

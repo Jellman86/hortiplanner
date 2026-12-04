@@ -22,7 +22,8 @@ internal static class InvoiceReadEndpoint
 
     private sealed record DraftOutcome(InvoiceDraft? Draft, string? FailureReason = null);
 
-    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null);
+    /// <summary>What was read, and how many scanned pages had to be left out because the reader for scans couldn't be reached.</summary>
+    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null, int ScannedPagesNotRead = 0);
 
     private sealed record PdfText(InvoiceReading Reading, List<TextRow> Rows, List<int> ScannedPages);
 
@@ -158,6 +159,13 @@ internal static class InvoiceReadEndpoint
         }
 
         var draft = await ReconcileAsync(extraction.Reading, extraction.Source, db, clock, checking, cancellationToken);
+
+        // The digital pages' items are kept, and the person is told how many scanned pages weren't read.
+        if (draft is not null && extraction.ScannedPagesNotRead > 0)
+        {
+            draft = draft with { Warnings = [.. draft.Warnings, new InvoiceWarning(InvoiceReconciler.ScannedPagesNotRead, extraction.ScannedPagesNotRead, null)] };
+        }
+
         return new DraftOutcome(draft);
     }
 
@@ -181,9 +189,11 @@ internal static class InvoiceReadEndpoint
 
         if (!ocr.IsConfigured)
         {
-            return scannedPages is not null || (looksScanned && wordCount == 0)
-                ? new Extraction(null, "Ocr", OcrUnavailableReason)
-                : new Extraction(pdfReading, "TextLayer");
+            return scannedPages is not null
+                ? WithoutScannedPages(pdfReading, scannedPages)
+                : looksScanned && wordCount == 0
+                    ? new Extraction(null, "Ocr", OcrUnavailableReason)
+                    : new Extraction(pdfReading, "TextLayer");
         }
 
         var ocrRows = await ocr.ReadAsync(content, "application/pdf", onPage, scannedPages, cancellationToken);
@@ -196,13 +206,22 @@ internal static class InvoiceReadEndpoint
 
         if (scannedPages is not null)
         {
-            return new Extraction(null, "Ocr", OcrUnavailableReason);
+            return WithoutScannedPages(pdfReading, scannedPages);
         }
 
         return pdfReading is not null && wordCount > 0
             ? new Extraction(pdfReading, "TextLayer")
             : new Extraction(null, "TextLayer", pdfReading is not null ? OcrUnavailableReason : null);
     }
+
+    /// <summary>
+    /// The reader for scans can't be reached: the digital pages' items are kept, with a warning, as long as there are some;
+    /// with none, there's nothing worth filling in, so the person is told the reader isn't available.
+    /// </summary>
+    private static Extraction WithoutScannedPages(InvoiceReading? pdfReading, List<int> scannedPages) =>
+        pdfReading is { Lines.Count: > 0 }
+            ? new Extraction(pdfReading, "TextLayer", ScannedPagesNotRead: scannedPages.Count)
+            : new Extraction(null, "Ocr", OcrUnavailableReason);
 
     private static async Task<Extraction> ExtractPhotoAsync(
         byte[] content,
@@ -272,6 +291,7 @@ internal static class InvoiceReadEndpoint
 
             return draft with
             {
+                VatRates = new InvoiceVatRates(standard, reduced),
                 SupplierId = match?.Id,
                 SupplierName = match is { } found && (reading.SupplierName is null || InvoiceSupplierReader.ContactName(reading.SupplierName) is not null)
                     ? found.Name
