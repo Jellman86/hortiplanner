@@ -1200,9 +1200,9 @@ button.stat-tile-button:hover:not(:disabled) {
   top: 0;
   background: var(--surface-subtle);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.73rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -1215,6 +1215,8 @@ button.sort-button {
   color: inherit;
   font: inherit;
   font-weight: 700;
+  letter-spacing: inherit;
+  text-transform: inherit;
   box-shadow: none;
 }
 

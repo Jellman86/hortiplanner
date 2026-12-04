@@ -633,12 +633,18 @@
   .search-field {
     flex: 1 1 15rem;
     display: flex;
+    flex-direction: row;
     align-items: center;
     gap: 0.5rem;
     padding: 0 0.75rem;
     border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
     border-radius: var(--radius);
     background: var(--surface);
+  }
+
+  .search-field :global(svg) {
+    flex: none;
+    color: var(--muted);
   }
 
   .search-field:focus-within {

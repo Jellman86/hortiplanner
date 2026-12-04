@@ -278,6 +278,7 @@
 <style>
   .suppliers-hero {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 1rem;
     align-items: center;
@@ -300,13 +301,16 @@
   .search-field {
     position: relative;
     display: flex;
+    flex-direction: row;
     align-items: center;
     max-width: 30rem;
   }
 
   .search-field :global(svg) {
     position: absolute;
+    top: 50%;
     left: 0.75rem;
+    transform: translateY(-50%);
     color: var(--muted);
     pointer-events: none;
   }
