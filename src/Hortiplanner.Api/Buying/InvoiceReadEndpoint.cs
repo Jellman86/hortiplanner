@@ -15,7 +15,6 @@ namespace Hortiplanner.Api.Buying;
 internal static class InvoiceReadEndpoint
 {
     private const string Stream = "application/x-ndjson";
-    private const int MinimumTextLayerWords = 25;
     internal const string OcrUnavailableReason = "OcrUnavailable";
 
     /// <summary>One step of reading an invoice, sent as a line of its own while streaming.</summary>
@@ -24,6 +23,8 @@ internal static class InvoiceReadEndpoint
     private sealed record DraftOutcome(InvoiceDraft? Draft, string? FailureReason = null);
 
     private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null);
+
+    private sealed record PdfText(InvoiceReading Reading, List<TextRow> Rows, List<int> ScannedPages);
 
     public static async Task<IResult> ReadAsync(
         HttpRequest request,
@@ -167,26 +168,35 @@ internal static class InvoiceReadEndpoint
         Func<int, int, Task>? onPage,
         CancellationToken cancellationToken)
     {
-        var (pdfReading, wordCount) = TryReadPdfText(content, nurseryName);
-        var looksScanned = pdfReading is not null && pdfReading.Lines.Count == 0 && wordCount < MinimumTextLayerWords;
+        var pdf = TryReadPdfText(content, nurseryName);
+        var pdfReading = pdf?.Reading;
+        var wordCount = pdf?.Rows.Sum(row => row.Words.Count) ?? 0;
+        var looksScanned = pdfReading is not null && pdfReading.Lines.Count == 0 && wordCount < InvoiceText.MinimumTextLayerWords;
+        var scannedPages = !looksScanned && pdf?.ScannedPages is { Count: > 0 } pages ? pages : null;
 
-        if (pdfReading is not null && !looksScanned)
+        if (pdfReading is not null && !looksScanned && scannedPages is null)
         {
             return new Extraction(pdfReading, "TextLayer");
         }
 
         if (!ocr.IsConfigured)
         {
-            return looksScanned && wordCount == 0
-                ? new Extraction(null, "TextLayer", OcrUnavailableReason)
+            return scannedPages is not null || (looksScanned && wordCount == 0)
+                ? new Extraction(null, "Ocr", OcrUnavailableReason)
                 : new Extraction(pdfReading, "TextLayer");
         }
 
-        var ocrRows = await ocr.ReadAsync(content, "application/pdf", onPage, cancellationToken);
+        var ocrRows = await ocr.ReadAsync(content, "application/pdf", onPage, scannedPages, cancellationToken);
 
         if (ocrRows is not null)
         {
-            return new Extraction(InvoiceReader.Read(ocrRows, nurseryName), "Ocr");
+            var rows = scannedPages is null || pdf is null ? ocrRows : MergeScannedPages(pdf.Rows, ocrRows, scannedPages);
+            return new Extraction(InvoiceReader.Read(rows, nurseryName), "Ocr");
+        }
+
+        if (scannedPages is not null)
+        {
+            return new Extraction(null, "Ocr", OcrUnavailableReason);
         }
 
         return pdfReading is not null && wordCount > 0
@@ -207,23 +217,31 @@ internal static class InvoiceReadEndpoint
             return new Extraction(null, "Ocr", OcrUnavailableReason);
         }
 
-        var ocrRows = await ocr.ReadAsync(content, contentType, onPage, cancellationToken);
+        var ocrRows = await ocr.ReadAsync(content, contentType, onPage, pdfPages: null, cancellationToken);
         return ocrRows is null
             ? new Extraction(null, "Ocr", OcrUnavailableReason)
             : new Extraction(InvoiceReader.Read(ocrRows, nurseryName), "Ocr");
     }
 
-    private static (InvoiceReading? Reading, int WordCount) TryReadPdfText(byte[] content, string? nurseryName)
+    private static List<TextRow> MergeScannedPages(List<TextRow> pdfRows, IReadOnlyList<TextRow> ocrRows, List<int> scannedPages)
+    {
+        // Older OCR workers may return every page. Keep the embedded text on pages that already have it.
+        var selected = ocrRows.Where(row => scannedPages.Contains(row.Page)).ToList();
+        var replaced = selected.Select(row => row.Page).ToHashSet();
+        return InvoiceText.DistinctPages(pdfRows.Where(row => !replaced.Contains(row.Page)).Concat(selected));
+    }
+
+    private static PdfText? TryReadPdfText(byte[] content, string? nurseryName)
     {
         try
         {
-            var rows = InvoiceText.Rows(content);
-            return (InvoiceReader.Read(rows, nurseryName), rows.Sum(row => row.Words.Count));
+            var (rows, scannedPages) = InvoiceText.Read(content);
+            return new PdfText(InvoiceReader.Read(rows, nurseryName), rows, scannedPages);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // An unreadable text layer can still be read from the rendered pages by OCR.
-            return (null, 0);
+            return null;
         }
     }
 

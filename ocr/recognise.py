@@ -136,6 +136,7 @@ def recognise_document(
     content: bytes,
     content_type: str,
     on_page: Callable[[int, int], None] | None = None,
+    pdf_pages: list[int] | None = None,
 ) -> tuple[int, list[dict[str, Any]]]:
     """Recognise a PDF (up to MAX_PAGES) or photo and return (page_count, rows)."""
     if content_type == "application/pdf":
@@ -144,13 +145,13 @@ def recognise_document(
             page_count = min(len(document), MAX_PAGES)
             rows: list[dict[str, Any]] = []
             seen_pages: set[str] = set()
+            selected = range(1, page_count + 1) if pdf_pages is None else (page for page in pdf_pages if page <= page_count)
 
-            for index in range(page_count):
-                page_number = index + 1
+            for page_number in selected:
                 if on_page:
                     on_page(page_number, page_count)
 
-                page = document[index]
+                page = document[page_number - 1]
                 try:
                     width, page_height = page.get_size()
                     if not all(math.isfinite(side) and side > 0 for side in (width, page_height)):
