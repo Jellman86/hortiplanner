@@ -10,7 +10,9 @@ internal static class SupplierMatch
         if (read is not null)
         {
             var named = InvoiceSupplierReader.Normalise(read);
-            var same = suppliers.Where(supplier => string.Equals(InvoiceSupplierReader.Normalise(supplier.Name), named, StringComparison.Ordinal)).ToList();
+            var contact = InvoiceSupplierReader.ContactName(read);
+            var same = suppliers.Where(supplier => string.Equals(InvoiceSupplierReader.Normalise(supplier.Name), named, StringComparison.Ordinal)
+                || (contact is not null && string.Equals(InvoiceSupplierReader.CompactName(supplier.Name), contact, StringComparison.Ordinal))).ToList();
 
             if (same.Count == 1)
             {

@@ -21,6 +21,7 @@ internal static class InvoiceTotalsReader
             Vat = Vat(figures),
             Total = Last(InvoiceLabels.TotalKind.Total),
             Discount = discount is null ? PercentOnly(rows) : new InvoiceDiscount(Math.Abs(discount.Amount), InvoiceAmounts.Percent(discount.Label)),
+            LoyaltyCredit = -Last(InvoiceLabels.TotalKind.LoyaltyCredit),
             Carriage = carriage?.Amount,
             CarriageLabel = carriage?.Label,
         };
@@ -79,6 +80,13 @@ internal static class InvoiceTotalsReader
         }
 
         var kind = InvoiceLabels.KindOf(label);
+
+        // An invoice can also show the value of points earned in brackets. Only a signed deduction is a credit.
+        if (kind == InvoiceLabels.TotalKind.LoyaltyCredit && (!money.HasMinus || money.Amount >= 0))
+        {
+            return null;
+        }
+
         return kind == InvoiceLabels.TotalKind.None ? null : new Figure(kind, label, money.Amount, row);
     }
 }

@@ -12,6 +12,9 @@ internal static partial class InvoiceSupplierReader
     private const int MatchTimeout = 500;
     private const int LongestName = 60;
     private const int CustomerLines = 8;
+    private const int ContactLines = 8;
+
+    private sealed record Contact(string Domain, string Name, double Y, double Size);
 
     public static string? Read(IReadOnlyList<TextRow> rows, int? firstHeading, string? ownName)
     {
@@ -26,18 +29,55 @@ internal static partial class InvoiceSupplierReader
         var firstPage = rows.Count == 0 ? 0 : rows[0].Page;
         var heading = rows.Take(firstHeading ?? rows.Count).Where(row => row.Page == firstPage).ToList();
         var customer = CustomerBlocks(heading);
+        var contact = SupplierContact(heading, customer);
 
-        foreach (var segment in heading.SelectMany(row => row.Segments()))
+        foreach (var (row, segment) in heading.SelectMany(row => row.Segments().Select(segment => (row, segment))))
         {
             var text = TextRow.TextOf(segment).Trim();
 
-            if (IsName(text) && !IsOwn(text, ownName) && !customer.Contains(segment[0]))
+            if (IsName(text) && !IsOwn(text, ownName) && !customer.Contains(segment[0]) && FitsContact(text, row, segment, contact))
             {
                 return text;
             }
         }
 
-        return null;
+        return contact?.Domain;
+    }
+
+    /// <summary>An early, labelled business email can identify a supplier whose letterhead is an image.</summary>
+    private static Contact? SupplierContact(List<TextRow> heading, HashSet<TextWord> customer)
+    {
+        var contacts = new List<Contact>();
+
+        foreach (var row in heading.Take(ContactLines).Where(row => !customer.Contains(row.Words[0])))
+        {
+            var match = EmailLabelPattern().Match(row.Text);
+
+            if (match.Success && ContactName(match.Groups["domain"].Value) is { } name)
+            {
+                contacts.Add(new Contact(match.Groups["domain"].Value.ToLowerInvariant(), name, row.Y, row.Size));
+            }
+        }
+
+        var distinct = contacts.DistinctBy(contact => contact.Domain, StringComparer.Ordinal).ToList();
+        return distinct.Count == 1 ? distinct[0] : null;
+    }
+
+    private static bool FitsContact(string text, TextRow row, IReadOnlyList<TextWord> segment, Contact? contact) =>
+        contact is null || row.Y >= contact.Y || segment.Max(word => word.Size) >= 1.5 * contact.Size
+        || string.Equals(CompactName(text), contact.Name, StringComparison.Ordinal);
+
+    internal static string CompactName(string name) => Normalise(name).Replace(" ", string.Empty, StringComparison.Ordinal);
+
+    /// <summary>The business name in a contact domain, for comparing it with saved suppliers.</summary>
+    internal static string? ContactName(string text)
+    {
+        var match = DomainPattern().Match(text);
+        var name = match.Groups["name"].Value.ToLowerInvariant();
+
+        return name is "" or "gmail" or "outlook" or "hotmail" or "live" or "yahoo" or "icloud" or "aol" or "btinternet" or "protonmail"
+            ? null
+            : CompactName(name);
     }
 
     /// <summary>
@@ -147,6 +187,12 @@ internal static partial class InvoiceSupplierReader
 
     [GeneratedRegex(@"^(?<name>[A-Z][\w&'.\- ]{1,60}?)\s+is\s+a\s+trading\s+name\s+of\b", RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex TradingNamePattern();
+
+    [GeneratedRegex(@"^e-?mail(?:\s+address)?\s*:\s*[^@\s]+@(?<domain>[^\s]+)$", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex EmailLabelPattern();
+
+    [GeneratedRegex(@"^(?<name>[a-z0-9-]+)\.(?:co\.uk|org\.uk|com|org|net|uk)$", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex DomainPattern();
 
     [GeneratedRegex(@"^(?:(?:tax|sales|vat|pro-?\s?forma)\s+)?(?:invoice|order|order\s+confirmation|credit\s+note|delivery\s+note|statement|quotation|quote|receipt|remittance|purchase\s+order|confirmation)\b|^page\b|^(?:to|from|deliver|delivery|invoice|bill|ship|sold)\b|\b(?:street|road|rd|lane|ln|drive|avenue|close|way|park|estate|industrial|farm\s+lane|united\s+kingdom|england|scotland|wales)\b|www\.|https?:|\.(?:co\.uk|com|uk|org)\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|^(?:vat|tel|telephone|phone|fax|email|e-mail|company|registered|reg)\b|^thank|^dear\b|^hello\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex NotANamePattern();
