@@ -375,7 +375,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   // Tracing finds nothing before any batch is started.
   await openManage(page, "Trace a batch");
   await expect(page.getByText("There are no batches yet.")).toBeVisible();
-  await page.getByLabel("Batch, tray or plant").fill("B000001");
+  await page
+    .getByLabel("Batch, tray, plant, supplier or customer")
+    .fill("B000001");
   await button(page, "Find").click();
   await expect(page.getByText("No batch matches that.")).toBeVisible();
   await expectAccessible(page, "Trace a batch");
