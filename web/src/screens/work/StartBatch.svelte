@@ -214,6 +214,15 @@
 
     source = chosen;
 
+    // Seed from a purchase can't have been sown before it was bought.
+    if (
+      chosen === "SeedLot" &&
+      prefill?.receivedOn &&
+      startedOn < prefill.receivedOn
+    ) {
+      startedOn = prefill.receivedOn;
+    }
+
     // Only seed can go in uncounted: plants and cuttings are always a number.
     if (chosen !== "SeedLot" && !startsCounted(sownAs)) {
       sownAs = "Counted";
@@ -421,7 +430,11 @@
         supplierId = prefill.supplierId;
 
         // Seed is sown when it's sown, often weeks after it was bought, and a line's quantity is a number of packets.
-        if (source !== "SeedLot") {
+        if (source === "SeedLot") {
+          if (prefill.receivedOn && startedOn < prefill.receivedOn) {
+            startedOn = prefill.receivedOn;
+          }
+        } else {
           originCountry = "";
           startedOn =
             prefill.receivedOn && prefill.receivedOn <= startedOn
