@@ -504,14 +504,16 @@ button.plant-card:hover:not(:disabled),
   gap: 0.4rem;
 }
 
+/* Filters narrow what a page shows: small pills, lighter than tabs above them and buttons that act. */
 .chips button {
-  min-height: 2.5rem;
-  padding: 0.25rem 0.75rem;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.7rem;
   border-color: var(--border);
   border-radius: 2rem;
   background: var(--surface);
+  box-shadow: none;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .chips button:hover:not(:disabled) {

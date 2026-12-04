@@ -91,6 +91,81 @@ public sealed class PassportTests(PostgresFixture database)
         Assert.Equal(partB, PassportEndpoints.PartB(registration));
 
     [Fact]
+    public async Task The_register_lists_what_was_issued_received_and_examined_and_trace_finds_a_batch_from_any_of_them()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var (batch, tray) = await BuyInAsync(nursery);
+        var details = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}"), Cancellation);
+        var supplier = details.GetProperty("supplierId").GetGuid();
+        var code = details.GetProperty("traceabilityCode").GetString()!;
+        await AddAsync(nursery.Staff, "/api/received-passports", new { batchId = batch, supplierId = supplier, receivedOn = DateOnly.FromDateTime(DateTime.UtcNow), partA = "Lavandula angustifolia", partB = "98765", partC = "SUP-LOT-9", partD = "NL" });
+        using (var issued = await IssueAsync(nursery.Owner, batch, tray, expectedPartD: "NL"))
+        {
+            Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
+        }
+
+        var register = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/passport-register"), Cancellation);
+        Assert.Equal("GB 123456", register.GetProperty("operator").GetProperty("registrationNumber").GetString());
+        var passport = Assert.Single(register.GetProperty("issued").EnumerateArray());
+        Assert.Equal(("Hilltop Garden Centre", code, "SUP-LOT-9"), (passport.GetProperty("issuedTo").GetString(), passport.GetProperty("batchCode").GetString(), passport.GetProperty("supplierPassportCodes").GetString()));
+        Assert.Equal("No pests or diseases seen", passport.GetProperty("findings").GetString());
+        Assert.StartsWith("Supplier ", passport.GetProperty("boughtFrom").GetString(), StringComparison.Ordinal);
+        var received = Assert.Single(register.GetProperty("received").EnumerateArray());
+        Assert.Equal(("SUP-LOT-9", code), (received.GetProperty("partC").GetString(), received.GetProperty("batchCode").GetString()));
+        var examination = Assert.Single(register.GetProperty("examinations").EnumerateArray());
+        Assert.Equal(code, Assert.Single(examination.GetProperty("batchCodes").EnumerateArray()).GetString());
+        Assert.True(examination.GetProperty("forPassport").GetBoolean());
+
+        using (var csv = await nursery.Owner.GetAsync(Route("/api/passport-register/issued.csv"), Cancellation))
+        {
+            Assert.Equal("text/csv", csv.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("Hilltop Garden Centre", await csv.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(nursery.Staff, "/api/passport-register"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(nursery.Staff, "/api/passport-register/examinations.csv"));
+
+        async Task<bool> TraceFindsAsync(string q) =>
+            (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/trace?q={Uri.EscapeDataString(q)}"), Cancellation))
+                .EnumerateArray().Any(match => match.GetProperty("batchId").GetGuid() == batch);
+        Assert.True(await TraceFindsAsync("sup-lot"));
+        Assert.True(await TraceFindsAsync("Hilltop"));
+        Assert.True(await TraceFindsAsync("Supplier"));
+        Assert.False(await TraceFindsAsync("Nobody by this name"));
+    }
+
+    [Fact]
+    public async Task An_examination_lists_a_batch_kept_in_the_tray_by_a_counts_adjustment()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var started = DateTimeOffset.UtcNow;
+        var (batch, tray) = await BuyInAsync(nursery);
+        await Task.Delay(50, Cancellation);
+        var counted = DateTimeOffset.UtcNow;
+        var lost = started + ((counted - started) / 2);
+        using (var response = await PostAsync(nursery.Staff, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = counted, batchId = batch, counted = 10, rough = false }))
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        // 40 bought in; a count finds 10; a loss of 20 from before the count arrives afterwards, so the count absorbs it.
+        using (var response = await PostAsync(nursery.Staff, $"/api/containers/{tray}/losses", new { eventId = Guid.NewGuid(), occurredAt = lost, batchId = batch, quantity = 20, reason = "Pest" }))
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+        using (var issued = await IssueAsync(nursery.Owner, batch, tray, quantity: 5, expectedPartD: "NL"))
+        {
+            Assert.True(issued.StatusCode == HttpStatusCode.Created, await issued.Content.ReadAsStringAsync(Cancellation));
+        }
+
+        var register = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/passport-register"), Cancellation);
+        var examination = Assert.Single(register.GetProperty("examinations").EnumerateArray());
+        Assert.Single(examination.GetProperty("batchCodes").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_passport_is_issued_after_an_examination_and_kept_with_who_it_went_to()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

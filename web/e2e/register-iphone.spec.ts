@@ -1,0 +1,203 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { expect, test } from "./fixtures";
+
+const batchId = "0193a6f0-0000-7000-8000-0000000000b1";
+
+const register = (from: string, to: string, empty = false) => ({
+  operator: {
+    nurseryName: "Croft View Nursery",
+    registrationNumber: "123456",
+    authorisationRenewsOn: "2027-04-01",
+  },
+  from,
+  to,
+  issued: empty
+    ? []
+    : [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000c1",
+          issuedOn: "2026-11-20",
+          issuedTo: "Hilltop Garden Centre",
+          quantity: 12,
+          partA: "Lavandula angustifolia",
+          partB: "123456",
+          partC: "B000012",
+          partD: "GB",
+          originRule: "Grown here from seed.",
+          activeGrowthConfirmed: null,
+          batchId,
+          batchCode: "B000012",
+          plantName: "Lavender 'Hidcote'",
+          trayCode: "C000040",
+          consignmentNumber: 3,
+          packageNumber: 1,
+          examinedAt: "2026-11-20T09:15:00Z",
+          examinedBy: "Steve",
+          findings: "No pests or diseases seen",
+          issuedBy: "Steve",
+          boughtFrom: "Premier Seeds Direct Ltd",
+          supplierPassportCodes: "LOT-77",
+        },
+      ],
+  received: empty
+    ? []
+    : [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000d1",
+          receivedOn: "2026-10-02",
+          supplier: "Premier Seeds Direct Ltd",
+          supplierRegistration: "98765",
+          batchId,
+          batchCode: "B000012",
+          plantName: "Lavender 'Hidcote'",
+          partA: "Lavandula angustifolia",
+          partB: "98765",
+          partC: "LOT-77",
+          partD: "NL",
+          partE: null,
+          status: "UsedUp",
+          recordedBy: "Nicola",
+        },
+      ],
+  examinations: empty
+    ? []
+    : [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000e1",
+          examinedAt: "2026-11-20T09:15:00Z",
+          trayCode: "C000040",
+          batchCodes: ["B000012"],
+          examinedBy: "Steve",
+          findings: "No pests or diseases seen",
+          forPassport: true,
+        },
+      ],
+});
+
+/** Stands in for the server: the owner signed in, passports on, and the register asked for. */
+async function standIn(page: Page, asked: string[]) {
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+
+    if (path.endsWith("/trace")) {
+      asked.push(path);
+      await route.fulfill({ status: 404, body: "" });
+      return;
+    }
+
+    if (path === "/api/passport-register") {
+      const from = url.searchParams.get("from") ?? "";
+      const to = url.searchParams.get("to") ?? "";
+      asked.push(`${from}..${to}`);
+      await route.fulfill({ json: register(from, to, from === "2020-01-01") });
+      return;
+    }
+
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Sam Fielding",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/settings/features": ["Passports", "Invoices", "Purchases"].map(
+        (feature) => ({ feature, on: true }),
+      ),
+      "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
+    };
+    await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
+  });
+}
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+test("the owner shows an inspector the plant health register on a phone", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await standIn(page, asked);
+  await page.goto("/");
+  await button(page, "Production").click();
+  await button(page, "Plant health register").click();
+
+  await expect(
+    page.getByRole("heading", { name: "Plant health register" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Croft View Nursery is registered as a plant health professional operator with the number 123456.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Its authorisation to issue plant passports renews on 1 April 2027.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("2026-11-20", { exact: false }).first(),
+  ).toHaveCount(0);
+  await expect(page.getByText("12 to Hilltop Garden Centre")).toBeVisible();
+  await expect(
+    page.getByText(/: from Premier Seeds Direct Ltd$/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Examinations" }),
+  ).toBeVisible();
+
+  // Each section downloads as a spreadsheet for the dates shown.
+  const [from, to] = asked[0].split("..");
+  await expect(
+    page.getByRole("link", { name: "Download as a spreadsheet (CSV)" }).first(),
+  ).toHaveAttribute(
+    "href",
+    `/api/passport-register/issued.csv?from=${from}&to=${to}`,
+  );
+  await expectAccessible(page, "Plant health register");
+
+  // Other dates, with nothing in them, say so in sentences.
+  await page.getByLabel("From").fill("2020-01-01");
+  await button(page, "Show these dates").click();
+  await expect(
+    page.getByText("No passports were issued in these dates."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("No examinations were recorded in these dates."),
+  ).toBeVisible();
+});
+
+test("on a desk the register is three tables, and a batch opens its trace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const asked: string[] = [];
+  await standIn(page, asked);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Production" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Production" })
+    .getByRole("button", { name: "Plant health register" })
+    .click();
+
+  await expect(
+    page.getByRole("table", { name: "Passports issued" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Passports received" }),
+  ).toBeVisible();
+  await expect(page.getByRole("table", { name: "Examinations" })).toBeVisible();
+  await expectAccessible(page, "Plant health register on a desk");
+
+  await page
+    .getByRole("table", { name: "Passports issued" })
+    .getByRole("button", { name: "B000012" })
+    .click();
+  await expect.poll(() => asked).toContain(`/api/batches/${batchId}/trace`);
+});

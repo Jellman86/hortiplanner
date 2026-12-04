@@ -154,6 +154,7 @@ app.MapFigureEndpoints();
 app.MapReceivedPassportEndpoints();
 app.MapTraceEndpoints();
 app.MapPassportEndpoints();
+app.MapPassportRegisterEndpoints();
 app.MapConsignmentEndpoints();
 app.MapExportEndpoints();
 app.MapImportEndpoints();

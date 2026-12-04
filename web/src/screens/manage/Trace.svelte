@@ -417,16 +417,16 @@
     <p class="muted">
       This shows where a batch came from, every passport received with it, what
       was done to it and who bought it, which is what a plant health inspector
-      asks to see. Find a batch by its code, a tray or pot it has been in, or
-      the plant's name.
+      asks to see. Find a batch by its code, a tray or pot it has been in, the
+      plant, a supplier's passport code, the supplier, or who the plants went
+      to.
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <form class="row trace-search" onsubmit={find}>
       <label class="grow"
-        >Batch, tray or plant <input
+        >Batch, tray, plant, supplier or customer <input
           bind:value={query}
           autocomplete="off"
-          autocapitalize="characters"
           placeholder="B000012"
         /></label
       >
