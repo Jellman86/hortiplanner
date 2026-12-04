@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { api } from "../api/client";
   import type { Invite } from "../lib/boot";
   import { createPasskey, passkeyProblem } from "../lib/passkey";
@@ -80,7 +81,7 @@
 </script>
 
 <main>
-  <img class="hero-logo" src="/icon-192.png" alt="" />
+  <img class="hero-logo" src={currentAppIconSrc()} alt="" />
   <h1>Welcome to Hortiplanner</h1>
   <p>Save a passkey on your phone, or choose a password.</p>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

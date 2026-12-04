@@ -447,7 +447,9 @@
 
   .step-chip[aria-current="step"] {
     border-color: var(--primary);
-    background: var(--accent-surface);
+    background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--primary) 30%, transparent);
     color: var(--primary);
   }
 
@@ -463,7 +465,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border-radius: 999px;
-    background: var(--bg);
+    background: var(--background);
     border: 1px solid var(--line);
     font-size: 0.8rem;
   }
@@ -489,7 +491,7 @@
   }
 
   .logo-picker {
-    background: var(--bg);
+    background: var(--background);
   }
 
   .logo-picker p {

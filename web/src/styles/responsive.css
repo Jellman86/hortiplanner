@@ -83,7 +83,8 @@
       .pill-button,
       .link-button,
       .back,
-      .icon-button
+      .icon-button,
+      .app-icon-choice
     ) {
     align-self: flex-start;
     min-width: 8rem;
@@ -1585,8 +1586,9 @@ button.link-button.ftree-leaf {
 .hub-nav button[aria-current="page"],
 .hub-nav button[aria-current="page"]:hover:not(:disabled) {
   background: transparent;
-  box-shadow: inset 0 -3px 0 var(--accent);
-  color: var(--accent-text);
+  box-shadow: inset 0 -3px 0 var(--primary);
+  color: var(--primary);
+  font-weight: 700;
 }
 
 /* The person's picture and quick New batch button at the right of the bar along the top, on a desk only: a phone has
@@ -1738,7 +1740,7 @@ button.link-button.ftree-leaf {
   }
 }
 
-.search-field {
+.search-panel .search-field {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -1747,13 +1749,13 @@ button.link-button.ftree-leaf {
   color: var(--muted);
 }
 
-.search-field svg {
+.search-panel .search-field svg {
   flex: none;
 }
 
 /* The field is the panel's whole top edge, so its focus shows as the panel's own accent line rather than a ring. */
-.search-field input,
-.search-field input:focus-visible {
+.search-panel .search-field input,
+.search-panel .search-field input:focus-visible {
   flex: 1;
   min-width: 0;
   min-height: 2.9rem;
@@ -1765,7 +1767,7 @@ button.link-button.ftree-leaf {
   font-size: 1.05rem;
 }
 
-.search-field:focus-within {
+.search-panel .search-field:focus-within {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
@@ -1821,12 +1823,11 @@ button.link-button.ftree-leaf {
   cursor: pointer;
 }
 
-/* The chosen row, by the mouse or the arrow keys, wears the accent's surface and a bar at its start, so it isn't
-   told by colour alone. */
+/* The chosen row, by the mouse or the arrow keys, wears a crisp full-perimeter accent border and tint. */
 .search-option[aria-selected="true"] {
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   background: var(--accent-surface);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .search-option-icon {
@@ -1917,10 +1918,10 @@ button.link-button.ftree-leaf {
   align-items: center;
   gap: 0.55rem;
   margin: 0.35rem 0.2rem;
-  padding: 0.55rem 0.7rem;
-  border-left: 4px solid var(--accent);
-  border-radius: 0.45rem;
-  background: color-mix(in srgb, var(--accent-surface) 60%, var(--surface));
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--accent-surface) 65%, var(--surface));
   color: var(--text);
   font-size: 0.9rem;
 }

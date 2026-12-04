@@ -5,6 +5,7 @@
   import type { Me } from "../../lib/boot";
   import { createPasskey, passkeyProblem } from "../../lib/passkey";
   import { themes, type Theme } from "../../lib/theme";
+  import { appIcon, appIcons, chooseAppIcon } from "../../lib/appIcon.svelte";
   import { playTune, stopTune, unlockTune } from "../../lib/tune";
   import Camera from "@lucide/svelte/icons/camera";
   import { shrinkPhoto } from "../../lib/photo";
@@ -203,7 +204,32 @@
         >
       {/each}
     </div>
+  </div>
 
+  <section class="stack app-icon-section">
+    <h2>App icon</h2>
+    <p class="muted">
+      Choose the picture shown at the top of Hortiplanner and on your browser
+      tab on this device.
+    </p>
+    <div class="app-icon-grid" role="group" aria-label="App icon">
+      {#each appIcons as choice (choice.id)}
+        <button
+          type="button"
+          class="app-icon-choice"
+          aria-pressed={appIcon.id === choice.id}
+          onclick={() => chooseAppIcon(choice.id)}
+        >
+          <span class="app-icon-art">
+            <img src={choice.src} alt="" width="44" height="44" />
+          </span>
+          <span>{choice.label}</span>
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  <div class="stack narrow">
     {#if !me.isTeam}
       <h2>Your picture</h2>
       <div class="person-heading">

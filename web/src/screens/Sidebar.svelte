@@ -4,6 +4,7 @@
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import Settings from "@lucide/svelte/icons/settings";
   import type { Me } from "../lib/boot";
+  import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { visibleHubs, type Hub, type HubName } from "../lib/sections";
 
   // Only shown on wide screens: phones get the bottom bar instead.
@@ -49,7 +50,9 @@
     title="Go to Record work"
     onclick={onHome}
   >
-    <img src="/logo-96.png" alt="" width="40" height="40" />
+    <span class="brand-mark">
+      <img src={currentAppIconSrc()} alt="" width="34" height="34" />
+    </span>
     <span class="nav-text">Hortiplanner</span>
   </button>
 

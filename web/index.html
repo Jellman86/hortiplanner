@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="theme-color"
-      content="#26391f"
+      content="#1c3122"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#1b2e1c"
+      content="#132218"
       media="(prefers-color-scheme: dark)"
     />
     <link rel="icon" type="image/png" href="/logo-96.png" />
@@ -18,12 +18,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Hortiplanner</title>
     <script>
-      // Before anything is drawn, so the page never flashes the wrong theme. Light unless chosen otherwise.
+      // Before anything is drawn, so the page never flashes the wrong theme or icon. Light unless chosen otherwise.
       let theme = "light";
+      let appIcon = "";
       try {
         theme = localStorage.getItem("hortiplanner.theme") || "light";
+        appIcon = localStorage.getItem("hortiplanner.appIcon") || "";
       } catch {
-        // Storage can be refused. Hortiplanner is then light.
+        // Storage can be refused. Hortiplanner is then light with its default icon.
       }
       if (theme === "light" || theme === "dark") {
         document.documentElement.dataset.theme = theme;
@@ -31,7 +33,25 @@
         for (const meta of document.querySelectorAll(
           'meta[name="theme-color"]',
         )) {
-          meta.content = theme === "dark" ? "#1b2e1c" : "#26391f";
+          meta.content = theme === "dark" ? "#132218" : "#1c3122";
+        }
+      }
+      const validIcons = [
+        "ledger",
+        "hydrangea",
+        "potting",
+        "glasshouse",
+        "seed-packet",
+        "shield",
+        "tomato",
+        "sweet-pea",
+        "pepper",
+        "salvia",
+      ];
+      if (validIcons.includes(appIcon)) {
+        const link = document.querySelector('link[rel="icon"]');
+        if (link) {
+          link.setAttribute("href", "/icons/" + appIcon + ".png");
         }
       }
     </script>

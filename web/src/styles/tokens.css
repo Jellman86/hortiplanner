@@ -1,51 +1,50 @@
-/* Colours are taken from the Hortiplanner artwork, a lacecap hydrangea. Its leaf green
-   leads: green is for things to press. The florets are highlights with one job
-   each: periwinkle blue (--accent) for where you are, what's chosen and what's
-   just been saved; lilac (--badge) for stage badges; and blue, lilac and pink
-   together for chart series. Red is kept for problems. The two dark blocks must
-   say the same thing.
+/* Glasshouse Ledger: warm botanical linen grounds, crisp parchment surfaces and deep
+   conservatory spruce for primary actions and the sidebar. Every colour pair meets WCAG AA.
+   The two dark blocks must stay identical.
 
    Sign-in screens and bench stations keep the large sizes below, for gloved
    hands; signed-in phones and desks get tighter ones further down. */
 :root {
   color-scheme: light;
-  --background: #f5f4ea;
-  --surface: #fdfcf6;
-  --text: #1f2a1b;
-  --muted: #566040;
-  --primary: #3d5a2c;
-  --primary-hover: #2c4420;
-  --on-primary: #ffffff;
-  --line: #e0e1cc;
-  --border: #7c8562;
-  --problem: #a8231a;
-  --problem-hover: #85190f;
+  --background: #f5f2e9;
+  --surface: #fffdf8;
+  --surface-subtle: #faf8f2;
+  --text: #18261c;
+  --muted: #4f5d4e;
+  --primary: #23402a;
+  --primary-hover: #1a3220;
+  --on-primary: #faf8f2;
+  --line: #e2ddd0;
+  --border: #9a9f8c;
+  --problem: #a3261b;
+  --problem-hover: #831d14;
   --on-problem: #ffffff;
-  --success: #2a6b3c;
-  --warning: #8a5a00;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23566040' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --accent: #4a5cc0;
+  --success: #245c34;
+  --warning: #944420;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%234f5d4e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --accent: #265b63;
   --on-accent: #ffffff;
-  --accent-surface: #e7eafb;
-  --accent-text: #34409b;
-  --chart-warm: #b4532a;
-  --chart-cool: #4a5cc0;
-  --badge-surface: #f1e4f3;
-  --badge-text: #6c3b79;
-  --chart-1: #6b8cee;
-  --chart-2: #9846ab;
-  --chart-3: #e86494;
-  --sidebar: #26391f;
-  --sidebar-text: #edf0dc;
-  --sidebar-hover: rgb(255 255 255 / 10%);
-  --sidebar-line: rgb(255 255 255 / 18%);
-  --sidebar-active: #dfe4fb;
-  --sidebar-active-text: #1f2553;
+  --accent-surface: #e6f0ee;
+  --accent-text: #1b454c;
+  --chart-warm: #b5532c;
+  --chart-cool: #265b63;
+  --badge-surface: #f1e6f2;
+  --badge-text: #653573;
+  --chart-1: #2f6c74;
+  --chart-2: #3d6b47;
+  --chart-3: #be6039;
+  --sidebar: #1c3122;
+  --sidebar-text: #eef1e5;
+  --sidebar-hover: rgb(255 255 255 / 9%);
+  --sidebar-line: rgb(255 255 255 / 14%);
+  --sidebar-active: #f5f2e9;
+  --sidebar-active-text: #18281c;
   --paper: #ffffff;
-  --paper-edge: 0 0 0 1px rgb(31 42 27 / 18%), 0 4px 14px rgb(31 42 27 / 16%);
-  --shadow: 0 1px 2px rgb(31 42 27 / 8%), 0 2px 8px rgb(31 42 27 / 5%);
+  --paper-edge: 0 0 0 1px rgb(24 38 28 / 15%), 0 6px 18px rgb(24 38 28 / 14%);
+  --shadow: 0 1px 2px rgb(24 38 28 / 6%), 0 2px 6px rgb(24 38 28 / 4%);
+  --shadow-lift: 0 2px 6px rgb(24 38 28 / 9%), 0 6px 16px rgb(24 38 28 / 6%);
   --target: 4rem;
-  --radius: 0.6rem;
+  --radius: 0.625rem;
   /* One task, a split workspace, or a dashboard with room for wide data. */
   --page-focused: 48rem;
   --page-work: 76rem;
@@ -59,85 +58,89 @@
     "Segoe UI",
     sans-serif;
   font-size: 20px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --background: #111a12;
-    --surface: #1f2d20;
-    --text: #e8eddc;
-    --muted: #a8b497;
-    --primary: #a6c888;
-    --primary-hover: #badaa0;
-    --on-primary: #14210f;
-    --line: #3a4d3a;
-    --border: #74856c;
-    --problem: #ff9e8f;
-    --problem-hover: #ffb5a8;
-    --on-problem: #3d0c07;
-    --success: #8dd7a0;
-    --warning: #f0c060;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a8b497' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    --accent: #a9b7f8;
-    --on-accent: #141a42;
-    --accent-surface: #232c4d;
-    --accent-text: #c2ccfb;
-    --chart-warm: #d9744a;
-    --chart-cool: #7083e6;
-    --badge-surface: #33243a;
-    --badge-text: #e2bfe8;
-    --chart-1: #6889ea;
-    --chart-2: #a24fb4;
-    --chart-3: #e15a7b;
-    --sidebar: #1b2e1c;
-    --sidebar-text: #e6ecd6;
-    --sidebar-hover: rgb(255 255 255 / 9%);
-    --sidebar-line: rgb(255 255 255 / 14%);
-    --sidebar-active: #b3bff9;
-    --sidebar-active-text: #141a42;
+    --background: #101913;
+    --surface: #19261d;
+    --surface-subtle: #142018;
+    --text: #ecf0e4;
+    --muted: #a6b6a2;
+    --primary: #9bc98c;
+    --primary-hover: #b2daa5;
+    --on-primary: #112014;
+    --line: #2d4032;
+    --border: #5f7564;
+    --problem: #ff9d8f;
+    --problem-hover: #ffb6ab;
+    --on-problem: #3b0b06;
+    --success: #8bd49f;
+    --warning: #efb86e;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a6b6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --accent: #82c8d1;
+    --on-accent: #0f2428;
+    --accent-surface: #1b3135;
+    --accent-text: #b7e3e8;
+    --chart-warm: #dc7a52;
+    --chart-cool: #82c8d1;
+    --badge-surface: #302337;
+    --badge-text: #e3c1e9;
+    --chart-1: #6fbac4;
+    --chart-2: #7ec28b;
+    --chart-3: #e18863;
+    --sidebar: #132218;
+    --sidebar-text: #e8eee1;
+    --sidebar-hover: rgb(255 255 255 / 8%);
+    --sidebar-line: rgb(255 255 255 / 12%);
+    --sidebar-active: #273e2d;
+    --sidebar-active-text: #f3f6ec;
     --paper: #ffffff;
-    --paper-edge: 0 0 0 1px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 35%);
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+    --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
+    --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #111a12;
-  --surface: #1f2d20;
-  --text: #e8eddc;
-  --muted: #a8b497;
-  --primary: #a6c888;
-  --primary-hover: #badaa0;
-  --on-primary: #14210f;
-  --line: #3a4d3a;
-  --border: #74856c;
-  --problem: #ff9e8f;
-  --problem-hover: #ffb5a8;
-  --on-problem: #3d0c07;
-  --success: #8dd7a0;
-  --warning: #f0c060;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a8b497' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --accent: #a9b7f8;
-  --on-accent: #141a42;
-  --accent-surface: #232c4d;
-  --accent-text: #c2ccfb;
-  --chart-warm: #d9744a;
-  --chart-cool: #7083e6;
-  --badge-surface: #33243a;
-  --badge-text: #e2bfe8;
-  --chart-1: #6889ea;
-  --chart-2: #a24fb4;
-  --chart-3: #e15a7b;
-  --sidebar: #1b2e1c;
-  --sidebar-text: #e6ecd6;
-  --sidebar-hover: rgb(255 255 255 / 9%);
-  --sidebar-line: rgb(255 255 255 / 14%);
-  --sidebar-active: #b3bff9;
-  --sidebar-active-text: #141a42;
+  --background: #101913;
+  --surface: #19261d;
+  --surface-subtle: #142018;
+  --text: #ecf0e4;
+  --muted: #a6b6a2;
+  --primary: #9bc98c;
+  --primary-hover: #b2daa5;
+  --on-primary: #112014;
+  --line: #2d4032;
+  --border: #5f7564;
+  --problem: #ff9d8f;
+  --problem-hover: #ffb6ab;
+  --on-problem: #3b0b06;
+  --success: #8bd49f;
+  --warning: #efb86e;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a6b6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --accent: #82c8d1;
+  --on-accent: #0f2428;
+  --accent-surface: #1b3135;
+  --accent-text: #b7e3e8;
+  --chart-warm: #dc7a52;
+  --chart-cool: #82c8d1;
+  --badge-surface: #302337;
+  --badge-text: #e3c1e9;
+  --chart-1: #6fbac4;
+  --chart-2: #7ec28b;
+  --chart-3: #e18863;
+  --sidebar: #132218;
+  --sidebar-text: #e8eee1;
+  --sidebar-hover: rgb(255 255 255 / 8%);
+  --sidebar-line: rgb(255 255 255 / 12%);
+  --sidebar-active: #273e2d;
+  --sidebar-active-text: #f3f6ec;
   --paper: #ffffff;
-  --paper-edge: 0 0 0 1px rgb(0 0 0 / 40%), 0 4px 14px rgb(0 0 0 / 35%);
-  --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
+  --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
 }

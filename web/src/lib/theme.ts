@@ -39,6 +39,18 @@ export function applyTheme(theme: Theme) {
   } else {
     document.documentElement.dataset.theme = theme;
   }
+
+  for (const meta of document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  )) {
+    if (theme === "dark") {
+      meta.content = "#132218";
+    } else if (theme === "light") {
+      meta.content = "#1c3122";
+    } else {
+      meta.content = meta.media.includes("dark") ? "#132218" : "#1c3122";
+    }
+  }
 }
 
 export function nextTheme(theme: Theme): Theme {

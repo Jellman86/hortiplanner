@@ -2,6 +2,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { currentAppIconSrc } from "../../lib/appIcon.svelte";
   import { momentLabel } from "../../lib/dates";
   import { attempt, type Schemas } from "../../lib/types";
 
@@ -55,13 +56,7 @@
   <div class="split even">
     <section class="stack">
       <div class="about-intro">
-        <img
-          src="/logo-96.png"
-          srcset="/logo-96.png 1x, /icon-192.png 2x"
-          alt=""
-          width="64"
-          height="64"
-        />
+        <img src={currentAppIconSrc()} alt="" width="64" height="64" />
         <p>
           Simple, open-source record keeping for small plant nurseries. Scan a
           label, press what happened, and get on with the day.

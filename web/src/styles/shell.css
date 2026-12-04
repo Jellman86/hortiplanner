@@ -21,17 +21,61 @@
   gap: 0.5rem;
   box-sizing: border-box;
   height: calc(var(--topbar-height) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 1rem 0;
+  padding: env(safe-area-inset-top) 0.9rem 0;
   background: var(--sidebar);
+  box-shadow: 0 2px 10px rgb(16 26 19 / 18%);
   color: var(--sidebar-text);
   font-family: var(--heading);
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 700;
   --topbar-ring: var(--sidebar);
 }
 
+.topbar-brand-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0.2rem;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 0.6rem;
+  background: radial-gradient(circle at 35% 30%, #fcf9f2 0%, #eae3d1 100%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 24%);
+}
+
+.brand-mark-sm {
+  width: 2rem;
+  height: 2rem;
+  padding: 0.16rem;
+  border-radius: 0.5rem;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .with-sidebar .content {
   padding-top: calc(var(--topbar-height) + env(safe-area-inset-top));
+}
+
+/* On phones, use the full available screen width cleanly with comfortable thumb margins. */
+@media (max-width: 639.98px) {
+  .with-sidebar main,
+  .with-sidebar .breadcrumbs {
+    max-width: 100%;
+    padding-inline: 0.9rem;
+  }
 }
 
 .topbar-tools {
@@ -60,20 +104,23 @@
   left: 0;
   z-index: 5;
   display: flex;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0.2rem 0.25rem calc(0.2rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 95%, var(--background));
+  box-shadow: 0 -4px 16px rgb(24 38 28 / 8%);
+  backdrop-filter: blur(10px);
 }
 
 .bottom-nav button {
   flex: 1;
   flex-direction: column;
-  gap: 0.1rem;
-  min-height: 3.5rem;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 3.35rem;
   /* Little to the sides, so the five labels fit on one line on a 360px phone whatever its font. */
-  padding: 0.35rem 0.1rem;
-  border: 0;
-  border-radius: 0;
+  padding: 0.3rem 0.1rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
   background: transparent;
   color: var(--muted);
   font-size: 0.72rem;
@@ -81,20 +128,22 @@
 }
 
 .bottom-nav button:hover:not(:disabled) {
-  border: 0;
-  background: transparent;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
   color: var(--primary);
 }
 
-/* A bar above it as well as the colour, so the current place isn't told by colour alone. */
+/* A soft pill with a fine perimeter border as well as stronger ink, so the current place is obvious at a glance on a phone. */
 .bottom-nav button[aria-current="page"],
 .bottom-nav button[aria-current="page"]:hover:not(:disabled) {
-  box-shadow: inset 0 3px 0 var(--accent);
-  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--primary) 26%, transparent);
+  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .with-sidebar main {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
 }
 
 .with-sidebar .stepper-value {
@@ -120,19 +169,18 @@
     display: grid;
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     min-height: 100vh;
-    transition: grid-template-columns 0.15s ease;
   }
 
-  /* On a desk the bar is quiet: the page's own colour with a hairline beneath, so it isn't a second sidebar. The
+  /* On a desk the bar is quiet: warm parchment with a hairline beneath, so it isn't a second sidebar. The
      logo and name are in the sidebar already. */
   .with-sidebar .topbar {
     border-bottom: 1px solid var(--line);
-    background: var(--background);
+    background: var(--surface-subtle);
+    box-shadow: none;
     color: var(--text);
     font-family: inherit;
     font-size: 1rem;
-    transition: left 0.15s ease;
-    --topbar-ring: var(--background);
+    --topbar-ring: var(--surface-subtle);
   }
 
   .with-sidebar .topbar-brand-text {
@@ -160,6 +208,7 @@
   .sidebar {
     position: sticky;
     top: 0;
+    z-index: 6;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -215,6 +264,7 @@
   .sidebar button[aria-current="page"],
   .sidebar button[aria-current="page"]:hover:not(:disabled) {
     background: var(--sidebar-active);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
     color: var(--sidebar-active-text);
     font-weight: 700;
   }

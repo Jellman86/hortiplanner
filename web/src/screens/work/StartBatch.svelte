@@ -1115,11 +1115,20 @@
 {/snippet}
 
 <ActionFrame title={stages[stage - 1]} {problem} onCancel={back}>
-  <p class="muted">Step {stage} of {stages.length}</p>
-  <div class="stage-bar" aria-hidden="true">
-    {#each stages as name, index (name)}
-      <span class:reached={index < stage}></span>
-    {/each}
+  <div class="stage-head">
+    <div class="stage-summary">
+      <span>Step {stage} of {stages.length}</span>
+      {#if stage < stages.length}
+        <span>Next: {stages[stage]}</span>
+      {:else}
+        <strong>Final check</strong>
+      {/if}
+    </div>
+    <div class="stage-bar" aria-hidden="true">
+      {#each stages as name, index (name)}
+        <span class:reached={index < stage}></span>
+      {/each}
+    </div>
   </div>
   {#if chosenStock}
     <p class="muted">
