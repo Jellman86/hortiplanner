@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Schemas } from "./types";
 import {
   draftFormLines,
+  invoiceTotalsSentence,
+  nextUnsureIndex,
   rateFor,
   readNotes,
+  unsureCountSentence,
+  unsureField,
   unsureSentence,
   warningSentence,
 } from "./invoiceDraft";
@@ -122,20 +126,48 @@ describe("draftFormLines", () => {
 });
 
 describe("readNotes", () => {
-  it("says what was filled in and that everything can be changed", () => {
-    expect(readNotes(draft(), rates, null)[0]).toBe(
-      "Filled in 1 item from the invoice. Please check it against the invoice. You can change, add or remove anything before saving.",
+  it("returns structured groups with summary, tone, toCheck and details", () => {
+    const clean = readNotes(
+      draft({ lines: [line({ vatBand: "Standard" })] }),
+      rates,
+      null,
     );
-    expect(readNotes(draft({ lines: [line(), line()] }), rates, null)[0]).toBe(
-      "Filled in 2 items from the invoice. Please check them against it. You can change, add or remove anything before saving.",
+    expect(clean.tone).toBe("done");
+    expect(clean.summary).toBe(
+      "1 item has been filled in from the invoice. Please check it against the invoice before you save. You can change, add or remove anything.",
     );
-    expect(readNotes(draft({ lines: [] }), rates, null)).toEqual([
-      "No items could be found in that invoice, so please type them in yourself.",
+    expect(clean.toCheck).toEqual([]);
+    expect(clean.details).toEqual([
+      "Its VAT rate is the one that matches the VAT on the invoice.",
     ]);
+
+    const many = readNotes(
+      draft({
+        lines: [line({ vatBand: "Standard" }), line({ vatBand: "Zero" })],
+      }),
+      rates,
+      null,
+    );
+    expect(many.tone).toBe("done");
+    expect(many.summary).toBe(
+      "2 items have been filled in from the invoice. Please check them against the invoice before you save. You can change, add or remove anything.",
+    );
+    expect(many.details).toContain(
+      "Each item's VAT rate is the one that matches the VAT on the invoice.",
+    );
+
+    const empty = readNotes(draft({ lines: [] }), rates, null);
+    expect(empty).toEqual({
+      tone: "caution",
+      summary:
+        "No items could be found in that invoice, so please type them in yourself.",
+      toCheck: [],
+      details: [],
+    });
   });
 
-  it("says where the VAT rates came from, the supplier and the delivery line", () => {
-    const notes = readNotes(
+  it("folds routine details and puts unmatched suppliers and standard-rate guesses in toCheck", () => {
+    const oneNonPlant = readNotes(
       draft({
         supplierName: "Oakridge Growing Supplies",
         lines: [
@@ -147,25 +179,62 @@ describe("readNotes", () => {
       "Oakridge Growing Supplies",
     );
 
-    expect(notes).toContain(
+    expect(oneNonPlant.tone).toBe("done");
+    expect(oneNonPlant.toCheck).toEqual([]);
+    expect(oneNonPlant.details).toContain(
       "Each item's VAT rate is the one that matches the VAT on the invoice.",
     );
-    expect(notes).toContain(
-      "The delivery charge has a line of its own, marked as compost, pots and other things rather than plants.",
+    expect(oneNonPlant.details).toContain(
+      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
     );
-    expect(notes).toContain(
+    expect(oneNonPlant.details).toContain(
       "The supplier is set to Oakridge Growing Supplies, from the name on the invoice.",
     );
-    expect(
-      readNotes(draft({ supplierName: "Larkspur Seeds" }), rates, null),
-    ).toContain(
+
+    const twoNonPlants = readNotes(
+      draft({
+        lines: [
+          line({ isPlants: false, vatBand: "Standard" }),
+          line({ isPlants: false, vatBand: "Standard" }),
+        ],
+      }),
+      rates,
+      null,
+    );
+    expect(twoNonPlants.details).toContain(
+      "2 items are marked as compost, pots and other things rather than plants, so they won't start batches.",
+    );
+
+    const unmatched = readNotes(
+      draft({ supplierName: "Larkspur Seeds" }),
+      rates,
+      null,
+    );
+    expect(unmatched.tone).toBe("caution");
+    expect(unmatched.toCheck).toContain(
       "The invoice looks as if it's from Larkspur Seeds, but that doesn't match one supplier in your list, so please choose the supplier yourself.",
+    );
+    expect(unmatched.toCheck).toContain(
+      "Its VAT is at the standard rate, so please change the rate if the invoice shows a different one.",
     );
   });
 
-  it("turns warnings into whole sentences with the figures", () => {
+  it("does not repeat the rates-unavailable sentence when VAT rates could not be fetched", () => {
+    const notes = readNotes(
+      draft({ lines: [line({ vatBand: null })] }),
+      { ...rates, known: false },
+      null,
+    );
+
+    expect(notes.tone).toBe("done");
+    expect(notes.toCheck).toEqual([]);
+    expect(notes.details).toEqual([]);
+  });
+
+  it("puts DiscountSpread in details, other warnings in toCheck, and marks unsure reads as caution", () => {
     const notes = readNotes(
       draft({
+        lines: [line({ vatBand: "Standard" })],
         warnings: [
           { code: "LinesDontAddUp", found: 360, printed: "361.00" },
           { code: "DiscountSpread", found: 13.79, printed: null },
@@ -175,12 +244,31 @@ describe("readNotes", () => {
       null,
     );
 
-    expect(notes).toContain(
+    expect(notes.tone).toBe("caution");
+    expect(notes.toCheck).toContain(
       "The items add up to £360.00 before VAT, but the invoice says £361.00, so please check them.",
     );
-    expect(notes).toContain(
+    expect(notes.details).toContain(
       "A discount of £13.79 on the invoice has been taken off the items in proportion.",
     );
+
+    const unsureOnly = readNotes(
+      draft({
+        lines: [
+          line({
+            vatBand: "Standard",
+            unsure: true,
+            unsureReason: "DoesntAddUp",
+          }),
+        ],
+        warnings: [{ code: "DiscountSpread", found: 5, printed: null }],
+      }),
+      rates,
+      null,
+    );
+    expect(unsureOnly.tone).toBe("caution");
+    expect(unsureOnly.toCheck).toEqual([]);
+
     expect(
       warningSentence({ code: "VatDoesntMatch", found: 72, printed: 72.4 }),
     ).toBe(
@@ -192,5 +280,78 @@ describe("readNotes", () => {
     expect(unsureSentence("DoesntAddUp")).toBe(
       "The quantity and price on the invoice don't come to this cost, so please check it.",
     );
+  });
+});
+
+describe("unsure helpers", () => {
+  it("formats the live unsure count for zero, one and several items", () => {
+    expect(unsureCountSentence(0)).toBeNull();
+    expect(unsureCountSentence(1)).toBe("1 item needs checking.");
+    expect(unsureCountSentence(3)).toBe("3 items need checking.");
+  });
+
+  it("maps each unsure reason to its field in doubt", () => {
+    expect(unsureField(null)).toBeNull();
+    expect(unsureField("NoAmount")).toBe("net");
+    expect(unsureField("DoesntAddUp")).toBe("net");
+    expect(unsureField("VatUnclear")).toBe("vatRate");
+    expect(unsureField("VatUnclear", false)).toBe("vat");
+    expect(unsureField("Unsure")).toBe("description");
+  });
+
+  it("finds the next flagged item and wraps around to the start", () => {
+    const items = [
+      { unsureReason: null },
+      { unsureReason: "NoAmount" },
+      { unsureReason: null },
+      { unsureReason: "VatUnclear" },
+    ];
+
+    expect(nextUnsureIndex(items, null)).toBe(1);
+    expect(nextUnsureIndex(items, 1)).toBe(3);
+    expect(nextUnsureIndex(items, 3)).toBe(1);
+    expect(nextUnsureIndex([{ unsureReason: null }], null)).toBeNull();
+    expect(nextUnsureIndex([], null)).toBeNull();
+  });
+});
+
+describe("invoiceTotalsSentence", () => {
+  it("says when the form matches or differs from the invoice's printed totals", () => {
+    expect(invoiceTotalsSentence(null, 100, 20)).toBeNull();
+    expect(
+      invoiceTotalsSentence({ net: null, vat: null, total: null }, 100, 20),
+    ).toBeNull();
+
+    expect(
+      invoiceTotalsSentence(
+        { net: 136.11, vat: 23.17, total: 159.28 },
+        89.08,
+        11.47,
+      ),
+    ).toBe("The invoice's total is £159.28, with £23.17 of VAT.");
+
+    expect(
+      invoiceTotalsSentence(
+        { net: 136.11, vat: 23.17, total: 159.28 },
+        159.28,
+        23.17,
+      ),
+    ).toBe("This matches the invoice's total.");
+
+    expect(
+      invoiceTotalsSentence(
+        { net: 136.11, vat: 23.17, total: 159.28 },
+        159.28,
+        20,
+      ),
+    ).toBe("The invoice's total is £159.28, with £23.17 of VAT.");
+
+    expect(
+      invoiceTotalsSentence({ net: null, vat: null, total: 42.5 }, 40),
+    ).toBe("The invoice's total is £42.50.");
+
+    expect(
+      invoiceTotalsSentence({ net: null, vat: null, total: 42.5 }, 42.5),
+    ).toBe("This matches the invoice's total.");
   });
 });

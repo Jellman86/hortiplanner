@@ -8,7 +8,9 @@
   import DayPicker from "../DayPicker.svelte";
   import FormPanel from "../FormPanel.svelte";
   import { showForm } from "../../lib/showForm";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import Check from "@lucide/svelte/icons/check";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Eraser from "@lucide/svelte/icons/eraser";
@@ -16,11 +18,21 @@
   import ReadingProgress from "../ReadingProgress.svelte";
   import {
     draftFormLines,
+    invoiceTotalsSentence,
+    nextUnsureIndex,
     readNotes,
+    unsureCountSentence,
+    unsureField,
     unsureSentence,
+    type ReadNotice,
   } from "../../lib/invoiceDraft";
   import { readInvoice as sendInvoice } from "../../lib/upload";
-  import { stageSentence, type ReadingState } from "../../lib/readingProgress";
+  import {
+    stageAnnouncement,
+    stageKey,
+    stageSentence,
+    type ReadingState,
+  } from "../../lib/readingProgress";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -107,15 +119,91 @@
   let busy = $state(false);
   // How reading an invoice is going, or null when nothing is being read.
   let progress = $state<ReadingState | null>(null);
+  const reading = $derived(progress !== null);
   let stopReading: AbortController | null = null;
-  // The note after reading an invoice, a sentence or two to each paragraph.
-  let readNote = $state<string[]>([]);
+  // Structured outcome card shown after reading, failing or stopping an invoice read.
+  let readOutcome = $state<ReadNotice | null>(null);
+  // Persistent live region text, updated only on stage changes, completion or stopping.
+  let announcement = $state("");
   // What the invoice filled in, so "Clear the form" keeps only what the person chose themselves.
   let filledFromInvoice = $state(false);
+  let invoiceTotals = $state<Schemas["InvoiceTotals"] | null>(null);
   let readSupplierId: string | null = null;
   let readDate: string | null = null;
+  let lastJumpedKey: string | null = null;
+
+  let formElement = $state<HTMLFormElement>();
+  let invoiceInput = $state<HTMLInputElement>();
+  let chooseInvoiceButton = $state<HTMLButtonElement>();
+  let outcomeElement = $state<HTMLDivElement>();
+  let supplierSelect = $state<HTMLSelectElement>();
+
+  const unsureCount = $derived(
+    lines.filter((line) => line.unsureReason !== null).length,
+  );
+  const unsureLine = $derived(unsureCountSentence(unsureCount));
+  const outcomeTone = $derived.by(() => {
+    if (!readOutcome) {
+      return null;
+    }
+
+    if (readOutcome.tone === "problem" || readOutcome.tone === "plain") {
+      return readOutcome.tone;
+    }
+
+    if (!filledFromInvoice) {
+      return readOutcome.tone;
+    }
+
+    return readOutcome.toCheck.length > 0 || unsureCount > 0
+      ? "caution"
+      : "done";
+  });
+  const totalVat = $derived(sums.vat.reduce((sum, rate) => sum + rate.vat, 0));
+  const invoiceTotalsLine = $derived(
+    filledFromInvoice
+      ? invoiceTotalsSentence(invoiceTotals, sums.total, totalVat)
+      : null,
+  );
+  const totalsMatch = $derived(
+    invoiceTotalsLine === "This matches the invoice's total.",
+  );
 
   const maxInvoiceBytes = 10 * 1024 * 1024;
+
+  async function focusOutcome() {
+    await tick();
+    outcomeElement?.focus();
+  }
+
+  /** Scrolls to the next flagged item and focuses its field in doubt. */
+  function goToNextUnsure() {
+    const afterIndex = lastJumpedKey
+      ? lines.findIndex((line) => line.key === lastJumpedKey)
+      : -1;
+    const nextIndex = nextUnsureIndex(
+      lines,
+      afterIndex >= 0 ? afterIndex : null,
+    );
+
+    if (nextIndex === null) {
+      return;
+    }
+
+    const targetLine = lines[nextIndex];
+    lastJumpedKey = targetLine.key;
+    const card = formElement?.querySelector<HTMLElement>(
+      `[data-line-key="${targetLine.key}"]`,
+    );
+    card?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const field = unsureField(targetLine.unsureReason, ratesKnown !== false);
+    const input = field
+      ? card?.querySelector<HTMLInputElement | HTMLSelectElement>(
+          `[data-field="${field}"]`,
+        )
+      : null;
+    input?.focus({ preventScroll: true });
+  }
 
   /** Fills the form from a supplier's PDF or photographed invoice, for a person to check before saving. */
   const readInvoice = (event: Event) => {
@@ -128,42 +216,77 @@
 
     if (file.size > maxInvoiceBytes) {
       input.value = "";
-      readNote = [
-        stageSentence({ stage: "Failed", percent: null, reason: "TooLarge" }),
-      ];
+      readOutcome = {
+        tone: "problem",
+        summary: stageSentence({
+          stage: "Failed",
+          percent: null,
+          reason: "TooLarge",
+        }),
+        toCheck: [],
+        details: [],
+      };
+      announcement = "";
+      void focusOutcome();
       return;
     }
 
     return attempt(async () => {
       const controller = new AbortController();
       stopReading = controller;
-      readNote = [];
+      readOutcome = null;
+      let lastStageKey = "";
 
       try {
         const result = await sendInvoice(
           file,
-          (state) => (progress = state),
+          (state) => {
+            progress = state;
+            const key = stageKey(state);
+
+            if (key !== lastStageKey) {
+              lastStageKey = key;
+              announcement = stageAnnouncement(state);
+            }
+          },
           controller.signal,
         );
         input.value = "";
+        progress = null;
+        stopReading = null;
 
         if (result.kind === "cancelled") {
-          readNote = [stageSentence({ stage: "Cancelled", percent: null })];
+          const summary = stageSentence({ stage: "Cancelled", percent: null });
+          readOutcome = {
+            tone: "plain",
+            summary,
+            toCheck: [],
+            details: [],
+          };
+          announcement = summary;
+          await tick();
+          chooseInvoiceButton?.focus();
           return;
         }
 
         if (result.kind === "failed") {
-          readNote = [
-            stageSentence({
+          readOutcome = {
+            tone: "problem",
+            summary: stageSentence({
               stage: "Failed",
               percent: null,
               reason: result.reason ?? null,
             }),
-          ];
+            toCheck: [],
+            details: [],
+          };
+          announcement = "";
+          await focusOutcome();
           return;
         }
 
         fillFromDraft(result.draft);
+        await focusOutcome();
       } finally {
         progress = null;
         stopReading = null;
@@ -196,12 +319,17 @@
       }));
     }
 
-    filledFromInvoice = true;
-    readNote = readNotes(draft, rates, supplier?.name ?? null);
+    filledFromInvoice =
+      draft.lines.length > 0 ||
+      Boolean(draft.reference || draft.date || supplier);
+    invoiceTotals = draft.totals ?? null;
+    lastJumpedKey = null;
+    readOutcome = readNotes(draft, rates, supplier?.name ?? null);
+    announcement = readOutcome.summary;
   }
 
   /** Empties the form after an invoice filled it in, keeping the supplier and date only if the person chose them. */
-  function clearForm() {
+  async function clearForm() {
     if (supplierId === readSupplierId) {
       supplierId = "";
     }
@@ -212,11 +340,16 @@
 
     reference = "";
     lines = [emptyLine()];
-    readNote = [];
+    readOutcome = null;
     filledFromInvoice = false;
+    invoiceTotals = null;
     readSupplierId = null;
     readDate = null;
+    lastJumpedKey = null;
+    announcement = "";
     problem = "";
+    await tick();
+    supplierSelect?.focus();
   }
   let problem = $state("");
 
@@ -274,8 +407,10 @@
     supplierId = "";
     purchasedOn = today();
     reference = "";
-    readNote = [];
+    readOutcome = null;
     filledFromInvoice = false;
+    invoiceTotals = null;
+    lastJumpedKey = null;
     lines = [emptyLine()];
     problem = "";
   }
@@ -286,8 +421,10 @@
     supplierId = purchase.supplierId;
     purchasedOn = purchase.purchasedOn;
     reference = purchase.reference ?? "";
-    readNote = [];
+    readOutcome = null;
     filledFromInvoice = false;
+    invoiceTotals = null;
+    lastJumpedKey = null;
     problem = "";
     const matchedVat = matchPurchaseVatRates(
       purchase.lines,
@@ -315,7 +452,7 @@
   const save = (event: SubmitEvent) => {
     event.preventDefault();
 
-    if (busy) return;
+    if (busy || reading) return;
     return attempt(async () => {
       busy = true;
       try {
@@ -377,8 +514,10 @@
             requestId = crypto.randomUUID();
             reference = "";
             lines = [emptyLine()];
-            readNote = [];
+            readOutcome = null;
             filledFromInvoice = false;
+            invoiceTotals = null;
+            lastJumpedKey = null;
             problem = "";
             await load();
           } else {
@@ -456,216 +595,355 @@
         label={editing ? "Change this purchase" : "Add a purchase"}
         bind:open={panelOpen}
       >
-        <form class="form-card stack" onsubmit={save} data-edit-form>
+        <form
+          bind:this={formElement}
+          class="form-card stack"
+          onsubmit={save}
+          data-edit-form
+        >
           <h2 class="form-heading">
             {editing ? "Change this purchase" : "Add a purchase"}
           </h2>
+          <p class="visually-hidden" role="status">{announcement}</p>
           {#if editing}
             <p class="muted">
               Whether it's been paid, and any receipts, stay with this purchase
               when you save your changes.
             </p>
-          {/if}
-          <label>
-            Supplier
-            <select bind:value={supplierId} required disabled={headerLocked}>
-              <option value="">Choose…</option>
-              {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
-                <option value={editing.supplierId}
-                  >{editing.supplierName}</option
-                >
-              {/if}
-              {#each suppliers as supplier (supplier.id)}
-                <option value={supplier.id}>{supplier.name}</option>
-              {/each}
-            </select>
-          </label>
-          <DayPicker
-            bind:value={purchasedOn}
-            label="Date"
-            disabled={headerLocked}
-          />
-          {#if headerLocked}
-            <p class="muted">
-              {totalBatches === 1
-                ? "A batch has already been started from this purchase, so the supplier and date can't be changed."
-                : "Batches have already been started from this purchase, so the supplier and date can't be changed."}
-            </p>
-          {/if}
-          {#if !editing}
-            {#if progress}
-              <ReadingProgress
-                stage={progress.stage}
-                percent={progress.percent}
-                page={progress.page ?? null}
-                pages={progress.pages ?? null}
-                onCancel={() => stopReading?.abort()}
+          {:else}
+            <div class="invoice-reader stack tight">
+              <input
+                bind:this={invoiceInput}
+                class="visually-hidden"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                tabindex="-1"
+                aria-hidden="true"
+                onchange={readInvoice}
               />
-            {:else}
-              <label class="file-link">
-                <FileUp size={16} aria-hidden="true" />
-                <span>Fill in from an invoice PDF or photo</span>
-                <input
-                  type="file"
-                  accept="application/pdf,image/jpeg,image/png,image/webp"
-                  onchange={readInvoice}
+              {#if progress}
+                <ReadingProgress
+                  stage={progress.stage}
+                  percent={progress.percent}
+                  page={progress.page ?? null}
+                  pages={progress.pages ?? null}
+                  onCancel={() => stopReading?.abort()}
                 />
-              </label>
-            {/if}
-            {#if readNote.length > 0}
-              <div class="read-note muted" role="status">
-                {#each readNote as sentence, index (index)}<p>
-                    {sentence}
-                  </p>{/each}
-              </div>
-            {/if}
-            {#if filledFromInvoice && !progress}
-              <button type="button" class="secondary" onclick={clearForm}
-                ><Eraser size={16} aria-hidden="true" />Clear the form</button
-              >
-            {/if}
-          {/if}
-          <label>Invoice reference <input bind:value={reference} /></label>
-
-          {#each lines as line, index (line.key)}
-            <div class="card">
-              <label
-                >Item <input bind:value={line.description} required /></label
-              >
-              {#if line.unsureReason}
-                <p class="unsure-note">
-                  <TriangleAlert size={16} aria-hidden="true" />
-                  <span>{unsureSentence(line.unsureReason)}</span>
-                </p>
-              {/if}
-              <div class="segmented two" role="group" aria-label="What it is">
+              {:else}
                 <button
+                  bind:this={chooseInvoiceButton}
                   type="button"
-                  aria-pressed={line.isPlants}
-                  disabled={line.batchCount > 0 && !line.isPlants}
-                  onclick={() => (line.isPlants = true)}>Plants</button
+                  class="secondary"
+                  disabled={busy}
+                  onclick={() => invoiceInput?.click()}
+                  ><FileUp size={18} aria-hidden="true" />Fill in from an
+                  invoice</button
                 >
-                <button
-                  type="button"
-                  aria-pressed={!line.isPlants}
-                  disabled={line.batchCount > 0}
-                  onclick={() => {
-                    if (line.batchCount === 0) line.isPlants = false;
-                  }}>Compost, pots and other things</button
-                >
-              </div>
-              <label
-                >Quantity <input
-                  bind:value={line.quantity}
-                  inputmode="numeric"
-                /></label
-              >
-              <label
-                >Cost before VAT (£) <input
-                  bind:value={line.net}
-                  inputmode="decimal"
-                  required
-                /></label
-              >
-              <div class="purchase-vat">
-                {#if ratesKnown !== false}
-                  <label>
-                    VAT rate
-                    <select
-                      value={line.vatRate}
-                      onchange={(event) => {
-                        line.vatRate = Number(event.currentTarget.value);
-                        // A new rate means the VAT is worked out again.
-                        line.vatTyped = false;
-                      }}
-                    >
-                      {#each purchaseRates(standardRate, reducedRate) as rate (rate)}<option
-                          value={rate}>{rate}%</option
-                        >{/each}
-                    </select>
-                  </label>
-                {/if}
-                <label
-                  >VAT (£) <input
-                    value={vats[index]}
-                    oninput={(event) => {
-                      line.vat = event.currentTarget.value;
-                      line.vatTyped = true;
-                    }}
-                    onblur={() => {
-                      // A box left empty goes back to the VAT worked out for it.
-                      if (ratesKnown !== false && line.vat.trim() === "") {
-                        line.vatTyped = false;
-                      }
-                    }}
-                    inputmode="decimal"
-                  /></label
-                >
-              </div>
-              {#if lines.length > 1 && line.batchCount === 0}
-                <button
-                  type="button"
-                  class="link-button"
-                  onclick={() =>
-                    (lines = lines.filter((other) => other.key !== line.key))}
-                  ><Trash2 size={16} aria-hidden="true" />Remove this item</button
-                >
-              {/if}
-              {#if line.batchCount > 0}
                 <p class="muted">
-                  {line.batchCount === 1
-                    ? "A batch was started from this item, so it stays as plants and can't be removed."
-                    : `${line.batchCount} batches were started from this item, so it stays as plants and can't be removed.`}
+                  This works with a digital PDF, a scan or a photo of the
+                  invoice.
                 </p>
               {/if}
             </div>
-          {/each}
-
-          {#if ratesKnown === false}
-            <p class="muted" role="status">
-              The VAT rates couldn't be fetched just now, so please type in the
-              VAT for each item.
-            </p>
+            {#if !progress && readOutcome && outcomeTone}
+              <div
+                bind:this={outcomeElement}
+                tabindex="-1"
+                role={outcomeTone === "problem" ? "alert" : undefined}
+                class="card read-notice"
+                class:done={outcomeTone === "done"}
+                class:caution={outcomeTone === "caution"}
+                class:problem={outcomeTone === "problem"}
+                class:notice={outcomeTone === "plain"}
+              >
+                <p>{readOutcome.summary}</p>
+                {#if unsureLine}
+                  <p class="unsure-count">{unsureLine}</p>
+                  <div class="read-notice-actions">
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={goToNextUnsure}
+                      ><ArrowDown
+                        size={16}
+                        aria-hidden="true"
+                      />{unsureCount === 1
+                        ? "Go to the item to check"
+                        : "Go to the next item to check"}</button
+                    >
+                  </div>
+                {/if}
+                {#each readOutcome.toCheck as sentence, index (index)}
+                  <p>{sentence}</p>
+                {/each}
+                {#if readOutcome.details.length > 0}
+                  <details class="read-details">
+                    <summary>What was filled in</summary>
+                    <div class="read-details-body">
+                      {#each readOutcome.details as sentence, index (index)}
+                        <p>{sentence}</p>
+                      {/each}
+                    </div>
+                  </details>
+                {/if}
+                {#if filledFromInvoice}
+                  <div class="read-notice-foot">
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={clearForm}
+                      ><Eraser size={16} aria-hidden="true" />Clear the form</button
+                    >
+                  </div>
+                {/if}
+              </div>
+            {/if}
           {/if}
 
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => lines.push(emptyLine())}>Add another item</button
-          >
-          <div class="card purchase-sums">
-            <p>Cost before VAT: {money(sums.net)}</p>
-            {#if ratesKnown === false}
-              <p>
-                VAT: {money(sums.vat.reduce((sum, rate) => sum + rate.vat, 0))}
-              </p>
-            {:else}
-              {#each sums.vat as rate (rate.rate)}<p>
-                  VAT at {rate.rate}%: {money(rate.vat)}
-                </p>{/each}
-            {/if}
-            <strong>Total with VAT: {money(sums.total)}</strong>
-            {#if ratesKnown}
-              <p class="muted">
-                The VAT on each item is worked out from its rate, so that it
-                adds up to the VAT on the total, as most invoices show it. If a
-                figure doesn't match the invoice, you can type the right one in.
-              </p>
-            {/if}
-          </div>
-          <div class="form-actions">
-            <button type="submit" disabled={busy}
-              >{editing ? "Save changes" : "Save purchase"}</button
-            >
-            {#if editing}
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy}
-                onclick={reset}>Cancel</button
+          <fieldset class="stack" disabled={reading}>
+            <label>
+              Supplier
+              <select
+                bind:this={supplierSelect}
+                bind:value={supplierId}
+                required
+                disabled={headerLocked || reading}
               >
+                <option value="">Choose…</option>
+                {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
+                  <option value={editing.supplierId}
+                    >{editing.supplierName}</option
+                  >
+                {/if}
+                {#each suppliers as supplier (supplier.id)}
+                  <option value={supplier.id}>{supplier.name}</option>
+                {/each}
+              </select>
+            </label>
+            <DayPicker
+              bind:value={purchasedOn}
+              label="Date"
+              disabled={headerLocked || reading}
+            />
+            {#if headerLocked}
+              <p class="muted">
+                {totalBatches === 1
+                  ? "A batch has already been started from this purchase, so the supplier and date can't be changed."
+                  : "Batches have already been started from this purchase, so the supplier and date can't be changed."}
+              </p>
             {/if}
-          </div>
+            <label>Invoice reference <input bind:value={reference} /></label>
+
+            {#each lines as line, index (line.key)}
+              {@const doubtField = unsureField(
+                line.unsureReason,
+                ratesKnown !== false,
+              )}
+              <div
+                class="card purchase-item"
+                class:unsure-card={!!line.unsureReason}
+                data-line-key={line.key}
+              >
+                {#if lines.length > 1}
+                  <h3 class="item-heading">
+                    Item {index + 1} of {lines.length}
+                  </h3>
+                {/if}
+                {#if line.unsureReason}
+                  <div class="unsure-banner">
+                    <p class="unsure-note">
+                      <TriangleAlert size={16} aria-hidden="true" />
+                      <span>{unsureSentence(line.unsureReason)}</span>
+                    </p>
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={() => (line.unsureReason = null)}
+                      ><Check size={16} aria-hidden="true" />This item is right</button
+                    >
+                  </div>
+                {/if}
+                <label
+                  >Item <input
+                    data-field="description"
+                    class:field-unsure={doubtField === "description"}
+                    bind:value={line.description}
+                    oninput={() => {
+                      if (doubtField === "description") {
+                        line.unsureReason = null;
+                      }
+                    }}
+                    required
+                  /></label
+                >
+                <div
+                  class="segmented two purchase-kind"
+                  role="group"
+                  aria-label="What it is"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={line.isPlants}
+                    disabled={reading ||
+                      (line.batchCount > 0 && !line.isPlants)}
+                    onclick={() => (line.isPlants = true)}>Plants</button
+                  >
+                  <button
+                    type="button"
+                    aria-pressed={!line.isPlants}
+                    disabled={reading || line.batchCount > 0}
+                    onclick={() => {
+                      if (line.batchCount === 0) line.isPlants = false;
+                    }}>Compost, pots and other things</button
+                  >
+                </div>
+                <label
+                  >Quantity <input
+                    bind:value={line.quantity}
+                    inputmode="numeric"
+                  /></label
+                >
+                <label
+                  >Cost before VAT (£) <input
+                    data-field="net"
+                    class:field-unsure={doubtField === "net"}
+                    bind:value={line.net}
+                    onfocus={(event) => {
+                      if (
+                        line.unsureReason === "NoAmount" &&
+                        line.net === "0.00"
+                      ) {
+                        event.currentTarget.select();
+                      }
+                    }}
+                    oninput={() => {
+                      if (doubtField === "net") {
+                        line.unsureReason = null;
+                      }
+                    }}
+                    inputmode="decimal"
+                    required
+                  /></label
+                >
+                <div class="purchase-vat">
+                  {#if ratesKnown !== false}
+                    <label>
+                      VAT rate
+                      <select
+                        data-field="vatRate"
+                        class:field-unsure={doubtField === "vatRate"}
+                        value={line.vatRate}
+                        onchange={(event) => {
+                          line.vatRate = Number(event.currentTarget.value);
+                          // A new rate means the VAT is worked out again.
+                          line.vatTyped = false;
+                          if (doubtField === "vatRate") {
+                            line.unsureReason = null;
+                          }
+                        }}
+                      >
+                        {#each purchaseRates(standardRate, reducedRate) as rate (rate)}<option
+                            value={rate}>{rate}%</option
+                          >{/each}
+                      </select>
+                    </label>
+                  {/if}
+                  <label
+                    >VAT (£) <input
+                      data-field="vat"
+                      class:field-unsure={doubtField === "vat"}
+                      value={vats[index]}
+                      oninput={(event) => {
+                        line.vat = event.currentTarget.value;
+                        line.vatTyped = true;
+                        if (line.unsureReason === "VatUnclear") {
+                          line.unsureReason = null;
+                        }
+                      }}
+                      onblur={() => {
+                        // A box left empty goes back to the VAT worked out for it.
+                        if (ratesKnown !== false && line.vat.trim() === "") {
+                          line.vatTyped = false;
+                        }
+                      }}
+                      inputmode="decimal"
+                    /></label
+                  >
+                </div>
+                {#if lines.length > 1 && line.batchCount === 0}
+                  <button
+                    type="button"
+                    class="link-button"
+                    onclick={() =>
+                      (lines = lines.filter((other) => other.key !== line.key))}
+                    ><Trash2 size={16} aria-hidden="true" />Remove this item</button
+                  >
+                {/if}
+                {#if line.batchCount > 0}
+                  <p class="muted">
+                    {line.batchCount === 1
+                      ? "A batch was started from this item, so it stays as plants and can't be removed."
+                      : `${line.batchCount} batches were started from this item, so it stays as plants and can't be removed.`}
+                  </p>
+                {/if}
+              </div>
+            {/each}
+
+            {#if ratesKnown === false}
+              <p class="muted">
+                The VAT rates couldn't be fetched just now, so please type in
+                the VAT for each item.
+              </p>
+            {/if}
+
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => lines.push(emptyLine())}>Add another item</button
+            >
+            <div class="card purchase-sums">
+              <p>Cost before VAT: {money(sums.net)}</p>
+              {#if ratesKnown === false}
+                <p>
+                  VAT: {money(totalVat)}
+                </p>
+              {:else}
+                {#each sums.vat as rate (rate.rate)}<p>
+                    VAT at {rate.rate}%: {money(rate.vat)}
+                  </p>{/each}
+              {/if}
+              <strong>Total with VAT: {money(sums.total)}</strong>
+              {#if invoiceTotalsLine}
+                <p
+                  class:invoice-total-match={totalsMatch}
+                  class:invoice-total-diff={!totalsMatch}
+                >
+                  {invoiceTotalsLine}
+                </p>
+              {/if}
+              {#if ratesKnown}
+                <p class="muted">
+                  The VAT on each item is worked out from its rate, so that it
+                  adds up to the VAT on the total, as most invoices show it. If
+                  a figure doesn't match the invoice, you can type the right one
+                  in.
+                </p>
+              {/if}
+            </div>
+            <div class="form-actions">
+              <button type="submit" disabled={busy || reading}
+                >{editing ? "Save changes" : "Save purchase"}</button
+              >
+              {#if editing}
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy || reading}
+                  onclick={reset}>Cancel</button
+                >
+              {/if}
+            </div>
+          </fieldset>
         </form>
       </FormPanel>
     </section>
@@ -909,6 +1187,40 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+    align-items: end;
+  }
+
+  .purchase-vat label {
+    min-width: 0;
+  }
+
+  .purchase-item {
+    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .purchase-item :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Give the longer non-plants button room to wrap neatly without hyphenating in a narrow desk column. */
+  .segmented.two.purchase-kind {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .segmented.two.purchase-kind button {
+    padding: 0.4rem 0.65rem;
+    line-height: 1.25;
+    hyphens: none;
+  }
+
+  .item-heading {
+    margin: 0;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
   }
 
   /* The purchase being changed stands out in the list, so it's clear which one the form is for. */
@@ -934,26 +1246,107 @@
     margin: 0;
   }
 
-  .read-note {
-    display: grid;
-    gap: 0.35rem;
+  .invoice-total-match {
+    color: var(--success);
+    font-weight: 600;
   }
 
-  .read-note p {
+  .invoice-total-diff {
+    color: var(--warning);
+    font-weight: 600;
+  }
+
+  .read-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .read-notice.caution {
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .read-notice:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  .read-notice:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .read-notice p {
     margin: 0;
   }
 
-  /* An item read from an invoice that didn't add up says what to check. */
+  .unsure-count {
+    font-weight: 600;
+  }
+
+  .read-notice-actions,
+  .read-notice-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .read-notice-actions button {
+    padding: 0.45rem 0.8rem;
+    line-height: 1.25;
+  }
+
+  .read-notice-foot {
+    padding-top: 0.25rem;
+  }
+
+  .read-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  .read-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+  }
+
+  /* Flagged items get an amber left edge and faint amber surface, with the note at the top. */
+  .card.unsure-card {
+    border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
+    border-left: 4px solid var(--warning);
+    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  }
+
+  .unsure-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--warning) 25%, var(--line));
+  }
+
   .unsure-note {
     display: flex;
     gap: 0.4rem;
     align-items: flex-start;
     margin: 0;
-    color: var(--warning);
+    color: var(--text);
+    font-weight: 600;
   }
 
   .unsure-note :global(svg) {
     flex: none;
     margin-top: 0.15rem;
+    color: var(--warning);
+  }
+
+  .purchase-item :is(input, select).field-unsure {
+    border-color: var(--warning);
+    box-shadow: inset 0 0 0 1px var(--warning);
   }
 </style>
