@@ -19,7 +19,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         "postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395";
 
     // Every test application keeps its own pool of connections, and many run at once.
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=1000").Build();
+    // Give PostgreSQL enough /dev/shm and skip parallel gather workers on tiny test tables so CI runners don't exhaust the 64 MiB default shm.
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder(Image)
+        .WithCommand("-c", "max_connections=1000", "-c", "max_parallel_workers_per_gather=0")
+        .WithCreateParameterModifier(parameters =>
+        {
+            parameters.HostConfig ??= new();
+            parameters.HostConfig.ShmSize = 512L * 1024 * 1024;
+        })
+        .Build();
 
     // The Identity tables in the model depend on these options, as they do in the application.
     private readonly ServiceProvider services = new ServiceCollection()
