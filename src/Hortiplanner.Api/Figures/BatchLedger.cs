@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +20,32 @@ internal static class BatchLedger
         return details.RootElement.TryGetProperty("reason", out var reason) ? reason.GetString() : null;
     }
 
-    /// <summary>Every batch's work.</summary>
-    internal static async Task<Ledger> LoadAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    /// <summary>Every batch's work, read from one snapshot so work saved meanwhile can't leave a line without its event.</summary>
+    internal static Task<Ledger> LoadAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        InSnapshotAsync(db, () => LoadAllAsync(db, cancellationToken), cancellationToken);
+
+    /// <summary>Selected batches' work, read from one snapshot too.</summary>
+    internal static Task<Ledger> LoadAsync(HortiplannerDbContext db, IReadOnlyCollection<Guid> batchIds, CancellationToken cancellationToken) =>
+        InSnapshotAsync(db, () => LoadSelectedAsync(db, batchIds, cancellationToken), cancellationToken);
+
+    /// <summary>
+    /// Runs the reads in a repeatable-read transaction, unless the caller already has one open, in which case the
+    /// caller's transaction decides what is seen.
+    /// </summary>
+    private static async Task<Ledger> InSnapshotAsync(HortiplannerDbContext db, Func<Task<Ledger>> read, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+        {
+            return await read();
+        }
+
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var ledger = await read();
+        await snapshot.CommitAsync(cancellationToken);
+        return ledger;
+    }
+
+    private static async Task<Ledger> LoadAllAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var events = await db.Events
             .AsNoTracking()
@@ -37,7 +62,7 @@ internal static class BatchLedger
     /// name, any count of its trays (a count that found what was expected has no line), whatever corrects any of
     /// those, and whatever a correction corrected.
     /// </summary>
-    internal static async Task<Ledger> LoadAsync(HortiplannerDbContext db, IReadOnlyCollection<Guid> batchIds, CancellationToken cancellationToken)
+    private static async Task<Ledger> LoadSelectedAsync(HortiplannerDbContext db, IReadOnlyCollection<Guid> batchIds, CancellationToken cancellationToken)
     {
         var lines = await db.EventLines.AsNoTracking().Where(line => batchIds.Contains(line.BatchId)).ToListAsync(cancellationToken);
         var adjustments = await db.CountAdjustments.AsNoTracking().Where(adjustment => batchIds.Contains(adjustment.BatchId)).ToListAsync(cancellationToken);

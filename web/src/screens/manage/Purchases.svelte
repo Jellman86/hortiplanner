@@ -8,7 +8,7 @@
   import DayPicker from "../DayPicker.svelte";
   import FormPanel from "../FormPanel.svelte";
   import { showForm } from "../../lib/showForm";
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import Check from "@lucide/svelte/icons/check";
   import FileUp from "@lucide/svelte/icons/file-up";
@@ -19,6 +19,7 @@
   import {
     draftFormLines,
     invoiceTotalsSentence,
+    liveOutcomeTone,
     nextUnsureIndex,
     readNotes,
     unsureCountSentence,
@@ -43,7 +44,13 @@
     matchPurchaseVatRates,
     purchaseRates,
     purchaseTotals,
+    remapLineVatRates,
   } from "../../lib/purchaseVat";
+  import {
+    ratesOn,
+    type RateChange,
+    type VatRatePair,
+  } from "../../lib/vatRates";
 
   let {
     onBack,
@@ -70,25 +77,12 @@
 
   const today = () => isoDay(new Date());
   // Until the rates are fetched, a new item starts at the usual standard rate.
-  let standardRate = $state(20);
-  let reducedRate = $state(5);
+  let fallbackRates = $state<VatRatePair>({ standard: 20, reduced: 5 });
+  let rateChanges = $state<RateChange[]>([]);
+  // Rates the server checked an invoice draft with, kept until the date changes or the form resets.
+  let draftRates = $state<VatRatePair | null>(null);
   // Null while fetching; false when the rates couldn't be fetched, so the VAT is typed in by hand.
   let ratesKnown = $state<boolean | null>(null);
-
-  const emptyLine = (): FormLine => ({
-    key: crypto.randomUUID(),
-    replacesLineId: null,
-    batchCount: 0,
-    description: "",
-    quantity: "",
-    net: "",
-    vatRate: standardRate,
-    // The VAT is worked out from the rate until the person types their own figure in.
-    vat: "",
-    vatTyped: false,
-    isPlants: true,
-    unsureReason: null,
-  });
 
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
@@ -97,7 +91,27 @@
   let supplierId = $state("");
   let purchasedOn = $state(today());
   let reference = $state("");
-  let lines = $state<FormLine[]>([emptyLine()]);
+
+  const formRates = $derived(
+    draftRates ?? ratesOn(rateChanges, purchasedOn, fallbackRates),
+  );
+
+  const emptyLine = (vatRate = formRates.standard): FormLine => ({
+    key: crypto.randomUUID(),
+    replacesLineId: null,
+    batchCount: 0,
+    description: "",
+    quantity: "",
+    net: "",
+    vatRate,
+    // The VAT is worked out from the rate until the person types their own figure in.
+    vat: "",
+    vatTyped: false,
+    isPlants: true,
+    unsureReason: null,
+  });
+
+  let lines = $state<FormLine[]>([emptyLine(20)]);
   const totalBatches = $derived(
     lines.reduce((sum, line) => sum + line.batchCount, 0),
   );
@@ -121,6 +135,18 @@
   let progress = $state<ReadingState | null>(null);
   const reading = $derived(progress !== null);
   let stopReading: AbortController | null = null;
+  // Bumped whenever the form changes or tears down, so an in-flight read never touches another form.
+  let readToken = 0;
+
+  function cancelRead() {
+    readToken += 1;
+    const controller = stopReading;
+    stopReading = null;
+    progress = null;
+    controller?.abort();
+  }
+
+  onDestroy(cancelRead);
   // Structured outcome card shown after reading, failing or stopping an invoice read.
   let readOutcome = $state<ReadNotice | null>(null);
   // Persistent live region text, updated only on stage changes, completion or stopping.
@@ -142,23 +168,7 @@
     lines.filter((line) => line.unsureReason !== null).length,
   );
   const unsureLine = $derived(unsureCountSentence(unsureCount));
-  const outcomeTone = $derived.by(() => {
-    if (!readOutcome) {
-      return null;
-    }
-
-    if (readOutcome.tone === "problem" || readOutcome.tone === "plain") {
-      return readOutcome.tone;
-    }
-
-    if (!filledFromInvoice) {
-      return readOutcome.tone;
-    }
-
-    return readOutcome.toCheck.length > 0 || unsureCount > 0
-      ? "caution"
-      : "done";
-  });
+  const outcomeTone = $derived(liveOutcomeTone(readOutcome, unsureCount));
   const totalVat = $derived(sums.vat.reduce((sum, rate) => sum + rate.vat, 0));
   const invoiceTotalsLine = $derived(
     filledFromInvoice
@@ -214,6 +224,11 @@
       return;
     }
 
+    if (editing) {
+      input.value = "";
+      return;
+    }
+
     if (file.size > maxInvoiceBytes) {
       input.value = "";
       readOutcome = {
@@ -225,84 +240,126 @@
         }),
         toCheck: [],
         details: [],
+        hasItems: false,
       };
       announcement = "";
       void focusOutcome();
       return;
     }
 
-    return attempt(async () => {
-      const controller = new AbortController();
-      stopReading = controller;
-      readOutcome = null;
-      let lastStageKey = "";
+    cancelRead();
+    const token = readToken;
+    const stale = () => token !== readToken || editing !== null;
 
-      try {
-        const result = await sendInvoice(
-          file,
-          (state) => {
-            progress = state;
-            const key = stageKey(state);
+    return attempt(
+      async () => {
+        const controller = new AbortController();
+        stopReading = controller;
+        readOutcome = null;
+        let lastStageKey = "";
 
-            if (key !== lastStageKey) {
-              lastStageKey = key;
-              announcement = stageAnnouncement(state);
-            }
-          },
-          controller.signal,
-        );
-        input.value = "";
-        progress = null;
-        stopReading = null;
+        try {
+          const result = await sendInvoice(
+            file,
+            (state) => {
+              if (stale()) {
+                return;
+              }
 
-        if (result.kind === "cancelled") {
-          const summary = stageSentence({ stage: "Cancelled", percent: null });
-          readOutcome = {
-            tone: "plain",
-            summary,
-            toCheck: [],
-            details: [],
-          };
-          announcement = summary;
-          await tick();
-          chooseInvoiceButton?.focus();
-          return;
-        }
+              progress = state;
+              const key = stageKey(state);
 
-        if (result.kind === "failed") {
-          readOutcome = {
-            tone: "problem",
-            summary: stageSentence({
-              stage: "Failed",
+              if (key !== lastStageKey) {
+                lastStageKey = key;
+                announcement = stageAnnouncement(state);
+              }
+            },
+            controller.signal,
+          );
+
+          if (stale()) {
+            return;
+          }
+
+          input.value = "";
+          progress = null;
+          stopReading = null;
+
+          if (result.kind === "cancelled") {
+            const summary = stageSentence({
+              stage: "Cancelled",
               percent: null,
-              reason: result.reason ?? null,
-            }),
-            toCheck: [],
-            details: [],
-          };
-          announcement = "";
-          await focusOutcome();
-          return;
-        }
+            });
+            readOutcome = {
+              tone: "plain",
+              summary,
+              toCheck: [],
+              details: [],
+              hasItems: false,
+            };
+            announcement = summary;
+            await tick();
+            if (!stale()) {
+              chooseInvoiceButton?.focus();
+            }
+            return;
+          }
 
-        fillFromDraft(result.draft);
-        await focusOutcome();
-      } finally {
-        progress = null;
-        stopReading = null;
-      }
-    }, setProblem);
+          if (result.kind === "failed") {
+            readOutcome = {
+              tone: "problem",
+              summary: stageSentence({
+                stage: "Failed",
+                percent: null,
+                reason: result.reason ?? null,
+              }),
+              toCheck: [],
+              details: [],
+              hasItems: false,
+            };
+            announcement = "";
+            await focusOutcome();
+            return;
+          }
+
+          fillFromDraft(result.draft);
+          await focusOutcome();
+        } finally {
+          if (token === readToken) {
+            progress = null;
+            stopReading = null;
+          }
+        }
+      },
+      (message) => {
+        if (!stale()) {
+          setProblem(message);
+        }
+      },
+    );
   };
 
   function fillFromDraft(draft: Schemas["InvoiceDraft"]) {
+    const previousRates = formRates;
+    const nextDate = draft.date ?? purchasedOn;
+    const nextDraftRates =
+      draft.vatRates != null
+        ? {
+            standard: Number(draft.vatRates.standard),
+            reduced: Number(draft.vatRates.reduced),
+          }
+        : null;
+    const effectiveRates =
+      nextDraftRates ?? ratesOn(rateChanges, nextDate, fallbackRates);
     const rates = {
-      standard: standardRate,
-      reduced: reducedRate,
+      standard: effectiveRates.standard,
+      reduced: effectiveRates.reduced,
       known: ratesKnown !== false,
     };
     const supplier = suppliers.find((option) => option.id === draft.supplierId);
     reference = draft.reference ?? reference;
-    purchasedOn = draft.date ?? purchasedOn;
+    purchasedOn = nextDate;
+    draftRates = nextDraftRates;
     readDate = draft.date ?? null;
 
     if (supplier) {
@@ -317,6 +374,8 @@
         replacesLineId: null,
         batchCount: 0,
       }));
+    } else if (ratesKnown !== false) {
+      lines = remapLineVatRates(lines, previousRates, effectiveRates);
     }
 
     filledFromInvoice =
@@ -326,6 +385,21 @@
     lastJumpedKey = null;
     readOutcome = readNotes(draft, rates, supplier?.name ?? null);
     announcement = readOutcome.summary;
+  }
+
+  function changePurchasedOn(nextDay: string) {
+    if (nextDay === purchasedOn) {
+      return;
+    }
+
+    const previousRates = formRates;
+    purchasedOn = nextDay;
+    draftRates = null;
+    const nextRates = ratesOn(rateChanges, nextDay, fallbackRates);
+
+    if (ratesKnown !== false) {
+      lines = remapLineVatRates(lines, previousRates, nextRates);
+    }
   }
 
   /** Empties the form after an invoice filled it in, keeping the supplier and date only if the person chose them. */
@@ -338,6 +412,7 @@
       purchasedOn = today();
     }
 
+    draftRates = null;
     reference = "";
     lines = [emptyLine()];
     readOutcome = null;
@@ -365,7 +440,7 @@
       ),
   );
 
-  /** The standard and reduced rates set under Settings, which a new item starts at. */
+  /** The standard and reduced rates set under Settings, with their history so earlier dates get their own rates. */
   async function loadRates() {
     try {
       const { data } = await api.GET("/api/settings/vat-rates");
@@ -377,13 +452,17 @@
 
       const untouched =
         !editing && lines.every((line) => line.net.trim() === "");
-      standardRate = Number(data.standard);
-      reducedRate = Number(data.reduced);
+      const previousRates = formRates;
+      fallbackRates = {
+        standard: Number(data.standard),
+        reduced: Number(data.reduced),
+      };
+      rateChanges = data.changes ?? [];
       ratesKnown = true;
 
       // Lines started before the rates arrived move to them, as long as nothing has been typed yet.
       if (untouched) {
-        lines = lines.map((line) => ({ ...line, vatRate: standardRate }));
+        lines = remapLineVatRates(lines, previousRates, formRates);
       }
     } catch {
       ratesKnown = false;
@@ -402,34 +481,43 @@
   );
 
   function reset() {
+    cancelRead();
     editing = null;
     requestId = crypto.randomUUID();
     supplierId = "";
     purchasedOn = today();
+    draftRates = null;
     reference = "";
     readOutcome = null;
     filledFromInvoice = false;
     invoiceTotals = null;
+    readSupplierId = null;
+    readDate = null;
     lastJumpedKey = null;
     lines = [emptyLine()];
     problem = "";
   }
 
   function editPurchase(purchase: Schemas["PurchaseResponse"]) {
+    cancelRead();
     editing = purchase;
     requestId = crypto.randomUUID();
     supplierId = purchase.supplierId;
     purchasedOn = purchase.purchasedOn;
+    draftRates = null;
     reference = purchase.reference ?? "";
     readOutcome = null;
     filledFromInvoice = false;
     invoiceTotals = null;
+    readSupplierId = null;
+    readDate = null;
     lastJumpedKey = null;
     problem = "";
+    const dayRates = ratesOn(rateChanges, purchase.purchasedOn, fallbackRates);
     const matchedVat = matchPurchaseVatRates(
       purchase.lines,
-      standardRate,
-      reducedRate,
+      dayRates.standard,
+      dayRates.reduced,
       ratesKnown !== false,
     );
     lines = purchase.lines.map((line, index) => ({
@@ -513,10 +601,13 @@
           if (response.ok) {
             requestId = crypto.randomUUID();
             reference = "";
+            draftRates = null;
             lines = [emptyLine()];
             readOutcome = null;
             filledFromInvoice = false;
             invoiceTotals = null;
+            readSupplierId = null;
+            readDate = null;
             lastJumpedKey = null;
             problem = "";
             await load();
@@ -721,7 +812,7 @@
               </select>
             </label>
             <DayPicker
-              bind:value={purchasedOn}
+              bind:value={() => purchasedOn, changePurchasedOn}
               label="Date"
               disabled={headerLocked || reading}
             />
@@ -842,7 +933,7 @@
                           }
                         }}
                       >
-                        {#each purchaseRates(standardRate, reducedRate) as rate (rate)}<option
+                        {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}<option
                             value={rate}>{rate}%</option
                           >{/each}
                       </select>

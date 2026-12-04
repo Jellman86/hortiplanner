@@ -153,6 +153,43 @@ public sealed class InvoiceReaderTests
         Assert.Equal(["NoTableFound"], Codes(draft));
     }
 
+    /// <summary>A row of words at the given left edges, each about 6 points a letter wide, as a PDF's text would give.</summary>
+    private static TextRow Row(double y, params (string Text, double Left)[] words) =>
+        new(1, y, [.. words.Select(word => new TextWord(word.Text, word.Left, word.Left + (word.Text.Length * 6.0), y, 10))]);
+
+    [Fact]
+    public void Without_headings_an_amount_is_read_whole_and_keeps_its_sign()
+    {
+        var reading = InvoiceReader.Read(
+            [
+                Row(700, ("10", 40), ("Terracotta", 60), ("pots", 130), ("1234.56", 400)),
+                Row(680, ("2", 40), ("Broken", 60), ("pots", 110), ("-20.00", 400)),
+                Row(660, ("1", 40), ("Strawberry", 60), ("runners", 130), ("15.00", 400), ("CR", 440)),
+                Row(640, ("3", 40), ("Seed", 60), ("trays", 100), ("-", 392), ("£", 396), ("4.50", 400)),
+            ],
+            Nursery);
+
+        Assert.Equal([1234.56m, -20.00m, -15.00m, -4.50m], reading.Lines.Select(line => line.Net));
+        Assert.Equal([10m, 2m, 1m, 3m], reading.Lines.Select(line => line.Quantity));
+    }
+
+    [Fact]
+    public void Vat_printed_on_a_line_is_kept_when_the_invoice_has_no_totals()
+    {
+        var reading = InvoiceReader.Read(
+            [
+                Row(700, ("Description", 40), ("Qty", 250), ("Net", 330), ("VAT", 420), ("Amount", 442)),
+                Row(680, ("Lavender", 40), ("pots", 95), ("10", 250), ("9.00", 330), ("1.80", 420)),
+            ],
+            Nursery);
+
+        Assert.Equal(("Lavender pots", 10m, 9.00m, 1.80m), Assert.Single(reading.Lines) is var read ? (read.Description, read.Quantity, read.Net, read.VatAmount) : default);
+        var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(20, 5));
+
+        Assert.Equal(1.80m, Assert.Single(draft.Lines).Vat);
+        Assert.Null(draft.VatRounding);
+    }
+
     [Fact]
     public void A_discount_is_shared_by_largest_remainder_and_adds_up()
     {

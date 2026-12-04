@@ -99,8 +99,38 @@ describe("a sale", () => {
       describeRecent(sale({ sale: "tray", priceEach: 4.5, vatRate: 0 })),
     ).toMatch(/^Sold 3 .+ from C000001$/);
     expect(describeRecent(sale({}))).toMatch(/^Sold 3 .+ on an invoice$/);
+    expect(
+      describeRecent(
+        action({
+          type: "Sold",
+          details: { creditNote: true, invoiceNumber: 42 },
+          lines: [{ ...line, quantityChange: 3 }],
+        }),
+      ),
+    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 42");
+    expect(
+      describeRecent(
+        action({
+          type: "Sold",
+          details: {},
+          lines: [{ ...line, quantityChange: 3 }],
+        }),
+      ),
+    ).toBe("Returned 3 Lavender 'Hidcote' by a credit note");
+    expect(
+      describeRecent(
+        action({
+          type: "Sold",
+          details: { creditNote: true, invoiceNumber: 7 },
+          lines: [{ ...line, quantityChange: -3 }],
+        }),
+      ),
+    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 7");
     expect(canUndo("Sold", { sale: "tray" })).toBe(true);
     expect(canUndo("Sold", {})).toBe(false);
+    expect(canUndo("Sold", { creditNote: true, invoiceNumber: 42 })).toBe(
+      false,
+    );
     expect(canUndo("Examined", { forPassport: true })).toBe(false);
     expect(canUndo("Lost", {})).toBe(true);
   });

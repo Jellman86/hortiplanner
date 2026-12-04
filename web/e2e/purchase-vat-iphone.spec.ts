@@ -8,11 +8,13 @@ async function standIn(
   saved: unknown[],
   {
     ratesFail = false,
+    rateChanges = [] as unknown[],
     purchases = [] as unknown[],
     onCorrect,
     onRead,
   }: {
     ratesFail?: boolean;
+    rateChanges?: unknown[];
     purchases?: unknown[];
     onRead?: () => Promise<string>;
     onCorrect?: (
@@ -59,7 +61,7 @@ async function standIn(
       await (ratesFail
         ? route.fulfill({ status: 500, body: "" })
         : route.fulfill({
-            json: { standard: 20, reduced: 5, changes: [] },
+            json: { standard: 20, reduced: 5, changes: rateChanges },
           }));
       return;
     }
@@ -753,4 +755,270 @@ test("a photographed invoice failure shows a focused red alert card when OCR is 
     ),
   ).toBeVisible();
   await expectAccessible(page, "Purchases, invoice read failed");
+});
+
+test("pressing Change while an invoice is reading cancels the read and keeps the saved purchase", async ({
+  page,
+}) => {
+  const purchaseId = "0193a6f0-0000-7000-8000-0000000000c2";
+  const lineId = "0193a6f0-0000-7000-8000-0000000000e9";
+  let answer: (body: string) => void = () => undefined;
+  const corrections: { id: string; body: Record<string, unknown> }[] = [];
+
+  await standIn(page, [], {
+    purchases: [
+      {
+        id: purchaseId,
+        supplierId: hillside,
+        supplierName: "Hillside Plants",
+        purchasedOn: "2026-04-10",
+        reference: "INV-SAVED",
+        notes: null,
+        paidOn: null,
+        voided: false,
+        netTotal: 25,
+        vatTotal: 5,
+        lines: [
+          {
+            id: lineId,
+            description: "Saved compost",
+            quantity: 5,
+            netCost: 25,
+            vat: 5,
+            batchCount: 0,
+            isPlants: false,
+          },
+        ],
+        receiptIds: [],
+      },
+    ],
+    onRead: () => new Promise<string>((resolve) => (answer = resolve)),
+    onCorrect: (id, body) => {
+      corrections.push({ id, body });
+      return { status: 201, json: { id: body.id } };
+    },
+  });
+
+  await openPurchases(page);
+  await fileInput(page).setInputFiles(pdf);
+  await expect(
+    page.getByRole("progressbar", { name: "Reading the invoice" }),
+  ).toBeVisible();
+
+  await button(page, "Change").click();
+  await expect(
+    page.getByRole("heading", { name: "Change this purchase" }),
+  ).toBeVisible();
+
+  // Let the delayed read finish after switching to the saved purchase's edit form.
+  answer(streamed);
+  await page.waitForTimeout(150);
+
+  await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-SAVED");
+  const items = page.locator(".card.purchase-item");
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0).getByLabel("Item")).toHaveValue("Saved compost");
+  await expect(items.nth(0).getByLabel("Cost before VAT (£)")).toHaveValue(
+    "25.00",
+  );
+  await expect(items.nth(0).getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "5.00",
+  );
+  await expect(page.locator(".read-notice")).toHaveCount(0);
+
+  await button(page, "Save changes").click();
+  await expect.poll(() => corrections.length).toBe(1);
+  expect(corrections[0].id).toBe(purchaseId);
+  expect(corrections[0].body).toMatchObject({
+    supplierId: hillside,
+    purchasedOn: "2026-04-10",
+    reference: "INV-SAVED",
+    lines: [
+      {
+        description: "Saved compost",
+        quantity: 5,
+        netCost: 25,
+        vat: 5,
+        isPlants: false,
+        replacesLineId: lineId,
+      },
+    ],
+  });
+});
+
+test("a backdated invoice at 17.5% opens with £17.50 VAT on £100 and no false totals warning", async ({
+  page,
+}) => {
+  const backdated = [
+    { stage: "Reading" },
+    { stage: "Checking" },
+    {
+      stage: "Done",
+      draft: {
+        reference: "INV-2010",
+        date: "2010-06-01",
+        supplierName: "Hillside Plants",
+        supplierId: hillside,
+        totals: { net: 100, vat: 17.5, total: 117.5 },
+        vatRounding: "Total",
+        source: "TextLayer",
+        warnings: [],
+        vatRates: { standard: 17.5, reduced: 5 },
+        lines: [
+          {
+            description: "Heather 9cm",
+            quantity: 50,
+            netCost: 100,
+            unitPrice: 2,
+            vatBand: "Standard",
+            vat: null,
+            isPlants: true,
+            unsure: false,
+            unsureReason: null,
+          },
+        ],
+      },
+    },
+  ]
+    .map((line) => JSON.stringify(line))
+    .join("\n");
+
+  await standIn(page, [], {
+    rateChanges: [
+      {
+        band: "Standard",
+        percent: 17.5,
+        from: "2000-01-01",
+        setBy: null,
+        setAt: "2000-01-01T00:00:00Z",
+      },
+      {
+        band: "Reduced",
+        percent: 5,
+        from: "2000-01-01",
+        setBy: null,
+        setAt: "2000-01-01T00:00:00Z",
+      },
+      {
+        band: "Standard",
+        percent: 20,
+        from: "2011-01-04",
+        setBy: "Sam Fielding",
+        setAt: "2011-01-04T09:00:00Z",
+      },
+    ],
+    onRead: () => Promise.resolve(backdated),
+  });
+
+  await openPurchases(page);
+  await fileInput(page).setInputFiles(pdf);
+
+  const notice = page.locator(".read-notice");
+  await expect(notice).toHaveClass(/\bdone\b/);
+  await expect(page.getByLabel("VAT rate")).toHaveValue("17.5");
+  await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "17.50",
+  );
+  await expect(page.getByText("VAT at 17.5%: £17.50")).toBeVisible();
+  await expect(page.getByText("Total with VAT: £117.50")).toBeVisible();
+  await expect(
+    page.getByText("This matches the invoice's total."),
+  ).toBeVisible();
+
+  // Moving the date across the rate change updates untyped lines to today's standard rate.
+  await page
+    .locator("fieldset.day-picker")
+    .getByRole("button", { name: "Today" })
+    .click();
+  await expect(page.getByLabel("VAT rate")).toHaveValue("20");
+  await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue(
+    "20.00",
+  );
+});
+
+test("unread scanned pages stay amber and a read with no items never turns blue", async ({
+  page,
+}) => {
+  const replies = [
+    [
+      { stage: "Reading" },
+      {
+        stage: "Done",
+        draft: {
+          reference: "INV-MIXED",
+          date: "2026-10-05",
+          supplierName: "Hillside Plants",
+          supplierId: hillside,
+          totals: { net: 50, vat: 10, total: 60 },
+          vatRounding: "Total",
+          source: "TextLayer",
+          warnings: [{ code: "ScannedPagesNotRead", found: 2, printed: null }],
+          lines: [
+            {
+              description: "Sage 9cm",
+              quantity: 25,
+              netCost: 50,
+              unitPrice: 2,
+              vatBand: "Standard",
+              vat: null,
+              isPlants: true,
+              unsure: false,
+              unsureReason: null,
+            },
+          ],
+        },
+      },
+    ]
+      .map((line) => JSON.stringify(line))
+      .join("\n"),
+    [
+      { stage: "Reading" },
+      {
+        stage: "Done",
+        draft: {
+          reference: "INV-EMPTY",
+          date: "2026-10-05",
+          supplierName: "Hillside Plants",
+          supplierId: hillside,
+          totals: { net: null, vat: null, total: null },
+          vatRounding: null,
+          source: "TextLayer",
+          warnings: [],
+          lines: [],
+        },
+      },
+    ]
+      .map((line) => JSON.stringify(line))
+      .join("\n"),
+  ];
+  let call = 0;
+
+  await standIn(page, [], {
+    onRead: () => Promise.resolve(replies[call++]),
+  });
+
+  await openPurchases(page);
+  await fileInput(page).setInputFiles(pdf);
+
+  const notice = page.locator(".read-notice");
+  await expect(notice).toHaveClass(/\bcaution\b/);
+  await expect(
+    notice.getByText(
+      "2 scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.",
+    ),
+  ).toBeVisible();
+
+  await notice.getByRole("button", { name: "Clear the form" }).click();
+  await fileInput(page).setInputFiles(pdf);
+
+  await expect(notice).toHaveClass(/\bcaution\b/);
+  await expect(notice).not.toHaveClass(/\bdone\b/);
+  await expect(
+    notice.getByText(
+      "No items could be found in that invoice, so please type them in yourself.",
+    ),
+  ).toBeVisible();
+  await expect(
+    notice.getByRole("button", { name: "Clear the form" }),
+  ).toBeVisible();
 });

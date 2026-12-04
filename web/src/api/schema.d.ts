@@ -9458,6 +9458,7 @@ export interface components {
             vatRounding: null | string;
             warnings: components["schemas"]["InvoiceWarning"][];
             source: string;
+            vatRates?: null | components["schemas"]["InvoiceVatRates"];
         };
         InvoiceIssued: {
             /** Format: uuid */
@@ -9518,6 +9519,12 @@ export interface components {
             vat: null | number | string;
             /** Format: double */
             total: null | number | string;
+        };
+        InvoiceVatRates: {
+            /** Format: double */
+            standard: number | string;
+            /** Format: double */
+            reduced: number | string;
         };
         InvoiceWarning: {
             code: string;

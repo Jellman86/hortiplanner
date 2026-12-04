@@ -255,9 +255,44 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
         Assert.Equal("Geranium 'Rozanne' 1L pot, tray 1", lines[0].GetProperty("description").GetString());
         Assert.Equal("Geranium 'Rozanne' 1L pot, tray 45", lines[44].GetProperty("description").GetString());
 
+        // Without the reader for scans, the digital page's items are kept and the person is told a scanned page wasn't read.
         await using var withoutOcr = await TwoPersonNursery.CreateAsync(database);
         using var unavailable = await ReadAsync(withoutOcr.Owner, mixed);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, unavailable.StatusCode);
+        var partial = Json(await unavailable.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("TextLayer", partial.GetProperty("source").GetString());
+        Assert.True(partial.GetProperty("lines").GetArrayLength() > 0);
+        var skipped = partial.GetProperty("warnings").EnumerateArray().Single(warning => string.Equals(warning.GetProperty("code").GetString(), "ScannedPagesNotRead", StringComparison.Ordinal));
+        Assert.Equal(1m, skipped.GetProperty("found").GetDecimal());
+    }
+
+    [Fact]
+    public async Task A_scan_set_into_a_page_is_read_but_a_logo_is_not()
+    {
+        var original = await InvoiceFixtures.PdfAsync("two-pages");
+        using var digital = PdfDocument.Open(original);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP8//8/AwwwMSAB3BwAlm4DBfIlvvkAAAAASUVORK5CYII=");
+        using var builder = new PdfDocumentBuilder();
+        builder.AddPage(digital, 1);
+        // A receipt-sized scan two-thirds of the way across and about a third of the way down the page.
+        builder.AddPage(595, 842).AddPng(png, new PdfRectangle(100, 400, 500, 700));
+        // A small logo on an otherwise blank page.
+        builder.AddPage(595, 842).AddPng(png, new PdfRectangle(40, 760, 140, 810));
+        var requested = new List<string>();
+        using var handler = new StubOcrHandler(request =>
+        {
+            requested.Add(Assert.Single(request.Headers.GetValues("X-Invoice-Ocr-Pages")));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"stage":"Done","rows":[]}""", Encoding.UTF8, "application/x-ndjson"),
+            };
+        });
+
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: handler, settings: ("InvoiceOcr:Url", "http://ocr.local:8081"));
+        using var response = await ReadAsync(nursery.Owner, builder.Build());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["2"], requested);
     }
 
     private sealed class StubOcrHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

@@ -207,12 +207,43 @@ export function isRecorded(
 }
 
 /**
- * Whether a piece of work can be undone from Record or a tray: not an invoice's sale, which a credit note reverses,
+ * Whether a piece of work can be undone from Record or a tray: not an invoice's sale or credit return,
  * and not an examination for a plant passport. A sale recorded from a tray can be.
  */
 export function canUndo(type: string, details: unknown): boolean {
-  const said = details as { sale?: string; forPassport?: boolean } | null;
-  return (type !== "Sold" || said?.sale === "tray") && !said?.forPassport;
+  const said = details as {
+    sale?: string;
+    forPassport?: boolean;
+    creditNote?: boolean;
+  } | null;
+  return (
+    (type !== "Sold" || (said?.sale === "tray" && !said?.creditNote)) &&
+    !said?.forPassport
+  );
+}
+
+/** Whether a Sold event is a credit note putting plants back rather than taking them out. */
+export function isCreditReturn(
+  quantity: number | string | null | undefined,
+  details: unknown,
+): boolean {
+  const said = details as { creditNote?: unknown } | null;
+  return Number(quantity ?? 0) > 0 || Boolean(said?.creditNote);
+}
+
+/** Plain words for plants returned to stock by a credit note. */
+export function creditReturnWords(
+  quantity: number,
+  details: unknown,
+  plant = "",
+): string {
+  const number = (details as { invoiceNumber?: unknown } | null)?.invoiceNumber;
+  const text =
+    number === null || number === undefined ? "" : String(number).trim();
+  const what = plant ? `${quantity} ${plant}` : `${quantity}`;
+  return text
+    ? `Returned ${what} by credit note ${text}`
+    : `Returned ${what} by a credit note`;
 }
 
 /** Plain words for an outcome that didn't record anything. */
@@ -390,6 +421,10 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
     case "Note":
       return `Note on ${action.labelCode}`;
     case "Sold":
+      if (isCreditReturn(line?.quantityChange, details)) {
+        return creditReturnWords(quantity, details, plant);
+      }
+
       return details?.sale === "tray"
         ? `Sold ${quantity} ${plant} from ${action.labelCode}`
         : `Sold ${quantity} ${plant} on an invoice`;

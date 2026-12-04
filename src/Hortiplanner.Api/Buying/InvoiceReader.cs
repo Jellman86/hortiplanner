@@ -39,14 +39,21 @@ internal static partial class InvoiceReader
     /// <summary>Without a table: a line with words, a quantity and a final amount, that isn't a total.</summary>
     private static ReadLine? ItemOf(TextRow row)
     {
-        var line = row.Text;
-
-        if (NotAnItemPattern().IsMatch(line) || AmountAtEndPattern().Match(line) is not { Success: true } amount)
+        if (NotAnItemPattern().IsMatch(row.Text) || row.Words.Count < 2)
         {
             return null;
         }
 
-        var tokens = line[..amount.Index].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // The amount must end the line, read whole and with its sign by the same parser as a table, so "1,234.56" or
+        // "1234.56" is never cut short and "-20.00" stays a credit.
+        var (amount, start) = EndingAmount(row.Words);
+
+        if (amount is not { } net)
+        {
+            return null;
+        }
+
+        var tokens = row.Words.Take(start).Select(word => word.Text).ToList();
         var description = string.Join(' ', tokens.Where(token => token.Any(char.IsLetter)));
         var quantity = tokens.Select(token => int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (int?)null).FirstOrDefault(number => number is > 0 and < 100_000);
 
@@ -55,12 +62,25 @@ internal static partial class InvoiceReader
             return null;
         }
 
-        var net = decimal.Parse(amount.Groups["amount"].Value.Replace(",", string.Empty, StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture);
         return new ReadLine(description, quantity, null, net) { IsCarriage = InvoiceLabels.IsCarriage(description) };
     }
 
-    [GeneratedRegex(@"£?\s*(?<amount>\d{1,3}(?:,\d{3}){0,7}\.\d{2})\s*$", RegexOptions.ExplicitCapture, MatchTimeout)]
-    private static partial Regex AmountAtEndPattern();
+    /// <summary>The amount that ends a row, taking in a £ or minus written as words of their own just before it.</summary>
+    private static (decimal? Amount, int Start) EndingAmount(IReadOnlyList<TextWord> words)
+    {
+        // A credit can be marked by "CR" or a minus written after the amount, as a word of its own.
+        var last = words[^1].Text is "CR" or "cr" or "Cr" or "-" && words.Count > 2 ? words.Count - 2 : words.Count - 1;
+        var start = last;
+
+        while (start > 0 && last - start < 2 && words[start - 1].Text is "-" or "£" or "-£")
+        {
+            start--;
+        }
+
+        return InvoiceAmounts.Money(TextRow.TextOf(words.Skip(start)), wholeAllowed: false) is { } amount
+            ? (amount, start)
+            : (null, words.Count);
+    }
 
     [GeneratedRegex(@"\b(?:sub-?total|total|vat|balance|amount due|paid|payment|discount)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex NotAnItemPattern();

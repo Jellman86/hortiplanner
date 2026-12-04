@@ -13,6 +13,7 @@ internal static class InvoiceReconciler
     public const string DiscountNotSpread = "DiscountNotSpread";
     public const string DiscountsDontAddUp = "DiscountsDontAddUp";
     public const string NoTableFound = "NoTableFound";
+    public const string ScannedPagesNotRead = "ScannedPagesNotRead";
     public const string DoesntAddUp = "DoesntAddUp";
     public const string VatUnclear = "VatUnclear";
     public const string NoAmount = "NoAmount";
@@ -178,7 +179,13 @@ internal static class InvoiceReconciler
 
         if (vat is null)
         {
-            lines.ForEach(line => line.Band = line.PrintedBand);
+            // Nothing invoice-wide to check against, but VAT printed on a line is still what was charged.
+            foreach (var line in lines)
+            {
+                line.Band = line.PrintedBand;
+                line.Vat = line.PrintedVat;
+            }
+
             return null;
         }
 

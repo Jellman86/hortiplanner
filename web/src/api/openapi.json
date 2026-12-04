@@ -10111,6 +10111,16 @@
           },
           "source": {
             "type": "string"
+          },
+          "vatRates": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InvoiceVatRates"
+              }
+            ]
           }
         }
       },
@@ -10345,6 +10355,31 @@
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "InvoiceVatRates": {
+        "required": [
+          "standard",
+          "reduced"
+        ],
+        "type": "object",
+        "properties": {
+          "standard": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reduced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
               "number",
               "string"
             ],

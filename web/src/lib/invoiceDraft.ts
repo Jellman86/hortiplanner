@@ -58,7 +58,7 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
         quantity !== null && Number.isInteger(quantity) ? String(quantity) : "",
       net: Number(line.netCost).toFixed(2),
       vatRate,
-      vat: rates.known && vat !== null ? vat.toFixed(2) : "",
+      vat: vat !== null ? vat.toFixed(2) : "",
       vatTyped: !rates.known || vat !== null,
       isPlants: line.isPlants,
       unsureReason: line.unsure ? (line.unsureReason ?? "Unsure") : null,
@@ -89,6 +89,12 @@ export function warningSentence(warning: Schemas["InvoiceWarning"]): string {
       return `The discounts on the items add up to ${found}, but the invoice says ${printed}, so please check each item's cost.`;
     case "NoTableFound":
       return "The table of items couldn't be found on the invoice, so the items were picked out one line at a time. Please check them carefully.";
+    case "ScannedPagesNotRead": {
+      const pages = Math.max(1, Math.round(asNumber(warning.found) ?? 1));
+      return pages === 1
+        ? "1 scanned page of this invoice couldn't be read just now, so its items aren't here. Please add them from the invoice."
+        : `${pages} scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.`;
+    }
     default:
       return "Something on the invoice didn't add up, so please check the items carefully.";
   }
@@ -116,6 +122,28 @@ export interface ReadNotice {
   summary: string;
   toCheck: string[];
   details: string[];
+  hasItems: boolean;
+}
+
+/**
+ * The notice's live tone as flagged items are checked off: a caution notice turns blue only once items were
+ * filled in, nothing else is left to check, and no item is still in doubt.
+ */
+export function liveOutcomeTone(
+  outcome: ReadNotice | null,
+  unsureCount: number,
+): ReadNoticeTone | null {
+  if (!outcome) {
+    return null;
+  }
+
+  if (outcome.tone !== "caution") {
+    return outcome.tone;
+  }
+
+  return outcome.hasItems && outcome.toCheck.length === 0 && unsureCount === 0
+    ? "done"
+    : "caution";
 }
 
 export type UnsureField = "description" | "net" | "vatRate" | "vat";
@@ -229,6 +257,7 @@ export function readNotes(
         "No items could be found in that invoice, so please type them in yourself.",
       toCheck: [],
       details: [],
+      hasItems: false,
     };
   }
 
@@ -295,5 +324,6 @@ export function readNotes(
     summary,
     toCheck,
     details,
+    hasItems: true,
   };
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Labels;
@@ -184,6 +185,34 @@ internal static class InvoiceEndpoints
         return (sold.Id, await store.AppendAsync(sold, cancellationToken));
     }
 
+    /// <summary>
+    /// The plants a credited invoice took, coming back now as a movement of their own. Undoing the sale in history instead
+    /// would let a count made since then swallow them, leaving the tray short. The sale stays on the record as it happened.
+    /// </summary>
+    private static async Task<Event> PutBackAsync(Invoice original, Guid soldId, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var putBack = new Event
+        {
+            Id = Guid.CreateVersion7(),
+            Type = EventType.Sold,
+            OccurredAt = clock.GetUtcNow(),
+            RecordedBy = UserId(user),
+            Payload = JsonSerializer.Serialize(new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["creditNote"] = true,
+                ["invoiceNumber"] = original.Number,
+                ["creditsEventId"] = soldId,
+            }),
+        };
+
+        foreach (var line in await db.EventLines.AsNoTracking().Where(line => line.EventId == soldId).ToListAsync(cancellationToken))
+        {
+            putBack.Lines.Add(new EventLine { ContainerId = line.ContainerId, BatchId = line.BatchId, QuantityChange = -line.QuantityChange });
+        }
+
+        return putBack;
+    }
+
     /// <summary>The next number with no gaps: the table is locked until this transaction ends.</summary>
     private static async Task<int> NextNumberAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
@@ -225,7 +254,7 @@ internal static class InvoiceEndpoints
         }
         if (original.SoldEventId is { } soldId)
         {
-            var putBack = new Event { Id = Guid.CreateVersion7(), Type = EventType.Corrected, OccurredAt = clock.GetUtcNow(), RecordedBy = UserId(user), CorrectsEventId = soldId };
+            var putBack = await PutBackAsync(original, soldId, user, db, clock, cancellationToken);
 
             // The plants must go back, or there's no credit note: nothing is committed without them.
             if (await store.AppendAsync(putBack, cancellationToken) is var putBackResult and not (AppendResult.Stored or AppendResult.AlreadyStored))

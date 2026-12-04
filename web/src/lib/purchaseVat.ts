@@ -11,9 +11,54 @@ export interface PurchaseVatLine {
   vatTyped: boolean;
 }
 
-/** The rates an item can be at: the standard and reduced rates set under Settings, and none, each once. */
-export function purchaseRates(standard: number, reduced: number): number[] {
-  return [...new Set([standard, reduced, 0])];
+/**
+ * The rates an item can be at: the standard and reduced rates for the purchase's day, none, and the line's own rate
+ * if it isn't among them, each once so a select never silently snaps to another rate.
+ */
+export function purchaseRates(
+  standard: number,
+  reduced: number,
+  current?: number,
+): number[] {
+  return [
+    ...new Set(
+      current === undefined
+        ? [standard, reduced, 0]
+        : [standard, reduced, 0, current],
+    ),
+  ];
+}
+
+/**
+ * Moves lines whose VAT wasn't typed by hand from the previous day's standard or reduced rate to the new day's rate.
+ * Lines with typed VAT or at another rate (such as 0%) stay as they are.
+ */
+export function remapLineVatRates<
+  T extends { vatRate: number; vatTyped: boolean },
+>(
+  lines: T[],
+  from: { standard: number; reduced: number },
+  to: { standard: number; reduced: number },
+): T[] {
+  if (from.standard === to.standard && from.reduced === to.reduced) {
+    return lines;
+  }
+
+  return lines.map((line) => {
+    if (line.vatTyped) {
+      return line;
+    }
+
+    if (line.vatRate === from.standard) {
+      return { ...line, vatRate: to.standard };
+    }
+
+    if (line.vatRate === from.reduced) {
+      return { ...line, vatRate: to.reduced };
+    }
+
+    return line;
+  });
 }
 
 /** A typed amount in whole pence, or null when it isn't a number. */
