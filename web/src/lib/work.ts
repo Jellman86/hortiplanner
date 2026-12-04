@@ -351,6 +351,8 @@ export interface BatchPrefill {
   description: string;
   /** When the purchase was made, as the day the plants most likely arrived. */
   receivedOn?: string;
+  /** A seed line starts a seed lot sown here; a plants line starts plants bought in. */
+  source?: Schemas["BatchSource"];
 }
 
 const pounds = new Intl.NumberFormat("en-GB", {

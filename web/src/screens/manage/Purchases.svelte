@@ -46,6 +46,7 @@
     purchaseTotals,
     remapLineVatRates,
   } from "../../lib/purchaseVat";
+  import { batchSourceFor, purchaseLineKinds } from "../../lib/purchaseLines";
   import {
     ratesOn,
     type RateChange,
@@ -70,7 +71,7 @@
     vatRate: number;
     vat: string;
     vatTyped: boolean;
-    isPlants: boolean;
+    kind: Schemas["PurchaseLineKind"];
     /** Why a line read from an invoice is in doubt, or null. */
     unsureReason: string | null;
   }
@@ -107,7 +108,7 @@
     // The VAT is worked out from the rate until the person types their own figure in.
     vat: "",
     vatTyped: false,
-    isPlants: true,
+    kind: "Plants",
     unsureReason: null,
   });
 
@@ -530,7 +531,7 @@
       vatRate: matchedVat[index].vatRate,
       vat: matchedVat[index].vat,
       vatTyped: matchedVat[index].vatTyped,
-      isPlants: line.isPlants !== false,
+      kind: line.kind,
       unsureReason: null,
     }));
     panelOpen = true;
@@ -561,7 +562,7 @@
                     line.quantity.trim() === "" ? null : Number(line.quantity),
                   netCost: Number(line.net),
                   vat: Number(vats[index] || 0),
-                  isPlants: line.isPlants,
+                  kind: line.kind,
                   replacesLineId: line.replacesLineId,
                 })),
               },
@@ -593,7 +594,7 @@
                   line.quantity.trim() === "" ? null : Number(line.quantity),
                 netCost: Number(line.net),
                 vat: Number(vats[index] || 0),
-                isPlants: line.isPlants,
+                kind: line.kind,
               })),
             },
           });
@@ -868,26 +869,26 @@
                   /></label
                 >
                 <div
-                  class="segmented two purchase-kind"
+                  class="segmented purchase-kind"
                   role="group"
                   aria-label="What it is"
                 >
-                  <button
-                    type="button"
-                    aria-pressed={line.isPlants}
-                    disabled={reading ||
-                      (line.batchCount > 0 && !line.isPlants)}
-                    onclick={() => (line.isPlants = true)}>Plants</button
-                  >
-                  <button
-                    type="button"
-                    aria-pressed={!line.isPlants}
-                    disabled={reading || line.batchCount > 0}
-                    onclick={() => {
-                      if (line.batchCount === 0) line.isPlants = false;
-                    }}>Compost, pots and other things</button
-                  >
+                  {#each purchaseLineKinds as kind (kind)}
+                    <button
+                      type="button"
+                      aria-pressed={line.kind === kind}
+                      disabled={reading ||
+                        (kind === "Sundries" && line.batchCount > 0)}
+                      onclick={() => (line.kind = kind)}>{kind}</button
+                    >
+                  {/each}
                 </div>
+                {#if line.kind === "Sundries"}
+                  <p class="muted kind-hint">
+                    Sundries cover compost, pots, carriage and other supplies
+                    that don't become batches.
+                  </p>
+                {/if}
                 <label
                   >Quantity <input
                     bind:value={line.quantity}
@@ -973,8 +974,8 @@
                 {#if line.batchCount > 0}
                   <p class="muted">
                     {line.batchCount === 1
-                      ? "A batch was started from this item, so it stays as plants and can't be removed."
-                      : `${line.batchCount} batches were started from this item, so it stays as plants and can't be removed.`}
+                      ? "A batch was started from this item, so it stays as seed or plants and can't be removed."
+                      : `${line.batchCount} batches were started from this item, so it stays as seed or plants and can't be removed.`}
                   </p>
                 {/if}
               </div>
@@ -1074,7 +1075,7 @@
                     Number(line.vat),
                   )}</span
                 >
-                {#if line.isPlants === false}
+                {#if line.kind === "Sundries"}
                   <!-- Sundries such as compost never become batches. -->
                 {:else if Number(line.batchCount) > 0}
                   <span class="muted">Batch started</span>
@@ -1088,6 +1089,7 @@
                         purchaseLineId: line.id,
                         description: line.description,
                         receivedOn: purchase.purchasedOn,
+                        source: batchSourceFor(line.kind),
                       })}>Start a batch</button
                   >
                 {/if}
@@ -1179,7 +1181,7 @@
                                 )}</span
                               ></span
                             >
-                            {#if line.isPlants === false}
+                            {#if line.kind === "Sundries"}
                               <!-- Sundries such as compost never become batches. -->
                             {:else if Number(line.batchCount) > 0}
                               <span class="muted">Batch started</span>
@@ -1193,6 +1195,7 @@
                                     purchaseLineId: line.id,
                                     description: line.description,
                                     receivedOn: purchase.purchasedOn,
+                                    source: batchSourceFor(line.kind),
                                   })}>Start a batch</button
                               >
                             {/if}
@@ -1296,11 +1299,16 @@
   }
 
   /* Give the longer non-plants button room to wrap neatly without hyphenating in a narrow desk column. */
-  .segmented.two.purchase-kind {
-    grid-template-columns: auto minmax(0, 1fr);
+  /* Seed, Plants and Sundries, three equal buttons on one row even on a phone. */
+  .segmented.purchase-kind {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .segmented.two.purchase-kind button {
+  .kind-hint {
+    margin: 0;
+  }
+
+  .segmented.purchase-kind button {
     padding: 0.4rem 0.65rem;
     line-height: 1.25;
     hyphens: none;

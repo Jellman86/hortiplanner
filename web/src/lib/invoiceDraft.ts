@@ -15,7 +15,7 @@ export interface DraftFormLine {
   vatRate: number;
   vat: string;
   vatTyped: boolean;
-  isPlants: boolean;
+  kind: Schemas["PurchaseLineKind"];
   unsureReason: string | null;
 }
 
@@ -60,7 +60,7 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
       vatRate,
       vat: vat !== null ? vat.toFixed(2) : "",
       vatTyped: !rates.known || vat !== null,
-      isPlants: line.isPlants,
+      kind: line.kind,
       unsureReason: line.unsure ? (line.unsureReason ?? "Unsure") : null,
     };
   });
@@ -285,15 +285,17 @@ export function readNotes(
     }
   }
 
-  const nonPlants = draft.lines.filter((line) => !line.isPlants).length;
+  const sundries = draft.lines.filter(
+    (line) => line.kind === "Sundries",
+  ).length;
 
-  if (nonPlants === 1) {
+  if (sundries === 1) {
     details.push(
-      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
+      "1 item is marked as sundries rather than seed or plants, so it won't start a batch.",
     );
-  } else if (nonPlants > 1) {
+  } else if (sundries > 1) {
     details.push(
-      `${nonPlants} items are marked as compost, pots and other things rather than plants, so they won't start batches.`,
+      `${sundries} items are marked as sundries rather than seed or plants, so they won't start batches.`,
     );
   }
 

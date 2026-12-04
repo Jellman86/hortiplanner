@@ -151,13 +151,26 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expect(items).toHaveCount(3);
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
 
+  // Each item is seed, plants or sundries, as three buttons on one row.
+  await items.nth(2).getByRole("button", { name: "Seed", exact: true }).click();
+  await expect(
+    items.nth(2).getByRole("button", { name: "Seed", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+
   await button(page, "Save purchase").click();
   await expect.poll(() => saved.length).toBe(1);
-  const body = saved[0] as { lines: { netCost: number; vat: number }[] };
+  const body = saved[0] as {
+    lines: { netCost: number; vat: number; kind: string }[];
+  };
   expect(body.lines.map((line) => [line.netCost, line.vat])).toEqual([
     [0.33, 0.07],
     [0.33, 0.06],
     [0.33, 0],
+  ]);
+  expect(body.lines.map((line) => line.kind)).toEqual([
+    "Plants",
+    "Plants",
+    "Seed",
   ]);
 });
 
@@ -206,6 +219,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
           vat: 2,
           batchCount: 1,
           isPlants: true,
+          kind: "Plants",
         },
         {
           id: compostLineId,
@@ -215,6 +229,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
           vat: 0.75,
           batchCount: 0,
           isPlants: false,
+          kind: "Sundries",
         },
       ],
       receiptIds: ["0193a6f0-0000-7000-8000-0000000000d1"],
@@ -246,6 +261,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
             vat: 2.4,
             batchCount: 1,
             isPlants: true,
+            kind: "Plants",
           },
           {
             id: "0193a6f0-0000-7000-8000-0000000000f2",
@@ -255,6 +271,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
             vat: 0,
             batchCount: 0,
             isPlants: false,
+            kind: "Sundries",
           },
         ],
       });
@@ -322,14 +339,17 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     batchCard.getByRole("button", { name: "Plants" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    batchCard.getByRole("button", { name: "Compost, pots and other things" }),
+    batchCard.getByRole("button", { name: "Sundries", exact: true }),
   ).toBeDisabled();
+  await expect(
+    batchCard.getByRole("button", { name: "Seed", exact: true }),
+  ).toBeEnabled();
   await expect(
     batchCard.getByRole("button", { name: "Remove this item" }),
   ).toHaveCount(0);
   await expect(
     batchCard.getByText(
-      "A batch was started from this item, so it stays as plants and can't be removed.",
+      "A batch was started from this item, so it stays as seed or plants and can't be removed.",
     ),
   ).toBeVisible();
 
@@ -343,8 +363,13 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     "0.75",
   );
   await expect(
-    compostCard.getByRole("button", { name: "Compost, pots and other things" }),
+    compostCard.getByRole("button", { name: "Sundries", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    compostCard.getByText(
+      "Sundries cover compost, pots, carriage and other supplies that don't become batches.",
+    ),
+  ).toBeVisible();
 
   await expectAccessible(page, "Purchases, changing one with a batch");
 
@@ -362,7 +387,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   const addedCard = items.nth(1);
   await addedCard.getByLabel("Item").fill("Pots");
   await addedCard
-    .getByRole("button", { name: "Compost, pots and other things" })
+    .getByRole("button", { name: "Sundries", exact: true })
     .click();
   await addedCard.getByLabel("Cost before VAT (£)").fill("4");
   await addedCard.getByLabel("VAT rate").selectOption("0");
@@ -394,7 +419,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         quantity: 100,
         netCost: 12,
         vat: 2.4,
-        isPlants: true,
+        kind: "Plants",
         replacesLineId: batchLineId,
       },
       {
@@ -402,7 +427,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         quantity: null,
         netCost: 4,
         vat: 0,
-        isPlants: false,
+        kind: "Sundries",
         replacesLineId: null,
       },
     ],
@@ -447,6 +472,7 @@ const streamed = [
           vatBand: "Standard",
           vat: null,
           isPlants: true,
+          kind: "Plants",
           unsure: false,
           unsureReason: null,
         },
@@ -458,6 +484,7 @@ const streamed = [
           vatBand: "Zero",
           vat: null,
           isPlants: true,
+          kind: "Plants",
           unsure: true,
           unsureReason: "DoesntAddUp",
         },
@@ -469,6 +496,7 @@ const streamed = [
           vatBand: "Standard",
           vat: null,
           isPlants: false,
+          kind: "Sundries",
           unsure: false,
           unsureReason: null,
         },
@@ -534,7 +562,7 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
   ).toBeVisible();
   await expect(
     notice.getByText(
-      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
+      "1 item is marked as sundries rather than seed or plants, so it won't start a batch.",
     ),
   ).toBeVisible();
   await expect(
@@ -619,6 +647,7 @@ test("jumping through several unsure items selects 0.00 on missing costs and cle
             vatBand: "Standard",
             vat: null,
             isPlants: true,
+            kind: "Plants",
             unsure: true,
             unsureReason: "NoAmount",
           },
@@ -630,6 +659,7 @@ test("jumping through several unsure items selects 0.00 on missing costs and cle
             vatBand: "Standard",
             vat: null,
             isPlants: true,
+            kind: "Plants",
             unsure: true,
             unsureReason: "VatUnclear",
           },
@@ -787,6 +817,7 @@ test("pressing Change while an invoice is reading cancels the read and keeps the
             vat: 5,
             batchCount: 0,
             isPlants: false,
+            kind: "Sundries",
           },
         ],
         receiptIds: [],
@@ -839,7 +870,7 @@ test("pressing Change while an invoice is reading cancels the read and keeps the
         quantity: 5,
         netCost: 25,
         vat: 5,
-        isPlants: false,
+        kind: "Sundries",
         replacesLineId: lineId,
       },
     ],
@@ -873,6 +904,7 @@ test("a backdated invoice at 17.5% opens with £17.50 VAT on £100 and no false 
             vatBand: "Standard",
             vat: null,
             isPlants: true,
+            kind: "Plants",
             unsure: false,
             unsureReason: null,
           },
@@ -962,6 +994,7 @@ test("unread scanned pages stay amber and a read with no items never turns blue"
               vatBand: "Standard",
               vat: null,
               isPlants: true,
+              kind: "Plants",
               unsure: false,
               unsureReason: null,
             },
