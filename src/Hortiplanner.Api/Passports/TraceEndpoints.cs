@@ -31,7 +31,10 @@ internal static class TraceEndpoints
             .Replace("%", Escape + "%", StringComparison.Ordinal)
             .Replace("_", Escape + "_", StringComparison.Ordinal);
 
-    /// <summary>Batches by traceability code, by a tray they have been in, or by plant name. Newest first.</summary>
+    /// <summary>
+    /// Batches by traceability code, a tray they have been in, plant name, a received passport's code, the supplier, or
+    /// who passports were issued to. Newest first.
+    /// </summary>
     private static async Task<List<TraceMatch>> FindAsync(HortiplannerDbContext db, string? q = null, CancellationToken cancellationToken = default)
     {
         var text = q?.Trim() ?? "";
@@ -45,12 +48,28 @@ internal static class TraceEndpoints
                 .Where(line => db.Containers.Any(container => container.Id == line.ContainerId && EF.Functions.ILike(container.LabelCode, exact, Escape)))
                 .Select(line => line.BatchId);
 
+            // An inspector may start from a supplier's passport code, the supplier, or who plants went to.
+            var receivedCode = db.Set<ReceivedPassport>()
+                .Where(passport => EF.Functions.ILike(passport.PartC!, contains, Escape))
+                .Select(passport => passport.BatchId);
+            var fromSupplier = db.Suppliers.Where(supplier => EF.Functions.ILike(supplier.Name, contains, Escape)).Select(supplier => supplier.Id);
+            var receivedFromSupplier = db.Set<ReceivedPassport>()
+                .Where(passport => fromSupplier.Contains(passport.SupplierId))
+                .Select(passport => passport.BatchId);
+            var wentTo = db.IssuedPassports
+                .Where(passport => EF.Functions.ILike(passport.IssuedTo, contains, Escape))
+                .Select(passport => passport.BatchId);
+
             batches = batches.Where(batch => EF.Functions.ILike(batch.TraceabilityCode, exact, Escape)
                 || inContainer.Contains(batch.Id)
                 || db.Plants.Any(plant => plant.Id == batch.PlantId
                     && (EF.Functions.ILike(plant.CommonName, contains, Escape)
                         || EF.Functions.ILike(plant.Variety!, contains, Escape)
-                        || EF.Functions.ILike(plant.BotanicalName!, contains, Escape))));
+                        || EF.Functions.ILike(plant.BotanicalName!, contains, Escape)))
+                || receivedCode.Contains(batch.Id)
+                || (batch.SupplierId != null && fromSupplier.Contains(batch.SupplierId.Value))
+                || receivedFromSupplier.Contains(batch.Id)
+                || wentTo.Contains(batch.Id));
         }
 
         return await batches

@@ -6935,6 +6935,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/passport-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRegister"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passport-register/issued.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passport-register/received.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passport-register/examinations.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/consignments": {
         parameters: {
             query?: never;
@@ -9990,6 +10136,16 @@ export interface components {
         PassportRefused: {
             problem: string;
         };
+        PassportRegister: {
+            operator: components["schemas"]["RegisterOperator"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            issued: components["schemas"]["RegisterIssued"][];
+            received: components["schemas"]["RegisterReceived"][];
+            examinations: components["schemas"]["RegisterExamination"][];
+        };
         PassportRequest: {
             /** Format: uuid */
             batchId: string;
@@ -10485,6 +10641,73 @@ export interface components {
             /** Format: uuid */
             motherPlantId?: null | string;
             motherPlant?: null | string;
+        };
+        RegisterExamination: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            examinedAt: string;
+            trayCode: null | string;
+            batchCodes: string[];
+            examinedBy: string;
+            findings: string;
+            forPassport: boolean;
+        };
+        RegisterIssued: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            issuedOn: string;
+            issuedTo: string;
+            /** Format: int32 */
+            quantity: number | string;
+            partA: string;
+            partB: string;
+            partC: string;
+            partD: string;
+            originRule: string;
+            activeGrowthConfirmed: null | boolean;
+            /** Format: uuid */
+            batchId: string;
+            batchCode: string;
+            plantName: string;
+            trayCode: null | string;
+            /** Format: int32 */
+            consignmentNumber: null | number | string;
+            /** Format: int32 */
+            packageNumber: null | number | string;
+            /** Format: date-time */
+            examinedAt: null | string;
+            examinedBy: null | string;
+            findings: null | string;
+            issuedBy: string;
+            boughtFrom: null | string;
+            supplierPassportCodes: null | string;
+        };
+        RegisterOperator: {
+            nurseryName: null | string;
+            registrationNumber: null | string;
+            /** Format: date */
+            authorisationRenewsOn: null | string;
+        };
+        RegisterReceived: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            receivedOn: string;
+            supplier: string;
+            supplierRegistration: null | string;
+            /** Format: uuid */
+            batchId: string;
+            batchCode: string;
+            plantName: string;
+            partA: string;
+            partB: string;
+            partC: null | string;
+            partD: string;
+            partE: null | string;
+            status: components["schemas"]["ReceivedPassportStatus"];
+            recordedBy: string;
         };
         RegisterStationRequest: {
             name: string;
