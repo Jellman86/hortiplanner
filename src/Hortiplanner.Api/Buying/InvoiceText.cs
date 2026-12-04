@@ -8,26 +8,46 @@ internal static class InvoiceText
 {
     private const int MostPages = 10;
     private const double SameLine = 2.5;
+    private const double PageImageFraction = 0.6;
+    internal const int MinimumTextLayerWords = 25;
 
-    public static List<TextRow> Rows(byte[] pdf)
+    public static List<TextRow> Rows(byte[] pdf) => Read(pdf, findScans: false).Rows;
+
+    /// <summary>A scanned page can sit alongside pages with their own text in the same document.</summary>
+    internal static (List<TextRow> Rows, List<int> ScannedPages) Read(byte[] pdf, bool findScans = true)
     {
         using var document = PdfDocument.Open(pdf);
         var rows = new List<TextRow>();
-        var pages = new HashSet<string>(StringComparer.Ordinal);
+        var scans = new List<int>();
 
-        foreach (var pageRows in document.GetPages().Take(MostPages).Select(PageRows))
+        foreach (var page in document.GetPages().Take(MostPages))
         {
-            var text = string.Join('\n', pageRows.Select(row => row.Text));
+            var pageRows = PageRows(page);
 
-            // Some PDFs repeat a whole page, such as a copy for the office, which would double every item.
-            if (text.Length > 0 && pages.Add(text))
+            if (findScans && pageRows.Sum(row => row.Words.Count) < MinimumTextLayerWords && HasPageImage(page))
             {
-                rows.AddRange(pageRows);
+                scans.Add(page.Number);
             }
+
+            rows.AddRange(pageRows);
         }
 
-        return rows;
+        return (DistinctPages(rows), scans);
     }
+
+    /// <summary>Some PDFs repeat a whole page, such as a copy for the office.</summary>
+    internal static List<TextRow> DistinctPages(IEnumerable<TextRow> rows)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return [.. rows.GroupBy(row => row.Page).OrderBy(page => page.Key)
+            .Where(page => seen.Add(string.Join('\n', page.Select(row => row.Text))))
+            .SelectMany(page => page)];
+    }
+
+    /// <summary>Distinguishes an image of the page from a logo or an otherwise blank sheet.</summary>
+    private static bool HasPageImage(Page page) => page.GetImages().Any(image =>
+        Math.Min(page.Width, image.BoundingBox.Right) - Math.Max(0, image.BoundingBox.Left) >= PageImageFraction * page.Width
+        && Math.Min(page.Height, image.BoundingBox.Top) - Math.Max(0, image.BoundingBox.Bottom) >= PageImageFraction * page.Height);
 
     private static List<TextRow> PageRows(Page page)
     {

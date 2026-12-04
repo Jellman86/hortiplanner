@@ -16,6 +16,7 @@ internal sealed partial class InvoiceOcrClient(HttpClient http, IConfiguration c
         byte[] content,
         string contentType,
         Func<int, int, Task>? onPage,
+        IReadOnlyList<int>? pdfPages,
         CancellationToken cancellationToken)
     {
         if (_endpoint is null)
@@ -25,6 +26,12 @@ internal sealed partial class InvoiceOcrClient(HttpClient http, IConfiguration c
 
         using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint) { Content = new ByteArrayContent(content) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+        if (pdfPages is { Count: > 0 })
+        {
+            request.Headers.Add("X-Invoice-Ocr-Pages", string.Join(',', pdfPages));
+        }
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(http.Timeout);
 

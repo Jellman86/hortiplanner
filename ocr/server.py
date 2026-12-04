@@ -12,7 +12,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from recognise import create_engine, detect_content_type, recognise_document
+from recognise import MAX_PAGES, create_engine, detect_content_type, recognise_document
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 PORT = int(os.environ.get("OCR_PORT", "8081"))
@@ -80,6 +80,19 @@ class OcrHandler(BaseHTTPRequestHandler):
         length = self._body_length()
         if length is None:
             return
+
+        header = self.headers.get("X-Invoice-Ocr-Pages")
+        pdf_pages = None
+        if header is not None:
+            parts = header.split(",")
+            if len(parts) > MAX_PAGES or any(len(part) > 2 or not part.isascii() or not part.isdecimal() for part in parts):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_pages"})
+                return
+            pdf_pages = sorted({int(part) for part in parts})
+            if not all(1 <= page <= MAX_PAGES for page in pdf_pages):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid_pages"})
+                return
+
         if not self.server.job.acquire(blocking=False):
             self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "busy"})
             return
@@ -89,7 +102,7 @@ class OcrHandler(BaseHTTPRequestHandler):
             complete = len(body) == length
             content_type = detect_content_type(body) if complete else None
             if content_type is not None:
-                self._stream_ocr(body, content_type)
+                self._stream_ocr(body, content_type, pdf_pages)
                 return
         finally:
             self.server.job.release()
@@ -99,7 +112,7 @@ class OcrHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "incomplete_body"})
 
-    def _stream_ocr(self, body: bytes, content_type: str) -> None:
+    def _stream_ocr(self, body: bytes, content_type: str, pdf_pages: list[int] | None) -> None:
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Cache-Control", "no-store")
@@ -115,7 +128,7 @@ class OcrHandler(BaseHTTPRequestHandler):
             emit({"stage": "Reading", "page": page, "pages": pages})
 
         try:
-            pages, rows = recognise_document(self.server.engine, body, content_type, on_page=on_page)
+            pages, rows = recognise_document(self.server.engine, body, content_type, on_page=on_page, pdf_pages=pdf_pages)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
         except Exception as error:

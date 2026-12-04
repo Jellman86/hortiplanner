@@ -6,6 +6,9 @@ using System.Text.Json;
 using Hortiplanner.Api.Buying;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Writer;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -139,7 +142,7 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
 
         try
         {
-            Assert.Null(await ocr.ReadAsync(MinimalPng, "image/png", null, Cancellation).WaitAsync(TimeSpan.FromSeconds(5), Cancellation));
+            Assert.Null(await ocr.ReadAsync(MinimalPng, "image/png", null, pdfPages: null, Cancellation).WaitAsync(TimeSpan.FromSeconds(5), Cancellation));
         }
         finally
         {
@@ -219,6 +222,43 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
                 },
             }),
         ]) + "\n";
+
+    [Fact]
+    public async Task A_mixed_pdf_keeps_the_digital_page_and_requests_only_the_scanned_page()
+    {
+        var original = await InvoiceFixtures.PdfAsync("two-pages");
+        using var digital = PdfDocument.Open(original);
+        var builder = new PdfDocumentBuilder();
+        builder.AddPage(digital, 1);
+        builder.AddPage(595, 842).AddPng(
+            Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP8//8/AwwwMSAB3BwAlm4DBfIlvvkAAAAASUVORK5CYII="),
+            new PdfRectangle(0, 0, 595, 842));
+        var rows = InvoiceText.Rows(original).Where(row => row.Page == 2).ToList();
+        var ocrPayload = JsonSerializer.Serialize(new { stage = "Done", rows }, JsonSerializerOptions.Web);
+        using var handler = new StubOcrHandler(request =>
+        {
+            Assert.Equal("2", Assert.Single(request.Headers.GetValues("X-Invoice-Ocr-Pages")));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ocrPayload, Encoding.UTF8, "application/x-ndjson"),
+            };
+        });
+
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: handler, settings: ("InvoiceOcr:Url", "http://ocr.local:8081"));
+        var mixed = builder.Build();
+        using var response = await ReadAsync(nursery.Owner, mixed);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var draft = Json(await response.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("Ocr", draft.GetProperty("source").GetString());
+        var lines = draft.GetProperty("lines");
+        Assert.Equal(45, lines.GetArrayLength());
+        Assert.Equal("Geranium 'Rozanne' 1L pot, tray 1", lines[0].GetProperty("description").GetString());
+        Assert.Equal("Geranium 'Rozanne' 1L pot, tray 45", lines[44].GetProperty("description").GetString());
+
+        await using var withoutOcr = await TwoPersonNursery.CreateAsync(database);
+        using var unavailable = await ReadAsync(withoutOcr.Owner, mixed);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+    }
 
     private sealed class StubOcrHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {

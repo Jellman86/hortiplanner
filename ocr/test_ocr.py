@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from recognise import clean_text, detect_content_type, extract_page_rows, words_to_rows
+from recognise import clean_text, detect_content_type, extract_page_rows, recognise_document, words_to_rows
 from rectify import downscale, prepare_photo, rectify
 from server import MAX_UPLOAD_BYTES, OcrHttpServer
 
@@ -162,6 +162,22 @@ class OcrUnitTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_pdf_selection_reads_only_the_requested_page_with_its_original_number(self) -> None:
+        first = Image.new("RGB", (300, 400), "white")
+        second = Image.new("RGB", (300, 400), "white")
+        pdf = io.BytesIO()
+        first.save(pdf, format="PDF", save_all=True, append_images=[second])
+        engine = _StubEngine(txts=["Second page"], boxes=[[[20, 40], [160, 40], [160, 60], [20, 60]]])
+        progress = []
+
+        pages, rows = recognise_document(
+            engine, pdf.getvalue(), "application/pdf", on_page=lambda page, total: progress.append((page, total)), pdf_pages=[2]
+        )
+
+        self.assertEqual(pages, 2)
+        self.assertEqual(progress, [(2, 2)])
+        self.assertEqual([row["page"] for row in rows], [2])
 
 
 if __name__ == "__main__":
