@@ -5,6 +5,7 @@ import {
   matchPurchaseVatRates,
   pence,
   purchaseTotals,
+  remapLineVatRates,
   workedOutVat,
   type PurchaseVatLine,
 } from "./purchaseVat";
@@ -182,8 +183,42 @@ describe("matchPurchaseVatRates", () => {
 });
 
 describe("purchaseRates", () => {
-  it("offers the standard and reduced rates and none, each once", () => {
+  it("offers the standard and reduced rates and none, each once, keeping a line's own rate", () => {
     expect(purchaseRates(20, 5)).toEqual([20, 5, 0]);
     expect(purchaseRates(17.5, 17.5)).toEqual([17.5, 0]);
+    expect(purchaseRates(20, 5, 17.5)).toEqual([20, 5, 0, 17.5]);
+    expect(purchaseRates(17.5, 5, 17.5)).toEqual([17.5, 5, 0]);
+  });
+});
+
+describe("remapLineVatRates", () => {
+  it("moves untyped standard and reduced lines to the new day's rates and leaves typed or zero lines alone", () => {
+    const moved = remapLineVatRates(
+      [
+        line("100.00", 20),
+        line("50.00", 5),
+        line("25.00", 0),
+        line("100.00", 20, "19.99"),
+      ],
+      { standard: 20, reduced: 5 },
+      { standard: 17.5, reduced: 8 },
+    );
+
+    expect(moved.map((item) => [item.vatRate, item.vatTyped])).toEqual([
+      [17.5, false],
+      [8, false],
+      [0, false],
+      [20, true],
+    ]);
+  });
+
+  it("remaps in one pass when the new reduced rate equals the old standard rate", () => {
+    const moved = remapLineVatRates(
+      [line("100.00", 17.5), line("100.00", 5)],
+      { standard: 17.5, reduced: 5 },
+      { standard: 20, reduced: 17.5 },
+    );
+
+    expect(moved.map((item) => item.vatRate)).toEqual([20, 17.5]);
   });
 });
