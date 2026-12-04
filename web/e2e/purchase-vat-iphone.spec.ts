@@ -276,7 +276,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     ),
   ).toBeVisible();
   await expect(
-    page.getByText("Fill in from an invoice PDF or photo"),
+    page.getByRole("button", { name: "Fill in from an invoice" }),
   ).toHaveCount(0);
 
   // Supplier and date are locked because a batch has been started from this purchase.
@@ -478,39 +478,69 @@ const streamed = [
   .join("\n");
 
 const fileInput = (page: Page) =>
-  page.locator("label.file-link input[type=file]");
+  page.locator(".invoice-reader input[type=file]");
 
 test("a read invoice fills in each item's VAT rate, the supplier and what to check, and can be cleared", async ({
   page,
 }) => {
   await standIn(page, [], { onRead: () => Promise.resolve(streamed) });
   await openPurchases(page);
+
+  await expect(button(page, "Fill in from an invoice")).toBeVisible();
+  await expect(
+    page.getByText(
+      "This works with a digital PDF, a scan or a photo of the invoice.",
+    ),
+  ).toBeVisible();
   await fileInput(page).setInputFiles(pdf);
 
   const supplier = page
     .locator("label", { hasText: /^\s*Supplier/ })
     .locator("select");
-  const items = page.locator(".card", { has: page.getByLabel("Item") });
+  const items = page.locator(".card.purchase-item");
+  const notice = page.locator(".read-notice");
+
   await expect(items).toHaveCount(3);
+  await expect(notice).toBeFocused();
+  await expect(notice).toHaveClass(/\bcaution\b/);
   await expect(supplier).toHaveValue(hillside);
   await expect(page.getByLabel("VAT rate").nth(0)).toHaveValue("20");
   await expect(page.getByLabel("VAT rate").nth(1)).toHaveValue("0");
   await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-30418");
   await expect(
-    page.getByText(
-      "Filled in 3 items from the invoice. Please check them against it. You can change, add or remove anything before saving.",
+    notice.getByText(
+      "3 items have been filled in from the invoice. Please check them against the invoice before you save. You can change, add or remove anything.",
     ),
   ).toBeVisible();
+  await expect(notice.getByText("1 item needs checking.")).toBeVisible();
   await expect(
-    page.getByText(
+    items.nth(0).getByRole("heading", { name: "Item 1 of 3" }),
+  ).toBeVisible();
+  await expect(
+    items.nth(1).getByRole("heading", { name: "Item 2 of 3" }),
+  ).toBeVisible();
+  await expect(
+    items.nth(2).getByRole("heading", { name: "Item 3 of 3" }),
+  ).toBeVisible();
+
+  // Routine details sit folded inside "What was filled in".
+  await notice.getByText("What was filled in").click();
+  await expect(
+    notice.getByText(
       "The supplier is set to Hillside Plants, from the name on the invoice.",
     ),
   ).toBeVisible();
   await expect(
-    page.getByText(
+    notice.getByText(
+      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
+    ),
+  ).toBeVisible();
+  await expect(
+    notice.getByText(
       "A discount of £13.79 on the invoice has been taken off the items in proportion.",
     ),
   ).toBeVisible();
+
   await expect(
     items
       .nth(1)
@@ -522,18 +552,127 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
     items.nth(2).getByRole("button", { name: "Plants", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("VAT at 20%: £11.47")).toBeVisible();
+  await expect(
+    page.getByText("The invoice's total is £159.28, with £23.17 of VAT."),
+  ).toBeVisible();
+  await expectAccessible(page, "Purchases, invoice read with item to check");
 
-  // Everything stays editable, and clearing the form leaves one empty item.
+  // Jumping to the item to check focuses its Cost before VAT box.
+  await button(page, "Go to the item to check").click();
+  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toBeFocused();
+  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toHaveClass(
+    /\bfield-unsure\b/,
+  );
+
+  // Dismissing the flag turns the amber notice blue and removes the jump button.
+  await items
+    .nth(1)
+    .getByRole("button", { name: "This item is right" })
+    .click();
+  await expect(notice).toHaveClass(/\bdone\b/);
+  await expect(notice.getByText("1 item needs checking.")).toHaveCount(0);
+  await expect(button(page, "Go to the item to check")).toHaveCount(0);
+  await expectAccessible(page, "Purchases, invoice read all checked");
+
+  // Matching the invoice's printed total updates the totals card sentence.
+  await items.nth(0).getByLabel("Cost before VAT (£)").fill("103.86");
+  await expect(
+    page.getByText("This matches the invoice's total."),
+  ).toBeVisible();
+
+  // Clearing the form from inside the notice card leaves one empty item and focuses Supplier.
   await items.nth(0).getByLabel("Item").fill("Lavender 'Munstead' 9cm");
-  await button(page, "Clear the form").click();
+  await notice.getByRole("button", { name: "Clear the form" }).click();
   await expect(items).toHaveCount(1);
   await expect(items.nth(0).getByLabel("Item")).toHaveValue("");
   await expect(supplier).toHaveValue("");
+  await expect(supplier).toBeFocused();
   await expect(page.getByLabel("Invoice reference")).toHaveValue("");
   await expect(button(page, "Clear the form")).toHaveCount(0);
 });
 
-test("reading an invoice shows its progress and can be stopped, leaving the form as it was", async ({
+test("jumping through several unsure items selects 0.00 on missing costs and clears flags on edit", async ({
+  page,
+}) => {
+  const twoUnsure = [
+    { stage: "Reading" },
+    { stage: "Checking" },
+    {
+      stage: "Done",
+      draft: {
+        reference: "INV-55",
+        date: "2026-10-05",
+        supplierName: "Hillside Plants",
+        supplierId: hillside,
+        totals: { net: null, vat: null, total: null },
+        vatRounding: "Total",
+        source: "TextLayer",
+        warnings: [],
+        lines: [
+          {
+            description: "Rosemary 9cm",
+            quantity: 10,
+            netCost: 0,
+            unitPrice: null,
+            vatBand: "Standard",
+            vat: null,
+            isPlants: true,
+            unsure: true,
+            unsureReason: "NoAmount",
+          },
+          {
+            description: "Thyme 9cm",
+            quantity: 10,
+            netCost: 15,
+            unitPrice: 1.5,
+            vatBand: "Standard",
+            vat: null,
+            isPlants: true,
+            unsure: true,
+            unsureReason: "VatUnclear",
+          },
+        ],
+      },
+    },
+  ]
+    .map((line) => JSON.stringify(line))
+    .join("\n");
+
+  await standIn(page, [], { onRead: () => Promise.resolve(twoUnsure) });
+  await openPurchases(page);
+  await fileInput(page).setInputFiles(pdf);
+
+  const items = page.locator(".card.purchase-item");
+  const notice = page.locator(".read-notice");
+  await expect(notice.getByText("2 items need checking.")).toBeVisible();
+  await expect(button(page, "Go to the next item to check")).toBeVisible();
+
+  await button(page, "Go to the next item to check").click();
+  const firstCost = items.nth(0).getByLabel("Cost before VAT (£)");
+  await expect(firstCost).toBeFocused();
+  const selected = await firstCost.evaluate((el) => {
+    const input = el as HTMLInputElement;
+    return input.value.slice(
+      input.selectionStart ?? 0,
+      input.selectionEnd ?? 0,
+    );
+  });
+  expect(selected).toBe("0.00");
+
+  await button(page, "Go to the next item to check").click();
+  await expect(items.nth(1).getByLabel("VAT rate")).toBeFocused();
+
+  // Editing the box in doubt clears its flag and updates the live count.
+  await firstCost.fill("12.50");
+  await expect(notice.getByText("1 item needs checking.")).toBeVisible();
+  await expect(button(page, "Go to the item to check")).toBeVisible();
+
+  await items.nth(1).getByLabel("VAT rate").selectOption("0");
+  await expect(notice).toHaveClass(/\bdone\b/);
+  await expect(notice.getByText(/needs? checking/)).toHaveCount(0);
+});
+
+test("reading an invoice locks the form, shows progress and returns focus on stop", async ({
   page,
 }) => {
   let answer: (body: string) => void = () => undefined;
@@ -545,29 +684,44 @@ test("reading an invoice shows its progress and can be stopped, leaving the form
   await item.fill("Compost 50L");
 
   await fileInput(page).setInputFiles(pdf);
-  const status = page.locator(".reading-progress [role=status]");
-  await expect(status).toHaveText(
+  const progressBar = page.getByRole("progressbar", {
+    name: "Reading the invoice",
+  });
+  await expect(progressBar).toBeVisible();
+  await expect(progressBar).toHaveAttribute(
+    "aria-valuetext",
     /^(Sending the invoice…( \d+%)?|Reading the invoice…)$/,
   );
   await expect(page.locator(".reading-spinner")).toBeVisible();
+
+  // The form's fields and Save are disabled while reading; only Stop stays active.
   await expect(
-    page.getByRole("progressbar", { name: "Reading the invoice" }),
-  ).toBeVisible();
+    page.locator("label", { hasText: /^\s*Supplier/ }).locator("select"),
+  ).toBeDisabled();
+  await expect(item).toBeDisabled();
+  await expect(button(page, "Add another item")).toBeDisabled();
+  await expect(button(page, "Save purchase")).toBeDisabled();
+  await expect(button(page, "Stop reading the invoice")).toBeEnabled();
   await expectAccessible(page, "Purchases, reading an invoice");
 
   await button(page, "Stop reading the invoice").click();
+  const notice = page.locator(".read-notice");
+  await expect(notice).toHaveClass(/\bnotice\b/);
   await expect(
-    page.getByText(
-      "Reading the invoice was stopped, so nothing was filled in.",
+    notice.getByText(
+      "You stopped reading the invoice, so nothing was filled in.",
     ),
   ).toBeVisible();
+  await expect(button(page, "Fill in from an invoice")).toBeFocused();
   await expect(page.locator(".reading-progress")).toHaveCount(0);
+  await expect(item).toBeEnabled();
   await expect(item).toHaveValue("Compost 50L");
   await expect(button(page, "Clear the form")).toHaveCount(0);
+  await expectAccessible(page, "Purchases, stopped reading an invoice");
   answer(streamed);
 });
 
-test("a photographed invoice can be uploaded and shows a clear message when OCR is unavailable", async ({
+test("a photographed invoice failure shows a focused red alert card when OCR is unavailable", async ({
   page,
 }) => {
   const unavailable = [
@@ -589,9 +743,14 @@ test("a photographed invoice can be uploaded and shows a clear message when OCR 
     buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
   });
 
+  const alert = page.locator(".read-notice[role=alert]");
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveClass(/\bproblem\b/);
+  await expect(alert).toBeFocused();
   await expect(
-    page.getByText(
+    alert.getByText(
       "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.",
     ),
   ).toBeVisible();
+  await expectAccessible(page, "Purchases, invoice read failed");
 });
