@@ -105,7 +105,7 @@ internal static class PurchaseCorrections
             return "BatchLineRemoved";
         }
 
-        if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.IsPlants == false))
+        if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.AsLine().ResolvedKind() == PurchaseLineKind.Sundries))
         {
             return "BatchLineNotPlants";
         }
@@ -131,7 +131,7 @@ internal static class PurchaseCorrections
         var moved = new Dictionary<Guid, Guid>();
         foreach (var line in request.Lines)
         {
-            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, IsPlants = line.IsPlants };
+            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind() };
             corrected.Lines.Add(added);
             if (line.ReplacesLineId is { } lineId)
             {

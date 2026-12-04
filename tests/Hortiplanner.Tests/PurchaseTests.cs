@@ -547,4 +547,77 @@ public sealed class PurchaseTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.NotFound, status);
     }
+
+    private static async Task<Dictionary<string, JsonElement>> LinesByDescriptionAsync(HttpClient owner) =>
+        (await ListAsync(owner))[0].GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("description").GetString()!, line => line, StringComparer.Ordinal);
+
+    [Fact]
+    public async Task Each_line_is_seed_plants_or_sundries_and_older_apps_still_say_plants_or_not()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        await PostForTextAsync(nursery.Owner, "/api/purchases", Body(supplier,
+        [
+            new { description = "Sweet pea seed", netCost = 2m, vat = 0m, kind = "Seed" },
+            new { description = "Lavender plugs", netCost = 20m, vat = 4m, kind = "Plants" },
+            new { description = "Peat-free compost", netCost = 9m, vat = 1.8m, kind = "Sundries" },
+            new { description = "Pots, from an older app", netCost = 3m, vat = 0.6m, isPlants = (bool?)false },
+            new { description = "Plants, from an older app", netCost = 5m, vat = 1m, isPlants = (bool?)null },
+        ]));
+
+        var lines = await LinesByDescriptionAsync(nursery.Owner);
+        string KindOf(string description) => lines[description].GetProperty("kind").GetString()!;
+        Assert.Equal("Seed", KindOf("Sweet pea seed"));
+        Assert.Equal("Plants", KindOf("Lavender plugs"));
+        Assert.Equal("Sundries", KindOf("Peat-free compost"));
+        Assert.Equal("Sundries", KindOf("Pots, from an older app"));
+        Assert.Equal("Plants", KindOf("Plants, from an older app"));
+        Assert.True(lines["Sweet pea seed"].GetProperty("isPlants").GetBoolean());
+        Assert.False(lines["Peat-free compost"].GetProperty("isPlants").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_seed_line_starts_a_seed_lot_sown_on_its_own_day_but_never_before_it_was_bought()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchasedOn = Today.AddDays(-8);
+        await PostForTextAsync(nursery.Owner, "/api/purchases", Body(supplier,
+            [new { description = "Sweet pea seed", netCost = 2m, vat = 0m, kind = "Seed" }, new { description = "Compost", netCost = 9m, vat = 1.8m, kind = "Sundries" }],
+            purchasedOn));
+        var lines = await LinesByDescriptionAsync(nursery.Owner);
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Sweet pea", protectedVariety = false })).GetProperty("id").GetGuid();
+
+        object Sow(Guid line, DateTimeOffset at) => new { eventId = Guid.NewGuid(), occurredAt = at, plantId = plant, quantity = 50, source = "SeedLot", originCountry = "GB", containerKind = "Tray", purchaseLineId = line };
+        async Task<DateOnly> StartedOnAsync(Guid line, DateTimeOffset at)
+        {
+            var batch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Sow(line, at))).GetProperty("batchId").GetGuid();
+            var started = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}"), Cancellation)).GetProperty("startedAt").GetDateTimeOffset();
+            return DateOnly.FromDateTime(started.LocalDateTime);
+        }
+
+        var seed = lines["Sweet pea seed"].GetProperty("id").GetGuid();
+        Assert.Equal(Today.AddDays(-2), await StartedOnAsync(seed, DateTimeOffset.Now.AddDays(-2)));
+        Assert.Equal(purchasedOn, await StartedOnAsync(seed, DateTimeOffset.Now.AddDays(-20)));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, "/api/batches", Sow(lines["Compost"].GetProperty("id").GetGuid(), DateTimeOffset.Now)));
+    }
+
+    [Fact]
+    public async Task A_line_a_batch_came_from_can_change_between_seed_and_plants_but_not_to_sundries()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchasedOn = Today.AddDays(-3);
+        var (purchase, line, _, _) = await BatchFromPurchaseAsync(nursery, supplier, purchasedOn);
+
+        using (var sundries = await CorrectAsync(nursery.Owner, purchase, new { supplierId = supplier, purchasedOn, lines = new[] { new { description = "Lavender plugs", netCost = 20m, vat = 4m, kind = "Sundries", replacesLineId = line } } }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, sundries.StatusCode);
+        }
+
+        using var seed = await CorrectAsync(nursery.Owner, purchase, new { supplierId = supplier, purchasedOn, lines = new[] { new { description = "Lavender seed", netCost = 20m, vat = 4m, kind = "Seed", replacesLineId = line } } });
+        Assert.Equal(HttpStatusCode.Created, seed.StatusCode);
+        Assert.Equal("Seed", (await ListAsync(nursery.Owner))[0].GetProperty("lines")[0].GetProperty("kind").GetString());
+    }
 }

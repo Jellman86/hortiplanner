@@ -421,10 +421,12 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             {
                 table.HasCheckConstraint("ck_purchase_lines_net_cost", "net_cost >= 0");
                 table.HasCheckConstraint("ck_purchase_lines_vat", "vat >= 0");
+                table.HasCheckConstraint("ck_purchase_lines_kind", "kind IN ('Seed', 'Plants', 'Sundries')");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.NetCost).HasPrecision(10, 2);
             entity.Property(e => e.Vat).HasPrecision(10, 2);
+            entity.Property(e => e.Kind).HasConversion<string>();
             entity.HasOne<Purchase>().WithMany(e => e.Lines).HasForeignKey(e => e.PurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
     }

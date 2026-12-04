@@ -9120,6 +9120,7 @@ export interface components {
             isPlants?: null | boolean;
             /** Format: uuid */
             replacesLineId?: null | string;
+            kind?: components["schemas"]["PurchaseLineKind"];
         };
         CorrectionRequest: {
             /** Format: uuid */
@@ -9257,6 +9258,7 @@ export interface components {
             isPlants: boolean;
             unsure: boolean;
             unsureReason: null | string;
+            kind: components["schemas"]["PurchaseLineKind"];
         };
         EditBatchRequest: {
             /** Format: uuid */
@@ -9665,6 +9667,7 @@ export interface components {
             /** Format: double */
             vat: number | string;
             isPlants?: null | boolean;
+            kind?: components["schemas"]["PurchaseLineKind"];
         };
         LineResponse: {
             /** Format: uuid */
@@ -9678,7 +9681,8 @@ export interface components {
             vat: number | string;
             /** Format: int32 */
             batchCount: number | string;
-            isPlants: null | boolean;
+            isPlants: boolean;
+            kind: components["schemas"]["PurchaseLineKind"];
         };
         LinkSpeciesRequest: {
             /** Format: uuid */
@@ -10380,6 +10384,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {unknown} */
+        PurchaseLineKind: "Seed" | "Plants" | "Sundries";
         PurchaseRefused: {
             reason: string;
         };

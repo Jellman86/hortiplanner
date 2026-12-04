@@ -144,7 +144,7 @@ internal static partial class WorkEndpoints
                 return TypedResults.BadRequest();
             }
 
-            request = request with { SupplierId = purchase.SupplierId, OccurredAt = purchasedAt };
+            request = request with { SupplierId = purchase.SupplierId, OccurredAt = PurchaseLinkedStart(purchase, request.Source, request.OccurredAt, clock) };
         }
 
         var result = await SaveNewBatchAsync(request, user, db, store, device, clock, purchase is not null, cancellationToken);
@@ -209,9 +209,19 @@ internal static partial class WorkEndpoints
     internal static Task<Purchase?> BatchPurchaseAsync(Guid lineId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         db.Purchases.FromSqlInterpolated($"""
             SELECT p.* FROM purchases p JOIN purchase_lines l ON l.purchase_id = p.id
-            WHERE l.id = {lineId} AND l.is_plants IS DISTINCT FROM FALSE AND p.voided_at IS NULL
+            WHERE l.id = {lineId} AND l.kind IN ('Seed', 'Plants') AND p.voided_at IS NULL
             FOR SHARE OF p
             """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// When a batch from a purchase starts. Plants bought in arrive on the purchase's day; seed is often sown weeks later, so
+    /// its own day is kept, as long as it isn't before the seed was bought.
+    /// </summary>
+    internal static DateTimeOffset PurchaseLinkedStart(Purchase purchase, BatchSource source, DateTimeOffset? asked, TimeProvider clock)
+    {
+        var purchasedAt = PurchaseStart(purchase, clock);
+        return source == BatchSource.SeedLot && asked is { } at && at >= purchasedAt ? at : purchasedAt;
+    }
 
     internal static DateTimeOffset PurchaseStart(Purchase purchase, TimeProvider clock)
     {

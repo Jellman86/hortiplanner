@@ -36,6 +36,7 @@ internal static class PurchaseEndpoints
         Clean(line.Description) is not null
         && IsMoney(line.NetCost)
         && IsMoney(line.Vat)
+        && Enum.IsDefined(line.Kind)
         && line.Quantity is null or > 0;
 
     internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
@@ -71,7 +72,7 @@ internal static class PurchaseEndpoints
             purchase.VoidedAt is not null,
             purchase.Lines.Sum(line => line.NetCost),
             purchase.Lines.Sum(line => line.Vat),
-            purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(line.Id, line.Description, line.Quantity, line.NetCost, line.Vat, batchCounts.GetValueOrDefault(line.Id), line.IsPlants)).ToList(),
+            purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(line.Id, line.Description, line.Quantity, line.NetCost, line.Vat, batchCounts.GetValueOrDefault(line.Id), line.Kind != PurchaseLineKind.Sundries, line.Kind)).ToList(),
             receipts[purchase.Id].ToList()));
     }
 
@@ -104,7 +105,7 @@ internal static class PurchaseEndpoints
 
         foreach (var line in request.Lines)
         {
-            purchase.Lines.Add(new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, IsPlants = line.IsPlants });
+            purchase.Lines.Add(new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.ResolvedKind() });
         }
 
         db.Purchases.Add(purchase);
@@ -235,15 +236,22 @@ internal static class PurchaseEndpoints
         return TypedResults.File(receipt.Content, receipt.ContentType);
     }
 
-    internal sealed record LineRequest(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null);
+    /// <summary>
+    /// A line bought. <see cref="Kind"/> says what it was; an older app sends only <see cref="IsPlants"/>, where false means
+    /// sundries.
+    /// </summary>
+    internal sealed record LineRequest(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, PurchaseLineKind Kind = PurchaseLineKind.Plants)
+    {
+        public PurchaseLineKind ResolvedKind() => IsPlants == false && Kind == PurchaseLineKind.Plants ? PurchaseLineKind.Sundries : Kind;
+    }
 
     internal sealed record PurchaseRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<LineRequest> Lines, Guid? Id = null);
 
     internal sealed record PurchaseCreated(Guid Id);
 
-    internal sealed record CorrectionLine(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, Guid? ReplacesLineId = null)
+    internal sealed record CorrectionLine(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, Guid? ReplacesLineId = null, PurchaseLineKind Kind = PurchaseLineKind.Plants)
     {
-        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants);
+        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants, Kind);
     }
 
     /// <summary>The purchase as it should have been, each line saying which of the old lines it corrects, if any.</summary>
@@ -254,7 +262,8 @@ internal static class PurchaseEndpoints
 
     internal sealed record PaidRequest(DateOnly? PaidOn);
 
-    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool? IsPlants);
+    /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
+    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind);
 
     internal sealed record PurchaseResponse(
         Guid Id,
