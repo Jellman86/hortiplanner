@@ -11,6 +11,7 @@ export type TrayAction =
   | "treat"
   | "note"
   | "passports"
+  | "plantHealth"
   | "germinated"
   | "ready"
   | "sold";
@@ -68,8 +69,9 @@ export function otherActions(container: Container): TrayAction[] {
         "treat",
         "note",
         "passports",
+        "plantHealth",
       ]
-    : ["move", "treat", "note"];
+    : ["move", "treat", "note", "plantHealth"];
 
   return all.filter((action) => !first.includes(action));
 }
@@ -83,6 +85,7 @@ export const actionLabels: Record<TrayAction, string> = {
   treat: "Treated",
   note: "Note",
   passports: "Plant passports",
+  plantHealth: "Record a plant health examination",
   germinated: "Germinated",
   ready: "Ready",
   sold: "Sold",
@@ -172,6 +175,10 @@ export function describeHistory(entry: HistoryEntry): string {
         ? `Sold ${quantity} from this tray`
         : `Sold ${quantity} on an invoice`;
     case "Examined":
+      if (details?.plantHealth === "Suspected")
+        return `Plant health hold recorded. ${details.findings ?? ""}`.trim();
+      if (details?.plantHealth === "Released")
+        return `Plant health hold released. ${details.findings ?? ""}`.trim();
       return details?.forPassport
         ? `Examined for a plant passport: ${details?.findings ?? "no pests or diseases seen"}`
         : `Examined${details?.findings ? `: ${details.findings}` : ""}`;

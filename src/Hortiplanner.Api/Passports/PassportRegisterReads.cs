@@ -119,11 +119,17 @@ internal static class PassportRegisterReads
         var trayIds = examinations.Select(e => e.ContainerId).OfType<Guid>().Distinct().ToList();
         var trays = await TrayCodesAsync(db, trayIds, cancellationToken);
         var contents = await ContentsAsync(db, trayIds, cancellationToken);
+        var snapshots = examinations.ToDictionary(e => e.Id, e => PlantHealth.BatchesExamined(e.Payload));
+        var batchIds = snapshots.Values.OfType<IEnumerable<Guid>>().SelectMany(ids => ids).Distinct().ToArray();
+        var codes = await db.Batches.AsNoTracking().Where(batch => batchIds.Contains(batch.Id))
+            .ToDictionaryAsync(batch => batch.Id, batch => batch.TraceabilityCode, cancellationToken);
 
         return examinations.ConvertAll(e =>
         {
             var (findings, forPassport) = ExaminationDetails(e.Payload);
-            var present = e.ContainerId is { } trayId ? InTrayAt(contents[trayId], e.OccurredAt) : [];
+            var present = snapshots[e.Id] is { } ids
+                ? ids.Where(codes.ContainsKey).Select(id => codes[id]).Order(StringComparer.Ordinal).ToList()
+                : e.ContainerId is { } trayId ? InTrayAt(contents[trayId], e.OccurredAt) : [];
             return new RegisterExamination(e.Id, e.OccurredAt, e.ContainerId is { } id ? trays.GetValueOrDefault(id) : null, present, Person(names, e.RecordedBy), findings, forPassport);
         });
     }

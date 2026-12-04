@@ -75,6 +75,10 @@ export function describeStep(step: TraceStep): string {
         .join(", ");
     }
     case "Examined":
+      if (details?.plantHealth === "Suspected")
+        return `Plant health hold recorded. ${text("findings")}`.trim();
+      if (details?.plantHealth === "Released")
+        return `Plant health hold released. ${text("findings")}`.trim();
       return details?.forPassport
         ? `Examined for a plant passport: ${text("findings") || "no pests or diseases seen"}`
         : `Examined${text("findings") ? `: ${text("findings")}` : ""}`;

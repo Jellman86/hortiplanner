@@ -3728,6 +3728,94 @@
         }
       }
     },
+    "/api/containers/{id}/plant-health": {
+      "get": {
+        "tags": [
+          "WorkEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantHealthStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "WorkEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlantHealthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecorded"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecorded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/containers/{id}/sold": {
       "post": {
         "tags": [
@@ -5629,6 +5717,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PassportRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consignments/{id}/packages/{packageId}/passport-draft": {
+      "get": {
+        "tags": [
+          "ConsignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "activeGrowthConfirmed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagePassportDraft"
                 }
               }
             }
@@ -12309,6 +12443,38 @@
           }
         }
       },
+      "PackagePassportDraft": {
+        "required": [
+          "passport",
+          "fingerprint",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "passport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PackagePassport"
+              }
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PackagePassportLine": {
         "required": [
           "partA",
@@ -12360,6 +12526,12 @@
           "activeGrowthConfirmed": {
             "type": "boolean",
             "default": false
+          },
+          "previewFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13337,6 +13509,70 @@
           },
           "vatBand": {
             "$ref": "#/components/schemas/VatBand"
+          }
+        }
+      },
+      "PlantHealthOutcome": {
+        "enum": [
+          "Clear",
+          "Suspected",
+          "Released",
+          null
+        ]
+      },
+      "PlantHealthRequest": {
+        "required": [
+          "eventId",
+          "outcome",
+          "findings"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlantHealthOutcome"
+              }
+            ]
+          },
+          "findings": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holdId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PlantHealthStatus": {
+        "required": [
+          "onHold",
+          "releaseHoldId"
+        ],
+        "type": "object",
+        "properties": {
+          "onHold": {
+            "type": "boolean"
+          },
+          "releaseHoldId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15193,6 +15429,40 @@
           }
         }
       },
+      "SeedPassportDetails": {
+        "required": [
+          "receivedOn",
+          "partA",
+          "partB",
+          "partC",
+          "partD"
+        ],
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "partA": {
+            "type": "string"
+          },
+          "partB": {
+            "type": "string"
+          },
+          "partC": {
+            "type": "string"
+          },
+          "partD": {
+            "type": "string"
+          },
+          "partE": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SeedSown": {
         "required": [
           "sownAs",
@@ -15978,6 +16248,16 @@
           "costNothing": {
             "type": "boolean",
             "default": false
+          },
+          "seedPassport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedPassportDetails"
+              }
+            ]
           }
         }
       },

@@ -186,4 +186,26 @@ public sealed class ConsignmentTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, findings = "Healthy" }));
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, findings = "Different" }));
     }
+
+    [Fact]
+    public async Task A_package_passport_preview_matches_what_is_issued_and_refuses_a_stale_preview()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } });
+        var package = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{id}"), Cancellation)).GetProperty("packages")[0].GetProperty("id").GetGuid();
+
+        var draft = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{id}/packages/{package}/passport-draft"), Cancellation);
+        Assert.Empty(draft.GetProperty("problems").EnumerateArray());
+        var fingerprint = draft.GetProperty("fingerprint").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(fingerprint));
+        Assert.Equal("123456", draft.GetProperty("passport").GetProperty("partB").GetString());
+
+        using var stale = await PostAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, previewFingerprint = "stale-fingerprint" });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal("PassportPreviewChanged", Json(await stale.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, previewFingerprint = fingerprint }));
+    }
 }

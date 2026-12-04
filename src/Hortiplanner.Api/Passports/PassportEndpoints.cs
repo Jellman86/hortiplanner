@@ -64,6 +64,11 @@ internal static class PassportEndpoints
         var partB = PartB(settings.RegistrationNumber);
 
         var problems = new List<string>();
+        var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        if (await PlantHealth.CoversAsync(holds, containerId, [id], db, cancellationToken))
+        {
+            problems.Add(PlantHealth.HoldProblem);
+        }
 
         if (!PassportParts.Botanical(partA))
         {
@@ -263,6 +268,7 @@ internal static class PassportEndpoints
                 && string.Equals(stored.RequestFingerprint, RequestFingerprint.For(request), StringComparison.Ordinal)
                 ? TypedResults.Ok(new PassportIssued(request.PassportId)) : TypedResults.Conflict(new PassportRefused("IdInUse"));
         }
+        await PlantHealth.LockAsync(db, cancellationToken);
         await store.LockAsync([request.ContainerId], cancellationToken);
 
         var issuedTo = await RecipientAsync(request, user, db, cancellationToken);

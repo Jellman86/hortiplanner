@@ -29,6 +29,8 @@
   import Stepper from "./Stepper.svelte";
   import SowByPicker from "./SowByPicker.svelte";
   import SupplierRegistrations from "./SupplierRegistrations.svelte";
+  import SeedPassportFields from "./SeedPassportFields.svelte";
+  import { promptForSeedPassport } from "../../lib/seedPassport";
   import { sowByWords } from "../../lib/sowBy";
   import { halfOf, moneyProblem, readMoney } from "../../lib/costs";
   import {
@@ -103,7 +105,36 @@
   let supplierId = $state("");
   let newSupplier = $state("");
   let newPassport = $state("");
+  // Sown, arrived or taken today unless someone says otherwise: work is often written up later.
+  let startedOn = $state(isoDay(new Date()));
+  let seedPassport = $state<Schemas["SeedPassportDetails"] | null>(null);
+  const seedBotanical = $derived(
+    picked?.kind === "species" ? picked.scientificName : picked?.botanicalName,
+  );
+  const showSeedPassport = $derived(
+    source === "SeedLot" &&
+      isOn("Passports") &&
+      promptForSeedPassport(seedBotanical, picked?.commonName),
+  );
+  const passportIncomplete = $derived(
+    showSeedPassport &&
+      !!seedPassport &&
+      (!supplierId ||
+        !seedPassport.partA.trim().includes(" ") ||
+        !seedPassport.partB.trim() ||
+        !seedPassport.partC.trim() ||
+        !/^[a-z]{2}$/i.test(seedPassport.partD.trim()) ||
+        !seedPassport.receivedOn ||
+        seedPassport.receivedOn > startedOn),
+  );
   let newOther = $state("");
+  $effect(() => {
+    // Changing the plant or supplier invalidates the passport entered for the original lot.
+    void picked;
+    void supplierId;
+    void source;
+    seedPassport = null;
+  });
   let sowBy = $state("");
   // What the seed or plants cost, if anyone knows. Optional, and the owner can add it later.
   let cost = $state("");
@@ -188,8 +219,6 @@
   // Grown here starts as Great Britain; bought-in plants must have their origin chosen.
   let originCountry = $state("GB");
   let otherCountry = $state(false);
-  // Sown, arrived or taken today unless someone says otherwise: work is often written up later.
-  let startedOn = $state(isoDay(new Date()));
 
   const whenAsked: Record<Schemas["BatchSource"], string> = {
     SeedLot: "When were they sown?",
@@ -899,6 +928,7 @@
               // Nought is taken as it costing nothing.
               costAmount: paid ? paid : null,
               costNothing: paid === 0,
+              seedPassport: showSeedPassport ? seedPassport : null,
             },
             momentOn(startedOn),
           ),
@@ -1331,8 +1361,21 @@
         change it to one, such as 2.99, or leave it empty.
       </p>
     {/if}
+    {#if showSeedPassport}
+      <SeedPassportFields
+        bind:passport={seedPassport}
+        botanicalName={seedBotanical ?? ""}
+        registration={suppliers.find((supplier) => supplier.id === supplierId)
+          ?.passportRegistrationNumber ?? ""}
+        receivedOn={prefill?.receivedOn ?? startedOn}
+        sownOn={startedOn}
+        hasSupplier={!!supplierId}
+        disabled={busy}
+      />
+    {/if}
     <button
       disabled={busy ||
+        passportIncomplete ||
         !whereFromDone ||
         costProblem ||
         !picked ||

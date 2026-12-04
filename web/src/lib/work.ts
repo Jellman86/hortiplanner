@@ -214,11 +214,13 @@ export function canUndo(type: string, details: unknown): boolean {
   const said = details as {
     sale?: string;
     forPassport?: boolean;
+    plantHealth?: string;
     creditNote?: boolean;
   } | null;
   return (
     (type !== "Sold" || (said?.sale === "tray" && !said?.creditNote)) &&
-    !said?.forPassport
+    !said?.forPassport &&
+    !said?.plantHealth
   );
 }
 
@@ -417,6 +419,10 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
     case "Treated":
       return `Treated ${action.labelCode} with ${details?.product}`;
     case "Examined":
+      if (details?.plantHealth === "Suspected")
+        return `Put ${action.labelCode} on a plant health hold`;
+      if (details?.plantHealth === "Released")
+        return `Released the plant health hold on ${action.labelCode}`;
       return details?.forPassport
         ? `Examined ${action.labelCode} for a plant passport`
         : `Examined ${action.labelCode}`;
