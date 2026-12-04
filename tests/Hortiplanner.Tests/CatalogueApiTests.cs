@@ -308,4 +308,62 @@ public sealed class CatalogueApiTests(PostgresFixture database)
         Assert.Contains("append-only", delete.MessageText, StringComparison.Ordinal);
         Assert.Contains("append-only", truncate.MessageText, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_supplier_logo_is_owner_managed_and_spend_summary_is_hidden_from_staff()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Hillside Seeds", supplies = "Vegetable seed" });
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+        using (var staffTry = await nursery.Staff.PutAsync(Route($"/api/suppliers/{supplier}/logo"), new ByteArrayContent(png), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, staffTry.StatusCode);
+        }
+
+        using (var badType = await nursery.Owner.PutAsync(Route($"/api/suppliers/{supplier}/logo"), new ByteArrayContent("not an image"u8.ToArray()), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType, badType.StatusCode);
+        }
+
+        using (var saved = await nursery.Owner.PutAsync(Route($"/api/suppliers/{supplier}/logo"), new ByteArrayContent(png), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        }
+
+        using (var fetched = await nursery.Staff.GetAsync(Route($"/api/suppliers/{supplier}/logo"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
+            Assert.Equal("image/png", fetched.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("nosniff", Assert.Single(fetched.Headers.GetValues("X-Content-Type-Options")));
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = today,
+            lines = new[] { new { description = "Tomato seed", netCost = 25m, vat = 5m, kind = "Seed" } },
+        });
+
+        var ownerView = Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/suppliers"), Cancellation)).EnumerateArray());
+        Assert.True(ownerView.GetProperty("hasLogo").GetBoolean());
+        Assert.Equal(1, ownerView.GetProperty("purchaseCount").GetInt32());
+        Assert.Equal(30m, ownerView.GetProperty("totalSpend").GetDecimal());
+        Assert.Equal(today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ownerView.GetProperty("lastPurchaseOn").GetString());
+
+        var staffView = Assert.Single((await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/suppliers"), Cancellation)).EnumerateArray());
+        Assert.True(staffView.GetProperty("hasLogo").GetBoolean());
+        Assert.Equal(0, staffView.GetProperty("purchaseCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, staffView.GetProperty("totalSpend").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffView.GetProperty("lastPurchaseOn").ValueKind);
+
+        using (var removed = await nursery.Owner.DeleteAsync(Route($"/api/suppliers/{supplier}/logo"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        }
+
+        using var afterDelete = await nursery.Owner.GetAsync(Route($"/api/suppliers/{supplier}/logo"), Cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, afterDelete.StatusCode);
+    }
 }

@@ -1,0 +1,120 @@
+import type { Schemas } from "./types";
+
+export type Purchase = Schemas["PurchaseResponse"];
+export type PurchaseLine = Schemas["LineResponse"];
+export type PurchaseSortBy = "date" | "supplier" | "total";
+export type SortDirection = "asc" | "desc";
+
+export interface PurchaseViewOptions {
+  query: string;
+  unpaidOnly: boolean;
+  seedOnly: boolean;
+  sortBy: PurchaseSortBy;
+  sortDir: SortDirection;
+}
+
+export function purchaseTotal(
+  purchase: Pick<Purchase, "netTotal" | "vatTotal">,
+): number {
+  return Number(purchase.netTotal) + Number(purchase.vatTotal);
+}
+
+export function hasSeedItems(purchase: Pick<Purchase, "lines">): boolean {
+  return purchase.lines.some((line) => line.kind === "Seed");
+}
+
+/** Plain summary for the table and phone cards, e.g. "6 items · 6 seed" or "3 items · 2 plants, 1 sundry". */
+export function purchaseItemSummary(
+  lines: ReadonlyArray<Pick<PurchaseLine, "kind">>,
+): string {
+  const count = lines.length;
+  const totalWord = count === 1 ? "1 item" : `${count} items`;
+  if (count === 0) return totalWord;
+
+  let seed = 0;
+  let plants = 0;
+  let sundries = 0;
+  for (const line of lines) {
+    if (line.kind === "Seed") seed += 1;
+    else if (line.kind === "Sundries") sundries += 1;
+    else plants += 1;
+  }
+
+  const parts: string[] = [];
+  if (seed > 0) parts.push(`${seed} seed`);
+  if (plants > 0) parts.push(plants === 1 ? "1 plant" : `${plants} plants`);
+  if (sundries > 0) {
+    parts.push(sundries === 1 ? "1 sundry" : `${sundries} sundries`);
+  }
+
+  return `${totalWord} · ${parts.join(", ")}`;
+}
+
+export function filterAndSortPurchases(
+  purchases: ReadonlyArray<Purchase>,
+  options: PurchaseViewOptions,
+): Purchase[] {
+  const needle = options.query.trim().toLowerCase();
+
+  const filtered = purchases.filter((purchase) => {
+    if (options.unpaidOnly && purchase.paidOn) return false;
+    if (options.seedOnly && !hasSeedItems(purchase)) return false;
+    if (!needle) return true;
+
+    if (purchase.supplierName.toLowerCase().includes(needle)) return true;
+    if (purchase.reference?.toLowerCase().includes(needle)) return true;
+    return purchase.lines.some((line) =>
+      line.description.toLowerCase().includes(needle),
+    );
+  });
+
+  const factor = options.sortDir === "asc" ? 1 : -1;
+
+  return [...filtered].sort((left, right) => {
+    const comparison =
+      options.sortBy === "supplier"
+        ? left.supplierName.localeCompare(right.supplierName, "en-GB")
+        : options.sortBy === "total"
+          ? purchaseTotal(left) - purchaseTotal(right)
+          : left.purchasedOn.localeCompare(right.purchasedOn);
+    if (comparison !== 0) return comparison * factor;
+    return right.purchasedOn.localeCompare(left.purchasedOn);
+  });
+}
+
+/** One or two crisp initials for a supplier without an uploaded logo. */
+export function supplierInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0 && word.toLowerCase() !== "the");
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+export interface PurchaseReceiptItem {
+  id: string;
+  contentType: string | null;
+}
+
+/** Normalises the receipt list from either the newer `receipts` field or older `receiptIds`. */
+export function purchaseReceipts(
+  purchase: Pick<Purchase, "receiptIds" | "receipts">,
+): PurchaseReceiptItem[] {
+  if (purchase.receipts && purchase.receipts.length > 0) {
+    return purchase.receipts.map((receipt) => ({
+      id: receipt.id,
+      contentType: receipt.contentType,
+    }));
+  }
+  return purchase.receiptIds.map((id) => ({ id, contentType: null }));
+}
+
+export function isPdfReceipt(receipt: PurchaseReceiptItem): boolean {
+  return receipt.contentType === "application/pdf";
+}
+
+export function isImageReceipt(receipt: PurchaseReceiptItem): boolean {
+  return (receipt.contentType ?? "").startsWith("image/");
+}

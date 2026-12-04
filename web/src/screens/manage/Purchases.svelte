@@ -1,21 +1,22 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
-  import FileDown from "@lucide/svelte/icons/file-down";
-  import Coins from "@lucide/svelte/icons/coins";
-  import Pencil from "@lucide/svelte/icons/pencil";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { isoDay } from "../../lib/days";
-  import DayPicker from "../DayPicker.svelte";
-  import FormPanel from "../FormPanel.svelte";
-  import { showForm } from "../../lib/showForm";
-  import { onDestroy, onMount, tick } from "svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
+  import Eraser from "@lucide/svelte/icons/eraser";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
-  import Eraser from "@lucide/svelte/icons/eraser";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Search from "@lucide/svelte/icons/search";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import ReadingProgress from "../ReadingProgress.svelte";
+  import { onDestroy, onMount, tick } from "svelte";
+  import { api } from "../../api/client";
+  import { crumbs } from "../../lib/crumbs.svelte";
+  import { dayLabel } from "../../lib/dates";
+  import { isoDay } from "../../lib/days";
   import {
     draftFormLines,
     invoiceTotalsSentence,
@@ -27,18 +28,17 @@
     unsureSentence,
     type ReadNotice,
   } from "../../lib/invoiceDraft";
-  import { readInvoice as sendInvoice } from "../../lib/upload";
-  import {
-    stageAnnouncement,
-    stageKey,
-    stageSentence,
-    type ReadingState,
-  } from "../../lib/readingProgress";
-  import { api } from "../../api/client";
-  import { dayLabel } from "../../lib/dates";
-  import { attempt, optional, type Schemas } from "../../lib/types";
-  import { money, type BatchPrefill } from "../../lib/work";
   import { correctionProblem } from "../../lib/purchaseCorrection";
+  import { purchaseLineKinds } from "../../lib/purchaseLines";
+  import {
+    filterAndSortPurchases,
+    hasSeedItems,
+    purchaseItemSummary,
+    purchaseTotal,
+    type Purchase,
+    type PurchaseSortBy,
+    type SortDirection,
+  } from "../../lib/purchases";
   import {
     lineVat,
     matchPurchaseVatRates,
@@ -46,19 +46,35 @@
     purchaseTotals,
     remapLineVatRates,
   } from "../../lib/purchaseVat";
-  import { batchSourceFor, purchaseLineKinds } from "../../lib/purchaseLines";
+  import {
+    stageAnnouncement,
+    stageKey,
+    stageSentence,
+    type ReadingState,
+  } from "../../lib/readingProgress";
+  import { attempt, optional, type Schemas } from "../../lib/types";
+  import { readInvoice as sendInvoice } from "../../lib/upload";
   import {
     ratesOn,
     type RateChange,
     type VatRatePair,
   } from "../../lib/vatRates";
+  import { money, type BatchPrefill } from "../../lib/work";
+  import DayPicker from "../DayPicker.svelte";
+  import ReadingProgress from "../ReadingProgress.svelte";
+  import PurchaseDetail from "./PurchaseDetail.svelte";
+  import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
+    purchaseId = null,
     onBack,
     onStartBatch,
+    onOpenSupplier,
   }: {
+    purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
+    onOpenSupplier?: (supplierId: string) => void;
   } = $props();
 
   interface FormLine {
@@ -77,18 +93,28 @@
   }
 
   const today = () => isoDay(new Date());
-  // Until the rates are fetched, a new item starts at the usual standard rate.
   let fallbackRates = $state<VatRatePair>({ standard: 20, reduced: 5 });
   let rateChanges = $state<RateChange[]>([]);
-  // Rates the server checked an invoice draft with, kept until the date changes or the form resets.
   let draftRates = $state<VatRatePair | null>(null);
-  // Null while fetching; false when the rates couldn't be fetched, so the VAT is typed in by hand.
   let ratesKnown = $state<boolean | null>(null);
 
-  let purchases = $state<Schemas["PurchaseResponse"][]>([]);
+  let purchases = $state<Purchase[]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
-  let editing = $state<Schemas["PurchaseResponse"] | null>(null);
-  let panelOpen = $state(false);
+
+  // Navigation within Purchases: list, add/edit form, or single purchase details.
+  let view = $state<"list" | "form" | "detail">("list");
+  let selectedId = $state<string | null>(null);
+  let editing = $state<Purchase | null>(null);
+
+  // List filters and sorting.
+  let query = $state("");
+  let unpaidOnly = $state(false);
+  let seedOnly = $state(false);
+  let sortBy = $state<PurchaseSortBy>("date");
+  let sortDir = $state<SortDirection>("desc");
+  let previewRowId = $state<string | null>(null);
+
+  // Add/edit form state.
   let supplierId = $state("");
   let purchasedOn = $state(today());
   let reference = $state("");
@@ -105,7 +131,6 @@
     quantity: "",
     net: "",
     vatRate,
-    // The VAT is worked out from the rate until the person types their own figure in.
     vat: "",
     vatTyped: false,
     kind: "Plants",
@@ -117,7 +142,6 @@
     lines.reduce((sum, line) => sum + line.batchCount, 0),
   );
   const headerLocked = $derived(editing !== null && totalBatches > 0);
-  // What each item's VAT box shows and what's saved: typed in, or worked out the way the invoice works it out.
   const vats = $derived(
     ratesKnown === false ? lines.map((line) => line.vat) : lineVat(lines),
   );
@@ -132,12 +156,29 @@
   );
   let requestId = crypto.randomUUID();
   let busy = $state(false);
-  // How reading an invoice is going, or null when nothing is being read.
   let progress = $state<ReadingState | null>(null);
   const reading = $derived(progress !== null);
   let stopReading: AbortController | null = null;
-  // Bumped whenever the form changes or tears down, so an in-flight read never touches another form.
   let readToken = 0;
+
+  // Kept when an invoice is uploaded so saving the purchase automatically attaches it as a receipt.
+  let pendingInvoiceFile = $state<File | null>(null);
+  let pendingInvoiceUrl = $state<string | null>(null);
+
+  function clearPendingInvoice() {
+    if (pendingInvoiceUrl) {
+      URL.revokeObjectURL(pendingInvoiceUrl);
+      pendingInvoiceUrl = null;
+    }
+    pendingInvoiceFile = null;
+  }
+
+  function setPendingInvoice(file: File | null) {
+    clearPendingInvoice();
+    if (!file) return;
+    pendingInvoiceFile = file;
+    pendingInvoiceUrl = URL.createObjectURL(file);
+  }
 
   function cancelRead() {
     readToken += 1;
@@ -147,12 +188,13 @@
     controller?.abort();
   }
 
-  onDestroy(cancelRead);
-  // Structured outcome card shown after reading, failing or stopping an invoice read.
+  onDestroy(() => {
+    cancelRead();
+    clearPendingInvoice();
+  });
+
   let readOutcome = $state<ReadNotice | null>(null);
-  // Persistent live region text, updated only on stage changes, completion or stopping.
   let announcement = $state("");
-  // What the invoice filled in, so "Clear the form" keeps only what the person chose themselves.
   let filledFromInvoice = $state(false);
   let invoiceTotals = $state<Schemas["InvoiceTotals"] | null>(null);
   let readSupplierId: string | null = null;
@@ -180,14 +222,107 @@
     invoiceTotalsLine === "This matches the invoice's total.",
   );
 
+  const selectedPurchase = $derived(
+    selectedId
+      ? (purchases.find((purchase) => purchase.id === selectedId) ?? null)
+      : null,
+  );
+
+  const visiblePurchases = $derived(
+    filterAndSortPurchases(purchases, {
+      query,
+      unpaidOnly,
+      seedOnly,
+      sortBy,
+      sortDir,
+    }),
+  );
+
+  const unpaidCount = $derived(
+    purchases.filter((purchase) => !purchase.paidOn).length,
+  );
+  const seedPurchaseCount = $derived(
+    purchases.filter((purchase) => hasSeedItems(purchase)).length,
+  );
+
   const maxInvoiceBytes = 10 * 1024 * 1024;
+  let problem = $state("");
+  const setProblem = (message: string) => (problem = message);
+
+  const owed = $derived(
+    purchases
+      .filter((purchase) => !purchase.paidOn)
+      .reduce((total, purchase) => total + purchaseTotal(purchase), 0),
+  );
+
+  crumbs(() => {
+    if (view === "detail" && selectedPurchase) {
+      return [
+        { label: "Purchases", go: openList },
+        { label: selectedPurchase.supplierName },
+      ];
+    }
+    if (view === "form") {
+      return [
+        { label: "Purchases", go: openList },
+        { label: editing ? "Change purchase" : "Add a purchase" },
+      ];
+    }
+    return [];
+  });
+
+  let lastLinkedPurchaseId = "";
+  $effect(() => {
+    if (purchaseId && purchaseId !== lastLinkedPurchaseId) {
+      lastLinkedPurchaseId = purchaseId;
+      selectedId = purchaseId;
+      view = "detail";
+    }
+  });
+
+  function openList() {
+    cancelRead();
+    clearPendingInvoice();
+    editing = null;
+    selectedId = null;
+    view = "list";
+    problem = "";
+  }
+
+  function openDetail(id: string) {
+    cancelRead();
+    clearPendingInvoice();
+    editing = null;
+    selectedId = id;
+    view = "detail";
+    problem = "";
+  }
+
+  function openNewPurchase() {
+    reset();
+    view = "form";
+  }
+
+  function toggleSort(column: PurchaseSortBy) {
+    if (sortBy === column) {
+      sortDir = sortDir === "asc" ? "desc" : "asc";
+    } else {
+      sortBy = column;
+      sortDir = column === "supplier" ? "asc" : "desc";
+    }
+  }
+
+  function setMobileSort(value: string) {
+    const [column, dir] = value.split(":") as [PurchaseSortBy, SortDirection];
+    sortBy = column;
+    sortDir = dir;
+  }
 
   async function focusOutcome() {
     await tick();
     outcomeElement?.focus();
   }
 
-  /** Scrolls to the next flagged item and focuses its field in doubt. */
   function goToNextUnsure() {
     const afterIndex = lastJumpedKey
       ? lines.findIndex((line) => line.key === lastJumpedKey)
@@ -216,7 +351,6 @@
     input?.focus({ preventScroll: true });
   }
 
-  /** Fills the form from a supplier's PDF or photographed invoice, for a person to check before saving. */
   const readInvoice = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -323,6 +457,7 @@
             return;
           }
 
+          setPendingInvoice(file);
           fillFromDraft(result.draft);
           await focusOutcome();
         } finally {
@@ -403,7 +538,6 @@
     }
   }
 
-  /** Empties the form after an invoice filled it in, keeping the supplier and date only if the person chose them. */
   async function clearForm() {
     if (supplierId === readSupplierId) {
       supplierId = "";
@@ -413,6 +547,7 @@
       purchasedOn = today();
     }
 
+    clearPendingInvoice();
     draftRates = null;
     reference = "";
     lines = [emptyLine()];
@@ -427,21 +562,7 @@
     await tick();
     supplierSelect?.focus();
   }
-  let problem = $state("");
 
-  const setProblem = (message: string) => (problem = message);
-
-  const owed = $derived(
-    purchases
-      .filter((purchase) => !purchase.paidOn)
-      .reduce(
-        (total, purchase) =>
-          total + Number(purchase.netTotal) + Number(purchase.vatTotal),
-        0,
-      ),
-  );
-
-  /** The standard and reduced rates set under Settings, with their history so earlier dates get their own rates. */
   async function loadRates() {
     try {
       const { data } = await api.GET("/api/settings/vat-rates");
@@ -461,7 +582,6 @@
       rateChanges = data.changes ?? [];
       ratesKnown = true;
 
-      // Lines started before the rates arrived move to them, as long as nothing has been typed yet.
       if (untouched) {
         lines = remapLineVatRates(lines, previousRates, formRates);
       }
@@ -472,6 +592,14 @@
 
   async function load() {
     purchases = (await api.GET("/api/purchases")).data ?? [];
+    if (
+      view === "detail" &&
+      selectedId &&
+      !purchases.some((item) => item.id === selectedId)
+    ) {
+      selectedId = null;
+      view = "list";
+    }
   }
 
   onMount(() =>
@@ -483,6 +611,7 @@
 
   function reset() {
     cancelRead();
+    clearPendingInvoice();
     editing = null;
     requestId = crypto.randomUUID();
     supplierId = "";
@@ -499,9 +628,11 @@
     problem = "";
   }
 
-  function editPurchase(purchase: Schemas["PurchaseResponse"]) {
+  function editPurchase(purchase: Purchase) {
     cancelRead();
+    clearPendingInvoice();
     editing = purchase;
+    selectedId = purchase.id;
     requestId = crypto.randomUUID();
     supplierId = purchase.supplierId;
     purchasedOn = purchase.purchasedOn;
@@ -534,8 +665,7 @@
       kind: line.kind,
       unsureReason: null,
     }));
-    panelOpen = true;
-    void showForm();
+    view = "form";
   }
 
   const save = (event: SubmitEvent) => {
@@ -546,7 +676,7 @@
       busy = true;
       try {
         if (editing) {
-          const { response, error } = await api.POST(
+          const { response, data, error } = await api.POST(
             "/api/purchases/{id}/correct",
             {
               params: { path: { id: editing.id } },
@@ -570,8 +700,13 @@
           );
 
           if (response.ok) {
+            const nextId = data?.id ?? editing.id;
             reset();
             await load();
+            selectedId = nextId;
+            view = purchases.some((item) => item.id === nextId)
+              ? "detail"
+              : "list";
           } else {
             const reason = (error as { reason?: string } | undefined)?.reason;
             problem = correctionProblem(response.status, reason);
@@ -581,7 +716,8 @@
             }
           }
         } else {
-          const { response } = await api.POST("/api/purchases", {
+          const invoiceFile = pendingInvoiceFile;
+          const { response, data } = await api.POST("/api/purchases", {
             body: {
               id: requestId,
               supplierId,
@@ -600,18 +736,35 @@
           });
 
           if (response.ok) {
-            requestId = crypto.randomUUID();
-            reference = "";
-            draftRates = null;
-            lines = [emptyLine()];
-            readOutcome = null;
-            filledFromInvoice = false;
-            invoiceTotals = null;
-            readSupplierId = null;
-            readDate = null;
-            lastJumpedKey = null;
-            problem = "";
+            const createdId = data?.id ?? null;
+            let receiptWarning = "";
+            if (createdId && invoiceFile) {
+              try {
+                const upload = await fetch(
+                  `/api/purchases/${createdId}/receipts`,
+                  {
+                    method: "POST",
+                    body: invoiceFile,
+                  },
+                );
+                if (!upload.ok) {
+                  receiptWarning =
+                    "The purchase was saved, but its invoice couldn't be attached as a receipt. You can add it below.";
+                }
+              } catch {
+                receiptWarning =
+                  "The purchase was saved, but its invoice couldn't be attached as a receipt. You can add it below.";
+              }
+            }
+            reset();
             await load();
+            problem = receiptWarning;
+            if (createdId && purchases.some((item) => item.id === createdId)) {
+              selectedId = createdId;
+              view = "detail";
+            } else {
+              view = "list";
+            }
           } else {
             problem = "Please check the supplier, date and amounts.";
           }
@@ -624,14 +777,19 @@
 
   const setPaid = (id: string, paidOn: string | null) =>
     attempt(async () => {
-      await api.POST("/api/purchases/{id}/paid", {
-        params: { path: { id } },
-        body: { paidOn },
-      });
-      await load();
+      busy = true;
+      try {
+        await api.POST("/api/purchases/{id}/paid", {
+          params: { path: { id } },
+          body: { paidOn },
+        });
+        await load();
+      } finally {
+        busy = false;
+      }
     }, setProblem);
 
-  const addReceipt = (purchaseId: string, event: Event) => {
+  const addReceipt = (purchaseIdToAttach: string, event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
 
@@ -640,52 +798,101 @@
     }
 
     return attempt(async () => {
-      const response = await fetch(`/api/purchases/${purchaseId}/receipts`, {
-        method: "POST",
-        body: file,
-      });
+      busy = true;
+      try {
+        const response = await fetch(
+          `/api/purchases/${purchaseIdToAttach}/receipts`,
+          {
+            method: "POST",
+            body: file,
+          },
+        );
 
-      input.value = "";
+        input.value = "";
 
-      if (response.ok) {
-        await load();
-      } else {
-        problem =
-          response.status === 413
-            ? "That file is bigger than 10 MB. Please choose a smaller one."
-            : "Please choose a photo (JPEG or PNG) or a PDF.";
+        if (response.ok) {
+          problem = "";
+          await load();
+        } else {
+          problem =
+            response.status === 413
+              ? "That file is bigger than 10 MB. Please choose a smaller one."
+              : "Please choose a photo (JPEG, PNG or WebP) or a PDF.";
+        }
+      } finally {
+        busy = false;
       }
     }, setProblem);
   };
 
-  const voidPurchase = (purchase: Schemas["PurchaseResponse"]) => {
+  const voidPurchase = (purchase: Purchase) => {
     if (!confirm(`Void this purchase from ${purchase.supplierName}?`)) {
       return;
     }
 
     return attempt(async () => {
-      await api.POST("/api/purchases/{id}/void", {
-        params: { path: { id: purchase.id } },
-      });
+      busy = true;
+      try {
+        await api.POST("/api/purchases/{id}/void", {
+          params: { path: { id: purchase.id } },
+        });
 
-      if (editing?.id === purchase.id) {
-        reset();
+        if (editing?.id === purchase.id) {
+          reset();
+        }
+        if (selectedId === purchase.id) {
+          selectedId = null;
+          view = "list";
+        }
+
+        await load();
+      } finally {
+        busy = false;
       }
-
-      await load();
     }, setProblem);
   };
 </script>
 
 <main>
-  <h1>Purchases</h1>
-  <HubNav page="purchases" />
+  {#if view === "detail" && selectedPurchase}
+    <PurchaseDetail
+      purchase={selectedPurchase}
+      {busy}
+      {problem}
+      onBack={openList}
+      {onOpenSupplier}
+      onEdit={editPurchase}
+      onSetPaid={setPaid}
+      onAddReceipt={addReceipt}
+      onVoid={voidPurchase}
+      {onStartBatch}
+    />
+  {:else if view === "form"}
+    <div class="stack">
+      <div class="form-top-bar">
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => {
+            if (editing && selectedId) {
+              openDetail(selectedId);
+            } else {
+              openList();
+            }
+          }}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          {editing ? "Back to purchase" : "Back to purchases"}
+        </button>
+      </div>
 
-  <div class="split wide-list">
-    <section>
-      <FormPanel
-        label={editing ? "Change this purchase" : "Add a purchase"}
-        bind:open={panelOpen}
+      <h1>{editing ? "Change this purchase" : "Add a purchase"}</h1>
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+      <div
+        class="purchase-form-layout"
+        class:has-preview={!!pendingInvoiceUrl && !editing}
       >
         <form
           bind:this={formElement}
@@ -693,9 +900,6 @@
           onsubmit={save}
           data-edit-form
         >
-          <h2 class="form-heading">
-            {editing ? "Change this purchase" : "Add a purchase"}
-          </h2>
           <p class="visually-hidden" role="status">{announcement}</p>
           {#if editing}
             <p class="muted">
@@ -703,7 +907,15 @@
               when you save your changes.
             </p>
           {:else}
-            <div class="invoice-reader stack tight">
+            <section class="invoice-step invoice-reader card stack tight">
+              <div class="invoice-step-head">
+                <h2>Step 1: Read an invoice, or enter details by hand</h2>
+                <p class="muted">
+                  This works with a digital PDF, a scan or a photo of the
+                  invoice. We'll fill in the details for you to check, and keep
+                  the file attached as the receipt.
+                </p>
+              </div>
               <input
                 bind:this={invoiceInput}
                 class="visually-hidden"
@@ -722,101 +934,111 @@
                   onCancel={() => stopReading?.abort()}
                 />
               {:else}
-                <button
-                  bind:this={chooseInvoiceButton}
-                  type="button"
-                  class="secondary"
-                  disabled={busy}
-                  onclick={() => invoiceInput?.click()}
-                  ><FileUp size={18} aria-hidden="true" />Fill in from an
-                  invoice</button
-                >
-                <p class="muted">
-                  This works with a digital PDF, a scan or a photo of the
-                  invoice.
-                </p>
+                <div class="invoice-step-actions">
+                  <button
+                    bind:this={chooseInvoiceButton}
+                    type="button"
+                    class="secondary"
+                    disabled={busy}
+                    onclick={() => invoiceInput?.click()}
+                  >
+                    <FileUp size={18} aria-hidden="true" />
+                    Fill in from an invoice
+                  </button>
+                  {#if pendingInvoiceFile}
+                    <span class="muted invoice-attached-note">
+                      <Paperclip size={15} aria-hidden="true" />
+                      {pendingInvoiceFile.name} will be saved as the receipt.
+                    </span>
+                  {/if}
+                </div>
               {/if}
-            </div>
-            {#if !progress && readOutcome && outcomeTone}
-              <div
-                bind:this={outcomeElement}
-                tabindex="-1"
-                role={outcomeTone === "problem" ? "alert" : undefined}
-                class="card read-notice"
-                class:done={outcomeTone === "done"}
-                class:caution={outcomeTone === "caution"}
-                class:problem={outcomeTone === "problem"}
-                class:notice={outcomeTone === "plain"}
-              >
-                <p>{readOutcome.summary}</p>
-                {#if unsureLine}
-                  <p class="unsure-count">{unsureLine}</p>
-                  <div class="read-notice-actions">
-                    <button
-                      type="button"
-                      class="secondary"
-                      onclick={goToNextUnsure}
-                      ><ArrowDown
-                        size={16}
-                        aria-hidden="true"
-                      />{unsureCount === 1
-                        ? "Go to the item to check"
-                        : "Go to the next item to check"}</button
-                    >
-                  </div>
-                {/if}
-                {#each readOutcome.toCheck as sentence, index (index)}
-                  <p>{sentence}</p>
-                {/each}
-                {#if readOutcome.details.length > 0}
-                  <details class="read-details">
-                    <summary>What was filled in</summary>
-                    <div class="read-details-body">
-                      {#each readOutcome.details as sentence, index (index)}
-                        <p>{sentence}</p>
-                      {/each}
+
+              {#if !progress && readOutcome && outcomeTone}
+                <div
+                  bind:this={outcomeElement}
+                  tabindex="-1"
+                  role={outcomeTone === "problem" ? "alert" : undefined}
+                  class="card read-notice"
+                  class:done={outcomeTone === "done"}
+                  class:caution={outcomeTone === "caution"}
+                  class:problem={outcomeTone === "problem"}
+                  class:notice={outcomeTone === "plain"}
+                >
+                  <p>{readOutcome.summary}</p>
+                  {#if unsureLine}
+                    <p class="unsure-count">{unsureLine}</p>
+                    <div class="read-notice-actions">
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={goToNextUnsure}
+                      >
+                        <ArrowDown size={16} aria-hidden="true" />
+                        {unsureCount === 1
+                          ? "Go to the item to check"
+                          : "Go to the next item to check"}
+                      </button>
                     </div>
-                  </details>
-                {/if}
-                {#if filledFromInvoice}
-                  <div class="read-notice-foot">
-                    <button
-                      type="button"
-                      class="link-button"
-                      onclick={clearForm}
-                      ><Eraser size={16} aria-hidden="true" />Clear the form</button
-                    >
-                  </div>
-                {/if}
-              </div>
-            {/if}
+                  {/if}
+                  {#each readOutcome.toCheck as sentence, index (index)}
+                    <p>{sentence}</p>
+                  {/each}
+                  {#if readOutcome.details.length > 0}
+                    <details class="read-details">
+                      <summary>What was filled in</summary>
+                      <div class="read-details-body">
+                        {#each readOutcome.details as sentence, index (index)}
+                          <p>{sentence}</p>
+                        {/each}
+                      </div>
+                    </details>
+                  {/if}
+                  {#if filledFromInvoice}
+                    <div class="read-notice-foot">
+                      <button
+                        type="button"
+                        class="link-button"
+                        onclick={clearForm}
+                      >
+                        <Eraser size={16} aria-hidden="true" />
+                        Clear the form
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+            </section>
           {/if}
 
           <fieldset class="stack" disabled={reading}>
-            <label>
-              Supplier
-              <select
-                bind:this={supplierSelect}
-                bind:value={supplierId}
-                required
+            <div class="form-row-grid">
+              <label>
+                Supplier
+                <select
+                  bind:this={supplierSelect}
+                  bind:value={supplierId}
+                  required
+                  disabled={headerLocked || reading}
+                >
+                  <option value="">Choose…</option>
+                  {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
+                    <option value={editing.supplierId}
+                      >{editing.supplierName}</option
+                    >
+                  {/if}
+                  {#each suppliers as supplier (supplier.id)}
+                    <option value={supplier.id}>{supplier.name}</option>
+                  {/each}
+                </select>
+              </label>
+              <DayPicker
+                bind:value={() => purchasedOn, changePurchasedOn}
+                label="Date"
                 disabled={headerLocked || reading}
-              >
-                <option value="">Choose…</option>
-                {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
-                  <option value={editing.supplierId}
-                    >{editing.supplierName}</option
-                  >
-                {/if}
-                {#each suppliers as supplier (supplier.id)}
-                  <option value={supplier.id}>{supplier.name}</option>
-                {/each}
-              </select>
-            </label>
-            <DayPicker
-              bind:value={() => purchasedOn, changePurchasedOn}
-              label="Date"
-              disabled={headerLocked || reading}
-            />
+              />
+              <label>Invoice reference <input bind:value={reference} /></label>
+            </div>
             {#if headerLocked}
               <p class="muted">
                 {totalBatches === 1
@@ -824,7 +1046,6 @@
                   : "Batches have already been started from this purchase, so the supplier and date can't be changed."}
               </p>
             {/if}
-            <label>Invoice reference <input bind:value={reference} /></label>
 
             {#each lines as line, index (line.key)}
               {@const doubtField = unsureField(
@@ -851,12 +1072,15 @@
                       type="button"
                       class="link-button"
                       onclick={() => (line.unsureReason = null)}
-                      ><Check size={16} aria-hidden="true" />This item is right</button
                     >
+                      <Check size={16} aria-hidden="true" />
+                      This item is right
+                    </button>
                   </div>
                 {/if}
-                <label
-                  >Item <input
+                <label>
+                  Item
+                  <input
                     data-field="description"
                     class:field-unsure={doubtField === "description"}
                     bind:value={line.description}
@@ -866,8 +1090,8 @@
                       }
                     }}
                     required
-                  /></label
-                >
+                  />
+                </label>
                 <div
                   class="segmented purchase-kind"
                   role="group"
@@ -889,34 +1113,35 @@
                     that don't become batches.
                   </p>
                 {/if}
-                <label
-                  >Quantity <input
-                    bind:value={line.quantity}
-                    inputmode="numeric"
-                  /></label
-                >
-                <label
-                  >Cost before VAT (£) <input
-                    data-field="net"
-                    class:field-unsure={doubtField === "net"}
-                    bind:value={line.net}
-                    onfocus={(event) => {
-                      if (
-                        line.unsureReason === "NoAmount" &&
-                        line.net === "0.00"
-                      ) {
-                        event.currentTarget.select();
-                      }
-                    }}
-                    oninput={() => {
-                      if (doubtField === "net") {
-                        line.unsureReason = null;
-                      }
-                    }}
-                    inputmode="decimal"
-                    required
-                  /></label
-                >
+                <div class="item-numbers-grid">
+                  <label>
+                    Quantity
+                    <input bind:value={line.quantity} inputmode="numeric" />
+                  </label>
+                  <label>
+                    Cost before VAT (£)
+                    <input
+                      data-field="net"
+                      class:field-unsure={doubtField === "net"}
+                      bind:value={line.net}
+                      onfocus={(event) => {
+                        if (
+                          line.unsureReason === "NoAmount" &&
+                          line.net === "0.00"
+                        ) {
+                          event.currentTarget.select();
+                        }
+                      }}
+                      oninput={() => {
+                        if (doubtField === "net") {
+                          line.unsureReason = null;
+                        }
+                      }}
+                      inputmode="decimal"
+                      required
+                    />
+                  </label>
+                </div>
                 <div class="purchase-vat">
                   {#if ratesKnown !== false}
                     <label>
@@ -927,21 +1152,21 @@
                         value={line.vatRate}
                         onchange={(event) => {
                           line.vatRate = Number(event.currentTarget.value);
-                          // A new rate means the VAT is worked out again.
                           line.vatTyped = false;
                           if (doubtField === "vatRate") {
                             line.unsureReason = null;
                           }
                         }}
                       >
-                        {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}<option
-                            value={rate}>{rate}%</option
-                          >{/each}
+                        {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
+                          <option value={rate}>{rate}%</option>
+                        {/each}
                       </select>
                     </label>
                   {/if}
-                  <label
-                    >VAT (£) <input
+                  <label>
+                    VAT (£)
+                    <input
                       data-field="vat"
                       class:field-unsure={doubtField === "vat"}
                       value={vats[index]}
@@ -953,14 +1178,13 @@
                         }
                       }}
                       onblur={() => {
-                        // A box left empty goes back to the VAT worked out for it.
                         if (ratesKnown !== false && line.vat.trim() === "") {
                           line.vatTyped = false;
                         }
                       }}
                       inputmode="decimal"
-                    /></label
-                  >
+                    />
+                  </label>
                 </div>
                 {#if lines.length > 1 && line.batchCount === 0}
                   <button
@@ -968,8 +1192,10 @@
                     class="link-button"
                     onclick={() =>
                       (lines = lines.filter((other) => other.key !== line.key))}
-                    ><Trash2 size={16} aria-hidden="true" />Remove this item</button
                   >
+                    <Trash2 size={16} aria-hidden="true" />
+                    Remove this item
+                  </button>
                 {/if}
                 {#if line.batchCount > 0}
                   <p class="muted">
@@ -991,18 +1217,18 @@
             <button
               type="button"
               class="secondary"
-              onclick={() => lines.push(emptyLine())}>Add another item</button
+              onclick={() => lines.push(emptyLine())}
             >
+              Add another item
+            </button>
             <div class="card purchase-sums">
               <p>Cost before VAT: {money(sums.net)}</p>
               {#if ratesKnown === false}
-                <p>
-                  VAT: {money(totalVat)}
-                </p>
+                <p>VAT: {money(totalVat)}</p>
               {:else}
-                {#each sums.vat as rate (rate.rate)}<p>
-                    VAT at {rate.rate}%: {money(rate.vat)}
-                  </p>{/each}
+                {#each sums.vat as rate (rate.rate)}
+                  <p>VAT at {rate.rate}%: {money(rate.vat)}</p>
+                {/each}
               {/if}
               <strong>Total with VAT: {money(sums.total)}</strong>
               {#if invoiceTotalsLine}
@@ -1023,260 +1249,728 @@
               {/if}
             </div>
             <div class="form-actions">
-              <button type="submit" disabled={busy || reading}
-                >{editing ? "Save changes" : "Save purchase"}</button
+              <button type="submit" disabled={busy || reading}>
+                {editing ? "Save changes" : "Save purchase"}
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy || reading}
+                onclick={() => {
+                  if (editing && selectedId) {
+                    openDetail(selectedId);
+                  } else {
+                    openList();
+                  }
+                }}
               >
-              {#if editing}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={busy || reading}
-                  onclick={reset}>Cancel</button
-                >
-              {/if}
+                Cancel
+              </button>
             </div>
           </fieldset>
         </form>
-      </FormPanel>
-    </section>
 
-    <section>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      <p>
-        <strong
-          >{owed > 0
-            ? `${money(owed)} is still owed to suppliers.`
-            : "Nothing is owed to suppliers."}</strong
-        >
-      </p>
-
-      <div class="narrow-only stack">
-        {#each purchases as purchase (purchase.id)}
-          <div class="card" class:changing={editing?.id === purchase.id}>
-            <strong
-              >{purchase.supplierName}: {money(
-                Number(purchase.netTotal) + Number(purchase.vatTotal),
-              )}</strong
-            >
-            <span
-              >{dayLabel(purchase.purchasedOn)}{purchase.reference
-                ? `, ${purchase.reference}`
-                : ""}</span
-            >
-            <span
-              >{purchase.paidOn
-                ? `Paid ${dayLabel(purchase.paidOn)}`
-                : "Not paid"}</span
-            >
-            {#each purchase.lines as line (line.id)}
-              <div class="line">
-                <span class="muted"
-                  >{line.description}: {money(Number(line.netCost))} + VAT {money(
-                    Number(line.vat),
-                  )}</span
-                >
-                {#if line.kind === "Sundries"}
-                  <!-- Sundries such as compost never become batches. -->
-                {:else if Number(line.batchCount) > 0}
-                  <span class="muted">Batch started</span>
-                {:else}
-                  <button
-                    class="secondary"
-                    onclick={() =>
-                      onStartBatch({
-                        supplierId: purchase.supplierId,
-                        quantity: Number(line.quantity ?? 1),
-                        purchaseLineId: line.id,
-                        description: line.description,
-                        receivedOn: purchase.purchasedOn,
-                        source: batchSourceFor(line.kind),
-                      })}>Start a batch</button
-                  >
-                {/if}
-              </div>
-            {/each}
-            <div class="purchase-actions">
-              {#if purchase.paidOn}
-                <button
-                  class="link-button"
-                  onclick={() => setPaid(purchase.id, null)}
-                  ><Coins size={16} aria-hidden="true" />Mark as not paid</button
-                >
-              {:else}
-                <button
-                  class="link-button"
-                  onclick={() => setPaid(purchase.id, today())}
-                  ><Coins size={16} aria-hidden="true" />Mark paid</button
-                >
-              {/if}
-              {#each purchase.receiptIds as receipt, index (receipt)}
-                <a
-                  class="small-button"
-                  href="/api/purchases/receipts/{receipt}"
-                  target="_blank"
-                  rel="noopener"
-                  ><FileDown size={16} aria-hidden="true" /> Receipt {index +
-                    1}</a
-                >
-              {/each}
-              <label class="file-link">
-                <Paperclip size={16} aria-hidden="true" />
-                Add a receipt
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,application/pdf"
-                  onchange={(event) => addReceipt(purchase.id, event)}
-                />
-              </label>
-              <button class="link-button" onclick={() => editPurchase(purchase)}
-                ><Pencil size={16} aria-hidden="true" />Change</button
-              >
-              <button
-                class="link-button danger-link"
-                onclick={() => voidPurchase(purchase)}
-                ><Trash2 size={16} aria-hidden="true" />Void</button
-              >
-            </div>
-          </div>
-        {:else}
-          <p class="note-empty muted">No purchases have been recorded yet.</p>
-        {/each}
+        {#if pendingInvoiceUrl && pendingInvoiceFile && !editing}
+          <aside class="card stack draft-preview" aria-label="Uploaded invoice">
+            <h2>Uploaded invoice</h2>
+            {#if pendingInvoiceFile.type === "application/pdf"}
+              <iframe
+                class="draft-preview-frame"
+                src={pendingInvoiceUrl}
+                title="Preview of uploaded invoice"
+              ></iframe>
+            {:else}
+              <img
+                class="draft-preview-image"
+                src={pendingInvoiceUrl}
+                alt="Preview of uploaded invoice"
+              />
+            {/if}
+          </aside>
+        {/if}
       </div>
-      <div class="wide-only">
-        {#if purchases.length > 0}
-          <div class="table-wrap">
+    </div>
+  {:else}
+    <h1>Purchases</h1>
+    <HubNav page="purchases" />
+
+    <div class="stack">
+      <div class="purchases-hero card">
+        <div class="purchases-hero-copy">
+          <strong>
+            {owed > 0
+              ? `${money(owed)} is still owed to suppliers.`
+              : "Nothing is owed to suppliers."}
+          </strong>
+          <p class="muted">
+            {purchases.length === 0
+              ? "Record an invoice or purchase to track costs and start batches."
+              : `${purchases.length} ${purchases.length === 1 ? "purchase" : "purchases"} recorded.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="add-purchase-btn"
+          onclick={openNewPurchase}
+        >
+          <Plus size={18} aria-hidden="true" />
+          Add a purchase
+        </button>
+      </div>
+
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+      {#if purchases.length > 0}
+        <div class="purchases-toolbar">
+          <label class="search-field">
+            <span class="visually-hidden">Filter purchases</span>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              bind:value={query}
+              placeholder="Search by supplier, reference or item…"
+            />
+          </label>
+          <div class="filter-pills" role="group" aria-label="Filter purchases">
+            <button
+              type="button"
+              class="pill-button"
+              aria-pressed={unpaidOnly}
+              onclick={() => (unpaidOnly = !unpaidOnly)}
+            >
+              Not paid{#if unpaidCount > 0}
+                ({unpaidCount}){/if}
+            </button>
+            <button
+              type="button"
+              class="pill-button"
+              aria-pressed={seedOnly}
+              onclick={() => (seedOnly = !seedOnly)}
+            >
+              Has seed{#if seedPurchaseCount > 0}
+                ({seedPurchaseCount}){/if}
+            </button>
+          </div>
+          <label class="narrow-only mobile-sort">
+            <span class="visually-hidden">Sort purchases</span>
+            <select
+              value={`${sortBy}:${sortDir}`}
+              onchange={(event) => setMobileSort(event.currentTarget.value)}
+            >
+              <option value="date:desc">Newest first</option>
+              <option value="date:asc">Oldest first</option>
+              <option value="supplier:asc">Supplier A to Z</option>
+              <option value="supplier:desc">Supplier Z to A</option>
+              <option value="total:desc">Highest total first</option>
+              <option value="total:asc">Lowest total first</option>
+            </select>
+          </label>
+        </div>
+      {/if}
+
+      {#if visiblePurchases.length === 0}
+        <p class="note-empty muted">
+          {purchases.length === 0
+            ? "No purchases have been recorded yet."
+            : "No purchases match these filters."}
+        </p>
+      {:else}
+        <div class="narrow-only stack">
+          {#each visiblePurchases as purchase (purchase.id)}
+            <button
+              type="button"
+              class="card purchase-card"
+              onclick={() => openDetail(purchase.id)}
+            >
+              <div class="purchase-card-head">
+                <SupplierBadge
+                  supplierId={purchase.supplierId}
+                  name={purchase.supplierName}
+                  hasLogo={purchase.supplierHasLogo}
+                  size="sm"
+                />
+                <div class="purchase-card-title">
+                  <strong>{purchase.supplierName}</strong>
+                  <span class="muted">
+                    {dayLabel(purchase.purchasedOn)}{purchase.reference
+                      ? ` · ${purchase.reference}`
+                      : ""}
+                  </span>
+                </div>
+                <strong class="purchase-card-total"
+                  >{money(purchaseTotal(purchase))}</strong
+                >
+              </div>
+              <div class="purchase-card-foot">
+                <span class="muted">{purchaseItemSummary(purchase.lines)}</span>
+                <span
+                  class="status-pill"
+                  class:paid={!!purchase.paidOn}
+                  class:unpaid={!purchase.paidOn}
+                >
+                  {purchase.paidOn
+                    ? `Paid ${dayLabel(purchase.paidOn)}`
+                    : "Not paid"}
+                </span>
+              </div>
+            </button>
+          {/each}
+        </div>
+
+        <div class="wide-only">
+          <div class="table-wrap purchases-table-wrap">
             <table class="data-table purchases-table">
               <caption class="visually-hidden">Purchases</caption>
               <thead>
                 <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Supplier</th>
-                  <th scope="col">What</th>
-                  <th scope="col" class="numeric">Total</th>
-                  <th scope="col">Paid</th>
-                  <th scope="col"
-                    ><span class="visually-hidden">Actions</span></th
+                  <th
+                    scope="col"
+                    aria-sort={sortBy === "date"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"}
                   >
+                    <button
+                      type="button"
+                      class="sort-header"
+                      onclick={() => toggleSort("date")}
+                    >
+                      Date
+                      {#if sortBy === "date" && sortDir === "asc"}
+                        <ArrowUp size={14} aria-hidden="true" />
+                      {:else if sortBy === "date"}
+                        <ArrowDown size={14} aria-hidden="true" />
+                      {:else}
+                        <ArrowUpDown size={14} aria-hidden="true" />
+                      {/if}
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={sortBy === "supplier"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"}
+                  >
+                    <button
+                      type="button"
+                      class="sort-header"
+                      onclick={() => toggleSort("supplier")}
+                    >
+                      Supplier
+                      {#if sortBy === "supplier" && sortDir === "asc"}
+                        <ArrowUp size={14} aria-hidden="true" />
+                      {:else if sortBy === "supplier"}
+                        <ArrowDown size={14} aria-hidden="true" />
+                      {:else}
+                        <ArrowUpDown size={14} aria-hidden="true" />
+                      {/if}
+                    </button>
+                  </th>
+                  <th scope="col">Items</th>
+                  <th
+                    scope="col"
+                    class="numeric"
+                    aria-sort={sortBy === "total"
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"}
+                  >
+                    <button
+                      type="button"
+                      class="sort-header numeric"
+                      onclick={() => toggleSort("total")}
+                    >
+                      Total
+                      {#if sortBy === "total" && sortDir === "asc"}
+                        <ArrowUp size={14} aria-hidden="true" />
+                      {:else if sortBy === "total"}
+                        <ArrowDown size={14} aria-hidden="true" />
+                      {:else}
+                        <ArrowUpDown size={14} aria-hidden="true" />
+                      {/if}
+                    </button>
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="visually-hidden">Open</span></th>
                 </tr>
               </thead>
               <tbody>
-                {#each purchases as purchase (purchase.id)}
-                  <tr class:changing={editing?.id === purchase.id}>
+                {#each visiblePurchases as purchase (purchase.id)}
+                  <tr
+                    class="purchase-row"
+                    onmouseenter={() => (previewRowId = purchase.id)}
+                    onmouseleave={() => {
+                      if (previewRowId === purchase.id) previewRowId = null;
+                    }}
+                  >
                     <td class="nowrap">{dayLabel(purchase.purchasedOn)}</td>
                     <td>
-                      {purchase.supplierName}
-                      {#if purchase.reference}<span class="muted cell-note"
-                          >{purchase.reference}</span
-                        >{/if}
-                    </td>
-                    <td>
-                      <ul class="cell-lines">
-                        {#each purchase.lines as line (line.id)}
-                          <li>
-                            <span
-                              >{line.description}
-                              <span class="muted"
-                                >{money(Number(line.netCost))} + VAT {money(
-                                  Number(line.vat),
-                                )}</span
-                              ></span
+                      <button
+                        type="button"
+                        class="row-supplier-btn"
+                        onclick={() => openDetail(purchase.id)}
+                      >
+                        <SupplierBadge
+                          supplierId={purchase.supplierId}
+                          name={purchase.supplierName}
+                          hasLogo={purchase.supplierHasLogo}
+                          size="sm"
+                        />
+                        <span class="row-supplier-text">
+                          <strong>{purchase.supplierName}</strong>
+                          {#if purchase.reference}
+                            <span class="muted cell-note"
+                              >{purchase.reference}</span
                             >
-                            {#if line.kind === "Sundries"}
-                              <!-- Sundries such as compost never become batches. -->
-                            {:else if Number(line.batchCount) > 0}
-                              <span class="muted">Batch started</span>
-                            {:else}
-                              <button
-                                class="link-button"
-                                onclick={() =>
-                                  onStartBatch({
-                                    supplierId: purchase.supplierId,
-                                    quantity: Number(line.quantity ?? 1),
-                                    purchaseLineId: line.id,
-                                    description: line.description,
-                                    receivedOn: purchase.purchasedOn,
-                                    source: batchSourceFor(line.kind),
-                                  })}>Start a batch</button
-                              >
-                            {/if}
-                          </li>
-                        {/each}
-                      </ul>
+                          {/if}
+                        </span>
+                      </button>
                     </td>
-                    <td class="numeric"
-                      >{money(
-                        Number(purchase.netTotal) + Number(purchase.vatTotal),
-                      )}</td
-                    >
-                    <td class="nowrap"
-                      >{purchase.paidOn
-                        ? dayLabel(purchase.paidOn)
-                        : "Not paid"}</td
-                    >
-                    <td>
-                      <div class="cell-actions">
-                        {#if purchase.paidOn}
-                          <button
-                            class="link-button"
-                            onclick={() => setPaid(purchase.id, null)}
-                            ><Coins size={16} aria-hidden="true" />Mark as not
-                            paid</button
+                    <td class="items-cell">
+                      <button
+                        type="button"
+                        class="items-summary-trigger"
+                        onfocus={() => (previewRowId = purchase.id)}
+                        onblur={() => {
+                          if (previewRowId === purchase.id) previewRowId = null;
+                        }}
+                        onclick={() => openDetail(purchase.id)}
+                      >
+                        {purchaseItemSummary(purchase.lines)}
+                      </button>
+                      {#if previewRowId === purchase.id}
+                        <div class="row-popover card" role="tooltip">
+                          <strong class="popover-title"
+                            >{purchase.supplierName} · {dayLabel(
+                              purchase.purchasedOn,
+                            )}</strong
                           >
-                        {:else}
-                          <button
-                            class="link-button"
-                            onclick={() => setPaid(purchase.id, today())}
-                            ><Coins size={16} aria-hidden="true" />Mark paid</button
-                          >
-                        {/if}
-                        {#each purchase.receiptIds as receipt, index (receipt)}
-                          <a
-                            class="small-button"
-                            href="/api/purchases/receipts/{receipt}"
-                            target="_blank"
-                            rel="noopener"
-                            ><FileDown size={16} aria-hidden="true" /> Receipt {index +
-                              1}</a
-                          >
-                        {/each}
-                        <label class="file-link">
-                          <Paperclip size={16} aria-hidden="true" />
-                          Add a receipt
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,application/pdf"
-                            onchange={(event) => addReceipt(purchase.id, event)}
-                          />
-                        </label>
-                        <button
-                          class="link-button"
-                          onclick={() => editPurchase(purchase)}
-                          ><Pencil size={16} aria-hidden="true" />Change</button
-                        >
-                        <button
-                          class="link-button danger-link"
-                          onclick={() => voidPurchase(purchase)}
-                          ><Trash2 size={16} aria-hidden="true" />Void</button
-                        >
-                      </div>
+                          <ul class="popover-lines">
+                            {#each purchase.lines.slice(0, 8) as line (line.id)}
+                              <li>
+                                <span class="popover-desc">
+                                  {line.description}
+                                  {#if line.quantity != null}
+                                    <span class="muted">× {line.quantity}</span>
+                                  {/if}
+                                </span>
+                                <span class="nowrap">
+                                  {money(
+                                    Number(line.netCost) + Number(line.vat),
+                                  )}
+                                </span>
+                              </li>
+                            {/each}
+                            {#if purchase.lines.length > 8}
+                              <li class="muted">
+                                And {purchase.lines.length - 8} more…
+                              </li>
+                            {/if}
+                          </ul>
+                          <div class="popover-foot">
+                            <span class="muted"
+                              >Net {money(Number(purchase.netTotal))} + VAT {money(
+                                Number(purchase.vatTotal),
+                              )}</span
+                            >
+                            <strong>{money(purchaseTotal(purchase))}</strong>
+                          </div>
+                        </div>
+                      {/if}
+                    </td>
+                    <td class="numeric nowrap">
+                      <strong>{money(purchaseTotal(purchase))}</strong>
+                    </td>
+                    <td class="nowrap">
+                      <span
+                        class="status-pill"
+                        class:paid={!!purchase.paidOn}
+                        class:unpaid={!purchase.paidOn}
+                      >
+                        {purchase.paidOn
+                          ? `Paid ${dayLabel(purchase.paidOn)}`
+                          : "Not paid"}
+                      </span>
+                    </td>
+                    <td class="nowrap">
+                      <button
+                        type="button"
+                        class="secondary row-open-btn"
+                        onclick={() => openDetail(purchase.id)}
+                      >
+                        Open
+                      </button>
                     </td>
                   </tr>
                 {/each}
               </tbody>
             </table>
           </div>
-        {:else}
-          <p class="note-empty muted">No purchases have been recorded yet.</p>
-        {/if}
-      </div>
-    </section>
-  </div>
+        </div>
+      {/if}
+    </div>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>Back</button>
+  {/if}
 </main>
 
 <style>
-  /* The rate and the VAT it comes to, side by side at every width: the rate is said as the invoice prints it. */
+  .purchases-hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .purchases-hero-copy {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .purchases-hero-copy p {
+    margin: 0;
+  }
+
+  .add-purchase-btn {
+    width: auto;
+  }
+
+  .purchases-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: center;
+  }
+
+  .search-field {
+    position: relative;
+    display: flex;
+    flex: 1 1 15rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .search-field :global(svg) {
+    position: absolute;
+    left: 0.75rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .search-field input {
+    width: 100%;
+    padding-left: 2.25rem;
+  }
+
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .pill-button {
+    width: auto;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .pill-button[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--accent-surface);
+    color: var(--primary);
+  }
+
+  .mobile-sort {
+    width: 100%;
+  }
+
+  .purchase-card {
+    display: grid;
+    gap: 0.65rem;
+    width: 100%;
+    text-align: left;
+    color: inherit;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .purchase-card-head {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .purchase-card-title {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+
+  .purchase-card-total {
+    white-space: nowrap;
+  }
+
+  .purchase-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .purchases-table-wrap {
+    overflow: visible;
+  }
+
+  .sort-header {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    width: auto;
+    padding: 0.2rem 0.35rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  .sort-header:hover {
+    border-color: var(--line);
+    background: var(--bg);
+  }
+
+  .sort-header.numeric {
+    justify-content: flex-end;
+  }
+
+  .row-supplier-btn {
+    display: inline-flex;
+    gap: 0.65rem;
+    align-items: center;
+    width: auto;
+    padding: 0.15rem 0.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font-weight: 400;
+  }
+
+  .row-supplier-btn:hover {
+    border-color: var(--line);
+    background: var(--bg);
+  }
+
+  .row-supplier-text {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .items-cell {
+    position: relative;
+  }
+
+  .items-summary-trigger {
+    width: auto;
+    padding: 0.25rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .items-summary-trigger:hover,
+  .items-summary-trigger:focus-visible {
+    border-color: var(--line);
+    background: var(--bg);
+  }
+
+  .row-popover {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    width: 22rem;
+    max-width: min(26rem, 60vw);
+    display: grid;
+    gap: 0.5rem;
+    box-shadow: 0 12px 28px rgb(0 0 0 / 0.18);
+    pointer-events: none;
+  }
+
+  .popover-title {
+    font-size: 0.9rem;
+  }
+
+  .popover-lines {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.85rem;
+  }
+
+  .popover-lines li {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+  }
+
+  .popover-desc {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .popover-foot {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+  }
+
+  .row-open-btn {
+    width: auto;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .status-pill.paid {
+    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
+    background: color-mix(in srgb, var(--success) 12%, var(--surface));
+    color: var(--text);
+  }
+
+  .status-pill.unpaid {
+    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
+    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+    color: var(--text);
+  }
+
+  .form-top-bar button {
+    width: auto;
+  }
+
+  .purchase-form-layout {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  @media (min-width: 64rem) {
+    .purchase-form-layout.has-preview {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+
+    .draft-preview {
+      position: sticky;
+      top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    }
+  }
+
+  .draft-preview h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .draft-preview-frame {
+    width: 100%;
+    height: 40rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+
+  .draft-preview-image {
+    width: 100%;
+    height: auto;
+    max-height: 40rem;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .invoice-step {
+    background: var(--bg);
+  }
+
+  .invoice-step-head h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+  }
+
+  .invoice-step-head p {
+    margin: 0;
+  }
+
+  .invoice-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .invoice-step-actions button {
+    width: auto;
+  }
+
+  .invoice-attached-note {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+
+  .form-row-grid {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 48rem) {
+    .form-row-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: end;
+    }
+  }
+
+  .item-numbers-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: end;
+  }
+
   .purchase-vat {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1284,7 +1978,8 @@
     align-items: end;
   }
 
-  .purchase-vat label {
+  .purchase-vat label,
+  .item-numbers-grid label {
     min-width: 0;
   }
 
@@ -1298,8 +1993,6 @@
     min-width: 0;
   }
 
-  /* Give the longer non-plants button room to wrap neatly without hyphenating in a narrow desk column. */
-  /* Seed, Plants and Sundries, three equal buttons on one row even on a phone. */
   .segmented.purchase-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.35rem;
@@ -1310,7 +2003,6 @@
   }
 
   .segmented.purchase-kind button {
-    /* Narrow sides, so "Sundries" stays on one line even in the desk's form column. */
     padding: 0.4rem 0.25rem;
     line-height: 1.25;
     hyphens: none;
@@ -1322,20 +2014,6 @@
     font-family: inherit;
     font-size: 0.85rem;
     font-weight: 700;
-  }
-
-  /* The purchase being changed stands out in the list, so it's clear which one the form is for. */
-  .card.changing,
-  tr.changing > :global(td) {
-    background: var(--accent-surface);
-  }
-
-  .card.changing {
-    border-color: var(--accent);
-  }
-
-  tr.changing > :global(td:first-child) {
-    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .purchase-sums {
@@ -1416,7 +2094,6 @@
     margin-top: 0.4rem;
   }
 
-  /* Flagged items get an amber left edge and faint amber surface, with the note at the top. */
   .card.unsure-card {
     border-color: color-mix(in srgb, var(--warning) 35%, var(--line));
     border-left: 4px solid var(--warning);

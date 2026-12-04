@@ -273,6 +273,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   await button(page, "More").click();
   await button(page, "Purchases").click();
 
+  await page.getByRole("button", { name: /Hillside Plants/ }).click();
   await button(page, "Change").click();
 
   // The form opens on a phone with the purchase filled in and the PDF filler hidden.
@@ -424,11 +425,11 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   });
 
   await expect(
-    page.getByRole("heading", { name: "Add a purchase" }),
+    page.getByRole("heading", { name: "Hillside Plants" }),
   ).toBeVisible();
-  await expect(button(page, "Save purchase")).toBeVisible();
-  await expect(button(page, "Cancel")).toHaveCount(0);
-  await expect(page.getByText(/10 Apr, INV-42A/)).toBeVisible();
+  await expect(page.getByText(/10 Apr.*INV-42A/)).toBeVisible();
+  await button(page, "Back to purchases").click();
+  await expect(button(page, "Add a purchase")).toBeVisible();
 });
 
 const hillside = "0193a6f0-0000-7000-8000-0000000000b1";
@@ -829,6 +830,8 @@ test("pressing Change while an invoice is reading cancels the read and keeps the
     page.getByRole("progressbar", { name: "Reading the invoice" }),
   ).toBeVisible();
 
+  await button(page, "Back to purchases").click();
+  await page.getByRole("button", { name: /Hillside Plants/ }).click();
   await button(page, "Change").click();
   await expect(
     page.getByRole("heading", { name: "Change this purchase" }),
@@ -1200,22 +1203,25 @@ test("seed, plants and sundries fit on one row, save kind, and start a seed lot 
     expect.objectContaining({ description: "Sweet pea seed", kind: "Seed" }),
   ]);
 
-  // In the purchase list, Start a batch shows on Seed and Plants lines, and never on Sundries.
-  const narrowList = page.locator(".narrow-only");
-  const listLines = narrowList.locator(".line");
-  await expect(listLines).toHaveCount(3);
+  // Open the existing purchase details: Start a batch shows on Seed and Plants lines, and never on Sundries.
+  await page.getByRole("button", { name: /Hillside Plants.*3 items/ }).click();
+  const detailLines = page.locator(".detail-line");
+  await expect(detailLines).toHaveCount(3);
   await expect(
-    listLines.nth(0).getByRole("button", { name: "Start a batch" }),
+    detailLines.nth(0).getByRole("button", { name: "Start a batch" }),
   ).toBeVisible();
   await expect(
-    listLines.nth(1).getByRole("button", { name: "Start a batch" }),
+    detailLines.nth(1).getByRole("button", { name: "Start a batch" }),
   ).toBeVisible();
   await expect(
-    listLines.nth(2).getByRole("button", { name: "Start a batch" }),
+    detailLines.nth(2).getByRole("button", { name: "Start a batch" }),
   ).toHaveCount(0);
 
   // Starting a batch from the Seed line opens New batch as a seed lot.
-  await listLines.nth(0).getByRole("button", { name: "Start a batch" }).click();
+  await detailLines
+    .nth(0)
+    .getByRole("button", { name: "Start a batch" })
+    .click();
   await expect(
     page.getByText("From purchase: Lavender 'Hidcote' seed"),
   ).toBeVisible();

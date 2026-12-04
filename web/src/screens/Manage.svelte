@@ -53,6 +53,23 @@
   } = $props();
 
   const nav = getHubNav();
+  let linkedPurchaseId = $state<string | null>(null);
+  let linkedSupplierId = $state<string | null>(null);
+
+  function openPurchase(id: string) {
+    linkedPurchaseId = id;
+    onSection("purchases");
+  }
+
+  function openSupplier(id: string) {
+    linkedSupplierId = id;
+    onSection("suppliers");
+  }
+
+  $effect(() => {
+    if (section !== "purchases") linkedPurchaseId = null;
+    if (section !== "suppliers") linkedSupplierId = null;
+  });
 
   /**
    * Back from a page goes where it was reached from: Trace a batch to Production, Jobs to Record work, and the rest to
@@ -86,11 +103,20 @@
 {:else if open === "money"}
   <Money onBack={back} onFigures={() => onSection("figures")} />
 {:else if open === "purchases"}
-  <Purchases onBack={back} {onStartBatch} />
+  <Purchases
+    purchaseId={linkedPurchaseId}
+    onBack={back}
+    {onStartBatch}
+    onOpenSupplier={openSupplier}
+  />
 {:else if open === "plants"}
   <Plants onBack={back} {plantId} {onAsk} />
 {:else if open === "suppliers"}
-  <Suppliers onBack={back} />
+  <Suppliers
+    supplierId={linkedSupplierId}
+    onBack={back}
+    onOpenPurchase={openPurchase}
+  />
 {:else if open === "places"}
   <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />
 {:else if open === "mothers"}

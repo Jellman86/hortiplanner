@@ -2745,6 +2745,35 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.SupplierLogo", b =>
+                {
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("SupplierId")
+                        .HasName("pk_supplier_logos");
+
+                    b.ToTable("supplier_logos", (string)null);
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.Taxon", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3765,6 +3794,16 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_species_photos_species_species_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SupplierLogo", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.Supplier", null)
+                        .WithOne()
+                        .HasForeignKey("Hortiplanner.Api.Data.SupplierLogo", "SupplierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_supplier_logos_suppliers_supplier_id");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Taxon", b =>

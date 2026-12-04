@@ -188,10 +188,17 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await leaveManage(page);
 
   await openManage(page, "Suppliers");
+  await button(page, "Add a supplier").click();
   await page.getByLabel("Name", { exact: true }).fill("Hillside Plants");
+  await button(page, "Next").click();
+  await button(page, "Next").click();
+  await button(page, "Next").click();
   await button(page, "Add this supplier").click();
-  await expect(page.getByText("Hillside Plants")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Hillside Plants" }),
+  ).toBeVisible();
   await expectAccessible(page, "Suppliers");
+  await button(page, "Back to suppliers").click();
   await leaveManage(page);
 
   // Places: a site, a greenhouse in it, then numbered benches in one go. A single new place goes on the map next,
@@ -295,6 +302,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Money out: a purchase with its VAT, then paying it.
   await openManage(page, "Purchases");
+  await button(page, "Add a purchase").click();
   await chooser(page, "Supplier").selectOption({ label: "Hillside Plants" });
   await page.getByLabel("Invoice reference").fill("INV-204");
   await page.getByLabel("Item").fill("Compost");
@@ -305,22 +313,24 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByText("VAT at 20%: £9.10")).toBeVisible();
   await expect(page.getByText("Total with VAT: £54.60")).toBeVisible();
   await button(page, "Save purchase").click();
-  await expect(page.getByText("Hillside Plants: £54.60")).toBeVisible();
   await expect(
-    page.getByText("£54.60 is still owed to suppliers."),
+    page.getByRole("heading", { name: "Hillside Plants" }),
   ).toBeVisible();
-  // The phone's list and the desk's table both have one; only one shows.
+  await expect(page.getByText("£54.60").first()).toBeVisible();
   await page
     .getByLabel("Add a receipt")
-    .filter({ visible: true })
+    .first()
     .setInputFiles({
       name: "receipt.png",
       mimeType: "image/png",
       buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]),
     });
-  await expect(page.getByRole("link", { name: "Receipt 1" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Download the invoice" }),
+  ).toBeVisible();
   await expectAccessible(page, "Purchases");
   await button(page, "Mark paid").click();
+  await button(page, "Back to purchases").click();
   await expect(page.getByText("Nothing is owed to suppliers.")).toBeVisible();
   await leaveManage(page);
 

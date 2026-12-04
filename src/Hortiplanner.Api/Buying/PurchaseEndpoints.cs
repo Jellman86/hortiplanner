@@ -16,6 +16,7 @@ internal static class PurchaseEndpoints
     {
         var purchases = app.MapGroup("/api/purchases").RequireAuthorization(AccountServices.OwnerPolicy).RequireFeature(NurseryFeature.Purchases);
         purchases.MapGet("/", ListAsync);
+        purchases.MapGet("/{id:guid}", GetAsync).Produces<PurchaseResponse>();
         purchases.MapPost("/", AddAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapPost("/{id:guid}/paid", SetPaidAsync);
         purchases.MapPost("/{id:guid}/void", VoidAsync);
@@ -41,39 +42,90 @@ internal static class PurchaseEndpoints
 
     internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
 
-    private static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, CancellationToken cancellationToken = default)
+    private static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, Guid? supplierId = null, CancellationToken cancellationToken = default)
     {
         var purchases = await db.Purchases
             .AsNoTracking()
             .Include(purchase => purchase.Lines)
-            .Where(purchase => includeVoided || purchase.VoidedAt == null)
+            .Where(purchase => (includeVoided || purchase.VoidedAt == null) && (supplierId == null || purchase.SupplierId == supplierId))
             .OrderByDescending(purchase => purchase.PurchasedOn)
             .ThenByDescending(purchase => purchase.Id)
             .ToListAsync(cancellationToken);
 
-        var supplierNames = await db.Suppliers.AsNoTracking().ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
+        return await ShapeAsync(purchases, db, cancellationToken);
+    }
 
-        var receipts = (await db.PurchaseReceipts.AsNoTracking().OrderBy(receipt => receipt.Id).Select(receipt => new { receipt.Id, receipt.PurchaseId }).ToListAsync(cancellationToken))
-            .ToLookup(receipt => receipt.PurchaseId, receipt => receipt.Id);
+    private static async Task<IResult> GetAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var purchase = await db.Purchases
+            .AsNoTracking()
+            .Include(item => item.Lines)
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (purchase is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var shaped = await ShapeAsync([purchase], db, cancellationToken);
+        return TypedResults.Ok(shaped[0]);
+    }
+
+    private static async Task<List<PurchaseResponse>> ShapeAsync(List<Purchase> purchases, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (purchases.Count == 0)
+        {
+            return [];
+        }
+
+        var supplierIds = purchases.Select(purchase => purchase.SupplierId).Distinct().ToArray();
+        var purchaseIds = purchases.Select(purchase => purchase.Id).ToArray();
+        var lineIds = purchases.SelectMany(purchase => purchase.Lines).Select(line => line.Id).ToArray();
+
+        var supplierNames = await db.Suppliers
+            .AsNoTracking()
+            .Where(supplier => supplierIds.Contains(supplier.Id))
+            .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
+
+        var supplierLogos = (await db.SupplierLogos
+            .AsNoTracking()
+            .Where(logo => supplierIds.Contains(logo.SupplierId))
+            .Select(logo => logo.SupplierId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var receiptRows = await db.PurchaseReceipts
+            .AsNoTracking()
+            .Where(receipt => purchaseIds.Contains(receipt.PurchaseId))
+            .OrderBy(receipt => receipt.Id)
+            .Select(receipt => new { receipt.Id, receipt.PurchaseId, receipt.ContentType })
+            .ToListAsync(cancellationToken);
+
+        var receipts = receiptRows.ToLookup(receipt => receipt.PurchaseId, receipt => new ReceiptSummary(receipt.Id, receipt.ContentType));
 
         var batchCounts = await db.Batches.AsNoTracking()
-            .Where(batch => batch.PurchaseLineId != null)
+            .Where(batch => batch.PurchaseLineId != null && lineIds.Contains(batch.PurchaseLineId.Value))
             .GroupBy(batch => batch.PurchaseLineId!.Value)
             .ToDictionaryAsync(group => group.Key, group => group.Count(), cancellationToken);
 
-        return purchases.ConvertAll(purchase => new PurchaseResponse(
-            purchase.Id,
-            purchase.SupplierId,
-            supplierNames[purchase.SupplierId],
-            purchase.PurchasedOn,
-            purchase.Reference,
-            purchase.Notes,
-            purchase.PaidOn,
-            purchase.VoidedAt is not null,
-            purchase.Lines.Sum(line => line.NetCost),
-            purchase.Lines.Sum(line => line.Vat),
-            purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(line.Id, line.Description, line.Quantity, line.NetCost, line.Vat, batchCounts.GetValueOrDefault(line.Id), line.Kind != PurchaseLineKind.Sundries, line.Kind)).ToList(),
-            receipts[purchase.Id].ToList()));
+        return purchases.ConvertAll(purchase =>
+        {
+            var purchaseReceipts = receipts[purchase.Id].ToList();
+            return new PurchaseResponse(
+                purchase.Id,
+                purchase.SupplierId,
+                supplierNames[purchase.SupplierId],
+                purchase.PurchasedOn,
+                purchase.Reference,
+                purchase.Notes,
+                purchase.PaidOn,
+                purchase.VoidedAt is not null,
+                purchase.Lines.Sum(line => line.NetCost),
+                purchase.Lines.Sum(line => line.Vat),
+                purchase.Lines.OrderBy(line => line.Id).Select(line => new LineResponse(line.Id, line.Description, line.Quantity, line.NetCost, line.Vat, batchCounts.GetValueOrDefault(line.Id), line.Kind != PurchaseLineKind.Sundries, line.Kind)).ToList(),
+                purchaseReceipts.ConvertAll(receipt => receipt.Id),
+                supplierLogos.Contains(purchase.SupplierId),
+                purchaseReceipts);
+        });
     }
 
     private static async Task<IResult> AddAsync(PurchaseRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
@@ -169,6 +221,11 @@ internal static class PurchaseEndpoints
             return "image/png";
         }
 
+        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
         return content.StartsWith("%PDF-"u8) ? "application/pdf" : null;
     }
 
@@ -225,7 +282,7 @@ internal static class PurchaseEndpoints
         return TypedResults.Created($"/api/purchases/receipts/{receipt.Id}", new PurchaseCreated(receipt.Id));
     }
 
-    private static async Task<IResult> GetReceiptAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> GetReceiptAsync(Guid id, HttpContext context, HortiplannerDbContext db, bool? download = null, CancellationToken cancellationToken = default)
     {
         if (await db.PurchaseReceipts.AsNoTracking().FirstOrDefaultAsync(receipt => receipt.Id == id, cancellationToken) is not { } receipt)
         {
@@ -233,6 +290,18 @@ internal static class PurchaseEndpoints
         }
 
         context.Response.Headers.XContentTypeOptions = "nosniff";
+        if (download == true)
+        {
+            var extension = receipt.ContentType switch
+            {
+                "application/pdf" => "pdf",
+                "image/png" => "png",
+                "image/webp" => "webp",
+                _ => "jpg",
+            };
+            return TypedResults.File(receipt.Content, receipt.ContentType, $"invoice-{receipt.Id:N}.{extension}");
+        }
+
         return TypedResults.File(receipt.Content, receipt.ContentType);
     }
 
@@ -265,6 +334,8 @@ internal static class PurchaseEndpoints
     /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
     internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind);
 
+    internal sealed record ReceiptSummary(Guid Id, string ContentType);
+
     internal sealed record PurchaseResponse(
         Guid Id,
         Guid SupplierId,
@@ -277,5 +348,7 @@ internal static class PurchaseEndpoints
         decimal NetTotal,
         decimal VatTotal,
         IReadOnlyList<LineResponse> Lines,
-        IReadOnlyList<Guid> ReceiptIds);
+        IReadOnlyList<Guid> ReceiptIds,
+        bool SupplierHasLogo = false,
+        IReadOnlyList<ReceiptSummary>? Receipts = null);
 }

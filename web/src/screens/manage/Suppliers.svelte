@@ -1,196 +1,383 @@
 <script lang="ts">
-  import HubNav from "../HubNav.svelte";
-  import Archive from "@lucide/svelte/icons/archive";
-  import Pencil from "@lucide/svelte/icons/pencil";
-  import FormPanel from "../FormPanel.svelte";
-  import { showForm } from "../../lib/showForm";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Search from "@lucide/svelte/icons/search";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
+  import { crumbs } from "../../lib/crumbs.svelte";
+  import { dayLabel } from "../../lib/dates";
+  import { attempt, type Schemas } from "../../lib/types";
+  import { money } from "../../lib/work";
+  import HubNav from "../HubNav.svelte";
   import ArchivedEntries from "./ArchivedEntries.svelte";
-  import { attempt, optional, type Schemas } from "../../lib/types";
-
-  let { onBack }: { onBack: () => void } = $props();
+  import SupplierBadge from "./SupplierBadge.svelte";
+  import SupplierDetail from "./SupplierDetail.svelte";
+  import SupplierWizard from "./SupplierWizard.svelte";
 
   type Supplier = Schemas["SupplierResponse"];
 
-  const empty = {
-    name: "",
-    contactName: "",
-    phone: "",
-    email: "",
-    address: "",
-    accountReference: "",
-    supplies: "",
-    typicalLeadTimeDays: "",
-    passportRegistrationNumber: "",
-    otherRegistrations: "",
-    notes: "",
-  };
+  let {
+    supplierId = null,
+    onBack,
+    onOpenPurchase,
+  }: {
+    supplierId?: string | null;
+    onBack: () => void;
+    onOpenPurchase?: (purchaseId: string) => void;
+  } = $props();
 
   let suppliers = $state<Supplier[]>([]);
-  let form = $state({ ...empty });
-  let editing = $state<string | null>(null);
-  let panelOpen = $state(false);
+  let view = $state<"list" | "wizard" | "detail">("list");
+  let selectedId = $state<string | null>(null);
+  let editing = $state<Supplier | null>(null);
+  let query = $state("");
   let problem = $state("");
+  let logoCacheKey = $state(0);
 
   const setProblem = (message: string) => (problem = message);
 
+  const selectedSupplier = $derived(
+    selectedId
+      ? (suppliers.find((supplier) => supplier.id === selectedId) ?? null)
+      : null,
+  );
+
+  const filteredSuppliers = $derived.by(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return suppliers;
+    return suppliers.filter(
+      (supplier) =>
+        supplier.name.toLowerCase().includes(needle) ||
+        (supplier.supplies ?? "").toLowerCase().includes(needle) ||
+        (supplier.passportRegistrationNumber ?? "")
+          .toLowerCase()
+          .includes(needle),
+    );
+  });
+
+  crumbs(() => {
+    if (view === "detail" && selectedSupplier) {
+      return [
+        { label: "Suppliers", go: openList },
+        { label: selectedSupplier.name },
+      ];
+    }
+    if (view === "wizard") {
+      return [
+        { label: "Suppliers", go: openList },
+        { label: editing ? `Change ${editing.name}` : "Add a supplier" },
+      ];
+    }
+    return [];
+  });
+
+  let lastLinkedSupplierId = "";
+  $effect(() => {
+    if (supplierId && supplierId !== lastLinkedSupplierId) {
+      lastLinkedSupplierId = supplierId;
+      selectedId = supplierId;
+      view = "detail";
+    }
+  });
+
   async function load() {
     suppliers = (await api.GET("/api/suppliers")).data ?? [];
+    if (
+      view === "detail" &&
+      selectedId &&
+      !suppliers.some((item) => item.id === selectedId)
+    ) {
+      selectedId = null;
+      view = "list";
+    }
   }
 
   onMount(() => void attempt(load, setProblem));
 
-  function reset() {
-    form = { ...empty };
+  function openList() {
     editing = null;
+    selectedId = null;
+    view = "list";
+    problem = "";
   }
 
-  function edit(supplier: Supplier) {
-    editing = supplier.id;
-    panelOpen = true;
-    void showForm();
-    form = {
-      name: supplier.name,
-      contactName: supplier.contactName ?? "",
-      phone: supplier.phone ?? "",
-      email: supplier.email ?? "",
-      address: supplier.address ?? "",
-      accountReference: supplier.accountReference ?? "",
-      supplies: supplier.supplies ?? "",
-      typicalLeadTimeDays: supplier.typicalLeadTimeDays?.toString() ?? "",
-      passportRegistrationNumber: supplier.passportRegistrationNumber ?? "",
-      otherRegistrations: supplier.otherRegistrations ?? "",
-      notes: supplier.notes ?? "",
-    };
+  function openDetail(id: string) {
+    editing = null;
+    selectedId = id;
+    view = "detail";
+    problem = "";
   }
 
-  const save = (event: SubmitEvent) => {
-    event.preventDefault();
+  function openAdd() {
+    editing = null;
+    view = "wizard";
+    problem = "";
+  }
 
-    const leadTime = optional(form.typicalLeadTimeDays);
-    const body = {
-      name: form.name,
-      contactName: optional(form.contactName),
-      phone: optional(form.phone),
-      email: optional(form.email),
-      address: optional(form.address),
-      accountReference: optional(form.accountReference),
-      supplies: optional(form.supplies),
-      typicalLeadTimeDays: leadTime === null ? null : Number(leadTime),
-      passportRegistrationNumber: optional(form.passportRegistrationNumber),
-      // Sent even when empty, so clearing them clears them; an older app that sends nothing leaves them alone.
-      otherRegistrations: form.otherRegistrations.trim(),
-      notes: optional(form.notes),
-    };
+  function openEdit(supplier: Supplier) {
+    editing = supplier;
+    selectedId = supplier.id;
+    view = "wizard";
+    problem = "";
+  }
 
-    return attempt(async () => {
-      const { response } = editing
-        ? await api.PUT("/api/suppliers/{id}", {
-            params: { path: { id: editing } },
-            body,
-          })
-        : await api.POST("/api/suppliers", { body });
+  async function handleSaved(savedId: string) {
+    logoCacheKey += 1;
+    editing = null;
+    await load();
+    if (suppliers.some((item) => item.id === savedId)) {
+      selectedId = savedId;
+      view = "detail";
+    } else {
+      view = "list";
+    }
+  }
 
-      if (response.ok) {
-        reset();
-        await load();
-      } else {
-        problem =
-          response.status === 409
-            ? "That supplier is already on the list."
-            : "Please enter a name.";
-      }
-    }, setProblem);
-  };
-
-  const archive = (supplier: { id: string; name: string }) =>
+  const archive = (supplier: Supplier) =>
     attempt(async () => {
-      problem =
-        (await stopUsing("suppliers", supplier.id, supplier.name)) ?? "";
-      await load();
+      const failure = await stopUsing("suppliers", supplier.id, supplier.name);
+      problem = failure ?? "";
+      if (!failure) {
+        await load();
+        if (selectedId === supplier.id) {
+          openList();
+        }
+      }
     }, setProblem);
 </script>
 
 <main>
-  <h1>Suppliers</h1>
-  <HubNav page="suppliers" />
+  {#if view === "wizard"}
+    <SupplierWizard
+      {editing}
+      onSaved={handleSaved}
+      onCancel={() => {
+        if (editing && selectedId) {
+          openDetail(selectedId);
+        } else {
+          openList();
+        }
+      }}
+    />
+  {:else if view === "detail" && selectedSupplier}
+    <SupplierDetail
+      supplier={selectedSupplier}
+      {logoCacheKey}
+      onBack={openList}
+      onEdit={openEdit}
+      onArchive={archive}
+      {onOpenPurchase}
+    />
+  {:else}
+    <h1>Suppliers</h1>
+    <HubNav page="suppliers" />
 
-  <div class="split">
-    <section>
-      <FormPanel
-        label={editing ? "Change the supplier" : "Add a supplier"}
-        bind:open={panelOpen}
-      >
-        <form class="form-card stack" onsubmit={save} data-edit-form>
-          <h2 class="form-heading">
-            {editing ? "Change the supplier" : "Add a supplier"}
-          </h2>
-          <label>Name <input bind:value={form.name} required /></label>
-          <label>Contact name <input bind:value={form.contactName} /></label>
-          <label>Phone <input bind:value={form.phone} inputmode="tel" /></label>
-          <label
-            >Email <input bind:value={form.email} inputmode="email" /></label
-          >
-          <label>Address <input bind:value={form.address} /></label>
-          <label
-            >Account reference <input
-              bind:value={form.accountReference}
-            /></label
-          >
-          <label>What they supply <input bind:value={form.supplies} /></label>
-          <label
-            >Typical lead time (days)
-            <input bind:value={form.typicalLeadTimeDays} inputmode="numeric" />
-          </label>
-          <label
-            >Passport registration number
-            <input bind:value={form.passportRegistrationNumber} />
-          </label>
-          <label
-            >Other registration numbers
-            <textarea bind:value={form.otherRegistrations} rows="2"></textarea>
-          </label>
-          <label>Notes <input bind:value={form.notes} /></label>
-          <button type="submit"
-            >{editing ? "Save changes" : "Add this supplier"}</button
-          >
-          {#if editing}
-            <button type="button" class="secondary" onclick={reset}
-              >Cancel</button
-            >
-          {/if}
-        </form>
-      </FormPanel>
-    </section>
-    <section>
+    <div class="stack">
+      <div class="suppliers-hero card">
+        <div class="suppliers-hero-copy">
+          <strong>
+            {suppliers.length === 0
+              ? "No suppliers added yet."
+              : `${suppliers.length} ${suppliers.length === 1 ? "supplier" : "suppliers"} in use.`}
+          </strong>
+          <p class="muted">
+            Keep contact details, logos, passport registrations and purchase
+            history together for each supplier.
+          </p>
+        </div>
+        <button type="button" class="add-supplier-btn" onclick={openAdd}>
+          <Plus size={18} aria-hidden="true" />
+          Add a supplier
+        </button>
+      </div>
+
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-      <div class="card-grid record-grid">
-        {#each suppliers as supplier (supplier.id)}
-          <div class="card">
-            <strong>{supplier.name}</strong>
-            {#if supplier.passportRegistrationNumber}<span class="muted"
-                >Passport number {supplier.passportRegistrationNumber}</span
-              >{/if}
-            {#if supplier.otherRegistrations}<span class="muted"
-                >{supplier.otherRegistrations}</span
-              >{/if}
-            <div class="row card-actions">
-              <button class="link-button" onclick={() => edit(supplier)}
-                ><Pencil size={16} aria-hidden="true" />Change</button
-              >
-              <button class="link-button" onclick={() => archive(supplier)}
-                ><Archive size={16} aria-hidden="true" />Stop using</button
-              >
-            </div>
-          </div>
-        {/each}
-      </div>
-      <ArchivedEntries list="suppliers" onRestored={load} />
-    </section>
-  </div>
+      {#if suppliers.length > 0}
+        <label class="search-field">
+          <span class="visually-hidden">Filter suppliers</span>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            bind:value={query}
+            placeholder="Search by supplier name, what they supply or passport number…"
+          />
+        </label>
+      {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+      {#if filteredSuppliers.length === 0}
+        <p class="note-empty muted">
+          {suppliers.length === 0
+            ? "No suppliers have been added yet."
+            : "No suppliers match that search."}
+        </p>
+      {:else}
+        <div class="supplier-grid">
+          {#each filteredSuppliers as supplier (supplier.id)}
+            <button
+              type="button"
+              class="card supplier-card"
+              onclick={() => openDetail(supplier.id)}
+            >
+              <div class="supplier-card-head">
+                <SupplierBadge
+                  supplierId={supplier.id}
+                  name={supplier.name}
+                  hasLogo={supplier.hasLogo}
+                  cacheKey={logoCacheKey}
+                  size="md"
+                />
+                <div class="supplier-card-title">
+                  <strong>{supplier.name}</strong>
+                  {#if supplier.supplies}
+                    <span class="muted">{supplier.supplies}</span>
+                  {/if}
+                </div>
+              </div>
+
+              <div class="supplier-card-meta">
+                {#if supplier.passportRegistrationNumber}
+                  <span class="reg-pill">
+                    Passport {supplier.passportRegistrationNumber}
+                  </span>
+                {/if}
+                {#if supplier.otherRegistrations}
+                  <span class="muted">{supplier.otherRegistrations}</span>
+                {/if}
+              </div>
+
+              {#if supplier.totalSpend !== null && supplier.totalSpend !== undefined}
+                <div class="supplier-card-stats">
+                  <span class="muted">
+                    {supplier.lastPurchaseOn
+                      ? `Last bought ${dayLabel(supplier.lastPurchaseOn)}`
+                      : "No purchases yet"}
+                  </span>
+                  <strong>
+                    {money(Number(supplier.totalSpend))}
+                    {#if Number(supplier.purchaseCount ?? 0) > 0}
+                      <span class="muted stat-count"
+                        >({supplier.purchaseCount})</span
+                      >
+                    {/if}
+                  </strong>
+                </div>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      <ArchivedEntries list="suppliers" onRestored={load} />
+    </div>
+
+    <button class="back mobile-only" onclick={onBack}>Back</button>
+  {/if}
 </main>
+
+<style>
+  .suppliers-hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .suppliers-hero-copy {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .suppliers-hero-copy p {
+    margin: 0;
+  }
+
+  .add-supplier-btn {
+    width: auto;
+  }
+
+  .search-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    max-width: 30rem;
+  }
+
+  .search-field :global(svg) {
+    position: absolute;
+    left: 0.75rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .search-field input {
+    width: 100%;
+    padding-left: 2.25rem;
+  }
+
+  .supplier-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  .supplier-card {
+    display: grid;
+    gap: 0.65rem;
+    align-content: start;
+    width: 100%;
+    text-align: left;
+    color: inherit;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .supplier-card:hover {
+    border-color: var(--primary);
+  }
+
+  .supplier-card-head {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .supplier-card-title {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .supplier-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .reg-pill {
+    display: inline-flex;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .supplier-card-stats {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+
+  .stat-count {
+    font-weight: 400;
+  }
+</style>

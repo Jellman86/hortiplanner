@@ -620,4 +620,32 @@ public sealed class PurchaseTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, seed.StatusCode);
         Assert.Equal("Seed", (await ListAsync(nursery.Owner))[0].GetProperty("lines")[0].GetProperty("kind").GetString());
     }
+
+    [Fact]
+    public async Task A_purchase_can_be_fetched_by_id_filtered_by_supplier_and_downloaded_as_an_invoice()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var first = await AddSupplierAsync(nursery.Owner);
+        var second = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Meadow Seeds" })).GetProperty("id").GetGuid();
+        var purchaseId = await AddPurchaseAsync(nursery.Owner, first);
+        await AddPurchaseAsync(nursery.Owner, second);
+
+        var filtered = await ListAsync(nursery.Owner, $"?supplierId={first}");
+        Assert.Equal(purchaseId, Assert.Single(filtered.EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var webp = new ByteArrayContent([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
+        using var uploaded = await nursery.Owner.PostAsync(Route($"/api/purchases/{purchaseId}/receipts"), webp, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        var receiptId = Json(await uploaded.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+
+        var single = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
+        var receipt = Assert.Single(single.GetProperty("receipts").EnumerateArray());
+        Assert.Equal(receiptId, receipt.GetProperty("id").GetGuid());
+        Assert.Equal("image/webp", receipt.GetProperty("contentType").GetString());
+
+        using var download = await nursery.Owner.GetAsync(Route($"/api/purchases/receipts/{receiptId}?download=true"), Cancellation);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("image/webp", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
+    }
 }

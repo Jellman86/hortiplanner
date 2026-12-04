@@ -61,6 +61,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 
+    public DbSet<SupplierLogo> SupplierLogos => Set<SupplierLogo>();
+
     public DbSet<Location> Locations => Set<Location>();
 
     public DbSet<LocationChange> LocationChanges => Set<LocationChange>();
@@ -758,8 +760,19 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        ConfigureSupplierLogo(modelBuilder);
         ConfigureLocationHistory(modelBuilder);
     }
+
+    private static void ConfigureSupplierLogo(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<SupplierLogo>(entity =>
+        {
+            entity.HasKey(e => e.SupplierId);
+            entity.Property(e => e.SupplierId).ValueGeneratedNever();
+            entity.Property(e => e.ContentType).HasMaxLength(64);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+            entity.HasOne<Supplier>().WithOne().HasForeignKey<SupplierLogo>(e => e.SupplierId).OnDelete(DeleteBehavior.Cascade);
+        });
 
     private static void ConfigureLocationHistory(ModelBuilder modelBuilder) =>
         modelBuilder.Entity<LocationChange>(entity =>
