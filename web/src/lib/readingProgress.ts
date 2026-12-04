@@ -42,7 +42,7 @@ export function stageSentence(state: ReadingState): string {
         ? `Reading page ${state.page} of ${state.pages}…`
         : "Reading the invoice…";
     case "Checking":
-      return "Checking the items add up to the invoice's totals…";
+      return "Checking that the items add up…";
     case "Done":
       return "The invoice has been read.";
     case "Failed":
@@ -60,19 +60,66 @@ export function stageSentence(state: ReadingState): string {
 
       return "That invoice couldn't be read, so please type the purchase in.";
     case "Cancelled":
-      return "Reading the invoice was stopped, so nothing was filled in.";
+      return "You stopped reading the invoice, so nothing was filled in.";
   }
 }
 
-/** The bar's value: the upload's percent while sending, a page's share while reading pages, and none otherwise. */
-export function barPercent(state: ReadingState): number | null {
-  if (state.stage === "Sending") {
-    return state.percent;
-  }
-
+/** A key that changes only when the stage or page changes, not on each upload percentage. */
+export function stageKey(state: ReadingState): string {
   if (state.stage === "ReadingPage" && state.page && state.pages) {
-    return Math.round(((state.page - 1) / state.pages) * 100);
+    return `ReadingPage:${state.page}/${state.pages}`;
   }
 
-  return state.percent;
+  return state.stage;
+}
+
+/** What a screen reader announces when entering a stage, without repeating upload percentages. */
+export function stageAnnouncement(state: ReadingState): string {
+  return state.stage === "Sending"
+    ? stageSentence({ stage: "Sending", percent: null })
+    : stageSentence(state);
+}
+
+/**
+ * The bar's value on a forward-only scale: sending fills 0 to 20%, a single-page read is indeterminate,
+ * each page p of n fills 20 + round(((p - 0.5) / n) * 65), and checking is 90%. Never drops back once
+ * progress has moved ahead.
+ */
+export function barPercent(
+  state: ReadingState,
+  previous: number | null = null,
+): number | null {
+  let value: number | null;
+
+  switch (state.stage) {
+    case "Sending":
+      value =
+        state.percent === null
+          ? null
+          : Math.min(20, Math.max(0, Math.round((state.percent / 100) * 20)));
+      break;
+    case "Reading":
+      return previous !== null && previous > 20 ? previous : null;
+    case "ReadingPage":
+      value =
+        state.page && state.pages
+          ? 20 + Math.round(((state.page - 0.5) / state.pages) * 65)
+          : null;
+      break;
+    case "Checking":
+      value = 90;
+      break;
+    case "Done":
+      value = 100;
+      break;
+    default:
+      value = state.percent;
+      break;
+  }
+
+  if (value === null) {
+    return null;
+  }
+
+  return previous === null ? value : Math.max(previous, value);
 }

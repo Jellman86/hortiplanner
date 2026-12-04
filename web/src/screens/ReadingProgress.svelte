@@ -23,9 +23,16 @@
     onCancel: () => void;
   } = $props();
 
-  const state = $derived({ stage, percent, page, pages });
-  const value = $derived(barPercent(state));
-  const sentence = $derived(stageSentence(state));
+  const current = $derived({ stage, percent, page, pages });
+  let highest = $state<number | null>(null);
+  const value = $derived(barPercent(current, highest));
+  const sentence = $derived(stageSentence(current));
+
+  $effect(() => {
+    if (value !== null && (highest === null || value > highest)) {
+      highest = value;
+    }
+  });
 </script>
 
 <div class="reading-progress">
@@ -33,7 +40,7 @@
     <span class="reading-spinner" aria-hidden="true"
       ><LoaderCircle size={20} /></span
     >
-    <p role="status" aria-live="polite">{sentence}</p>
+    <p>{sentence}</p>
   </div>
   <div
     class="reading-bar"
@@ -43,6 +50,7 @@
     aria-valuemin={0}
     aria-valuemax={100}
     aria-valuenow={value ?? undefined}
+    aria-valuetext={sentence}
   >
     <span style:width={value === null ? undefined : `${value}%`}></span>
   </div>
@@ -66,7 +74,7 @@
 
   .reading-line {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.6rem;
   }
 
@@ -76,6 +84,8 @@
 
   .reading-spinner {
     display: inline-flex;
+    flex: none;
+    margin-top: 0.1rem;
     color: var(--primary);
     animation: reading-spin 0.9s linear infinite;
   }
@@ -97,7 +107,7 @@
   }
 
   .reading-bar.unknown span {
-    width: 35%;
+    width: 40%;
     animation: reading-stripe 1.3s ease-in-out infinite;
   }
 
@@ -113,27 +123,26 @@
 
   @keyframes reading-stripe {
     from {
-      transform: translateX(-100%);
+      transform: translateX(-70%);
     }
     to {
-      transform: translateX(300%);
-    }
-  }
-
-  @keyframes reading-pulse {
-    50% {
-      opacity: 0.45;
+      transform: translateX(230%);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .reading-spinner {
-      animation: reading-pulse 2s ease-in-out infinite;
+      animation: none;
     }
 
     .reading-bar.unknown span {
       width: 100%;
-      animation: reading-pulse 2s ease-in-out infinite;
+      animation: none;
+      background: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--primary) 35%, var(--line)) 0 0.5rem,
+        var(--line) 0.5rem 1rem
+      );
     }
 
     .reading-bar span {

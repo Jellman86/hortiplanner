@@ -108,63 +108,192 @@ export function unsureSentence(reason: string | null): string {
   }
 }
 
+export type ReadNoticeTone = "done" | "caution" | "problem" | "plain";
+
+/** Structured notice shown after reading an invoice, grouped into what needs checking and routine details. */
+export interface ReadNotice {
+  tone: ReadNoticeTone;
+  summary: string;
+  toCheck: string[];
+  details: string[];
+}
+
+export type UnsureField = "description" | "net" | "vatRate" | "vat";
+
+/** Which box on a flagged item is in doubt, so jumping to it focuses that box and editing it clears the flag. */
+export function unsureField(
+  reason: string | null,
+  ratesKnown = true,
+): UnsureField | null {
+  if (!reason) {
+    return null;
+  }
+
+  switch (reason) {
+    case "NoAmount":
+    case "DoesntAddUp":
+      return "net";
+    case "VatUnclear":
+      return ratesKnown ? "vatRate" : "vat";
+    default:
+      return "description";
+  }
+}
+
+/** Live count of items still flagged for checking, or null when none remain. */
+export function unsureCountSentence(count: number): string | null {
+  if (count <= 0) {
+    return null;
+  }
+
+  return count === 1
+    ? "1 item needs checking."
+    : `${count} items need checking.`;
+}
+
+/** The next flagged item after `afterIndex`, wrapping back to the first, or null when none are flagged. */
+export function nextUnsureIndex(
+  items: readonly { unsureReason: string | null }[],
+  afterIndex: number | null,
+): number | null {
+  if (items.length === 0) {
+    return null;
+  }
+
+  const start =
+    afterIndex !== null && afterIndex >= 0 && afterIndex < items.length
+      ? (afterIndex + 1) % items.length
+      : 0;
+
+  for (let offset = 0; offset < items.length; offset += 1) {
+    const index = (start + offset) % items.length;
+
+    if (items[index].unsureReason !== null) {
+      return index;
+    }
+  }
+
+  return null;
+}
+
 /**
- * The note shown after reading an invoice, a sentence or two at a time: what was filled in, the supplier, and anything
- * to check. `supplierChosen` is the supplier's name when one from the list was chosen for the person.
+ * Compares the form's total against the invoice's printed total, returning one sentence for the totals card,
+ * or null when the invoice had no printed total.
+ */
+export function invoiceTotalsSentence(
+  printed: Schemas["InvoiceTotals"] | null | undefined,
+  formTotal: number,
+  formVat?: number,
+): string | null {
+  if (!printed) {
+    return null;
+  }
+
+  const total = asNumber(printed.total);
+  const vat = asNumber(printed.vat);
+
+  if (total === null) {
+    return null;
+  }
+
+  const samePence = (a: number, b: number) =>
+    Math.round(a * 100) === Math.round(b * 100);
+  const matches =
+    samePence(formTotal, total) &&
+    (vat === null || formVat === undefined || samePence(formVat, vat));
+
+  if (matches) {
+    return "This matches the invoice's total.";
+  }
+
+  return vat !== null
+    ? `The invoice's total is ${money(total)}, with ${money(vat)} of VAT.`
+    : `The invoice's total is ${money(total)}.`;
+}
+
+/**
+ * Structured note shown after reading an invoice: a summary, anything to check straight away, and routine
+ * details folded away. `supplierChosen` is the supplier's name when one from the list was chosen for the person.
  */
 export function readNotes(
   draft: Draft,
   rates: Rates,
   supplierChosen: string | null,
-): string[] {
+): ReadNotice {
   const count = draft.lines.length;
 
   if (count === 0) {
-    return [
-      "No items could be found in that invoice, so please type them in yourself.",
-    ];
+    return {
+      tone: "caution",
+      summary:
+        "No items could be found in that invoice, so please type them in yourself.",
+      toCheck: [],
+      details: [],
+    };
   }
 
-  const filled =
+  const summary =
     count === 1
-      ? "Filled in 1 item from the invoice. Please check it against the invoice. You can change, add or remove anything before saving."
-      : `Filled in ${count} items from the invoice. Please check them against it. You can change, add or remove anything before saving.`;
-  const notes = [filled];
+      ? "1 item has been filled in from the invoice. Please check it against the invoice before you save. You can change, add or remove anything."
+      : `${count} items have been filled in from the invoice. Please check them against the invoice before you save. You can change, add or remove anything.`;
+  const toCheck: string[] = [];
+  const details: string[] = [];
   const bandsRead = draft.lines.some((line) => line.vatBand !== null);
 
-  if (!rates.known) {
-    notes.push(
-      "The VAT rates couldn't be fetched, so please type in the VAT for each item.",
-    );
-  } else if (bandsRead) {
-    notes.push(
-      count === 1
-        ? "Its VAT rate is the one that matches the VAT on the invoice."
-        : "Each item's VAT rate is the one that matches the VAT on the invoice.",
-    );
-  } else {
-    notes.push(
-      count === 1
-        ? "Its VAT is at the standard rate, so please change the rate if the invoice shows a different one."
-        : "Each item's VAT is at the standard rate, so please change the rate on any item where the invoice shows a different one.",
-    );
+  if (rates.known) {
+    if (bandsRead) {
+      details.push(
+        count === 1
+          ? "Its VAT rate is the one that matches the VAT on the invoice."
+          : "Each item's VAT rate is the one that matches the VAT on the invoice.",
+      );
+    } else {
+      toCheck.push(
+        count === 1
+          ? "Its VAT is at the standard rate, so please change the rate if the invoice shows a different one."
+          : "Each item's VAT is at the standard rate, so please change the rate on any item where the invoice shows a different one.",
+      );
+    }
   }
 
-  if (draft.lines.some((line) => !line.isPlants)) {
-    notes.push(
-      "The delivery charge has a line of its own, marked as compost, pots and other things rather than plants.",
+  const nonPlants = draft.lines.filter((line) => !line.isPlants).length;
+
+  if (nonPlants === 1) {
+    details.push(
+      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
+    );
+  } else if (nonPlants > 1) {
+    details.push(
+      `${nonPlants} items are marked as compost, pots and other things rather than plants, so they won't start batches.`,
     );
   }
 
   if (supplierChosen) {
-    notes.push(
+    details.push(
       `The supplier is set to ${supplierChosen}, from the name on the invoice.`,
     );
   } else if (draft.supplierName) {
-    notes.push(
+    toCheck.push(
       `The invoice looks as if it's from ${draft.supplierName}, but that doesn't match one supplier in your list, so please choose the supplier yourself.`,
     );
   }
 
-  return [...notes, ...draft.warnings.map(warningSentence)];
+  for (const warning of draft.warnings) {
+    const sentence = warningSentence(warning);
+
+    if (warning.code === "DiscountSpread") {
+      details.push(sentence);
+    } else {
+      toCheck.push(sentence);
+    }
+  }
+
+  const hasUnsure = draft.lines.some((line) => line.unsure);
+
+  return {
+    tone: toCheck.length > 0 || hasUnsure ? "caution" : "done",
+    summary,
+    toCheck,
+    details,
+  };
 }

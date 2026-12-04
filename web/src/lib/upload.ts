@@ -61,6 +61,7 @@ export function readInvoice(
     const request = new XMLHttpRequest();
     let seen = 0;
     let buffer = "";
+    let uploaded = false;
     let result: ReadResult = { kind: "failed" };
 
     const take = () => {
@@ -87,16 +88,23 @@ export function readInvoice(
 
     request.open("POST", "/api/purchases/read-invoice");
     request.setRequestHeader("Accept", "application/x-ndjson");
-    request.upload.onprogress = (event) =>
+    request.upload.onprogress = (event) => {
+      if (uploaded) {
+        return;
+      }
+
       onProgress({
         stage: "Sending",
         percent: event.lengthComputable
           ? uploadPercent(event.loaded, event.total)
           : null,
       });
+    };
     // Once everything's sent, the server is reading it, even before it says so.
-    request.upload.onload = () =>
+    request.upload.onload = () => {
+      uploaded = true;
       onProgress({ stage: "Reading", percent: null });
+    };
     request.onprogress = () => {
       try {
         take();
