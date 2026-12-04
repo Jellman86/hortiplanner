@@ -155,7 +155,7 @@ public sealed class InvoiceReaderTests
 
     /// <summary>A row of words at the given left edges, each about 6 points a letter wide, as a PDF's text would give.</summary>
     private static TextRow Row(double y, params (string Text, double Left)[] words) =>
-        new(1, y, [.. words.Select(word => new TextWord(word.Text, word.Left, word.Left + (word.Text.Length * 6), y, 10))]);
+        new(1, y, [.. words.Select(word => new TextWord(word.Text, word.Left, word.Left + (word.Text.Length * 6.0), y, 10))]);
 
     [Fact]
     public void Without_headings_an_amount_is_read_whole_and_keeps_its_sign()

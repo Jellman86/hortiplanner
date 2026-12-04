@@ -272,7 +272,7 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
         var original = await InvoiceFixtures.PdfAsync("two-pages");
         using var digital = PdfDocument.Open(original);
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGP8//8/AwwwMSAB3BwAlm4DBfIlvvkAAAAASUVORK5CYII=");
-        var builder = new PdfDocumentBuilder();
+        using var builder = new PdfDocumentBuilder();
         builder.AddPage(digital, 1);
         // A receipt-sized scan two-thirds of the way across and about a third of the way down the page.
         builder.AddPage(595, 842).AddPng(png, new PdfRectangle(100, 400, 500, 700));
