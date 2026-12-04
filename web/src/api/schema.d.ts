@@ -4878,6 +4878,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/containers/{id}/plant-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlantHealthStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlantHealthRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRecorded"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRecorded"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers/{id}/sold": {
         parameters: {
             query?: never;
@@ -7227,6 +7307,46 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consignments/{id}/packages/{packageId}/passport-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    activeGrowthConfirmed?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    packageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PackagePassportDraft"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10095,6 +10215,11 @@ export interface components {
             /** Format: date */
             issuedOn: string;
         };
+        PackagePassportDraft: {
+            passport: null | components["schemas"]["PackagePassport"];
+            fingerprint: null | string;
+            problems: string[];
+        };
         PackagePassportLine: {
             partA: string;
             partC: string;
@@ -10108,6 +10233,7 @@ export interface components {
             findings: null | string;
             /** @default false */
             activeGrowthConfirmed: boolean;
+            previewFingerprint?: null | string;
         };
         PackageRequest: {
             lines: components["schemas"]["ConsignmentLineRequest"][];
@@ -10335,6 +10461,21 @@ export interface components {
             protectedVariety: boolean;
             prices: null | components["schemas"]["PlantPriceDto"][];
             vatBand?: components["schemas"]["VatBand"];
+        };
+        /** @enum {unknown} */
+        PlantHealthOutcome: "Clear" | "Suspected" | "Released" | null;
+        PlantHealthRequest: {
+            /** Format: uuid */
+            eventId: string;
+            outcome: null | components["schemas"]["PlantHealthOutcome"];
+            findings: null | string;
+            /** Format: uuid */
+            holdId?: null | string;
+        };
+        PlantHealthStatus: {
+            onHold: boolean;
+            /** Format: uuid */
+            releaseHoldId: null | string;
         };
         PlantMatch: {
             /** Format: uuid */
@@ -10765,6 +10906,15 @@ export interface components {
             /** Format: int32 */
             from: number | string;
         };
+        SeedPassportDetails: {
+            /** Format: date */
+            receivedOn: string;
+            partA: string;
+            partB: string;
+            partC: string;
+            partD: string;
+            partE?: null | string;
+        };
         SeedSown: {
             sownAs: components["schemas"]["SownMeasure"];
             /** Format: double */
@@ -10962,6 +11112,7 @@ export interface components {
             costAmount?: null | number | string;
             /** @default false */
             costNothing: boolean;
+            seedPassport?: null | components["schemas"]["SeedPassportDetails"];
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";

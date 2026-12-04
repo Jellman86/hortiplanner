@@ -57,6 +57,7 @@
   import Note from "./Note.svelte";
   import Sell from "./Sell.svelte";
   import Passports from "./Passports.svelte";
+  import PlantHealth from "./PlantHealth.svelte";
   import Transfer from "./Transfer.svelte";
   import Treat from "./Treat.svelte";
 
@@ -86,6 +87,7 @@
 
   let container = $state<Schemas["ContainerResponse"] | null>(null);
   let history = $state<HistoryEntry[]>([]);
+  let health = $state<Schemas["PlantHealthStatus"] | null>(null);
   let action = $state<TrayAction | null>(null);
   let problem = $state("");
   let busy = $state(false);
@@ -111,7 +113,9 @@
   const now = new Date();
   // Actions for parts turned off under Settings, Features aren't offered.
   const offered = (action: TrayAction) =>
-    (action !== "passports" || isOn("Passports")) &&
+    ((action !== "passports" && action !== "plantHealth") ||
+      isOn("Passports")) &&
+    (action !== "plantHealth" || !fromDevice) &&
     (action !== "sold" || isOn("TraySales"));
   const first = $derived(
     container ? likelyNext(container).filter(offered) : [],
@@ -278,12 +282,17 @@
       }
 
       container = data;
-      history =
-        (
-          await api.GET("/api/containers/{id}/history", {
-            params: { path: { id: data.id } },
-          })
-        ).data ?? [];
+      const params = { path: { id: data.id } };
+      const [workHistory, plantHealth] = await Promise.all([
+        api.GET("/api/containers/{id}/history", { params }),
+        isOn("Passports")
+          ? api
+              .GET("/api/containers/{id}/plant-health", { params })
+              .catch(() => null)
+          : null,
+      ]);
+      history = workHistory.data ?? [];
+      health = plantHealth?.data ?? null;
     } catch {
       container = rememberedContainer(label);
       fromDevice = true;
@@ -399,6 +408,8 @@
   <Treat {container} {when} {onDone} onCancel={back} />
 {:else if action === "passports" && isOn("Passports")}
   <Passports {container} onCancel={back} />
+{:else if action === "plantHealth" && isOn("Passports")}
+  <PlantHealth {container} {health} onSaved={editSaved} onCancel={back} />
 {:else if action === "note"}
   <Note {container} {when} {onDone} onCancel={back} />
 {:else if action === "sold" && isOn("TraySales")}
@@ -503,6 +514,12 @@
         {/each}
       </section>
 
+      {#if health?.onHold}
+        <p class="card notice">
+          These plants are on a plant health hold. Keep them isolated and
+          contact APHA before moving, selling or treating them.
+        </p>
+      {/if}
       <section class="tray-actions">
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
         {#if saved}<p class="card done" role="status">{saved}</p>{/if}

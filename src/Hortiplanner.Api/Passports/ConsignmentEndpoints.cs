@@ -1,6 +1,8 @@
+using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
@@ -29,6 +31,7 @@ internal static class ConsignmentEndpoints
         consignments.MapGet("/{id:guid}", GetAsync).Produces<ConsignmentDetails>();
         consignments.MapPost("/", AddAsync).Produces<ConsignmentAdded>(StatusCodes.Status201Created);
         consignments.MapDelete("/{id:guid}", RemoveAsync).Produces<PassportRefused>(StatusCodes.Status409Conflict);
+        consignments.MapGet("/{id:guid}/packages/{packageId:guid}/passport-draft", PreviewAsync).Produces<PackagePassportDraft>();
         consignments.MapPost("/{id:guid}/packages/{packageId:guid}/passport", IssueAsync).Produces<PassportRefused>(StatusCodes.Status409Conflict);
     }
 
@@ -346,6 +349,57 @@ internal static class ConsignmentEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<IResult> PreviewAsync(Guid id, Guid packageId, bool? activeGrowthConfirmed, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var consignment = await LoadAsync(id, db, cancellationToken);
+        if (consignment?.Packages.FirstOrDefault(package => package.Id == packageId) is not { } package)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await db.IssuedPassports.AnyAsync(passport => passport.PackageId == packageId, cancellationToken))
+        {
+            return TypedResults.Ok(new PackagePassportDraft(null, null, ["This package already has a passport."]));
+        }
+
+        var fromTrays = consignment.Packages.SelectMany(item => item.Lines).Where(line => line.InvoiceLineId is null).ToList();
+        if (!await StockCoversPackagesAsync(consignment, fromTrays, db, store, cancellationToken))
+        {
+            return TypedResults.Ok(new PackagePassportDraft(null, null, ["There are fewer plants in the trays than the consignment needs."]));
+        }
+
+        var (drafts, refused) = await DraftAllAsync(package, activeGrowthConfirmed ?? false, db, store, clock, cancellationToken);
+        var problems = drafts.SelectMany(item => item.Draft.Problems).Distinct(StringComparer.Ordinal).ToList();
+        if (refused is not null && problems.Count == 0)
+        {
+            problems.Add(string.Equals(refused, "InvoiceCancelled", StringComparison.Ordinal) ? "An invoice for plants in this package has been cancelled." : "Details for one of the batches are missing.");
+        }
+        if (problems.Count > 0)
+        {
+            return TypedResults.Ok(new PackagePassportDraft(null, null, problems));
+        }
+
+        var passport = DraftPassport(drafts, clock);
+        return TypedResults.Ok(new PackagePassportDraft(passport, RequestFingerprint.For(passport), []));
+    }
+
+    private static PackagePassport DraftPassport(List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts, TimeProvider clock) =>
+        new(
+            drafts[0].Draft.PartB!,
+            [.. drafts
+                .GroupBy(item => (item.Draft.PartA, item.Draft.PartC, item.Draft.PartD, item.Draft.OriginRule))
+                .Select(group => new PackagePassportLine(group.Key.PartA!, group.Key.PartC, group.Key.PartD!, group.Key.OriginRule, group.Sum(item => item.Line.Quantity)))
+                .OrderBy(line => line.PartC, StringComparer.Ordinal)
+                .ThenBy(line => line.PartA, StringComparer.Ordinal)
+                .ThenBy(line => line.PartD, StringComparer.Ordinal)
+                .ThenBy(line => line.Rule, StringComparer.Ordinal)],
+            DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+
+    private static Task<Consignment?> LoadAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        db.Consignments.AsNoTracking().Include(item => item.Packages).ThenInclude(package => package.Lines)
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
     /// <summary>
     /// The passport for one package, after its plants are examined: a passport line for each batch in it, all
     /// belonging to the package. Issued once; asking again finds the one issued.
@@ -365,7 +419,7 @@ internal static class ConsignmentEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM consignment_packages WHERE id = {0} FOR UPDATE", [packageId], cancellationToken);
 
-        var consignment = await db.Consignments.AsNoTracking().Include(item => item.Packages).ThenInclude(package => package.Lines).FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        var consignment = await LoadAsync(id, db, cancellationToken);
 
         if (consignment?.Packages.FirstOrDefault(package => package.Id == packageId) is not { } package)
         {
@@ -380,6 +434,7 @@ internal static class ConsignmentEndpoints
                 ? TypedResults.Ok() : TypedResults.Conflict(new PassportRefused("IdInUse"));
         }
         await LockInvoicesAsync(package, db, cancellationToken);
+        await PlantHealth.LockAsync(db, cancellationToken);
         var fromTrays = consignment.Packages.SelectMany(item => item.Lines).Where(line => line.InvoiceLineId is null).ToList();
         await store.LockAsync(fromTrays.Concat(package.Lines).Select(line => line.ContainerId), cancellationToken);
 
@@ -391,9 +446,9 @@ internal static class ConsignmentEndpoints
         await store.LockPlacesAsync(cancellationToken);
         var (drafts, refused) = await DraftAllAsync(package, request.ActiveGrowthConfirmed, db, store, clock, cancellationToken);
 
-        if (refused is not null)
+        if ((refused ?? PreviewChanged(request, drafts, clock)) is { } problem)
         {
-            return TypedResults.Conflict(new PassportRefused(refused));
+            return TypedResults.Conflict(new PassportRefused(problem));
         }
 
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -411,6 +466,10 @@ internal static class ConsignmentEndpoints
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/consignments/{id}", new { packageId });
     }
+
+    private static string? PreviewChanged(PackagePassportRequest request, List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts, TimeProvider clock) =>
+        request.PreviewFingerprint is { } shown && !string.Equals(shown, RequestFingerprint.For(DraftPassport(drafts, clock)), StringComparison.Ordinal)
+            ? "PassportPreviewChanged" : null;
 
     private static IssuedPassport PassportLine(PackageLine line, PassportEndpoints.IssueDraft draft, Consignment consignment, Guid packageId, DateOnly today, Guid examinationId, Guid userId, PackagePassportRequest request) => new()
     {
@@ -481,7 +540,7 @@ internal static class ConsignmentEndpoints
             var sold = line.InvoiceLineId is not null;
             var draft = await PassportEndpoints.MakeDraftAsync(line.BatchId, line.ContainerId, db, store, clock, cancellationToken, sold, activeGrowthConfirmed);
 
-            if (draft is null || draft.Problems.Count > 0)
+            if (draft is null)
             {
                 return ([], "CannotIssue");
             }
@@ -489,7 +548,7 @@ internal static class ConsignmentEndpoints
             drafts.Add((line, draft));
         }
 
-        return (drafts, null);
+        return (drafts, drafts.Any(item => item.Draft.Problems.Count > 0) ? "CannotIssue" : null);
     }
 
     /// <summary>
@@ -552,7 +611,10 @@ internal static class ConsignmentEndpoints
 
     internal sealed record ConsignmentAdded(Guid Id, int Number);
 
-    internal sealed record PackagePassportRequest(bool Examined, string? Findings, bool ActiveGrowthConfirmed = false);
+    internal sealed record PackagePassportRequest(bool Examined, string? Findings, bool ActiveGrowthConfirmed = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewFingerprint = null);
+
+    internal sealed record PackagePassportDraft(PackagePassport? Passport, string? Fingerprint, IReadOnlyList<string> Problems);
 
     internal sealed record PassportRefused(string Problem);
 

@@ -117,7 +117,15 @@ internal static class PassportRegisterEndpoints
 
         var findings = root.TryGetProperty("findings", out var said) && said.ValueKind == JsonValueKind.String ? said.GetString() : null;
         var forPassport = root.TryGetProperty("forPassport", out var passport) && passport.ValueKind == JsonValueKind.True;
-        return (findings ?? "No findings were written down.", forPassport);
+        var outcome = root.TryGetProperty("plantHealth", out var health) && health.ValueKind == JsonValueKind.String ? health.GetString() : null;
+        var result = outcome switch
+        {
+            "Suspected" => $"Plant health hold recorded. {findings}",
+            "Released" => $"Plant health hold released. {findings}",
+            "Clear" => findings ?? "No plant health concerns were found.",
+            _ => findings ?? "No findings were written down.",
+        };
+        return (result, forPassport);
     }
 
     internal sealed record PassportRegister(

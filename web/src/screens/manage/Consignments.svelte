@@ -53,6 +53,9 @@
   let examined = $state<Record<string, boolean>>({});
   let activeGrowthConfirmed = $state<Record<string, boolean>>({});
   let findings = $state<Record<string, string>>({});
+  let previews = $state<
+    Record<string, { growth: boolean; draft: Schemas["PackagePassportDraft"] }>
+  >({});
   let busy = $state(false);
   let problem = $state("");
 
@@ -179,8 +182,43 @@
     );
   };
 
+  const previewFor = (packageId: string) =>
+    previews[packageId]?.growth === (activeGrowthConfirmed[packageId] ?? false)
+      ? previews[packageId]?.draft
+      : undefined;
+
+  async function preview(packageId: string) {
+    if (!opened || busy) return;
+    const id = opened.id;
+    const growth = activeGrowthConfirmed[packageId] ?? false;
+    busy = true;
+    problem = "";
+    try {
+      const { data } = await api.GET(
+        "/api/consignments/{id}/packages/{packageId}/passport-draft",
+        {
+          params: {
+            path: { id, packageId },
+            query: { activeGrowthConfirmed: growth },
+          },
+        },
+      );
+      if (opened?.id !== id) return;
+      if (data) {
+        previews[packageId] = { growth, draft: data };
+      } else {
+        problem = "The passport preview couldn’t be loaded. Please try again.";
+      }
+    } catch {
+      problem = "The passport preview couldn’t be loaded. Please try again.";
+    } finally {
+      busy = false;
+    }
+  }
+
   const issue = (packageId: string) => {
-    if (!opened) {
+    const fingerprint = previewFor(packageId)?.fingerprint;
+    if (!opened || !fingerprint || busy) {
       return;
     }
 
@@ -195,6 +233,7 @@
             params: { path: { id, packageId } },
             body: {
               examined: examined[packageId] ?? false,
+              previewFingerprint: fingerprint,
               activeGrowthConfirmed: activeGrowthConfirmed[packageId] ?? false,
               findings: optional(findings[packageId] ?? ""),
             },
@@ -207,6 +246,13 @@
               response.status,
               (error as { problem?: string } | undefined)?.problem,
             );
+        if (
+          response.ok ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "PassportPreviewChanged"
+        ) {
+          delete previews[packageId];
+        }
         await open(id);
         await load();
       },
@@ -316,6 +362,7 @@
             label="Print the passport"
           />
         {:else if consignment.passportNeeded}
+          {@const draft = previewFor(pack.id)}
           <label class="tick"
             ><input
               type="checkbox"
@@ -324,6 +371,33 @@
             Where origin depends on time here, I confirm active growth for at least
             two weeks under protection or four weeks outside, without a break. Leave
             unticked to keep the original country.</label
+          >
+          <div aria-live="polite">
+            {#if draft?.passport}
+              <PackagePassportCard
+                caption="Preview of the passport for package {pack.number}"
+                partB={draft.passport.partB}
+                lines={draft.passport.lines}
+              >
+                {#each draft.passport.lines as line (line.partC + line.partD + line.partA)}
+                  <span class="muted">{line.partC}, D: {line.rule}</span>
+                {/each}
+              </PackagePassportCard>
+            {:else if draft?.problems.length}
+              <ul class="card notice">
+                {#each draft.problems as message (message)}<li>
+                    {message}
+                  </li>{/each}
+              </ul>
+            {/if}
+          </div>
+          <button
+            class="secondary"
+            disabled={busy}
+            onclick={() => preview(pack.id)}
+            >{draft
+              ? "Refresh the passport preview"
+              : "Preview the passport"}</button
           >
           <label class="tick">
             <input type="checkbox" bind:checked={examined[pack.id]} />
@@ -338,7 +412,7 @@
             /></label
           >
           <button
-            disabled={busy || !examined[pack.id]}
+            disabled={busy || !examined[pack.id] || !draft?.fingerprint}
             onclick={() => issue(pack.id)}>Issue its passport</button
           >
         {/if}

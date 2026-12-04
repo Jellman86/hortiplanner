@@ -5,7 +5,9 @@ using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
+using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -35,6 +37,8 @@ internal static partial class WorkEndpoints
         containers.MapPost("/{id:guid}/count", CountAsync).ProducesWork();
         containers.MapPost("/{id:guid}/treatments", RecordTreatmentAsync).ProducesWork();
         containers.MapPost("/{id:guid}/notes", RecordNoteAsync).ProducesWork();
+        containers.MapGet("/{id:guid}/plant-health", PlantHealthAsync).Produces<PlantHealthStatus>().RequireFeature(NurseryFeature.Passports);
+        containers.MapPost("/{id:guid}/plant-health", RecordPlantHealthAsync).ProducesWork().RequireFeature(NurseryFeature.Passports);
         containers.MapPost("/{id:guid}/sold", RecordSaleAsync).ProducesWork();
 
         var events = app.MapGroup("/api/events").AddEndpointFilter(RequestFingerprint.Capture);
@@ -179,6 +183,16 @@ internal static partial class WorkEndpoints
         }
 
         var batch = await NewBatchAsync(request, sownAs, mother, db, cancellationToken);
+        if (request.SeedPassport is not null)
+        {
+            if (SeedPassport(request, batch.Id, UserId(user), clock) is not { } passport
+                || !await db.IsOnAsync(NurseryFeature.Passports, cancellationToken))
+            {
+                return TypedResults.BadRequest();
+            }
+
+            db.Add(passport);
+        }
         var container = new Container { LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken), Kind = request.ContainerKind };
 
         var type = request.Source switch
@@ -631,7 +645,7 @@ internal static partial class WorkEndpoints
         // A sowing nobody counted has no number to correct: a count gives it one.
         var notCounted = request.Quantity is not null && original.Lines.Count > 0 && original.Lines.All(line => line.QuantityChange == 0);
 
-        if (original.Type == EventType.Corrected || !quantityIsValid || notCounted || (request.LocationId is not null && original.LocationId is null))
+        if (original.Type == EventType.Corrected || PlantHealth.IsRecordedExamination(original) || !quantityIsValid || notCounted || (request.LocationId is not null && original.LocationId is null))
         {
             return TypedResults.BadRequest();
         }
@@ -821,7 +835,8 @@ internal static partial class WorkEndpoints
         string? PacketSays = null,
         Guid? MotherPlantId = null,
         decimal? CostAmount = null,
-        bool CostNothing = false);
+        bool CostNothing = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedPassportDetails? SeedPassport = null);
 
     internal sealed record GerminatedRequest(
         Guid EventId,
