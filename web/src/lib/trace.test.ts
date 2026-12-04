@@ -51,6 +51,22 @@ describe("describeStep", () => {
         }),
       ),
     ).toBe("3 sold from the tray");
+    expect(
+      describeStep(
+        step("Sold", {
+          quantity: 12,
+          details: { creditNote: true, invoiceNumber: 18 },
+        }),
+      ),
+    ).toBe("Returned 12 by credit note 18");
+    expect(
+      describeStep(
+        step("Sold", { quantity: 12, details: { creditNote: true } }),
+      ),
+    ).toBe("Returned 12 by a credit note");
+    expect(describeStep(step("Sold", { quantity: 5, details: {} }))).toBe(
+      "Returned 5 by a credit note",
+    );
   });
 
   it("gives a treatment's product, dose and area when they were recorded", () => {

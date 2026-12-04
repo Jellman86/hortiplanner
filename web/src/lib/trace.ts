@@ -1,6 +1,6 @@
 import type { Schemas } from "./types";
 import { momentLabel } from "./dates";
-import { lossReasons } from "./work";
+import { creditReturnWords, isCreditReturn, lossReasons } from "./work";
 
 export type BatchTrace = Schemas["BatchTrace"];
 export type TraceStep = Schemas["TraceStep"];
@@ -56,6 +56,10 @@ export function describeStep(step: TraceStep): string {
       return reason ? `${how} lost (${reason})` : `${how} lost`;
     }
     case "Sold":
+      if (isCreditReturn(step.quantity, details)) {
+        return creditReturnWords(quantity, details);
+      }
+
       return details?.sale === "tray"
         ? `${quantity} sold from the tray`
         : `${quantity} sold`;

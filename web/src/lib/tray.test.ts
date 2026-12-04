@@ -110,6 +110,24 @@ describe("history", () => {
     );
     expect(describeHistory(entry("PottedOn", -12))).toBe("Potted on: 12");
   });
+
+  it("describes credit returns separately from sales", () => {
+    expect(
+      describeHistory(
+        entry("Sold", 6, { creditNote: true, invoiceNumber: 42 }),
+      ),
+    ).toBe("Returned 6 by credit note 42");
+    expect(describeHistory(entry("Sold", 6, { creditNote: true }))).toBe(
+      "Returned 6 by a credit note",
+    );
+    expect(describeHistory(entry("Sold", 4, {}))).toBe(
+      "Returned 4 by a credit note",
+    );
+    expect(describeHistory(entry("Sold", -6, {}))).toBe("Sold 6 on an invoice");
+    expect(describeHistory(entry("Sold", -3, { sale: "tray" }))).toBe(
+      "Sold 3 from this tray",
+    );
+  });
 });
 
 describe("when", () => {

@@ -1,6 +1,6 @@
 import { dayLabel } from "./dates";
 import type { Schemas } from "./types";
-import { lossReasons } from "./work";
+import { creditReturnWords, isCreditReturn, lossReasons } from "./work";
 
 export type TrayAction =
   | "lost"
@@ -164,6 +164,10 @@ export function describeHistory(entry: HistoryEntry): string {
     case "Ready":
       return "Marked ready";
     case "Sold":
+      if (isCreditReturn(entry.quantity, entry.details)) {
+        return creditReturnWords(quantity, entry.details);
+      }
+
       return details?.sale === "tray"
         ? `Sold ${quantity} from this tray`
         : `Sold ${quantity} on an invoice`;
