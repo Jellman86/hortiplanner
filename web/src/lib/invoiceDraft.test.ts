@@ -3,6 +3,7 @@ import type { Schemas } from "./types";
 import {
   draftFormLines,
   invoiceTotalsSentence,
+  liveOutcomeTone,
   nextUnsureIndex,
   rateFor,
   readNotes,
@@ -114,14 +115,39 @@ describe("draftFormLines", () => {
     expect(carriage.net).toBe("50.40");
   });
 
-  it("leaves the VAT to be typed in when the rates couldn't be fetched", () => {
-    const [filled] = draftFormLines(draft({ lines: [line({ vat: 2 })] }), {
-      ...rates,
-      known: false,
-    });
+  it("keeps printed line VAT and leaves missing VAT empty when the rates couldn't be fetched", () => {
+    const [printed, missing] = draftFormLines(
+      draft({ lines: [line({ vat: 2 }), line({ vat: null })] }),
+      {
+        ...rates,
+        known: false,
+      },
+    );
 
-    expect(filled.vat).toBe("");
-    expect(filled.vatTyped).toBe(true);
+    expect(printed.vat).toBe("2.00");
+    expect(printed.vatTyped).toBe(true);
+    expect(missing.vat).toBe("");
+    expect(missing.vatTyped).toBe(true);
+  });
+
+  it("works out a backdated 17.5% invoice at £17.50 VAT on £100 with matching totals", () => {
+    const backdatedRates = { standard: 17.5, reduced: 5, known: true };
+    const backdated = draft({
+      date: "2010-06-01",
+      totals: { net: 100, vat: 17.5, total: 117.5 },
+      vatRates: { standard: 17.5, reduced: 5 },
+      lines: [line({ netCost: 100, vatBand: "Standard", vat: null })],
+    });
+    const filled = draftFormLines(backdated, backdatedRates);
+    const sums = purchaseTotals(filled);
+    const totalVat = sums.vat.reduce((sum, item) => sum + item.vat, 0);
+
+    expect(filled[0].vatRate).toBe(17.5);
+    expect(lineVat(filled)).toEqual(["17.50"]);
+    expect(sums.total).toBe(117.5);
+    expect(invoiceTotalsSentence(backdated.totals, sums.total, totalVat)).toBe(
+      "This matches the invoice's total.",
+    );
   });
 });
 
@@ -163,6 +189,7 @@ describe("readNotes", () => {
         "No items could be found in that invoice, so please type them in yourself.",
       toCheck: [],
       details: [],
+      hasItems: false,
     });
   });
 
@@ -280,6 +307,107 @@ describe("readNotes", () => {
     expect(unsureSentence("DoesntAddUp")).toBe(
       "The quantity and price on the invoice don't come to this cost, so please check it.",
     );
+  });
+
+  it("explains unread scanned pages in the amber to-check list for one and several pages", () => {
+    expect(
+      warningSentence({ code: "ScannedPagesNotRead", found: 1, printed: null }),
+    ).toBe(
+      "1 scanned page of this invoice couldn't be read just now, so its items aren't here. Please add them from the invoice.",
+    );
+    expect(
+      warningSentence({ code: "ScannedPagesNotRead", found: 3, printed: null }),
+    ).toBe(
+      "3 scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.",
+    );
+
+    const mixed = readNotes(
+      draft({
+        lines: [line({ vatBand: "Standard" })],
+        warnings: [{ code: "ScannedPagesNotRead", found: 2, printed: null }],
+      }),
+      rates,
+      null,
+    );
+    expect(mixed.tone).toBe("caution");
+    expect(mixed.toCheck).toContain(
+      "2 scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.",
+    );
+  });
+});
+
+describe("liveOutcomeTone", () => {
+  it("never turns a read with no items blue", () => {
+    const empty = readNotes(draft({ lines: [] }), rates, null);
+    expect(liveOutcomeTone(empty, 0)).toBe("caution");
+  });
+
+  it("turns a caution read with items blue only when nothing is left to check and no item is in doubt", () => {
+    const unsureOnly = readNotes(
+      draft({
+        lines: [
+          line({
+            vatBand: "Standard",
+            unsure: true,
+            unsureReason: "DoesntAddUp",
+          }),
+        ],
+      }),
+      rates,
+      null,
+    );
+    expect(liveOutcomeTone(unsureOnly, 1)).toBe("caution");
+    expect(liveOutcomeTone(unsureOnly, 0)).toBe("done");
+
+    const withWarning = readNotes(
+      draft({
+        lines: [line({ vatBand: "Standard" })],
+        warnings: [{ code: "ScannedPagesNotRead", found: 1, printed: null }],
+      }),
+      rates,
+      null,
+    );
+    expect(liveOutcomeTone(withWarning, 0)).toBe("caution");
+  });
+
+  it("keeps null, problem, plain and done tones as they are", () => {
+    expect(liveOutcomeTone(null, 0)).toBeNull();
+    expect(
+      liveOutcomeTone(
+        {
+          tone: "problem",
+          summary: "Failed.",
+          toCheck: [],
+          details: [],
+          hasItems: false,
+        },
+        0,
+      ),
+    ).toBe("problem");
+    expect(
+      liveOutcomeTone(
+        {
+          tone: "plain",
+          summary: "Stopped.",
+          toCheck: [],
+          details: [],
+          hasItems: false,
+        },
+        0,
+      ),
+    ).toBe("plain");
+    expect(
+      liveOutcomeTone(
+        {
+          tone: "done",
+          summary: "Read.",
+          toCheck: [],
+          details: [],
+          hasItems: true,
+        },
+        0,
+      ),
+    ).toBe("done");
   });
 });
 
