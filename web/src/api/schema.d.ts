@@ -4056,6 +4056,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suppliers/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suppliers/{id}/archive": {
         parameters: {
             query?: never;
@@ -8025,6 +8098,7 @@ export interface paths {
             parameters: {
                 query?: {
                     includeVoided?: boolean;
+                    supplierId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -8068,6 +8142,43 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8253,7 +8364,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    download?: boolean;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -10716,6 +10829,9 @@ export interface components {
             vatTotal: number | string;
             lines: components["schemas"]["LineResponse"][];
             receiptIds: string[];
+            /** @default false */
+            supplierHasLogo: boolean;
+            receipts?: null | components["schemas"]["ReceiptSummary"][];
         };
         PurchaseSource: {
             /** Format: uuid */
@@ -10740,6 +10856,11 @@ export interface components {
             eventId: string;
             /** Format: date-time */
             occurredAt: string;
+        };
+        ReceiptSummary: {
+            /** Format: uuid */
+            id: string;
+            contentType: string;
         };
         /** @enum {unknown} */
         ReceivedPassportStatus: "Held" | "UsedUp" | "NoLongerValid";
@@ -11159,6 +11280,17 @@ export interface components {
             otherRegistrations: null | string;
             notes: null | string;
             archived: boolean;
+            /** @default false */
+            hasLogo: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            purchaseCount: number | string;
+            /** Format: date */
+            lastPurchaseOn?: null | string;
+            /** Format: double */
+            totalSpend?: null | number | string;
         };
         TakingCreated: {
             /** Format: uuid */

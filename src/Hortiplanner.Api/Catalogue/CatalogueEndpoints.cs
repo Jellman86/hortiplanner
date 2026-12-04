@@ -31,6 +31,9 @@ internal static class CatalogueEndpoints
         suppliers.MapPost("/", AddSupplierAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
         suppliers.MapPut("/{id:guid}", UpdateSupplierAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         suppliers.MapPut("/{id:guid}/registrations", UpdateRegistrationsAsync);
+        suppliers.MapGet("/{id:guid}/logo", GetSupplierLogoAsync);
+        suppliers.MapPut("/{id:guid}/logo", SaveSupplierLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        suppliers.MapDelete("/{id:guid}/logo", RemoveSupplierLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         MapArchiving<Supplier>(suppliers);
 
         var locations = app.MapGroup("/api/locations");
@@ -273,23 +276,71 @@ internal static class CatalogueEndpoints
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
-    /// <summary>Contact details are personal data, so only the owner sees them; staff need just the names.</summary>
+    private const int LargestSupplierLogo = 2 * 1024 * 1024;
+
+    /// <summary>Contact details and spend totals belong to the owner; staff need just names, logos and registrations.</summary>
     private static async Task<List<SupplierResponse>> ListSuppliersAsync(ClaimsPrincipal user, HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
     {
-        var suppliers = await ListAllSuppliersAsync(db, includeArchived, cancellationToken);
-        return user.IsInRole(AccountServices.OwnerRole) && user.FindFirst(AccountServices.BenchSessionClaim) is null
+        var isOwner = user.IsInRole(AccountServices.OwnerRole) && user.FindFirst(AccountServices.BenchSessionClaim) is null;
+        var suppliers = await ListAllSuppliersAsync(db, includeArchived, includeSpend: isOwner, cancellationToken);
+        return isOwner
             ? suppliers
-            : suppliers.ConvertAll(supplier => supplier with { ContactName = null, Phone = null, Email = null, Address = null, AccountReference = null, Notes = null });
+            : suppliers.ConvertAll(supplier => supplier with
+            {
+                ContactName = null,
+                Phone = null,
+                Email = null,
+                Address = null,
+                AccountReference = null,
+                Notes = null,
+                PurchaseCount = 0,
+                LastPurchaseOn = null,
+                TotalSpend = null,
+            });
     }
 
-    private static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, CancellationToken cancellationToken) =>
-        await db.Suppliers
+    private static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken)
+    {
+        var rows = await db.Suppliers
+            .AsNoTracking()
             .Where(supplier => includeArchived || supplier.ArchivedAt == null)
-            .Select(supplier => new { Supplier = supplier, LastUsed = db.Batches.Where(b => b.SupplierId == supplier.Id).Max(b => (DateTimeOffset?)b.CreatedAt) })
+            .Select(supplier => new
+            {
+                Supplier = supplier,
+                LastUsed = db.Batches.Where(b => b.SupplierId == supplier.Id).Max(b => (DateTimeOffset?)b.CreatedAt),
+            })
             .OrderByDescending(row => row.LastUsed != null)
             .ThenByDescending(row => row.LastUsed)
             .ThenBy(row => row.Supplier.Name)
-            .Select(row => new SupplierResponse(
+            .ToListAsync(cancellationToken);
+
+        var logos = (await db.SupplierLogos.AsNoTracking().Select(logo => logo.SupplierId).ToListAsync(cancellationToken)).ToHashSet();
+
+        Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)> stats = [];
+        if (includeSpend)
+        {
+            var purchaseRows = await db.Purchases
+                .AsNoTracking()
+                .Where(purchase => purchase.VoidedAt == null)
+                .Select(purchase => new
+                {
+                    purchase.SupplierId,
+                    purchase.PurchasedOn,
+                    Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
+                })
+                .ToListAsync(cancellationToken);
+
+            stats = purchaseRows
+                .GroupBy(row => row.SupplierId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
+        }
+
+        return rows.ConvertAll(row =>
+        {
+            var hasStats = stats.TryGetValue(row.Supplier.Id, out var spend);
+            return new SupplierResponse(
                 row.Supplier.Id,
                 row.Supplier.Name,
                 row.Supplier.ContactName,
@@ -302,8 +353,123 @@ internal static class CatalogueEndpoints
                 row.Supplier.PassportRegistrationNumber,
                 row.Supplier.OtherRegistrations,
                 row.Supplier.Notes,
-                row.Supplier.ArchivedAt != null))
+                row.Supplier.ArchivedAt != null,
+                logos.Contains(row.Supplier.Id),
+                hasStats ? spend.Count : 0,
+                hasStats ? spend.LastOn : null,
+                hasStats ? spend.Total : (includeSpend ? 0m : null));
+        });
+    }
+
+    private static string? DetectLogoContentType(ReadOnlySpan<byte> content)
+    {
+        if (content.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            return "image/png";
+        }
+
+        if (content.StartsWith<byte>([0xFF, 0xD8, 0xFF]))
+        {
+            return "image/jpeg";
+        }
+
+        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
+        return null;
+    }
+
+    private static async Task<IResult> GetSupplierLogoAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.SupplierLogos.AsNoTracking().FirstOrDefaultAsync(logo => logo.SupplierId == id, cancellationToken) is not { } logo)
+        {
+            return TypedResults.NotFound();
+        }
+
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return TypedResults.File(logo.Content, logo.ContentType);
+    }
+
+    private static async Task<IResult> SaveSupplierLogoAsync(Guid id, HttpRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        using var body = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            body.Write(buffer, 0, read);
+            if (body.Length > LargestSupplierLogo)
+            {
+                return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+        }
+
+        if (body.Length == 0)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var content = body.ToArray();
+        if (DetectLogoContentType(content) is not { } contentType)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM suppliers WHERE id = {id} FOR UPDATE")
             .ToListAsync(cancellationToken);
+        if (locked.Count == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var existing = await db.SupplierLogos.FindAsync([id], cancellationToken);
+        if (existing is null)
+        {
+            db.SupplierLogos.Add(new SupplierLogo
+            {
+                SupplierId = id,
+                ContentType = contentType,
+                Content = content,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+        else
+        {
+            existing.ContentType = contentType;
+            existing.Content = content;
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> RemoveSupplierLogoAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await db.SupplierLogos.FindAsync([id], cancellationToken) is { } existing)
+        {
+            db.SupplierLogos.Remove(existing);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.NoContent();
+    }
 
     private static void Apply(SupplierRequest request, Supplier supplier)
     {
@@ -542,7 +708,11 @@ internal static class CatalogueEndpoints
         string? PassportRegistrationNumber,
         string? OtherRegistrations,
         string? Notes,
-        bool Archived);
+        bool Archived,
+        bool HasLogo = false,
+        int PurchaseCount = 0,
+        DateOnly? LastPurchaseOn = null,
+        decimal? TotalSpend = null);
 
     internal sealed record LocationRequest(string Name, LocationKind Kind, Guid? ParentId);
 
