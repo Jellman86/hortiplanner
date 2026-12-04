@@ -1,3 +1,4 @@
+using Hortiplanner.Api.Data;
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
@@ -61,7 +62,8 @@ internal static class InvoiceReconciler
         line.Vat,
         !line.IsCarriage,
         line.UnsureReason is not null,
-        line.UnsureReason);
+        line.UnsureReason,
+        line.IsCarriage ? PurchaseLineKind.Sundries : PurchaseLineKind.Plants);
 
     /// <summary>
     /// Takes a discount on the whole invoice off the goods, in proportion to each line's cost, to the penny, so the

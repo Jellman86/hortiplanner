@@ -28,6 +28,7 @@ const line = (
   isPlants: true,
   unsure: false,
   unsureReason: null,
+  kind: "Plants",
   ...overrides,
 });
 
@@ -102,7 +103,12 @@ describe("draftFormLines", () => {
             unsure: true,
             unsureReason: "DoesntAddUp",
           }),
-          line({ description: "Carriage", quantity: null, isPlants: false }),
+          line({
+            description: "Carriage",
+            quantity: null,
+            isPlants: false,
+            kind: "Sundries",
+          }),
         ],
       }),
       rates,
@@ -111,7 +117,7 @@ describe("draftFormLines", () => {
     expect(weighed.quantity).toBe("");
     expect(odd.quantity).toBe("20");
     expect(odd.unsureReason).toBe("DoesntAddUp");
-    expect(carriage.isPlants).toBe(false);
+    expect(carriage.kind).toBe("Sundries");
     expect(carriage.net).toBe("50.40");
   });
 
@@ -199,7 +205,7 @@ describe("readNotes", () => {
         supplierName: "Oakridge Growing Supplies",
         lines: [
           line({ vatBand: "Standard" }),
-          line({ isPlants: false, vatBand: "Standard" }),
+          line({ isPlants: false, kind: "Sundries", vatBand: "Standard" }),
         ],
       }),
       rates,
@@ -212,7 +218,7 @@ describe("readNotes", () => {
       "Each item's VAT rate is the one that matches the VAT on the invoice.",
     );
     expect(oneNonPlant.details).toContain(
-      "1 item is marked as compost, pots and other things rather than plants, so it won't start a batch.",
+      "1 item is marked as sundries rather than seed or plants, so it won't start a batch.",
     );
     expect(oneNonPlant.details).toContain(
       "The supplier is set to Oakridge Growing Supplies, from the name on the invoice.",
@@ -221,15 +227,15 @@ describe("readNotes", () => {
     const twoNonPlants = readNotes(
       draft({
         lines: [
-          line({ isPlants: false, vatBand: "Standard" }),
-          line({ isPlants: false, vatBand: "Standard" }),
+          line({ isPlants: false, kind: "Sundries", vatBand: "Standard" }),
+          line({ isPlants: false, kind: "Sundries", vatBand: "Standard" }),
         ],
       }),
       rates,
       null,
     );
     expect(twoNonPlants.details).toContain(
-      "2 items are marked as compost, pots and other things rather than plants, so they won't start batches.",
+      "2 items are marked as sundries rather than seed or plants, so they won't start batches.",
     );
 
     const unmatched = readNotes(

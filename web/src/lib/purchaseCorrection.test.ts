@@ -23,7 +23,7 @@ describe("correctionProblem", () => {
     }
 
     expect(correctionProblem(409, "BatchLineRemoved")).toContain("removed");
-    expect(correctionProblem(409, "BatchLineNotPlants")).toContain("compost");
+    expect(correctionProblem(409, "BatchLineNotPlants")).toContain("sundries");
     expect(correctionProblem(409, "BatchLocksHeader")).toContain(
       "supplier and date",
     );

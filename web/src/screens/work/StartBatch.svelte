@@ -417,14 +417,18 @@
       potSizeId = potSizes[0]?.id ?? "";
 
       if (prefill) {
-        source = "BoughtIn";
-        originCountry = "";
+        source = prefill.source ?? "BoughtIn";
         supplierId = prefill.supplierId;
-        startedOn =
-          prefill.receivedOn && prefill.receivedOn <= startedOn
-            ? prefill.receivedOn
-            : startedOn;
-        quantity = prefill.quantity;
+
+        // Seed is sown when it's sown, often weeks after it was bought, and a line's quantity is a number of packets.
+        if (source !== "SeedLot") {
+          originCountry = "";
+          startedOn =
+            prefill.receivedOn && prefill.receivedOn <= startedOn
+              ? prefill.receivedOn
+              : startedOn;
+          quantity = prefill.quantity;
+        }
       }
     }, setProblem),
   );
@@ -1067,7 +1071,13 @@
         This is now set to Seed, because you read a seed packet.
       </p>
     {/if}
-    <DayPicker bind:value={startedOn} label={whenAsked[source]} />
+    <DayPicker
+      bind:value={startedOn}
+      label={whenAsked[source]}
+      min={prefill?.receivedOn && source === "SeedLot"
+        ? prefill.receivedOn
+        : null}
+    />
     {#if source === "Cuttings" && plantId && isOn("MotherPlants")}
       <label
         >Taken from <select bind:value={motherId}>

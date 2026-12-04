@@ -12,7 +12,7 @@ export function correctionProblem(status: number, reason?: string): string {
       case "BatchLineRemoved":
         return "A batch has just been started from an item you removed, so your changes weren't saved. Please choose Cancel, then Change again to see which items have batches.";
       case "BatchLineNotPlants":
-        return "A batch has just been started from an item you changed to compost, pots and other things, so your changes weren't saved. Please set that item back to plants and save again.";
+        return "A batch has just been started from an item you changed to sundries, so your changes weren't saved. Please set that item back to seed or plants and save again.";
       case "BatchLocksHeader":
         return "A batch has just been started from this purchase, so its supplier and date can't be changed. Please put them back as they were and save again.";
       case "IdInUse":

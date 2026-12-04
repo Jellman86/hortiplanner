@@ -88,7 +88,7 @@ internal static class BatchEditEndpoints
             request = request with { SupplierId = purchase.SupplierId };
             if (request.StartedAt is not null)
             {
-                request = request with { StartedAt = WorkEndpoints.PurchaseStart(purchase, clock) };
+                request = request with { StartedAt = WorkEndpoints.PurchaseLinkedStart(purchase, request.Source, request.StartedAt, clock) };
             }
         }
 
@@ -106,7 +106,10 @@ internal static class BatchEditEndpoints
         if (purchase is not null && start is not null)
         {
             var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start.At, clock.LocalTimeZone).DateTime);
-            request = request with { StartedAt = day == purchase.PurchasedOn ? start.At : WorkEndpoints.PurchaseStart(purchase, clock) };
+            request = request with
+            {
+                StartedAt = day == purchase.PurchasedOn ? start.At : WorkEndpoints.PurchaseLinkedStart(purchase, request.Source, request.StartedAt ?? start.At, clock),
+            };
         }
 
         var result = await SaveEditAsync(new Restart(batch, start, request, wanted, Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!)), db, store, clock, cancellationToken);

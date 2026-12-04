@@ -8694,6 +8694,9 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PurchaseLineKind"
           }
         }
       },
@@ -9203,7 +9206,8 @@
           "vat",
           "isPlants",
           "unsure",
-          "unsureReason"
+          "unsureReason",
+          "kind"
         ],
         "type": "object",
         "properties": {
@@ -9262,6 +9266,9 @@
               "null",
               "string"
             ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PurchaseLineKind"
           }
         }
       },
@@ -10978,6 +10985,9 @@
               "null",
               "boolean"
             ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PurchaseLineKind"
           }
         }
       },
@@ -10989,7 +10999,8 @@
           "netCost",
           "vat",
           "batchCount",
-          "isPlants"
+          "isPlants",
+          "kind"
         ],
         "type": "object",
         "properties": {
@@ -11034,10 +11045,10 @@
             "format": "int32"
           },
           "isPlants": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PurchaseLineKind"
           }
         }
       },
@@ -14075,6 +14086,13 @@
             "format": "uuid"
           }
         }
+      },
+      "PurchaseLineKind": {
+        "enum": [
+          "Seed",
+          "Plants",
+          "Sundries"
+        ]
       },
       "PurchaseRefused": {
         "required": [

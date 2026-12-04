@@ -2183,9 +2183,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
-                    b.Property<bool?>("IsPlants")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_plants");
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
 
                     b.Property<decimal>("NetCost")
                         .HasPrecision(10, 2)
@@ -2213,6 +2214,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("purchase_lines", null, t =>
                         {
+                            t.HasCheckConstraint("ck_purchase_lines_kind", "kind IN ('Seed', 'Plants', 'Sundries')");
+
                             t.HasCheckConstraint("ck_purchase_lines_net_cost", "net_cost >= 0");
 
                             t.HasCheckConstraint("ck_purchase_lines_vat", "vat >= 0");

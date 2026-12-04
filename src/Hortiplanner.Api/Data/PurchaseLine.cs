@@ -14,6 +14,6 @@ internal sealed class PurchaseLine : IAudited
 
     public required decimal Vat { get; init; }
 
-    /// <summary>Whether the line was plants, which become batches, or sundries such as compost. Null on older lines.</summary>
-    public bool? IsPlants { get; init; }
+    /// <summary>Seed or plants, which can start batches, or sundries such as compost and pots.</summary>
+    public PurchaseLineKind Kind { get; init; } = PurchaseLineKind.Plants;
 }
