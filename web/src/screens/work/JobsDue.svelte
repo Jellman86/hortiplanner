@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import BellRing from "@lucide/svelte/icons/bell-ring";
   import ClipboardList from "@lucide/svelte/icons/clipboard-list";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { onMount } from "svelte";
@@ -93,8 +94,16 @@
   <h2>Needs a look</h2>
   {#each alerts as alert (alert.kind)}
     <div class="card alert-card {levelClass(alert)}">
-      <strong>{alert.title}</strong>
-      <span class="muted">{alert.why}</span>
+      <div class="alert-card-head">
+        <span class="alert-card-icon" aria-hidden="true">
+          <BellRing size={17} />
+        </span>
+        <div class="alert-card-copy">
+          <span class="alert-card-kicker">Worth checking</span>
+          <strong>{alert.title}</strong>
+          <span class="muted">{alert.why}</span>
+        </div>
+      </div>
       <button class="secondary" onclick={() => onGo(alert.where)}
         >Go to {placeNames[alert.where] ?? alert.where}
         <ArrowRight size={16} aria-hidden="true" /></button

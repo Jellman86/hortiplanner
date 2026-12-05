@@ -6,6 +6,7 @@
   import type { Me } from "../lib/boot";
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { visibleHubs, type Hub, type HubName } from "../lib/sections";
+  import Avatar from "./Avatar.svelte";
 
   // Only shown on wide screens: phones get the bottom bar instead.
   let {
@@ -28,11 +29,15 @@
     onSettings: () => void;
   } = $props();
 
-  // The rule goes before the first of the business's places that's shown.
-  const firstBusiness = $derived(
-    visibleHubs(me.isOwner).find((hub) =>
+  const growingHubs = $derived(
+    visibleHubs(me.isOwner).filter((hub) =>
+      ["production", "plants", "places"].includes(hub.hub),
+    ),
+  );
+  const businessHubs = $derived(
+    visibleHubs(me.isOwner).filter((hub) =>
       ["selling", "buying", "money"].includes(hub.hub),
-    )?.hub,
+    ),
   );
 
   const here = (item: typeof current) =>
@@ -50,35 +55,59 @@
     title="Go to Record work"
     onclick={onHome}
   >
-    <span class="brand-mark">
-      <img src={currentAppIconSrc()} alt="" width="34" height="34" />
-    </span>
+    <img
+      class="brand-icon"
+      src={currentAppIconSrc()}
+      alt=""
+      width="32"
+      height="32"
+    />
     <span class="nav-text">Hortiplanner</span>
   </button>
 
   <nav aria-label="Main">
+    <p class="nav-heading nav-text">Daily work</p>
     <button
       aria-current={here("home")}
       aria-label="Record work"
       title="Record work"
       onclick={onHome}
     >
-      <ScanLine size={20} />
+      <ScanLine size={19} />
       <span class="nav-text">Record work</span>
     </button>
-    {#each visibleHubs(me.isOwner) as hub (hub.hub)}
-      <!-- A thin rule between growing and the business. -->
-      {#if hub.hub === firstBusiness}<hr class="nav-rule" />{/if}
-      <button
-        aria-current={here(hub.hub)}
-        aria-label={hub.label}
-        title={hub.label}
-        onclick={() => onHub(hub)}
-      >
-        <hub.icon size={20} />
-        <span class="nav-text">{hub.label}</span>
-      </button>
-    {/each}
+
+    {#if growingHubs.length > 0}
+      <p class="nav-heading nav-text">Growing</p>
+      <hr class="nav-rule" />
+      {#each growingHubs as hub (hub.hub)}
+        <button
+          aria-current={here(hub.hub)}
+          aria-label={hub.label}
+          title={hub.label}
+          onclick={() => onHub(hub)}
+        >
+          <hub.icon size={19} />
+          <span class="nav-text">{hub.label}</span>
+        </button>
+      {/each}
+    {/if}
+
+    {#if businessHubs.length > 0}
+      <p class="nav-heading nav-text">Office</p>
+      <hr class="nav-rule" />
+      {#each businessHubs as hub (hub.hub)}
+        <button
+          aria-current={here(hub.hub)}
+          aria-label={hub.label}
+          title={hub.label}
+          onclick={() => onHub(hub)}
+        >
+          <hub.icon size={19} />
+          <span class="nav-text">{hub.label}</span>
+        </button>
+      {/each}
+    {/if}
   </nav>
 
   <div class="sidebar-foot">
@@ -88,7 +117,7 @@
       title="Settings"
       onclick={onSettings}
     >
-      <Settings size={20} />
+      <Settings size={19} />
       <span class="nav-text">Settings</span>
     </button>
     <button
@@ -97,11 +126,15 @@
       onclick={onToggleCollapsed}
     >
       {#if collapsed}
-        <PanelLeftOpen size={20} />
+        <PanelLeftOpen size={19} />
       {:else}
-        <PanelLeftClose size={20} />
+        <PanelLeftClose size={19} />
       {/if}
       <span class="nav-text">Collapse</span>
     </button>
+    <div class="sidebar-user" aria-hidden="true">
+      <Avatar id={me.id} name={me.name} pictureAt={me.pictureAt} size={26} />
+      <span class="sidebar-user-name nav-text">{me.name}</span>
+    </div>
   </div>
 </aside>

@@ -38,31 +38,19 @@
   min-width: 0;
 }
 
-.brand-mark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 2.35rem;
-  height: 2.35rem;
-  padding: 0.2rem;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 0.6rem;
-  background: radial-gradient(circle at 35% 30%, #fcf9f2 0%, #eae3d1 100%);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 24%);
-}
-
-.brand-mark-sm {
-  width: 2rem;
-  height: 2rem;
-  padding: 0.16rem;
-  border-radius: 0.5rem;
-}
-
-.brand-mark img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+/* The chosen botanical icon sits directly on the deep spruce chrome with a gentle natural shadow — no pasted-on white square. */
+.brand-icon {
   display: block;
+  flex: none;
+  width: 2.15rem;
+  height: 2.15rem;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 34%));
+}
+
+.brand-icon-sm {
+  width: 1.85rem;
+  height: 1.85rem;
 }
 
 .with-sidebar .content {
@@ -114,12 +102,12 @@
 .bottom-nav button {
   flex: 1;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.18rem;
   min-width: 0;
-  min-height: 3.35rem;
+  min-height: 3.55rem;
   /* Little to the sides, so the five labels fit on one line on a 360px phone whatever its font. */
-  padding: 0.3rem 0.1rem;
-  border: 1px solid transparent;
+  padding: 0.25rem 0.1rem;
+  border: 0;
   border-radius: 0.65rem;
   background: transparent;
   color: var(--muted);
@@ -127,19 +115,41 @@
   font-weight: 600;
 }
 
+.bottom-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.9rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
 .bottom-nav button:hover:not(:disabled) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  border: 0;
+  background: transparent;
   color: var(--primary);
 }
 
-/* A soft pill with a fine perimeter border as well as stronger ink, so the current place is obvious at a glance on a phone. */
+.bottom-nav button:hover:not(:disabled) .bottom-nav-icon {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+/* Native-style active indicator: a soft botanical sage capsule behind the active icon and crisp spruce text beneath. */
 .bottom-nav button[aria-current="page"],
 .bottom-nav button[aria-current="page"]:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--primary) 26%, transparent);
-  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  border: 0;
+  background: transparent;
   color: var(--primary);
   font-weight: 700;
+}
+
+.bottom-nav button[aria-current="page"] .bottom-nav-icon,
+.bottom-nav button[aria-current="page"]:hover:not(:disabled) .bottom-nav-icon {
+  background: color-mix(in srgb, var(--primary) 15%, var(--surface));
+  color: var(--primary);
 }
 
 .with-sidebar main {
@@ -211,11 +221,15 @@
     z-index: 6;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.65rem;
     height: 100vh;
-    padding: 1rem 0.65rem;
+    padding: 0.9rem 0.7rem 0.75rem;
     overflow-y: auto;
-    background: var(--sidebar);
+    background: linear-gradient(
+      180deg,
+      var(--sidebar-top) 0%,
+      var(--sidebar) 100%
+    );
     box-shadow: inset -1px 0 0 var(--sidebar-line);
     color: var(--sidebar-text);
   }
@@ -224,18 +238,20 @@
   .sidebar .brand {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0 0.25rem;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    padding: 0.2rem 0.45rem;
     font-family: var(--heading);
-    font-size: 1.4rem;
+    font-size: 1.35rem;
     font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   .sidebar nav,
   .sidebar-foot {
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: 0.15rem;
   }
 
   .sidebar nav {
@@ -244,12 +260,14 @@
 
   .sidebar button {
     justify-content: flex-start;
-    gap: 0.75rem;
-    min-height: 2.4rem;
+    gap: 0.7rem;
+    min-height: 2.35rem;
     padding: 0.35rem 0.7rem;
     border: 0;
+    border-radius: 0.55rem;
     background: transparent;
     color: inherit;
+    font-size: 0.92rem;
     font-weight: 500;
     text-align: left;
     white-space: nowrap;
@@ -258,13 +276,13 @@
   .sidebar button:hover:not(:disabled) {
     border: 0;
     background: var(--sidebar-hover);
-    color: inherit;
+    color: #ffffff;
   }
 
   .sidebar button[aria-current="page"],
   .sidebar button[aria-current="page"]:hover:not(:disabled) {
     background: var(--sidebar-active);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 24%);
     color: var(--sidebar-active-text);
     font-weight: 700;
   }
@@ -276,29 +294,68 @@
 
   .sidebar svg {
     flex: none;
+    opacity: 0.78;
+    transition: opacity 0.12s ease;
+  }
+
+  .sidebar button:hover:not(:disabled) svg,
+  .sidebar button[aria-current="page"] svg {
+    opacity: 1;
+  }
+
+  .sidebar button[aria-current="page"] svg {
+    color: var(--primary);
   }
 
   .nav-heading {
-    margin: 0.85rem 0 0.2rem;
+    margin: 0.9rem 0 0.25rem;
     padding: 0 0.7rem;
-    font-size: 0.72rem;
+    color: var(--sidebar-eyebrow);
+    font-size: 0.68rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    opacity: 75%;
+  }
+
+  .sidebar nav .nav-heading:first-child {
+    margin-top: 0.25rem;
   }
 
   .nav-rule {
     display: none;
     width: 100%;
-    margin: 0.5rem 0;
+    margin: 0.45rem 0;
     border: 0;
     border-top: 1px solid var(--sidebar-line);
   }
 
   .sidebar-foot {
-    padding-top: 0.6rem;
+    padding-top: 0.55rem;
     border-top: 1px solid var(--sidebar-line);
+  }
+
+  .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.35rem;
+    padding: 0.55rem 0.65rem 0.15rem;
+    border-top: 1px solid var(--sidebar-line);
+    color: var(--sidebar-eyebrow);
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+
+  .sidebar-user-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .collapsed .sidebar-user {
+    justify-content: center;
+    padding-inline: 0;
   }
 
   .collapsed .nav-text {

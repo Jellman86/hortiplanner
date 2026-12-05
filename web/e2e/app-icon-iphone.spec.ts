@@ -64,7 +64,7 @@ test("My account switches the app icon and dark theme cleanly on a phone", async
   });
   await pottingButton.click();
   await expect(pottingButton).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".topbar .brand-mark img")).toHaveAttribute(
+  await expect(page.locator(".topbar .brand-icon")).toHaveAttribute(
     "src",
     "/icons/potting.png",
   );
@@ -75,7 +75,7 @@ test("My account switches the app icon and dark theme cleanly on a phone", async
 
   // Reload and confirm the chosen icon persists on this device.
   await page.reload();
-  await expect(page.locator(".topbar .brand-mark img")).toHaveAttribute(
+  await expect(page.locator(".topbar .brand-icon")).toHaveAttribute(
     "src",
     "/icons/potting.png",
   );
@@ -109,7 +109,7 @@ test("My account switches the app icon and dark theme cleanly on a phone", async
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator(".sidebar .brand-mark img")).toHaveAttribute(
+  await expect(page.locator(".sidebar .brand-icon")).toHaveAttribute(
     "src",
     "/icons/potting.png",
   );

@@ -17,6 +17,7 @@
   let {
     plantId,
     canManage = false,
+    embedded = false,
     onBack,
     onAsk,
     onOpenPlant,
@@ -24,6 +25,7 @@
   }: {
     plantId: string;
     canManage?: boolean;
+    embedded?: boolean;
     onBack: () => void;
     /** Asks Ask Hortiplanner about one of the plant's photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
@@ -144,10 +146,19 @@
   };
 </script>
 
-<main>
+<svelte:element
+  this={embedded ? "div" : "main"}
+  class={embedded ? "stack" : undefined}
+>
   {#if card}
     <header class="plant-title">
-      <h1>{plantName(card.commonName, card.variety)}</h1>
+      {#if embedded}
+        <h2 class="tray-tab-heading">
+          {plantName(card.commonName, card.variety)}
+        </h2>
+      {:else}
+        <h1>{plantName(card.commonName, card.variety)}</h1>
+      {/if}
       {#if card.botanicalName}<p class="plant-botanical">
           <em>{card.botanicalName}</em>
         </p>{/if}
@@ -311,5 +322,7 @@
     </div>
   {/if}
 
-  <button class="back" onclick={onBack}>Back</button>
-</main>
+  {#if !embedded}
+    <button class="back" onclick={onBack}>Back</button>
+  {/if}
+</svelte:element>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Sprout from "@lucide/svelte/icons/sprout";
@@ -165,8 +166,43 @@
     notes = "";
     costAmount = "";
     costNothing = false;
+    addStep = 1;
     problem = "";
     mode = "add";
+  }
+
+  let addStep = $state<1 | 2 | 3>(1);
+  const addSteps: readonly string[] = [
+    "What seed is this?",
+    "Storage and packet details",
+    "Origin, sow-by and cost",
+  ];
+  const seedUnits: ("Packets" | "Seeds" | "Grams")[] = [
+    "Packets",
+    "Seeds",
+    "Grams",
+  ];
+
+  const step1Ready = $derived(
+    description.trim().length > 0 && Number(initialAmount) > 0,
+  );
+
+  function nextAddStep() {
+    if (addStep === 1 && !step1Ready) {
+      problem = "Please enter a description and how much seed you have.";
+      return;
+    }
+    problem = "";
+    if (addStep < 3) {
+      addStep = (addStep + 1) as 1 | 2 | 3;
+    }
+  }
+
+  function prevAddStep() {
+    problem = "";
+    if (addStep > 1) {
+      addStep = (addStep - 1) as 1 | 2 | 3;
+    }
   }
 
   function applyPacketRead(read: Schemas["LabelRead"]) {
@@ -282,7 +318,7 @@
       {onOpenPurchase}
     />
   {:else if mode === "add"}
-    <div class="stack">
+    <div class="stack seed-wizard">
       <div>
         <button
           type="button"
@@ -294,134 +330,180 @@
         </button>
       </div>
       <h1>Add seed stock</h1>
-      <p class="muted">
-        Add seed packets, counted seeds or grams you hold in stock so anyone can
-        sow straight from them.
-      </p>
+      <div class="stage-head">
+        <div class="stage-summary">
+          <span
+            >Step {addStep} of {addSteps.length} · {addSteps[addStep - 1]}</span
+          >
+          {#if addStep < addSteps.length}
+            <span>Next: {addSteps[addStep]}</span>
+          {:else}
+            <strong>Final step</strong>
+          {/if}
+        </div>
+        <div class="stage-bar" aria-hidden="true">
+          {#each addSteps as stepLabel, index (stepLabel)}
+            <span class:reached={index < addStep}></span>
+          {/each}
+        </div>
+      </div>
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-      <ReadLabel onUse={(read) => applyPacketRead(read)} />
-
-      <form class="card stack" onsubmit={saveNew}>
-        <label>
-          Description (as on the packet or invoice)
-          <input
-            bind:value={description}
-            required
-            maxlength="300"
-            placeholder="Tomato Moneymaker — 250 seeds"
-          />
-        </label>
-        <label>
-          Plant (optional — can be linked later)
-          <select bind:value={plantId}>
-            <option value="">Not linked yet</option>
-            {#each plants as plant (plant.id)}
-              <option value={plant.id}
-                >{plantName(plant.commonName, plant.variety)}</option
-              >
-            {/each}
-          </select>
-        </label>
-        <div class="field-row">
-          <label>
-            Unit
-            <select bind:value={unit}>
-              <option value="Packets">Packets</option>
-              <option value="Seeds">Seeds</option>
-              <option value="Grams">Grams</option>
-            </select>
-          </label>
-          <label>
-            How much?
-            <input
-              type="number"
-              step="any"
-              min="0.001"
-              bind:value={initialAmount}
-              required
-            />
-          </label>
-        </div>
-        <div class="field-row">
-          <label>
-            Stored in (optional)
-            <select bind:value={locationId}>
-              <option value="">Not set</option>
-              {#each locations as loc (loc.id)}
-                <option value={loc.id}>{loc.path ?? loc.name}</option>
-              {/each}
-            </select>
-          </label>
-          <label>
-            Supplier (optional)
-            <select bind:value={supplierId}>
-              <option value="">Not listed</option>
-              {#each suppliers as sup (sup.id)}
-                <option value={sup.id}>{sup.name}</option>
-              {/each}
-            </select>
-          </label>
-        </div>
-        <div class="field-row">
-          <label>
-            Seeds per packet (optional)
-            <input type="number" min="1" bind:value={seedsPerPacket} />
-          </label>
-          <label>
-            Packet says (optional)
-            <input
-              bind:value={packetSays}
-              maxlength="200"
-              placeholder="approx. 250 seeds"
-            />
-          </label>
-        </div>
-        <div class="field-row">
-          <label>
-            Lot or reference (optional)
-            <input bind:value={sourceReference} maxlength="200" />
-          </label>
-          <label>
-            Country of origin
-            <select bind:value={originCountry}>
-              {#each originCountries as country (country.code)}
-                <option value={country.code}>{country.name}</option>
-              {/each}
-            </select>
-          </label>
-        </div>
-        <SowByPicker bind:value={sowBy} />
-        {#if isOwner && isOn("Costs")}
-          <div class="field-row">
-            <label>
-              Cost paid (£, optional)
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                bind:value={costAmount}
-                disabled={costNothing}
-              />
-            </label>
-            <label class="tick">
-              <input type="checkbox" bind:checked={costNothing} />
-              It cost nothing (own seed or gift)
-            </label>
+      <form class="form-card stack" onsubmit={saveNew}>
+        {#key addStep}
+          <div class="stack wizard-step">
+            {#if addStep === 1}
+              <ReadLabel onUse={(read) => applyPacketRead(read)} />
+              <label>
+                Description (as on the packet or invoice)
+                <input
+                  bind:value={description}
+                  required
+                  maxlength="300"
+                  placeholder="Tomato Moneymaker — 250 seeds"
+                />
+              </label>
+              <label>
+                Plant (optional — can be linked later)
+                <select bind:value={plantId}>
+                  <option value="">Not linked yet</option>
+                  {#each plants as plant (plant.id)}
+                    <option value={plant.id}
+                      >{plantName(plant.commonName, plant.variety)}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+              <div class="stack tight">
+                <span class="field-label">Unit</span>
+                <div class="segmented" role="group" aria-label="Unit">
+                  {#each seedUnits as option (option)}
+                    <button
+                      type="button"
+                      aria-pressed={unit === option}
+                      onclick={() => (unit = option)}
+                    >
+                      {option}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+              <label>
+                How much?
+                <input
+                  type="number"
+                  step="any"
+                  min="0.001"
+                  bind:value={initialAmount}
+                  required
+                />
+              </label>
+            {:else if addStep === 2}
+              <p class="muted">
+                All of these are optional — add what's on the packet or skip
+                straight to the last step.
+              </p>
+              <div class="field-row">
+                <label>
+                  Stored in (optional)
+                  <select bind:value={locationId}>
+                    <option value="">Not set</option>
+                    {#each locations as loc (loc.id)}
+                      <option value={loc.id}>{loc.path ?? loc.name}</option>
+                    {/each}
+                  </select>
+                </label>
+                <label>
+                  Supplier (optional)
+                  <select bind:value={supplierId}>
+                    <option value="">Not listed</option>
+                    {#each suppliers as sup (sup.id)}
+                      <option value={sup.id}>{sup.name}</option>
+                    {/each}
+                  </select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label>
+                  Seeds per packet (optional)
+                  <input type="number" min="1" bind:value={seedsPerPacket} />
+                </label>
+                <label>
+                  Packet says (optional)
+                  <input
+                    bind:value={packetSays}
+                    maxlength="200"
+                    placeholder="approx. 250 seeds"
+                  />
+                </label>
+              </div>
+              <label>
+                Lot or reference (optional)
+                <input bind:value={sourceReference} maxlength="200" />
+              </label>
+            {:else}
+              <label>
+                Country of origin
+                <select bind:value={originCountry}>
+                  {#each originCountries as country (country.code)}
+                    <option value={country.code}>{country.name}</option>
+                  {/each}
+                </select>
+              </label>
+              <SowByPicker bind:value={sowBy} />
+              {#if isOwner && isOn("Costs")}
+                <div class="field-row">
+                  <label>
+                    Cost paid (£, optional)
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      bind:value={costAmount}
+                      disabled={costNothing}
+                    />
+                  </label>
+                  <label class="tick">
+                    <input type="checkbox" bind:checked={costNothing} />
+                    It cost nothing (own seed or gift)
+                  </label>
+                </div>
+              {/if}
+              <label>
+                Notes (optional)
+                <textarea bind:value={notes} rows="2" maxlength="1000"
+                ></textarea>
+              </label>
+            {/if}
           </div>
-        {/if}
-        <label>
-          Notes (optional)
-          <textarea bind:value={notes} rows="2" maxlength="1000"></textarea>
-        </label>
+        {/key}
+
         <div class="row">
-          <button type="submit" disabled={busy}>Save seed stock</button>
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => (mode = "list")}>Cancel</button
-          >
+          {#if addStep > 1}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={prevAddStep}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back
+            </button>
+          {/if}
+          {#if addStep < 3}
+            <button type="button" disabled={busy} onclick={nextAddStep}>
+              Next
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+            {#if step1Ready}
+              <button type="submit" class="secondary" disabled={busy}>
+                Skip details and save
+              </button>
+            {/if}
+          {:else}
+            <button type="submit" disabled={busy}>Save seed stock</button>
+          {/if}
         </div>
       </form>
     </div>
@@ -607,6 +689,10 @@
 </main>
 
 <style>
+  .seed-wizard {
+    max-width: var(--page-focused);
+  }
+
   .seed-head {
     display: flex;
     flex-wrap: wrap;
@@ -666,15 +752,40 @@
   }
 
   .filter-pills {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.72rem;
+    background: var(--track);
   }
 
   .filter-pills button {
-    padding: 0.45rem 0.85rem;
-    min-height: 2.4rem;
-    font-size: 0.9rem;
+    padding: 0.35rem 0.75rem;
+    min-height: 2.25rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .filter-pills button:hover:not(:disabled) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    color: var(--text);
+  }
+
+  .filter-pills button[aria-pressed="true"],
+  .filter-pills button[aria-pressed="true"]:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
+    color: var(--text);
+    font-weight: 700;
   }
 
   .place-filter {
@@ -761,30 +872,53 @@
   .check-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.16rem 0.55rem;
+    gap: 0.38rem;
+    padding: 0.16rem 0.58rem;
+    border: 1px solid var(--line);
     border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
   }
 
+  .status-pill::before,
+  .passport-pill::before,
+  .check-pill::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    flex: none;
+  }
+
   .status-pill.active,
   .passport-pill {
-    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
-    background: color-mix(in srgb, var(--success) 12%, var(--surface));
-    color: var(--text);
+    border-color: color-mix(in srgb, var(--success) 32%, var(--line));
+    background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  }
+
+  .status-pill.active::before,
+  .passport-pill::before {
+    background: var(--success);
   }
 
   .status-pill.finished {
-    border: 1px solid var(--line);
-    background: var(--surface);
     color: var(--muted);
   }
 
+  .status-pill.finished::before {
+    background: var(--muted);
+  }
+
   .check-pill {
-    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
-    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-    color: var(--text);
+    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
+    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  }
+
+  .check-pill::before {
+    background: var(--warning);
   }
 
   .field-row {

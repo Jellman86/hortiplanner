@@ -35,30 +35,38 @@
 
 <nav class="bottom-nav" aria-label="Phone">
   <button aria-current={here("home")} onclick={onHome}>
-    <ScanLine size={24} />
+    <span class="bottom-nav-icon" aria-hidden="true"
+      ><ScanLine size={21} /></span
+    >
     <span>Record</span>
   </button>
   <button aria-current={here("start")} onclick={onNewBatch}>
-    <Plus size={24} />
+    <span class="bottom-nav-icon" aria-hidden="true"><Plus size={21} /></span>
     <span>New batch</span>
   </button>
   <button aria-current={here("production")} onclick={onProduction}>
-    <Sprout size={24} />
+    <span class="bottom-nav-icon" aria-hidden="true"><Sprout size={21} /></span>
     <span>Production</span>
   </button>
   {#if me.isOwner}
     <button aria-current={here("manage")} onclick={onManage}>
-      <LayoutGrid size={24} />
+      <span class="bottom-nav-icon" aria-hidden="true"
+        ><LayoutGrid size={21} /></span
+      >
       <span>More</span>
     </button>
   {:else}
     <button aria-current={here("plants")} onclick={onPlants}>
-      <Flower2 size={24} />
+      <span class="bottom-nav-icon" aria-hidden="true"
+        ><Flower2 size={21} /></span
+      >
       <span>Plants</span>
     </button>
   {/if}
   <button aria-current={here("settings")} onclick={onSettings}>
-    <Settings size={24} />
+    <span class="bottom-nav-icon" aria-hidden="true"
+      ><Settings size={21} /></span
+    >
     <span>Settings</span>
   </button>
 </nav>

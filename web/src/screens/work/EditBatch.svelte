@@ -18,10 +18,12 @@
   // Correcting a batch after it started. Every correction is kept, with who made it.
   let {
     batchId,
+    embedded = false,
     onSaved,
     onCancel,
   }: {
     batchId: string;
+    embedded?: boolean;
     onSaved: (message: string) => void;
     onCancel: () => void;
   } = $props();
@@ -294,6 +296,7 @@
     ? "Check the changes"
     : `Edit batch ${details?.traceabilityCode ?? ""}`}
   {problem}
+  {embedded}
   onCancel={checking ? () => (checking = false) : onCancel}
 >
   {#if !form || !details}

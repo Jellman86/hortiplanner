@@ -1207,9 +1207,13 @@
       <header class="topbar" bind:this={topbar}>
         <span class="topbar-brand-text">
           <!-- On a phone, Record in the bar at the bottom goes back to Record work. -->
-          <span class="brand-mark brand-mark-sm">
-            <img src={currentAppIconSrc()} alt="" width="28" height="28" />
-          </span>
+          <img
+            class="brand-icon brand-icon-sm"
+            src={currentAppIconSrc()}
+            alt=""
+            width="28"
+            height="28"
+          />
           <span class="topbar-name">Hortiplanner</span>
         </span>
         {#if wide}

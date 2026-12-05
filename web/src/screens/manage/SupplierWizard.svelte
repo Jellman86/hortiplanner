@@ -259,124 +259,131 @@
       Step {step} of {steps.length} · {steps[step - 1].title}
     </p>
 
-    {#if step === 1}
-      <label>
-        Name
-        <input bind:value={name} required />
-      </label>
+    {#key step}
+      <div class="stack wizard-step">
+        {#if step === 1}
+          <label>
+            Name
+            <input bind:value={name} required />
+          </label>
 
-      <div class="logo-picker card stack tight">
-        <strong>Supplier logo (optional)</strong>
-        <p class="muted">
-          Upload a PNG, JPEG or WebP image up to 2 MB so this supplier stands
-          out on your purchases and supplier list.
-        </p>
-        <div class="logo-picker-row">
-          {#if logoPreviewUrl}
-            <span class="logo-preview">
-              <img src={logoPreviewUrl} alt="Selected supplier logo preview" />
-            </span>
-          {:else if editing && editing.hasLogo && !removeExistingLogo}
-            <SupplierBadge
-              supplierId={editing.id}
-              name={name || editing.name}
-              hasLogo={true}
-              size="lg"
-            />
-          {:else}
-            <SupplierBadge
-              supplierId="preview"
-              name={name || "Supplier"}
-              hasLogo={false}
-              size="lg"
-            />
-          {/if}
-          <div class="logo-picker-actions">
-            <label class="file-link">
-              <ImagePlus size={16} aria-hidden="true" />
-              {logoPreviewUrl || (editing?.hasLogo && !removeExistingLogo)
-                ? "Choose a different logo"
-                : "Upload a logo"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={busy}
-                onchange={pickLogo}
-              />
-            </label>
-            {#if logoPreviewUrl || (editing?.hasLogo && !removeExistingLogo)}
-              <button
-                type="button"
-                class="link-button danger-link"
-                disabled={busy}
-                onclick={clearLogo}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                Remove logo
-              </button>
-            {/if}
+          <div class="logo-picker card stack tight">
+            <strong>Supplier logo (optional)</strong>
+            <p class="muted">
+              Upload a PNG, JPEG or WebP image up to 2 MB so this supplier
+              stands out on your purchases and supplier list.
+            </p>
+            <div class="logo-picker-row">
+              {#if logoPreviewUrl}
+                <span class="logo-preview">
+                  <img
+                    src={logoPreviewUrl}
+                    alt="Selected supplier logo preview"
+                  />
+                </span>
+              {:else if editing && editing.hasLogo && !removeExistingLogo}
+                <SupplierBadge
+                  supplierId={editing.id}
+                  name={name || editing.name}
+                  hasLogo={true}
+                  size="lg"
+                />
+              {:else}
+                <SupplierBadge
+                  supplierId="preview"
+                  name={name || "Supplier"}
+                  hasLogo={false}
+                  size="lg"
+                />
+              {/if}
+              <div class="logo-picker-actions">
+                <label class="file-link">
+                  <ImagePlus size={16} aria-hidden="true" />
+                  {logoPreviewUrl || (editing?.hasLogo && !removeExistingLogo)
+                    ? "Choose a different logo"
+                    : "Upload a logo"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={busy}
+                    onchange={pickLogo}
+                  />
+                </label>
+                {#if logoPreviewUrl || (editing?.hasLogo && !removeExistingLogo)}
+                  <button
+                    type="button"
+                    class="link-button danger-link"
+                    disabled={busy}
+                    onclick={clearLogo}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    Remove logo
+                  </button>
+                {/if}
+              </div>
+            </div>
           </div>
-        </div>
+        {:else if step === 2}
+          <div class="wizard-two-col">
+            <label>
+              Contact name
+              <input bind:value={contactName} />
+            </label>
+            <label>
+              Phone
+              <input bind:value={phone} inputmode="tel" />
+            </label>
+            <label>
+              Email
+              <input bind:value={email} inputmode="email" />
+            </label>
+            <label>
+              Account reference
+              <input bind:value={accountReference} />
+            </label>
+          </div>
+          <label>
+            Address
+            <textarea bind:value={address} rows="3"></textarea>
+          </label>
+        {:else if step === 3}
+          <label>
+            Passport registration number
+            <input
+              bind:value={passportRegistrationNumber}
+              placeholder="For example, GB 12345"
+            />
+          </label>
+          <p class="muted field-note">
+            Used automatically when recording received UK plant passports for
+            seed or bought-in plants from this supplier.
+          </p>
+          <label>
+            Other registration numbers
+            <textarea
+              bind:value={otherRegistrations}
+              rows="3"
+              placeholder="Seed marketing, organic or APHA numbers"></textarea>
+          </label>
+        {:else}
+          <label>
+            What they supply
+            <input
+              bind:value={supplies}
+              placeholder="For example, vegetable seed, plugs, compost and pots"
+            />
+          </label>
+          <label>
+            Typical lead time (days)
+            <input bind:value={typicalLeadTimeDays} inputmode="numeric" />
+          </label>
+          <label>
+            Notes
+            <textarea bind:value={notes} rows="3"></textarea>
+          </label>
+        {/if}
       </div>
-    {:else if step === 2}
-      <div class="wizard-two-col">
-        <label>
-          Contact name
-          <input bind:value={contactName} />
-        </label>
-        <label>
-          Phone
-          <input bind:value={phone} inputmode="tel" />
-        </label>
-        <label>
-          Email
-          <input bind:value={email} inputmode="email" />
-        </label>
-        <label>
-          Account reference
-          <input bind:value={accountReference} />
-        </label>
-      </div>
-      <label>
-        Address
-        <textarea bind:value={address} rows="3"></textarea>
-      </label>
-    {:else if step === 3}
-      <label>
-        Passport registration number
-        <input
-          bind:value={passportRegistrationNumber}
-          placeholder="For example, GB 12345"
-        />
-      </label>
-      <p class="muted field-note">
-        Used automatically when recording received UK plant passports for seed
-        or bought-in plants from this supplier.
-      </p>
-      <label>
-        Other registration numbers
-        <textarea
-          bind:value={otherRegistrations}
-          rows="3"
-          placeholder="Seed marketing, organic or APHA numbers"></textarea>
-      </label>
-    {:else}
-      <label>
-        What they supply
-        <input
-          bind:value={supplies}
-          placeholder="For example, vegetable seed, plugs, compost and pots"
-        />
-      </label>
-      <label>
-        Typical lead time (days)
-        <input bind:value={typicalLeadTimeDays} inputmode="numeric" />
-      </label>
-      <label>
-        Notes
-        <textarea bind:value={notes} rows="3"></textarea>
-      </label>
-    {/if}
+    {/key}
 
     <div class="wizard-actions">
       {#if step > 1}
