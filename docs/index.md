@@ -17,8 +17,8 @@ Hortiplanner is open-source record keeping for small plant nurseries in England 
 
 ## Day-to-day guides
 
-- [Daily work and production](usage/daily-work.md): starting batches, recording work on phones and bench tablets, offline queues, tray tabs, editing batches, places, and repeating jobs.
-- [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local invoice reading, and tracking seed packets before sowing.
+- [Daily work and production](usage/daily-work.md): starting batches, recording work on phones and bench tablets, offline queues, tray tabs, editing and linking batches, places, and repeating jobs.
+- [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local and optional AI invoice reading, the seed stock ledger, and linking stock to invoices.
 - [UK Plant Passports and plant health](usage/plant-passports.md): received and issued passports, country-of-origin growth rules, tray examinations, pest holds, consignments, tracing, and the plant health register.
 - [Printing, costing, selling, and backups](usage/printing-and-costs.md): PDF labels, bench cards, A4 sheets, ZPL/TSPL thermal printers, batch costing, invoices, till totals, figures, and CSV import/export.
 

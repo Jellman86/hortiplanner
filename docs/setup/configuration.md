@@ -51,14 +51,15 @@ Open **Settings** > **Features** to hide sections your nursery does not need (su
 - **Places map:** You can draw greenhouse and bed outlines on your own uploaded nursery photo with no external API key. If you prefer satellite imagery, add your map key under **Settings** > **Map**.
 - **Climate sensors:** Create sensor tokens under **Settings** > **Sensors**, then push temperature and humidity readings to `/api/sensor-readings` from your greenhouse probes or Home Assistant automations.
 
-## Optional AI assistant and seed packet reading
+## Optional AI assistant, packet reading, and invoice reading
 
-Under **Settings** > **AI assistant**, owners can connect an OpenRouter API key to turn on two optional tools:
+Under **Settings** > **AI assistant**, owners can connect an OpenRouter API key and choose a model to turn on three optional tools (while **Ask Hortiplanner** is turned on under **Settings** > **Features**):
 
 - **Ask Hortiplanner:** A read-only assistant available from the top bar and from trays, plants, places, and photos. Each person keeps their own saved conversations and can see their own spend, while the owner sees total spend across everyone.
-- **Seed packet photo reading:** Prefills plant name, sow-by date, quantity, and packet price from a photograph of a seed packet when starting a new batch.
+- **Seed packet photo reading:** Prefills plant name, sow-by date, quantity, and packet price from a photograph of a seed packet when starting a new batch (when the chosen model reads images).
+- **Opt-in invoice reading:** Adds **Read an invoice with AI**, **Read with AI**, **Read saved invoice with AI**, and **Try reading with AI instead** alongside standard local invoice reading on **Purchases**. Only the invoice document is sent to OpenRouter with `data_collection: "deny"` (scanned PDFs also use OpenRouter's Mistral OCR parser), and nothing is saved until you check the draft. Spend is tracked per person and shares the hourly **Ask Hortiplanner** request limit.
 
-Neither feature is enabled unless an owner explicitly supplies an API key.
+None of these features are enabled unless an owner explicitly supplies an API key and model.
 
 ## Personal preferences
 
