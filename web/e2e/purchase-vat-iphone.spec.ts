@@ -806,7 +806,7 @@ test("a photographed invoice failure shows a focused red alert card when OCR is 
 
   await expect(fileInput(page)).toHaveAttribute(
     "accept",
-    "application/pdf,image/jpeg,image/png,image/webp",
+    "application/pdf,image/*",
   );
   await fileInput(page).setInputFiles({
     name: "invoice-photo.jpg",
