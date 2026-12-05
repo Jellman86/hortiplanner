@@ -61,7 +61,7 @@ public sealed class LifecycleTests(PostgresFixture database)
             type = "PrickedOut",
             batchId,
             quantity = 20,
-            containerKind = "PotBatch",
+            containerKind = "PotGroup",
         }));
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/losses", new

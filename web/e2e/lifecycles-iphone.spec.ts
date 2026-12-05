@@ -205,7 +205,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
           {
             containerId,
             labelCode: "C000088",
-            kind: "PotBatch",
+            kind: "PotGroup",
             batchId,
             traceabilityCode: "B000142",
             quantity: 64,
