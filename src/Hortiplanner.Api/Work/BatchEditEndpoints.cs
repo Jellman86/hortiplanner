@@ -24,6 +24,9 @@ internal static class BatchEditEndpoints
     {
         app.MapGet("/api/batches/{id:guid}", GetAsync).Produces<BatchDetails>();
         app.MapPut("/api/batches/{id:guid}", EditAsync).Produces<EditRefused>(StatusCodes.Status409Conflict);
+        app.MapPost("/api/batches/{id:guid}/link-source", BatchSourceLinking.LinkAsync)
+            .Produces<BatchSourceLinking.BatchLinkResult>()
+            .Produces<BatchSourceLinking.LinkBatchRefused>(StatusCodes.Status409Conflict);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -56,7 +59,10 @@ internal static class BatchEditEndpoints
             start?.Quantity,
             start is not null && await StartCanChangeAsync(db, id, start, cancellationToken),
             await db.Set<ReceivedPassport>().CountAsync(passport => passport.BatchId == id, cancellationToken),
-            await db.Batches.CountAsync(other => other.ParentBatchId == id, cancellationToken)));
+            await db.Batches.CountAsync(other => other.ParentBatchId == id, cancellationToken),
+            batch.SeedStockId,
+            batch.SeedStockUsed,
+            batch.PurchaseLineId));
     }
 
     private static async Task<IResult> EditAsync(
@@ -513,5 +519,8 @@ internal static class BatchEditEndpoints
         int? Quantity,
         bool StartCanChange,
         int ReceivedPassports,
-        int SplitInto);
+        int SplitInto,
+        Guid? SeedStockId = null,
+        decimal? SeedStockUsed = null,
+        Guid? PurchaseLineId = null);
 }

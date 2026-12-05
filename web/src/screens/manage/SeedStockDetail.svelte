@@ -2,6 +2,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
   import PoundSterling from "@lucide/svelte/icons/pound-sterling";
   import ReceiptText from "@lucide/svelte/icons/receipt-text";
@@ -25,6 +26,7 @@
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import SowByPicker from "../work/SowByPicker.svelte";
+  import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
 
   let {
     detail,
@@ -62,6 +64,7 @@
 
   // Edit details state
   let editing = $state(false);
+  let linkingInvoice = $state(false);
   let description = $state("");
   let plantId = $state("");
   let supplierId = $state("");
@@ -378,8 +381,35 @@
           <ReceiptText size={16} aria-hidden="true" />
           Open purchase
         </button>
+      {:else if isOwner && (!item.purchaseLineId || item.financialVoided)}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => {
+            linkingInvoice = true;
+            editing = false;
+            problem = "";
+            notice = "";
+          }}
+        >
+          <Link2 size={16} aria-hidden="true" />
+          Link to a purchase invoice
+        </button>
       {/if}
     </div>
+
+    {#if linkingInvoice && isOwner}
+      <LinkSeedStockWizard
+        stockItem={item}
+        onLinked={async (message) => {
+          linkingInvoice = false;
+          notice = message;
+          await onRefresh();
+        }}
+        onCancel={() => (linkingInvoice = false)}
+      />
+    {/if}
 
     <dl class="facts-grid">
       <div>

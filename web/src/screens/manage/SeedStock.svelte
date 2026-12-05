@@ -25,8 +25,10 @@
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { plantName, type BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
+  import WizardSteps from "../WizardSteps.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
+  import LifecyclePathway from "./LifecyclePathway.svelte";
   import SeedStockDetail from "./SeedStockDetail.svelte";
 
   let {
@@ -36,6 +38,7 @@
     onStartBatch,
     onTrace,
     onOpenPurchase,
+    onOpenPurchases,
   }: {
     isOwner?: boolean;
     seedStockId?: string | null;
@@ -43,6 +46,7 @@
     onStartBatch: (prefill: BatchPrefill) => void;
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
+    onOpenPurchases?: () => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -432,23 +436,18 @@
         </button>
       </div>
       <h1>Add seed stock</h1>
-      <div class="stage-head">
-        <div class="stage-summary">
-          <span
-            >Step {addStep} of {addSteps.length} · {addSteps[addStep - 1]}</span
-          >
-          {#if addStep < addSteps.length}
-            <span>Next: {addSteps[addStep]}</span>
-          {:else}
-            <strong>Final step</strong>
-          {/if}
-        </div>
-        <div class="stage-bar" aria-hidden="true">
-          {#each addSteps as stepLabel, index (stepLabel)}
-            <span class:reached={index < addStep}></span>
-          {/each}
-        </div>
-      </div>
+      <WizardSteps
+        steps={addSteps}
+        current={addStep}
+        label="Add seed stock steps"
+        {busy}
+        canVisit={(target) => target < addStep}
+        onSelect={(target) => {
+          problem = "";
+          addStep = target as 1 | 2 | 3;
+          void focusStepHeading();
+        }}
+      />
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -630,6 +629,12 @@
     </div>
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+    <LifecyclePathway
+      current={2}
+      summary="Seed from saved invoices lands here automatically. Check the plant, storage place and sow-by date, then sow straight from stock so balance and costs stay linked."
+      {onOpenPurchases}
+    />
 
     <div class="card toolbar">
       <label class="search-field">

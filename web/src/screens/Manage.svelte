@@ -114,6 +114,7 @@
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
     onOpenPurchase={isOwner ? openPurchase : undefined}
+    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
   />
 {:else if open === "figures"}
   <Figures onBack={back} onCosts={() => onSection("costs")} />
@@ -128,6 +129,7 @@
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
+    onOpenSeedStockList={() => onSection("seed-stock")}
   />
 {:else if open === "plants"}
   <Plants onBack={back} {plantId} {onAsk} />

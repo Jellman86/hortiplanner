@@ -2,6 +2,7 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
+  import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Percent from "@lucide/svelte/icons/percent";
   import Plus from "@lucide/svelte/icons/plus";
@@ -30,6 +31,7 @@
   } from "../../lib/costs";
   import type { Schemas } from "../../lib/types";
   import { money, plantName } from "../../lib/work";
+  import LinkBatchWizard from "./LinkBatchWizard.svelte";
 
   // The owner's view of what a batch cost, from its tray. Every figure is shown twice, with VAT and before VAT,
   // the one that counts first.
@@ -61,6 +63,7 @@
   let said = $state("");
   let busy = $state(false);
   let form = $state<Form | null>(null);
+  let linkingSource = $state(false);
   // Made when a form opens, so pressing save again after a lost reply doesn't store the cost twice.
   let formId = "";
   let opener: HTMLElement | null = null;
@@ -332,7 +335,22 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if said}<p class="card done" role="status">{said}</p>{/if}
 
-  {#if costing}
+  {#if costing && linkingSource}
+    <LinkBatchWizard
+      batchId={line.batchId}
+      traceabilityCode={line.traceabilityCode}
+      plantId={line.plantId}
+      plantLabel={plantName(line.commonName, line.variety)}
+      source={costing.source}
+      isOwner={true}
+      onLinked={async (message) => {
+        linkingSource = false;
+        said = message;
+        await load();
+      }}
+      onCancel={() => (linkingSource = false)}
+    />
+  {:else if costing}
     {@const material = costing.material}
     <section class="stack" aria-labelledby="cost-heading">
       <h2
@@ -426,15 +444,60 @@
                       ><ArrowRight size={16} aria-hidden="true" /> Go to Purchases</button
                     >
                   {:else if material.state === "Free" || material.state === "NotKnown"}
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() =>
+                          open({ kind: "material", entry: material.entry })}
+                        ><Pencil size={16} aria-hidden="true" /> Change the cost</button
+                      >
+                      {#if costing.source !== "Cuttings" && !costing.seedStockId && !costing.purchaseLineId}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() => {
+                            form = null;
+                            linkingSource = true;
+                          }}
+                        >
+                          <Link2 size={16} aria-hidden="true" /> Link to seed stock
+                          or invoice
+                        </button>
+                      {/if}
+                    </div>
+                  {/if}
+                {/if}
+                {#if material.state === "Amount" && costing.source !== "Cuttings" && !costing.seedStockId && !costing.purchaseLineId}
+                  <div class="row">
                     <button
                       type="button"
                       class="secondary"
-                      onclick={() =>
-                        open({ kind: "material", entry: material.entry })}
-                      ><Pencil size={16} aria-hidden="true" /> Change the cost</button
+                      onclick={() => {
+                        form = null;
+                        linkingSource = true;
+                      }}
                     >
-                  {/if}
+                      <Link2 size={16} aria-hidden="true" /> Link to seed stock or
+                      invoice
+                    </button>
+                  </div>
                 {/if}
+              </td>
+            </tr>
+          {:else if costing.source !== "Cuttings" && !costing.seedStockId && !costing.purchaseLineId}
+            <tr class="cost-said">
+              <td colspan="3" headers="cost-material">
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => {
+                    form = null;
+                    linkingSource = true;
+                  }}
+                >
+                  <Link2 size={16} aria-hidden="true" /> Link to seed stock or invoice
+                </button>
               </td>
             </tr>
           {/if}

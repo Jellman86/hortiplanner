@@ -742,6 +742,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batches/{id}/link-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkBatchSourceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchLinkResult"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LinkBatchRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batches/{id}/seedling-guess": {
         parameters: {
             query?: never;
@@ -6981,6 +7031,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/{id}/link-purchase-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkSeedStockPurchaseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LinkSeedStockResult"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labels/containers/{label}": {
         parameters: {
             query?: never;
@@ -8800,7 +8900,9 @@ export interface paths {
         put?: never;
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    engine?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -8816,6 +8918,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["InvoiceDraft"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReadRefused"];
                     };
                 };
             };
@@ -8837,7 +8948,9 @@ export interface paths {
         put?: never;
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    engine?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -8851,6 +8964,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["InvoiceDraft"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReadRefused"];
                     };
                 };
             };
@@ -9719,6 +9841,10 @@ export interface components {
             standardRate: number | string;
             /** Format: double */
             reducedRate: number | string;
+            /** Format: uuid */
+            seedStockId?: null | string;
+            /** Format: uuid */
+            purchaseLineId?: null | string;
         };
         BatchDetails: {
             /** Format: uuid */
@@ -9750,6 +9876,22 @@ export interface components {
             receivedPassports: number | string;
             /** Format: int32 */
             splitInto: number | string;
+            /** Format: uuid */
+            seedStockId?: null | string;
+            /** Format: double */
+            seedStockUsed?: null | number | string;
+            /** Format: uuid */
+            purchaseLineId?: null | string;
+        };
+        BatchLinkResult: {
+            /** Format: uuid */
+            batchId: string;
+            /** Format: uuid */
+            seedStockId: null | string;
+            /** Format: double */
+            seedStockUsed: null | number | string;
+            /** Format: uuid */
+            purchaseLineId: null | string;
         };
         /** @enum {unknown} */
         BatchPhotoKind: "Packet" | "Label" | "Packaging" | "Growing";
@@ -10588,6 +10730,34 @@ export interface components {
             /** Format: uuid */
             seedStockId?: null | string;
         };
+        LinkBatchRefused: {
+            reason: string;
+        };
+        LinkBatchSourceRequest: {
+            /** Format: uuid */
+            seedStockId?: null | string;
+            /** Format: double */
+            seedStockUsed?: null | number | string;
+            /** Format: uuid */
+            purchaseLineId?: null | string;
+            /** @default true */
+            fillMissingDetails: boolean;
+        };
+        LinkSeedStockPurchaseRequest: {
+            /** Format: uuid */
+            purchaseLineId: string;
+            /** @default true */
+            fillMissingDetails: boolean;
+        };
+        LinkSeedStockResult: {
+            /** Format: uuid */
+            seedStockId: string;
+            /** Format: uuid */
+            purchaseId: string;
+            /** Format: uuid */
+            purchaseLineId: string;
+            replacedPlaceholder: boolean;
+        };
         LinkSpeciesRequest: {
             /** Format: uuid */
             speciesId: string;
@@ -11397,6 +11567,9 @@ export interface components {
         };
         /** @enum {unknown} */
         ReadableLabel: "SeedPacket";
+        ReadRefused: {
+            reason: string;
+        };
         ReadyRequest: {
             /** Format: uuid */
             eventId: string;

@@ -186,6 +186,18 @@ function streamReadRequest(
         return;
       }
 
+      if (request.status === 409) {
+        try {
+          const parsed = JSON.parse(request.responseText) as {
+            reason?: string;
+          };
+          resolve({ kind: "failed", reason: parsed.reason ?? null });
+        } catch {
+          resolve({ kind: "failed" });
+        }
+        return;
+      }
+
       if (request.status === 503) {
         resolve({ kind: "failed", reason: "OcrUnavailable" });
         return;
@@ -220,28 +232,28 @@ function streamReadRequest(
   });
 }
 
+export type ReadEngine = "local" | "ai";
+
 export function readInvoice(
   file: Blob,
   onProgress: (state: ReadingState) => void,
   signal: AbortSignal,
+  engine: ReadEngine = "local",
 ): Promise<ReadResult> {
-  return streamReadRequest(
-    "/api/purchases/read-invoice",
-    file,
-    onProgress,
-    signal,
-  );
+  const url =
+    engine === "ai"
+      ? "/api/purchases/read-invoice?engine=ai"
+      : "/api/purchases/read-invoice";
+  return streamReadRequest(url, file, onProgress, signal);
 }
 
 export function readSavedReceipt(
   receiptId: string,
   onProgress: (state: ReadingState) => void,
   signal: AbortSignal,
+  engine: ReadEngine = "local",
 ): Promise<ReadResult> {
-  return streamReadRequest(
-    `/api/purchases/receipts/${encodeURIComponent(receiptId)}/read`,
-    null,
-    onProgress,
-    signal,
-  );
+  const base = `/api/purchases/receipts/${encodeURIComponent(receiptId)}/read`;
+  const url = engine === "ai" ? `${base}?engine=ai` : base;
+  return streamReadRequest(url, null, onProgress, signal);
 }

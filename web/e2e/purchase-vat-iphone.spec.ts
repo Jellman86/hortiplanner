@@ -105,16 +105,14 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await openPurchases(page);
 
   await expect(
-    page.getByText("Step 1 of 3 · Supplier and invoice"),
+    page.getByText("Step 1 of 3 · Invoice and details"),
   ).toBeVisible();
   await page
     .locator("label", { hasText: /^\s*Supplier/ })
     .locator("select")
     .selectOption({ label: "Hillside Plants" });
   await button(page, "Next").click();
-  await expect(
-    page.getByText("Step 2 of 3 · Items on the purchase"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 3 · Items and costs")).toBeVisible();
 
   const items = page.locator(".card", { has: page.getByLabel("Item") });
   const costs = page.getByLabel("Cost before VAT (£)");
@@ -145,7 +143,7 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expectAccessible(page, "Purchases, adding one with VAT");
 
   await button(page, "Next").click();
-  await expect(page.getByText("Step 3 of 3 · Totals and VAT")).toBeVisible();
+  await expect(page.getByText("Step 3 of 3 · Check and save")).toBeVisible();
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
   await expect(page.getByText("VAT at 20%: £0.17")).toBeVisible();
   await expect(page.getByText("Total with VAT: £1.16")).toBeVisible();

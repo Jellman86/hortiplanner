@@ -1,12 +1,12 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import Check from "@lucide/svelte/icons/check";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onDestroy } from "svelte";
   import { api } from "../../api/client";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import WizardSteps from "../WizardSteps.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   type Supplier = Schemas["SupplierResponse"];
@@ -230,35 +230,18 @@
 
   <h1>{editing ? `Change ${editing.name}` : "Add a supplier"}</h1>
 
-  <nav class="wizard-steps" aria-label="Supplier steps">
-    {#each steps as item (item.id)}
-      <button
-        type="button"
-        class="step-chip"
-        aria-current={step === item.id ? "step" : undefined}
-        class:done={step > item.id}
-        disabled={busy || (!editing && item.id > 1 && !name.trim())}
-        onclick={() => goToStep(item.id)}
-      >
-        <span class="step-num">
-          {#if step > item.id}
-            <Check size={14} aria-hidden="true" />
-          {:else}
-            {item.id}
-          {/if}
-        </span>
-        <span>{item.title}</span>
-      </button>
-    {/each}
-  </nav>
+  <WizardSteps
+    {steps}
+    current={step}
+    label="Supplier steps"
+    {busy}
+    canVisit={(target) => editing !== null || target === 1 || !!name.trim()}
+    onSelect={(target) => goToStep(target as 1 | 2 | 3 | 4)}
+  />
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   <form class="form-card stack wizard-form" onsubmit={save} data-edit-form>
-    <p class="muted step-counter">
-      Step {step} of {steps.length} · {steps[step - 1].title}
-    </p>
-
     {#key step}
       <div class="stack wizard-step">
         {#if step === 1}
@@ -431,65 +414,8 @@
     width: auto;
   }
 
-  .wizard-steps {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 0.5rem;
-  }
-
-  .step-chip {
-    display: flex;
-    gap: 0.55rem;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--muted);
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .step-chip[aria-current="step"] {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 11%, var(--surface));
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--primary) 30%, transparent);
-    color: var(--primary);
-  }
-
-  .step-chip.done {
-    color: var(--text);
-  }
-
-  .step-num {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 999px;
-    background: var(--background);
-    border: 1px solid var(--line);
-    font-size: 0.8rem;
-  }
-
-  .step-chip[aria-current="step"] .step-num {
-    border-color: var(--primary);
-    background: var(--primary);
-    color: var(--on-primary, #fff);
-  }
-
   .wizard-form {
     max-width: 46rem;
-  }
-
-  .step-counter {
-    margin: 0;
-    font-weight: 600;
   }
 
   .field-note {

@@ -621,6 +621,7 @@
           <EditBatch
             batchId={editing}
             embedded
+            canLinkPurchase={Boolean(onPurchases)}
             onSaved={editSaved}
             onCancel={back}
           />

@@ -652,6 +652,56 @@
         }
       }
     },
+    "/api/batches/{id}/link-source": {
+      "post": {
+        "tags": [
+          "BatchSourceLinking"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkBatchSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchLinkResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkBatchRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/batches/{id}/seedling-guess": {
       "get": {
         "tags": [
@@ -5473,6 +5523,56 @@
         }
       }
     },
+    "/api/seed-stock/{id}/link-purchase-line": {
+      "post": {
+        "tags": [
+          "SeedStockLinking"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkSeedStockPurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkSeedStockResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/labels/containers/{label}": {
       "get": {
         "tags": [
@@ -7112,6 +7212,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7124,6 +7231,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -7133,6 +7250,15 @@
         "tags": [
           "InvoiceReadEndpoint"
         ],
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -7140,6 +7266,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceDraft"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadRefused"
                 }
               }
             }
@@ -8465,6 +8601,20 @@
               "string"
             ],
             "format": "double"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchaseLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -8611,6 +8761,67 @@
               "string"
             ],
             "format": "int32"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "purchaseLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BatchLinkResult": {
+        "required": [
+          "batchId",
+          "seedStockId",
+          "seedStockUsed",
+          "purchaseLineId"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "purchaseLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -12128,6 +12339,91 @@
           }
         }
       },
+      "LinkBatchRefused": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkBatchSourceRequest": {
+        "type": "object",
+        "properties": {
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "purchaseLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fillMissingDetails": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "LinkSeedStockPurchaseRequest": {
+        "required": [
+          "purchaseLineId"
+        ],
+        "type": "object",
+        "properties": {
+          "purchaseLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fillMissingDetails": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "LinkSeedStockResult": {
+        "required": [
+          "seedStockId",
+          "purchaseId",
+          "purchaseLineId",
+          "replacedPlaceholder"
+        ],
+        "type": "object",
+        "properties": {
+          "seedStockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchaseLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replacedPlaceholder": {
+            "type": "boolean"
+          }
+        }
+      },
       "LinkSpeciesRequest": {
         "required": [
           "speciesId"
@@ -15623,6 +15919,17 @@
         "enum": [
           "SeedPacket"
         ]
+      },
+      "ReadRefused": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "ReadyRequest": {
         "required": [
@@ -19122,6 +19429,9 @@
       "name": "BatchEditEndpoints"
     },
     {
+      "name": "BatchSourceLinking"
+    },
+    {
       "name": "SeedlingGuessEndpoints"
     },
     {
@@ -19234,6 +19544,9 @@
     },
     {
       "name": "SeedStockEndpoints"
+    },
+    {
+      "name": "SeedStockLinking"
     },
     {
       "name": "LabelEndpoints"

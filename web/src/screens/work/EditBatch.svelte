@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Link2 from "@lucide/svelte/icons/link-2";
   import BatchWhere from "./BatchWhere.svelte";
   import { isOn } from "../../lib/features.svelte";
   import { onMount, tick } from "svelte";
@@ -10,9 +11,12 @@
   import { batchChanges, type BatchForm } from "../../lib/batchEdit";
   import { packetShares, sowingChoices } from "../../lib/sowing";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { plantName } from "../../lib/work";
   import DayPicker from "../DayPicker.svelte";
+  import WizardSteps from "../WizardSteps.svelte";
   import ActionFrame from "./ActionFrame.svelte";
   import BatchPhotos from "./BatchPhotos.svelte";
+  import LinkBatchWizard from "./LinkBatchWizard.svelte";
   import SowByPicker from "./SowByPicker.svelte";
   import Stepper from "./Stepper.svelte";
   import SupplierRegistrations from "./SupplierRegistrations.svelte";
@@ -21,11 +25,13 @@
   let {
     batchId,
     embedded = false,
+    canLinkPurchase = false,
     onSaved,
     onCancel,
   }: {
     batchId: string;
     embedded?: boolean;
+    canLinkPurchase?: boolean;
     onSaved: (message: string) => void;
     onCancel: () => void;
   } = $props();
@@ -46,13 +52,30 @@
     "Core batch details",
     "Starting date and count",
     "Supplier, lot and origin",
+    "Check changes",
   ];
+  let linkingSource = $state(false);
+  let linkNotice = $state("");
 
   let details = $state<Schemas["BatchDetails"] | null>(null);
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let form = $state<BatchForm | null>(null);
   let before = $state<BatchForm | null>(null);
+
+  const currentPlantLabel = $derived.by(() => {
+    const chosen = plants.find(
+      (p) => p.id === (form?.plantId ?? details?.plantId),
+    );
+    return chosen ? plantName(chosen.commonName, chosen.variety) : "this batch";
+  });
+  const canLinkSource = $derived(
+    details !== null &&
+      !details.seedStockId &&
+      !details.purchaseLineId &&
+      (details.source === "SeedLot" ||
+        (details.source === "BoughtIn" && canLinkPurchase)),
+  );
   // Photos save as soon as they're taken; counted so the check page can say so.
   // Only photos added on this visit that are still there.
   let addedPhotos = $state<string[]>([]);
@@ -497,7 +520,34 @@
 >
   {#if !form || !details}
     <p class="muted">Loading…</p>
+  {:else if linkingSource && details}
+    <LinkBatchWizard
+      {batchId}
+      traceabilityCode={details.traceabilityCode}
+      plantId={details.plantId}
+      plantLabel={currentPlantLabel}
+      source={details.source}
+      isOwner={canLinkPurchase}
+      onLinked={async (message) => {
+        linkingSource = false;
+        linkNotice = message;
+        await refreshStartRestrictions();
+      }}
+      onCancel={() => (linkingSource = false)}
+    />
   {:else if checking}
+    <WizardSteps
+      steps={editSteps}
+      current={4}
+      label="Edit batch steps"
+      {busy}
+      canVisit={(target) => target < 4}
+      onSelect={(target) => {
+        checking = false;
+        editStep = target as 1 | 2 | 3;
+        void focusStepHeading();
+      }}
+    />
     <div class="stack wizard-step">
       {#if changes.length === 0}
         <p class="muted">
@@ -534,25 +584,19 @@
       {/if}
     </div>
   {:else}
-    <div class="stage-head">
-      <div class="stage-summary">
-        <span
-          >Step {editStep} of {editSteps.length} · {editSteps[
-            editStep - 1
-          ]}</span
-        >
-        {#if editStep < editSteps.length}
-          <span>Next: {editSteps[editStep]}</span>
-        {:else}
-          <strong>Final step</strong>
-        {/if}
-      </div>
-      <div class="stage-bar" aria-hidden="true">
-        {#each editSteps as stepLabel, index (stepLabel)}
-          <span class:reached={index < editStep}></span>
-        {/each}
-      </div>
-    </div>
+    {#if linkNotice}<p class="card done" role="status">{linkNotice}</p>{/if}
+    <WizardSteps
+      steps={editSteps}
+      current={editStep}
+      label="Edit batch steps"
+      {busy}
+      canVisit={(target) => target < editStep}
+      onSelect={(target) => {
+        problem = "";
+        editStep = target as 1 | 2 | 3;
+        void focusStepHeading();
+      }}
+    />
 
     {#key editStep}
       <div class="stack wizard-step">
@@ -776,6 +820,26 @@
             <p class="muted">
               Bought-in plants need their supplier, for the passport record.
             </p>
+          {/if}
+          {#if canLinkSource}
+            <div class="card stack tight">
+              <strong>Not linked to seed stock or an invoice yet</strong>
+              <p class="muted">
+                Connect this batch to its seed stock or supplier invoice to pull
+                in its cost and passport details automatically.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy}
+                  onclick={() => (linkingSource = true)}
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                  Link to seed stock or invoice
+                </button>
+              </div>
+            </div>
           {/if}
         {/if}
       </div>

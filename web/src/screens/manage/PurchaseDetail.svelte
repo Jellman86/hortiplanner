@@ -10,9 +10,11 @@
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Pencil from "@lucide/svelte/icons/pencil";
   import ScanText from "@lucide/svelte/icons/scan-text";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
+  import { assistant } from "../../lib/assistant.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { batchSourceFor } from "../../lib/purchaseLines";
@@ -30,7 +32,9 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
+  import type { ReadEngine } from "../../lib/upload";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import WizardSteps from "../WizardSteps.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
@@ -61,7 +65,11 @@
     onEdit: (purchase: Purchase) => void;
     onSetPaid: (id: string, paidOn: string | null) => void;
     onAddReceipt: (id: string, event: Event) => void;
-    onReadReceipt: (purchase: Purchase, receiptId: string) => void;
+    onReadReceipt: (
+      purchase: Purchase,
+      receiptId: string,
+      engine?: ReadEngine,
+    ) => void;
     onRemoveReceipt: (purchaseId: string, receiptId: string) => void;
     onVoid: (purchase: Purchase) => void;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -344,6 +352,18 @@
           class="card stack seed-check-card"
           aria-label="Check your new seed"
         >
+          {#if checkNewSeed}
+            <WizardSteps
+              steps={[
+                "Invoice and details",
+                "Items and costs",
+                "Check and save",
+                "Put new seed in stock",
+              ]}
+              current={4}
+              label="Purchase ingestion steps"
+            />
+          {/if}
           <div class="section-head">
             <h2>Check your new seed</h2>
             <span class="muted"
@@ -439,6 +459,15 @@
                       {/each}
                     </select>
                   </label>
+                  <button
+                    type="button"
+                    class="secondary inline-btn"
+                    disabled={seedBusy}
+                    onclick={() => onStartBatch(seedStockPrefill(item))}
+                  >
+                    <Sprout size={15} aria-hidden="true" />
+                    Sow now
+                  </button>
                 </div>
               </li>
             {/each}
@@ -483,11 +512,24 @@
                   type="button"
                   class="inline-btn"
                   disabled={busy}
-                  onclick={() => onReadReceipt(purchase, activeReceipt.id)}
+                  onclick={() =>
+                    onReadReceipt(purchase, activeReceipt.id, "local")}
                 >
                   <ScanText size={16} aria-hidden="true" />
                   Read this invoice
                 </button>
+                {#if assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
+                  <button
+                    type="button"
+                    class="secondary inline-btn"
+                    disabled={busy}
+                    onclick={() =>
+                      onReadReceipt(purchase, activeReceipt.id, "ai")}
+                  >
+                    <Sparkles size={16} aria-hidden="true" />
+                    Read with AI
+                  </button>
+                {/if}
                 <a
                   class="small-button"
                   href="/api/purchases/receipts/{activeReceipt.id}?download=true"
