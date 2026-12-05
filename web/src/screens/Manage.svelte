@@ -8,6 +8,7 @@
     type ManageSection,
   } from "../lib/sections";
   import { getHubNav } from "../lib/hubNav";
+  import type { LifecycleRef } from "../lib/lifecycles";
   import type { BatchPrefill } from "../lib/work";
   import type { AskAbout } from "../lib/assistant.svelte";
   import Climate from "./manage/Climate.svelte";
@@ -15,6 +16,7 @@
   import Customers from "./manage/Customers.svelte";
   import Figures from "./manage/Figures.svelte";
   import Invoices from "./manage/Invoices.svelte";
+  import Lifecycles from "./manage/Lifecycles.svelte";
   import Locations from "./manage/Locations.svelte";
   import Money from "./manage/Money.svelte";
   import Plants from "./manage/Plants.svelte";
@@ -59,6 +61,7 @@
   let linkedPurchaseId = $state<string | null>(null);
   let linkedSupplierId = $state<string | null>(null);
   let linkedSeedStockId = $state<string | null>(null);
+  let linkedLifecycle = $state<LifecycleRef | null>(null);
 
   function openPurchase(id: string) {
     linkedPurchaseId = id;
@@ -75,10 +78,16 @@
     onSection("seed-stock");
   }
 
+  function openLifecycle(ref: LifecycleRef) {
+    linkedLifecycle = ref;
+    onSection("lifecycles");
+  }
+
   $effect(() => {
     if (section !== "purchases") linkedPurchaseId = null;
     if (section !== "suppliers") linkedSupplierId = null;
     if (section !== "seed-stock") linkedSeedStockId = null;
+    if (section !== "lifecycles") linkedLifecycle = null;
   });
 
   /**
@@ -106,7 +115,19 @@
   );
 </script>
 
-{#if open === "seed-stock"}
+{#if open === "lifecycles"}
+  <Lifecycles
+    {isOwner}
+    initialLifecycle={linkedLifecycle}
+    onBack={back}
+    {onStartBatch}
+    {onOpenTray}
+    onOpenPurchase={isOwner ? openPurchase : undefined}
+    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenSeedStockList={() => onSection("seed-stock")}
+    onTrace={isOwner ? (id) => onTrace(id) : undefined}
+  />
+{:else if open === "seed-stock"}
   <SeedStock
     {isOwner}
     seedStockId={linkedSeedStockId}
@@ -115,6 +136,7 @@
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
     onOpenPurchase={isOwner ? openPurchase : undefined}
     onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenLifecycle={openLifecycle}
   />
 {:else if open === "figures"}
   <Figures onBack={back} onCosts={() => onSection("costs")} />
@@ -130,6 +152,7 @@
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
     onOpenSeedStockList={() => onSection("seed-stock")}
+    onOpenLifecycle={openLifecycle}
   />
 {:else if open === "plants"}
   <Plants onBack={back} {plantId} {onAsk} />

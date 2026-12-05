@@ -35,7 +35,7 @@ describe("places in the sidebar", () => {
     }
     expect(
       listedPages(hubOf("production"), false).map((item) => item.page),
-    ).toEqual(["production", "seed-stock"]);
+    ).toEqual(["production", "lifecycles", "seed-stock"]);
   });
 
   it("hides a place with no page left on, and opens one on its first page that's on", () => {

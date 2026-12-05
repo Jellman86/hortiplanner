@@ -23,6 +23,7 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import type { LifecycleRef } from "../../lib/lifecycles";
   import { plantName, type BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
   import WizardSteps from "../WizardSteps.svelte";
@@ -39,6 +40,7 @@
     onTrace,
     onOpenPurchase,
     onOpenPurchases,
+    onOpenLifecycle,
   }: {
     isOwner?: boolean;
     seedStockId?: string | null;
@@ -47,6 +49,7 @@
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenPurchases?: () => void;
+    onOpenLifecycle?: (ref: LifecycleRef) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -414,6 +417,7 @@
       {plants}
       {suppliers}
       {locations}
+      {onOpenLifecycle}
       onBack={() => {
         detail = null;
         mode = "list";

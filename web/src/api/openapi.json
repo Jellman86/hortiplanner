@@ -5179,6 +5179,98 @@
         }
       }
     },
+    "/api/lifecycles": {
+      "get": {
+        "tags": [
+          "LifecycleEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "gapsOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "includeFinished",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LifecycleSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lifecycles/{kind}/{id}": {
+      "get": {
+        "tags": [
+          "LifecycleEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seed-stock": {
       "get": {
         "tags": [
@@ -12226,6 +12318,722 @@
             "type": "boolean"
           }
         }
+      },
+      "LifecycleBatch": {
+        "required": [
+          "batchId",
+          "traceabilityCode",
+          "plantId",
+          "plantName",
+          "source",
+          "startedAt",
+          "seedStockUsed",
+          "originCountry",
+          "sourceReference",
+          "sowBy",
+          "supplierId",
+          "supplierName",
+          "hasPurchaseLink",
+          "growingNow",
+          "lostTotal",
+          "soldTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BatchSource"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "originCountry": {
+            "type": "string"
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPurchaseLink": {
+            "type": "boolean"
+          },
+          "growingNow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lostTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "soldTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LifecycleBranchChip": {
+        "required": [
+          "containerId",
+          "labelCode",
+          "quantity",
+          "potSizeName",
+          "locationName"
+        ],
+        "type": "object",
+        "properties": {
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "potSizeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LifecycleContainer": {
+        "required": [
+          "containerId",
+          "labelCode",
+          "kind",
+          "batchId",
+          "traceabilityCode",
+          "quantity",
+          "notCounted",
+          "stage",
+          "locationId",
+          "locationName",
+          "potSizeId",
+          "potSizeName"
+        ],
+        "type": "object",
+        "properties": {
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContainerKind"
+          },
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "boolean"
+          },
+          "stage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProductionStage"
+              }
+            ]
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "potSizeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "potSizeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LifecycleDetail": {
+        "required": [
+          "summary",
+          "focusedBatchId",
+          "seedStock",
+          "batches",
+          "containers",
+          "timeline"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/LifecycleSummary"
+          },
+          "focusedBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockResponse"
+              }
+            ]
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleBatch"
+            }
+          },
+          "containers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleContainer"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleTimelineItem"
+            }
+          }
+        }
+      },
+      "LifecycleStage": {
+        "enum": [
+          "SeedStore",
+          "Sown",
+          "Germinated",
+          "Growing",
+          "Ready",
+          "Sold"
+        ]
+      },
+      "LifecycleSummary": {
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "variety",
+          "botanicalName",
+          "plantId",
+          "hasPhoto",
+          "stage",
+          "source",
+          "supplierId",
+          "supplierName",
+          "purchaseId",
+          "purchaseReference",
+          "purchasedOn",
+          "sourceReference",
+          "originCountry",
+          "sowBy",
+          "hasPurchaseLink",
+          "hasProvenanceGap",
+          "provenanceGapReason",
+          "passportReady",
+          "seedInitialAmount",
+          "seedRemainingAmount",
+          "seedUnit",
+          "seedsPerPacket",
+          "batchCount",
+          "containerCount",
+          "growingNow",
+          "germinatedTotal",
+          "lostTotal",
+          "soldTotal",
+          "notCounted",
+          "totalCost",
+          "unitCost",
+          "traceabilityCodes",
+          "containerLabels",
+          "startedAt",
+          "latestActivityAt"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "variety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "hasPhoto": {
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/LifecycleStage"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchSource"
+              }
+            ]
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchaseReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchasedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "hasPurchaseLink": {
+            "type": "boolean"
+          },
+          "hasProvenanceGap": {
+            "type": "boolean"
+          },
+          "provenanceGapReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passportReady": {
+            "type": "boolean"
+          },
+          "seedInitialAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedRemainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedUnit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "batchCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "containerCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "growingNow": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "germinatedTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lostTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "soldTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "boolean"
+          },
+          "totalCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "traceabilityCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "containerLabels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latestActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LifecycleTimelineItem": {
+        "required": [
+          "id",
+          "kind",
+          "occurredAt",
+          "stageLabel",
+          "headline",
+          "delta",
+          "detail",
+          "actor",
+          "batchId",
+          "traceabilityCode",
+          "containerId",
+          "containerLabel",
+          "eventId",
+          "eventType",
+          "quantity",
+          "costAmount",
+          "editKind",
+          "branches"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LifecycleTimelineKind"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stageLabel": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "delta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "containerLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "eventType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EventType"
+              }
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "costAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "editKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleBranchChip"
+            }
+          }
+        }
+      },
+      "LifecycleTimelineKind": {
+        "enum": [
+          "ProvenanceGap",
+          "Purchase",
+          "SeedStock",
+          "SeedAdjustment",
+          "WorkEvent",
+          "BatchCost",
+          "Sale",
+          "PassportIssued",
+          "PassportReceived"
+        ]
       },
       "LineRequest": {
         "required": [
@@ -19553,6 +20361,9 @@
     },
     {
       "name": "FeatureEndpoints"
+    },
+    {
+      "name": "LifecycleEndpoints"
     },
     {
       "name": "SeedStockEndpoints"

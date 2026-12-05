@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  elapsedDayLabel,
+  formatLifecycleTitle,
+  lifecycleStageLabel,
+  milestoneStops,
+  provenanceGapMessage,
+  stageCounts,
+  type LifecycleSummary,
+} from "./lifecycles";
+
+function sampleSummary(
+  overrides: Partial<LifecycleSummary> = {},
+): LifecycleSummary {
+  return {
+    kind: "seed-stock",
+    id: "01940000-0000-7000-8000-000000000001",
+    title: "Salvia splendens",
+    variety: "Piccolo",
+    botanicalName: "Salvia splendens",
+    plantId: "01940000-0000-7000-8000-000000000010",
+    hasPhoto: false,
+    stage: "Growing",
+    source: "SeedLot",
+    supplierId: "01940000-0000-7000-8000-000000000020",
+    supplierName: "Yorkshire Seeds",
+    purchaseId: "01940000-0000-7000-8000-000000000030",
+    purchaseReference: "YS17389",
+    purchasedOn: "2026-10-25",
+    sourceReference: "YS-442",
+    originCountry: "GB",
+    sowBy: "2028-12-31",
+    hasPurchaseLink: true,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: true,
+    seedInitialAmount: 2,
+    seedRemainingAmount: 1,
+    seedUnit: "Packets",
+    seedsPerPacket: 100,
+    batchCount: 1,
+    containerCount: 2,
+    growingNow: 64,
+    germinatedTotal: 78,
+    lostTotal: 6,
+    soldTotal: 8,
+    notCounted: false,
+    totalCost: 7.3,
+    unitCost: 0.1,
+    traceabilityCodes: ["B000142"],
+    containerLabels: ["C000088", "C000089"],
+    startedAt: "2026-10-25T00:00:00Z",
+    latestActivityAt: "2026-12-04T10:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("lifecycles helpers", () => {
+  it("formats titles, stage labels, provenance gaps and elapsed days", () => {
+    const item = sampleSummary();
+    expect(formatLifecycleTitle(item)).toBe("Salvia splendens 'Piccolo'");
+    expect(lifecycleStageLabel("SeedStore")).toBe("Seed store");
+    expect(lifecycleStageLabel("Ready")).toBe("Ready to sell");
+    expect(provenanceGapMessage("MissingInvoice")).toContain("invoice");
+    expect(provenanceGapMessage("MissingPlant")).toContain("plant");
+    expect(
+      elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
+    ).toBe("Day 8");
+  });
+
+  it("builds six milestone stops and marks provenance gaps clearly", () => {
+    const healthy = milestoneStops(sampleSummary());
+    expect(healthy).toHaveLength(6);
+    expect(healthy[0].state).toBe("done");
+    expect(healthy[4].state).toBe("now");
+    expect(healthy[5].state).toBe("done");
+
+    const gapped = milestoneStops(
+      sampleSummary({
+        kind: "batch",
+        stage: "Sown",
+        hasPurchaseLink: false,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingInvoice",
+        purchaseReference: null,
+        germinatedTotal: 0,
+        growingNow: 0,
+        soldTotal: 0,
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+      }),
+    );
+    expect(gapped[0].state).toBe("gap");
+    expect(gapped[2].state).toBe("now");
+  });
+
+  it("counts pipeline stages across mixed seed-stock and batch lifecycles", () => {
+    const counts = stageCounts([
+      sampleSummary({ stage: "Growing", seedRemainingAmount: 1, soldTotal: 8 }),
+      sampleSummary({
+        stage: "SeedStore",
+        seedRemainingAmount: 2,
+        soldTotal: 0,
+      }),
+      sampleSummary({ stage: "Sown", seedRemainingAmount: 0, soldTotal: 0 }),
+    ]);
+    expect(counts.all).toBe(3);
+    expect(counts.seed).toBe(2);
+    expect(counts.sown).toBe(1);
+    expect(counts.growing).toBe(1);
+    expect(counts.sold).toBe(1);
+  });
+});

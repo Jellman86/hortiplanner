@@ -4,6 +4,7 @@ import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import Contact from "@lucide/svelte/icons/contact";
 import FileText from "@lucide/svelte/icons/file-text";
 import Flower2 from "@lucide/svelte/icons/flower-2";
+import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
 import HandCoins from "@lucide/svelte/icons/hand-coins";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import Package from "@lucide/svelte/icons/package";
@@ -26,6 +27,7 @@ import { anyOn, type Feature } from "./features.svelte";
 
 /** The owner's pages, opened as `{ name: "manage", section }`; the name is kept so remembered screens still open. */
 export type ManageSection =
+  | "lifecycles"
   | "seed-stock"
   | "plants"
   | "places"
@@ -96,6 +98,7 @@ export const hubs: Hub[] = [
     inPhoneBar: true,
     items: [
       { page: "production", label: "Production", icon: Sprout },
+      { page: "lifecycles", label: "Lifecycles", icon: GitCommitVertical },
       { page: "seed-stock", label: "Seed stock", icon: PackageOpen },
       {
         page: "trace",

@@ -6708,6 +6708,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lifecycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    stage?: string;
+                    gapsOnly?: boolean;
+                    includeFinished?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LifecycleSummary"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lifecycles/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LifecycleDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock": {
         parameters: {
             query?: never;
@@ -10704,6 +10782,159 @@ export interface components {
             showCare: boolean;
             isSensible?: boolean;
         };
+        LifecycleBatch: {
+            /** Format: uuid */
+            batchId: string;
+            traceabilityCode: string;
+            /** Format: uuid */
+            plantId: string;
+            plantName: string;
+            source: components["schemas"]["BatchSource"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: double */
+            seedStockUsed: null | number | string;
+            originCountry: string;
+            sourceReference: null | string;
+            /** Format: date */
+            sowBy: null | string;
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: null | string;
+            hasPurchaseLink: boolean;
+            /** Format: int32 */
+            growingNow: number | string;
+            /** Format: int32 */
+            lostTotal: number | string;
+            /** Format: int32 */
+            soldTotal: number | string;
+        };
+        LifecycleBranchChip: {
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+            /** Format: int32 */
+            quantity: number | string;
+            potSizeName: null | string;
+            locationName: null | string;
+        };
+        LifecycleContainer: {
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+            kind: components["schemas"]["ContainerKind"];
+            /** Format: uuid */
+            batchId: string;
+            traceabilityCode: string;
+            /** Format: int32 */
+            quantity: number | string;
+            notCounted: boolean;
+            stage: null | components["schemas"]["ProductionStage"];
+            /** Format: uuid */
+            locationId: null | string;
+            locationName: null | string;
+            /** Format: uuid */
+            potSizeId: null | string;
+            potSizeName: null | string;
+        };
+        LifecycleDetail: {
+            summary: components["schemas"]["LifecycleSummary"];
+            /** Format: uuid */
+            focusedBatchId: null | string;
+            seedStock: null | components["schemas"]["SeedStockResponse"];
+            batches: components["schemas"]["LifecycleBatch"][];
+            containers: components["schemas"]["LifecycleContainer"][];
+            timeline: components["schemas"]["LifecycleTimelineItem"][];
+        };
+        /** @enum {unknown} */
+        LifecycleStage: "SeedStore" | "Sown" | "Germinated" | "Growing" | "Ready" | "Sold";
+        LifecycleSummary: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            title: string;
+            variety: null | string;
+            botanicalName: null | string;
+            /** Format: uuid */
+            plantId: null | string;
+            hasPhoto: boolean;
+            stage: components["schemas"]["LifecycleStage"];
+            source: null | components["schemas"]["BatchSource"];
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: null | string;
+            /** Format: uuid */
+            purchaseId: null | string;
+            purchaseReference: null | string;
+            /** Format: date */
+            purchasedOn: null | string;
+            sourceReference: null | string;
+            originCountry: null | string;
+            /** Format: date */
+            sowBy: null | string;
+            hasPurchaseLink: boolean;
+            hasProvenanceGap: boolean;
+            provenanceGapReason: null | string;
+            passportReady: boolean;
+            /** Format: double */
+            seedInitialAmount: null | number | string;
+            /** Format: double */
+            seedRemainingAmount: null | number | string;
+            seedUnit: null | string;
+            /** Format: int32 */
+            seedsPerPacket: null | number | string;
+            /** Format: int32 */
+            batchCount: number | string;
+            /** Format: int32 */
+            containerCount: number | string;
+            /** Format: int32 */
+            growingNow: number | string;
+            /** Format: int32 */
+            germinatedTotal: number | string;
+            /** Format: int32 */
+            lostTotal: number | string;
+            /** Format: int32 */
+            soldTotal: number | string;
+            notCounted: boolean;
+            /** Format: double */
+            totalCost: null | number | string;
+            /** Format: double */
+            unitCost: null | number | string;
+            traceabilityCodes: string[];
+            containerLabels: string[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            latestActivityAt: string;
+        };
+        LifecycleTimelineItem: {
+            id: string;
+            kind: components["schemas"]["LifecycleTimelineKind"];
+            /** Format: date-time */
+            occurredAt: string;
+            stageLabel: string;
+            headline: string;
+            delta: null | string;
+            detail: null | string;
+            actor: null | string;
+            /** Format: uuid */
+            batchId: null | string;
+            traceabilityCode: null | string;
+            /** Format: uuid */
+            containerId: null | string;
+            containerLabel: null | string;
+            /** Format: uuid */
+            eventId: null | string;
+            eventType: null | components["schemas"]["EventType"];
+            /** Format: int32 */
+            quantity: null | number | string;
+            /** Format: double */
+            costAmount: null | number | string;
+            editKind: null | string;
+            branches: components["schemas"]["LifecycleBranchChip"][];
+        };
+        /** @enum {unknown} */
+        LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
         LineRequest: {
             description: string;
             /** Format: int32 */

@@ -2,6 +2,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
   import PoundSterling from "@lucide/svelte/icons/pound-sterling";
@@ -24,6 +25,7 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import type { LifecycleRef } from "../../lib/lifecycles";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
@@ -39,6 +41,7 @@
     onStartBatch,
     onTrace,
     onOpenPurchase,
+    onOpenLifecycle,
   }: {
     detail: SeedStockDetail;
     isOwner?: boolean;
@@ -50,6 +53,7 @@
     onStartBatch: (prefill: BatchPrefill) => void;
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
+    onOpenLifecycle?: (ref: LifecycleRef) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -341,6 +345,17 @@
         >
           <Sprout size={16} aria-hidden="true" />
           Sow from this
+        </button>
+      {/if}
+      {#if onOpenLifecycle}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+        >
+          <GitCommitVertical size={16} aria-hidden="true" />
+          Open lifecycle
         </button>
       {/if}
       <button
