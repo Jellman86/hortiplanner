@@ -10,6 +10,14 @@ export function pushStep(name: string, value: unknown) {
   history.pushState({ ...((history.state as Kept) ?? {}), [name]: value }, "");
 }
 
+export function pushSteps(updates: Record<string, unknown>) {
+  history.pushState({ ...((history.state as Kept) ?? {}), ...updates }, "");
+}
+
+export function replaceSteps(updates: Record<string, unknown>) {
+  history.replaceState({ ...((history.state as Kept) ?? {}), ...updates }, "");
+}
+
 export function stepOf<T>(name: string): T | null {
   return (((history.state as Kept) ?? {})[name] ?? null) as T | null;
 }

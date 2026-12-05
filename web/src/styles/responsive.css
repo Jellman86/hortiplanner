@@ -344,6 +344,16 @@ button.secondary.destructive:hover:not(:disabled) {
     top: 1rem;
   }
 
+  .bench-layout .tray-more-toggle {
+    display: none;
+  }
+
+  .bench-layout .tray-secondary-actions:not(.expanded) .tray-action-panel,
+  .bench-layout .tray-secondary-actions.expanded .tray-action-panel {
+    display: flex;
+    animation: none;
+  }
+
   .bench-layout .split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1591,9 +1601,10 @@ button.link-button.ftree-leaf {
   font-weight: 700;
 }
 
-/* On a tray page, keep the six tabs on one tidy horizontally scrollable strip on narrow phones so the batch
-   overview and primary actions stay immediately visible above the fold. */
-.hub-nav.tray-tabs {
+/* On tray and purchase detail pages, keep section tabs on one tidy horizontally scrollable strip on narrow phones so
+   the overview and primary actions stay above the fold. From 900px allow wrapping so every tab stays visible. */
+.hub-nav.tray-tabs,
+.hub-nav.purchase-tabs {
   flex-wrap: nowrap;
   max-width: 100%;
   margin-top: -0.2rem;
@@ -1602,13 +1613,23 @@ button.link-button.ftree-leaf {
   scrollbar-width: none;
 }
 
-.hub-nav.tray-tabs::-webkit-scrollbar {
+.hub-nav.tray-tabs::-webkit-scrollbar,
+.hub-nav.purchase-tabs::-webkit-scrollbar {
   display: none;
 }
 
-.hub-nav.tray-tabs button {
+.hub-nav.tray-tabs button,
+.hub-nav.purchase-tabs button {
   flex: none;
   white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .hub-nav.tray-tabs,
+  .hub-nav.purchase-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }
 
 /* The person's picture and quick New batch button at the right of the bar along the top, on a desk only: a phone has

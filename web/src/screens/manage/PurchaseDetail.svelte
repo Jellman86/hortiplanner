@@ -5,6 +5,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileDown from "@lucide/svelte/icons/file-down";
   import FileText from "@lucide/svelte/icons/file-text";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -74,11 +75,12 @@
   const summary = $derived(purchaseItemSummary(purchase.lines));
 
   // Seed stock linked to this purchase ("Check your new seed" & quick actions).
+  type PurchaseTab = "overview" | "invoice" | "seed";
   let seedItems = $state<SeedStockItem[]>([]);
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
-  // svelte-ignore state_referenced_locally
-  let checkingSeed = $state(checkNewSeed);
+  let activeTab = $state<PurchaseTab>("overview");
+  let lastPurchaseId = $state("");
   let sharedLocationId = $state("");
   let seedDrafts = $state<
     Record<string, { plantId: string; locationId: string }>
@@ -129,14 +131,21 @@
   }
 
   $effect(() => {
-    void purchase.id;
+    const id = purchase.id;
     void hasSeedLines;
+    if (id !== lastPurchaseId) {
+      lastPurchaseId = id;
+      selectedReceiptId = null;
+      activeTab = "overview";
+    }
     void attempt(loadSeedStock, (message) => (seedProblem = message));
   });
 
   $effect(() => {
-    if (checkNewSeed) {
-      checkingSeed = true;
+    if (checkNewSeed && seedItems.length > 0) {
+      activeTab = "seed";
+    } else if (activeTab === "seed" && seedItems.length === 0) {
+      activeTab = "overview";
     }
   });
 
@@ -197,7 +206,7 @@
           }
           await loadSeedStock();
           seedNotice = "Seed stock details updated.";
-          checkingSeed = false;
+          activeTab = "overview";
         } finally {
           seedBusy = false;
         }
@@ -218,7 +227,7 @@
           if (response.ok) {
             await onPurchaseChanged?.();
             await loadSeedStock();
-            checkingSeed = true;
+            activeTab = "seed";
             seedNotice = "Added to seed stock.";
           } else {
             seedProblem =
@@ -289,381 +298,401 @@
         </div>
       {/if}
     </div>
-
-    <div class="detail-actions">
-      {#if purchase.paidOn}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={() => onSetPaid(purchase.id, null)}
-        >
-          <Coins size={16} aria-hidden="true" />
-          Mark as not paid
-        </button>
-      {:else}
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => onSetPaid(purchase.id, today())}
-        >
-          <Coins size={16} aria-hidden="true" />
-          Mark paid
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="secondary"
-        disabled={busy}
-        onclick={() => onEdit(purchase)}
-      >
-        <Pencil size={16} aria-hidden="true" />
-        Change
-      </button>
-      <label class="file-link">
-        <Paperclip size={16} aria-hidden="true" />
-        Add a receipt
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,application/pdf"
-          disabled={busy}
-          onchange={(event) => onAddReceipt(purchase.id, event)}
-        />
-      </label>
-      {#if activeReceipt}
-        <a
-          class="small-button"
-          href="/api/purchases/receipts/{activeReceipt.id}?download=true"
-          download
-        >
-          <FileDown size={16} aria-hidden="true" />
-          Download the invoice
-        </a>
-      {/if}
-      {#if onOpenSupplier}
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => onOpenSupplier(purchase.supplierId)}
-        >
-          Open supplier
-        </button>
-      {/if}
-      {#if seedItems.length > 0}
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (checkingSeed = !checkingSeed)}
-        >
-          <PackageOpen size={16} aria-hidden="true" />
-          {checkingSeed ? "Hide seed check" : "Check your new seed"}
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="link-button danger-link"
-        disabled={busy}
-        onclick={() => onVoid(purchase)}
-      >
-        <Trash2 size={16} aria-hidden="true" />
-        Void
-      </button>
-    </div>
   </header>
+
+  <nav class="hub-nav purchase-tabs" aria-label="Purchase sections">
+    <button
+      type="button"
+      aria-current={activeTab === "overview" ? "page" : undefined}
+      onclick={() => (activeTab = "overview")}
+    >
+      <LayoutGrid size={17} aria-hidden="true" />
+      Overview
+    </button>
+    <button
+      type="button"
+      aria-current={activeTab === "invoice" ? "page" : undefined}
+      onclick={() => (activeTab = "invoice")}
+    >
+      <FileText size={17} aria-hidden="true" />
+      {receipts.length > 0 ? `Invoice (${receipts.length})` : "Invoice"}
+    </button>
+    {#if seedItems.length > 0}
+      <button
+        type="button"
+        aria-current={activeTab === "seed" ? "page" : undefined}
+        onclick={() => (activeTab = "seed")}
+      >
+        <PackageOpen size={17} aria-hidden="true" />
+        New seed ({seedItems.length})
+      </button>
+    {/if}
+  </nav>
 
   {#if seedNotice}<p class="card done" role="status">{seedNotice}</p>{/if}
   {#if seedProblem}<p class="problem" role="alert">{seedProblem}</p>{/if}
 
-  {#if checkingSeed && seedItems.length > 0}
-    <section
-      class="card stack seed-check-card"
-      aria-label="Check your new seed"
-    >
-      <div class="section-head">
-        <h2>Check your new seed</h2>
-        <span class="muted"
-          >{seedItems.length}
-          {seedItems.length === 1 ? "seed line" : "seed lines"} added to seed stock</span
+  {#key activeTab}
+    <div class="stack wizard-step">
+      {#if activeTab === "seed" && seedItems.length > 0}
+        <section
+          class="card stack seed-check-card"
+          aria-label="Check your new seed"
         >
-      </div>
-      <p class="muted">
-        Choose where these packets are kept and link each one to a plant so
-        anyone can sow straight from seed stock. You can skip this and finish it
-        later in Seed stock.
-      </p>
+          <div class="section-head">
+            <h2>Check your new seed</h2>
+            <span class="muted"
+              >{seedItems.length}
+              {seedItems.length === 1 ? "seed line" : "seed lines"} added to seed
+              stock</span
+            >
+          </div>
+          <p class="muted">
+            Choose where these packets are kept and link each one to a plant so
+            anyone can sow straight from seed stock. You can skip this and
+            finish it later in Seed stock.
+          </p>
 
-      {#if locations.length > 0}
-        <div class="shared-place-row">
-          <label class="grow">
-            Where are these kept?
-            <select bind:value={sharedLocationId}>
-              <option value="">Choose a storage place…</option>
-              {#each locations as loc (loc.id)}
-                <option value={loc.id}>{loc.path ?? loc.name}</option>
-              {/each}
-            </select>
-          </label>
-          <button
-            type="button"
-            class="secondary inline-btn"
-            disabled={!sharedLocationId}
-            onclick={applySharedLocation}
-          >
-            Apply to all
-          </button>
-        </div>
-      {/if}
-
-      <ul class="detail-lines">
-        {#each seedItems as item (item.id)}
-          {@const draft = seedDrafts[item.id] ?? {
-            plantId: item.plantId ?? "",
-            locationId: item.locationId ?? "",
-          }}
-          <li class="seed-check-row">
-            <div class="seed-check-info">
-              <strong>{item.description}</strong>
-              <p class="muted line-meta">
-                {formatSeedAmount(item.initialAmount, item.unit)}
-                {#if item.seedsPerPacket}· {item.seedsPerPacket} seeds/pkt{/if}
-                {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
-                {#if item.sourceReference}· Lot {item.sourceReference}{/if}
-              </p>
-            </div>
-            <div class="seed-check-fields">
-              <label>
-                Plant
-                <select
-                  value={draft.plantId}
-                  onchange={(e) => {
-                    seedDrafts = {
-                      ...seedDrafts,
-                      [item.id]: {
-                        ...draft,
-                        plantId: e.currentTarget.value,
-                      },
-                    };
-                  }}
-                >
-                  <option value="">Not linked yet</option>
-                  {#each plants as plant (plant.id)}
-                    <option value={plant.id}
-                      >{plantName(plant.commonName, plant.variety)}</option
-                    >
-                  {/each}
-                </select>
-              </label>
-              <label>
-                Stored in
-                <select
-                  value={draft.locationId}
-                  onchange={(e) => {
-                    seedDrafts = {
-                      ...seedDrafts,
-                      [item.id]: {
-                        ...draft,
-                        locationId: e.currentTarget.value,
-                      },
-                    };
-                  }}
-                >
-                  <option value="">Not set</option>
+          {#if locations.length > 0}
+            <div class="shared-place-row">
+              <label class="grow">
+                Where are these kept?
+                <select bind:value={sharedLocationId}>
+                  <option value="">Choose a storage place…</option>
                   {#each locations as loc (loc.id)}
                     <option value={loc.id}>{loc.path ?? loc.name}</option>
                   {/each}
                 </select>
               </label>
+              <button
+                type="button"
+                class="secondary inline-btn"
+                disabled={!sharedLocationId}
+                onclick={applySharedLocation}
+              >
+                Apply to all
+              </button>
             </div>
-          </li>
-        {/each}
-      </ul>
+          {/if}
 
-      <div class="seed-check-actions">
-        <button
-          type="button"
-          class="inline-btn"
-          disabled={seedBusy}
-          onclick={saveSeedChecks}
-        >
-          <Check size={16} aria-hidden="true" />
-          Save seed details
-        </button>
-        <button
-          type="button"
-          class="secondary inline-btn"
-          onclick={() => (checkingSeed = false)}
-        >
-          Skip for now
-        </button>
-      </div>
-    </section>
-  {/if}
-
-  <div class="detail-columns">
-    <section class="card stack" aria-label="Items bought">
-      <div class="section-head">
-        <h2>Items ({purchase.lines.length})</h2>
-        <span class="muted">{summary}</span>
-      </div>
-
-      <ul class="detail-lines">
-        {#each purchase.lines as line (line.id)}
-          <li class="detail-line">
-            <div class="line-main">
-              <div class="line-title-row">
-                <strong>{line.description}</strong>
-                <span class="kind-pill kind-{line.kind.toLowerCase()}"
-                  >{line.kind}</span
-                >
-              </div>
-              <p class="muted line-meta">
-                {#if line.quantity !== null && line.quantity !== undefined}
-                  Qty {line.quantity} ·
-                {/if}
-                {money(Number(line.netCost))} + VAT {money(Number(line.vat))}
-                <strong class="line-gross"
-                  >({money(Number(line.netCost) + Number(line.vat))})</strong
-                >
-              </p>
-            </div>
-            <div class="line-action">
-              {#if line.kind === "Sundries"}
-                <span class="muted">Supplies</span>
-              {:else if line.kind === "Seed" && line.seedStockId}
-                {@const stock = stockByLine.get(line.id)}
-                <div class="line-action-group">
-                  {#if stock && (stock.status === "Held" || stock.status === "PartlySown")}
-                    <button
-                      type="button"
-                      class="secondary"
-                      onclick={() => onStartBatch(seedStockPrefill(stock))}
-                    >
-                      <Sprout size={16} aria-hidden="true" />
-                      Sow from this
-                    </button>
-                  {/if}
-                  {#if onOpenSeedStock}
-                    <button
-                      type="button"
-                      class="secondary"
-                      onclick={() => onOpenSeedStock(line.seedStockId!)}
-                    >
-                      <PackageOpen size={16} aria-hidden="true" />
-                      Seed stock
-                    </button>
-                  {/if}
+          <ul class="detail-lines">
+            {#each seedItems as item (item.id)}
+              {@const draft = seedDrafts[item.id] ?? {
+                plantId: item.plantId ?? "",
+                locationId: item.locationId ?? "",
+              }}
+              <li class="seed-check-row">
+                <div class="seed-check-info">
+                  <strong>{item.description}</strong>
+                  <p class="muted line-meta">
+                    {formatSeedAmount(item.initialAmount, item.unit)}
+                    {#if item.seedsPerPacket}· {item.seedsPerPacket} seeds/pkt{/if}
+                    {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
+                    {#if item.sourceReference}· Lot {item.sourceReference}{/if}
+                  </p>
                 </div>
-              {:else if Number(line.batchCount) > 0}
-                <span class="status-pill paid">
-                  {Number(line.batchCount) === 1
-                    ? "Batch started"
-                    : `${line.batchCount} batches started`}
-                </span>
-              {:else}
-                <div class="line-action-group">
-                  {#if line.kind === "Seed"}
-                    <button
-                      type="button"
-                      class="secondary"
-                      disabled={seedBusy}
-                      onclick={() => convertLegacyLine(line.id)}
+                <div class="seed-check-fields">
+                  <label>
+                    Plant
+                    <select
+                      value={draft.plantId}
+                      onchange={(e) => {
+                        seedDrafts = {
+                          ...seedDrafts,
+                          [item.id]: {
+                            ...draft,
+                            plantId: e.currentTarget.value,
+                          },
+                        };
+                      }}
                     >
-                      <PackageOpen size={16} aria-hidden="true" />
-                      Add to seed stock
-                    </button>
-                  {/if}
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() =>
-                      onStartBatch({
-                        supplierId: purchase.supplierId,
-                        quantity: Number(line.quantity ?? 1),
-                        purchaseLineId: line.id,
-                        description: line.description,
-                        receivedOn: purchase.purchasedOn,
-                        source: batchSourceFor(line.kind),
-                      })}
-                  >
-                    <Sprout size={16} aria-hidden="true" />
-                    Start a batch
-                  </button>
+                      <option value="">Not linked yet</option>
+                      {#each plants as plant (plant.id)}
+                        <option value={plant.id}
+                          >{plantName(plant.commonName, plant.variety)}</option
+                        >
+                      {/each}
+                    </select>
+                  </label>
+                  <label>
+                    Stored in
+                    <select
+                      value={draft.locationId}
+                      onchange={(e) => {
+                        seedDrafts = {
+                          ...seedDrafts,
+                          [item.id]: {
+                            ...draft,
+                            locationId: e.currentTarget.value,
+                          },
+                        };
+                      }}
+                    >
+                      <option value="">Not set</option>
+                      {#each locations as loc (loc.id)}
+                        <option value={loc.id}>{loc.path ?? loc.name}</option>
+                      {/each}
+                    </select>
+                  </label>
                 </div>
-              {/if}
-            </div>
-          </li>
-        {/each}
-      </ul>
-    </section>
+              </li>
+            {/each}
+          </ul>
 
-    <section class="card stack receipt-panel" aria-label="Original invoice">
-      <div class="section-head">
-        <h2>Original invoice</h2>
-        {#if activeReceipt}
-          <a
-            class="small-button"
-            href="/api/purchases/receipts/{activeReceipt.id}"
-            target="_blank"
-            rel="noopener"
-          >
-            <ExternalLink size={16} aria-hidden="true" />
-            Open full screen
-          </a>
-        {/if}
-      </div>
-
-      {#if receipts.length > 1}
-        <div class="receipt-tabs" role="tablist" aria-label="Saved receipts">
-          {#each receipts as receipt, index (receipt.id)}
+          <div class="seed-check-actions">
             <button
               type="button"
-              role="tab"
-              class="secondary"
-              aria-selected={activeReceipt?.id === receipt.id}
-              onclick={() => (selectedReceiptId = receipt.id)}
+              class="inline-btn"
+              disabled={seedBusy}
+              onclick={saveSeedChecks}
             >
-              Receipt {index + 1}
+              <Check size={16} aria-hidden="true" />
+              Save seed details
             </button>
-          {/each}
-        </div>
-      {/if}
-
-      {#if activeReceipt}
-        {#if isImageReceipt(activeReceipt)}
-          <div class="receipt-image-wrap">
-            <img
-              class="receipt-image"
-              src="/api/purchases/receipts/{activeReceipt.id}"
-              alt="Saved invoice or receipt for {purchase.supplierName}"
-            />
+            <button
+              type="button"
+              class="secondary inline-btn"
+              onclick={() => (activeTab = "overview")}
+            >
+              Skip for now
+            </button>
           </div>
-        {:else}
-          <iframe
-            class="receipt-frame"
-            src="/api/purchases/receipts/{activeReceipt.id}"
-            title="Original invoice for {purchase.supplierName}"
-          ></iframe>
-        {/if}
+        </section>
+      {:else if activeTab === "invoice"}
+        <section class="card stack receipt-panel" aria-label="Original invoice">
+          <div class="section-head">
+            <h2>Original invoice</h2>
+            <div class="receipt-head-actions">
+              <label class="file-link">
+                <Paperclip size={16} aria-hidden="true" />
+                Add a receipt
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  disabled={busy}
+                  onchange={(event) => onAddReceipt(purchase.id, event)}
+                />
+              </label>
+              {#if activeReceipt}
+                <a
+                  class="small-button"
+                  href="/api/purchases/receipts/{activeReceipt.id}?download=true"
+                  download
+                >
+                  <FileDown size={16} aria-hidden="true" />
+                  Download the invoice
+                </a>
+                <a
+                  class="small-button"
+                  href="/api/purchases/receipts/{activeReceipt.id}"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  Open full screen
+                </a>
+              {/if}
+            </div>
+          </div>
+
+          {#if receipts.length > 1}
+            <div
+              class="receipt-tabs"
+              role="tablist"
+              aria-label="Saved receipts"
+            >
+              {#each receipts as receipt, index (receipt.id)}
+                <button
+                  type="button"
+                  role="tab"
+                  class="secondary"
+                  aria-selected={activeReceipt?.id === receipt.id}
+                  onclick={() => (selectedReceiptId = receipt.id)}
+                >
+                  Receipt {index + 1}
+                </button>
+              {/each}
+            </div>
+          {/if}
+
+          {#if activeReceipt}
+            {#if isImageReceipt(activeReceipt)}
+              <div class="receipt-image-wrap">
+                <img
+                  class="receipt-image"
+                  src="/api/purchases/receipts/{activeReceipt.id}"
+                  alt="Saved invoice or receipt for {purchase.supplierName}"
+                />
+              </div>
+            {:else}
+              <iframe
+                class="receipt-frame"
+                src="/api/purchases/receipts/{activeReceipt.id}"
+                title="Original invoice for {purchase.supplierName}"
+              ></iframe>
+            {/if}
+          {:else}
+            <div class="receipt-empty stack tight">
+              <FileText size={28} aria-hidden="true" />
+              <p class="muted">
+                No invoice or receipt has been saved for this purchase yet.
+              </p>
+            </div>
+          {/if}
+        </section>
       {:else}
-        <div class="receipt-empty stack tight">
-          <FileText size={28} aria-hidden="true" />
-          <p class="muted">
-            No invoice or receipt has been saved for this purchase yet.
-          </p>
-          <label class="file-link">
-            <Paperclip size={16} aria-hidden="true" />
-            Add a receipt
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
+        <section class="card stack" aria-label="Items bought">
+          <div class="section-head">
+            <h2>Items ({purchase.lines.length})</h2>
+            <span class="muted">{summary}</span>
+          </div>
+
+          <ul class="detail-lines">
+            {#each purchase.lines as line (line.id)}
+              <li class="detail-line">
+                <div class="line-main">
+                  <div class="line-title-row">
+                    <strong>{line.description}</strong>
+                    <span class="kind-pill kind-{line.kind.toLowerCase()}"
+                      >{line.kind}</span
+                    >
+                  </div>
+                  <p class="muted line-meta">
+                    {#if line.quantity !== null && line.quantity !== undefined}
+                      Qty {line.quantity} ·
+                    {/if}
+                    {money(Number(line.netCost))} + VAT {money(
+                      Number(line.vat),
+                    )}
+                    <strong class="line-gross"
+                      >({money(
+                        Number(line.netCost) + Number(line.vat),
+                      )})</strong
+                    >
+                  </p>
+                </div>
+                <div class="line-action">
+                  {#if line.kind === "Sundries"}
+                    <span class="muted">Supplies</span>
+                  {:else if line.kind === "Seed" && line.seedStockId}
+                    {@const stock = stockByLine.get(line.id)}
+                    <div class="line-action-group">
+                      {#if stock && (stock.status === "Held" || stock.status === "PartlySown")}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() => onStartBatch(seedStockPrefill(stock))}
+                        >
+                          <Sprout size={16} aria-hidden="true" />
+                          Sow from this
+                        </button>
+                      {/if}
+                      {#if onOpenSeedStock}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() => onOpenSeedStock(line.seedStockId!)}
+                        >
+                          <PackageOpen size={16} aria-hidden="true" />
+                          Seed stock
+                        </button>
+                      {/if}
+                    </div>
+                  {:else if Number(line.batchCount) > 0}
+                    <span class="status-pill paid">
+                      {Number(line.batchCount) === 1
+                        ? "Batch started"
+                        : `${line.batchCount} batches started`}
+                    </span>
+                  {:else}
+                    <div class="line-action-group">
+                      {#if line.kind === "Seed"}
+                        <button
+                          type="button"
+                          class="secondary"
+                          disabled={seedBusy}
+                          onclick={() => convertLegacyLine(line.id)}
+                        >
+                          <PackageOpen size={16} aria-hidden="true" />
+                          Add to seed stock
+                        </button>
+                      {/if}
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() =>
+                          onStartBatch({
+                            supplierId: purchase.supplierId,
+                            quantity: Number(line.quantity ?? 1),
+                            purchaseLineId: line.id,
+                            description: line.description,
+                            receivedOn: purchase.purchasedOn,
+                            source: batchSourceFor(line.kind),
+                          })}
+                      >
+                        <Sprout size={16} aria-hidden="true" />
+                        Start a batch
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </section>
+
+        <div class="card detail-actions">
+          {#if purchase.paidOn}
+            <button
+              type="button"
+              class="secondary"
               disabled={busy}
-              onchange={(event) => onAddReceipt(purchase.id, event)}
-            />
-          </label>
+              onclick={() => onSetPaid(purchase.id, null)}
+            >
+              <Coins size={16} aria-hidden="true" />
+              Mark as not paid
+            </button>
+          {:else}
+            <button
+              type="button"
+              disabled={busy}
+              onclick={() => onSetPaid(purchase.id, today())}
+            >
+              <Coins size={16} aria-hidden="true" />
+              Mark paid
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => onEdit(purchase)}
+          >
+            <Pencil size={16} aria-hidden="true" />
+            Change
+          </button>
+          {#if onOpenSupplier}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => onOpenSupplier(purchase.supplierId)}
+            >
+              Open supplier
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="link-button danger-link"
+            disabled={busy}
+            onclick={() => onVoid(purchase)}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Void
+          </button>
         </div>
       {/if}
-    </section>
-  </div>
+    </div>
+  {/key}
 </div>
 
 <style>
@@ -742,32 +771,21 @@
 
   .detail-actions {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--line);
   }
 
   .detail-actions button {
     width: auto;
   }
 
-  .detail-columns {
-    display: grid;
-    gap: 1rem;
-    align-items: start;
-  }
-
-  @media (min-width: 64rem) {
-    .detail-columns {
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    }
-
-    .receipt-panel {
-      position: sticky;
-      top: calc(var(--topbar-height, 3.5rem) + 1rem);
-    }
+  .receipt-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
   }
 
   .section-head {

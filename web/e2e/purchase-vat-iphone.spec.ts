@@ -104,10 +104,18 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await standIn(page, saved);
   await openPurchases(page);
 
+  await expect(
+    page.getByText("Step 1 of 3 · Supplier and invoice"),
+  ).toBeVisible();
   await page
     .locator("label", { hasText: /^\s*Supplier/ })
     .locator("select")
     .selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
+  await expect(
+    page.getByText("Step 2 of 3 · Items on the purchase"),
+  ).toBeVisible();
+
   const items = page.locator(".card", { has: page.getByLabel("Item") });
   const costs = page.getByLabel("Cost before VAT (£)");
   const vats = page.getByLabel("VAT (£)", { exact: true });
@@ -126,7 +134,6 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expect(vats.nth(0)).toHaveValue("0.07");
   await expect(vats.nth(1)).toHaveValue("0.07");
   await expect(vats.nth(2)).toHaveValue("0.06");
-  await expect(page.getByText("VAT at 20%: £0.20")).toBeVisible();
 
   // Edible plants are zero rated, and a figure typed in is kept.
   await rates.nth(2).selectOption("0");
@@ -135,12 +142,17 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expect(vats.nth(1)).toHaveValue("0.06");
   await vats.nth(0).fill("0.10");
   await expect(vats.nth(1)).toHaveValue("0.07");
+  await expectAccessible(page, "Purchases, adding one with VAT");
+
+  await button(page, "Next").click();
+  await expect(page.getByText("Step 3 of 3 · Totals and VAT")).toBeVisible();
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
   await expect(page.getByText("VAT at 20%: £0.17")).toBeVisible();
   await expect(page.getByText("Total with VAT: £1.16")).toBeVisible();
-  await expectAccessible(page, "Purchases, adding one with VAT");
+  await expectAccessible(page, "Purchases, totals and VAT");
 
-  // An emptied box goes back to the VAT worked out for it.
+  // Going back keeps the items, and an emptied box goes back to the VAT worked out for it.
+  await button(page, "Back").click();
   await vats.nth(0).fill("");
   await costs.nth(0).click();
   await expect(vats.nth(0)).toHaveValue("0.07");
@@ -149,11 +161,20 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await button(page, "Add another item").click();
   await items.nth(3).getByLabel("Item").fill("Typed by mistake");
   await costs.nth(3).fill("50");
-  await expect(page.getByText("Cost before VAT: £50.99")).toBeVisible();
   await items.nth(3).getByRole("button", { name: "Remove this item" }).click();
   await expect(items).toHaveCount(3);
-  await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
 
+  // An item with more than two decimal places is caught on Step 2 before totals.
+  await costs.nth(0).fill("0.335");
+  await button(page, "Next").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "up to two decimal places",
+  );
+  await costs.nth(0).fill("0.33");
+
+  await button(page, "Next").click();
+  await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
+  await expect(page.getByText("VAT at 20%: £0.13")).toBeVisible();
   await button(page, "Save purchase").click();
   await expect.poll(() => saved.length).toBe(1);
   const body = saved[0] as { lines: { netCost: number; vat: number }[] };
@@ -168,15 +189,23 @@ test("without the VAT rates, the VAT is typed in by hand", async ({ page }) => {
   await standIn(page, [], { ratesFail: true });
   await openPurchases(page);
 
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
+
   await expect(
     page.getByText(
       "The VAT rates couldn't be fetched just now, so please type in the VAT for each item.",
     ),
   ).toBeVisible();
   await expect(page.getByLabel("VAT rate")).toHaveCount(0);
+  await page.getByLabel("Item").fill("Compost");
   await page.getByLabel("Cost before VAT (£)").fill("10");
   await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue("");
   await page.getByLabel("VAT (£)", { exact: true }).fill("2");
+  await button(page, "Next").click();
   await expect(page.getByText("Total with VAT: £12.00")).toBeVisible();
 });
 
@@ -311,6 +340,8 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
     ),
   ).toBeVisible();
   await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-42");
+  await page.getByLabel("Invoice reference").fill("INV-42A");
+  await button(page, "Next").click();
 
   // Prefilled lines: matched 20% VAT on the batch line, kept-as-typed VAT on the compost line.
   const items = page.locator(".card", { has: page.getByLabel("Item") });
@@ -372,7 +403,6 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   await expect(batchCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
     "2.40",
   );
-  await page.getByLabel("Invoice reference").fill("INV-42A");
 
   await button(page, "Add another item").click();
   const addedCard = items.nth(1);
@@ -385,6 +415,7 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
   await expect(addedCard.getByLabel("VAT (£)", { exact: true })).toHaveValue(
     "0.00",
   );
+  await button(page, "Next").click();
 
   // First try returns 409 BatchLineRemoved and shows its plain-English message.
   await button(page, "Save changes").click();
@@ -521,12 +552,9 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
   const items = page.locator(".card.purchase-item");
   const notice = page.locator(".read-notice");
 
-  await expect(items).toHaveCount(3);
   await expect(notice).toBeFocused();
   await expect(notice).toHaveClass(/\bcaution\b/);
   await expect(supplier).toHaveValue(hillside);
-  await expect(page.getByLabel("VAT rate").nth(0)).toHaveValue("20");
-  await expect(page.getByLabel("VAT rate").nth(1)).toHaveValue("0");
   await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-30418");
   await expect(
     notice.getByText(
@@ -534,15 +562,6 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
     ),
   ).toBeVisible();
   await expect(notice.getByText("1 item needs checking.")).toBeVisible();
-  await expect(
-    items.nth(0).getByRole("heading", { name: "Item 1 of 3" }),
-  ).toBeVisible();
-  await expect(
-    items.nth(1).getByRole("heading", { name: "Item 2 of 3" }),
-  ).toBeVisible();
-  await expect(
-    items.nth(2).getByRole("heading", { name: "Item 3 of 3" }),
-  ).toBeVisible();
 
   // Routine details sit folded inside "What was filled in".
   await notice.getByText("What was filled in").click();
@@ -562,6 +581,25 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
     ),
   ).toBeVisible();
 
+  // Jumping to the item to check moves straight to Step 2 and focuses its Cost before VAT box.
+  await button(page, "Go to the item to check").click();
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toBeFocused();
+  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toHaveClass(
+    /\bfield-unsure\b/,
+  );
+  await expect(page.getByLabel("VAT rate").nth(0)).toHaveValue("20");
+  await expect(page.getByLabel("VAT rate").nth(1)).toHaveValue("0");
+  await expect(
+    items.nth(0).getByRole("heading", { name: "Item 1 of 3" }),
+  ).toBeVisible();
+  await expect(
+    items.nth(1).getByRole("heading", { name: "Item 2 of 3" }),
+  ).toBeVisible();
+  await expect(
+    items.nth(2).getByRole("heading", { name: "Item 3 of 3" }),
+  ).toBeVisible();
+
   await expect(
     items
       .nth(1)
@@ -575,18 +613,7 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
   await expect(
     items.nth(2).getByRole("button", { name: "Sundries", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("VAT at 20%: £11.47")).toBeVisible();
-  await expect(
-    page.getByText("The invoice's total is £159.28, with £23.17 of VAT."),
-  ).toBeVisible();
   await expectAccessible(page, "Purchases, invoice read with item to check");
-
-  // Jumping to the item to check focuses its Cost before VAT box.
-  await button(page, "Go to the item to check").click();
-  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toBeFocused();
-  await expect(items.nth(1).getByLabel("Cost before VAT (£)")).toHaveClass(
-    /\bfield-unsure\b/,
-  );
 
   // Dismissing the flag turns the amber notice blue and removes the jump button.
   await items
@@ -598,21 +625,33 @@ test("a read invoice fills in each item's VAT rate, the supplier and what to che
   await expect(button(page, "Go to the item to check")).toHaveCount(0);
   await expectAccessible(page, "Purchases, invoice read all checked");
 
+  // Step 3 checks VAT and the invoice's printed total.
+  await button(page, "Next").click();
+  await expect(page.getByText("VAT at 20%: £11.47")).toBeVisible();
+  await expect(
+    page.getByText("The invoice's total is £159.28, with £23.17 of VAT."),
+  ).toBeVisible();
+
   // Matching the invoice's printed total updates the totals card sentence.
+  await button(page, "Back").click();
   await items.nth(0).getByLabel("Cost before VAT (£)").fill("103.86");
+  await button(page, "Next").click();
   await expect(
     page.getByText("This matches the invoice's total."),
   ).toBeVisible();
 
-  // Clearing the form from inside the notice card leaves one empty item and focuses Supplier.
+  // Clearing the form from inside the notice card returns to Step 1 and focuses Supplier.
+  await button(page, "Back").click();
   await items.nth(0).getByLabel("Item").fill("Lavender 'Munstead' 9cm");
   await notice.getByRole("button", { name: "Clear the form" }).click();
-  await expect(items).toHaveCount(1);
-  await expect(items.nth(0).getByLabel("Item")).toHaveValue("");
   await expect(supplier).toHaveValue("");
   await expect(supplier).toBeFocused();
   await expect(page.getByLabel("Invoice reference")).toHaveValue("");
   await expect(button(page, "Clear the form")).toHaveCount(0);
+  await supplier.selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0).getByLabel("Item")).toHaveValue("");
 });
 
 test("jumping through several unsure items selects 0.00 on missing costs and clears flags on edit", async ({
@@ -706,8 +745,13 @@ test("reading an invoice locks the form, shows progress and returns focus on sto
     onRead: () => new Promise<string>((resolve) => (answer = resolve)),
   });
   await openPurchases(page);
-  const item = page.getByLabel("Item");
-  await item.fill("Compost 50L");
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
+  await page.getByLabel("Item").fill("Compost 50L");
+  await button(page, "Back").click();
 
   await fileInput(page).setInputFiles(pdf);
   const progressBar = page.getByRole("progressbar", {
@@ -720,13 +764,13 @@ test("reading an invoice locks the form, shows progress and returns focus on sto
   );
   await expect(page.locator(".reading-spinner")).toBeVisible();
 
-  // The form's fields and Save are disabled while reading; only Stop stays active.
+  // The form's fields and step controls are disabled while reading; only Stop stays active.
   await expect(
     page.locator("label", { hasText: /^\s*Supplier/ }).locator("select"),
   ).toBeDisabled();
-  await expect(item).toBeDisabled();
-  await expect(button(page, "Add another item")).toBeDisabled();
-  await expect(button(page, "Save purchase")).toBeDisabled();
+  await expect(page.getByLabel("Invoice reference")).toBeDisabled();
+  await expect(button(page, "Next")).toBeDisabled();
+  await expect(button(page, "Cancel")).toBeDisabled();
   await expect(button(page, "Stop reading the invoice")).toBeEnabled();
   await expectAccessible(page, "Purchases, reading an invoice");
 
@@ -740,10 +784,11 @@ test("reading an invoice locks the form, shows progress and returns focus on sto
   ).toBeVisible();
   await expect(button(page, "Fill in from an invoice")).toBeFocused();
   await expect(page.locator(".reading-progress")).toHaveCount(0);
-  await expect(item).toBeEnabled();
-  await expect(item).toHaveValue("Compost 50L");
+  await expect(button(page, "Next")).toBeEnabled();
   await expect(button(page, "Clear the form")).toHaveCount(0);
   await expectAccessible(page, "Purchases, stopped reading an invoice");
+  await button(page, "Next").click();
+  await expect(page.getByLabel("Item")).toHaveValue("Compost 50L");
   answer(streamed);
 });
 
@@ -842,6 +887,8 @@ test("pressing Change while an invoice is reading cancels the read and keeps the
   await page.waitForTimeout(150);
 
   await expect(page.getByLabel("Invoice reference")).toHaveValue("INV-SAVED");
+  await expect(page.locator(".read-notice")).toHaveCount(0);
+  await button(page, "Next").click();
   const items = page.locator(".card.purchase-item");
   await expect(items).toHaveCount(1);
   await expect(items.nth(0).getByLabel("Item")).toHaveValue("Saved compost");
@@ -851,8 +898,8 @@ test("pressing Change while an invoice is reading cancels the read and keeps the
   await expect(items.nth(0).getByLabel("VAT (£)", { exact: true })).toHaveValue(
     "5.00",
   );
-  await expect(page.locator(".read-notice")).toHaveCount(0);
 
+  await button(page, "Next").click();
   await button(page, "Save changes").click();
   await expect.poll(() => corrections.length).toBe(1);
   expect(corrections[0].id).toBe(purchaseId);
@@ -943,10 +990,12 @@ test("a backdated invoice at 17.5% opens with £17.50 VAT on £100 and no false 
 
   const notice = page.locator(".read-notice");
   await expect(notice).toHaveClass(/\bdone\b/);
+  await button(page, "Next").click();
   await expect(page.getByLabel("VAT rate")).toHaveValue("17.5");
   await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue(
     "17.50",
   );
+  await button(page, "Next").click();
   await expect(page.getByText("VAT at 17.5%: £17.50")).toBeVisible();
   await expect(page.getByText("Total with VAT: £117.50")).toBeVisible();
   await expect(
@@ -954,10 +1003,13 @@ test("a backdated invoice at 17.5% opens with £17.50 VAT on £100 and no false 
   ).toBeVisible();
 
   // Moving the date across the rate change updates untyped lines to today's standard rate.
+  await button(page, "Back").click();
+  await button(page, "Back").click();
   await page
     .locator("fieldset.day-picker")
     .getByRole("button", { name: "Today" })
     .click();
+  await button(page, "Next").click();
   await expect(page.getByLabel("VAT rate")).toHaveValue("20");
   await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue(
     "20.00",
@@ -1137,6 +1189,11 @@ test("seed, plants and sundries fit on one row, save kind, and start a seed lot 
   });
 
   await openPurchases(page);
+  await page
+    .locator("label", { hasText: /^\s*Supplier/ })
+    .locator("select")
+    .selectOption({ label: "Hillside Plants" });
+  await button(page, "Next").click();
 
   const kindGroup = page.getByRole("group", { name: "What it is" });
   const seedButton = kindGroup.getByRole("button", {
@@ -1186,16 +1243,13 @@ test("seed, plants and sundries fit on one row, save kind, and start a seed lot 
   await expect(seedButton).toHaveAttribute("aria-pressed", "true");
 
   // Saving a Seed line sends kind: "Seed".
-  await page
-    .locator("label", { hasText: /^\s*Supplier/ })
-    .locator("select")
-    .selectOption({ label: "Hillside Plants" });
   await page.getByLabel("Item").fill("Sweet pea seed");
   await page.getByLabel("Quantity").fill("3");
   await page.getByLabel("Cost before VAT (£)").fill("6.00");
   await page.getByLabel("VAT rate").selectOption("0");
   await expectAccessible(page, "Purchases, adding a seed item");
 
+  await button(page, "Next").click();
   await button(page, "Save purchase").click();
   await expect.poll(() => saved.length).toBe(1);
   const posted = saved[0] as { lines: { description: string; kind: string }[] };

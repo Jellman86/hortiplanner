@@ -140,9 +140,182 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
     page.getByRole("list", { name: "Photos of this batch" }).locator("img"),
   ).toHaveCount(1);
 
+  // Edit batch uses a 3-step wizard with Back, Next and Skip optional details.
+  await expect(
+    page.getByText("Step 1 of 3 · Core batch details"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByText("Step 2 of 3 · Starting date and count"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByText("Step 3 of 3 · Supplier, lot and origin"),
+  ).toBeVisible();
+  await page.getByLabel("Lot or reference").fill("PKT-88");
+  await page
+    .getByRole("button", { name: "Check the changes", exact: true })
+    .click();
+  await expect(page.locator(".batch-check")).toContainText("Not set → PKT-88");
+  await page
+    .getByRole("button", { name: "Change something else", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Back", exact: true }).first().click();
+  await expect(
+    page.getByText("Step 2 of 3 · Starting date and count"),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Skip optional details", exact: true })
+    .click();
+  await expect(page.locator(".batch-check")).toContainText("Not set → PKT-88");
+
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("Tray Overview collapses secondary actions on a phone and keeps them expanded on desktop", async ({
+  page,
+}) => {
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/containers/by-label/C000001": {
+        id: "0193a6f0-0000-7000-8000-0000000000c1",
+        labelCode: "C000001",
+        kind: "Tray",
+        contents: [
+          {
+            batchId: "0193a6f0-0000-7000-8000-0000000000b1",
+            traceabilityCode: "B000001",
+            plantId: "0193a6f0-0000-7000-8000-0000000000a1",
+            commonName: "Forking Larkspur",
+            variety: "King size Scarlett",
+            quantity: 20,
+            source: "SeedLot",
+            notCounted: false,
+            rough: false,
+          },
+        ],
+        locationId: null,
+        locationName: "Greenhouse 1",
+        potSizeId: null,
+        potSizeName: "9cm",
+        stage: "Sown",
+        stageSince: "2026-11-10T09:00:00Z",
+        startedAt: "2026-11-10T09:00:00Z",
+      },
+      "/api/containers/0193a6f0-0000-7000-8000-0000000000c1/history": [
+        {
+          eventId: "0193a6f0-0000-7000-8000-0000000000e1",
+          type: "Sown",
+          occurredAt: "2026-11-10T09:00:00Z",
+          quantity: 20,
+          recordedBy: "Test owner",
+          undone: false,
+          details: null,
+        },
+      ],
+      "/api/batches/0193a6f0-0000-7000-8000-0000000000b1": {
+        id: "0193a6f0-0000-7000-8000-0000000000b1",
+        traceabilityCode: "B000001",
+        plantId: "0193a6f0-0000-7000-8000-0000000000a1",
+        source: "SeedLot",
+        sourceReference: null,
+        supplierId: null,
+        motherPlant: null,
+        originCountry: "GB",
+        sowBy: null,
+        sownAs: "Counted",
+        sownAmount: null,
+        packetShare: null,
+        packetSays: null,
+        motherPlantId: null,
+        startedAt: "2026-11-10T09:00:00Z",
+        quantity: 20,
+        startCanChange: true,
+        receivedPassports: 0,
+        splitInto: 0,
+      },
+      "/api/plants": [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000a1",
+          commonName: "Forking Larkspur",
+          variety: "King size Scarlett",
+          archived: false,
+          prices: [],
+        },
+      ],
+    };
+    await route.fulfill({
+      json: Object.hasOwn(data, url.pathname) ? data[url.pathname] : [],
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByLabel("Scan a label").fill("C000001");
+  await page.getByLabel("Scan a label").press("Enter");
+  await expect(page.getByRole("heading", { name: "C000001" })).toBeVisible();
+
+  // Tab switching: Edit batch -> History -> Overview returns cleanly to Overview.
+  await page.getByRole("button", { name: "Edit batch" }).click();
+  await expect(
+    page.getByText("Step 1 of 3 · Core batch details"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^History/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "What's happened" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Germinated", exact: true }),
+  ).toBeVisible();
+
+  // Likely next step is visible immediately; secondary groups start collapsed on a phone.
+  await expect(
+    page.getByRole("button", { name: "Germinated", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Move", exact: true }),
+  ).toBeHidden();
+  const toggle = page.getByRole("button", { name: /^More actions \(\d+\)$/ });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await toggle.click();
+  await expect(
+    page.getByRole("button", { name: "Hide more actions", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Move", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Grow and move")).toBeVisible();
+  await expect(page.getByText("Care and records")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Hide more actions", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Move", exact: true }),
+  ).toBeHidden();
+
+  // At desktop width (>= 900px), the secondary panel stays expanded without the mobile toggle.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(toggle).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Move", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Grow and move")).toBeVisible();
+  await expect(page.getByText("Care and records")).toBeVisible();
 });

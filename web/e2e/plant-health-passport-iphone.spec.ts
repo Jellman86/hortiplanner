@@ -206,7 +206,18 @@ test("plant health hold and consignment passport preview work end to end", async
   await button(page, "Open this label").click();
   await expect(page.getByRole("heading", { name: "C000001" })).toBeVisible();
 
-  // 1. Record a suspected pest examination -> tray shows plant health hold.
+  // 1. On a phone, secondary tray actions start collapsed behind More actions.
+  await expect(button(page, "Record a plant health examination")).toBeHidden();
+  const moreToggle = page.getByRole("button", {
+    name: /^More actions \(\d+\)$/,
+  });
+  await expect(moreToggle).toHaveAttribute("aria-expanded", "false");
+  await moreToggle.click();
+  await expect(
+    page.getByRole("button", { name: "Hide more actions" }),
+  ).toHaveAttribute("aria-expanded", "true");
+
+  // Record a suspected pest examination -> tray shows plant health hold.
   await button(page, "Record a plant health examination").click();
   await expect(
     page.getByRole("heading", { name: "Record a plant health examination" }),
