@@ -33,6 +33,12 @@ Opening any tray shows five tabs:
 - **Costs and takings** *(owner only)*: seed or plant share, pot allowances, extra costs, per-plant cost, and sales from this batch.
 - **History:** full chronological log of every event, who recorded it, and any undone actions.
 
+![Tabbed tray Overview screen on desktop showing tray contents, recent activity, Likely next step, Grow and move, and Care and records](../images/tray-desktop-light.png)
+
+| Phone tray view with collapsible More actions | 3-step Edit batch mobile wizard |
+| --- | --- |
+| <img src="../images/tray-phone-light.png" width="260" alt="Phone tray screen showing Likely next step buttons above the collapsible More actions toggle"> | <img src="../images/edit-batch-phone-light.png" width="260" alt="Phone Edit batch step 1 of 3 wizard showing progress bar and core batch details"> |
+
 ### Common tray actions
 
 - **Germinated:** enter an exact count, a rough guess (marked as "about" so many), or **Not sure yet**. For seed sown by weight, Hortiplanner can suggest an estimate based on earlier batches of the same plant.
@@ -49,6 +55,8 @@ Under **Production**, trays are grouped by stage with live totals (including unc
 
 - Filter by stage, place, or search term.
 - Select multiple trays to run bulk actions in one go: **Germinated**, **Move**, **Treat**, **Mark ready**, or print **A4 label sheets**.
+
+![Production overview screen showing stage filter pills with plant counts, place and supplier filters, and the tray table](../images/production-desktop-light.png)
 
 ## Places, climate, and repeating jobs
 

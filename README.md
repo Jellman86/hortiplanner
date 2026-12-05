@@ -20,6 +20,14 @@
 
 Hortiplanner is built for the people doing the work at the bench. Scan a label, press what happened, and get on with the day. Stock counts, survival figures, plant labels, and UK Plant Passport records come straight from that daily work, with no separate paperwork.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/record-work-desktop-dark.png">
+    <img src="docs/images/record-work-desktop-light.png" alt="Hortiplanner Record work dashboard showing label scanning, recent activity with Do it again and Undo, live nursery totals, and plants at each stage" width="100%">
+  </picture>
+</p>
+<p align="center"><sub>Screenshots use Hortiplanner's built-in example data; no real nursery or customer records are shown. See <a href="docs/images/README.md">screenshot capture notes</a>.</sub></p>
+
 ## What it does
 
 - **Production tracking and daily work:** Record sowing, cuttings from numbered mother plants, bought-in stock, germination (including uncounted seed and rough seedling counts), pricking out, potting on, moves, losses, treatments, stock counts, and tray sales. Every change is stored in an append-only event log with one-press repeats, undo, and batch photo strips. Trays open onto a tabbed screen (**Overview**, **About this plant**, **Edit batch**, **Costs and takings**, **History**) with collapsible secondary actions on a phone and guided multi-step wizards.

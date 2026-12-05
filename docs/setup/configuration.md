@@ -67,3 +67,5 @@ Every person can open **Settings** > **My account** to:
 - Switch appearance between **Light**, **Dark**, and **Match device**.
 - Choose one of 10 botanical app icons for their browser or home-screen web app.
 - Upload a profile picture, manage their password, passkeys, and bench PIN, and mute optional sign-in tunes.
+
+![My account screen showing Light, Dark, and Match device appearance controls alongside the 10 selectable botanical app icons](../images/settings-account-desktop-light.png)

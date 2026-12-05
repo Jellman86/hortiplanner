@@ -820,6 +820,7 @@
 
   .toolbar {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
