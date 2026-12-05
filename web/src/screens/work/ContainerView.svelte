@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Clock from "@lucide/svelte/icons/clock";
   import Flower2 from "@lucide/svelte/icons/flower-2";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
@@ -28,6 +29,8 @@
     focusHeading,
     onStepChange,
     pushStep,
+    pushSteps,
+    replaceSteps,
     stepOf,
   } from "../../lib/steps";
   import { api } from "../../api/client";
@@ -99,13 +102,27 @@
   let addingCost = $state<string | null>(null);
   let costing = $state<string | null>(null);
   let viewingHistory = $state(false);
+  let showMoreActions = $state(false);
   let selectedBatchId = $state<string | null>(null);
+  // Reset the mobile secondary-actions toggle when opening a different tray.
+  let previousLabel = $state("");
+  $effect(() => {
+    if (label !== previousLabel) {
+      previousLabel = label;
+      showMoreActions = false;
+    }
+  });
   const lineOf = (batchId: string | null) =>
     container?.contents.find((line) => line.batchId === batchId);
   const activeLine = $derived(
     lineOf(selectedBatchId) ?? container?.contents[0] ?? null,
   );
   type TrayTab = "overview" | "plant" | "edit" | "costing" | "history";
+  type TraySectionState = {
+    tab: TrayTab;
+    batchId: string | null;
+    plantId: string | null;
+  };
   const activeTab = $derived<TrayTab>(
     cardPlant !== null
       ? "plant"
@@ -177,43 +194,76 @@
   });
 
   function clearTabState() {
+    action = null;
+    addingCost = null;
     cardPlant = null;
     editing = null;
     costing = null;
     viewingHistory = false;
   }
 
+  function currentSectionState(): TraySectionState {
+    return {
+      tab: activeTab,
+      batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+      plantId: cardPlant,
+    };
+  }
+
+  function pushSection(next: TraySectionState) {
+    pushSteps({
+      traySection: next,
+      trayAction: null,
+      trayAddCost: null,
+    });
+  }
+
   function openOverview() {
-    if (activeTab !== "overview") {
-      back();
-    }
+    if (activeTab === "overview") return;
+    clearTabState();
+    pushSection({
+      tab: "overview",
+      batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+      plantId: null,
+    });
+    void focusHeading();
   }
 
   function openCard(plantId: string) {
     if (activeTab === "plant" && cardPlant === plantId) return;
     clearTabState();
     cardPlant = plantId;
-    pushStep("trayCard", plantId);
+    pushSection({
+      tab: "plant",
+      batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+      plantId,
+    });
   }
 
   function openEdit(batchId: string) {
     if (activeTab === "edit" && editing === batchId) return;
     saved = "";
     clearTabState();
+    selectedBatchId = batchId;
     editing = batchId;
-    pushStep("trayEdit", batchId);
+    pushSection({ tab: "edit", batchId, plantId: null });
   }
 
   function openCost(batchId: string, owner: boolean) {
     if (owner && activeTab === "costing" && costing === batchId) return;
     saved = "";
     clearTabState();
+    selectedBatchId = batchId;
     if (owner) {
       costing = batchId;
-      pushStep("trayCosting", batchId);
+      pushSection({ tab: "costing", batchId, plantId: null });
     } else {
       addingCost = batchId;
-      pushStep("trayAddCost", batchId);
+      pushSteps({
+        traySection: { tab: "overview", batchId, plantId: null },
+        trayAction: null,
+        trayAddCost: batchId,
+      });
     }
     void focusHeading();
   }
@@ -222,7 +272,19 @@
     if (activeTab === "history") return;
     clearTabState();
     viewingHistory = true;
-    pushStep("trayHistory", "history");
+    pushSection({
+      tab: "history",
+      batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+      plantId: null,
+    });
+  }
+
+  function selectBatch(item: Schemas["ContainerLine"]) {
+    selectedBatchId = item.batchId;
+    if (activeTab === "plant") cardPlant = item.plantId;
+    if (activeTab === "edit") editing = item.batchId;
+    if (activeTab === "costing") costing = item.batchId;
+    replaceSteps({ traySection: currentSectionState() });
   }
 
   // The tray asks only while nobody has answered, here or in a cost still waiting on this device.
@@ -251,11 +313,15 @@
 
   function stepped() {
     action = stepOf<TrayAction>("trayAction");
-    cardPlant = stepOf<string>("trayCard");
-    editing = stepOf<string>("trayEdit");
     addingCost = stepOf<string>("trayAddCost");
-    costing = stepOf<string>("trayCosting");
-    viewingHistory = stepOf<string>("trayHistory") !== null;
+    const section = stepOf<TraySectionState>("traySection");
+    if (section?.batchId) {
+      selectedBatchId = section.batchId;
+    }
+    cardPlant = section?.tab === "plant" ? (section.plantId ?? null) : null;
+    editing = section?.tab === "edit" ? (section.batchId ?? null) : null;
+    costing = section?.tab === "costing" ? (section.batchId ?? null) : null;
+    viewingHistory = section?.tab === "history";
     void focusHeading();
   }
 
@@ -476,12 +542,7 @@
           <button
             type="button"
             aria-pressed={activeLine?.batchId === item.batchId}
-            onclick={() => {
-              selectedBatchId = item.batchId;
-              if (activeTab === "plant") cardPlant = item.plantId;
-              if (activeTab === "edit") editing = item.batchId;
-              if (activeTab === "costing") costing = item.batchId;
-            }}
+            onclick={() => selectBatch(item)}
           >
             {plantName(item.commonName, item.variety)}
             <span class="chip-count">{item.traceabilityCode}</span>
@@ -519,21 +580,15 @@
               Edit batch
             </button>
           {/if}
-          {#if onTrace}
-            <button type="button" onclick={() => onTrace(activeLine.batchId)}>
-              <Route size={17} aria-hidden="true" />
-              Trace this batch
+          {#if onTrace && isOn("Costs") && !fromDevice}
+            <button
+              type="button"
+              aria-current={activeTab === "costing" ? "page" : undefined}
+              onclick={() => openCost(activeLine.batchId, true)}
+            >
+              <PoundSterling size={17} aria-hidden="true" />
+              Costs and takings
             </button>
-            {#if isOn("Costs") && !fromDevice}
-              <button
-                type="button"
-                aria-current={activeTab === "costing" ? "page" : undefined}
-                onclick={() => openCost(activeLine.batchId, true)}
-              >
-                <PoundSterling size={17} aria-hidden="true" />
-                Costs and takings
-              </button>
-            {/if}
           {/if}
         {/if}
         {#if history.length > 0}
@@ -709,40 +764,80 @@
               {/if}
 
               {#if growActions.length > 0 || careActions.length > 0}
-                <div class="card tray-action-panel stack">
-                  {#if growActions.length > 0}
-                    <div class="tray-action-block">
-                      <p class="tray-action-eyebrow">Grow and move</p>
-                      <div class="other-actions">
-                        {#each growActions as item (item)}
-                          <button
-                            class="secondary"
-                            disabled={busy}
-                            onclick={() => choose(item)}
-                            >{actionLabels[item]}</button
-                          >
-                        {/each}
-                      </div>
-                    </div>
+                {@const secondaryCount =
+                  growActions.length + careActions.length}
+                <div
+                  class="tray-secondary-actions"
+                  class:expanded={showMoreActions || first.length === 0}
+                >
+                  {#if first.length > 0}
+                    <button
+                      type="button"
+                      class="secondary tray-more-toggle"
+                      aria-expanded={showMoreActions}
+                      aria-controls="tray-secondary-panel"
+                      onclick={() => (showMoreActions = !showMoreActions)}
+                    >
+                      <span>
+                        {showMoreActions
+                          ? "Hide more actions"
+                          : `More actions (${secondaryCount})`}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        class="tray-more-chevron"
+                      />
+                    </button>
                   {/if}
-                  {#if careActions.length > 0}
-                    <div class="tray-action-block">
-                      <p class="tray-action-eyebrow">Care and records</p>
-                      <div class="other-actions">
-                        {#each careActions as item (item)}
-                          <button
-                            class="secondary"
-                            disabled={busy}
-                            onclick={() => choose(item)}
-                            >{actionLabels[item]}</button
-                          >
-                        {/each}
+                  <div
+                    id="tray-secondary-panel"
+                    class="card tray-action-panel stack"
+                  >
+                    {#if growActions.length > 0}
+                      <div class="tray-action-block">
+                        <p class="tray-action-eyebrow">Grow and move</p>
+                        <div class="other-actions">
+                          {#each growActions as item (item)}
+                            <button
+                              class="secondary"
+                              disabled={busy}
+                              onclick={() => choose(item)}
+                              >{actionLabels[item]}</button
+                            >
+                          {/each}
+                        </div>
                       </div>
-                    </div>
-                  {/if}
+                    {/if}
+                    {#if careActions.length > 0}
+                      <div class="tray-action-block">
+                        <p class="tray-action-eyebrow">Care and records</p>
+                        <div class="other-actions">
+                          {#each careActions as item (item)}
+                            <button
+                              class="secondary"
+                              disabled={busy}
+                              onclick={() => choose(item)}
+                              >{actionLabels[item]}</button
+                            >
+                          {/each}
+                        </div>
+                      </div>
+                    {/if}
+                  </div>
                 </div>
               {/if}
 
+              {#if onTrace && activeLine}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => onTrace(activeLine.batchId)}
+                >
+                  <Route size={16} aria-hidden="true" />
+                  Trace this batch
+                </button>
+              {/if}
               <PrintButton
                 href="/api/labels/containers/{encodeURIComponent(
                   container.labelCode,

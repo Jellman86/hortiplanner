@@ -388,7 +388,7 @@ internal static class SeedStockEndpoints
         string? notes) =>
         Clean(description) is { Length: <= LongestDescription }
         && Enum.IsDefined(unit)
-        && initialAmount is > 0 and <= MaxAmount
+        && decimal.Round(initialAmount, 3) is > 0 and <= MaxAmount
         && (seedsPerPacket is null or (> 0 and <= 1_000_000))
         && (packetSays is null || packetSays.Trim().Length <= LongestShortText)
         && (sourceReference is null || sourceReference.Trim().Length <= LongestShortText)

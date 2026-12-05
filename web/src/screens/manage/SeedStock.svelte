@@ -4,7 +4,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Sprout from "@lucide/svelte/icons/sprout";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { originCountries } from "../../lib/countries";
   import { isoDay } from "../../lib/days";
@@ -172,6 +172,7 @@
   }
 
   let addStep = $state<1 | 2 | 3>(1);
+  let stepHeading = $state<HTMLHeadingElement>();
   const addSteps: readonly string[] = [
     "What seed is this?",
     "Storage and packet details",
@@ -183,18 +184,101 @@
     "Grams",
   ];
 
+  function numericText(raw: string | number | null | undefined): string {
+    return raw == null ? "" : String(raw).trim();
+  }
+
+  function isValidInitialAmount(
+    raw: string | number | null | undefined,
+  ): boolean {
+    const trimmed = numericText(raw);
+    if (!trimmed) return false;
+    const value = Number(trimmed);
+    return Number.isFinite(value) && value >= 0.001 && value <= 1_000_000;
+  }
+
+  function isValidMoney(raw: string | number | null | undefined): boolean {
+    const trimmed = numericText(raw);
+    if (!trimmed) return false;
+    const value = Number(trimmed);
+    return (
+      Number.isFinite(value) &&
+      value > 0 &&
+      value <= 100_000_000 &&
+      Math.abs(value * 100 - Math.round(value * 100)) < 1e-6
+    );
+  }
+
   const step1Ready = $derived(
-    description.trim().length > 0 && Number(initialAmount) > 0,
+    description.trim().length > 0 && isValidInitialAmount(initialAmount),
   );
 
+  async function focusStepHeading() {
+    await tick();
+    stepHeading?.focus({ preventScroll: true });
+  }
+
+  function validateSeedDraft(upToStep: 1 | 2 | 3): {
+    step: 1 | 2 | 3;
+    message: string;
+  } | null {
+    if (!description.trim()) {
+      return {
+        step: 1,
+        message: "Please enter a description for this seed stock.",
+      };
+    }
+    if (!isValidInitialAmount(initialAmount)) {
+      return {
+        step: 1,
+        message:
+          "Please enter a starting amount of at least 0.001, up to 1,000,000.",
+      };
+    }
+    const seedsText = numericText(seedsPerPacket);
+    if (upToStep >= 2 && seedsText) {
+      const count = Number(seedsText);
+      if (!Number.isInteger(count) || count < 1 || count > 1_000_000) {
+        return {
+          step: 2,
+          message:
+            "Please enter a whole number of seeds per packet, or leave it blank.",
+        };
+      }
+    }
+    if (upToStep >= 3) {
+      if (!/^[A-Za-z]{2}$/.test(originCountry.trim())) {
+        return {
+          step: 3,
+          message: "Please choose a two-letter country of origin.",
+        };
+      }
+      const costText = numericText(costAmount);
+      if (isOwner && isOn("Costs") && !costNothing && costText) {
+        if (!isValidMoney(costText)) {
+          return {
+            step: 3,
+            message:
+              "Please enter a cost greater than zero with up to two decimal places, or leave it blank.",
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   function nextAddStep() {
-    if (addStep === 1 && !step1Ready) {
-      problem = "Please enter a description and how much seed you have.";
+    const issue = validateSeedDraft(addStep);
+    if (issue) {
+      addStep = issue.step;
+      problem = issue.message;
+      void focusStepHeading();
       return;
     }
     problem = "";
     if (addStep < 3) {
       addStep = (addStep + 1) as 1 | 2 | 3;
+      void focusStepHeading();
     }
   }
 
@@ -202,6 +286,7 @@
     problem = "";
     if (addStep > 1) {
       addStep = (addStep - 1) as 1 | 2 | 3;
+      void focusStepHeading();
     }
   }
 
@@ -228,17 +313,26 @@
     if (read.sowBy) {
       sowBy = read.sowBy;
     }
-    if (isOwner && read.price && !costAmount.trim()) {
+    if (isOwner && read.price && !numericText(costAmount)) {
       costAmount = Number(read.price).toFixed(2);
     }
   }
 
-  const saveNew = (event: SubmitEvent) => {
-    event.preventDefault();
+  const saveDraft = () => {
+    const issue = validateSeedDraft(3);
+    if (issue) {
+      addStep = issue.step;
+      problem = issue.message;
+      void focusStepHeading();
+      return;
+    }
+
     return attempt(async () => {
       busy = true;
       problem = "";
       try {
+        const costText = numericText(costAmount);
+        const seedsText = numericText(seedsPerPacket);
         const parsedCost =
           isOwner && isOn("Costs") && costNothing
             ? {
@@ -250,12 +344,12 @@
                 includesVat: null,
                 note: null,
               }
-            : isOwner && isOn("Costs") && costAmount.trim()
+            : isOwner && isOn("Costs") && costText
               ? {
                   eventId: crypto.randomUUID(),
                   answer: "Amount" as const,
                   acquiredOn: todayIso,
-                  amount: Number(costAmount),
+                  amount: Number(costText),
                   vatBand: "Zero" as const,
                   includesVat: true,
                   note: null,
@@ -270,10 +364,8 @@
             supplierId: supplierId || null,
             locationId: locationId || null,
             unit,
-            initialAmount: Number(initialAmount),
-            seedsPerPacket: seedsPerPacket.trim()
-              ? Number(seedsPerPacket)
-              : null,
+            initialAmount: Number(numericText(initialAmount)),
+            seedsPerPacket: seedsText ? Number(seedsText) : null,
             packetSays: optional(packetSays),
             sourceReference: optional(sourceReference),
             sowBy: sowBy || null,
@@ -297,6 +389,16 @@
         busy = false;
       }
     }, setProblem);
+  };
+
+  const saveNew = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (addStep < 3) {
+      nextAddStep();
+      return;
+    }
+    return saveDraft();
   };
 </script>
 
@@ -350,9 +452,12 @@
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-      <form class="form-card stack" onsubmit={saveNew}>
+      <form class="form-card stack" onsubmit={saveNew} novalidate>
         {#key addStep}
           <div class="stack wizard-step">
+            <h2 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
+              {addSteps[addStep - 1]}
+            </h2>
             {#if addStep === 1}
               <ReadLabel onUse={(read) => applyPacketRead(read)} />
               <label>
@@ -492,12 +597,17 @@
             </button>
           {/if}
           {#if addStep < 3}
-            <button type="button" disabled={busy} onclick={nextAddStep}>
+            <button type="submit" disabled={busy}>
               Next
               <ArrowRight size={16} aria-hidden="true" />
             </button>
             {#if step1Ready}
-              <button type="submit" class="secondary" disabled={busy}>
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={saveDraft}
+              >
                 Skip details and save
               </button>
             {/if}

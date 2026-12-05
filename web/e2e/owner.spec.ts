@@ -305,11 +305,13 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Add a purchase").click();
   await chooser(page, "Supplier").selectOption({ label: "Hillside Plants" });
   await page.getByLabel("Invoice reference").fill("INV-204");
+  await button(page, "Next").click();
   await page.getByLabel("Item").fill("Compost");
   await page.getByLabel("Cost before VAT (£)").fill("45.50");
   // The VAT is worked out at the standard rate, and the totals are there to check against the invoice.
   await expect(chooser(page, "VAT rate")).toHaveValue("20");
   await expect(page.getByLabel("VAT (£)", { exact: true })).toHaveValue("9.10");
+  await button(page, "Next").click();
   await expect(page.getByText("VAT at 20%: £9.10")).toBeVisible();
   await expect(page.getByText("Total with VAT: £54.60")).toBeVisible();
   await button(page, "Save purchase").click();
@@ -317,6 +319,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     page.getByRole("heading", { name: "Hillside Plants" }),
   ).toBeVisible();
   await expect(page.getByText("£54.60").first()).toBeVisible();
+  await button(page, "Invoice").click();
   await page
     .getByLabel("Add a receipt")
     .first()
@@ -329,6 +332,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     page.getByRole("link", { name: "Download the invoice" }),
   ).toBeVisible();
   await expectAccessible(page, "Purchases");
+  await button(page, "Overview").click();
   await button(page, "Mark paid").click();
   await button(page, "Back to purchases").click();
   await expect(page.getByText("Nothing is owed to suppliers.")).toBeVisible();
@@ -874,9 +878,21 @@ test("the owner sets up the nursery and staff can sign in", async ({
     await page.getByLabel("Scan a label").press("Enter");
   }
 
+  async function openTrayAction(targetPage: Page, name: string) {
+    const actionButton = button(targetPage, name);
+    if (!(await actionButton.isVisible())) {
+      await targetPage
+        .getByRole("button", { name: /^More actions \(\d+\)$/ })
+        .click();
+    }
+    await actionButton.click();
+  }
+
   // A batch's details can be corrected; the change is shown to check first.
   await scan(label);
   await button(page, "Edit batch").click();
+  await button(page, "Next").click();
+  await button(page, "Next").click();
   await page.getByLabel("Lot or reference").fill("Packet 12");
   await button(page, "Check the changes").click();
   await expect(page.locator(".batch-check")).toContainText(
@@ -960,7 +976,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("heading", { name: label })).toBeVisible();
 
   // Move it. The scan box is ready for a USB scanner straight away.
-  await button(page, "Move").click();
+  await openTrayAction(page, "Move");
   await expect(page.getByLabel("Scan the place's label")).toBeFocused();
   await expectAccessible(page, "Move");
   await button(page, "Greenhouse 2").click();
@@ -970,7 +986,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Pot on part of it, which makes a new label. It starts at the whole tray.
   await scan(label);
-  await button(page, "Pot on").click();
+  await openTrayAction(page, "Pot on");
   await expect(page.getByTestId("quantity")).toHaveText("37");
   await button(page, "Type a number instead").click();
   await page.getByLabel("How many", { exact: true }).fill("11");
@@ -991,7 +1007,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   // Count what's left.
   await scan(label);
   await expect(page.getByText("26 Lavender 'Munstead'")).toBeVisible();
-  await button(page, "Count").click();
+  await openTrayAction(page, "Count");
   await expect(page.getByTestId("quantity")).toHaveText("26");
   await button(page, "−1").click();
   await button(page, "Done").click();
@@ -1000,7 +1016,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // A treatment, then a note.
   await scan(label);
-  await button(page, "Treated").click();
+  await openTrayAction(page, "Treated");
   await page.getByLabel("Product").fill("Neem oil");
   await page.getByLabel("Dose").fill("5ml per litre");
   await page.getByLabel("Area or crop treated").fill("Tray");
@@ -1009,7 +1025,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("status")).toContainText("with Neem oil");
 
   await scan(label);
-  await button(page, "Note").click();
+  await openTrayAction(page, "Note");
   await page.getByLabel("Note", { exact: true }).fill("Looking strong");
   await expectAccessible(page, "Note");
   await button(page, "Done").click();
@@ -1037,7 +1053,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Issuing a passport shows it as it would print, and says what's missing first.
   await scan(label);
-  await button(page, "Plant passports").click();
+  await openTrayAction(page, "Plant passports");
   await expect(
     page.getByText("No passports have been issued for these plants yet."),
   ).toBeVisible();
@@ -1093,7 +1109,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Marking a tray ready moves it along in the production view.
   await scan(label);
-  await button(page, "Ready").click();
+  await openTrayAction(page, "Ready");
   await expect(page.getByRole("status")).toContainText(`${label} marked ready`);
   await button(page, "Production").click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
@@ -1144,7 +1160,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await phonePage.getByLabel("Scan a label").fill(label);
   await phonePage.getByLabel("Scan a label").press("Enter");
   await expect(phonePage.getByText("25 Lavender 'Munstead'")).toBeVisible();
-  await button(phonePage, "Lost").click();
+  await openTrayAction(phonePage, "Lost");
   await button(phonePage, "Pest").click();
   await expect(phonePage.getByRole("status")).toContainText(
     "Saved on this device",

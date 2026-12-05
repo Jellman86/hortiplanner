@@ -239,18 +239,25 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expect(table.getByText("Abbey Compost")).toHaveCount(0);
   await expect(table.getByText("Chiltern Seeds")).toBeVisible();
 
-  // Clicking a purchase opens its details page with the original invoice beside it.
+  // Clicking a purchase opens its tabbed details page, with the original invoice on the Invoice tab.
   await table.getByRole("button", { name: /Chiltern Seeds/ }).click();
   await expect(
     page.getByRole("heading", { name: "Chiltern Seeds" }),
   ).toBeVisible();
+  await expect(button(page, "Overview")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expectAccessible(page, "Purchase detail desktop");
+  await button(page, "Invoice (1)").click();
   await expect(
     page.getByRole("link", { name: "Download the invoice" }),
   ).toBeVisible();
   await expect(page.getByAltText(/Saved invoice or receipt/)).toBeVisible();
-  await expectAccessible(page, "Purchase detail desktop");
+  await expectAccessible(page, "Purchase detail invoice tab");
 
   // Jumping from Purchase details to Supplier details shows its purchases.
+  await button(page, "Overview").click();
   await button(page, "Open supplier").click();
   await expect(
     page.getByRole("heading", { name: "Chiltern Seeds" }),
