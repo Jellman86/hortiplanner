@@ -7036,6 +7036,38 @@
         }
       }
     },
+    "/api/purchases/{purchaseId}/receipts/{receiptId}": {
+      "delete": {
+        "tags": [
+          "PurchaseEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "purchaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "receiptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/purchases/receipts/{id}": {
       "get": {
         "tags": [
@@ -7062,6 +7094,36 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/purchases/receipts/{id}/read": {
+      "post": {
+        "tags": [
+          "InvoiceReadEndpoint"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDraft"
+                }
+              }
+            }
           }
         }
       }

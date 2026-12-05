@@ -102,7 +102,7 @@ internal static class PurchaseCorrections
         db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO purchase_receipts (id, purchase_id, content_type, content, uploaded_by, created_at)
             SELECT gen_random_uuid(), {newId}, content_type, content, uploaded_by, created_at
-            FROM purchase_receipts WHERE purchase_id = {oldId} ORDER BY id
+            FROM purchase_receipts WHERE purchase_id = {oldId} AND removed_at IS NULL ORDER BY id
             """, cancellationToken);
 
     private static bool IsValid(CorrectionRequest request, Purchase old, Guid newId)

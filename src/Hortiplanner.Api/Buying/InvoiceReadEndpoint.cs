@@ -56,6 +56,34 @@ internal static class InvoiceReadEndpoint
         return Results.Stream(stream => StreamResultAsync(stream, content, contentType, db, ocr, clock, json.Value.SerializerOptions, cancellationToken), Stream);
     }
 
+    public static async Task<IResult> ReadReceiptAsync(
+        Guid id,
+        HttpRequest request,
+        HortiplannerDbContext db,
+        InvoiceOcrClient ocr,
+        TimeProvider clock,
+        IOptions<JsonOptions> json,
+        CancellationToken cancellationToken)
+    {
+        var receipt = await db.PurchaseReceipts.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id && r.RemovedAt == null, cancellationToken);
+        if (receipt is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (receipt.Content.Length == 0 || InvoiceText.DetectContentType(receipt.Content) is not { } contentType)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (!request.Headers.Accept.Any(accept => accept?.Contains(Stream, StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return await PlainResultAsync(receipt.Content, contentType, db, ocr, clock, cancellationToken);
+        }
+
+        return Results.Stream(stream => StreamResultAsync(stream, receipt.Content, contentType, db, ocr, clock, json.Value.SerializerOptions, cancellationToken), Stream);
+    }
+
     private static async Task<(byte[] Content, bool TooLarge)> ReadBodyAsync(Stream body, CancellationToken cancellationToken)
     {
         using var memory = new MemoryStream();

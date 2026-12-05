@@ -52,8 +52,67 @@ export function stateOf(line: StreamedLine): ReadingState | null {
   }
 }
 
-export function readInvoice(
-  file: Blob,
+const directUploadTypes = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+/**
+ * Converts browser-decodable non-JPEG/PNG/WebP photos (such as iPhone HEIC/HEIF, GIF, BMP or TIFF) to a JPEG so
+ * uploads succeed without rejecting phone photos. PDFs and already-supported formats pass straight through.
+ */
+export async function prepareReceiptFile(file: File): Promise<File> {
+  if (
+    directUploadTypes.has(file.type) ||
+    file.name.toLowerCase().endsWith(".pdf")
+  ) {
+    return file;
+  }
+
+  if (
+    typeof createImageBitmap !== "function" ||
+    typeof document === "undefined"
+  ) {
+    return file;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const maxEdge = 3200;
+      const scale = Math.min(
+        1,
+        maxEdge / Math.max(bitmap.width, bitmap.height, 1),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        return file;
+      }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.9),
+      );
+      if (!blob) {
+        return file;
+      }
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "receipt";
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return file;
+  }
+}
+
+function streamReadRequest(
+  url: string,
+  body: Blob | null,
   onProgress: (state: ReadingState) => void,
   signal: AbortSignal,
 ): Promise<ReadResult> {
@@ -61,7 +120,7 @@ export function readInvoice(
     const request = new XMLHttpRequest();
     let seen = 0;
     let buffer = "";
-    let uploaded = false;
+    let uploaded = body === null;
     let result: ReadResult = { kind: "failed" };
 
     const take = () => {
@@ -86,25 +145,27 @@ export function readInvoice(
     const stop = () => request.abort();
     signal.addEventListener("abort", stop, { once: true });
 
-    request.open("POST", "/api/purchases/read-invoice");
+    request.open("POST", url);
     request.setRequestHeader("Accept", "application/x-ndjson");
-    request.upload.onprogress = (event) => {
-      if (uploaded) {
-        return;
-      }
+    if (body !== null) {
+      request.upload.onprogress = (event) => {
+        if (uploaded) {
+          return;
+        }
 
-      onProgress({
-        stage: "Sending",
-        percent: event.lengthComputable
-          ? uploadPercent(event.loaded, event.total)
-          : null,
-      });
-    };
-    // Once everything's sent, the server is reading it, even before it says so.
-    request.upload.onload = () => {
-      uploaded = true;
-      onProgress({ stage: "Reading", percent: null });
-    };
+        onProgress({
+          stage: "Sending",
+          percent: event.lengthComputable
+            ? uploadPercent(event.loaded, event.total)
+            : null,
+        });
+      };
+      // Once everything's sent, the server is reading it, even before it says so.
+      request.upload.onload = () => {
+        uploaded = true;
+        onProgress({ stage: "Reading", percent: null });
+      };
+    }
     request.onprogress = () => {
       try {
         take();
@@ -150,7 +211,37 @@ export function readInvoice(
     };
     request.onabort = () => resolve({ kind: "cancelled" });
 
-    onProgress({ stage: "Sending", percent: 0 });
-    request.send(file);
+    onProgress(
+      body === null
+        ? { stage: "Reading", percent: null }
+        : { stage: "Sending", percent: 0 },
+    );
+    request.send(body);
   });
+}
+
+export function readInvoice(
+  file: Blob,
+  onProgress: (state: ReadingState) => void,
+  signal: AbortSignal,
+): Promise<ReadResult> {
+  return streamReadRequest(
+    "/api/purchases/read-invoice",
+    file,
+    onProgress,
+    signal,
+  );
+}
+
+export function readSavedReceipt(
+  receiptId: string,
+  onProgress: (state: ReadingState) => void,
+  signal: AbortSignal,
+): Promise<ReadResult> {
+  return streamReadRequest(
+    `/api/purchases/receipts/${encodeURIComponent(receiptId)}/read`,
+    null,
+    onProgress,
+    signal,
+  );
 }

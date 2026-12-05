@@ -57,8 +57,22 @@ internal static partial class InvoiceHeaderReader
                     var label = text[..match.Index].Trim();
                     var beside = at > 0 ? Rank(TextRow.TextOf(segments[at - 1])) : NoLabel;
                     var rank = label.Length > 0 ? Rank(label) : beside < NoLabel ? beside : Rank(Above(rows, index, segment));
+                    var trailing = text[(match.Index + match.Length)..];
 
-                    if (rank < best.Rank)
+                    // Forwarded email headers carry a time ("at 14:00" or "GMT"); prefer the original order/invoice
+                    // date, or the innermost Sent: date over a forwarding wrapper's Date: header.
+                    var isEmailTimestamp = EmailTimePattern().IsMatch(trailing);
+                    if (isEmailTimestamp && rank == 2)
+                    {
+                        rank = EmailSentLabelPattern().IsMatch(label) ? 3 : 5;
+                    }
+                    else if (EmailSentLabelPattern().IsMatch(label))
+                    {
+                        rank = 3;
+                    }
+
+                    // For forwarded Sent: dates (rank 3), prefer the innermost (latest in document) message.
+                    if (rank < best.Rank || (rank == 3 && best.Rank == 3))
                     {
                         best = (rank, date);
                     }
@@ -158,7 +172,7 @@ internal static partial class InvoiceHeaderReader
     [GeneratedRegex(@"\b(?:due|by|until|expires?|payable|pay)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex DueLabelPattern();
 
-    [GeneratedRegex(@"(?:invoice|tax\s*point|supply|invoice\s*/\s*tax)\s*(?:date)?\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"(?:invoice|tax\s*point|supply|invoice\s*/\s*tax|order)\s*(?:date)?\s*[:.]?$|^date\s+ordered\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex InvoiceDateLabelPattern();
 
     [GeneratedRegex(@"^date\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
@@ -166,4 +180,10 @@ internal static partial class InvoiceHeaderReader
 
     [GeneratedRegex(@"\bdate\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex OtherDateLabelPattern();
+
+    [GeneratedRegex(@"^sent\s*:", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex EmailSentLabelPattern();
+
+    [GeneratedRegex(@"\b(?:at\s+\d{1,2}:\d{2}|GMT|UTC)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex EmailTimePattern();
 }

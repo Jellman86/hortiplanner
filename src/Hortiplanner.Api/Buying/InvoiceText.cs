@@ -19,7 +19,9 @@ internal static class InvoiceText
     /// <summary>A scanned page can sit alongside pages with their own text in the same document.</summary>
     internal static (List<TextRow> Rows, List<int> ScannedPages) Read(byte[] pdf, bool findScans = true)
     {
-        using var document = PdfDocument.Open(pdf);
+        var start = PdfHeaderOffset(pdf);
+        var trimmed = start > 0 ? pdf[start..] : pdf;
+        using var document = PdfDocument.Open(trimmed);
         var rows = new List<TextRow>();
         var scans = new List<int>();
 
@@ -126,10 +128,17 @@ internal static class InvoiceText
         return size > 0 ? size : Math.Max(word.BoundingBox.Height * 1.4, 1);
     }
 
+    /// <summary>PDFs may have a small amount of leading whitespace or a BOM before "%PDF-" within the first 1024 bytes.</summary>
+    internal static int PdfHeaderOffset(ReadOnlySpan<byte> content)
+    {
+        var window = content[..Math.Min(content.Length, 1024)];
+        return window.IndexOf("%PDF-"u8);
+    }
+
     /// <summary>Goes by the file's own first bytes, so a mislabelled file can't be treated as an invoice.</summary>
     internal static string? DetectContentType(ReadOnlySpan<byte> content)
     {
-        if (content.StartsWith("%PDF-"u8))
+        if (PdfHeaderOffset(content) >= 0)
         {
             return "application/pdf";
         }
@@ -152,8 +161,13 @@ internal static class InvoiceText
         return null;
     }
 
-    /// <summary>Soft hyphens, dashes, curly quotes and non-breaking spaces read as the plain characters they look like.</summary>
+    /// <summary>Soft hyphens, dashes, curly quotes, ligatures and non-breaking spaces read as the plain characters they look like.</summary>
     internal static string Clean(string text) => text
+        .Replace("\uFB00", "ff", StringComparison.Ordinal)
+        .Replace("\uFB01", "fi", StringComparison.Ordinal)
+        .Replace("\uFB02", "fl", StringComparison.Ordinal)
+        .Replace("\uFB03", "ffi", StringComparison.Ordinal)
+        .Replace("\uFB04", "ffl", StringComparison.Ordinal)
         .Replace('\u00AD', '-')
         .Replace('\u2010', '-')
         .Replace('\u2011', '-')

@@ -27,7 +27,9 @@ internal static class PurchaseEndpoints
             .Produces<PurchaseCreated>()
             .Produces<PurchaseRefused>(StatusCodes.Status409Conflict);
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
+        purchases.MapDelete("/{purchaseId:guid}/receipts/{receiptId:guid}", DeleteReceiptAsync);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
+        purchases.MapPost("/receipts/{id:guid}/read", InvoiceReadEndpoint.ReadReceiptAsync).Produces<InvoiceDraft>();
         purchases.MapPost("/read-invoice", InvoiceReadEndpoint.ReadAsync).Produces<InvoiceDraft>();
         purchases.MapPost("/parse-seed-lines", ParseSeedLinesAsync).Produces<IReadOnlyList<ParsedSeedLine>>();
     }
@@ -98,7 +100,7 @@ internal static class PurchaseEndpoints
 
         var receiptRows = await db.PurchaseReceipts
             .AsNoTracking()
-            .Where(receipt => purchaseIds.Contains(receipt.PurchaseId))
+            .Where(receipt => purchaseIds.Contains(receipt.PurchaseId) && receipt.RemovedAt == null)
             .OrderBy(receipt => receipt.Id)
             .Select(receipt => new { receipt.Id, receipt.PurchaseId, receipt.ContentType })
             .ToListAsync(cancellationToken);
@@ -286,27 +288,6 @@ internal static class PurchaseEndpoints
         return TypedResults.Ok<IReadOnlyList<ParsedSeedLine>>(results);
     }
 
-    /// <summary>Goes by the file's own first bytes, so a mislabelled file can't be served as something else.</summary>
-    private static string? DetectContentType(ReadOnlySpan<byte> content)
-    {
-        if (content.StartsWith<byte>([0xFF, 0xD8, 0xFF]))
-        {
-            return "image/jpeg";
-        }
-
-        if (content.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
-        {
-            return "image/png";
-        }
-
-        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
-        {
-            return "image/webp";
-        }
-
-        return content.StartsWith("%PDF-"u8) ? "application/pdf" : null;
-    }
-
     private static async Task<IResult> AddReceiptAsync(Guid id, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (!await db.Purchases.AnyAsync(purchase => purchase.Id == id && purchase.VoidedAt == null, cancellationToken))
@@ -330,7 +311,7 @@ internal static class PurchaseEndpoints
 
         var content = body.ToArray();
 
-        if (DetectContentType(content) is not { } contentType)
+        if (InvoiceText.DetectContentType(content) is not { } contentType)
         {
             return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
@@ -360,9 +341,35 @@ internal static class PurchaseEndpoints
         return TypedResults.Created($"/api/purchases/receipts/{receipt.Id}", new PurchaseCreated(receipt.Id));
     }
 
+    private static async Task<IResult> DeleteReceiptAsync(Guid purchaseId, Guid receiptId, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var live = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM purchases WHERE id = {purchaseId} AND voided_at IS NULL FOR UPDATE")
+            .ToListAsync(cancellationToken);
+
+        if (live.Count == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var receipt = await db.PurchaseReceipts
+            .FirstOrDefaultAsync(r => r.Id == receiptId && r.PurchaseId == purchaseId && r.RemovedAt == null, cancellationToken);
+
+        if (receipt is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        receipt.RemovedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
     private static async Task<IResult> GetReceiptAsync(Guid id, HttpContext context, HortiplannerDbContext db, bool? download = null, CancellationToken cancellationToken = default)
     {
-        if (await db.PurchaseReceipts.AsNoTracking().FirstOrDefaultAsync(receipt => receipt.Id == id, cancellationToken) is not { } receipt)
+        if (await db.PurchaseReceipts.AsNoTracking().FirstOrDefaultAsync(receipt => receipt.Id == id && receipt.RemovedAt == null, cancellationToken) is not { } receipt)
         {
             return TypedResults.NotFound();
         }
