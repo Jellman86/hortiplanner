@@ -50,8 +50,9 @@ internal static partial class InvoiceLabels
     public static bool StartsTotals(string text) =>
         EndOfItemsPattern().IsMatch(text) || KindOf(text) is TotalKind.Net or TotalKind.Vat or TotalKind.Total;
 
-    /// <summary>A charge for getting the goods to the nursery.</summary>
-    public static bool IsCarriage(string description) => CarriagePattern().IsMatch(description);
+    /// <summary>A charge for getting the goods to the nursery (never a product mentioning "Free Delivery").</summary>
+    public static bool IsCarriage(string description) =>
+        CarriagePattern().IsMatch(description) && !FreeDeliveryMentionPattern().IsMatch(description);
 
     /// <summary>A discount on the whole invoice, written as a line of its own.</summary>
     public static bool IsDiscount(string description) => DiscountLabelPattern().IsMatch(description) && !SettlementPattern().IsMatch(description);
@@ -90,17 +91,20 @@ internal static partial class InvoiceLabels
     [GeneratedRegex(@"^(?:sub[\s-]?total|(?:total\s+)?net\b|net\s+(?:total|amount|value)|(?:total\s+)?goods\b|(?:items|lines)\s+total|total\s+(?:ex|excl|excluding|before)\.?\s+(?:vat|tax))", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex NetLabelPattern();
 
-    [GeneratedRegex(@"^(?:total\s+)?(?:vat|tax)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:total\s+)?(?:vat|tax(?:es)?)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex VatLabelPattern();
 
     [GeneratedRegex(@"^(?:(?:invoice|order|grand)\s+)?total\b|^amount\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex TotalLabelPattern();
 
-    [GeneratedRegex(@"^\W*(?:sub[\s-]?total|total|net\s+total|vat\b|tax\b|amount\s+(?:due|payable)|balance|(?:invoice|grand|goods|order)\s+total|charge\s+sub)", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^\W*(?:sub[\s-]?total|total|net\s+total|vat\b|tax(?:es)?\b|amount\s+(?:due|payable)|balance|(?:invoice|grand|goods|order)\s+total|charge\s+sub)", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex EndOfItemsPattern();
 
     [GeneratedRegex(@"\b(?:carriage|delivery|postage|shipping|p\s*&\s*p|courier|freight)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CarriagePattern();
+
+    [GeneratedRegex(@"\bfree\s+(?:uk\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex FreeDeliveryMentionPattern();
 
     [GeneratedRegex(@"\b(?:carried|brought)\s+(?:forward|fwd)\b|^continued\b|^page\s+\d", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CarriedOverPattern();

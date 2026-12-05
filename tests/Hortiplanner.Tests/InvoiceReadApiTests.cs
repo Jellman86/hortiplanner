@@ -1,6 +1,7 @@
 using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Hortiplanner.Api.Buying;
@@ -293,6 +294,52 @@ public sealed class InvoiceReadApiTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(["2"], requested);
+    }
+
+    [Fact]
+    public async Task A_saved_receipt_can_be_read_retrospectively_and_removed()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await nursery.Owner.PostAsJsonAsync("/api/suppliers", new { name = "Fieldgate Seeds" }, Cancellation);
+        var supplierId = Json(await supplier.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+
+        var created = await nursery.Owner.PostAsJsonAsync("/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = "2026-10-12",
+            reference = "FG-PLACEHOLDER",
+            lines = new[] { new { description = "Placeholder seed order", quantity = 1, netCost = 10.00m, vat = 0m, kind = "Seed" } },
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var purchaseId = Json(await created.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+
+        // Attach a saved PDF receipt.
+        var pdf = await InvoiceFixtures.PdfAsync("two-pages");
+        using var upload = new ByteArrayContent(pdf);
+        using var attached = await nursery.Owner.PostAsync($"/api/purchases/{purchaseId}/receipts", upload, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, attached.StatusCode);
+        var receiptId = Json(await attached.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+
+        // Read the saved receipt retrospectively (plain JSON and streaming NDJSON).
+        using var readPlain = await nursery.Owner.PostAsync($"/api/purchases/receipts/{receiptId}/read", content: null, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, readPlain.StatusCode);
+        var draft = Json(await readPlain.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("MP-5521", draft.GetProperty("reference").GetString());
+        Assert.Equal(45, draft.GetProperty("lines").GetArrayLength());
+
+        using var streamRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchases/receipts/{receiptId}/read");
+        streamRequest.Headers.Accept.ParseAdd("application/x-ndjson");
+        using var streamResponse = await nursery.Owner.SendAsync(streamRequest, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, streamResponse.StatusCode);
+        var ndjson = await streamResponse.Content.ReadAsStringAsync(Cancellation);
+        Assert.Contains("\"stage\":\"Done\"", ndjson, StringComparison.Ordinal);
+
+        // Remove the receipt cleanly.
+        using var deleted = await nursery.Owner.DeleteAsync($"/api/purchases/{purchaseId}/receipts/{receiptId}", Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        using var missingAfterDelete = await nursery.Owner.PostAsync($"/api/purchases/receipts/{receiptId}/read", content: null, Cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, missingAfterDelete.StatusCode);
     }
 
     private sealed class StubOcrHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

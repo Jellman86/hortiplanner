@@ -9,6 +9,7 @@
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import ScanText from "@lucide/svelte/icons/scan-text";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
@@ -44,6 +45,8 @@
     onEdit,
     onSetPaid,
     onAddReceipt,
+    onReadReceipt,
+    onRemoveReceipt,
     onVoid,
     onStartBatch,
   }: {
@@ -58,6 +61,8 @@
     onEdit: (purchase: Purchase) => void;
     onSetPaid: (id: string, paidOn: string | null) => void;
     onAddReceipt: (id: string, event: Event) => void;
+    onReadReceipt: (purchase: Purchase, receiptId: string) => void;
+    onRemoveReceipt: (purchaseId: string, receiptId: string) => void;
     onVoid: (purchase: Purchase) => void;
     onStartBatch: (prefill: BatchPrefill) => void;
   } = $props();
@@ -468,12 +473,21 @@
                 Add a receipt
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  accept="image/*,application/pdf"
                   disabled={busy}
                   onchange={(event) => onAddReceipt(purchase.id, event)}
                 />
               </label>
               {#if activeReceipt}
+                <button
+                  type="button"
+                  class="inline-btn"
+                  disabled={busy}
+                  onclick={() => onReadReceipt(purchase, activeReceipt.id)}
+                >
+                  <ScanText size={16} aria-hidden="true" />
+                  Read this invoice
+                </button>
                 <a
                   class="small-button"
                   href="/api/purchases/receipts/{activeReceipt.id}?download=true"
@@ -491,6 +505,15 @@
                   <ExternalLink size={16} aria-hidden="true" />
                   Open full screen
                 </a>
+                <button
+                  type="button"
+                  class="secondary inline-btn danger-action"
+                  disabled={busy}
+                  onclick={() => onRemoveReceipt(purchase.id, activeReceipt.id)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  Remove receipt
+                </button>
               {/if}
             </div>
           </div>

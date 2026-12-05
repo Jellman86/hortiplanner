@@ -14,4 +14,6 @@ internal sealed class PurchaseReceipt
     public required Guid UploadedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset? RemovedAt { get; set; }
 }

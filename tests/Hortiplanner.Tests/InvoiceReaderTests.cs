@@ -215,4 +215,77 @@ public sealed class InvoiceReaderTests
     [InlineData("Q", null)]
     public void Vat_codes_and_rates_read_as_bands(string code, string? band) =>
         Assert.Equal(band, InvoiceVat.BandOf(code, new VatPercentages(20, 5)));
+
+    [Fact]
+    public void Forwarded_order_summary_reads_wrapped_items_dates_discounts_and_inclusive_vat()
+    {
+        var reading = InvoiceReader.Read(
+            [
+                Row(790, ("From:", 40), ("Buyer", 80), ("buyer@example.invalid", 120)),
+                Row(775, ("Date:", 40), ("5", 80), ("December", 95), ("2026", 155), ("at", 190), ("14:00", 210)),
+                Row(760, ("Sent", 40), ("from", 70), ("my", 100), ("iPhone", 120)),
+                Row(740, ("Sent:", 40), ("Sunday,", 80), ("25", 130), ("October", 150), ("2026", 205), ("at", 240), ("19:08:37", 260), ("GMT+0", 320)),
+                Row(710, ("Meadow", 40), ("Seeds", 90), ("ORDER", 360), ("#MS1042", 405)),
+                Row(680, ("Order", 40), ("summary", 80)),
+                Row(650, ("Mint", 40), ("Seeds", 75), ("-", 115), ("500x", 125), ("Herb", 160), ("Seeds", 195)),
+                Row(640, ("£2.00", 420)),
+                Row(633, ("Vegetable", 40), ("Seeds", 105), ("×", 145), ("1", 160)),
+                Row(580, ("Viola", 40), ("Pansy", 80), ("Mix", 120), ("Seeds", 150), ("-", 190), ("Free", 200), ("Delivery", 230), ("×", 285), ("2", 300), ("£12.00", 420)),
+                Row(520, ("Subtotal", 40), ("£14.00", 420)),
+                Row(500, ("Order", 40), ("discount", 80), ("-£2.00", 420)),
+                Row(480, ("Shipping", 40), ("£1.20", 420)),
+                Row(460, ("Taxes", 40), ("£1.91", 420)),
+                Row(430, ("Total", 40), ("£13.20", 420), ("GBP", 465)),
+            ],
+            Nursery);
+
+        Assert.Equal("Meadow Seeds", reading.SupplierName);
+        Assert.Equal("MS1042", reading.Reference);
+        Assert.Equal(new DateOnly(2026, 10, 25), reading.Date);
+        Assert.Equal(2, reading.Lines.Count);
+        Assert.Equal([1m, 2m], reading.Lines.Select(line => line.Quantity));
+
+        var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(20, 5));
+        Assert.Equal(3, draft.Lines.Count);
+        Assert.Equal("Zero", draft.Lines[0].VatBand);
+        Assert.Equal("Standard", draft.Lines[1].VatBand);
+        Assert.Equal("Shipping", draft.Lines[2].Description);
+        var totalNet = draft.Lines.Sum(line => line.NetCost);
+        var totalVat = draft.Lines.Sum(line => line.Vat ?? 0m);
+        Assert.Equal(13.20m, totalNet + (string.Equals(draft.VatRounding, "Total", StringComparison.Ordinal) ? 1.91m : totalVat));
+    }
+
+    [Fact]
+    public void Mixed_edible_and_ornamental_seed_orders_reconcile_uk_vat_to_the_penny()
+    {
+        var reading = InvoiceReader.Read(
+            [
+                Row(760, ("Thanks", 40), ("for", 85), ("buying", 110), ("from", 155), ("Fieldgate", 190), ("Seeds", 250), ("Commercial.", 295)),
+                Row(740, ("Order", 40), ("Number:", 80), ("600123", 140)),
+                Row(720, ("Date", 40), ("Ordered:", 70), ("16", 125), ("November", 142), ("2026", 196)),
+                Row(680, ("Item", 40), ("Price", 320), ("Quantity", 380), ("Total", 450)),
+                Row(650, ("Tomato", 40), ("Sweet", 90), ("Aperitif", 135), ("£3.00", 320), ("1", 390), ("£3.00", 450)),
+                Row(620, ("Helianthus", 40), ("Sun\uFB02ower", 110), ("Mix", 180), ("£10.00", 320), ("1", 390), ("£10.00", 450)),
+                Row(560, ("Sub-Total:", 320), ("£13.00", 450)),
+                Row(540, ("Total", 320), ("VAT:", 360), ("£2.00", 450)),
+                Row(520, ("Total", 320), ("(Inc.", 360), ("VAT):", 395), ("£15.00", 450)),
+            ],
+            Nursery);
+
+        Assert.Equal("Fieldgate Seeds Commercial", reading.SupplierName);
+        Assert.Equal(new DateOnly(2026, 11, 16), reading.Date);
+
+        var draft = InvoiceReconciler.Reconcile(reading, new VatPercentages(20, 5));
+        Assert.Empty(draft.Warnings);
+        Assert.Equal(["Zero", "Standard"], draft.Lines.Select(line => line.VatBand), StringComparer.Ordinal);
+        Assert.Equal("Sunflower", InvoiceText.Clean("Sun\uFB02ower"));
+    }
+
+    [Fact]
+    public void Pdf_detection_tolerates_a_leading_bom_before_the_pdf_header()
+    {
+        byte[] content = [0xEF, 0xBB, 0xBF, (byte)'%', (byte)'P', (byte)'D', (byte)'F', (byte)'-', (byte)'1', (byte)'.', (byte)'4'];
+        Assert.Equal("application/pdf", InvoiceText.DetectContentType(content));
+        Assert.Equal(3, InvoiceText.PdfHeaderOffset(content));
+    }
 }

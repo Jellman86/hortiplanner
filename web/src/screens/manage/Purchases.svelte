@@ -10,6 +10,7 @@
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Plus from "@lucide/svelte/icons/plus";
+  import ScanText from "@lucide/svelte/icons/scan-text";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
@@ -34,7 +35,9 @@
   import {
     filterAndSortPurchases,
     hasSeedItems,
+    isImageReceipt,
     purchaseItemSummary,
+    purchaseReceipts,
     purchaseTotal,
     type Purchase,
     type PurchaseSortBy,
@@ -54,7 +57,12 @@
     type ReadingState,
   } from "../../lib/readingProgress";
   import { attempt, optional, type Schemas } from "../../lib/types";
-  import { readInvoice as sendInvoice } from "../../lib/upload";
+  import {
+    prepareReceiptFile,
+    readInvoice as sendInvoice,
+    readSavedReceipt,
+    type ReadResult,
+  } from "../../lib/upload";
   import {
     ratesOn,
     type RateChange,
@@ -184,6 +192,29 @@
   // Kept when an invoice is uploaded so saving the purchase automatically attaches it as a receipt.
   let pendingInvoiceFile = $state<File | null>(null);
   let pendingInvoiceUrl = $state<string | null>(null);
+  let savedReceiptPreview = $state<{
+    id: string;
+    url: string;
+    isPdf: boolean;
+  } | null>(null);
+  const editingReceipts = $derived(editing ? purchaseReceipts(editing) : []);
+  const activePreview = $derived(
+    pendingInvoiceUrl && pendingInvoiceFile
+      ? {
+          url: pendingInvoiceUrl,
+          isPdf:
+            pendingInvoiceFile.type === "application/pdf" ||
+            pendingInvoiceFile.name.toLowerCase().endsWith(".pdf"),
+          title: "Uploaded invoice",
+        }
+      : savedReceiptPreview
+        ? {
+            url: savedReceiptPreview.url,
+            isPdf: savedReceiptPreview.isPdf,
+            title: "Saved invoice",
+          }
+        : null,
+  );
 
   function clearPendingInvoice() {
     if (pendingInvoiceUrl) {
@@ -191,6 +222,7 @@
       pendingInvoiceUrl = null;
     }
     pendingInvoiceFile = null;
+    savedReceiptPreview = null;
   }
 
   function setPendingInvoice(file: File | null) {
@@ -547,40 +579,20 @@
     input?.focus({ preventScroll: true });
   }
 
-  const readInvoice = (event: Event) => {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    if (editing) {
-      input.value = "";
-      return;
-    }
-
-    if (file.size > maxInvoiceBytes) {
-      input.value = "";
-      readOutcome = {
-        tone: "problem",
-        summary: stageSentence({
-          stage: "Failed",
-          percent: null,
-          reason: "TooLarge",
-        }),
-        toCheck: [],
-        details: [],
-        hasItems: false,
-      };
-      announcement = "";
-      void focusOutcome();
-      return;
-    }
-
+  const runInvoiceRead = (
+    runner: (
+      onProgress: (state: ReadingState) => void,
+      signal: AbortSignal,
+    ) => Promise<ReadResult>,
+    options: {
+      pendingFile?: File | null;
+      savedPreview?: { id: string; url: string; isPdf: boolean } | null;
+      clearInput?: () => void;
+    } = {},
+  ) => {
     cancelRead();
     const token = readToken;
-    const stale = () => token !== readToken || editing !== null;
+    const stale = () => token !== readToken;
 
     return attempt(
       async () => {
@@ -590,29 +602,25 @@
         let lastStageKey = "";
 
         try {
-          const result = await sendInvoice(
-            file,
-            (state) => {
-              if (stale()) {
-                return;
-              }
+          const result = await runner((state) => {
+            if (stale()) {
+              return;
+            }
 
-              progress = state;
-              const key = stageKey(state);
+            progress = state;
+            const key = stageKey(state);
 
-              if (key !== lastStageKey) {
-                lastStageKey = key;
-                announcement = stageAnnouncement(state);
-              }
-            },
-            controller.signal,
-          );
+            if (key !== lastStageKey) {
+              lastStageKey = key;
+              announcement = stageAnnouncement(state);
+            }
+          }, controller.signal);
 
           if (stale()) {
             return;
           }
 
-          input.value = "";
+          options.clearInput?.();
           progress = null;
           stopReading = null;
 
@@ -653,7 +661,12 @@
             return;
           }
 
-          setPendingInvoice(file);
+          if (options.pendingFile) {
+            setPendingInvoice(options.pendingFile);
+          } else if (options.savedPreview) {
+            clearPendingInvoice();
+            savedReceiptPreview = options.savedPreview;
+          }
           fillFromDraft(result.draft);
           await focusOutcome();
         } finally {
@@ -671,9 +684,70 @@
     );
   };
 
+  const readInvoice = (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const rawFile = input.files?.[0];
+
+    if (!rawFile) {
+      return;
+    }
+
+    return attempt(async () => {
+      const file = await prepareReceiptFile(rawFile);
+
+      if (file.size > maxInvoiceBytes) {
+        input.value = "";
+        readOutcome = {
+          tone: "problem",
+          summary: stageSentence({
+            stage: "Failed",
+            percent: null,
+            reason: "TooLarge",
+          }),
+          toCheck: [],
+          details: [],
+          hasItems: false,
+        };
+        announcement = "";
+        void focusOutcome();
+        return;
+      }
+
+      await runInvoiceRead(
+        (onProgress, signal) => sendInvoice(file, onProgress, signal),
+        {
+          pendingFile: file,
+          clearInput: () => {
+            input.value = "";
+          },
+        },
+      );
+    }, setProblem);
+  };
+
+  const readSavedPurchaseReceipt = (purchase: Purchase, receiptId: string) => {
+    const receipts = purchaseReceipts(purchase);
+    const receipt = receipts.find((item) => item.id === receiptId);
+    if (!editing || editing.id !== purchase.id || view !== "form") {
+      editPurchase(purchase);
+    }
+    const savedPreview = receipt
+      ? {
+          id: receipt.id,
+          url: `/api/purchases/receipts/${receipt.id}`,
+          isPdf: !isImageReceipt(receipt),
+        }
+      : null;
+    savedReceiptPreview = savedPreview;
+    return runInvoiceRead(
+      (onProgress, signal) => readSavedReceipt(receiptId, onProgress, signal),
+      { savedPreview },
+    );
+  };
+
   function fillFromDraft(draft: Schemas["InvoiceDraft"]) {
     const previousRates = formRates;
-    const nextDate = draft.date ?? purchasedOn;
+    const nextDate = headerLocked ? purchasedOn : (draft.date ?? purchasedOn);
     const nextDraftRates =
       draft.vatRates != null
         ? {
@@ -690,22 +764,27 @@
     };
     const supplier = suppliers.find((option) => option.id === draft.supplierId);
     reference = draft.reference ?? reference;
-    purchasedOn = nextDate;
-    draftRates = nextDraftRates;
-    readDate = draft.date ?? null;
-
-    if (supplier) {
-      supplierId = supplier.id;
-      readSupplierId = supplier.id;
+    if (!headerLocked) {
+      purchasedOn = nextDate;
+      readDate = draft.date ?? null;
+      if (supplier) {
+        supplierId = supplier.id;
+        readSupplierId = supplier.id;
+      }
     }
+    draftRates = nextDraftRates;
 
     if (draft.lines.length > 0) {
-      lines = draftFormLines(draft, rates).map((line) => ({
+      const lockedLines = editing
+        ? lines.filter((line) => line.batchCount > 0)
+        : [];
+      const readLines = draftFormLines(draft, rates).map((line) => ({
         ...line,
         key: crypto.randomUUID(),
         replacesLineId: null,
         batchCount: 0,
       }));
+      lines = [...lockedLines, ...readLines];
     } else if (ratesKnown !== false) {
       lines = remapLineVatRates(lines, previousRates, effectiveRates);
     }
@@ -715,7 +794,10 @@
       Boolean(draft.reference || draft.date || supplier);
     invoiceTotals = draft.totals ?? null;
     lastJumpedKey = null;
-    readOutcome = readNotes(draft, rates, supplier?.name ?? null);
+    const matchedSupplierName = headerLocked
+      ? (editing?.supplierName ?? supplier?.name ?? null)
+      : (supplier?.name ?? null);
+    readOutcome = readNotes(draft, rates, matchedSupplierName);
     announcement = readOutcome.summary;
   }
 
@@ -735,6 +817,12 @@
   }
 
   async function clearForm() {
+    if (editing) {
+      editPurchase(editing);
+      await tick();
+      return;
+    }
+
     if (supplierId === readSupplierId) {
       supplierId = "";
     }
@@ -912,9 +1000,32 @@
 
           if (response.ok) {
             const nextId = data?.id ?? editing.id;
+            const invoiceFile = pendingInvoiceFile;
+            let receiptWarning = "";
+            if (nextId && invoiceFile) {
+              try {
+                const upload = await fetch(
+                  `/api/purchases/${nextId}/receipts`,
+                  {
+                    method: "POST",
+                    body: invoiceFile,
+                  },
+                );
+                if (!upload.ok) {
+                  receiptWarning =
+                    "The changes were saved, but the new invoice couldn't be attached as a receipt. You can add it from the Invoice tab.";
+                }
+              } catch {
+                receiptWarning =
+                  "The changes were saved, but the new invoice couldn't be attached as a receipt. You can add it from the Invoice tab.";
+              }
+            }
+            const savedSeedLines = lines.some((line) => line.kind === "Seed");
             reset();
             await load();
+            problem = receiptWarning;
             selectedId = nextId;
+            checkNewSeed = savedSeedLines;
             view = purchases.some((item) => item.id === nextId)
               ? "detail"
               : "list";
@@ -1004,15 +1115,16 @@
 
   const addReceipt = (purchaseIdToAttach: string, event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
+    const rawFile = input.files?.[0];
 
-    if (!file) {
+    if (!rawFile) {
       return;
     }
 
     return attempt(async () => {
       busy = true;
       try {
+        const file = await prepareReceiptFile(rawFile);
         const response = await fetch(
           `/api/purchases/${purchaseIdToAttach}/receipts`,
           {
@@ -1030,7 +1142,39 @@
           problem =
             response.status === 413
               ? "That file is bigger than 10 MB. Please choose a smaller one."
-              : "Please choose a photo (JPEG, PNG or WebP) or a PDF.";
+              : response.status === 415
+                ? "Please choose a photo (JPEG, PNG or WebP) or a PDF."
+                : response.status === 404
+                  ? "This purchase changed before the receipt could be saved. Please refresh and try again."
+                  : "That receipt couldn't be saved just now. Please try again.";
+        }
+      } finally {
+        busy = false;
+      }
+    }, setProblem);
+  };
+
+  const removeReceipt = (purchaseIdForReceipt: string, receiptId: string) => {
+    if (!confirm("Remove this invoice or receipt from the purchase?")) {
+      return;
+    }
+
+    return attempt(async () => {
+      busy = true;
+      try {
+        const { response } = await api.DELETE(
+          "/api/purchases/{purchaseId}/receipts/{receiptId}",
+          {
+            params: {
+              path: { purchaseId: purchaseIdForReceipt, receiptId },
+            },
+          },
+        );
+        if (response.ok) {
+          problem = "";
+          await load();
+        } else {
+          problem = "That receipt couldn't be removed just now.";
         }
       } finally {
         busy = false;
@@ -1083,6 +1227,8 @@
       onEdit={editPurchase}
       onSetPaid={setPaid}
       onAddReceipt={addReceipt}
+      onReadReceipt={readSavedPurchaseReceipt}
+      onRemoveReceipt={removeReceipt}
       onVoid={voidPurchase}
       {onStartBatch}
     />
@@ -1129,10 +1275,7 @@
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-      <div
-        class="purchase-form-layout"
-        class:has-preview={!!pendingInvoiceUrl && !editing}
-      >
+      <div class="purchase-form-layout" class:has-preview={!!activePreview}>
         <form
           bind:this={formElement}
           class="form-card stack"
@@ -1142,7 +1285,7 @@
         >
           <p class="visually-hidden" role="status">{announcement}</p>
 
-          {#if !editing && !progress && readOutcome && outcomeTone}
+          {#if !progress && readOutcome && outcomeTone}
             <div
               bind:this={outcomeElement}
               tabindex="-1"
@@ -1192,7 +1335,7 @@
                     onclick={clearForm}
                   >
                     <Eraser size={16} aria-hidden="true" />
-                    Clear the form
+                    {editing ? "Restore original purchase" : "Clear the form"}
                   </button>
                 </div>
               {/if}
@@ -1214,55 +1357,77 @@
                     Whether it's been paid, and any receipts, stay with this
                     purchase when you save your changes.
                   </p>
-                {:else}
-                  <section class="invoice-step invoice-reader card stack tight">
-                    <div class="invoice-step-head">
-                      <h2>Read an invoice, or enter details by hand</h2>
-                      <p class="muted">
-                        This works with a digital PDF, a scan or a photo of the
-                        invoice. We'll fill in the details for you to check, and
-                        keep the file attached as the receipt.
-                      </p>
-                    </div>
-                    <input
-                      bind:this={invoiceInput}
-                      class="visually-hidden"
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      tabindex="-1"
-                      aria-hidden="true"
-                      onchange={readInvoice}
-                    />
-                    {#if progress}
-                      <ReadingProgress
-                        stage={progress.stage}
-                        percent={progress.percent}
-                        page={progress.page ?? null}
-                        pages={progress.pages ?? null}
-                        onCancel={() => stopReading?.abort()}
-                      />
-                    {:else}
-                      <div class="invoice-step-actions">
-                        <button
-                          bind:this={chooseInvoiceButton}
-                          type="button"
-                          class="secondary"
-                          disabled={busy}
-                          onclick={() => invoiceInput?.click()}
-                        >
-                          <FileUp size={18} aria-hidden="true" />
-                          Fill in from an invoice
-                        </button>
-                        {#if pendingInvoiceFile}
-                          <span class="muted invoice-attached-note">
-                            <Paperclip size={15} aria-hidden="true" />
-                            {pendingInvoiceFile.name} will be saved as the receipt.
-                          </span>
-                        {/if}
-                      </div>
-                    {/if}
-                  </section>
                 {/if}
+                <section class="invoice-step invoice-reader card stack tight">
+                  <div class="invoice-step-head">
+                    <h2>
+                      {editing
+                        ? "Fill in from an invoice"
+                        : "Read an invoice, or enter details by hand"}
+                    </h2>
+                    <p class="muted">
+                      {editing
+                        ? "Read a saved receipt or upload a new PDF, scan or photo to update these items for you to check."
+                        : "This works with a digital PDF, a scan or a photo of the invoice. We'll fill in the details for you to check, and keep the file attached as the receipt."}
+                    </p>
+                  </div>
+                  <input
+                    bind:this={invoiceInput}
+                    class="visually-hidden"
+                    type="file"
+                    accept="application/pdf,image/*"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    onchange={readInvoice}
+                  />
+                  {#if progress}
+                    <ReadingProgress
+                      stage={progress.stage}
+                      percent={progress.percent}
+                      page={progress.page ?? null}
+                      pages={progress.pages ?? null}
+                      onCancel={() => stopReading?.abort()}
+                    />
+                  {:else}
+                    <div class="invoice-step-actions">
+                      {#if editing && editingReceipts.length > 0}
+                        {#each editingReceipts as receipt, idx (receipt.id)}
+                          <button
+                            type="button"
+                            class="secondary"
+                            disabled={busy}
+                            onclick={() =>
+                              editing &&
+                              readSavedPurchaseReceipt(editing, receipt.id)}
+                          >
+                            <ScanText size={18} aria-hidden="true" />
+                            {editingReceipts.length === 1
+                              ? "Read saved invoice"
+                              : `Read saved receipt ${idx + 1}`}
+                          </button>
+                        {/each}
+                      {/if}
+                      <button
+                        bind:this={chooseInvoiceButton}
+                        type="button"
+                        class="secondary"
+                        disabled={busy}
+                        onclick={() => invoiceInput?.click()}
+                      >
+                        <FileUp size={18} aria-hidden="true" />
+                        {editing
+                          ? "Upload and read another invoice"
+                          : "Fill in from an invoice"}
+                      </button>
+                      {#if pendingInvoiceFile}
+                        <span class="muted invoice-attached-note">
+                          <Paperclip size={15} aria-hidden="true" />
+                          {pendingInvoiceFile.name} will be saved as the receipt.
+                        </span>
+                      {/if}
+                    </div>
+                  {/if}
+                </section>
 
                 <fieldset class="stack" disabled={reading}>
                   <div class="form-row-grid">
@@ -1648,20 +1813,23 @@
           </div>
         </form>
 
-        {#if pendingInvoiceUrl && pendingInvoiceFile && !editing}
-          <aside class="card stack draft-preview" aria-label="Uploaded invoice">
-            <h2>Uploaded invoice</h2>
-            {#if pendingInvoiceFile.type === "application/pdf"}
+        {#if activePreview}
+          <aside
+            class="card stack draft-preview"
+            aria-label={activePreview.title}
+          >
+            <h2>{activePreview.title}</h2>
+            {#if activePreview.isPdf}
               <iframe
                 class="draft-preview-frame"
-                src={pendingInvoiceUrl}
-                title="Preview of uploaded invoice"
+                src={activePreview.url}
+                title="Preview of invoice"
               ></iframe>
             {:else}
               <img
                 class="draft-preview-image"
-                src={pendingInvoiceUrl}
-                alt="Preview of uploaded invoice"
+                src={activePreview.url}
+                alt="Preview of invoice"
               />
             {/if}
           </aside>

@@ -24,6 +24,11 @@ internal static partial class InvoiceSupplierReader
             {
                 return trading.Groups["name"].Value.Trim();
             }
+
+            if (BuyingFromPattern().Match(row.Text) is { Success: true } boughtFrom && !IsOwn(boughtFrom.Groups["name"].Value, ownName))
+            {
+                return boughtFrom.Groups["name"].Value.Trim();
+            }
         }
 
         var firstPage = rows.Count == 0 ? 0 : rows[0].Page;
@@ -188,12 +193,15 @@ internal static partial class InvoiceSupplierReader
     [GeneratedRegex(@"^(?<name>[A-Z][\w&'.\- ]{1,60}?)\s+is\s+a\s+trading\s+name\s+of\b", RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex TradingNamePattern();
 
+    [GeneratedRegex(@"\b(?:buying|ordering|shopping)\s+from\s+(?<name>[A-Z][\w&'.\- ]{1,60}?)(?:\.|!|,|\s+below\b|$)", RegexOptions.ExplicitCapture, MatchTimeout)]
+    private static partial Regex BuyingFromPattern();
+
     [GeneratedRegex(@"^e-?mail(?:\s+address)?\s*:\s*[^@\s]+@(?<domain>[^\s]+)$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex EmailLabelPattern();
 
     [GeneratedRegex(@"^(?<name>[a-z0-9-]+)\.(?:co\.uk|org\.uk|com|org|net|uk)$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex DomainPattern();
 
-    [GeneratedRegex(@"^(?:(?:tax|sales|vat|pro-?\s?forma)\s+)?(?:invoice|order|order\s+confirmation|credit\s+note|delivery\s+note|statement|quotation|quote|receipt|remittance|purchase\s+order|confirmation)\b|^page\b|^(?:to|from|deliver|delivery|invoice|bill|ship|sold)\b|\b(?:street|road|rd|lane|ln|drive|avenue|close|way|park|estate|industrial|farm\s+lane|united\s+kingdom|england|scotland|wales)\b|www\.|https?:|\.(?:co\.uk|com|uk|org)\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|^(?:vat|tel|telephone|phone|fax|email|e-mail|company|registered|reg)\b|^thank|^dear\b|^hello\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:(?:tax|sales|vat|pro-?\s?forma)\s+)?(?:invoice|order|order\s+confirmation|credit\s+note|delivery\s+note|statement|quotation|quote|receipt|remittance|purchase\s+order|confirmation)\b|^page\b|^(?:to|from|deliver|delivery|invoice|bill|ship|sold|sent|begin\s+forwarded|forwarded\s+message|on\s+(?:mon|tue|wed|thu|fri|sat|sun))\b|\b(?:street|road|rd|lane|ln|drive|avenue|close|way|park|estate|industrial|farm\s+lane|united\s+kingdom|england|scotland|wales)\b|www\.|https?:|\.(?:co\.uk|com|uk|org)\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|^(?:vat|tel|telephone|phone|fax|email|e-mail|company|registered|reg)\b|^thank|^dear\b|^hello\b|^-{2,}", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex NotANamePattern();
 }

@@ -176,8 +176,14 @@ internal static class InvoiceReconciler
             return null;
         }
 
+        var all = lines.Sum(line => line.Net);
+        if (TryChooseInclusiveVat(lines, totals, all, rates, warnings) is { } inclusiveRounding)
+        {
+            return inclusiveRounding;
+        }
+
         // With no VAT printed, a printed total still tells what the VAT came to.
-        var vat = totals.Vat ?? (totals.Total is { } total && total >= lines.Sum(line => line.Net) ? total - lines.Sum(line => line.Net) : null);
+        var vat = totals.Vat ?? (totals.Total is { } total && total >= all ? total - all : null);
 
         if (vat is null)
         {
@@ -207,6 +213,57 @@ internal static class InvoiceReconciler
         }
 
         return rounding;
+    }
+
+    /// <summary>
+    /// Online-shop order confirmations (such as Shopify) often print VAT-inclusive line totals and Subtotal alongside
+    /// the tax included in that total. Converts taxable lines to ex-VAT net so Net + VAT matches the printed Total.
+    /// </summary>
+    private static string? TryChooseInclusiveVat(List<WorkLine> lines, PrintedTotals totals, decimal all, VatPercentages rates, List<InvoiceWarning> warnings)
+    {
+        if (totals.Vat is not > 0 || totals.Total is not { } printedTotal || !InvoiceAmounts.Near(all, printedTotal) || InvoiceAmounts.Near(all + totals.Vat.Value, printedTotal))
+        {
+            return null;
+        }
+
+        var (inclusiveBands, inclusiveRounding) = InvoiceVat.ChooseInclusive(lines, totals.Vat.Value, rates);
+        var bands = inclusiveRounding is not null
+            ? inclusiveBands
+            : lines.Select(line => line.PrintedBand ?? (line.IsCarriage ? InvoiceVat.Standard : InvoiceVat.IsEdibleSeed(line.Description) ? InvoiceVat.Zero : InvoiceVat.Standard)).ToList();
+        var taxableIndices = Enumerable.Range(0, lines.Count).Where(index => rates.Of(bands[index]) > 0).ToList();
+        if (taxableIndices.Count == 0)
+        {
+            return null;
+        }
+
+        var expectedVat = InvoiceVat.WorkedInclusive(lines, bands, InvoiceVat.ByTotal, rates);
+        var rawWeights = taxableIndices.Select(index => lines[index].Net * rates.Of(bands[index]) / (100m + rates.Of(bands[index]))).ToList();
+        var vatShares = Shares(rawWeights, totals.Vat.Value);
+        var shareByIndex = taxableIndices.Select((lineIndex, pos) => (lineIndex, vat: vatShares[pos])).ToDictionary(item => item.lineIndex, item => item.vat);
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            lines[index].Band = bands[index];
+            lines[index].Net -= shareByIndex.GetValueOrDefault(index);
+            lines[index].Vat = null;
+        }
+
+        if (inclusiveRounding is not null && InvoiceVat.Worked(lines, bands, InvoiceVat.ByTotal, rates) == totals.Vat.Value)
+        {
+            return InvoiceVat.ByTotal;
+        }
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            lines[index].Vat = shareByIndex.GetValueOrDefault(index);
+        }
+
+        if (inclusiveRounding is null)
+        {
+            warnings.Add(new InvoiceWarning(VatDoesntMatch, expectedVat, totals.Vat.Value));
+        }
+
+        return InvoiceVat.ByLine;
     }
 
     /// <summary>Checks the lines against the invoice's net total, and the lines with VAT against its total.</summary>
