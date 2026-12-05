@@ -35,11 +35,13 @@
   // the one that counts first.
   let {
     line,
+    embedded = false,
     onPurchases,
     onPotSizes,
     onBack,
   }: {
     line: Schemas["ContainerLine"];
+    embedded?: boolean;
     /** Opens Settings, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
     /** Opens Purchases, where a purchase's cost comes from, while Purchases is on. */
@@ -313,8 +315,15 @@
     </p>{/if}
 {/snippet}
 
-<main class="costing">
-  <h1>Costs and takings</h1>
+<svelte:element
+  this={embedded ? "div" : "main"}
+  class={embedded ? "stack tray-tab-form" : "costing"}
+>
+  {#if embedded}
+    <h2 class="tray-tab-heading">Costs and takings</h2>
+  {:else}
+    <h1>Costs and takings</h1>
+  {/if}
   <p class="action-for">
     <strong>Batch {line.traceabilityCode}</strong>
     {plantName(line.commonName, line.variety)}
@@ -645,5 +654,7 @@
     </p>
   {/if}
 
-  <button class="back" onclick={onBack}>Back</button>
-</main>
+  {#if !embedded}
+    <button class="back" onclick={onBack}>Back</button>
+  {/if}
+</svelte:element>

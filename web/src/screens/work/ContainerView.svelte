@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Clock from "@lucide/svelte/icons/clock";
   import Flower2 from "@lucide/svelte/icons/flower-2";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import PoundSterling from "@lucide/svelte/icons/pound-sterling";
@@ -96,8 +98,25 @@
   // The batch whose cost is being added, or whose costing the owner has open.
   let addingCost = $state<string | null>(null);
   let costing = $state<string | null>(null);
+  let viewingHistory = $state(false);
+  let selectedBatchId = $state<string | null>(null);
   const lineOf = (batchId: string | null) =>
     container?.contents.find((line) => line.batchId === batchId);
+  const activeLine = $derived(
+    lineOf(selectedBatchId) ?? container?.contents[0] ?? null,
+  );
+  type TrayTab = "overview" | "plant" | "edit" | "costing" | "history";
+  const activeTab = $derived<TrayTab>(
+    cardPlant !== null
+      ? "plant"
+      : editing !== null
+        ? "edit"
+        : costing !== null
+          ? "costing"
+          : viewingHistory
+            ? "history"
+            : "overview",
+  );
   // The day work on this tray is recorded for: today, unless someone is writing up earlier work. A day chosen
   // is kept for this tray for a while, as each piece of work returns to Record and the tray is opened again.
   // svelte-ignore state_referenced_locally
@@ -123,7 +142,15 @@
   const rest = $derived(
     container ? otherActions(container).filter(offered) : [],
   );
-  // Each action and the plant card is a step in the browser's history, so Back returns to the tray.
+  const careActionSet = new Set<TrayAction>([
+    "treat",
+    "note",
+    "passports",
+    "plantHealth",
+  ]);
+  const growActions = $derived(rest.filter((item) => !careActionSet.has(item)));
+  const careActions = $derived(rest.filter((item) => careActionSet.has(item)));
+  // Each action and sub-tab is a step in the browser's history, so Back returns to Overview.
   const back = () => window.history.back();
 
   // The tray, then whatever is open on it.
@@ -137,9 +164,11 @@
             ? "What did it cost?"
             : editing !== null
               ? "Edit batch"
-              : action
-                ? actionLabels[action]
-                : null;
+              : viewingHistory
+                ? "History"
+                : action
+                  ? actionLabels[action]
+                  : null;
     const tray = `Tray ${container?.labelCode ?? label}`;
 
     return step
@@ -147,19 +176,38 @@
       : [{ label: tray }];
   });
 
+  function clearTabState() {
+    cardPlant = null;
+    editing = null;
+    costing = null;
+    viewingHistory = false;
+  }
+
+  function openOverview() {
+    if (activeTab !== "overview") {
+      back();
+    }
+  }
+
   function openCard(plantId: string) {
+    if (activeTab === "plant" && cardPlant === plantId) return;
+    clearTabState();
     cardPlant = plantId;
     pushStep("trayCard", plantId);
   }
 
   function openEdit(batchId: string) {
+    if (activeTab === "edit" && editing === batchId) return;
     saved = "";
+    clearTabState();
     editing = batchId;
     pushStep("trayEdit", batchId);
   }
 
   function openCost(batchId: string, owner: boolean) {
+    if (owner && activeTab === "costing" && costing === batchId) return;
     saved = "";
+    clearTabState();
     if (owner) {
       costing = batchId;
       pushStep("trayCosting", batchId);
@@ -168,6 +216,13 @@
       pushStep("trayAddCost", batchId);
     }
     void focusHeading();
+  }
+
+  function openHistory() {
+    if (activeTab === "history") return;
+    clearTabState();
+    viewingHistory = true;
+    pushStep("trayHistory", "history");
   }
 
   // The tray asks only while nobody has answered, here or in a cost still waiting on this device.
@@ -200,6 +255,7 @@
     editing = stepOf<string>("trayEdit");
     addingCost = stepOf<string>("trayAddCost");
     costing = stepOf<string>("trayCosting");
+    viewingHistory = stepOf<string>("trayHistory") !== null;
     void focusHeading();
   }
 
@@ -369,29 +425,8 @@
 
 {#if !container}
   <main><p class="muted">Loading…</p></main>
-{:else if cardPlant}
-  {#key cardPlant}
-    <PlantCard
-      plantId={cardPlant}
-      onBack={back}
-      {onAsk}
-      onOpenPlant={(id) => {
-        openCard(id);
-        window.scrollTo(0, 0);
-      }}
-    />
-  {/key}
-{:else if costing && lineOf(costing)}
-  <BatchCosting
-    line={lineOf(costing)!}
-    {onPurchases}
-    {onPotSizes}
-    onBack={costingClosed}
-  />
 {:else if addingCost && lineOf(addingCost)}
   <AddCost line={lineOf(addingCost)!} onSaved={costSaved} onCancel={back} />
-{:else if editing}
-  <EditBatch batchId={editing} onSaved={editSaved} onCancel={back} />
 {:else if action === "lost"}
   <Lose {container} {when} {onDone} onCancel={back} />
 {:else if action === "move"}
@@ -416,189 +451,351 @@
   <Sell {container} {when} owner={!!onTrace} {onDone} onCancel={back} />
 {:else}
   <main class="tray">
-    <header class="plant-title">
-      <h1>{container.labelCode}</h1>
-      <p class="muted">
-        {container.locationName ?? "No place recorded"}{container.potSizeName
-          ? ` · ${container.potSizeName}`
-          : ""}
-      </p>
+    <header class="tray-header">
+      <div class="plant-title">
+        <h1>{container.labelCode}</h1>
+        <p class="muted">
+          {container.locationName ?? "No place recorded"}{container.potSizeName
+            ? ` · ${container.potSizeName}`
+            : ""}
+        </p>
+      </div>
+      {#if container.stage && container.contents.length > 0}
+        <ul class="tags">
+          <li class="stage-tag">{stageLabel(container.stage)}</li>
+          {#if container.stageSince}<li>
+              for {timeAtStage(container.stageSince, now)}
+            </li>{/if}
+        </ul>
+      {/if}
     </header>
 
-    <div class="tray-layout">
-      <section class="tray-details">
-        {#if fromDevice}
-          <p class="muted">
-            There's no connection, so this is the tray as this device last saw
-            it.
-          </p>
-        {/if}
-        {#if container.stage && container.contents.length > 0}
-          <ul class="tags">
-            <li class="stage-tag">{stageLabel(container.stage)}</li>
-            {#if container.stageSince}<li>
-                for {timeAtStage(container.stageSince, now)}
-              </li>{/if}
-          </ul>
-        {/if}
+    {#if container.contents.length > 1}
+      <div class="chips" role="group" aria-label="Choose a batch in this tray">
+        {#each container.contents as item (item.batchId)}
+          <button
+            type="button"
+            aria-pressed={activeLine?.batchId === item.batchId}
+            onclick={() => {
+              selectedBatchId = item.batchId;
+              if (activeTab === "plant") cardPlant = item.plantId;
+              if (activeTab === "edit") editing = item.batchId;
+              if (activeTab === "costing") costing = item.batchId;
+            }}
+          >
+            {plantName(item.commonName, item.variety)}
+            <span class="chip-count">{item.traceabilityCode}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
 
-        {#each container.contents as line (line.batchId)}
-          <div class="card tray-line">
-            <p>
-              {#if line.notCounted}
-                <strong>{seedAmount(line.sown)}</strong>
-              {:else}
-                <strong class="tray-quantity"
-                  >{line.rough
-                    ? `about ${line.quantity}`
-                    : line.quantity}</strong
-                >
-              {/if}
-              {plantName(line.commonName, line.variety)}
-            </p>
-            <span class="muted credit">Batch {line.traceabilityCode}</span>
-            {#if asksCost(line)}
-              <div class="card caution stack tight">
-                <p>
-                  Nobody has said what this batch's {line.source === "BoughtIn"
-                    ? "plants"
-                    : "seed"} cost yet.
+    {#if activeLine || history.length > 0}
+      <nav class="hub-nav tray-tabs" aria-label="Tray sections">
+        <button
+          type="button"
+          aria-current={activeTab === "overview" ? "page" : undefined}
+          onclick={openOverview}
+        >
+          <LayoutGrid size={17} aria-hidden="true" />
+          Overview
+        </button>
+        {#if activeLine}
+          <button
+            type="button"
+            aria-current={activeTab === "plant" ? "page" : undefined}
+            onclick={() => openCard(activeLine.plantId)}
+          >
+            <Flower2 size={17} aria-hidden="true" />
+            About this plant
+          </button>
+          {#if !fromDevice}
+            <button
+              type="button"
+              aria-current={activeTab === "edit" ? "page" : undefined}
+              onclick={() => openEdit(activeLine.batchId)}
+            >
+              <Pencil size={17} aria-hidden="true" />
+              Edit batch
+            </button>
+          {/if}
+          {#if onTrace}
+            <button type="button" onclick={() => onTrace(activeLine.batchId)}>
+              <Route size={17} aria-hidden="true" />
+              Trace this batch
+            </button>
+            {#if isOn("Costs") && !fromDevice}
+              <button
+                type="button"
+                aria-current={activeTab === "costing" ? "page" : undefined}
+                onclick={() => openCost(activeLine.batchId, true)}
+              >
+                <PoundSterling size={17} aria-hidden="true" />
+                Costs and takings
+              </button>
+            {/if}
+          {/if}
+        {/if}
+        {#if history.length > 0}
+          <button
+            type="button"
+            aria-current={activeTab === "history" ? "page" : undefined}
+            onclick={openHistory}
+          >
+            <Clock size={17} aria-hidden="true" />
+            History ({history.length})
+          </button>
+        {/if}
+      </nav>
+    {/if}
+
+    {#key `${activeTab}:${cardPlant ?? ""}:${editing ?? ""}:${costing ?? ""}`}
+      <div class="wizard-step">
+        {#if activeTab === "plant" && cardPlant}
+          <PlantCard
+            plantId={cardPlant}
+            embedded
+            onBack={back}
+            {onAsk}
+            onOpenPlant={(id) => {
+              openCard(id);
+              window.scrollTo(0, 0);
+            }}
+          />
+        {:else if activeTab === "edit" && editing}
+          <EditBatch
+            batchId={editing}
+            embedded
+            onSaved={editSaved}
+            onCancel={back}
+          />
+        {:else if activeTab === "costing" && costing && lineOf(costing)}
+          <BatchCosting
+            line={lineOf(costing)!}
+            embedded
+            {onPurchases}
+            {onPotSizes}
+            onBack={costingClosed}
+          />
+        {:else if activeTab === "history"}
+          <section class="tray-history">
+            <h2>What's happened</h2>
+            <ol class="timeline">
+              {#each history as entry (entry.eventId)}
+                <li class:undone={entry.undone}>
+                  <span class="timeline-what">{describeHistory(entry)}</span>
+                  <span class="muted credit">
+                    {whenWords(entry.occurredAt, now)}{entry.recordedBy
+                      ? `, ${entry.recordedBy}`
+                      : ""}{entry.undone ? " · undone" : ""}
+                  </span>
+                  {#if !entry.undone && canUndo(entry.type, entry.details)}
+                    <button
+                      class="link-button"
+                      disabled={busy}
+                      onclick={() => undo(entry)}
+                      ><Undo2 size={16} aria-hidden="true" />Undo</button
+                    >
+                  {/if}
+                </li>
+              {/each}
+            </ol>
+          </section>
+        {:else}
+          <div class="tray-layout">
+            <section class="tray-details">
+              {#if fromDevice}
+                <p class="muted">
+                  There's no connection, so this is the tray as this device last
+                  saw it.
                 </p>
+              {/if}
+
+              {#if health?.onHold}
+                <p class="card notice">
+                  These plants are on a plant health hold. Keep them isolated
+                  and contact APHA before moving, selling or treating them.
+                </p>
+              {/if}
+
+              {#each container.contents as line (line.batchId)}
+                <div class="card tray-line">
+                  <p>
+                    {#if line.notCounted}
+                      <strong>{seedAmount(line.sown)}</strong>
+                    {:else}
+                      <strong class="tray-quantity"
+                        >{line.rough
+                          ? `about ${line.quantity}`
+                          : line.quantity}</strong
+                      >
+                    {/if}
+                    {plantName(line.commonName, line.variety)}
+                  </p>
+                  <span class="muted credit">Batch {line.traceabilityCode}</span
+                  >
+                  {#if asksCost(line)}
+                    <div class="card caution stack tight">
+                      <p>
+                        Nobody has said what this batch's {line.source ===
+                        "BoughtIn"
+                          ? "plants"
+                          : "seed"} cost yet.
+                      </p>
+                      <button
+                        type="button"
+                        onclick={() => openCost(line.batchId, false)}
+                        ><Plus size={16} aria-hidden="true" /> Add what it cost</button
+                      >
+                    </div>
+                  {/if}
+                  {#if isOn("BatchPhotos")}
+                    <BatchPhotos
+                      batchId={line.batchId}
+                      containerId={container.id}
+                      kinds={fromDevice ? [] : ["Growing"]}
+                      of={plantName(line.commonName, line.variety)}
+                      askWith={{ trayLabel: container.labelCode }}
+                      {onAsk}
+                    />
+                  {/if}
+                </div>
+              {:else}
+                <p class="note-empty muted">This tray is empty.</p>
+              {/each}
+            </section>
+
+            <section class="tray-actions">
+              {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+              {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+              <div class="work-day" class:earlier={!!when}>
+                <span
+                  >Recording for <strong
+                    >{onDay(workDay).replace(/^on /, "")}</strong
+                  ></span
+                >
                 <button
-                  type="button"
-                  onclick={() => openCost(line.batchId, false)}
-                  ><Plus size={16} aria-hidden="true" /> Add what it cost</button
+                  class="link-button"
+                  aria-expanded={choosingDay}
+                  onclick={() => (choosingDay = !choosingDay)}
+                  >{choosingDay ? "Done" : "Change"}</button
                 >
               </div>
-            {/if}
-            {#if isOn("BatchPhotos")}
-              <BatchPhotos
-                batchId={line.batchId}
-                containerId={container.id}
-                kinds={fromDevice ? [] : ["Growing"]}
-                of={plantName(line.commonName, line.variety)}
-                askWith={{ trayLabel: container.labelCode }}
-                {onAsk}
+              {#if choosingDay}
+                <DayPicker
+                  bind:value={workDay}
+                  label="When was this work done?"
+                  min={container.startedAt
+                    ? isoDay(new Date(container.startedAt))
+                    : null}
+                />
+                <p class="muted">
+                  Everything recorded on this tray is dated that day for the
+                  next half hour, or until you change it back to today.
+                </p>
+              {/if}
+
+              {#if first.length > 0}
+                <div class="tray-action-block">
+                  <p class="tray-action-eyebrow">Likely next step</p>
+                  <div class="next-actions">
+                    {#each first as item (item)}
+                      <button disabled={busy} onclick={() => choose(item)}
+                        >{actionLabels[item]}</button
+                      >
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if growActions.length > 0 || careActions.length > 0}
+                <div class="card tray-action-panel stack">
+                  {#if growActions.length > 0}
+                    <div class="tray-action-block">
+                      <p class="tray-action-eyebrow">Grow and move</p>
+                      <div class="other-actions">
+                        {#each growActions as item (item)}
+                          <button
+                            class="secondary"
+                            disabled={busy}
+                            onclick={() => choose(item)}
+                            >{actionLabels[item]}</button
+                          >
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
+                  {#if careActions.length > 0}
+                    <div class="tray-action-block">
+                      <p class="tray-action-eyebrow">Care and records</p>
+                      <div class="other-actions">
+                        {#each careActions as item (item)}
+                          <button
+                            class="secondary"
+                            disabled={busy}
+                            onclick={() => choose(item)}
+                            >{actionLabels[item]}</button
+                          >
+                        {/each}
+                      </div>
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+
+              <PrintButton
+                href="/api/labels/containers/{encodeURIComponent(
+                  container.labelCode,
+                )}"
+                label="Print label"
               />
+              <AskAboutButton about={aboutTray(container.labelCode)} {onAsk} />
+            </section>
+
+            {#if history.length > 0}
+              <section class="tray-history">
+                <div class="tray-history-head">
+                  <h2>Recent activity</h2>
+                  {#if history.length > 2}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={openHistory}
+                    >
+                      See all ({history.length})
+                    </button>
+                  {/if}
+                </div>
+                <ol class="timeline">
+                  {#each history.slice(0, 2) as entry (entry.eventId)}
+                    <li class:undone={entry.undone}>
+                      <span class="timeline-what">{describeHistory(entry)}</span
+                      >
+                      <span class="muted credit">
+                        {whenWords(entry.occurredAt, now)}{entry.recordedBy
+                          ? `, ${entry.recordedBy}`
+                          : ""}{entry.undone ? " · undone" : ""}
+                      </span>
+                      {#if !entry.undone && canUndo(entry.type, entry.details)}
+                        <button
+                          class="link-button"
+                          disabled={busy}
+                          onclick={() => undo(entry)}
+                          ><Undo2 size={16} aria-hidden="true" />Undo</button
+                        >
+                      {/if}
+                    </li>
+                  {/each}
+                </ol>
+              </section>
             {/if}
-            <div class="row">
-              <button class="link-button" onclick={() => openCard(line.plantId)}
-                ><Flower2 size={16} aria-hidden="true" />About this plant</button
-              >
-              {#if !fromDevice}
-                <button
-                  class="link-button"
-                  onclick={() => openEdit(line.batchId)}
-                  ><Pencil size={16} aria-hidden="true" />Edit batch</button
-                >
-              {/if}
-              {#if onTrace}
-                <button
-                  class="link-button"
-                  onclick={() => onTrace(line.batchId)}
-                  ><Route size={16} aria-hidden="true" />Trace this batch</button
-                >
-                {#if isOn("Costs") && !fromDevice}
-                  <button
-                    class="link-button"
-                    onclick={() => openCost(line.batchId, true)}
-                    ><PoundSterling size={16} aria-hidden="true" />Costs and
-                    takings</button
-                  >
-                {/if}
-              {/if}
-            </div>
           </div>
-        {:else}
-          <p class="note-empty muted">This tray is empty.</p>
-        {/each}
-      </section>
-
-      {#if health?.onHold}
-        <p class="card notice">
-          These plants are on a plant health hold. Keep them isolated and
-          contact APHA before moving, selling or treating them.
-        </p>
-      {/if}
-      <section class="tray-actions">
-        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-        {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-        <div class="work-day" class:earlier={!!when}>
-          <span
-            >Recording for <strong>{onDay(workDay).replace(/^on /, "")}</strong
-            ></span
-          >
-          <button
-            class="link-button"
-            aria-expanded={choosingDay}
-            onclick={() => (choosingDay = !choosingDay)}
-            >{choosingDay ? "Done" : "Change"}</button
-          >
-        </div>
-        {#if choosingDay}
-          <DayPicker
-            bind:value={workDay}
-            label="When was this work done?"
-            min={container.startedAt
-              ? isoDay(new Date(container.startedAt))
-              : null}
-          />
-          <p class="muted">
-            Everything recorded on this tray is dated that day for the next half
-            hour, or until you change it back to today.
-          </p>
         {/if}
-        <div class="next-actions">
-          {#each first as item (item)}
-            <button disabled={busy} onclick={() => choose(item)}
-              >{actionLabels[item]}</button
-            >
-          {/each}
-        </div>
-        <div class="other-actions">
-          {#each rest as item (item)}
-            <button
-              class="secondary"
-              disabled={busy}
-              onclick={() => choose(item)}>{actionLabels[item]}</button
-            >
-          {/each}
-        </div>
-        <PrintButton
-          href="/api/labels/containers/{encodeURIComponent(
-            container.labelCode,
-          )}"
-          label="Print label"
-        />
-        <AskAboutButton about={aboutTray(container.labelCode)} {onAsk} />
-      </section>
+      </div>
+    {/key}
 
-      {#if history.length > 0}
-        <section class="tray-history">
-          <h2>What's happened</h2>
-          <ol class="timeline">
-            {#each history as entry (entry.eventId)}
-              <li class:undone={entry.undone}>
-                <span class="timeline-what">{describeHistory(entry)}</span>
-                <span class="muted credit">
-                  {whenWords(entry.occurredAt, now)}{entry.recordedBy
-                    ? `, ${entry.recordedBy}`
-                    : ""}{entry.undone ? " · undone" : ""}
-                </span>
-                {#if !entry.undone && canUndo(entry.type, entry.details)}
-                  <button
-                    class="link-button"
-                    disabled={busy}
-                    onclick={() => undo(entry)}
-                    ><Undo2 size={16} aria-hidden="true" />Undo</button
-                  >
-                {/if}
-              </li>
-            {/each}
-          </ol>
-        </section>
-      {/if}
-    </div>
-    <button class="back" onclick={onCancel}>Back</button>
+    <button class="back" onclick={activeTab !== "overview" ? back : onCancel}
+      >Back</button
+    >
   </main>
 {/if}

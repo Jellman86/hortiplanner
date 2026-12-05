@@ -269,21 +269,69 @@ a {
   background: var(--surface-subtle);
 }
 
-.card.done,
+.card.done {
+  border-color: color-mix(in srgb, var(--success) 34%, var(--line));
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+}
+
 .alert-card {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
-  background: color-mix(in srgb, var(--accent-surface) 78%, var(--surface));
+  border-color: var(--callout-warm-border);
+  background: var(--callout-warm);
 }
 
 /* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem. */
 .alert-card.level-soon {
   border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
-  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  background: var(--callout-warm);
 }
 
 .alert-card.level-problem {
   border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
   background: color-mix(in srgb, var(--problem) 7%, var(--surface));
+}
+
+.alert-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.alert-card-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--callout-icon-border);
+  border-radius: 0.6rem;
+  background: var(--callout-icon-bg);
+  color: var(--warning);
+}
+
+.alert-card.level-problem .alert-card-icon {
+  border-color: color-mix(in srgb, var(--problem) 32%, var(--line));
+  background: color-mix(in srgb, var(--problem) 12%, var(--surface));
+  color: var(--problem);
+}
+
+.alert-card-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.alert-card-kicker {
+  color: var(--warning);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.alert-card.level-problem .alert-card-kicker {
+  color: var(--problem);
 }
 
 .done-heading {
@@ -570,14 +618,28 @@ button.plant-card:hover:not(:disabled),
   grid-column: 1 / -1;
 }
 
+/* Quiet botanical status pill: crisp 6px dot beside clean ink on calm parchment. */
 .pill {
-  display: inline-block;
-  padding: 0.05rem 0.55rem;
-  border-radius: 1rem;
-  background: var(--badge-surface);
-  color: var(--badge-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.14rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text);
   font-size: 0.8em;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: var(--primary);
+  flex: none;
 }
 
 textarea {
@@ -845,10 +907,16 @@ button.place-row:hover:not(:disabled) {
   background: var(--chart-3);
 }
 
+/* Unified editorial ledger summary strip: one calm parchment frame divided by crisp 1px hairlines. */
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--line);
+  box-shadow: var(--shadow);
 }
 
 .stat-tile {
@@ -856,10 +924,10 @@ button.place-row:hover:not(:disabled) {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.9rem 1.05rem;
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
+  border: 0;
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 button.stat-tile-button {
@@ -867,16 +935,27 @@ button.stat-tile-button {
   justify-content: flex-start;
   width: 100%;
   min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--text);
   font-weight: 400;
   text-align: left;
 }
 
 button.stat-tile-button:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 5%, var(--surface));
-  box-shadow: var(--shadow-lift);
+  border: 0;
+  background: var(--surface-subtle);
+  box-shadow: none;
   color: var(--text);
+}
+
+button.stat-tile-button:hover:not(:disabled) strong {
+  color: var(--primary);
+}
+
+button.stat-tile-button:focus-visible {
+  outline-offset: -3px;
 }
 
 .stat-tile.skeleton {
@@ -1372,7 +1451,53 @@ label.tick {
   font-weight: 600;
 }
 
-/* A tray: what's in it and what happened, beside what to do next. */
+/* A tray: persistent header + tabbed workspace, with Overview showing details beside grouped actions. */
+.tray-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.tray-tab-heading {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.tray-tab-form {
+  max-width: var(--page-focused);
+}
+
+.tray-action-panel {
+  gap: 0.9rem;
+  background: var(--surface);
+}
+
+.tray-action-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tray-action-eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tray-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .tray-layout {
   display: grid;
   grid-template-areas:
@@ -1539,9 +1664,21 @@ label.tick {
 }
 
 .tags li.stage-tag {
-  border-color: transparent;
-  background: var(--badge-surface);
-  color: var(--badge-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  border-color: var(--line);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.tags li.stage-tag::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: var(--primary);
+  flex: none;
 }
 
 .article-block {
@@ -1751,10 +1888,21 @@ label.tick {
   animation: appear 0.25s ease-out;
 }
 
+.wizard-step {
+  animation: wizard-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes appear {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@keyframes wizard-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
   }
 }
 
@@ -1776,6 +1924,7 @@ label.tick {
 
 @media (prefers-reduced-motion: reduce) {
   .appear,
+  .wizard-step,
   .skeleton,
   .plant-hero img,
   .loading-line svg {
@@ -1787,18 +1936,45 @@ label.tick {
   max-width: 28rem;
 }
 
+/* Recessed warm linen track with an elevated parchment tab for the chosen option. */
 .segmented {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.72rem;
+  background: var(--track);
 }
 
 /* A long choice wraps inside its button rather than running out of the card. */
 .segmented button {
   min-width: 0;
-  padding-inline: 0.25rem;
+  min-height: calc(var(--target) - 0.5rem);
+  padding: 0.35rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: 600;
   overflow-wrap: break-word;
   hyphens: auto;
+}
+
+.segmented button:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  color: var(--text);
+}
+
+.segmented button[aria-pressed="true"],
+.segmented button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
+  color: var(--text);
+  font-weight: 700;
 }
 
 .menu-item {
@@ -1867,18 +2043,15 @@ button.app-icon-choice[aria-pressed="true"]:hover:not(:disabled) {
 .app-icon-art {
   display: inline-grid;
   place-items: center;
-  width: 3.4rem;
-  height: 3.4rem;
-  padding: 0.3rem;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: 0.75rem;
-  background: var(--surface-subtle);
+  width: 3.5rem;
+  height: 3.5rem;
 }
 
 .app-icon-art img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgb(24 38 28 / 14%));
 }
 
 .stepper {

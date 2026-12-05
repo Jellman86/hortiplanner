@@ -358,7 +358,10 @@
   aria-controls="search-panel"
   popovertarget="search-panel"
 >
-  <SearchIcon size={20} aria-hidden="true" />
+  <SearchIcon size={18} aria-hidden="true" />
+  <span class="topbar-search-label" aria-hidden="true">Search</span>
+  <kbd class="topbar-search-kbd" aria-hidden="true" data-shortcut={shortcut}
+  ></kbd>
 </button>
 
 <div

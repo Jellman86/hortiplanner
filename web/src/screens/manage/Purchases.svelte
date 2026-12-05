@@ -1920,23 +1920,41 @@
   .status-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0.18rem 0.55rem;
+    gap: 0.4rem;
+    padding: 0.18rem 0.6rem;
+    border: 1px solid var(--line);
     border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
   }
 
+  .status-pill::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    flex: none;
+  }
+
   .status-pill.paid {
-    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
-    background: color-mix(in srgb, var(--success) 12%, var(--surface));
-    color: var(--text);
+    border-color: color-mix(in srgb, var(--success) 32%, var(--line));
+    background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  }
+
+  .status-pill.paid::before {
+    background: var(--success);
   }
 
   .status-pill.unpaid {
-    border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
-    background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-    color: var(--text);
+    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
+    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  }
+
+  .status-pill.unpaid::before {
+    background: var(--warning);
   }
 
   .form-top-bar button {

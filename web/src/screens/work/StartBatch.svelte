@@ -1142,478 +1142,500 @@
     <p class="muted">From purchase: {prefill.description}</p>
   {/if}
 
-  {#if stage === 1 && !confirming}
-    {#if !prefill && activeSeedStock.length > 0}
-      <div class="card stack tight">
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (showStockPicker = !showStockPicker)}
-        >
-          <PackageOpen size={18} aria-hidden="true" />
-          {showStockPicker
-            ? "Hide seed stock"
-            : `Pick from seed stock (${activeSeedStock.length})`}
-        </button>
-        {#if showStockPicker}
-          <div class="stack tight">
-            {#each activeSeedStock as item (item.id)}
-              <button
-                type="button"
-                class="secondary"
-                onclick={() =>
-                  applyStock({
-                    id: item.id,
-                    description: item.description,
-                    plantId: item.plantId ?? null,
-                    unit: item.unit,
-                    remainingAmount: Number(item.remainingAmount),
-                    remainingUncertain: item.remainingUncertain,
-                    seedsPerPacket:
-                      item.seedsPerPacket != null
-                        ? Number(item.seedsPerPacket)
-                        : null,
-                    packetSays: item.packetSays ?? null,
-                    supplierId: item.supplierId ?? null,
-                    sourceReference: item.sourceReference ?? null,
-                    sowBy: item.sowBy ?? null,
-                    originCountry: item.originCountry,
-                    hasValidPassport: item.hasValidPassport,
-                  })}
-              >
-                {item.plantName ?? item.description} · {formatSeedAmount(
-                  item.remainingAmount,
-                  item.unit,
-                  item.remainingUncertain,
-                )} left
-              </button>
-            {/each}
+  {#key `${stage}:${confirming ? 1 : 0}`}
+    <div class="stack wizard-step">
+      {#if stage === 1 && !confirming}
+        {#if !prefill && activeSeedStock.length > 0}
+          <div class="card stack tight">
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => (showStockPicker = !showStockPicker)}
+            >
+              <PackageOpen size={18} aria-hidden="true" />
+              {showStockPicker
+                ? "Hide seed stock"
+                : `Pick from seed stock (${activeSeedStock.length})`}
+            </button>
+            {#if showStockPicker}
+              <div class="stack tight">
+                {#each activeSeedStock as item (item.id)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() =>
+                      applyStock({
+                        id: item.id,
+                        description: item.description,
+                        plantId: item.plantId ?? null,
+                        unit: item.unit,
+                        remainingAmount: Number(item.remainingAmount),
+                        remainingUncertain: item.remainingUncertain,
+                        seedsPerPacket:
+                          item.seedsPerPacket != null
+                            ? Number(item.seedsPerPacket)
+                            : null,
+                        packetSays: item.packetSays ?? null,
+                        supplierId: item.supplierId ?? null,
+                        sourceReference: item.sourceReference ?? null,
+                        sowBy: item.sowBy ?? null,
+                        originCountry: item.originCountry,
+                        hasValidPassport: item.hasValidPassport,
+                      })}
+                  >
+                    {item.plantName ?? item.description} · {formatSeedAmount(
+                      item.remainingAmount,
+                      item.unit,
+                      item.remainingUncertain,
+                    )} left
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/if}
-      </div>
-    {/if}
-    {#if !prefill && !chosenStock}
-      <ReadLabel onUse={usePacket} />
-    {/if}
-    {#if packetName}
-      <p class="muted" tabindex="-1" bind:this={packetNote}>
-        The packet says this is {packetName}. Choose the matching plant below.
-      </p>
-    {/if}
-    {#key searchSeed}
-      <PlantSearch
-        recent={recentPlants}
-        onPick={pick}
-        initialQuery={searchFor}
-      />
-    {/key}
-  {:else if stage === 1 && picked?.kind === "species"}
-    <div class="card">
-      <div class="plant-head">
-        <PlantThumb url={picked.photoUrl} />
-        <span class="plant-names">
-          <strong>{picked.commonName ?? picked.scientificName}</strong>
-          {#if picked.commonName}<em>{picked.scientificName}</em>{/if}
-        </span>
-      </div>
-      {#if picked.credit}<p class="muted credit">{picked.credit}</p>{/if}
-    </div>
-    {#if details?.suggestedPosition || details?.suggestedWatering || details?.suggestedHardiness}
-      <p class="muted">
-        These came from Wikipedia and are saved with the plant:
-        {[
-          details.suggestedPosition,
-          details.suggestedWatering,
-          details.suggestedHardiness,
-        ]
-          .filter(Boolean)
-          .join(". ")}. You can change these under Plants.
-      </p>
-    {/if}
-    <label
-      >Variety (if there is one) {@render tag("variety")}
-      <input bind:value={variety} oninput={() => forget("variety")} /></label
-    >
-    <button onclick={next}>Next</button>
-    <button class="secondary" onclick={() => (picked = null)}
-      >Choose a different plant</button
-    >
-  {:else if stage === 2}
-    <p class="muted">{chosenName}</p>
-    {#if packet?.contentsAsPrinted}
-      <p class="muted">
-        The packet says it holds {packet.contentsAsPrinted.replace(/\.$/, "")}.
-      </p>
-    {/if}
-    {#if seed}
-      <fieldset class="day-picker">
-        <legend class="field-label">How much seed went in?</legend>
-        <div class="segmented sowing-choices">
-          {#each sowingChoices as choice (choice.measure)}
-            <button
-              aria-pressed={sownAs === choice.measure}
-              onclick={() => (sownAs = choice.measure)}>{choice.label}</button
-            >
-          {/each}
-        </div>
-      </fieldset>
-    {/if}
-    {#if counting}
-      <Stepper bind:value={quantity} presets={[10, 24, 40, 42, 84]} />
-    {:else if sownAs === "About"}
-      <p class="muted">
-        About how many seeds? Give a guess, or what the packet says.
-      </p>
-      {@render tag("aboutSeeds")}
-      <Stepper bind:value={aboutSeeds} presets={[50, 100, 250, 500]} />
-    {:else if sownAs === "Grams"}
-      <label
-        >Grams of seed <input
-          bind:value={grams}
-          inputmode="decimal"
-          placeholder="0.5"
-        /></label
-      >
-    {:else if sownAs === "Packet"}
-      <div class="segmented">
-        {#each packetShares as item (item.share)}
-          <button
-            aria-pressed={packetShare === item.share}
-            onclick={() => (packetShare = item.share)}>{item.label}</button
-          >
-        {/each}
-      </div>
-      {#if chosenStock && chosenStock.unit === "Packets" && packetShare === "Whole" && chosenStock.remainingAmount > 1}
-        <p class="muted">How many whole packets?</p>
-        <Stepper
-          bind:value={packetCount}
-          presets={[1, 2, 3, 5].filter(
-            (n) => n <= chosenStock!.remainingAmount,
-          )}
-        />
-      {/if}
-      <label
-        >What does the packet say? (optional) {@render tag("packetSays")}
-        <input
-          oninput={() => forget("packetSays")}
-          bind:value={packetSays}
-          maxlength="200"
-          placeholder="approx. 250 seeds, or 1 g"
-        /></label
-      >
-    {/if}
-    {#if stockRemainderPreview}
-      <p class="muted">{stockRemainderPreview}</p>
-    {/if}
-    {#if !counting}
-      <p class="muted">
-        The tray shows how much seed went in until someone counts what's come
-        up, either when it germinates or when it's pricked out.
-      </p>
-    {/if}
-    <label>
-      Going into
-      <select bind:value={containerKind}>
-        <option value="Tray">Tray</option>
-        <option value="PotGroup">Group of pots</option>
-        <option value="BenchLot">Bench lot</option>
-      </select>
-    </label>
-    <label>
-      Pot size
-      <select bind:value={potSizeId}>
-        <option value="">Not set</option>
-        {#each potSizes as size (size.id)}
-          <option value={size.id}>{size.name}</option>
-        {/each}
-      </select>
-    </label>
-    <button onclick={next} disabled={!sowingReady}>Next</button>
-  {:else if stage === 3}
-    <div class="segmented">
-      {#each sources as item (item.source)}
-        <button
-          class={source === item.source ? "" : "secondary"}
-          aria-pressed={source === item.source}
-          onclick={() => {
-            madeSeed = false;
-            chooseSource(item.source);
-          }}>{item.label}</button
-        >
-      {/each}
-    </div>
-    {#if madeSeed && source === "SeedLot"}
-      <p class="muted">
-        This is now set to Seed, because you read a seed packet.
-      </p>
-    {/if}
-    <DayPicker
-      bind:value={startedOn}
-      label={whenAsked[source]}
-      min={prefill?.receivedOn && source === "SeedLot"
-        ? prefill.receivedOn
-        : null}
-    />
-    {#if source === "Cuttings" && plantId && isOn("MotherPlants")}
-      <label
-        >Taken from <select bind:value={motherId}>
-          <option value="">No mother plant recorded</option>
-          {#each mothers as mother (mother.id)}
-            <option value={mother.id}
-              >{mother.name}{mother.locationName
-                ? ` · ${mother.locationName}`
-                : ""}</option
-            >
-          {/each}
-        </select></label
-      >
-      {#if !motherId}
-        <div class="row">
-          <label class="grow"
-            >Or a new mother plant <input
-              bind:value={newMother}
-              maxlength="100"
-              placeholder="By the door"
-            /></label
-          >
-          {#if newMother.trim()}
-            <button type="button" class="secondary" onclick={addMother}
-              >Add this mother plant</button
-            >
-          {/if}
-        </div>
-      {/if}
-    {/if}
-    {#if source !== "Cuttings"}
-      <label>
-        Supplier {@render tag("supplier")}
-        <select bind:value={supplierId} onchange={() => forget("supplier")}>
-          <option value="">Not listed</option>
-          {#each suppliers as supplier (supplier.id)}
-            <option value={supplier.id}>{supplier.name}</option>
-          {/each}
-        </select>
-      </label>
-      {#if !supplierId}
-        <label
-          >New supplier {@render tag("supplier")}
-          <input
-            bind:value={newSupplier}
-            oninput={() => forget("supplier")}
-          /></label
-        >
-        {#if fromPhoto.supplier && newSupplier.trim()}
-          <p class="muted">
-            {newSupplier.trim()} isn't on your supplier list yet. Press Add supplier
-            to add them.
+        {#if !prefill && !chosenStock}
+          <ReadLabel onUse={usePacket} />
+        {/if}
+        {#if packetName}
+          <p class="muted" tabindex="-1" bind:this={packetNote}>
+            The packet says this is {packetName}. Choose the matching plant
+            below.
           </p>
         {/if}
-        {#if newSupplier.trim()}
+        {#key searchSeed}
+          <PlantSearch
+            recent={recentPlants}
+            onPick={pick}
+            initialQuery={searchFor}
+          />
+        {/key}
+      {:else if stage === 1 && picked?.kind === "species"}
+        <div class="card">
+          <div class="plant-head">
+            <PlantThumb url={picked.photoUrl} />
+            <span class="plant-names">
+              <strong>{picked.commonName ?? picked.scientificName}</strong>
+              {#if picked.commonName}<em>{picked.scientificName}</em>{/if}
+            </span>
+          </div>
+          {#if picked.credit}<p class="muted credit">{picked.credit}</p>{/if}
+        </div>
+        {#if details?.suggestedPosition || details?.suggestedWatering || details?.suggestedHardiness}
+          <p class="muted">
+            These came from Wikipedia and are saved with the plant:
+            {[
+              details.suggestedPosition,
+              details.suggestedWatering,
+              details.suggestedHardiness,
+            ]
+              .filter(Boolean)
+              .join(". ")}. You can change these under Plants.
+          </p>
+        {/if}
+        <label
+          >Variety (if there is one) {@render tag("variety")}
+          <input
+            bind:value={variety}
+            oninput={() => forget("variety")}
+          /></label
+        >
+        <button onclick={next}>Next</button>
+        <button class="secondary" onclick={() => (picked = null)}
+          >Choose a different plant</button
+        >
+      {:else if stage === 2}
+        <p class="muted">{chosenName}</p>
+        {#if packet?.contentsAsPrinted}
+          <p class="muted">
+            The packet says it holds {packet.contentsAsPrinted.replace(
+              /\.$/,
+              "",
+            )}.
+          </p>
+        {/if}
+        {#if seed}
+          <fieldset class="day-picker">
+            <legend class="field-label">How much seed went in?</legend>
+            <div class="segmented sowing-choices">
+              {#each sowingChoices as choice (choice.measure)}
+                <button
+                  aria-pressed={sownAs === choice.measure}
+                  onclick={() => (sownAs = choice.measure)}
+                  >{choice.label}</button
+                >
+              {/each}
+            </div>
+          </fieldset>
+        {/if}
+        {#if counting}
+          <Stepper bind:value={quantity} presets={[10, 24, 40, 42, 84]} />
+        {:else if sownAs === "About"}
+          <p class="muted">
+            About how many seeds? Give a guess, or what the packet says.
+          </p>
+          {@render tag("aboutSeeds")}
+          <Stepper bind:value={aboutSeeds} presets={[50, 100, 250, 500]} />
+        {:else if sownAs === "Grams"}
           <label
-            >Their plant passport number (if known) <input
-              bind:value={newPassport}
-              autocapitalize="characters"
-              placeholder="GB 123456"
+            >Grams of seed <input
+              bind:value={grams}
+              inputmode="decimal"
+              placeholder="0.5"
             /></label
           >
-          <label
-            >Other registration numbers <textarea
-              bind:value={newOther}
-              rows="2"
-              placeholder="Seed standards: 12345"></textarea></label
-          >
-          <button class="secondary" onclick={addSupplier}>Add supplier</button>
-        {/if}
-      {:else if chosenSupplier}
-        <SupplierRegistrations
-          supplier={chosenSupplier}
-          onSaved={reloadSuppliers}
-        />
-      {/if}
-      <label
-        >Lot or reference {@render tag("sourceReference")}
-        <input
-          bind:value={sourceReference}
-          oninput={() => forget("sourceReference")}
-        /></label
-      >
-      {#if source === "SeedLot"}
-        <SowByPicker bind:value={sowBy}>{@render tag("sowBy")}</SowByPicker>
-      {/if}
-    {/if}
-    {#if asksCost}
-      <label
-        >{seed
-          ? "What did this seed cost? (£, optional)"
-          : onePlant
-            ? "What did this plant cost? (£, optional)"
-            : "What did these plants cost altogether? (£, optional)"}
-        {#if costFromPhoto}{@render tag("cost")}{/if}
-        <input
-          bind:this={costBox}
-          bind:value={cost}
-          oninput={() => forget("cost")}
-          inputmode="decimal"
-          autocomplete="off"
-          disabled={costNothing}
-          aria-describedby={[
-            showCostProblem ? "new-cost-problem" : "",
-            packetPriceWords ? "new-cost-packet" : "",
-            "new-cost-help",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          aria-invalid={showCostProblem ? "true" : undefined}
-        /></label
-      >
-      {#if showCostProblem}<p class="problem" id="new-cost-problem">
-          {moneyProblem}
-        </p>{/if}
-      {#if packetPriceWords}<p id="new-cost-packet">{packetPriceWords}</p>{/if}
-      <p class="muted" id="new-cost-help">
-        {seed
-          ? "Put in what was paid for the seed this batch is sown from, with any VAT included, as it's printed on the packet or the receipt. If only part of a packet is sown, put in roughly that part of its price. You can leave this empty and add it later."
-          : onePlant
-            ? "Put in what was paid for it, with any VAT included. You can leave this empty and add it later."
-            : `Put in what was paid for all ${quantity} of them, with any VAT included, and not the price of one. You can leave this empty and add it later.`}
-      </p>
-      <label class="tick"
-        ><input type="checkbox" bind:checked={costNothing} />
-        {seed
-          ? "It cost nothing, because it was our own seed or a gift."
-          : onePlant
-            ? "It cost nothing, because it was a gift."
-            : "They cost nothing, because they were a gift."}</label
-      >
-    {:else if isOn("Costs") && prefill?.purchaseLineId}
-      <p class="muted">
-        The cost comes from the purchase, so there's nothing to add here.
-      </p>
-    {/if}
-    <label>
-      Country of origin
-      <select
-        value={originCountries.some((item) => item.code === originCountry)
-          ? originCountry
-          : originCountry
-            ? "other"
-            : ""}
-        onchange={(event) => {
-          const chosen = event.currentTarget.value;
-          originCountry = chosen === "other" ? "" : chosen;
-          otherCountry = chosen === "other";
-        }}
-      >
-        <option value="">Choose…</option>
-        {#each originCountries as item (item.code)}
-          <option value={item.code}>{item.name}</option>
-        {/each}
-        <option value="other">Somewhere else…</option>
-      </select>
-    </label>
-    {#if otherCountry}
-      <label
-        >Two-letter country code, as on the passport <input
-          bind:value={originCountry}
-          maxlength="2"
-          autocapitalize="characters"
-        /></label
-      >
-    {/if}
-    {#if source === "BoughtIn" && !supplierId}
-      <p class="muted">
-        Bought-in plants need their supplier, for the passport record.
-      </p>
-    {/if}
-    <button onclick={next} disabled={!whereFromDone}>Next</button>
-  {:else if stage === 4}
-    <p class="muted">
-      Take a photo of anything worth keeping. They're all optional.
-    </p>
-    <div class="card-grid">
-      {#each photoChoices.filter((choice) => choice.kind === "Plant" || isOn("BatchPhotos")) as choice (choice.kind)}
-        <label class="photo-choice">
-          {#if photos[choice.kind]}
-            <img class="plant-thumb" src={photos[choice.kind]?.url} alt="" />
-          {:else}
-            <span class="plant-thumb placeholder"><Camera size={26} /></span>
+        {:else if sownAs === "Packet"}
+          <div class="segmented">
+            {#each packetShares as item (item.share)}
+              <button
+                aria-pressed={packetShare === item.share}
+                onclick={() => (packetShare = item.share)}>{item.label}</button
+              >
+            {/each}
+          </div>
+          {#if chosenStock && chosenStock.unit === "Packets" && packetShare === "Whole" && chosenStock.remainingAmount > 1}
+            <p class="muted">How many whole packets?</p>
+            <Stepper
+              bind:value={packetCount}
+              presets={[1, 2, 3, 5].filter(
+                (n) => n <= chosenStock!.remainingAmount,
+              )}
+            />
           {/if}
-          <span>{choice.label}</span>
-          <input
-            type="file"
-            accept="image/*"
-            onchange={(event) => choosePhoto(event, choice.kind)}
-          />
+          <label
+            >What does the packet say? (optional) {@render tag("packetSays")}
+            <input
+              oninput={() => forget("packetSays")}
+              bind:value={packetSays}
+              maxlength="200"
+              placeholder="approx. 250 seeds, or 1 g"
+            /></label
+          >
+        {/if}
+        {#if stockRemainderPreview}
+          <p class="muted">{stockRemainderPreview}</p>
+        {/if}
+        {#if !counting}
+          <p class="muted">
+            The tray shows how much seed went in until someone counts what's
+            come up, either when it germinates or when it's pricked out.
+          </p>
+        {/if}
+        <label>
+          Going into
+          <select bind:value={containerKind}>
+            <option value="Tray">Tray</option>
+            <option value="PotGroup">Group of pots</option>
+            <option value="BenchLot">Bench lot</option>
+          </select>
         </label>
-      {/each}
+        <label>
+          Pot size
+          <select bind:value={potSizeId}>
+            <option value="">Not set</option>
+            {#each potSizes as size (size.id)}
+              <option value={size.id}>{size.name}</option>
+            {/each}
+          </select>
+        </label>
+        <button onclick={next} disabled={!sowingReady}>Next</button>
+      {:else if stage === 3}
+        <div class="segmented">
+          {#each sources as item (item.source)}
+            <button
+              class={source === item.source ? "" : "secondary"}
+              aria-pressed={source === item.source}
+              onclick={() => {
+                madeSeed = false;
+                chooseSource(item.source);
+              }}>{item.label}</button
+            >
+          {/each}
+        </div>
+        {#if madeSeed && source === "SeedLot"}
+          <p class="muted">
+            This is now set to Seed, because you read a seed packet.
+          </p>
+        {/if}
+        <DayPicker
+          bind:value={startedOn}
+          label={whenAsked[source]}
+          min={prefill?.receivedOn && source === "SeedLot"
+            ? prefill.receivedOn
+            : null}
+        />
+        {#if source === "Cuttings" && plantId && isOn("MotherPlants")}
+          <label
+            >Taken from <select bind:value={motherId}>
+              <option value="">No mother plant recorded</option>
+              {#each mothers as mother (mother.id)}
+                <option value={mother.id}
+                  >{mother.name}{mother.locationName
+                    ? ` · ${mother.locationName}`
+                    : ""}</option
+                >
+              {/each}
+            </select></label
+          >
+          {#if !motherId}
+            <div class="row">
+              <label class="grow"
+                >Or a new mother plant <input
+                  bind:value={newMother}
+                  maxlength="100"
+                  placeholder="By the door"
+                /></label
+              >
+              {#if newMother.trim()}
+                <button type="button" class="secondary" onclick={addMother}
+                  >Add this mother plant</button
+                >
+              {/if}
+            </div>
+          {/if}
+        {/if}
+        {#if source !== "Cuttings"}
+          <label>
+            Supplier {@render tag("supplier")}
+            <select bind:value={supplierId} onchange={() => forget("supplier")}>
+              <option value="">Not listed</option>
+              {#each suppliers as supplier (supplier.id)}
+                <option value={supplier.id}>{supplier.name}</option>
+              {/each}
+            </select>
+          </label>
+          {#if !supplierId}
+            <label
+              >New supplier {@render tag("supplier")}
+              <input
+                bind:value={newSupplier}
+                oninput={() => forget("supplier")}
+              /></label
+            >
+            {#if fromPhoto.supplier && newSupplier.trim()}
+              <p class="muted">
+                {newSupplier.trim()} isn't on your supplier list yet. Press Add supplier
+                to add them.
+              </p>
+            {/if}
+            {#if newSupplier.trim()}
+              <label
+                >Their plant passport number (if known) <input
+                  bind:value={newPassport}
+                  autocapitalize="characters"
+                  placeholder="GB 123456"
+                /></label
+              >
+              <label
+                >Other registration numbers <textarea
+                  bind:value={newOther}
+                  rows="2"
+                  placeholder="Seed standards: 12345"></textarea></label
+              >
+              <button class="secondary" onclick={addSupplier}
+                >Add supplier</button
+              >
+            {/if}
+          {:else if chosenSupplier}
+            <SupplierRegistrations
+              supplier={chosenSupplier}
+              onSaved={reloadSuppliers}
+            />
+          {/if}
+          <label
+            >Lot or reference {@render tag("sourceReference")}
+            <input
+              bind:value={sourceReference}
+              oninput={() => forget("sourceReference")}
+            /></label
+          >
+          {#if source === "SeedLot"}
+            <SowByPicker bind:value={sowBy}>{@render tag("sowBy")}</SowByPicker>
+          {/if}
+        {/if}
+        {#if asksCost}
+          <label
+            >{seed
+              ? "What did this seed cost? (£, optional)"
+              : onePlant
+                ? "What did this plant cost? (£, optional)"
+                : "What did these plants cost altogether? (£, optional)"}
+            {#if costFromPhoto}{@render tag("cost")}{/if}
+            <input
+              bind:this={costBox}
+              bind:value={cost}
+              oninput={() => forget("cost")}
+              inputmode="decimal"
+              autocomplete="off"
+              disabled={costNothing}
+              aria-describedby={[
+                showCostProblem ? "new-cost-problem" : "",
+                packetPriceWords ? "new-cost-packet" : "",
+                "new-cost-help",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-invalid={showCostProblem ? "true" : undefined}
+            /></label
+          >
+          {#if showCostProblem}<p class="problem" id="new-cost-problem">
+              {moneyProblem}
+            </p>{/if}
+          {#if packetPriceWords}<p id="new-cost-packet">
+              {packetPriceWords}
+            </p>{/if}
+          <p class="muted" id="new-cost-help">
+            {seed
+              ? "Put in what was paid for the seed this batch is sown from, with any VAT included, as it's printed on the packet or the receipt. If only part of a packet is sown, put in roughly that part of its price. You can leave this empty and add it later."
+              : onePlant
+                ? "Put in what was paid for it, with any VAT included. You can leave this empty and add it later."
+                : `Put in what was paid for all ${quantity} of them, with any VAT included, and not the price of one. You can leave this empty and add it later.`}
+          </p>
+          <label class="tick"
+            ><input type="checkbox" bind:checked={costNothing} />
+            {seed
+              ? "It cost nothing, because it was our own seed or a gift."
+              : onePlant
+                ? "It cost nothing, because it was a gift."
+                : "They cost nothing, because they were a gift."}</label
+          >
+        {:else if isOn("Costs") && prefill?.purchaseLineId}
+          <p class="muted">
+            The cost comes from the purchase, so there's nothing to add here.
+          </p>
+        {/if}
+        <label>
+          Country of origin
+          <select
+            value={originCountries.some((item) => item.code === originCountry)
+              ? originCountry
+              : originCountry
+                ? "other"
+                : ""}
+            onchange={(event) => {
+              const chosen = event.currentTarget.value;
+              originCountry = chosen === "other" ? "" : chosen;
+              otherCountry = chosen === "other";
+            }}
+          >
+            <option value="">Choose…</option>
+            {#each originCountries as item (item.code)}
+              <option value={item.code}>{item.name}</option>
+            {/each}
+            <option value="other">Somewhere else…</option>
+          </select>
+        </label>
+        {#if otherCountry}
+          <label
+            >Two-letter country code, as on the passport <input
+              bind:value={originCountry}
+              maxlength="2"
+              autocapitalize="characters"
+            /></label
+          >
+        {/if}
+        {#if source === "BoughtIn" && !supplierId}
+          <p class="muted">
+            Bought-in plants need their supplier, for the passport record.
+          </p>
+        {/if}
+        <button onclick={next} disabled={!whereFromDone}>Next</button>
+      {:else if stage === 4}
+        <p class="muted">
+          Take a photo of anything worth keeping. They're all optional.
+        </p>
+        <div class="card-grid">
+          {#each photoChoices.filter((choice) => choice.kind === "Plant" || isOn("BatchPhotos")) as choice (choice.kind)}
+            <label class="photo-choice">
+              {#if photos[choice.kind]}
+                <img
+                  class="plant-thumb"
+                  src={photos[choice.kind]?.url}
+                  alt=""
+                />
+              {:else}
+                <span class="plant-thumb placeholder"><Camera size={26} /></span
+                >
+              {/if}
+              <span>{choice.label}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onchange={(event) => choosePhoto(event, choice.kind)}
+              />
+            </label>
+          {/each}
+        </div>
+        <button onclick={next}
+          >{Object.keys(photos).length > 0 ? "Next" : "Skip photos"}</button
+        >
+      {:else if stage === 5}
+        <label>
+          Place
+          <select bind:value={locationId}>
+            <option value="">Not set</option>
+            {#each places as place (place.id)}
+              <option value={place.id}>{place.label}</option>
+            {/each}
+          </select>
+        </label>
+        <button onclick={next}>Next</button>
+      {:else}
+        <p class="muted">
+          Check these before starting: the label prints with them, and the
+          passport record relies on them.
+        </p>
+        <dl class="facts card batch-check">
+          {#each summary as row (row.name)}
+            <dt>{row.name}</dt>
+            <dd>
+              <span
+                >{row.value}
+                {#if row.field}{@render tag(row.field)}{/if}</span
+              >
+              <button class="link-button" onclick={() => change(row.stage)}
+                >Change<span class="visually-hidden">
+                  {row.name.toLowerCase()}</span
+                ></button
+              >
+            </dd>
+          {/each}
+        </dl>
+        {#if !whereFromDone}
+          <p class="problem" role="alert">
+            "Where from?" isn't finished: bought-in plants need their supplier,
+            and every batch its country of origin.
+          </p>
+        {/if}
+        {#if costProblem}
+          <p class="problem" role="alert">
+            The cost on "Where from?" isn't an amount in pounds and pence.
+            Please change it to one, such as 2.99, or leave it empty.
+          </p>
+        {/if}
+        {#if showSeedPassport}
+          <SeedPassportFields
+            bind:passport={seedPassport}
+            botanicalName={seedBotanical ?? ""}
+            registration={suppliers.find(
+              (supplier) => supplier.id === supplierId,
+            )?.passportRegistrationNumber ?? ""}
+            receivedOn={prefill?.receivedOn ?? startedOn}
+            sownOn={startedOn}
+            hasSupplier={!!supplierId}
+            disabled={busy}
+          />
+        {/if}
+        <button
+          disabled={busy ||
+            passportIncomplete ||
+            !whereFromDone ||
+            costProblem ||
+            !picked ||
+            !sowingReady}
+          onclick={start}>Start batch</button
+        >
+      {/if}
     </div>
-    <button onclick={next}
-      >{Object.keys(photos).length > 0 ? "Next" : "Skip photos"}</button
-    >
-  {:else if stage === 5}
-    <label>
-      Place
-      <select bind:value={locationId}>
-        <option value="">Not set</option>
-        {#each places as place (place.id)}
-          <option value={place.id}>{place.label}</option>
-        {/each}
-      </select>
-    </label>
-    <button onclick={next}>Next</button>
-  {:else}
-    <p class="muted">
-      Check these before starting: the label prints with them, and the passport
-      record relies on them.
-    </p>
-    <dl class="facts card batch-check">
-      {#each summary as row (row.name)}
-        <dt>{row.name}</dt>
-        <dd>
-          <span
-            >{row.value}
-            {#if row.field}{@render tag(row.field)}{/if}</span
-          >
-          <button class="link-button" onclick={() => change(row.stage)}
-            >Change<span class="visually-hidden">
-              {row.name.toLowerCase()}</span
-            ></button
-          >
-        </dd>
-      {/each}
-    </dl>
-    {#if !whereFromDone}
-      <p class="problem" role="alert">
-        "Where from?" isn't finished: bought-in plants need their supplier, and
-        every batch its country of origin.
-      </p>
-    {/if}
-    {#if costProblem}
-      <p class="problem" role="alert">
-        The cost on "Where from?" isn't an amount in pounds and pence. Please
-        change it to one, such as 2.99, or leave it empty.
-      </p>
-    {/if}
-    {#if showSeedPassport}
-      <SeedPassportFields
-        bind:passport={seedPassport}
-        botanicalName={seedBotanical ?? ""}
-        registration={suppliers.find((supplier) => supplier.id === supplierId)
-          ?.passportRegistrationNumber ?? ""}
-        receivedOn={prefill?.receivedOn ?? startedOn}
-        sownOn={startedOn}
-        hasSupplier={!!supplierId}
-        disabled={busy}
-      />
-    {/if}
-    <button
-      disabled={busy ||
-        passportIncomplete ||
-        !whereFromDone ||
-        costProblem ||
-        !picked ||
-        !sowingReady}
-      onclick={start}>Start batch</button
-    >
-  {/if}
+  {/key}
 </ActionFrame>
