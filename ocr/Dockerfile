@@ -26,8 +26,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # OpenVINO and headless OpenCV need libgomp1 and libglib2.0-0 on slim Debian.
+# Apply Debian security updates so patched OS packages (such as OpenSSL) ship before upstream Python base rebuilds.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends libgomp1 libglib2.0-0 \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends libgomp1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
