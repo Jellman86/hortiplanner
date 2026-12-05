@@ -50,7 +50,7 @@
         {#if action}
           <button
             type="button"
-            class="pathway-pill interactive"
+            class="secondary pathway-pill interactive"
             onclick={action}
           >
             <span class="pathway-num" aria-hidden="true">
@@ -116,14 +116,15 @@
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--surface);
-    color: var(--muted);
+    color: var(--text);
     font-size: 0.84rem;
     font-weight: 600;
   }
 
   button.pathway-pill.interactive {
     cursor: pointer;
-    box-shadow: none;
+    background: var(--surface);
+    color: var(--text);
   }
 
   button.pathway-pill.interactive:hover {

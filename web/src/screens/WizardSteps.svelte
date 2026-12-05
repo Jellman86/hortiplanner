@@ -52,7 +52,7 @@
         {#if canClick}
           <button
             type="button"
-            class="wizard-stepper-chip interactive"
+            class="secondary wizard-stepper-chip interactive"
             disabled={busy}
             aria-label={`Step ${item.id}: ${item.title}${isDone ? " (completed)" : ""}`}
             onclick={() => onSelect?.(item.id)}
@@ -134,6 +134,8 @@
 
   button.wizard-stepper-chip.interactive {
     cursor: pointer;
+    background: var(--surface);
+    color: var(--text);
     box-shadow: var(--shadow-sm, 0 1px 2px rgba(24, 34, 24, 0.08));
   }
 
