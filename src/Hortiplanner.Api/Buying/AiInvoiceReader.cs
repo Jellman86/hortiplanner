@@ -483,9 +483,10 @@ internal static partial class AiInvoiceReader
 
             var pages = new List<PdfPageText>();
             var full = new StringBuilder();
+            var pageBuilder = new StringBuilder();
             foreach (var page in rows.GroupBy(row => row.Page).OrderBy(group => group.Key))
             {
-                var pageBuilder = new StringBuilder();
+                pageBuilder.Clear();
                 pageBuilder.Append(CultureInfo.InvariantCulture, $"--- Page {page.Key} ---\n");
                 foreach (var row in page)
                 {
