@@ -12383,6 +12383,10 @@
           "fillMissingDetails": {
             "type": "boolean",
             "default": true
+          },
+          "replaceSupplier": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

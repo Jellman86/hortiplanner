@@ -138,17 +138,10 @@ internal static class BatchEditEndpoints
     {
         if (batch.PurchaseLineId is { } lineId)
         {
-            var line = await db.PurchaseLines.AsNoTracking().FirstOrDefaultAsync(row => row.Id == lineId, cancellationToken);
-            var purchase = line is null ? null : await WorkEndpoints.BatchPurchaseAsync(lineId, db, cancellationToken);
-            if (line is null || purchase is null || request.Source == BatchSource.Cuttings)
+            var purchase = await WorkEndpoints.BatchPurchaseAsync(lineId, db, cancellationToken);
+            if (purchase is null || request.Source == BatchSource.Cuttings)
             {
                 return (null, TypedResults.BadRequest());
-            }
-
-            if ((line.Kind == PurchaseLineKind.Seed && request.Source != BatchSource.SeedLot)
-                || (line.Kind == PurchaseLineKind.Plants && request.Source != BatchSource.BoughtIn))
-            {
-                return (null, TypedResults.Conflict(new EditRefused("LinkedSource")));
             }
 
             return (purchase, null);

@@ -10744,6 +10744,8 @@ export interface components {
             purchaseLineId?: null | string;
             /** @default true */
             fillMissingDetails: boolean;
+            /** @default false */
+            replaceSupplier: boolean;
         };
         LinkSeedStockPurchaseRequest: {
             /** Format: uuid */

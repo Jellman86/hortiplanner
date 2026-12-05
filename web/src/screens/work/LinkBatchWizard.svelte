@@ -50,6 +50,7 @@
 
   let seedStock = $state<SeedStockItem[]>([]);
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
+  let batchSupplierId = $state<string | null>(null);
 
   let chosenKind = $state<SourceChoice>("SeedStock");
   let query = $state("");
@@ -57,6 +58,7 @@
   let selectedLineId = $state("");
   let seedUsed = $state("");
   let fillMissingDetails = $state(true);
+  let replaceSupplier = $state(false);
 
   const canUseSeedStock = $derived(source === "SeedLot");
   const canUsePurchaseLine = $derived(isOwner && source !== "Cuttings");
@@ -123,6 +125,12 @@
   const selectedPurchaseEntry = $derived(
     eligibleLines.find((entry) => entry.line.id === selectedLineId) ?? null,
   );
+  const supplierDiffers = $derived(
+    chosenKind === "PurchaseLine" &&
+      selectedPurchaseEntry !== null &&
+      batchSupplierId !== null &&
+      batchSupplierId !== selectedPurchaseEntry.purchase.supplierId,
+  );
 
   async function focusHeading() {
     await tick();
@@ -139,7 +147,8 @@
       async () => {
         loading = true;
         try {
-          const [stockRes, purchaseRes] = await Promise.all([
+          const [batchRes, stockRes, purchaseRes] = await Promise.all([
+            api.GET("/api/batches/{id}", { params: { path: { id: batchId } } }),
             canUseSeedStock
               ? api.GET("/api/seed-stock", {
                   params: { query: { includeFinished: true } },
@@ -151,6 +160,7 @@
                   data: [] as Schemas["PurchaseResponse"][],
                 }),
           ]);
+          batchSupplierId = batchRes.data?.supplierId ?? null;
           seedStock = stockRes.data ?? [];
           purchases = purchaseRes.data ?? [];
         } finally {
@@ -289,12 +299,14 @@
                       seedStockUsed: parsedUsed,
                       purchaseLineId: null,
                       fillMissingDetails,
+                      replaceSupplier: false,
                     }
                   : {
                       seedStockId: null,
                       seedStockUsed: null,
                       purchaseLineId: selectedLineId,
                       fillMissingDetails,
+                      replaceSupplier,
                     },
             },
           );
@@ -529,6 +541,15 @@
               this batch from the linked source.
             </span>
           </label>
+          {#if supplierDiffers && selectedPurchaseEntry}
+            <label class="checkbox-row">
+              <input type="checkbox" bind:checked={replaceSupplier} />
+              <span>
+                Replace this batch's current supplier with {selectedPurchaseEntry
+                  .purchase.supplierName} to match this invoice.
+              </span>
+            </label>
+          {/if}
         {:else}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
             Check before linking

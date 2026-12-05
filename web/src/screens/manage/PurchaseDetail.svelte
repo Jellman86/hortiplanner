@@ -617,6 +617,15 @@
             </div>
           </div>
 
+          {#if activeReceipt && assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
+            <p class="muted">
+              Read with AI is optional: it sends only this invoice document to
+              your configured OpenRouter model with data collection denied
+              (scanned PDFs also use OpenRouter's Mistral OCR parser), and
+              nothing is saved until you check the result.
+            </p>
+          {/if}
+
           {#if receipts.length > 1}
             <div
               class="receipt-tabs"

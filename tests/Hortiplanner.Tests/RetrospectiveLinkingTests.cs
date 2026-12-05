@@ -207,23 +207,23 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         var purchase = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
         var lineId = purchase.GetProperty("lines")[0].GetProperty("id").GetGuid();
 
-        // Staff cannot link purchase lines (owner-only buying data) or start a batch against one.
+        // Staff cannot retrospectively link purchase lines (owner-only buying data).
         using var staffRes = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new { purchaseLineId = lineId }, Cancellation);
         Assert.Equal(HttpStatusCode.Forbidden, staffRes.StatusCode);
 
-        using var staffStart = await nursery.Staff.PostAsJsonAsync(Route("/api/batches"), new
+        // Linking a purchase from a different supplier refuses unless replaceSupplier is explicitly opted in.
+        var otherSupplier = await AddSupplierAsync(nursery.Owner, "Other Nursery");
+        var otherPurchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
         {
-            eventId = Guid.CreateVersion7(),
-            occurredAt = DateTimeOffset.UtcNow,
-            plantId = lavender,
-            source = "BoughtIn",
-            supplierId = supplier,
-            purchaseLineId = lineId,
-            originCountry = "GB",
-            quantity = 10,
-            containerKind = "Tray",
-        }, Cancellation);
-        Assert.Equal(HttpStatusCode.Forbidden, staffStart.StatusCode);
+            supplierId = otherSupplier,
+            purchasedOn = Today.AddDays(-2),
+            reference = "ON-1",
+            lines = new object[] { new { description = "Lavender plugs", quantity = 1, netCost = 12.00m, vat = 2.40m, kind = "Plants" } },
+        })).GetProperty("id").GetGuid();
+        var otherLineId = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{otherPurchaseId}"), Cancellation)).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        using var mismatchSupplier = await nursery.Owner.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new { purchaseLineId = otherLineId, fillMissingDetails = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, mismatchSupplier.StatusCode);
+        Assert.Equal("SupplierMismatch", Json(await mismatchSupplier.Content.ReadAsStringAsync(Cancellation)).GetProperty("reason").GetString());
 
         using var ownerRes = await nursery.Owner.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new { purchaseLineId = lineId }, Cancellation);
         Assert.Equal(HttpStatusCode.OK, ownerRes.StatusCode);

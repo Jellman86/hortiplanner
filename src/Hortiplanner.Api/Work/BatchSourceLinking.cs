@@ -21,7 +21,8 @@ internal static class BatchSourceLinking
         Guid? SeedStockId = null,
         decimal? SeedStockUsed = null,
         Guid? PurchaseLineId = null,
-        bool FillMissingDetails = true);
+        bool FillMissingDetails = true,
+        bool ReplaceSupplier = false);
 
     internal sealed record LinkBatchRefused(string Reason);
 
@@ -57,7 +58,7 @@ internal static class BatchSourceLinking
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var result = request.SeedStockId is { } stockId
             ? await LinkToSeedStockAsync(id, stockId, request.SeedStockUsed, request.FillMissingDetails, userId, db, cancellationToken)
-            : await LinkToPurchaseLineAsync(id, request.PurchaseLineId!.Value, request.FillMissingDetails, userId, db, cancellationToken);
+            : await LinkToPurchaseLineAsync(id, request.PurchaseLineId!.Value, request.FillMissingDetails, request.ReplaceSupplier, userId, db, cancellationToken);
 
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
         {
@@ -216,6 +217,7 @@ internal static class BatchSourceLinking
         Guid batchId,
         Guid lineId,
         bool fillMissingDetails,
+        bool replaceSupplier,
         Guid userId,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
@@ -259,7 +261,8 @@ internal static class BatchSourceLinking
             return TypedResults.Conflict(new LinkBatchRefused("UseSeedStock"));
         }
 
-        if (batch.SupplierId is not null && batch.SupplierId != purchase.SupplierId && !fillMissingDetails)
+        // Never overwrite an already-recorded supplier unless the user explicitly opts in via ReplaceSupplier.
+        if (batch.SupplierId is not null && batch.SupplierId != purchase.SupplierId && !replaceSupplier)
         {
             return TypedResults.Conflict(new LinkBatchRefused("SupplierMismatch"));
         }

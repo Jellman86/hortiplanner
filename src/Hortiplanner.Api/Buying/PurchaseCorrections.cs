@@ -133,10 +133,7 @@ internal static class PurchaseCorrections
                 return "BatchLineRemoved";
             }
 
-            if (request.Lines.Any(line =>
-                line.ReplacesLineId is { } lineId
-                && started.Contains(lineId)
-                && !IsCompatibleWithBatches(line.AsLine().ResolvedKind(), batches.Where(b => b.PurchaseLineId == lineId))))
+            if (request.Lines.Any(line => line.ReplacesLineId is { } lineId && started.Contains(lineId) && line.AsLine().ResolvedKind() == PurchaseLineKind.Sundries))
             {
                 return "BatchLineNotPlants";
             }
@@ -169,11 +166,6 @@ internal static class PurchaseCorrections
 
         return request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn ? "SeedStockLocksHeader" : null;
     }
-
-    private static bool IsCompatibleWithBatches(PurchaseLineKind kind, IEnumerable<Batch> linkedBatches) =>
-        kind != PurchaseLineKind.Sundries && linkedBatches.All(batch =>
-            (batch.Source == BatchSource.SeedLot && kind == PurchaseLineKind.Seed)
-            || (batch.Source == BatchSource.BoughtIn && kind == PurchaseLineKind.Plants));
 
     private static async Task MoveSeedStockAsync(
         Purchase corrected,

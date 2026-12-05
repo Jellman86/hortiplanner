@@ -856,21 +856,48 @@
             .replace(/[^a-z0-9]+/g, " ")
             .trim();
         const remaining = [...readLines];
-        const mergedLocked = lockedLines.map((locked) => {
+        const exactMerged: Record<string, FormLine> = {};
+        // Pass 1: exact normalised description matches across all locked lines first so
+        // a substring match can never steal another line's exact match.
+        for (const locked of lockedLines) {
           const lockedNorm = normalise(locked.description);
-          const matchIndex = remaining.findIndex((candidate) => {
-            const candNorm = normalise(candidate.description);
-            return (
-              candNorm === lockedNorm ||
-              (lockedNorm.length >= 6 &&
-                (candNorm.includes(lockedNorm) ||
-                  lockedNorm.includes(candNorm)))
-            );
-          });
-          if (matchIndex < 0) {
+          const exactIndices = remaining
+            .map((candidate, index) =>
+              normalise(candidate.description) === lockedNorm ? index : -1,
+            )
+            .filter((index) => index >= 0);
+          if (exactIndices.length === 1) {
+            const [matched] = remaining.splice(exactIndices[0], 1);
+            exactMerged[locked.key] = {
+              ...matched,
+              key: locked.key,
+              replacesLineId: locked.replacesLineId,
+              batchCount: locked.batchCount,
+              kind: locked.kind,
+            };
+          }
+        }
+        // Pass 2: unambiguous single substring match only; leave ambiguous or unmatched lines marked to check.
+        const mergedLocked = lockedLines.map((locked) => {
+          const exact = exactMerged[locked.key];
+          if (exact) return exact;
+          const lockedNorm = normalise(locked.description);
+          const subIndices =
+            lockedNorm.length >= 6
+              ? remaining
+                  .map((candidate, index) => {
+                    const candNorm = normalise(candidate.description);
+                    return candNorm.includes(lockedNorm) ||
+                      lockedNorm.includes(candNorm)
+                      ? index
+                      : -1;
+                  })
+                  .filter((index) => index >= 0)
+              : [];
+          if (subIndices.length !== 1) {
             return { ...locked, unsureReason: "CheckAmount" };
           }
-          const [matched] = remaining.splice(matchIndex, 1);
+          const [matched] = remaining.splice(subIndices[0], 1);
           return {
             ...matched,
             key: locked.key,
