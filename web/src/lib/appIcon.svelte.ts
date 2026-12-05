@@ -59,16 +59,50 @@ function writeStored(id: AppIconId) {
   }
 }
 
+function replaceHeadLink(
+  rel: "icon" | "shortcut icon" | "apple-touch-icon",
+  href: string,
+  extra?: { type?: string; sizes?: string },
+) {
+  const selector = `link[rel="${rel}"]`;
+  if (
+    typeof document.head !== "undefined" &&
+    document.head &&
+    typeof document.createElement === "function" &&
+    typeof document.querySelectorAll === "function"
+  ) {
+    // Replacing the <link> node rather than mutating href in-place forces Safari and WebKit to repaint the favicon.
+    for (const existing of document.querySelectorAll(selector)) {
+      existing.remove();
+    }
+    const fresh = document.createElement("link");
+    fresh.rel = rel;
+    if (extra?.type) {
+      fresh.type = extra.type;
+    }
+    if (extra?.sizes) {
+      fresh.setAttribute("sizes", extra.sizes);
+    }
+    fresh.setAttribute("href", href);
+    document.head.appendChild(fresh);
+    return;
+  }
+
+  const link = document.querySelector<HTMLLinkElement>(selector);
+  if (link) {
+    link.href = href;
+  }
+}
+
 function syncHeadLinks(id: AppIconId) {
   if (typeof document === "undefined") {
     return;
   }
 
   const href = appIconUrl(id);
-  const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (favicon) {
-    favicon.href = href;
-  }
+  replaceHeadLink("icon", href, { type: "image/png", sizes: "192x192" });
+  replaceHeadLink("shortcut icon", href, { type: "image/png" });
+  replaceHeadLink("apple-touch-icon", href);
 }
 
 /** Reactive app icon preference shared across the sidebar, mobile bar, sign-in screens and browser tab. */

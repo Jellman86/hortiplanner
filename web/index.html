@@ -13,9 +13,15 @@
       content="#132218"
       media="(prefers-color-scheme: dark)"
     />
-    <link rel="icon" type="image/png" href="/logo-96.png" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/icons/ledger.png"
+    />
+    <link rel="shortcut icon" type="image/png" href="/icons/ledger.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/icons/ledger.png" />
     <title>Hortiplanner</title>
     <script>
       // Before anything is drawn, so the page never flashes the wrong theme or icon. Light unless chosen otherwise.
@@ -49,9 +55,11 @@
         "salvia",
       ];
       if (validIcons.includes(appIcon)) {
-        const link = document.querySelector('link[rel="icon"]');
-        if (link) {
-          link.setAttribute("href", "/icons/" + appIcon + ".png");
+        const iconHref = "/icons/" + appIcon + ".png";
+        for (const link of document.querySelectorAll(
+          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]',
+        )) {
+          link.setAttribute("href", iconHref);
         }
       }
     </script>

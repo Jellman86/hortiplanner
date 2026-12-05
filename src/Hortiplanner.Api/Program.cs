@@ -53,7 +53,7 @@ builder.Services.AddSingleton<PrinterConnection>();
 builder.Services.AddSingleton<SpeciesThrottle>();
 builder.Services.AddSingleton<AssistantKeys>();
 builder.Services.AddSingleton<AskLimiter>();
-builder.Services.AddHttpClient(OpenRouter.ClientName, client => client.Timeout = TimeSpan.FromSeconds(90));
+builder.Services.AddHttpClient(OpenRouter.ClientName, client => client.Timeout = TimeSpan.FromSeconds(180));
 builder.Services.AddHttpClient<InvoiceOcrClient>(client => client.Timeout = TimeSpan.FromSeconds(120));
 builder.Services.AddHttpClient<SpeciesSources>(client =>
 {

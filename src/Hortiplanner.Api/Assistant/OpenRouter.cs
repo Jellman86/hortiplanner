@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Hortiplanner.Api.Assistant;
 
@@ -171,7 +172,16 @@ internal static class OpenRouter
         : null;
 
     /// <summary>A model the owner can choose, with its price per million tokens in US dollars.</summary>
-    internal sealed record ModelChoice(string Id, string Name, decimal PromptPerMillion, decimal CompletionPerMillion, bool ReadsImages, int ContextLength)
+    internal sealed record ModelChoice(
+        string Id,
+        string Name,
+        decimal PromptPerMillion,
+        decimal CompletionPerMillion,
+        bool ReadsImages,
+        int ContextLength,
+        [property: JsonIgnore] int? MaxCompletionTokens = null,
+        [property: JsonIgnore] bool SupportsReasoning = false,
+        [property: JsonIgnore] bool SupportsTemperature = true)
     {
         public static ModelChoice? From(JsonNode? node)
         {
@@ -181,13 +191,25 @@ internal static class OpenRouter
             }
 
             var inputs = node["architecture"]?["input_modalities"]?.AsArray().Select(item => item?.GetValue<string>()) ?? [];
+            var parameters = node["supported_parameters"]?.AsArray()
+                .Select(item => item?.GetValue<string>())
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            var maxCompletion = node["top_provider"]?["max_completion_tokens"] is JsonValue rawMax
+                && rawMax.TryGetValue<int>(out var maxOut)
+                && maxOut > 0
+                ? maxOut
+                : (int?)null;
             return new ModelChoice(
                 id,
                 node["name"]?.GetValue<string>() ?? id,
                 (Number(node["pricing"]?["prompt"]) ?? 0) * 1_000_000,
                 (Number(node["pricing"]?["completion"]) ?? 0) * 1_000_000,
                 inputs.Contains("image", StringComparer.Ordinal),
-                node["context_length"]?.GetValue<int>() ?? 0);
+                node["context_length"]?.GetValue<int>() ?? 0,
+                maxCompletion,
+                parameters is not null && (parameters.Contains("reasoning") || parameters.Contains("reasoning_effort")),
+                parameters is null || parameters.Contains("temperature"));
         }
     }
 
