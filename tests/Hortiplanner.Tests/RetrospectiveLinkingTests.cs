@@ -209,7 +209,7 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         using var saved = await nursery.Owner.PutAsJsonAsync(Route("/api/assistant/settings"), new
         {
             key = "sk-or-test-chunking-key",
-            model = "test/chunk-model",
+            model = "test/model",
             forStaff = false,
         }, Cancellation);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
@@ -238,7 +238,7 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
                 {
                   "data": [
                     {
-                      "id": "test/chunk-model",
+                      "id": "test/model",
                       "name": "Chunk Test Model",
                       "architecture": { "input_modalities": ["text", "image"] },
                       "pricing": { "prompt": "0.000001", "completion": "0.000002" },
