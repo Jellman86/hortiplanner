@@ -12608,7 +12608,8 @@
           "Germinated",
           "Growing",
           "Ready",
-          "Sold"
+          "Sold",
+          "Finished"
         ]
       },
       "LifecycleSummary": {
@@ -12634,6 +12635,8 @@
           "hasProvenanceGap",
           "provenanceGapReason",
           "passportReady",
+          "provenanceComplete",
+          "isFinished",
           "seedInitialAmount",
           "seedRemainingAmount",
           "seedUnit",
@@ -12764,6 +12767,12 @@
             ]
           },
           "passportReady": {
+            "type": "boolean"
+          },
+          "provenanceComplete": {
+            "type": "boolean"
+          },
+          "isFinished": {
             "type": "boolean"
           },
           "seedInitialAmount": {
@@ -12902,6 +12911,7 @@
           "actor",
           "batchId",
           "traceabilityCode",
+          "batchIds",
           "containerId",
           "containerLabel",
           "eventId",
@@ -12959,6 +12969,13 @@
               "null",
               "string"
             ]
+          },
+          "batchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "containerId": {
             "type": [

@@ -39,6 +39,8 @@ export function lifecycleStageLabel(stage: LifecycleStage): string {
       return "Ready to sell";
     case "Sold":
       return "Sold";
+    case "Finished":
+      return "Finished";
   }
 }
 
@@ -109,6 +111,7 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     Growing: 4,
     Ready: 5,
     Sold: 6,
+    Finished: 6,
   };
   const currentRank = stageOrder[summary.stage];
   const batchCount = asNum(summary.batchCount);

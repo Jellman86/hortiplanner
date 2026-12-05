@@ -1,3 +1,4 @@
+using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 
 namespace Hortiplanner.Api.Production;
@@ -13,6 +14,7 @@ internal static class LifecycleModels
         Growing,
         Ready,
         Sold,
+        Finished,
     }
 
     internal enum LifecycleTimelineKind
@@ -52,6 +54,8 @@ internal static class LifecycleModels
         bool HasProvenanceGap,
         string? ProvenanceGapReason,
         bool PassportReady,
+        bool ProvenanceComplete,
+        bool IsFinished,
         decimal? SeedInitialAmount,
         decimal? SeedRemainingAmount,
         string? SeedUnit,
@@ -113,6 +117,7 @@ internal static class LifecycleModels
         string? Actor,
         Guid? BatchId,
         string? TraceabilityCode,
+        IReadOnlyList<Guid> BatchIds,
         Guid? ContainerId,
         string? ContainerLabel,
         Guid? EventId,
@@ -140,12 +145,16 @@ internal static class LifecycleModels
         Dictionary<Guid, string> ContainerLabels,
         Dictionary<Guid, ProductionEndpoints.StageReached> StagesByContainer,
         Dictionary<Guid, BatchEventSummary> EventsByBatch,
-        Dictionary<Guid, decimal> DirectCostsByBatch,
-        HashSet<Guid> IssuedPassportBatches);
+        BatchCostings.Costings? Costings,
+        bool VatRegistered,
+        bool HasRegistrationNumber,
+        HashSet<Guid> HeldContainerIds,
+        HashSet<Guid> HeldBatchIds,
+        HashSet<Guid> ActiveBatchIds);
 
-    internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto);
+    internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 
-    internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat);
+    internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat, bool IsVoided);
 
     internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt);
 }

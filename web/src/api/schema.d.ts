@@ -10847,7 +10847,7 @@ export interface components {
             timeline: components["schemas"]["LifecycleTimelineItem"][];
         };
         /** @enum {unknown} */
-        LifecycleStage: "SeedStore" | "Sown" | "Germinated" | "Growing" | "Ready" | "Sold";
+        LifecycleStage: "SeedStore" | "Sown" | "Germinated" | "Growing" | "Ready" | "Sold" | "Finished";
         LifecycleSummary: {
             kind: string;
             /** Format: uuid */
@@ -10876,6 +10876,8 @@ export interface components {
             hasProvenanceGap: boolean;
             provenanceGapReason: null | string;
             passportReady: boolean;
+            provenanceComplete: boolean;
+            isFinished: boolean;
             /** Format: double */
             seedInitialAmount: null | number | string;
             /** Format: double */
@@ -10920,6 +10922,7 @@ export interface components {
             /** Format: uuid */
             batchId: null | string;
             traceabilityCode: null | string;
+            batchIds: string[];
             /** Format: uuid */
             containerId: null | string;
             containerLabel: null | string;

@@ -62,6 +62,7 @@
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
   let seedPlantId = $state("");
+  let seedPlantArchivedName = $state<string | null>(null);
   let seedLocationId = $state("");
   let seedLot = $state("");
   let seedPerPacket = $state("");
@@ -72,23 +73,65 @@
   let countMode = $state<"count" | "loss">("count");
   let countValue = $state("");
   let lossReason = $state<Schemas["LossReason"]>("Disease");
+  let lossAll = $state(false);
 
   // Extra cost inline form state
   let costAmount = $state("");
   let costNote = $state("");
+  let quickCostBatchId = $state("");
 
   // Optional batch filter when multiple sowings share one seed lot
   let batchFilter = $state<string>("all");
+  let lastFocusKey = "";
+
+  $effect(() => {
+    const key = `${detail.summary.id}:${detail.focusedBatchId ?? ""}`;
+    if (key !== lastFocusKey) {
+      lastFocusKey = key;
+      batchFilter =
+        detail.focusedBatchId &&
+        detail.batches.some((b) => b.batchId === detail.focusedBatchId)
+          ? detail.focusedBatchId
+          : "all";
+    }
+  });
 
   const summary = $derived(detail.summary);
   const title = $derived(formatLifecycleTitle(summary));
   const stops = $derived(milestoneStops(summary));
+  const activeBatch = $derived(
+    (batchFilter !== "all"
+      ? detail.batches.find((b) => b.batchId === batchFilter)
+      : detail.focusedBatchId
+        ? detail.batches.find((b) => b.batchId === detail.focusedBatchId)
+        : null) ??
+      detail.batches[0] ??
+      null,
+  );
   const visibleTimeline = $derived.by(() => {
     if (batchFilter === "all") return detail.timeline;
     return detail.timeline.filter(
-      (item) => !item.batchId || item.batchId === batchFilter,
+      (item) =>
+        (!item.batchId && item.batchIds.length === 0) ||
+        item.batchId === batchFilter ||
+        item.batchIds.includes(batchFilter),
     );
   });
+
+  function findLiveContainer(
+    containerId: string | null | undefined,
+    batchId: string | null | undefined,
+  ) {
+    if (!containerId || !batchId) return null;
+    return (
+      detail.containers.find(
+        (c) =>
+          c.containerId === containerId &&
+          c.batchId === batchId &&
+          (asNum(c.quantity) > 0 || c.notCounted),
+      ) ?? null
+    );
+  }
 
   const activeBatchForLink = $derived(
     linkingBatchId
@@ -154,7 +197,11 @@
 
     if (item.editKind === "edit-seed-stock" && detail.seedStock) {
       const s = detail.seedStock;
-      seedPlantId = s.plantId ?? "";
+      const plantIsActive =
+        !!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived);
+      seedPlantId = plantIsActive ? (s.plantId ?? "") : "";
+      seedPlantArchivedName =
+        s.plantId && !plantIsActive ? (s.plantName ?? "Archived plant") : null;
       seedLocationId = s.locationId ?? "";
       seedLot = s.sourceReference ?? "";
       seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
@@ -165,15 +212,13 @@
       return;
     }
 
-    if (item.editKind === "count-container" && item.containerId) {
-      const live = detail.containers.find(
-        (c) => c.containerId === item.containerId,
-      );
+    if (item.editKind === "count-container") {
+      const live = findLiveContainer(item.containerId, item.batchId);
+      if (!live) return;
       countMode = "count";
-      countValue = live
-        ? String(live.quantity)
-        : String(Math.abs(asNum(item.quantity)));
+      countValue = String(asNum(live.quantity));
       lossReason = "Disease";
+      lossAll = false;
       closeEditors();
       openEditId = item.id;
       return;
@@ -244,12 +289,19 @@
     item: LifecycleTimelineItem,
   ) {
     event.preventDefault();
-    if (!item.containerId || !item.batchId) return;
-    const parsed = Number.parseInt(countValue.trim(), 10);
+    const live = findLiveContainer(item.containerId, item.batchId);
+    if (!live || !item.containerId || !item.batchId) {
+      problem = "This container no longer has live plants from that batch.";
+      return;
+    }
+
+    const isUncountedLoss = countMode === "loss" && live.notCounted;
+    const parsed = isUncountedLoss ? 0 : Number.parseInt(countValue.trim(), 10);
     if (
-      !Number.isFinite(parsed) ||
-      parsed < 0 ||
-      (countMode === "loss" && parsed <= 0)
+      !isUncountedLoss &&
+      (!Number.isFinite(parsed) ||
+        parsed < 0 ||
+        (countMode === "loss" && parsed <= 0))
     ) {
       problem = "Please enter a valid whole number.";
       return;
@@ -280,24 +332,35 @@
             closeEditors();
             notice = `Count updated to ${parsed} on ${item.containerLabel ?? "this container"}.`;
           } else {
+            const lossBody: Schemas["LossRequest"] = isUncountedLoss
+              ? {
+                  eventId,
+                  occurredAt,
+                  batchId: item.batchId!,
+                  quantity: 0,
+                  reason: lossReason,
+                  all: lossAll,
+                }
+              : {
+                  eventId,
+                  occurredAt,
+                  batchId: item.batchId!,
+                  quantity: parsed,
+                  reason: lossReason,
+                };
             const { response } = await api.POST("/api/containers/{id}/losses", {
               params: { path: { id: item.containerId! } },
-              body: {
-                eventId,
-                occurredAt,
-                batchId: item.batchId!,
-                quantity: parsed,
-                reason: lossReason,
-                all: false,
-              },
+              body: lossBody,
             });
             if (!response.ok) {
               problem =
-                "Could not record that loss (check the quantity does not exceed the container count).";
+                "Could not record that loss. Check the quantity does not exceed the container count.";
               return;
             }
             closeEditors();
-            notice = `Recorded loss of ${parsed} on ${item.containerLabel ?? "this container"}.`;
+            notice = isUncountedLoss
+              ? `Recorded loss (${lossAll ? "all plants" : "some plants"}) on ${item.containerLabel ?? "this container"}.`
+              : `Recorded loss of ${parsed} on ${item.containerLabel ?? "this container"}.`;
           }
           await onRefresh(notice);
         },
@@ -378,17 +441,26 @@
     if (item.editKind === "edit-seed-stock") return !!detail.seedStock;
     if (item.editKind === "edit-batch") return !!item.batchId;
     if (item.editKind === "count-container")
-      return !!item.containerId && !!item.batchId;
+      return !!findLiveContainer(item.containerId, item.batchId);
     return false;
   }
 
   function editLabel(item: LifecycleTimelineItem): string {
     if (item.editKind === "open-purchase") return "Open invoice";
-    if (item.editKind === "link-seed-stock" || item.editKind === "link-source")
-      return "Link now";
-    if (item.editKind === "count-container") return "Update count";
+    if (item.editKind === "link-seed-stock") return "Link invoice";
+    if (item.editKind === "link-source") return "Link invoice or lot";
+    if (item.editKind === "count-container") return "Adjust stock";
     if (item.editKind === "add-cost") return "Add cost";
-    return "Edit";
+    if (item.editKind === "edit-seed-stock") return "Edit seed stock";
+    if (item.editKind === "edit-batch") return "Edit batch";
+    return "Edit details";
+  }
+
+  function stopStatusText(state: "done" | "now" | "gap" | "idle"): string {
+    if (state === "done") return "Completed";
+    if (state === "now") return "Current stage";
+    if (state === "gap") return "Provenance gap";
+    return "Upcoming";
   }
 </script>
 
@@ -398,14 +470,14 @@
       <ArrowLeft size={16} aria-hidden="true" />
       Back to lifecycles
     </button>
-    {#if isOwner && detail.batches.length > 0 && onTrace}
+    {#if isOwner && activeBatch && onTrace}
       <button
         type="button"
         class="secondary"
-        onclick={() => onTrace?.(detail.batches[0].batchId)}
+        onclick={() => onTrace?.(activeBatch.batchId)}
       >
         <RouteIcon size={16} aria-hidden="true" />
-        Open APHA trace
+        Open APHA trace ({activeBatch.traceabilityCode})
       </button>
     {/if}
   </div>
@@ -475,6 +547,8 @@
             </span>
           {:else if summary.passportReady}
             <span class="lifecycle-pill ok">Passport ready</span>
+          {:else if summary.provenanceComplete}
+            <span class="lifecycle-pill ok">Provenance complete</span>
           {/if}
           {#if summary.seedRemainingAmount != null && summary.seedUnit}
             <span class="lifecycle-pill accent">
@@ -534,10 +608,14 @@
 
       <ol class="lifecycle-milestone-rail" aria-label="Lifecycle stages">
         {#each stops as stop (stop.label)}
-          <li class="lifecycle-stop {stop.state}">
+          <li
+            class="lifecycle-stop {stop.state}"
+            aria-current={stop.state === "now" ? "step" : undefined}
+          >
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
             <span class="lifecycle-stop-label">{stop.label}</span>
             <span class="lifecycle-stop-sub">{stop.sub}</span>
+            <span class="visually-hidden">({stopStatusText(stop.state)})</span>
           </li>
         {/each}
       </ol>
@@ -671,7 +749,7 @@
                       Plant
                       <select bind:value={seedPlantId}>
                         <option value="">Not matched yet</option>
-                        {#each plants as plant (plant.id)}
+                        {#each plants.filter((p) => !p.archived) as plant (plant.id)}
                           <option value={plant.id}
                             >{plantName(
                               plant.commonName,
@@ -680,6 +758,12 @@
                           >
                         {/each}
                       </select>
+                      {#if seedPlantArchivedName}
+                        <span class="muted">
+                          Previously linked to {seedPlantArchivedName} (archived).
+                          Pick an active plant or leave unmatched to save.
+                        </span>
+                      {/if}
                     </label>
                     <label>
                       Storage place
@@ -750,73 +834,109 @@
                   />
                 </div>
               {:else if openEditId === item.id && item.editKind === "count-container"}
-                <form
-                  class="stack lifecycle-inline-edit"
-                  onsubmit={(e) => saveContainerAdjustment(e, item)}
-                >
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      aria-pressed={countMode === "count"}
-                      onclick={() => (countMode = "count")}
-                    >
-                      Set stock count
-                    </button>
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      aria-pressed={countMode === "loss"}
-                      onclick={() => (countMode = "loss")}
-                    >
-                      Record loss
-                    </button>
-                  </div>
-                  <div class="lifecycle-edit-grid">
-                    <label>
-                      {countMode === "count"
-                        ? "Current live count"
-                        : "Plants lost"}
-                      <input
-                        type="text"
-                        inputmode="numeric"
-                        bind:value={countValue}
-                        required
-                      />
-                    </label>
-                    {#if countMode === "loss"}
-                      <label>
-                        Reason
-                        <select bind:value={lossReason}>
-                          <option value="Disease">Disease</option>
-                          <option value="Pests">Pests</option>
-                          <option value="Weather">Weather</option>
-                          <option value="Watering">Watering</option>
-                          <option value="PoorQuality">Poor quality</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </label>
-                    {/if}
-                  </div>
-                  <div class="row lifecycle-edit-foot">
-                    <span class="muted"
-                      >Records a new auditable event on {item.containerLabel ??
-                        "this container"}.</span
-                    >
+                {@const liveContainer = findLiveContainer(
+                  item.containerId,
+                  item.batchId,
+                )}
+                {#if liveContainer}
+                  <form
+                    class="stack lifecycle-inline-edit"
+                    onsubmit={(e) => saveContainerAdjustment(e, item)}
+                  >
                     <div class="row">
                       <button
                         type="button"
                         class="secondary compact-btn"
-                        onclick={closeEditors}
+                        aria-pressed={countMode === "count"}
+                        onclick={() => (countMode = "count")}
                       >
-                        Cancel
+                        Set stock count
                       </button>
-                      <button type="submit" class="compact-btn" disabled={busy}>
-                        {countMode === "count" ? "Save count" : "Record loss"}
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        aria-pressed={countMode === "loss"}
+                        onclick={() => (countMode = "loss")}
+                      >
+                        Record loss
                       </button>
                     </div>
-                  </div>
-                </form>
+                    <div class="lifecycle-edit-grid">
+                      {#if countMode === "loss" && liveContainer.notCounted}
+                        <div class="stack">
+                          <span class="muted">Uncounted tray</span>
+                          <div class="row">
+                            <button
+                              type="button"
+                              class="secondary compact-btn"
+                              aria-pressed={!lossAll}
+                              onclick={() => (lossAll = false)}
+                            >
+                              Some of them
+                            </button>
+                            <button
+                              type="button"
+                              class="secondary compact-btn"
+                              aria-pressed={lossAll}
+                              onclick={() => (lossAll = true)}
+                            >
+                              All of them
+                            </button>
+                          </div>
+                        </div>
+                      {:else}
+                        <label>
+                          {countMode === "count"
+                            ? "Current live count"
+                            : "Plants lost"}
+                          <input
+                            type="text"
+                            inputmode="numeric"
+                            bind:value={countValue}
+                            required
+                          />
+                        </label>
+                      {/if}
+                      {#if countMode === "loss"}
+                        <label>
+                          Reason
+                          <select bind:value={lossReason}>
+                            <option value="Disease">Disease</option>
+                            <option value="Pest">Pest</option>
+                            <option value="DampingOff">Damping off</option>
+                            <option value="FailedToGerminate"
+                              >Failed to germinate</option
+                            >
+                            <option value="Frost">Frost</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </label>
+                      {/if}
+                    </div>
+                    <div class="row lifecycle-edit-foot">
+                      <span class="muted"
+                        >Records a new auditable event on {item.containerLabel ??
+                          "this container"}.</span
+                      >
+                      <div class="row">
+                        <button
+                          type="button"
+                          class="secondary compact-btn"
+                          onclick={closeEditors}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          class="compact-btn"
+                          disabled={busy}
+                        >
+                          {countMode === "count" ? "Save count" : "Record loss"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                {/if}
               {:else if openEditId === item.id && item.editKind === "add-cost" && item.batchId}
                 <form
                   class="stack lifecycle-inline-edit"
@@ -921,21 +1041,16 @@
                   Link to seed stock or invoice
                 </button>
               {/if}
-              {#if isOwner && detail.batches.length > 0}
+              {#if isOwner && activeBatch}
                 <button
                   type="button"
                   class="secondary"
                   onclick={() => {
-                    const lastCost = detail.timeline.find(
-                      (i) => i.editKind === "add-cost",
-                    );
-                    if (lastCost) {
-                      startEditItem(lastCost);
-                    } else {
-                      costAmount = "";
-                      costNote = "";
-                      openEditId = "quick-add-cost";
-                    }
+                    closeEditors();
+                    costAmount = "";
+                    costNote = "";
+                    quickCostBatchId = activeBatch.batchId;
+                    openEditId = "quick-add-cost";
                   }}
                 >
                   <Plus size={15} aria-hidden="true" />
@@ -945,11 +1060,27 @@
             </div>
 
             {#if openEditId === "quick-add-cost" && detail.batches.length > 0}
+              {@const targetCostBatch =
+                detail.batches.find((b) => b.batchId === quickCostBatchId) ??
+                activeBatch ??
+                detail.batches[0]}
               <form
                 class="stack lifecycle-inline-edit"
-                onsubmit={(e) => saveExtraCost(e, detail.batches[0].batchId)}
+                onsubmit={(e) => saveExtraCost(e, targetCostBatch.batchId)}
               >
                 <div class="lifecycle-edit-grid">
+                  {#if detail.batches.length > 1}
+                    <label>
+                      Batch
+                      <select bind:value={quickCostBatchId}>
+                        {#each detail.batches as b (b.batchId)}
+                          <option value={b.batchId}
+                            >{b.traceabilityCode} ({b.growingNow} growing)</option
+                          >
+                        {/each}
+                      </select>
+                    </label>
+                  {/if}
                   <label>
                     Amount (£)
                     <input
@@ -971,8 +1102,7 @@
                 </div>
                 <div class="row lifecycle-edit-foot">
                   <span class="muted"
-                    >Recorded on batch {detail.batches[0]
-                      .traceabilityCode}.</span
+                    >Recorded on batch {targetCostBatch.traceabilityCode}.</span
                   >
                   <div class="row">
                     <button
@@ -1322,6 +1452,16 @@
     gap: 0.45rem;
     align-items: center;
     min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .lifecycle-event-detail,
+  .lifecycle-hero-sub,
+  .lifecycle-stop-sub,
+  .lifecycle-hero-id h2 {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .lifecycle-stage-tag {

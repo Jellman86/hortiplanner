@@ -34,6 +34,8 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     hasProvenanceGap: false,
     provenanceGapReason: null,
     passportReady: true,
+    provenanceComplete: true,
+    isFinished: false,
     seedInitialAmount: 2,
     seedRemainingAmount: 1,
     seedUnit: "Packets",
@@ -75,6 +77,8 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     hasProvenanceGap: true,
     provenanceGapReason: "MissingInvoice",
     passportReady: false,
+    provenanceComplete: false,
+    isFinished: false,
     seedInitialAmount: null,
     seedRemainingAmount: null,
     seedUnit: null,
@@ -225,6 +229,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             actor: null,
             batchId: null,
             traceabilityCode: null,
+            batchIds: [],
             containerId: null,
             containerLabel: null,
             eventId: null,
@@ -245,6 +250,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             actor: null,
             batchId: null,
             traceabilityCode: null,
+            batchIds: [],
             containerId: null,
             containerLabel: null,
             eventId: null,
@@ -265,6 +271,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             actor: "Scott",
             batchId,
             traceabilityCode: "B000142",
+            batchIds: [batchId],
             containerId,
             containerLabel: "C000088",
             eventId: "01940000-0000-7000-8000-000000000099",
@@ -320,7 +327,17 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     page.getByText("Logged 2 packets into seed stock"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit" }).first().click();
+  await expect(
+    page.locator(".lifecycle-milestone-rail li[aria-current='step']"),
+  ).toContainText("Growing");
+
+  await page.getByRole("button", { name: "Edit seed stock" }).click();
+  await expect(page.getByLabel("Lot reference")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await page.getByLabel("Lot reference").fill("YS-999");
   await page.getByRole("button", { name: "Save seed details" }).click();
   await expect(

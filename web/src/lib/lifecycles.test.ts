@@ -34,6 +34,8 @@ function sampleSummary(
     hasProvenanceGap: false,
     provenanceGapReason: null,
     passportReady: true,
+    provenanceComplete: true,
+    isFinished: false,
     seedInitialAmount: 2,
     seedRemainingAmount: 1,
     seedUnit: "Packets",

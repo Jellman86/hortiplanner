@@ -62,6 +62,8 @@
 
   let selected = $state<LifecycleRef | null>(null);
   let detail = $state<LifecycleDetail | null>(null);
+  let listRequestSeq = 0;
+  let detailRequestSeq = 0;
 
   crumbs(() =>
     detail ? [{ label: formatLifecycleTitle(detail.summary) }] : [],
@@ -109,7 +111,8 @@
     });
   });
 
-  async function loadList() {
+  async function loadList(forStage: LifecycleStageFilter = stageFilter) {
+    const seq = ++listRequestSeq;
     loading = true;
     problem = "";
     try {
@@ -118,24 +121,37 @@
           const { data, response } = await api.GET("/api/lifecycles", {
             params: {
               query: {
-                includeFinished,
+                includeFinished: includeFinished || forStage === "sold",
               },
             },
           });
+          if (seq !== listRequestSeq) return;
           if (!response.ok || !data) {
             problem = "Could not load plant lifecycles right now.";
             return;
           }
           items = data;
         },
-        (msg) => (problem = msg),
+        (msg) => {
+          if (seq === listRequestSeq) problem = msg;
+        },
       );
     } finally {
-      loading = false;
+      if (seq === listRequestSeq) loading = false;
+    }
+  }
+
+  async function selectStage(nextStage: LifecycleStageFilter) {
+    const prevNeedsFinished = includeFinished || stageFilter === "sold";
+    const nextNeedsFinished = includeFinished || nextStage === "sold";
+    stageFilter = nextStage;
+    if (prevNeedsFinished !== nextNeedsFinished) {
+      await loadList(nextStage);
     }
   }
 
   async function openLifecycle(ref: LifecycleRef) {
+    const seq = ++detailRequestSeq;
     selected = ref;
     loadingDetail = true;
     problem = "";
@@ -148,6 +164,7 @@
               params: { path: { kind: ref.kind, id: ref.id } },
             },
           );
+          if (seq !== detailRequestSeq) return;
           if (!response.ok || !data) {
             problem = "That plant lifecycle could not be found.";
             detail = null;
@@ -159,10 +176,12 @@
             id: data.summary.id,
           };
         },
-        (msg) => (problem = msg),
+        (msg) => {
+          if (seq === detailRequestSeq) problem = msg;
+        },
       );
     } finally {
-      loadingDetail = false;
+      if (seq === detailRequestSeq) loadingDetail = false;
     }
   }
 
@@ -174,19 +193,18 @@
   }
 
   function closeDetail() {
+    detailRequestSeq += 1;
     selected = null;
     detail = null;
+    loadingDetail = false;
     void loadList();
   }
 
-  onMount(async () => {
-    await loadList();
-    if (initialLifecycle) {
-      await openLifecycle(initialLifecycle);
-    }
+  let lastInitialKey = "";
+  onMount(() => {
+    void loadList();
   });
 
-  let lastInitialKey = "";
   $effect(() => {
     const key = initialLifecycle
       ? `${initialLifecycle.kind}:${initialLifecycle.id}`
@@ -320,7 +338,7 @@
           type="button"
           class="secondary lifecycles-stage-btn"
           aria-pressed={stageFilter === btn.key}
-          onclick={() => (stageFilter = btn.key)}
+          onclick={() => void selectStage(btn.key)}
         >
           <span class="stage-name">{btn.label}</span>
           <strong class="stage-count">{counts[btn.key]}</strong>
@@ -384,7 +402,7 @@
             onclick={() => {
               query = "";
               gapsOnly = false;
-              stageFilter = "all";
+              void selectStage("all");
             }}
           >
             Clear filters
@@ -426,6 +444,8 @@
                     </span>
                   {:else if item.passportReady}
                     <span class="lifecycle-badge ok">Passport ready</span>
+                  {:else if item.provenanceComplete}
+                    <span class="lifecycle-badge ok">Provenance complete</span>
                   {/if}
                   <span class="lifecycle-badge"
                     >{lifecycleStageLabel(item.stage)}</span

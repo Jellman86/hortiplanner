@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.LifecycleModels;
 
@@ -24,10 +26,14 @@ internal static class LifecycleEndpoints
     private static bool CanSeeCosts(ClaimsPrincipal user) =>
         AccountServices.IsOwner(user) && user.FindFirst(AccountServices.BenchSessionClaim) is null;
 
+    private static Guid? TryUserId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
     private static async Task<List<LifecycleSummary>> ListAsync(
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
+        TimeProvider clock,
         string? q = null,
         string? stage = null,
         bool gapsOnly = false,
@@ -35,7 +41,7 @@ internal static class LifecycleEndpoints
         CancellationToken cancellationToken = default)
     {
         var showCosts = CanSeeCosts(user);
-        var data = await LoadOverviewDataAsync(db, store, showCosts, cancellationToken);
+        var data = await LoadDataAsync(null, null, showCosts, db, store, clock, cancellationToken);
         var summaries = BuildAllSummaries(data, showCosts);
 
         return FilterSummaries(summaries, q, stage, gapsOnly, includeFinished)
@@ -50,9 +56,11 @@ internal static class LifecycleEndpoints
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var showCosts = CanSeeCosts(user);
+        var currentUserId = TryUserId(user);
         var normalizedKind = kind.Trim().ToLowerInvariant();
         if (!string.Equals(normalizedKind, "seed-stock", StringComparison.Ordinal)
             && !string.Equals(normalizedKind, "batch", StringComparison.Ordinal))
@@ -79,50 +87,74 @@ internal static class LifecycleEndpoints
         }
 
         var detail = seedStockId is { } stockId
-            ? await BuildSeedStockDetailAsync(stockId, focusedBatchId, showCosts, db, store, cancellationToken)
-            : await BuildBatchDetailAsync(id, showCosts, db, store, cancellationToken);
+            ? await BuildSeedStockDetailAsync(stockId, focusedBatchId, showCosts, currentUserId, db, store, clock, cancellationToken)
+            : await BuildBatchDetailAsync(id, showCosts, currentUserId, db, store, clock, cancellationToken);
 
         return detail is null ? TypedResults.NotFound() : TypedResults.Ok(detail);
     }
 
-    private static async Task<OverviewData> LoadOverviewDataAsync(
+    private static async Task<OverviewData> LoadDataAsync(
+        Guid? onlyStockId,
+        Guid? onlyBatchId,
+        bool showCosts,
         HortiplannerDbContext db,
         EventStore store,
-        bool showCosts,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var stockRows = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
-        var shapedStock = await SeedStockReads.ShapeAsync(stockRows, db, showCosts, cancellationToken);
-        var batches = await db.Batches.AsNoTracking().ToListAsync(cancellationToken);
+        var (stockRows, shapedStock, batches) = await LoadScopedEntitiesAsync(onlyStockId, onlyBatchId, showCosts, db, cancellationToken);
+        var batchIds = batches.Select(b => b.Id).ToArray();
+        var plantIds = batches.Select(b => b.PlantId).Concat(shapedStock.Select(s => s.PlantId).OfType<Guid>()).Distinct().ToArray();
+        var supplierIds = batches.Select(b => b.SupplierId).OfType<Guid>().Concat(stockRows.Select(s => s.SupplierId).OfType<Guid>()).Distinct().ToArray();
+        var purchaseLineIds = batches.Select(b => b.PurchaseLineId).OfType<Guid>().Concat(stockRows.Select(s => s.PurchaseLineId).OfType<Guid>()).Distinct().ToArray();
 
-        var plantIds = batches.Select(b => b.PlantId)
-            .Concat(shapedStock.Select(s => s.PlantId).OfType<Guid>())
-            .Distinct()
-            .ToArray();
         var plants = await LoadPlantsAsync(plantIds, db, cancellationToken);
-        var suppliers = await db.Suppliers.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
-
-        var purchaseLineIds = batches.Select(b => b.PurchaseLineId).OfType<Guid>()
-            .Concat(stockRows.Select(s => s.PurchaseLineId).OfType<Guid>())
-            .Distinct()
-            .ToArray();
+        var suppliers = supplierIds.Length == 0
+            ? []
+            : await db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
         var purchaseLines = await LoadPurchaseLinesAsync(purchaseLineIds, db, cancellationToken);
 
-        var stock = await store.GetStockAsync(cancellationToken);
+        var stock = batchIds.Length == 0
+            ? []
+            : (await store.GetStockAsync(cancellationToken)).Where(row => batchIds.Contains(row.BatchId)).ToList();
         var stockByBatch = stock.GroupBy(row => row.BatchId).ToDictionary(g => g.Key, g => g.ToList());
         var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
-        var containerLabels = await db.Containers.AsNoTracking()
-            .Where(c => containerIds.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => c.LabelCode, cancellationToken);
-        var stages = containerIds.Count == 0
+        var containerLabels = containerIds.Count == 0
             ? []
-            : await ProductionEndpoints.FindStagesAsync(containerIds, db, cancellationToken);
+            : await db.Containers.AsNoTracking().Where(c => containerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.LabelCode, cancellationToken);
+        var stages = containerIds.Count == 0 ? [] : await ProductionEndpoints.FindStagesAsync(containerIds, db, cancellationToken);
+        var (eventsByBatch, activeBatchIds) = await LoadBatchEventSummariesAsync(batchIds, db, cancellationToken);
+        var costings = showCosts && batchIds.Length > 0 ? await BatchCostings.LoadAsync(batchIds, db, clock, cancellationToken) : null;
+        var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
 
-        var eventsByBatch = await LoadBatchEventSummariesAsync(db, cancellationToken);
-        var directCosts = showCosts ? await LoadDirectBatchCostsAsync(db, cancellationToken) : [];
-        var issuedPassports = (await db.IssuedPassports.AsNoTracking().Select(p => p.BatchId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        return new OverviewData(
+            shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, costings,
+            settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
+            holds.Select(h => h.ContainerId).ToHashSet(), holds.SelectMany(h => h.BatchIds).ToHashSet(), activeBatchIds);
+    }
 
-        return new OverviewData(shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, directCosts, issuedPassports);
+    private static async Task<(List<SeedStock> StockRows, List<SeedStockReads.SeedStockResponse> Shaped, List<Batch> Batches)> LoadScopedEntitiesAsync(
+        Guid? onlyStockId,
+        Guid? onlyBatchId,
+        bool showCosts,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var stockRows = onlyBatchId is not null
+            ? []
+            : onlyStockId is { } sid
+                ? await db.SeedStock.AsNoTracking().Where(s => s.Id == sid).ToListAsync(cancellationToken)
+                : await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
+        var shapedStock = await SeedStockReads.ShapeAsync(stockRows, db, showCosts, cancellationToken);
+
+        var batches = onlyStockId is { } stockFilter
+            ? await db.Batches.AsNoTracking().Where(b => b.SeedStockId == stockFilter).ToListAsync(cancellationToken)
+            : onlyBatchId is { } batchFilter
+                ? await db.Batches.AsNoTracking().Where(b => b.Id == batchFilter).ToListAsync(cancellationToken)
+                : await db.Batches.AsNoTracking().ToListAsync(cancellationToken);
+
+        return (stockRows, shapedStock, batches);
     }
 
     private static async Task<Dictionary<Guid, PlantInfo>> LoadPlantsAsync(Guid[] plantIds, HortiplannerDbContext db, CancellationToken cancellationToken) =>
@@ -130,15 +162,14 @@ internal static class LifecycleEndpoints
             ? []
             : await db.Plants.AsNoTracking()
                 .Where(p => plantIds.Contains(p.Id))
-                .ToDictionaryAsync(
-                    p => p.Id,
-                    p => new PlantInfo(
-                        p.Id,
-                        p.CommonName,
-                        p.Variety,
-                        p.BotanicalName,
-                        db.PlantPhotos.Any(photo => photo.PlantId == p.Id) || db.Species.Any(species => species.Id == p.SpeciesId && species.PhotoUrl != null)),
-                    cancellationToken);
+                .Select(p => new PlantInfo(
+                    p.Id,
+                    p.CommonName,
+                    p.Variety,
+                    p.BotanicalName,
+                    db.PlantPhotos.Any(photo => photo.PlantId == p.Id) || db.Species.Any(species => species.Id == p.SpeciesId && species.PhotoUrl != null),
+                    p.ArchivedAt != null))
+                .ToDictionaryAsync(info => info.Id, cancellationToken);
 
     private static async Task<Dictionary<Guid, PurchaseInfo>> LoadPurchaseLinesAsync(Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         lineIds.Length == 0
@@ -151,47 +182,141 @@ internal static class LifecycleEndpoints
                     purchase.PurchasedOn,
                     purchase.Reference,
                     line.NetCost,
-                    line.Vat))
+                    line.Vat,
+                    purchase.VoidedAt != null))
                 .ToDictionaryAsync(info => info.LineId, cancellationToken);
 
-    private static async Task<Dictionary<Guid, BatchEventSummary>> LoadBatchEventSummariesAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    private sealed record EffectiveLine(Guid BatchId, EventType EffectiveType, int QuantityChange, DateTimeOffset EffectiveAt);
+
+    private static async Task<(Dictionary<Guid, BatchEventSummary> Summaries, HashSet<Guid> ActiveBatches)> LoadBatchEventSummariesAsync(
+        Guid[] batchIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
     {
+        if (batchIds.Length == 0)
+        {
+            return ([], []);
+        }
+
         var standingLines = await db.EventLines.AsNoTracking()
-            .Where(line => !db.Events.Any(c => c.CorrectsEventId == line.EventId))
+            .Where(line => batchIds.Contains(line.BatchId) && !db.Events.Any(c => c.CorrectsEventId == line.EventId))
             .Join(db.Events.AsNoTracking(), line => line.EventId, ev => ev.Id, (line, ev) => new
             {
                 line.BatchId,
+                line.ContainerId,
+                ev.Id,
                 ev.Type,
+                ev.CorrectsEventId,
                 line.QuantityChange,
                 ev.OccurredAt,
+                ev.Payload,
             })
             .ToListAsync(cancellationToken);
 
-        return standingLines
+        var correctedIds = standingLines.Select(l => l.CorrectsEventId).OfType<Guid>().Distinct().ToArray();
+        var originals = correctedIds.Length == 0
+            ? []
+            : await db.Events.AsNoTracking()
+                .Where(e => correctedIds.Contains(e.Id))
+                .Select(e => new { e.Id, e.Type, e.OccurredAt })
+                .ToDictionaryAsync(e => e.Id, cancellationToken);
+
+        var effective = standingLines.Select(row =>
+        {
+            var orig = row.Type == EventType.Corrected && row.CorrectsEventId is { } cid ? originals.GetValueOrDefault(cid) : null;
+            return new EffectiveLine(row.BatchId, orig?.Type ?? row.Type, row.QuantityChange, orig?.OccurredAt ?? row.OccurredAt);
+        }).ToList();
+
+        var germinatedCounts = await LoadGerminationCountsAsync(
+            standingLines.Select(l => l.ContainerId).Distinct().ToArray(),
+            batchIds,
+            db,
+            cancellationToken);
+
+        var activeBatches = effective.Select(row => row.BatchId).ToHashSet();
+        var summaries = effective
             .GroupBy(row => row.BatchId)
             .ToDictionary(
                 group => group.Key,
                 group => new BatchEventSummary(
-                    Germinated: group.Where(r => r.Type == EventType.Germinated && r.QuantityChange > 0).Sum(r => r.QuantityChange),
-                    Lost: group.Where(r => r.Type == EventType.Lost && r.QuantityChange < 0).Sum(r => -r.QuantityChange),
-                    Sold: group.Where(r => r.Type == EventType.Sold && r.QuantityChange < 0).Sum(r => -r.QuantityChange),
-                    FirstAt: group.Min(r => r.OccurredAt),
-                    LatestAt: group.Max(r => r.OccurredAt)));
+                    Germinated: germinatedCounts.GetValueOrDefault(group.Key)
+                        + group.Where(r => r.EffectiveType == EventType.Germinated && r.QuantityChange > 0).Sum(r => r.QuantityChange),
+                    Lost: group.Where(r => r.EffectiveType == EventType.Lost && r.QuantityChange < 0).Sum(r => -r.QuantityChange),
+                    Sold: Math.Max(0, group.Where(r => r.EffectiveType == EventType.Sold).Sum(r => -r.QuantityChange)),
+                    FirstAt: group.Min(r => r.EffectiveAt),
+                    LatestAt: group.Max(r => r.EffectiveAt)));
+
+        return (summaries, activeBatches);
     }
 
-    private static async Task<Dictionary<Guid, decimal>> LoadDirectBatchCostsAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<Dictionary<Guid, int>> LoadGerminationCountsAsync(
+        Guid[] containerIds,
+        Guid[] batchIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
     {
-        var standing = await BatchCostings.Standing(db.BatchCosts.AsNoTracking())
-            .Where(cost => cost.Answer == CostAnswer.Amount && cost.NetCost != null)
-            .Select(cost => new { cost.BatchId, Net = cost.NetCost!.Value })
+        if (containerIds.Length == 0)
+        {
+            return [];
+        }
+
+        var germPayloads = await db.Events.AsNoTracking()
+            .Where(ev => ev.Type == EventType.Germinated
+                && ev.ContainerId != null
+                && containerIds.Contains(ev.ContainerId.Value)
+                && !db.Events.Any(c => c.CorrectsEventId == ev.Id))
+            .Select(ev => ev.Payload)
             .ToListAsync(cancellationToken);
 
-        return standing.GroupBy(row => row.BatchId).ToDictionary(g => g.Key, g => g.Sum(r => r.Net));
+        var countEventIds = germPayloads.Select(TryReadCountEventId).OfType<Guid>().Distinct().ToArray();
+        if (countEventIds.Length == 0)
+        {
+            return [];
+        }
+
+        var countPayloads = await db.Events.AsNoTracking()
+            .Where(ev => countEventIds.Contains(ev.Id) && !db.Events.Any(c => c.CorrectsEventId == ev.Id))
+            .Select(ev => ev.Payload)
+            .ToListAsync(cancellationToken);
+
+        var batchSet = batchIds.ToHashSet();
+        var totals = new Dictionary<Guid, int>();
+        foreach (var payload in countPayloads)
+        {
+            if (EventStore.CountOf(payload) is { } detail && batchSet.Contains(detail.BatchId) && detail.Counted > 0)
+            {
+                totals[detail.BatchId] = totals.GetValueOrDefault(detail.BatchId) + detail.Counted;
+            }
+        }
+
+        return totals;
+    }
+
+    internal static Guid? TryReadCountEventId(string? payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            return doc.RootElement.TryGetProperty("countEventId", out var prop) && prop.ValueKind == JsonValueKind.String
+                && Guid.TryParse(prop.GetString(), out var id)
+                    ? id
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static List<LifecycleSummary> BuildAllSummaries(OverviewData data, bool showCosts)
     {
-        var batchesByStock = data.Batches
+        var standingBatches = data.Batches.Where(b => data.ActiveBatchIds.Contains(b.Id)).ToList();
+        var batchesByStock = standingBatches
             .Where(b => b.SeedStockId is not null)
             .GroupBy(b => b.SeedStockId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -203,7 +328,7 @@ internal static class LifecycleEndpoints
             result.Add(BuildSeedStockSummary(stock, linkedBatches, data, showCosts));
         }
 
-        foreach (var batch in data.Batches.Where(b => b.SeedStockId is null))
+        foreach (var batch in standingBatches.Where(b => b.SeedStockId is null))
         {
             result.Add(BuildBatchSummary(batch, data, showCosts));
         }
@@ -219,13 +344,20 @@ internal static class LifecycleEndpoints
     {
         var plant = stock.PlantId is { } pid ? data.Plants.GetValueOrDefault(pid) : null;
         var purchase = stock.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
+        var activePurchase = purchase is { IsVoided: false } ? purchase : null;
         var metrics = ComputeBatchGroupMetrics(batches, data);
-        var stage = ResolveStage(stock.RemainingAmount > 0 && batches.Count == 0, batches.Count > 0, metrics);
-        var gapReason = ResolveSeedStockGap(stock, purchase);
-        var totalCost = showCosts ? ComputeSeedLifecycleCost(stock, purchase, batches, data) : null;
-        var unitCost = ComputeUnitCost(showCosts, totalCost, metrics.GrowingNow + metrics.SoldTotal);
-        var startedAt = purchase is not null ? new DateTimeOffset(purchase.PurchasedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : stock.CreatedAt;
+        var activeSeedRemaining = stock.RemainingAmount > 0
+            && stock.Status is not (SeedStockAccounting.SeedStockStatus.UsedUp or SeedStockAccounting.SeedStockStatus.Discarded);
+        var isFinished = !activeSeedRemaining && metrics.GrowingNow == 0 && !metrics.AnyNotCounted;
+        var stage = ResolveStage(activeSeedRemaining, metrics);
+        var gapReason = ResolveSeedStockGap(stock, activePurchase);
+        var (totalCost, unitCost) = ComputeSeedLifecycleCost(stock, activePurchase, batches, metrics, data, showCosts);
+        var startedAt = activePurchase is not null
+            ? new DateTimeOffset(activePurchase.PurchasedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : stock.CreatedAt;
         var latestAt = metrics.LatestAt is { } latest && latest > stock.CreatedAt ? latest : stock.CreatedAt;
+        var provenanceComplete = gapReason is null && !string.IsNullOrWhiteSpace(stock.OriginCountry);
+        var passportReady = IsPassportReady(provenanceComplete, plant?.BotanicalName, stock.OriginCountry, metrics, data);
 
         return new LifecycleSummary(
             "seed-stock",
@@ -239,16 +371,18 @@ internal static class LifecycleEndpoints
             BatchSource.SeedLot,
             stock.SupplierId,
             stock.SupplierName,
-            showCosts ? purchase?.PurchaseId ?? stock.PurchaseId : null,
-            showCosts ? purchase?.Reference : null,
-            purchase?.PurchasedOn ?? stock.AcquiredOn,
-            stock.SourceReference,
+            showCosts ? activePurchase?.PurchaseId ?? stock.PurchaseId : null,
+            showCosts ? activePurchase?.Reference : null,
+            showCosts ? activePurchase?.PurchasedOn ?? stock.AcquiredOn : null,
+            RedactSourceReference(stock.SourceReference, purchase, stock.SupplierDocumentRef, showCosts),
             stock.OriginCountry,
             stock.SowBy,
-            stock.PurchaseLineId is not null || purchase is not null,
+            activePurchase is not null,
             gapReason is not null,
             gapReason,
-            gapReason is null && !string.IsNullOrWhiteSpace(stock.OriginCountry) && stock.PlantId is not null,
+            passportReady,
+            provenanceComplete,
+            isFinished,
             stock.InitialAmount,
             stock.RemainingAmount,
             stock.Unit.ToString(),
@@ -272,12 +406,15 @@ internal static class LifecycleEndpoints
     {
         var plant = data.Plants.GetValueOrDefault(batch.PlantId);
         var purchase = batch.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
+        var activePurchase = purchase is { IsVoided: false } ? purchase : null;
         var supplierName = batch.SupplierId is { } sid ? data.Suppliers.GetValueOrDefault(sid) : null;
         var metrics = ComputeBatchGroupMetrics([batch], data);
-        var stage = ResolveStage(false, true, metrics);
-        var gapReason = ResolveBatchGap(batch, purchase);
-        var totalCost = ComputeBatchLifecycleCost(showCosts, purchase, data.DirectCostsByBatch.GetValueOrDefault(batch.Id));
-        var unitCost = ComputeUnitCost(showCosts, totalCost, metrics.GrowingNow + metrics.SoldTotal);
+        var isFinished = metrics.GrowingNow == 0 && !metrics.AnyNotCounted;
+        var stage = ResolveStage(false, metrics);
+        var gapReason = ResolveBatchGap(batch, activePurchase);
+        var (totalCost, unitCost) = ComputeBatchLifecycleCost(batch.Id, metrics, data, showCosts);
+        var provenanceComplete = gapReason is null && !string.IsNullOrWhiteSpace(batch.OriginCountry);
+        var passportReady = IsPassportReady(provenanceComplete, plant?.BotanicalName, batch.OriginCountry, metrics, data);
 
         return new LifecycleSummary(
             "batch",
@@ -291,16 +428,18 @@ internal static class LifecycleEndpoints
             batch.Source,
             batch.SupplierId,
             supplierName,
-            showCosts ? purchase?.PurchaseId : null,
-            showCosts ? purchase?.Reference : null,
-            purchase?.PurchasedOn,
-            batch.SourceReference,
+            showCosts ? activePurchase?.PurchaseId : null,
+            showCosts ? activePurchase?.Reference : null,
+            showCosts ? activePurchase?.PurchasedOn : null,
+            RedactSourceReference(batch.SourceReference, purchase, null, showCosts),
             batch.OriginCountry,
             batch.SowBy,
-            batch.PurchaseLineId is not null,
+            activePurchase is not null,
             gapReason is not null,
             gapReason,
-            gapReason is null && !string.IsNullOrWhiteSpace(batch.OriginCountry),
+            passportReady,
+            provenanceComplete,
+            isFinished,
             null,
             null,
             null,
@@ -320,21 +459,125 @@ internal static class LifecycleEndpoints
             metrics.LatestAt ?? batch.CreatedAt);
     }
 
-    private static decimal? ComputeBatchLifecycleCost(bool showCosts, PurchaseInfo? purchase, decimal direct)
+    internal static string? RedactSourceReference(string? sourceReference, PurchaseInfo? purchase, string? supplierDocRef, bool showCosts)
     {
-        if (!showCosts)
+        if (showCosts || string.IsNullOrWhiteSpace(sourceReference))
+        {
+            return sourceReference;
+        }
+
+        var trimmed = sourceReference.Trim();
+        if (!string.IsNullOrWhiteSpace(purchase?.Reference)
+            && string.Equals(trimmed, purchase.Reference.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var sum = (purchase?.NetCost ?? 0m) + direct;
-        return sum > 0 ? sum : null;
+        if (!string.IsNullOrWhiteSpace(supplierDocRef)
+            && string.Equals(trimmed, supplierDocRef.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return sourceReference;
     }
 
-    private static decimal? ComputeUnitCost(bool showCosts, decimal? totalCost, int plantCount) =>
-        showCosts && totalCost is > 0 && plantCount > 0
-            ? (decimal?)decimal.Round(totalCost.Value / plantCount, 2)
-            : null;
+    private static SeedStockReads.SeedStockResponse RedactSeedStock(SeedStockReads.SeedStockResponse stock, PurchaseInfo? purchase, bool showCosts) =>
+        showCosts
+            ? stock
+            : stock with
+            {
+                PurchaseId = null,
+                PurchaseLineId = null,
+                SupplierDocumentRef = null,
+                SourceReference = RedactSourceReference(stock.SourceReference, purchase, stock.SupplierDocumentRef, false),
+                NetCost = null,
+                Vat = null,
+                CostAnswer = null,
+                AcquiredOn = null,
+            };
+
+    private static bool IsPassportReady(
+        bool provenanceComplete,
+        string? botanicalName,
+        string? originCountry,
+        BatchGroupMetrics metrics,
+        OverviewData data) =>
+        provenanceComplete
+        && data.HasRegistrationNumber
+        && PassportParts.Botanical(botanicalName)
+        && originCountry is not null
+        && PassportParts.Country(originCountry)
+        && !metrics.AnyNotCounted
+        && metrics.GrowingNow > 0
+        && !metrics.HasHealthHold;
+
+    private static decimal? PickMoney(BatchCostings.MoneyPair? pair, bool vatRegistered) =>
+        pair is null ? null : decimal.Round(vatRegistered ? pair.BeforeVat : pair.WithVat, 2);
+
+    private static (decimal? TotalCost, decimal? UnitCost) ComputeBatchLifecycleCost(
+        Guid batchId,
+        BatchGroupMetrics metrics,
+        OverviewData data,
+        bool showCosts)
+    {
+        if (!showCosts || data.Costings is null || !data.Costings.Batches.TryGetValue(batchId, out var costing))
+        {
+            return (null, null);
+        }
+
+        var total = PickMoney(costing.Total, data.VatRegistered);
+        var each = PickMoney(costing.PerPlant.Each, data.VatRegistered);
+        if (each is null && total is > 0 && !metrics.AnyNotCounted && metrics.GrowingNow + metrics.SoldTotal > 0)
+        {
+            each = decimal.Round(total.Value / (metrics.GrowingNow + metrics.SoldTotal), 2);
+        }
+
+        return (total, each);
+    }
+
+    private static (decimal? TotalCost, decimal? UnitCost) ComputeSeedLifecycleCost(
+        SeedStockReads.SeedStockResponse stock,
+        PurchaseInfo? activePurchase,
+        List<Batch> batches,
+        BatchGroupMetrics metrics,
+        OverviewData data,
+        bool showCosts)
+    {
+        if (!showCosts)
+        {
+            return (null, null);
+        }
+
+        if (batches.Count > 0 && data.Costings is not null)
+        {
+            var batchCostings = batches.Select(b => data.Costings.Batches.GetValueOrDefault(b.Id)).OfType<BatchCostings.BatchCosting>().ToList();
+            var totals = batchCostings.Select(c => PickMoney(c.Total, data.VatRegistered)).OfType<decimal>().ToList();
+            if (totals.Count > 0)
+            {
+                var sum = decimal.Round(totals.Sum(), 2);
+                var unit = batchCostings.Count == 1
+                    ? PickMoney(batchCostings[0].PerPlant.Each, data.VatRegistered)
+                    : !metrics.AnyNotCounted && metrics.GrowingNow + metrics.SoldTotal > 0
+                        ? decimal.Round(sum / (metrics.GrowingNow + metrics.SoldTotal), 2)
+                        : null;
+                return (sum, unit);
+            }
+        }
+
+        if (stock.FinancialVoided)
+        {
+            return (null, null);
+        }
+
+        decimal? stockCost = activePurchase is not null
+            ? data.VatRegistered ? activePurchase.NetCost : activePurchase.NetCost + activePurchase.Vat
+            : stock.NetCost is { } net
+                ? data.VatRegistered ? net : net + (stock.Vat ?? 0m)
+                : null;
+        var rounded = stockCost is > 0 ? (decimal?)decimal.Round(stockCost.Value, 2) : null;
+        return (rounded, null);
+    }
 
     private sealed record BatchGroupMetrics(
         int ContainerCount,
@@ -346,6 +589,7 @@ internal static class LifecycleEndpoints
         bool AnyReady,
         bool AnyGrowing,
         bool AnyGerminated,
+        bool HasHealthHold,
         List<string> ContainerLabels,
         DateTimeOffset? FirstAt,
         DateTimeOffset? LatestAt);
@@ -359,6 +603,7 @@ internal static class LifecycleEndpoints
         var summaries = batches.Select(b => data.EventsByBatch.GetValueOrDefault(b.Id)).OfType<BatchEventSummary>().ToList();
         var firstAt = summaries.Select(s => s.FirstAt).OfType<DateTimeOffset>().OrderBy(d => d).FirstOrDefault();
         var latestAt = summaries.Select(s => s.LatestAt).OfType<DateTimeOffset>().OrderByDescending(d => d).FirstOrDefault();
+        var hasHold = containerIds.Any(data.HeldContainerIds.Contains) || batches.Any(b => data.HeldBatchIds.Contains(b.Id));
 
         return new BatchGroupMetrics(
             containerIds.Count,
@@ -370,42 +615,38 @@ internal static class LifecycleEndpoints
             stages.Contains(ProductionStage.Ready),
             stages.Any(s => s is ProductionStage.PrickedOut or ProductionStage.PottedOn or ProductionStage.BoughtIn or ProductionStage.Cuttings),
             stages.Contains(ProductionStage.Germinated),
+            hasHold,
             labels,
             firstAt == default ? null : firstAt,
             latestAt == default ? null : latestAt);
     }
 
-    private static LifecycleStage ResolveStage(bool hasSeedRemaining, bool hasBatches, BatchGroupMetrics metrics)
+    private static LifecycleStage ResolveStage(bool hasActiveSeedRemaining, BatchGroupMetrics metrics)
     {
-        if (hasSeedRemaining && !hasBatches) return LifecycleStage.SeedStore;
-        if (metrics.GrowingNow == 0 && !metrics.AnyNotCounted) return metrics.SoldTotal > 0 ? LifecycleStage.Sold : LifecycleStage.SeedStore;
-        if (metrics.AnyReady) return LifecycleStage.Ready;
-        if (metrics.AnyGrowing) return LifecycleStage.Growing;
-        if (metrics.AnyGerminated || metrics.GerminatedTotal > 0) return LifecycleStage.Germinated;
-        return LifecycleStage.Sown;
+        if (metrics.GrowingNow > 0 || metrics.AnyNotCounted)
+        {
+            if (metrics.AnyReady) return LifecycleStage.Ready;
+            if (metrics.AnyGrowing) return LifecycleStage.Growing;
+            if (metrics.AnyGerminated || metrics.GerminatedTotal > 0) return LifecycleStage.Germinated;
+            return LifecycleStage.Sown;
+        }
+
+        if (metrics.SoldTotal > 0) return LifecycleStage.Sold;
+        if (hasActiveSeedRemaining) return LifecycleStage.SeedStore;
+        return LifecycleStage.Finished;
     }
 
-    private static string? ResolveSeedStockGap(SeedStockReads.SeedStockResponse stock, PurchaseInfo? purchase)
+    private static string? ResolveSeedStockGap(SeedStockReads.SeedStockResponse stock, PurchaseInfo? activePurchase)
     {
         if (stock.PlantId is null) return "MissingPlant";
-        if (purchase is null && stock.PurchaseLineId is null && stock.SupplierId is not null) return "MissingInvoice";
+        if (activePurchase is null && stock.SupplierId is not null) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(stock.OriginCountry) ? "MissingOrigin" : null;
     }
 
-    private static string? ResolveBatchGap(Batch batch, PurchaseInfo? purchase)
+    private static string? ResolveBatchGap(Batch batch, PurchaseInfo? activePurchase)
     {
-        if (batch.Source is BatchSource.SeedLot or BatchSource.BoughtIn && batch.PurchaseLineId is null && purchase is null) return "MissingInvoice";
+        if (batch.Source is BatchSource.SeedLot or BatchSource.BoughtIn && activePurchase is null) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
-    }
-
-    private static decimal? ComputeSeedLifecycleCost(
-        SeedStockReads.SeedStockResponse stock,
-        PurchaseInfo? purchase,
-        List<Batch> batches,
-        OverviewData data)
-    {
-        var total = (purchase?.NetCost ?? stock.NetCost ?? 0m) + batches.Sum(b => data.DirectCostsByBatch.GetValueOrDefault(b.Id));
-        return total > 0 ? total : null;
     }
 
     private static IEnumerable<LifecycleSummary> FilterSummaries(
@@ -419,7 +660,7 @@ internal static class LifecycleEndpoints
 
         if (!includeFinished && !string.Equals(stage, "sold", StringComparison.OrdinalIgnoreCase))
         {
-            query = query.Where(item => item.GrowingNow > 0 || item.NotCounted || item.SeedRemainingAmount is > 0 || item.Stage != LifecycleStage.Sold);
+            query = query.Where(item => !item.IsFinished);
         }
 
         if (gapsOnly) query = query.Where(item => item.HasProvenanceGap);
@@ -464,36 +705,44 @@ internal static class LifecycleEndpoints
         Guid stockId,
         Guid? focusedBatchId,
         bool showCosts,
+        Guid? currentUserId,
         HortiplannerDbContext db,
         EventStore store,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
         var stockDetail = await SeedStockReads.GetDetailAsync(stockId, db, showCosts, cancellationToken);
         if (stockDetail is null) return null;
 
-        var data = await LoadOverviewDataAsync(db, store, showCosts, cancellationToken);
-        var batches = data.Batches.Where(b => b.SeedStockId == stockId).OrderBy(b => b.CreatedAt).ToList();
-        var summary = BuildSeedStockSummary(stockDetail.Item, batches, data, showCosts);
-        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync(batches, data, db, store, cancellationToken);
-        var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, stockDetail, batches, containers, data, showCosts, db, cancellationToken);
+        var data = await LoadDataAsync(stockId, null, showCosts, db, store, clock, cancellationToken);
+        var purchase = stockDetail.Item.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
+        var safeStockItem = RedactSeedStock(stockDetail.Item, purchase, showCosts);
+        var safeStockDetail = stockDetail with { Item = safeStockItem };
 
-        return new LifecycleDetail(summary, focusedBatchId, stockDetail.Item, batchDtos, containers, timeline);
+        var batches = data.Batches.Where(b => b.SeedStockId == stockId && data.ActiveBatchIds.Contains(b.Id)).OrderBy(b => b.CreatedAt).ToList();
+        var summary = BuildSeedStockSummary(stockDetail.Item, batches, data, showCosts);
+        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync(batches, data, showCosts, db, store, cancellationToken);
+        var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, safeStockDetail, stockDetail.Item.PurchaseLineId, batches, containers, data, showCosts, currentUserId, db, cancellationToken);
+
+        return new LifecycleDetail(summary, focusedBatchId, safeStockItem, batchDtos, containers, timeline);
     }
 
     private static async Task<LifecycleDetail?> BuildBatchDetailAsync(
         Guid batchId,
         bool showCosts,
+        Guid? currentUserId,
         HortiplannerDbContext db,
         EventStore store,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var data = await LoadOverviewDataAsync(db, store, showCosts, cancellationToken);
+        var data = await LoadDataAsync(null, batchId, showCosts, db, store, clock, cancellationToken);
         var batch = data.Batches.Find(b => b.Id == batchId);
         if (batch is null) return null;
 
         var summary = BuildBatchSummary(batch, data, showCosts);
-        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync([batch], data, db, store, cancellationToken);
-        var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, null, [batch], containers, data, showCosts, db, cancellationToken);
+        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync([batch], data, showCosts, db, store, cancellationToken);
+        var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, null, batch.PurchaseLineId, [batch], containers, data, showCosts, currentUserId, db, cancellationToken);
 
         return new LifecycleDetail(summary, batch.Id, null, batchDtos, containers, timeline);
     }
@@ -501,6 +750,7 @@ internal static class LifecycleEndpoints
     private static async Task<(List<LifecycleBatch> Batches, List<LifecycleContainer> Containers)> BuildDetailBatchesAndContainersAsync(
         List<Batch> batches,
         OverviewData data,
+        bool showCosts,
         HortiplannerDbContext db,
         EventStore store,
         CancellationToken cancellationToken)
@@ -521,7 +771,7 @@ internal static class LifecycleEndpoints
             .OrderBy(c => c.LabelCode, StringComparer.Ordinal)
             .ToList();
 
-        var batchDtos = batches.ConvertAll(batch => MapBatch(batch, data));
+        var batchDtos = batches.Select(b => MapBatch(b, data, showCosts)).ToList();
         return (batchDtos, containerDtos);
     }
 
@@ -542,33 +792,37 @@ internal static class LifecycleEndpoints
             row.NotCounted,
             stage?.Stage,
             placement?.LocationId,
-            placement?.LocationId is { } lid ? places.GetValueOrDefault(lid) : null,
+            placement?.LocationId is { } pid ? places.GetValueOrDefault(pid) : null,
             placement?.PotSizeId,
-            placement?.PotSizeId is { } pid ? potSizes.GetValueOrDefault(pid) : null);
+            placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null);
 
-    private static LifecycleBatch MapBatch(Batch batch, OverviewData data)
+    private static LifecycleBatch MapBatch(Batch batch, OverviewData data, bool showCosts)
     {
+        var stockRows = data.StockByBatch.GetValueOrDefault(batch.Id) ?? [];
+        var events = data.EventsByBatch.GetValueOrDefault(batch.Id);
         var plant = data.Plants.GetValueOrDefault(batch.PlantId);
-        var ev = data.EventsByBatch.GetValueOrDefault(batch.Id);
-        var growing = (data.StockByBatch.GetValueOrDefault(batch.Id) ?? []).Sum(r => r.Quantity);
-        var name = plant is null ? batch.TraceabilityCode
+        var purchase = batch.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
+        var activePurchase = purchase is { IsVoided: false } ? purchase : null;
+        var plantName = plant is null
+            ? batch.TraceabilityCode
             : string.IsNullOrWhiteSpace(plant.Variety) ? plant.CommonName : $"{plant.CommonName} '{plant.Variety}'";
+
         return new LifecycleBatch(
             batch.Id,
             batch.TraceabilityCode,
             batch.PlantId,
-            name,
+            plantName,
             batch.Source,
-            ev?.FirstAt ?? batch.CreatedAt,
+            events?.FirstAt ?? batch.CreatedAt,
             batch.SeedStockUsed,
             batch.OriginCountry,
-            batch.SourceReference,
+            RedactSourceReference(batch.SourceReference, purchase, null, showCosts),
             batch.SowBy,
             batch.SupplierId,
             batch.SupplierId is { } sid ? data.Suppliers.GetValueOrDefault(sid) : null,
-            batch.PurchaseLineId is not null,
-            growing,
-            ev?.Lost ?? 0,
-            ev?.Sold ?? 0);
+            activePurchase is not null,
+            stockRows.Sum(r => r.Quantity),
+            events?.Lost ?? 0,
+            events?.Sold ?? 0);
     }
 }
