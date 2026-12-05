@@ -12,6 +12,7 @@
     focusHeading,
     onStepChange,
     pushStep,
+    replaceSteps,
     stepOf,
   } from "../../lib/steps";
   import { api } from "../../api/client";
@@ -658,6 +659,13 @@
     void focusHeading();
   }
 
+  function jumpBackTo(target: number) {
+    if (target >= stage) return;
+    stage = target;
+    replaceSteps({ batchStage: target });
+    void focusHeading();
+  }
+
   function stepped() {
     moving = false;
     const kept = stepOf<number>("batchStage") ?? 1;
@@ -1122,7 +1130,7 @@
     label="New batch steps"
     {busy}
     canVisit={(target) => target < stage}
-    onSelect={goTo}
+    onSelect={jumpBackTo}
   />
   {#if chosenStock}
     <p class="muted">

@@ -30,7 +30,7 @@ internal static class InvoiceReadEndpoint
     private sealed record DraftOutcome(InvoiceDraft? Draft, string? FailureReason = null);
 
     /// <summary>What was read, and how many scanned pages had to be left out because the reader for scans couldn't be reached.</summary>
-    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null, int ScannedPagesNotRead = 0);
+    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null, int ScannedPagesNotRead = 0, bool WasClipped = false);
 
     private sealed record PdfText(InvoiceReading Reading, List<TextRow> Rows, List<int> ScannedPages);
 
@@ -260,6 +260,11 @@ internal static class InvoiceReadEndpoint
             draft = draft with { Warnings = [.. draft.Warnings, new InvoiceWarning(InvoiceReconciler.ScannedPagesNotRead, extraction.ScannedPagesNotRead, null)] };
         }
 
+        if (draft is not null && extraction.WasClipped)
+        {
+            draft = draft with { Warnings = [.. draft.Warnings, new InvoiceWarning("AiTextClipped", null, null)] };
+        }
+
         return new DraftOutcome(draft);
     }
 
@@ -293,7 +298,7 @@ internal static class InvoiceReadEndpoint
             services.Clock,
             services.Logs,
             cancellationToken);
-        return new Extraction(outcome.Reading, "Ai", outcome.FailureReason);
+        return new Extraction(outcome.Reading, "Ai", outcome.FailureReason, WasClipped: outcome.WasClipped);
     }
 
     private static async Task<Extraction> ExtractPdfAsync(

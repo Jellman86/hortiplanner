@@ -227,6 +227,63 @@
       (message) => (seedProblem = message),
     );
 
+  const sowItemNow = (item: SeedStockItem) =>
+    attempt(
+      async () => {
+        const draft = seedDrafts[item.id];
+        const nextPlant = draft
+          ? draft.plantId || null
+          : (item.plantId ?? null);
+        const nextLoc = draft
+          ? draft.locationId || null
+          : (item.locationId ?? null);
+        if (
+          nextPlant === (item.plantId ?? null) &&
+          nextLoc === (item.locationId ?? null)
+        ) {
+          onStartBatch(seedStockPrefill(item));
+          return;
+        }
+        seedBusy = true;
+        seedProblem = "";
+        try {
+          const { response } = await api.PUT("/api/seed-stock/{id}", {
+            params: { path: { id: item.id } },
+            body: {
+              description: item.description,
+              unit: item.unit,
+              initialAmount: item.initialAmount,
+              plantId: nextPlant,
+              supplierId: item.supplierId ?? null,
+              locationId: nextLoc,
+              seedsPerPacket: item.seedsPerPacket ?? null,
+              packetSays: item.packetSays ?? null,
+              sourceReference: item.sourceReference ?? null,
+              sowBy: item.sowBy ?? null,
+              originCountry: item.originCountry,
+              supplierDocumentRef: item.supplierDocumentRef ?? null,
+              notes: item.notes ?? null,
+            },
+          });
+          if (!response.ok) {
+            seedProblem =
+              "The seed details couldn't be saved before sowing. Please try again.";
+            return;
+          }
+          await loadSeedStock();
+          const refreshed = seedItems.find((row) => row.id === item.id) ?? {
+            ...item,
+            plantId: nextPlant,
+            locationId: nextLoc,
+          };
+          onStartBatch(seedStockPrefill(refreshed));
+        } finally {
+          seedBusy = false;
+        }
+      },
+      (message) => (seedProblem = message),
+    );
+
   const convertLegacyLine = (lineId: string) =>
     attempt(
       async () => {
@@ -463,7 +520,7 @@
                     type="button"
                     class="secondary inline-btn"
                     disabled={seedBusy}
-                    onclick={() => onStartBatch(seedStockPrefill(item))}
+                    onclick={() => sowItemNow(item)}
                   >
                     <Sprout size={15} aria-hidden="true" />
                     Sow now

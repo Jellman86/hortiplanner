@@ -834,6 +834,7 @@
     }
     draftRates = nextDraftRates;
 
+    let matchedLockedNotice = false;
     if (draft.lines.length > 0) {
       const lockedLines = editing
         ? lines.filter((line) => line.batchCount > 0)
@@ -844,7 +845,42 @@
         replacesLineId: null,
         batchCount: 0,
       }));
-      lines = [...lockedLines, ...readLines];
+
+      if (lockedLines.length === 0) {
+        lines = readLines;
+      } else {
+        matchedLockedNotice = true;
+        const normalise = (text: string) =>
+          text
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim();
+        const remaining = [...readLines];
+        const mergedLocked = lockedLines.map((locked) => {
+          const lockedNorm = normalise(locked.description);
+          const matchIndex = remaining.findIndex((candidate) => {
+            const candNorm = normalise(candidate.description);
+            return (
+              candNorm === lockedNorm ||
+              (lockedNorm.length >= 6 &&
+                (candNorm.includes(lockedNorm) ||
+                  lockedNorm.includes(candNorm)))
+            );
+          });
+          if (matchIndex < 0) {
+            return { ...locked, unsureReason: "CheckAmount" };
+          }
+          const [matched] = remaining.splice(matchIndex, 1);
+          return {
+            ...matched,
+            key: locked.key,
+            replacesLineId: locked.replacesLineId,
+            batchCount: locked.batchCount,
+            kind: locked.kind,
+          };
+        });
+        lines = [...mergedLocked, ...remaining];
+      }
     } else if (ratesKnown !== false) {
       lines = remapLineVatRates(lines, previousRates, effectiveRates);
     }
@@ -857,7 +893,16 @@
     const matchedSupplierName = headerLocked
       ? (editing?.supplierName ?? supplier?.name ?? null)
       : (supplier?.name ?? null);
-    readOutcome = readNotes(draft, rates, matchedSupplierName);
+    const notes = readNotes(draft, rates, matchedSupplierName);
+    readOutcome = matchedLockedNotice
+      ? {
+          ...notes,
+          toCheck: [
+            ...notes.toCheck,
+            "Some lines on this purchase already have batches started from them, so please check those rows carefully before saving.",
+          ],
+        }
+      : notes;
     announcement = readOutcome.summary;
   }
 
@@ -1529,9 +1574,10 @@
                     {#if canReadWithAi}
                       <p class="muted">
                         AI reading is optional: it sends only this invoice
-                        document to your configured OpenRouter model (with data
-                        retention denied) and never saves until you check the
-                        result.
+                        document to your configured OpenRouter model with data
+                        collection denied (scanned PDFs also use OpenRouter's
+                        Mistral OCR parser), and nothing is saved until you
+                        check the result.
                       </p>
                     {/if}
                   {/if}

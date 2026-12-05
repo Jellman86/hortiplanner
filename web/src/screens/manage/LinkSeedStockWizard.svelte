@@ -27,6 +27,7 @@
 
   let step = $state<WizardStep>(1);
   let stepHeading = $state<HTMLHeadingElement>();
+  let opener: HTMLElement | null = null;
   let loading = $state(true);
   let busy = $state(false);
   let problem = $state("");
@@ -70,8 +71,12 @@
     stepHeading?.focus({ preventScroll: true });
   }
 
-  onMount(() =>
-    attempt(
+  onMount(() => {
+    opener =
+      typeof document !== "undefined"
+        ? (document.activeElement as HTMLElement | null)
+        : null;
+    return attempt(
       async () => {
         loading = true;
         try {
@@ -79,11 +84,19 @@
           purchases = data ?? [];
         } finally {
           loading = false;
+          void focusHeading();
         }
       },
       (message) => (problem = message),
-    ),
-  );
+    );
+  });
+
+  function cancelWizard() {
+    onCancel();
+    if (opener?.isConnected) {
+      opener.focus();
+    }
+  }
 
   function nextStep() {
     problem = "";
@@ -164,8 +177,8 @@
           if (response.ok) {
             onLinked(
               data?.replacedPlaceholder
-                ? "Linked to the invoice and merged the unused duplicate seed stock."
-                : "Linked to the purchase invoice.",
+                ? "This seed stock is now linked to the invoice, and the unused duplicate entry was merged."
+                : "This seed stock is now linked to the purchase invoice.",
             );
             return;
           }
@@ -199,7 +212,7 @@
       type="button"
       class="secondary compact"
       disabled={busy}
-      onclick={onCancel}
+      onclick={cancelWizard}
     >
       <ArrowLeft size={16} aria-hidden="true" />
       Cancel

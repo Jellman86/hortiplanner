@@ -43,6 +43,7 @@
 
   let step = $state<WizardStep>(1);
   let stepHeading = $state<HTMLHeadingElement>();
+  let opener: HTMLElement | null = null;
   let loading = $state(true);
   let busy = $state(false);
   let problem = $state("");
@@ -129,6 +130,10 @@
   }
 
   onMount(() => {
+    opener =
+      typeof document !== "undefined"
+        ? (document.activeElement as HTMLElement | null)
+        : null;
     chosenKind = source === "BoughtIn" ? "PurchaseLine" : "SeedStock";
     return attempt(
       async () => {
@@ -150,11 +155,19 @@
           purchases = purchaseRes.data ?? [];
         } finally {
           loading = false;
+          void focusHeading();
         }
       },
       (message) => (problem = message),
     );
   });
+
+  function cancelWizard() {
+    onCancel();
+    if (opener?.isConnected) {
+      opener.focus();
+    }
+  }
 
   function step2Valid(): boolean {
     return chosenKind === "SeedStock"
@@ -163,10 +176,13 @@
   }
 
   function step3Problem(): string {
-    if (chosenKind !== "SeedStock" || !seedUsed.trim()) return "";
-    const parsed = Number(seedUsed);
-    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1_000_000) {
-      return "Enter a positive amount used, or leave it blank if you are not sure.";
+    if (chosenKind !== "SeedStock") return "";
+    const trimmed = String(seedUsed ?? "").trim();
+    if (!trimmed) return "";
+    const parsed = Number(trimmed);
+    const rounded = Math.round(parsed * 1000) / 1000;
+    if (!Number.isFinite(parsed) || rounded <= 0 || rounded > 1_000_000) {
+      return "Enter a positive amount used (at least 0.001), or leave it blank if you are not sure.";
     }
     return "";
   }
@@ -244,6 +260,8 @@
       case "SourceKindMismatch":
       case "NotSeedBatch":
         return "That source doesn't match whether this batch was sown from seed or bought in.";
+      case "SupplierMismatch":
+        return "This batch currently has a different supplier. Tick the box to update its supplier to match the invoice, or choose the right purchase.";
       default:
         return "This batch couldn't be linked just now. Please try again.";
     }
@@ -255,9 +273,10 @@
         busy = true;
         problem = "";
         try {
+          const trimmedUsed = String(seedUsed ?? "").trim();
           const parsedUsed =
-            chosenKind === "SeedStock" && seedUsed.trim()
-              ? Number(seedUsed)
+            chosenKind === "SeedStock" && trimmedUsed
+              ? Math.round(Number(trimmedUsed) * 1000) / 1000
               : null;
           const { response, error } = await api.POST(
             "/api/batches/{id}/link-source",
@@ -282,8 +301,8 @@
           if (response.ok) {
             onLinked(
               chosenKind === "SeedStock"
-                ? `Linked batch ${traceabilityCode} to seed stock.`
-                : `Linked batch ${traceabilityCode} to the purchase invoice.`,
+                ? `Batch ${traceabilityCode} is now linked to seed stock.`
+                : `Batch ${traceabilityCode} is now linked to the purchase invoice.`,
             );
             return;
           }
@@ -319,7 +338,7 @@
       type="button"
       class="secondary compact"
       disabled={busy}
-      onclick={onCancel}
+      onclick={cancelWizard}
     >
       <ArrowLeft size={16} aria-hidden="true" />
       Cancel
@@ -473,10 +492,9 @@
             <label>
               How much seed was used for this batch? (optional, in {selectedStock.unit.toLowerCase()})
               <input
-                type="number"
+                type="text"
                 inputmode="decimal"
-                step="any"
-                min="0"
+                autocomplete="off"
                 bind:value={seedUsed}
                 placeholder={`e.g. 0.5 or 1 (${formatSeedAmount(selectedStock.remainingAmount, selectedStock.unit)} left)`}
               />
@@ -528,7 +546,7 @@
               <div>
                 <dt>Amount used</dt>
                 <dd>
-                  {seedUsed.trim()
+                  {String(seedUsed ?? "").trim()
                     ? formatSeedAmount(Number(seedUsed), selectedStock.unit)
                     : "Not specified (balance unchanged)"}
                 </dd>

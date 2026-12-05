@@ -78,6 +78,10 @@ export function stageSentence(state: ReadingState): string {
         return "The chosen AI model isn't available right now. Choose another under Settings, AI assistant, or use standard reading.";
       }
 
+      if (state.reason === "AiTruncated") {
+        return "This invoice was too long for the AI model to finish in one go. Please use standard reading or type the purchase in.";
+      }
+
       if (state.reason === "AiUnavailable") {
         return "The AI service didn't answer in time. Please try again or use standard reading.";
       }

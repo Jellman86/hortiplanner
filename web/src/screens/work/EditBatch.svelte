@@ -73,6 +73,7 @@
     details !== null &&
       !details.seedStockId &&
       !details.purchaseLineId &&
+      !details.hasPurchaseLink &&
       (details.source === "SeedLot" ||
         (details.source === "BoughtIn" && canLinkPurchase)),
   );
@@ -239,6 +240,29 @@
       sownAmount: before.sownAmount,
       packetShare: before.packetShare,
       packetSays: before.packetSays,
+    };
+  }
+
+  async function refreshAfterLink() {
+    await refreshStartRestrictions();
+    if (!details || !before || !form) return;
+    const freshSupplier = details.supplierId ?? "";
+    const freshRef = details.sourceReference ?? "";
+    const freshSowBy = details.sowBy ?? "";
+    const freshOrigin = details.originCountry;
+    before = {
+      ...before,
+      supplierId: freshSupplier,
+      sourceReference: freshRef,
+      sowBy: freshSowBy,
+      originCountry: freshOrigin,
+    };
+    form = {
+      ...form,
+      supplierId: freshSupplier,
+      sourceReference: freshRef,
+      sowBy: freshSowBy,
+      originCountry: freshOrigin,
     };
   }
 
@@ -470,6 +494,17 @@
             : "Say how many it started with.";
           void focusStepHeading();
         } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+            "LinkedSource" ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "LinkedSeedStock"
+        ) {
+          checking = false;
+          editStep = 1;
+          problem =
+            "This batch is linked to seed stock or a supplier invoice, so its plant and source type must stay compatible with that link.";
+          void focusStepHeading();
+        } else if (
           (error as { problem?: string } | undefined)?.problem === "OnSite"
         ) {
           checking = false;
@@ -531,7 +566,8 @@
       onLinked={async (message) => {
         linkingSource = false;
         linkNotice = message;
-        await refreshStartRestrictions();
+        await refreshAfterLink();
+        void focusStepHeading();
       }}
       onCancel={() => (linkingSource = false)}
     />

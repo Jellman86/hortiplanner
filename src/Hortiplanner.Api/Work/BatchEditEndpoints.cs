@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ internal static class BatchEditEndpoints
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static async Task<IResult> GetAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (await db.Batches.AsNoTracking().FirstOrDefaultAsync(batch => batch.Id == id, cancellationToken) is not { } batch)
         {
@@ -39,6 +40,7 @@ internal static class BatchEditEndpoints
         }
 
         var start = await FindStartAsync(db, id, cancellationToken);
+        var isOwner = AccountServices.IsOwner(user);
 
         return TypedResults.Ok(new BatchDetails(
             batch.Id,
@@ -62,7 +64,8 @@ internal static class BatchEditEndpoints
             await db.Batches.CountAsync(other => other.ParentBatchId == id, cancellationToken),
             batch.SeedStockId,
             batch.SeedStockUsed,
-            batch.PurchaseLineId));
+            isOwner ? batch.PurchaseLineId : null,
+            batch.PurchaseLineId is not null));
     }
 
     private static async Task<IResult> EditAsync(
@@ -82,20 +85,15 @@ internal static class BatchEditEndpoints
             return TypedResults.NotFound();
         }
 
-        Purchase? purchase = null;
-        if (batch.PurchaseLineId is { } lineId)
+        var (purchase, linkError) = await CheckAcquisitionLinkAsync(batch, request, db, cancellationToken);
+        if (linkError is not null)
         {
-            purchase = await WorkEndpoints.BatchPurchaseAsync(lineId, db, cancellationToken);
-            if (purchase is null || request.Source == BatchSource.Cuttings)
-            {
-                return TypedResults.BadRequest();
-            }
+            return linkError;
+        }
 
+        if (purchase is not null)
+        {
             request = request with { SupplierId = purchase.SupplierId };
-            if (request.StartedAt is not null)
-            {
-                request = request with { StartedAt = WorkEndpoints.PurchaseLinkedStart(purchase, request.Source, request.StartedAt, clock) };
-            }
         }
 
         if (!await IsValidAsync(request, db, clock, cancellationToken))
@@ -109,12 +107,17 @@ internal static class BatchEditEndpoints
         }
         var start = await FindLockedStartAsync(db, id, cancellationToken);
 
-        if (purchase is not null && start is not null)
+        if (purchase is not null && start is not null && request.StartedAt is { } requestedStart)
         {
-            var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start.At, clock.LocalTimeZone).DateTime);
+            var requestedDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(requestedStart, clock.LocalTimeZone).DateTime);
+            var existingDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start.At, clock.LocalTimeZone).DateTime);
+            // Preserve an existing recorded start on unrelated edits (including retrospectively linked batches);
+            // only clamp when the caller is actually changing the start day.
             request = request with
             {
-                StartedAt = day == purchase.PurchasedOn ? start.At : WorkEndpoints.PurchaseLinkedStart(purchase, request.Source, request.StartedAt ?? start.At, clock),
+                StartedAt = requestedDay == existingDay
+                    ? start.At
+                    : WorkEndpoints.PurchaseLinkedStart(purchase, request.Source, requestedStart, clock),
             };
         }
 
@@ -125,6 +128,42 @@ internal static class BatchEditEndpoints
         }
 
         return result;
+    }
+
+    private static async Task<(Purchase? Purchase, IResult? Error)> CheckAcquisitionLinkAsync(
+        Batch batch,
+        EditBatchRequest request,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (batch.PurchaseLineId is { } lineId)
+        {
+            var line = await db.PurchaseLines.AsNoTracking().FirstOrDefaultAsync(row => row.Id == lineId, cancellationToken);
+            var purchase = line is null ? null : await WorkEndpoints.BatchPurchaseAsync(lineId, db, cancellationToken);
+            if (line is null || purchase is null || request.Source == BatchSource.Cuttings)
+            {
+                return (null, TypedResults.BadRequest());
+            }
+
+            if ((line.Kind == PurchaseLineKind.Seed && request.Source != BatchSource.SeedLot)
+                || (line.Kind == PurchaseLineKind.Plants && request.Source != BatchSource.BoughtIn))
+            {
+                return (null, TypedResults.Conflict(new EditRefused("LinkedSource")));
+            }
+
+            return (purchase, null);
+        }
+
+        if (batch.SeedStockId is { } stockId)
+        {
+            var stock = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(row => row.Id == stockId, cancellationToken);
+            if (request.Source != BatchSource.SeedLot || (stock?.PlantId is { } stockPlantId && request.PlantId != stockPlantId))
+            {
+                return (null, TypedResults.Conflict(new EditRefused("LinkedSeedStock")));
+            }
+        }
+
+        return (null, null);
     }
 
     private static async Task<Start?> FindLockedStartAsync(HortiplannerDbContext db, Guid id, CancellationToken cancellationToken)
@@ -522,5 +561,6 @@ internal static class BatchEditEndpoints
         int SplitInto,
         Guid? SeedStockId = null,
         decimal? SeedStockUsed = null,
-        Guid? PurchaseLineId = null);
+        Guid? PurchaseLineId = null,
+        bool HasPurchaseLink = false);
 }

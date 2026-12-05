@@ -134,6 +134,11 @@ internal static partial class WorkEndpoints
         {
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(await DescribeStartedBatchAsync(request.EventId, db, cancellationToken)) : Refused("IdInUse");
         }
+        if (request.PurchaseLineId is not null && !AccountServices.IsOwner(user))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         var purchase = request.PurchaseLineId is { } lineId ? await BatchPurchaseAsync(lineId, db, cancellationToken) : null;
         if (request.PurchaseLineId is not null && (purchase is null || request.Source == BatchSource.Cuttings || request.SeedStockId is not null))
         {

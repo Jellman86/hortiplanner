@@ -10,7 +10,8 @@ namespace Hortiplanner.Api.Work;
 
 /// <summary>
 /// Retrospectively links an already-started (including already germinated or potted-on) batch to a seed stock item or
-/// a supplier purchase line. Preserves full lineage and UK Plant Passport auditability via <see cref="CatalogueChange"/>.
+/// a supplier purchase line. Uses canonical lock ordering (request lock -> purchase -> seed stock -> batch) so linking
+/// cannot race invoice corrections, voiding or seed-stock conversions, and records every change in <see cref="CatalogueChange"/>.
 /// </summary>
 internal static class BatchSourceLinking
 {
@@ -52,28 +53,11 @@ internal static class BatchSourceLinking
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(id, cancellationToken);
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM batches WHERE id = {0} FOR UPDATE", [id], cancellationToken);
-
-        var batch = await db.Batches.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (batch is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        if (batch.SeedStockId is not null || batch.PurchaseLineId is not null)
-        {
-            return TypedResults.Conflict(new LinkBatchRefused("AlreadyLinked"));
-        }
-
-        if (batch.Source == BatchSource.Cuttings)
-        {
-            return TypedResults.Conflict(new LinkBatchRefused("CuttingsCannotLink"));
-        }
 
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var result = request.SeedStockId is { } stockId
-            ? await LinkToSeedStockAsync(batch, stockId, request.SeedStockUsed, request.FillMissingDetails, userId, db, cancellationToken)
-            : await LinkToPurchaseLineAsync(batch, request.PurchaseLineId!.Value, request.FillMissingDetails, userId, db, cancellationToken);
+            ? await LinkToSeedStockAsync(id, stockId, request.SeedStockUsed, request.FillMissingDetails, userId, db, cancellationToken)
+            : await LinkToPurchaseLineAsync(id, request.PurchaseLineId!.Value, request.FillMissingDetails, userId, db, cancellationToken);
 
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
         {
@@ -92,11 +76,17 @@ internal static class BatchSourceLinking
             return false;
         }
 
-        return request.SeedStockUsed is null || (hasStock && request.SeedStockUsed is > 0m and <= MaxSeedUsed);
+        if (request.SeedStockUsed is not { } used)
+        {
+            return true;
+        }
+
+        var rounded = decimal.Round(used, 3);
+        return hasStock && rounded > 0m && rounded <= MaxSeedUsed;
     }
 
     private static async Task<IResult> LinkToSeedStockAsync(
-        Batch batch,
+        Guid batchId,
         Guid stockId,
         decimal? seedStockUsed,
         bool fillMissingDetails,
@@ -104,12 +94,35 @@ internal static class BatchSourceLinking
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        // Canonical lock order: purchase (if any) -> seed_stock -> batch.
+        var linkedPurchaseId = await db.SeedStock.AsNoTracking()
+            .Where(s => s.Id == stockId && s.PurchaseLineId != null)
+            .Join(db.PurchaseLines, s => s.PurchaseLineId, l => l.Id, (_, l) => (Guid?)l.PurchaseId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (linkedPurchaseId is { } pid)
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM purchases WHERE id = {0} FOR UPDATE", [pid], cancellationToken);
+        }
+
+        await SeedStockAccounting.LockStockAsync(db, [stockId], cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM batches WHERE id = {0} FOR UPDATE", [batchId], cancellationToken);
+
+        var batch = await db.Batches.FirstOrDefaultAsync(row => row.Id == batchId, cancellationToken);
+        if (batch is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (RejectUnlinkableBatch(batch) is { } refused)
+        {
+            return refused;
+        }
+
         if (batch.Source != BatchSource.SeedLot)
         {
             return TypedResults.Conflict(new LinkBatchRefused("NotSeedBatch"));
         }
 
-        await SeedStockAccounting.LockStockAsync(db, [stockId], cancellationToken);
         var stock = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(row => row.Id == stockId, cancellationToken);
         if (stock is null)
         {
@@ -123,8 +136,7 @@ internal static class BatchSourceLinking
 
         var usage = await SeedStockAccounting.LoadStandingUsageAsync(db, [stockId], cancellationToken);
         var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stockId).ToListAsync(cancellationToken);
-        var balance = SeedStockAccounting.Compute(stock, usage, adjustments);
-        if (balance.Status == SeedStockAccounting.SeedStockStatus.Discarded)
+        if (SeedStockAccounting.Compute(stock, usage, adjustments).Status == SeedStockAccounting.SeedStockStatus.Discarded)
         {
             return TypedResults.Conflict(new LinkBatchRefused("SeedStockDiscarded"));
         }
@@ -137,6 +149,18 @@ internal static class BatchSourceLinking
         return TypedResults.Ok(new BatchLinkResult(batch.Id, batch.SeedStockId, batch.SeedStockUsed, null));
     }
 
+    private static Microsoft.AspNetCore.Http.HttpResults.Conflict<LinkBatchRefused>? RejectUnlinkableBatch(Batch batch)
+    {
+        if (batch.SeedStockId is not null || batch.PurchaseLineId is not null)
+        {
+            return TypedResults.Conflict(new LinkBatchRefused("AlreadyLinked"));
+        }
+
+        return batch.Source == BatchSource.Cuttings
+            ? TypedResults.Conflict(new LinkBatchRefused("CuttingsCannotLink"))
+            : null;
+    }
+
     private static async Task<Dictionary<string, Change>> ApplySeedStockDetailsAsync(
         Batch batch,
         SeedStock stock,
@@ -147,7 +171,7 @@ internal static class BatchSourceLinking
     {
         var changes = new Dictionary<string, Change>(StringComparer.Ordinal)
         {
-            ["Seed stock"] = new(null, stock.Description),
+            ["Seed stock"] = new(null, $"{stock.Description} ({stock.Id})"),
         };
 
         if (roundedUsed is { } used)
@@ -185,19 +209,11 @@ internal static class BatchSourceLinking
             changes["Sow by"] = new(null, sowBy.ToString("yyyy-MM", CultureInfo.InvariantCulture));
         }
 
-        var hasPassports = await db.Set<ReceivedPassport>().AnyAsync(p => p.BatchId == batch.Id, cancellationToken);
-        if (!hasPassports && string.Equals(batch.OriginCountry, "GB", StringComparison.Ordinal) && !string.Equals(stock.OriginCountry, "GB", StringComparison.Ordinal))
-        {
-            var beforeOrigin = batch.OriginCountry;
-            batch.OriginCountry = stock.OriginCountry;
-            changes["Country of origin"] = new(beforeOrigin, stock.OriginCountry);
-        }
-
         return changes;
     }
 
     private static async Task<IResult> LinkToPurchaseLineAsync(
-        Batch batch,
+        Guid batchId,
         Guid lineId,
         bool fillMissingDetails,
         Guid userId,
@@ -210,6 +226,21 @@ internal static class BatchSourceLinking
             return TypedResults.NotFound();
         }
 
+        // Canonical lock order matching PurchaseCorrections: purchase -> batch.
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM purchases WHERE id = {0} FOR UPDATE", [line.PurchaseId], cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM batches WHERE id = {0} FOR UPDATE", [batchId], cancellationToken);
+
+        var batch = await db.Batches.FirstOrDefaultAsync(row => row.Id == batchId, cancellationToken);
+        if (batch is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (RejectUnlinkableBatch(batch) is { } refused)
+        {
+            return refused;
+        }
+
         var purchase = await db.Purchases.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == line.PurchaseId && p.VoidedAt == null, cancellationToken);
         if (purchase is null || line.Kind == PurchaseLineKind.Sundries)
@@ -217,12 +248,8 @@ internal static class BatchSourceLinking
             return TypedResults.Conflict(new LinkBatchRefused("PurchaseLineUnavailable"));
         }
 
-        if (line.Kind == PurchaseLineKind.Seed && batch.Source != BatchSource.SeedLot)
-        {
-            return TypedResults.Conflict(new LinkBatchRefused("SourceKindMismatch"));
-        }
-
-        if (line.Kind == PurchaseLineKind.Plants && batch.Source != BatchSource.BoughtIn)
+        if ((line.Kind == PurchaseLineKind.Seed && batch.Source != BatchSource.SeedLot)
+            || (line.Kind == PurchaseLineKind.Plants && batch.Source != BatchSource.BoughtIn))
         {
             return TypedResults.Conflict(new LinkBatchRefused("SourceKindMismatch"));
         }
@@ -230,6 +257,11 @@ internal static class BatchSourceLinking
         if (line.Kind == PurchaseLineKind.Seed && await db.SeedStock.AnyAsync(s => s.PurchaseLineId == lineId, cancellationToken))
         {
             return TypedResults.Conflict(new LinkBatchRefused("UseSeedStock"));
+        }
+
+        if (batch.SupplierId is not null && batch.SupplierId != purchase.SupplierId && !fillMissingDetails)
+        {
+            return TypedResults.Conflict(new LinkBatchRefused("SupplierMismatch"));
         }
 
         var changes = await ApplyPurchaseLineDetailsAsync(batch, purchase, line, fillMissingDetails, db, cancellationToken);
@@ -248,8 +280,8 @@ internal static class BatchSourceLinking
         CancellationToken cancellationToken)
     {
         var label = string.IsNullOrWhiteSpace(purchase.Reference)
-            ? line.Description
-            : $"{purchase.Reference} ({line.Description})";
+            ? $"{line.Description} ({line.Id})"
+            : $"{purchase.Reference}: {line.Description} ({line.Id})";
         var changes = new Dictionary<string, Change>(StringComparer.Ordinal)
         {
             ["Purchase line"] = new(null, label),

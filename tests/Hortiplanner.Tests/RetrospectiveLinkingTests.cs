@@ -207,15 +207,105 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         var purchase = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
         var lineId = purchase.GetProperty("lines")[0].GetProperty("id").GetGuid();
 
+        // Staff cannot link purchase lines (owner-only buying data) or start a batch against one.
         using var staffRes = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new { purchaseLineId = lineId }, Cancellation);
         Assert.Equal(HttpStatusCode.Forbidden, staffRes.StatusCode);
+
+        using var staffStart = await nursery.Staff.PostAsJsonAsync(Route("/api/batches"), new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = lavender,
+            source = "BoughtIn",
+            supplierId = supplier,
+            purchaseLineId = lineId,
+            originCountry = "GB",
+            quantity = 10,
+            containerKind = "Tray",
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, staffStart.StatusCode);
 
         using var ownerRes = await nursery.Owner.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new { purchaseLineId = lineId }, Cancellation);
         Assert.Equal(HttpStatusCode.OK, ownerRes.StatusCode);
 
+        // Staff batch details expose hasPurchaseLink without leaking owner-only purchaseLineId.
+        var staffDetails = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}"), Cancellation);
+        Assert.True(staffDetails.GetProperty("hasPurchaseLink").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, staffDetails.GetProperty("purchaseLineId").ValueKind);
+
+        // Editing an unrelated field preserves the batch's recorded arrival date even when the invoice is dated earlier.
+        using var unrelatedEdit = await nursery.Owner.PutAsJsonAsync(Route($"/api/batches/{batchId}"), new
+        {
+            plantId = lavender,
+            source = "BoughtIn",
+            sourceReference = "LOT-901",
+            supplierId = supplier,
+            originCountry = "GB",
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, unrelatedEdit.StatusCode);
+
         var costing = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}/costing"), Cancellation);
         Assert.Equal(lineId, costing.GetProperty("purchaseLineId").GetGuid());
         Assert.Equal(24.00m, costing.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Sub_thousandth_seed_amount_is_rejected_and_maintained_placeholder_is_protected()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Border Seeds");
+        var sage = await AddPlantAsync(nursery.Owner, "Sage", "Officinalis");
+        var locationId = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Seed Cupboard", kind = "Site" })).GetProperty("id").GetGuid();
+
+        var (batchId, _) = await StartBatchAsync(nursery.Owner, sage);
+        var manualStockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Sage manual packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId = sage,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        // 0.0004 rounds to 0.000 and must be refused with 400 rather than hitting the DB check constraint.
+        using var tinyAmount = await nursery.Owner.PostAsJsonAsync(Route($"/api/batches/{batchId}/link-source"), new
+        {
+            seedStockId = manualStockId,
+            seedStockUsed = 0.0004m,
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, tinyAmount.StatusCode);
+
+        // If the user has maintained the auto-created placeholder (e.g. set a storage location), merging is refused.
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today,
+            reference = "BS-12",
+            lines = new object[] { new { description = "Sage Officinalis seeds", quantity = 1, netCost = 4.00m, vat = 0.00m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+
+        var seedLine = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation)).GetProperty("lines")[0];
+        var lineId = seedLine.GetProperty("id").GetGuid();
+        var placeholderId = seedLine.GetProperty("seedStockId").GetGuid();
+
+        using var editPlaceholder = await nursery.Owner.PutAsJsonAsync(Route($"/api/seed-stock/{placeholderId}"), new
+        {
+            description = "Sage Officinalis seeds",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId = sage,
+            supplierId = supplier,
+            locationId,
+            originCountry = "GB",
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, editPlaceholder.StatusCode);
+
+        using var refusedMerge = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{manualStockId}/link-purchase-line"), new
+        {
+            purchaseLineId = lineId,
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, refusedMerge.StatusCode);
+        Assert.Equal("LineAlreadyUsed", Json(await refusedMerge.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
     }
 
     [Fact]

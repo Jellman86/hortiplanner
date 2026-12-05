@@ -3,7 +3,7 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { api } from "../../api/client";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import WizardSteps from "../WizardSteps.svelte";
@@ -99,24 +99,35 @@
     removeExistingLogo = true;
   }
 
+  let formHeading = $state<HTMLHeadingElement>();
+
+  async function focusWizardHeading() {
+    await tick();
+    formHeading?.focus({ preventScroll: true });
+  }
+
   function goToStep(target: number) {
     if (target > 1 && !name.trim()) {
       problem = "Please enter the supplier's name first.";
       step = 1;
+      void focusWizardHeading();
       return;
     }
     problem = "";
     step = target;
+    void focusWizardHeading();
   }
 
   function nextStep() {
     if (step === 1 && !name.trim()) {
       problem = "Please enter the supplier's name first.";
+      void focusWizardHeading();
       return;
     }
     problem = "";
     if (step < steps.length) {
       step += 1;
+      void focusWizardHeading();
     }
   }
 
@@ -228,7 +239,9 @@
     </button>
   </div>
 
-  <h1>{editing ? `Change ${editing.name}` : "Add a supplier"}</h1>
+  <h1 tabindex="-1" bind:this={formHeading}>
+    {editing ? `Change ${editing.name}` : "Add a supplier"}
+  </h1>
 
   <WizardSteps
     {steps}

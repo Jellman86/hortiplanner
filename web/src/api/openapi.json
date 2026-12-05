@@ -8784,6 +8784,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "hasPurchaseLink": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -12792,6 +12796,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "canLinkSource": {
+            "type": "boolean",
+            "default": true
           }
         }
       },

@@ -276,6 +276,7 @@ describe("a batch waiting for its cost", () => {
     hasPhoto: false,
     startedAt,
     trays,
+    canLinkSource: true,
   });
 
   it("has a short name, and says when it started and where it is", () => {

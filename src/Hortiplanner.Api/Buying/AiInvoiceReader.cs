@@ -5,13 +5,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hortiplanner.Api.Assistant;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Settings;
 
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
 /// Opt-in invoice reading through the nursery's configured OpenRouter model. Only the invoice document is sent (never
-/// nursery records), using <c>data_collection: "deny"</c>, and the structured tool reply is fed back through the same
-/// reconciliation, VAT checking and seed-line matching pipeline as local reading.
+/// nursery records), requesting <c>data_collection: "deny"</c>, and the structured tool reply is fed back through the
+/// same reconciliation, VAT checking and seed-line matching pipeline as local reading.
 /// </summary>
 internal static partial class AiInvoiceReader
 {
@@ -19,12 +20,15 @@ internal static partial class AiInvoiceReader
     private const int LongestText = 300;
     private const int MaxLines = 250;
     private const int MaxPromptTextChars = 40_000;
+    private const int MaxBinaryPayloadBytes = 6 * 1024 * 1024;
 
     internal const string NotSetUpReason = "AiNotSetUp";
     internal const string CantReadPhotosReason = "CantReadPhotos";
     internal const string TooManyReason = "TooMany";
+    internal const string TooLargeReason = "TooLarge";
     internal const string KeyRefusedReason = "KeyRefused";
     internal const string ModelUnavailableReason = "ModelUnavailable";
+    internal const string TruncatedReason = "AiTruncated";
     internal const string UnavailableReason = "AiUnavailable";
 
     private const string Instructions = """
@@ -32,14 +36,15 @@ internal static partial class AiInvoiceReader
         Transcribe only what is printed on the document. Never invent items, prices, dates or supplier details.
         Return every purchasable item line (seeds, plants, sundries, compost, pots, trays) and any delivery/postage/carriage line (mark isCarriage true on delivery lines).
         Do not include subtotals, VAT summaries, or total rows as items; put those in printedSubtotal, printedVat and printedTotal.
-        If an order-level discount or promo code is deducted below the items, put its positive amount in printedDiscount rather than inventing a negative item line.
+        If an order-level discount or promo code is deducted below the items, put its positive amount (and percentage/VAT band if shown) in printedDiscount or discounts rather than inventing a negative item line.
         For each line, give lineNet as the line total shown for that row (after any per-line discount), and quantity as a positive number if shown.
+        If a row's price is unreadable or cut off, still return the row with lineNet omitted so the user can review it.
         If the document shows VAT per line, fill in lineVat and/or vatCode (such as "S", "Z", "E", "20%", "0%").
         Dates must be YYYY-MM-DD (prefer the order or invoice date over any forwarded-email header date).
         Amounts must be plain decimal numbers in GBP without currency symbols.
         """;
 
-    internal sealed record Outcome(InvoiceReading? Reading, string? FailureReason = null, decimal Cost = 0);
+    internal sealed record Outcome(InvoiceReading? Reading, string? FailureReason = null, decimal Cost = 0, bool WasClipped = false);
 
     public static async Task<Outcome> ReadAsync(
         byte[] content,
@@ -53,20 +58,16 @@ internal static partial class AiInvoiceReader
         ILoggerFactory logs,
         CancellationToken cancellationToken)
     {
+        if (!await db.IsOnAsync(NurseryFeature.Assistant, cancellationToken))
+        {
+            return new Outcome(null, NotSetUpReason);
+        }
+
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var key = keys.Read(settings.AssistantKey);
         if (key is null || settings.AssistantModel is null)
         {
             return new Outcome(null, NotSetUpReason);
-        }
-
-        var client = clients.CreateClient(OpenRouter.ClientName);
-        var model = OpenRouter.Instant(settings.AssistantModel);
-        var isPdf = string.Equals(contentType, "application/pdf", StringComparison.Ordinal);
-
-        if (!isPdf && await ModelLacksVisionAsync(client, model, clock, cancellationToken))
-        {
-            return new Outcome(null, CantReadPhotosReason);
         }
 
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -75,13 +76,38 @@ internal static partial class AiInvoiceReader
             return new Outcome(null, TooManyReason);
         }
 
+        var client = clients.CreateClient(OpenRouter.ClientName);
+        var model = OpenRouter.Instant(settings.AssistantModel);
+        var isPdf = string.Equals(contentType, "application/pdf", StringComparison.Ordinal);
+
+        if (await CheckModelSupportAsync(client, model, isPdf, clock, cancellationToken) is { } modelFailure)
+        {
+            return new Outcome(null, modelFailure);
+        }
+
         return await AskModelAsync(content, contentType, isPdf, key, model, userId, db, client, clock, logs, cancellationToken);
     }
 
-    private static async Task<bool> ModelLacksVisionAsync(HttpClient client, string model, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<string?> CheckModelSupportAsync(
+        HttpClient client,
+        string model,
+        bool isPdf,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var models = await OpenRouter.TryModelsAsync(client, clock, cancellationToken);
-        return models?.Find(choice => string.Equals(choice.Id, model, StringComparison.Ordinal)) is { ReadsImages: false };
+        if (models is null)
+        {
+            return null;
+        }
+
+        var chosen = models.Find(choice => string.Equals(choice.Id, model, StringComparison.Ordinal));
+        if (chosen is null)
+        {
+            return ModelUnavailableReason;
+        }
+
+        return !isPdf && !chosen.ReadsImages ? CantReadPhotosReason : null;
     }
 
     private static async Task<Outcome> AskModelAsync(
@@ -98,80 +124,101 @@ internal static partial class AiInvoiceReader
         CancellationToken cancellationToken)
     {
         var logger = logs.CreateLogger("Hortiplanner.Buying.AiInvoiceReader");
-        var (body, fallbackText) = BuildRequest(content, contentType, isPdf, model);
-        decimal cost = 0;
+        var built = BuildRequest(content, contentType, isPdf, model);
+        if (built.ErrorReason is not null)
+        {
+            return new Outcome(null, built.ErrorReason);
+        }
 
+        decimal? recordedCost = null;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(75));
-            var reply = await OpenRouter.AskAsync(client, key, body, timeout.Token);
-            cost = reply?["usage"]?["cost"] is JsonValue paid && paid.TryGetValue<double>(out var amount) ? (decimal)amount : 0;
-            var reading = ParseReply(reply, fallbackText);
-            return reading is null ? new Outcome(null, null, cost) : new Outcome(reading, null, cost);
+            var reply = await OpenRouter.AskAsync(client, key, built.Body!, timeout.Token);
+            recordedCost = reply?["usage"]?["cost"] is JsonValue paid && paid.TryGetValue<double>(out var amount) ? (decimal)amount : 0m;
+
+            var finish = reply?["choices"]?[0]?["finish_reason"]?.GetValue<string>();
+            if (string.Equals(finish, "length", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Outcome(null, TruncatedReason, recordedCost.Value, built.WasClipped);
+            }
+
+            var reading = ParseReply(reply, built.FallbackText);
+            return reading is null
+                ? new Outcome(null, null, recordedCost.Value, built.WasClipped)
+                : new Outcome(reading, null, recordedCost.Value, built.WasClipped);
         }
         catch (AssistantUnavailableException problem)
         {
             LogAiReadRefused(logger, problem.Status, problem.Message);
-            return new Outcome(null, problem.Status switch
-            {
-                401 or 402 or 403 => KeyRefusedReason,
-                404 => ModelUnavailableReason,
-                _ => UnavailableReason,
-            }, cost);
+            return new Outcome(null, MapProviderFailure(problem.Status));
         }
         catch (Exception problem) when (problem is HttpRequestException or JsonException or InvalidOperationException or FormatException
             || (problem is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             LogAiReadFailed(logger, problem.GetType().Name, problem.Message);
-            return new Outcome(null, UnavailableReason, cost);
+            return new Outcome(null, UnavailableReason);
         }
         finally
         {
-            await AssistantSpending.TryRecordAsync(db, userId, cost, clock, logger);
+            if (recordedCost is { } cost)
+            {
+                await AssistantSpending.TryRecordAsync(db, userId, cost, clock, logger);
+            }
         }
     }
 
-    private static (JsonObject Body, string FallbackText) BuildRequest(byte[] content, string contentType, bool isPdf, string model)
+    private static string MapProviderFailure(int status) => status switch
+    {
+        401 or 402 or 403 => KeyRefusedReason,
+        404 => ModelUnavailableReason,
+        _ => UnavailableReason,
+    };
+
+    private sealed record BuiltRequest(JsonObject? Body, string FallbackText, bool WasClipped, string? ErrorReason = null);
+
+    private static BuiltRequest BuildRequest(byte[] content, string contentType, bool isPdf, string model)
     {
         var userParts = new JsonArray();
-        string fallbackText = string.Empty;
+        var fallbackText = string.Empty;
+        var clipped = false;
         JsonArray? plugins = null;
 
-        if (isPdf && TryExtractDigitalPdfText(content) is { } extractedText)
+        if (isPdf && TryExtractDigitalPdfText(content) is { } extracted)
         {
-            fallbackText = extractedText;
-            var trimmed = extractedText.Length > MaxPromptTextChars ? extractedText[..MaxPromptTextChars] : extractedText;
+            fallbackText = extracted.Text;
+            clipped = extracted.WasClipped;
             userParts.Add(new JsonObject
             {
                 ["type"] = "text",
-                ["text"] = $"Read this supplier invoice / order confirmation text and call read_invoice:\n\n{trimmed}",
-            });
-        }
-        else if (isPdf)
-        {
-            var dataUrl = $"data:application/pdf;base64,{Convert.ToBase64String(content)}";
-            userParts.Add(new JsonObject { ["type"] = "text", ["text"] = "Read this supplier invoice PDF and call read_invoice." });
-            userParts.Add(new JsonObject
-            {
-                ["type"] = "file",
-                ["file"] = new JsonObject { ["filename"] = "invoice.pdf", ["file_data"] = dataUrl },
-            });
-            plugins = new JsonArray(new JsonObject
-            {
-                ["id"] = "file-parser",
-                ["pdf"] = new JsonObject { ["engine"] = "mistral-ocr" },
+                ["text"] = $"Read this supplier invoice / order confirmation text and call read_invoice:\n\n{extracted.PromptText}",
             });
         }
         else
         {
-            var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(content)}";
-            userParts.Add(new JsonObject { ["type"] = "text", ["text"] = "Read this supplier invoice photo and call read_invoice." });
-            userParts.Add(new JsonObject
+            if (content.Length > MaxBinaryPayloadBytes)
             {
-                ["type"] = "image_url",
-                ["image_url"] = new JsonObject { ["url"] = dataUrl },
-            });
+                return new BuiltRequest(null, string.Empty, false, TooLargeReason);
+            }
+
+            if (isPdf)
+            {
+                var dataUrl = $"data:application/pdf;base64,{Convert.ToBase64String(content)}";
+                userParts.Add(new JsonObject { ["type"] = "text", ["text"] = "Read this supplier invoice PDF and call read_invoice." });
+                userParts.Add(new JsonObject
+                {
+                    ["type"] = "file",
+                    ["file"] = new JsonObject { ["filename"] = "invoice.pdf", ["file_data"] = dataUrl },
+                });
+                plugins = new JsonArray(new JsonObject { ["id"] = "file-parser", ["pdf"] = new JsonObject { ["engine"] = "mistral-ocr" } });
+            }
+            else
+            {
+                var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(content)}";
+                userParts.Add(new JsonObject { ["type"] = "text", ["text"] = "Read this supplier invoice photo and call read_invoice." });
+                userParts.Add(new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = dataUrl } });
+            }
         }
 
         var request = new JsonObject
@@ -185,16 +232,15 @@ internal static partial class AiInvoiceReader
             ["tools"] = new JsonArray(BuildToolSchema()),
             ["tool_choice"] = new JsonObject { ["type"] = "function", ["function"] = new JsonObject { ["name"] = ReadInvoiceTool } },
         };
-
         if (plugins is not null)
         {
             request["plugins"] = plugins;
         }
 
-        return (request, fallbackText);
+        return new BuiltRequest(request, fallbackText, clipped);
     }
 
-    private static string? TryExtractDigitalPdfText(byte[] content)
+    private static (string Text, string PromptText, bool WasClipped)? TryExtractDigitalPdfText(byte[] content)
     {
         try
         {
@@ -215,7 +261,9 @@ internal static partial class AiInvoiceReader
                 }
             }
 
-            return builder.ToString();
+            var full = builder.ToString();
+            var clipped = full.Length > MaxPromptTextChars;
+            return (full, clipped ? full[..MaxPromptTextChars] : full, clipped);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -227,18 +275,6 @@ internal static partial class AiInvoiceReader
     {
         var str = new JsonObject { ["type"] = "string" };
         var num = new JsonObject { ["type"] = "number" };
-        var flag = new JsonObject { ["type"] = "boolean" };
-
-        var lineProperties = new JsonObject
-        {
-            ["description"] = str.DeepClone(),
-            ["quantity"] = num.DeepClone(),
-            ["unitPrice"] = num.DeepClone(),
-            ["lineNet"] = num.DeepClone(),
-            ["lineVat"] = num.DeepClone(),
-            ["vatCode"] = str.DeepClone(),
-            ["isCarriage"] = flag.DeepClone(),
-        };
 
         var properties = new JsonObject
         {
@@ -250,16 +286,8 @@ internal static partial class AiInvoiceReader
             ["printedTotal"] = num.DeepClone(),
             ["printedDiscount"] = num.DeepClone(),
             ["printedCarriage"] = num.DeepClone(),
-            ["lines"] = new JsonObject
-            {
-                ["type"] = "array",
-                ["items"] = new JsonObject
-                {
-                    ["type"] = "object",
-                    ["properties"] = lineProperties,
-                    ["required"] = new JsonArray("description", "lineNet"),
-                },
-            },
+            ["discounts"] = BuildDiscountsSchema(str, num),
+            ["lines"] = BuildLinesSchema(str, num),
         };
 
         return new JsonObject
@@ -279,6 +307,42 @@ internal static partial class AiInvoiceReader
         };
     }
 
+    private static JsonObject BuildLinesSchema(JsonObject str, JsonObject num) => new()
+    {
+        ["type"] = "array",
+        ["items"] = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["description"] = str.DeepClone(),
+                ["quantity"] = num.DeepClone(),
+                ["unitPrice"] = num.DeepClone(),
+                ["lineNet"] = num.DeepClone(),
+                ["lineVat"] = num.DeepClone(),
+                ["vatCode"] = str.DeepClone(),
+                ["isCarriage"] = new JsonObject { ["type"] = "boolean" },
+            },
+            ["required"] = new JsonArray("description"),
+        },
+    };
+
+    private static JsonObject BuildDiscountsSchema(JsonObject str, JsonObject num) => new()
+    {
+        ["type"] = "array",
+        ["items"] = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["amount"] = num.DeepClone(),
+                ["percent"] = num.DeepClone(),
+                ["vatBand"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("Standard", "Reduced", "Zero") },
+                ["vatAmount"] = num.DeepClone(),
+            },
+        },
+    };
+
     internal static InvoiceReading? ParseReply(JsonNode? reply, string fallbackText)
     {
         var call = reply?["choices"]?[0]?["message"]?["tool_calls"]?.AsArray()
@@ -290,6 +354,7 @@ internal static partial class AiInvoiceReader
         }
 
         var lines = ParseLines(parsed["lines"]?.AsArray());
+        var discounts = ParseDiscounts(parsed["discounts"]?.AsArray());
         var totals = ParseTotals(parsed);
         var supplierName = CleanText(parsed["supplierName"]);
         var reference = CleanText(parsed["reference"]);
@@ -300,7 +365,7 @@ internal static partial class AiInvoiceReader
             return null;
         }
 
-        return new InvoiceReading(reference, date, supplierName, lines, totals, [], lines.Count > 0)
+        return new InvoiceReading(reference, date, supplierName, lines, totals, discounts, lines.Count > 0)
         {
             Text = string.IsNullOrWhiteSpace(fallbackText)
                 ? string.Join('\n', new[] { supplierName, reference }.Concat(lines.Select(line => line.Description)).OfType<string>())
@@ -318,18 +383,14 @@ internal static partial class AiInvoiceReader
         var result = new List<ReadLine>();
         foreach (var node in array.Take(MaxLines))
         {
-            if (node is not JsonObject obj)
+            if (node is not JsonObject obj || CleanText(obj["description"]) is not { } description)
             {
                 continue;
             }
 
-            var description = CleanText(obj["description"]);
-            var lineNet = ReadDecimal(obj["lineNet"]);
-            if (description is null || lineNet is null or < 0)
-            {
-                continue;
-            }
-
+            var rawNet = ReadDecimal(obj["lineNet"]);
+            // Keep unreadable or missing-price rows with Net = null so reconciliation flags them for human review.
+            var lineNet = rawNet is >= 0 ? rawNet : null;
             var quantity = ReadDecimal(obj["quantity"]);
             var unitPrice = ReadDecimal(obj["unitPrice"]);
             var lineVat = ReadDecimal(obj["lineVat"]);
@@ -347,15 +408,58 @@ internal static partial class AiInvoiceReader
         return result;
     }
 
+    private static List<InvoiceDiscount> ParseDiscounts(JsonArray? array)
+    {
+        if (array is null)
+        {
+            return [];
+        }
+
+        var result = new List<InvoiceDiscount>();
+        foreach (var node in array.Take(20))
+        {
+            if (node is not JsonObject obj)
+            {
+                continue;
+            }
+
+            var amount = ReadDecimal(obj["amount"]);
+            var percent = ReadDecimal(obj["percent"]);
+            var positiveAmount = amount is > 0 ? amount : amount is < 0 ? Math.Abs(amount.Value) : null;
+            var positivePercent = percent is > 0 and <= 100 ? percent : null;
+            if (positiveAmount is null && positivePercent is null)
+            {
+                continue;
+            }
+
+            result.Add(new InvoiceDiscount(positiveAmount, positivePercent)
+            {
+                Band = NormalizeBand(CleanText(obj["vatBand"])),
+                Vat = ReadDecimal(obj["vatAmount"]) is { } vat ? Math.Abs(vat) : null,
+            });
+        }
+
+        return result;
+    }
+
+    private static string? NormalizeBand(string? band) => band?.Trim().ToUpperInvariant() switch
+    {
+        "STANDARD" or "S" or "20%" => "Standard",
+        "REDUCED" or "R" or "5%" => "Reduced",
+        "ZERO" or "Z" or "0%" or "EXEMPT" or "E" => "Zero",
+        _ => null,
+    };
+
     private static PrintedTotals ParseTotals(JsonObject parsed)
     {
         var discountAmount = ReadDecimal(parsed["printedDiscount"]);
+        var positiveDiscount = discountAmount is > 0 ? discountAmount : discountAmount is < 0 ? Math.Abs(discountAmount.Value) : null;
         return new PrintedTotals
         {
             Net = ReadDecimal(parsed["printedSubtotal"]),
             Vat = ReadDecimal(parsed["printedVat"]),
             Total = ReadDecimal(parsed["printedTotal"]),
-            Discount = discountAmount is > 0 ? new InvoiceDiscount(discountAmount, null) : null,
+            Discount = positiveDiscount is not null ? new InvoiceDiscount(positiveDiscount, null) : null,
             Carriage = ReadDecimal(parsed["printedCarriage"]),
         };
     }

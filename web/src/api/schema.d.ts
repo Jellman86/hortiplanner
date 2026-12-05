@@ -9882,6 +9882,8 @@ export interface components {
             seedStockUsed?: null | number | string;
             /** Format: uuid */
             purchaseLineId?: null | string;
+            /** @default false */
+            hasPurchaseLink: boolean;
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -10842,6 +10844,8 @@ export interface components {
             /** Format: date-time */
             startedAt: null | string;
             trays: string[];
+            /** @default true */
+            canLinkSource: boolean;
         };
         ModelChoice: {
             id: string;

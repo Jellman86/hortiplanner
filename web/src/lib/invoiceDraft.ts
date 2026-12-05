@@ -99,6 +99,8 @@ export function warningSentence(warning: Schemas["InvoiceWarning"]): string {
         ? "1 scanned page of this invoice couldn't be read just now, so its items aren't here. Please add them from the invoice."
         : `${pages} scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.`;
     }
+    case "AiTextClipped":
+      return "Only the first part of this very long PDF was sent to the AI model, so please check the end of the invoice for any missing items.";
     default:
       return "Something on the invoice didn't add up, so please check the items carefully.";
   }

@@ -288,7 +288,7 @@
               </p>{/if}
           </form>
           <div class="cost-other">
-            {#if batch.source !== "Cuttings"}
+            {#if batch.canLinkSource}
               <button
                 type="button"
                 class="secondary"

@@ -59,7 +59,8 @@
           >
             <span class="wizard-stepper-num" aria-hidden="true">
               {#if isDone}
-                <Check size={14} />
+                <Check size={12} />
+                <span class="wizard-stepper-done-digit">{item.id}</span>
               {:else}
                 {item.id}
               {/if}
@@ -73,7 +74,8 @@
           >
             <span class="wizard-stepper-num" aria-hidden="true">
               {#if isDone}
-                <Check size={14} />
+                <Check size={12} />
+                <span class="wizard-stepper-done-digit">{item.id}</span>
               {:else}
                 {item.id}
               {/if}
@@ -132,7 +134,11 @@
 
   button.wizard-stepper-chip.interactive {
     cursor: pointer;
-    box-shadow: none;
+    box-shadow: var(--shadow-sm, 0 1px 2px rgba(24, 34, 24, 0.08));
+  }
+
+  .wizard-stepper-done-digit {
+    display: none;
   }
 
   button.wizard-stepper-chip.interactive:hover:not(:disabled) {
@@ -206,6 +212,18 @@
       justify-content: center;
       min-height: 2.4rem;
       padding: 0.4rem 0.35rem;
+    }
+
+    .wizard-stepper-num {
+      width: auto;
+      min-width: 1.7rem;
+      padding: 0 0.3rem;
+      gap: 0.15rem;
+    }
+
+    .wizard-stepper-done-digit {
+      display: inline;
+      font-size: 0.72rem;
     }
 
     .wizard-stepper-title {

@@ -63,13 +63,13 @@ internal static class SeedStockLinking
             return TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("LineHasDirectBatches"));
         }
 
-        var (replaced, refused) = await RetireUnusedPlaceholderAsync(stock.Id, line.Id, db, cancellationToken);
+        var (retired, refused) = await RetireUnusedPlaceholderAsync(stock.Id, line.Id, db, cancellationToken);
         if (refused is not null)
         {
             return refused;
         }
 
-        var changes = await ApplyLinkAsync(stock, purchase, line, request.FillMissingDetails, db, cancellationToken);
+        var changes = await ApplyLinkAsync(stock, purchase, line, retired, request.FillMissingDetails, db, cancellationToken);
         db.CatalogueChanges.Add(new CatalogueChange
         {
             Entity = nameof(SeedStock),
@@ -81,7 +81,7 @@ internal static class SeedStockLinking
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new LinkSeedStockResult(stock.Id, purchase.Id, line.Id, replaced));
+        return TypedResults.Ok(new LinkSeedStockResult(stock.Id, purchase.Id, line.Id, retired is not null));
     }
 
     private static async Task LockPurchaseAndStockAsync(Guid stockId, PurchaseLine line, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -97,7 +97,7 @@ internal static class SeedStockLinking
         await SeedStockAccounting.LockStockAsync(db, lockIds, cancellationToken);
     }
 
-    private static async Task<(bool Replaced, IResult? Refused)> RetireUnusedPlaceholderAsync(
+    private static async Task<((Guid Id, string Description)? Retired, IResult? Refused)> RetireUnusedPlaceholderAsync(
         Guid targetStockId,
         Guid lineId,
         HortiplannerDbContext db,
@@ -106,40 +106,56 @@ internal static class SeedStockLinking
         var existing = await db.SeedStock.FirstOrDefaultAsync(row => row.PurchaseLineId == lineId, cancellationToken);
         if (existing is null || existing.Id == targetStockId)
         {
-            return (false, null);
+            return (null, null);
         }
 
-        var hasUsage = await db.Batches.AnyAsync(b => b.SeedStockId == existing.Id, cancellationToken)
+        // Only retire a verified untouched auto-created placeholder (no manual request fingerprint, no user-set location/notes,
+        // no audit edits, and no sowings, adjustments, manual costs or passports).
+        var isMaintained = existing.RequestFingerprint is not null
+            || existing.LocationId is not null
+            || existing.Notes is not null
+            || await db.CatalogueChanges.AnyAsync(
+                c => c.Entity == nameof(SeedStock) && c.EntityKey == existing.Id.ToString() && c.Action != nameof(EntityState.Added),
+                cancellationToken);
+        var hasUsage = isMaintained
+            || await db.Batches.AnyAsync(b => b.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockAdjustments.AnyAsync(a => a.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockCosts.AnyAsync(c => c.SeedStockId == existing.Id, cancellationToken)
             || await db.Set<ReceivedPassport>().AnyAsync(p => p.SeedStockId == existing.Id, cancellationToken);
 
         if (hasUsage)
         {
-            return (false, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("LineAlreadyUsed")));
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("LineAlreadyUsed")));
         }
 
+        var retired = (existing.Id, existing.Description);
         db.SeedStock.Remove(existing);
         // Flush removal before setting PurchaseLineId on the target row so the unique index is never violated.
         await db.SaveChangesAsync(cancellationToken);
-        return (true, null);
+        return (retired, null);
     }
 
     private static async Task<Dictionary<string, Change>> ApplyLinkAsync(
         SeedStock stock,
         Purchase purchase,
         PurchaseLine line,
+        (Guid Id, string Description)? retiredPlaceholder,
         bool fillMissingDetails,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
         var label = string.IsNullOrWhiteSpace(purchase.Reference)
-            ? line.Description
-            : $"{purchase.Reference} ({line.Description})";
+            ? $"{line.Description} ({line.Id})"
+            : $"{purchase.Reference}: {line.Description} ({line.Id})";
         var changes = new Dictionary<string, Change>(StringComparer.Ordinal)
         {
             ["Purchase line"] = new(null, label),
         };
+
+        if (retiredPlaceholder is { } retired)
+        {
+            changes["Merged unused placeholder"] = new($"{retired.Description} ({retired.Id})", stock.Id.ToString());
+        }
 
         stock.PurchaseLineId = line.Id;
         stock.FinancialVoidedAt = null;
