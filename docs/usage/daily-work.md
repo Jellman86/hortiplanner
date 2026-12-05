@@ -4,15 +4,14 @@ Hortiplanner is designed so everyday bench work builds your stock list, survival
 
 ## Starting a batch
 
-Open **New batch** (from the top bar on desktop, the bottom bar on a phone, or the **Start a new batch** button on **Record work** and **Production**):
+Open **New batch** (from the top bar on desktop, the bottom bar on a phone, or the **Start a new batch** button on **Record work** and **Production**). A 6-step numbered wizard guides you through each choice, with clickable completed steps if you want to go back:
 
-1. **Choose the plant** (or add a new one with plant lookup across your nursery list, cached species, iNaturalist, GBIF, and Wikipedia). If you are sowing from held packets, choose an item from **Seed stock** to draw down what remains and share its cost automatically.
-2. **Choose how it started:** seed, bought-in plants, or cuttings (linked to a numbered mother plant in **Mother plants** when tracked).
-3. **Enter how much went in:**
-   - For seed, you can enter an exact count, an approximate ("about") count, a weight in grams, a whole, half, or part packet, or "don't know". Anything other than an exact count starts the tray as **not counted yet** so you never have to invent a number.
-   - If the optional AI assistant is configured, you can photograph a seed packet to prefill the plant, sow-by date, quantity, and price.
-4. **Choose the date, source, and place:** today is filled in by default, or pick an earlier day when writing up work later. Bought-in plants require a supplier for UK Plant Passport traceability.
-5. **Check and start:** review every answer on one page, save the batch, and print its container label.
+1. **Find the plant:** choose a plant from your nursery list (or add a new one with plant lookup across your nursery list, cached species, iNaturalist, GBIF, and Wikipedia). If you are sowing from held packets, pick an entry from **Seed stock** to draw down what remains and share its cost automatically. If the optional AI assistant is configured, you can photograph a seed packet to prefill the plant, sow-by date, quantity, and price.
+2. **How many?:** choose how it started (seed, bought-in plants, or cuttings) and enter how much went in. For seed, you can enter an exact count, an approximate ("about") count, a weight in grams, a whole, half, or part packet, or "don't know". Anything other than an exact count starts the tray as **not counted yet** so you never have to invent a number.
+3. **Where from?:** confirm the date (today is filled in by default, or pick an earlier day when writing up work later), supplier, lot or reference, sow-by date, mother plant (for cuttings), optional cost, and country of origin. Bought-in plants require a supplier for UK Plant Passport traceability.
+4. **Photos:** attach optional photos of the seed packet, label, packaging, or the plant itself.
+5. **Where is it going?:** choose the container type, pot size, and place.
+6. **Check and start:** review every answer on one page, save the batch, and print its container label.
 
 ## Recording daily work
 
@@ -29,15 +28,25 @@ Opening any tray shows five tabs:
 
 - **Overview:** what is in the tray, its stage and location, **Likely next step**, and recent activity. On desktop screens these sit side by side; on phones, secondary actions collapse under **More actions** so the main next step stays within easy thumb reach.
 - **About this plant:** growing notes, species facts, photos, and family tree links.
-- **Edit batch:** a 3-step guided wizard (**Batch details**, **Start date and count**, and **Supplier, lot and origin**) with a before-and-after review screen before saving corrections. Start kind, start date, and starting count can be changed only while no plant observations (such as germination, losses, treatments, or counts) have been recorded; after that, use **Count** to adjust numbers.
-- **Costs and takings** *(owner only)*: seed or plant share, pot allowances, extra costs, per-plant cost, and sales from this batch.
+- **Edit batch:** a 4-step guided wizard (**Core batch details**, **Starting date and count**, **Supplier, lot and origin**, and **Check changes**) with a before-and-after review screen before saving corrections. Start kind, start date, and starting count can be changed only while no plant observations (such as germination, losses, treatments, or counts) have been recorded; after that, use **Count** to adjust numbers. From step 3 of **Edit batch** (as well as from **Costs and takings** or **Costs to fill in**), unlinked trays can also be connected retrospectively to seed stock or a purchase invoice using **Link to seed stock or invoice**.
+- **Costs and takings** *(owner only)*: seed or plant share, pot allowances, extra costs, per-plant cost, sales from this batch, and **Link to seed stock or invoice** when the batch has not yet been linked to a source.
 - **History:** full chronological log of every event, who recorded it, and any undone actions.
 
 ![Tabbed tray Overview screen on desktop showing tray contents, recent activity, Likely next step, Grow and move, and Care and records](../images/tray-desktop-light.png)
 
-| Phone tray view with collapsible More actions | 3-step Edit batch mobile wizard |
+| Phone tray view with collapsible More actions | Edit batch mobile wizard |
 | --- | --- |
-| <img src="../images/tray-phone-light.png" width="260" alt="Phone tray screen showing Likely next step buttons above the collapsible More actions toggle"> | <img src="../images/edit-batch-phone-light.png" width="260" alt="Phone Edit batch step 1 of 3 wizard showing progress bar and core batch details"> |
+| <img src="../images/tray-phone-light.png" width="260" alt="Phone tray screen showing Likely next step buttons above the collapsible More actions toggle"> | <img src="../images/edit-batch-phone-light.png" width="260" alt="Phone Edit batch wizard showing step progress and core batch details"> |
+
+### Linking existing batches to seed stock or a purchase
+
+If a tray was sown or potted before its seed stock or supplier invoice was entered in Hortiplanner, you can connect it retrospectively without starting a new batch. Even trays that have already germinated or been potted on can be linked:
+
+1. Open **Link to seed stock or invoice** from step 3 of **Edit batch**, from the tray's **Costs and takings** tab (owner only), or from **Costs to fill in** (owner only).
+2. Follow the 4-step **Link batch** wizard (**Choose source**, **Pick stock or invoice**, **Amount and details**, and **Check and link**):
+   - **Seed stock** *(owner or staff, for seed batches)*: pick the matching seed stock entry and optionally record how much seed was used (for example `0.25`, `0.5`, or `1`, or leave it blank if unsure so the remaining stock balance stays unchanged).
+   - **Purchase invoice line** *(owner only, for bought-in plants or older seed lines not held in **Seed stock**)*: pick the supplier purchase line. If the batch already has a different supplier recorded, you must explicitly tick the box to replace the supplier before linking.
+3. Choose whether to fill in any blank supplier, lot/reference, or sow-by details on the batch from the linked source, review the summary, and press **Link this batch**. Every link updates costing, stock balances where an amount was entered, and the batch's correction history. Cuttings batches come from a mother plant and cannot be linked to seed stock or a purchase.
 
 ### Common tray actions
 

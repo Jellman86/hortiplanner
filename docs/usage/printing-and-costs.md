@@ -12,10 +12,10 @@ Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send
 
 While **Costs** is enabled under **Settings** > **Features**, Hortiplanner tracks what each batch costs to grow:
 
-- **Material cost:** drawn automatically from a linked purchase line, from **Seed stock** (allocated proportionally when sowing part of a packet), or entered directly on **Start a batch** (with an option for "It cost nothing").
+- **Material cost:** drawn automatically from a linked purchase line, from **Seed stock** (allocated proportionally when sowing part of a packet), or entered directly on **Start a batch** (with an option for "It cost nothing"). Unlinked seed or bought-in batches (including trays that have already germinated or been potted on) can also be connected retrospectively using **Link to seed stock or invoice** on **Costs and takings**, **Edit batch**, or **Costs to fill in**.
 - **Potting allowances:** configure standard per-pot costs (pot, compost, and label) under **Settings** > **Pot sizes**; Hortiplanner applies them automatically when plants are potted on.
 - **Extra costs:** record additional batch costs from the tray's **Costs and takings** tab. Cost entries are append-only corrections keeping both ex-VAT and inc-VAT figures and the VAT rate applied.
-- **Costs to fill in:** reached from the top-bar bell or **Money and figures** > **Figures**, this list highlights active batches that are still missing a starting cost.
+- **Costs to fill in:** reached from the top-bar bell or **Money and figures** > **Figures**, this list highlights active batches that are still missing a starting cost, and offers **Link to seed stock or invoice** beside direct cost entry for unlinked seed or bought-in batches.
 
 ## Selling, invoices, and till totals
 
