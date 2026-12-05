@@ -202,9 +202,9 @@ internal static class LifecycleEndpoints
             {
                 var refs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (!string.IsNullOrWhiteSpace(r.Reference)) refs.Add(r.Reference.Trim());
+                var seen = new HashSet<Guid> { r.PurchaseId };
                 var prev = r.ReplacesPurchaseId;
-                var guard = 0;
-                while (prev is { } pid && guard++ < 16 && chainRefs.TryGetValue(pid, out var node))
+                while (prev is { } pid && seen.Add(pid) && chainRefs.TryGetValue(pid, out var node))
                 {
                     if (!string.IsNullOrWhiteSpace(node.Reference)) refs.Add(node.Reference.Trim());
                     prev = node.ReplacesPurchaseId;
@@ -214,6 +214,17 @@ internal static class LifecycleEndpoints
             });
     }
 
+    internal static async Task<IReadOnlyList<string>> LoadPurchaseHistoryReferencesAsync(Guid? purchaseLineId, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (purchaseLineId is not { } lineId)
+        {
+            return [];
+        }
+
+        var loaded = await LoadPurchaseLinesAsync([lineId], db, cancellationToken);
+        return loaded.TryGetValue(lineId, out var info) ? info.AllReferences : [];
+    }
+
     private static async Task<Dictionary<Guid, (string? Reference, Guid? ReplacesPurchaseId)>> LoadReplacedPurchaseReferencesAsync(
         Guid[] seedIds,
         HortiplannerDbContext db,
@@ -221,8 +232,7 @@ internal static class LifecycleEndpoints
     {
         var result = new Dictionary<Guid, (string? Reference, Guid? ReplacesPurchaseId)>();
         var frontier = seedIds;
-        var hops = 0;
-        while (frontier.Length > 0 && hops++ < 16)
+        while (frontier.Length > 0)
         {
             var found = await db.Purchases.AsNoTracking()
                 .Where(p => frontier.Contains(p.Id))
@@ -782,7 +792,7 @@ internal static class LifecycleEndpoints
 
         var batches = data.Batches.Where(b => b.SeedStockId == stockId && data.ActiveBatchIds.Contains(b.Id)).OrderBy(b => b.CreatedAt).ToList();
         var summary = BuildSeedStockSummary(stockDetail.Item, batches, data, showCosts);
-        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync(batches, data, showCosts, db, store, cancellationToken);
+        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync(batches, stockDetail.Item, data, showCosts, db, store, cancellationToken);
         var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, safeStockDetail, stockDetail.Item.PurchaseLineId, batches, containers, data, showCosts, currentUserId, db, cancellationToken);
 
         return new LifecycleDetail(summary, focusedBatchId, safeStockItem, batchDtos, containers, timeline);
@@ -802,7 +812,7 @@ internal static class LifecycleEndpoints
         if (batch is null) return null;
 
         var summary = BuildBatchSummary(batch, data, showCosts);
-        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync([batch], data, showCosts, db, store, cancellationToken);
+        var (batchDtos, containers) = await BuildDetailBatchesAndContainersAsync([batch], null, data, showCosts, db, store, cancellationToken);
         var timeline = await LifecycleTimelineBuilder.BuildAsync(summary, null, batch.PurchaseLineId, [batch], containers, data, showCosts, currentUserId, db, cancellationToken);
 
         return new LifecycleDetail(summary, batch.Id, null, batchDtos, containers, timeline);
@@ -810,6 +820,7 @@ internal static class LifecycleEndpoints
 
     private static async Task<(List<LifecycleBatch> Batches, List<LifecycleContainer> Containers)> BuildDetailBatchesAndContainersAsync(
         List<Batch> batches,
+        SeedStockReads.SeedStockResponse? parentStock,
         OverviewData data,
         bool showCosts,
         HortiplannerDbContext db,
@@ -832,7 +843,7 @@ internal static class LifecycleEndpoints
             .OrderBy(c => c.LabelCode, StringComparer.Ordinal)
             .ToList();
 
-        var batchDtos = batches.Select(b => MapBatch(b, data, showCosts)).ToList();
+        var batchDtos = batches.Select(b => MapBatch(b, parentStock, data, showCosts)).ToList();
         return (batchDtos, containerDtos);
     }
 
@@ -857,12 +868,13 @@ internal static class LifecycleEndpoints
             placement?.PotSizeId,
             placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null);
 
-    private static LifecycleBatch MapBatch(Batch batch, OverviewData data, bool showCosts)
+    private static LifecycleBatch MapBatch(Batch batch, SeedStockReads.SeedStockResponse? parentStock, OverviewData data, bool showCosts)
     {
         var stockRows = data.StockByBatch.GetValueOrDefault(batch.Id) ?? [];
         var events = data.EventsByBatch.GetValueOrDefault(batch.Id);
         var plant = data.Plants.GetValueOrDefault(batch.PlantId);
-        var purchase = batch.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
+        var purchaseLineId = batch.PurchaseLineId ?? parentStock?.PurchaseLineId;
+        var purchase = purchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
         var activePurchase = purchase is { IsVoided: false } ? purchase : null;
         var plantName = plant is null
             ? batch.TraceabilityCode
@@ -877,7 +889,7 @@ internal static class LifecycleEndpoints
             events?.FirstAt ?? batch.CreatedAt,
             batch.SeedStockUsed,
             batch.OriginCountry,
-            RedactSourceReference(batch.SourceReference, purchase, null, showCosts),
+            RedactSourceReference(batch.SourceReference, purchase, parentStock?.SupplierDocumentRef, showCosts),
             batch.SowBy,
             batch.SupplierId,
             batch.SupplierId is { } sid ? data.Suppliers.GetValueOrDefault(sid) : null,

@@ -229,13 +229,8 @@ internal static class LifecycleTimelineBuilder
             .ToListAsync(cancellationToken);
 
         var (lookups, absorbedCountEvents) = await LoadEventLookupsAsync(batches, standingLines, events, touchedContainerIds, liveContainers, db, cancellationToken);
-        foreach (var ev in events)
+        foreach (var ev in events.Where(e => !absorbedCountEvents.Contains(e.Id)))
         {
-            if (absorbedCountEvents.Contains(ev.Id))
-            {
-                continue;
-            }
-
             if (MapWorkEvent(ev, batches[0], lookups) is { } mapped)
             {
                 items.Add(mapped);
@@ -291,15 +286,16 @@ internal static class LifecycleTimelineBuilder
         var eventsById = events.ToDictionary(e => e.Id);
         var linked = new Dictionary<Guid, EventStore.CountDetails>();
         var absorbed = new HashSet<Guid>();
-        foreach (var ev in events.Where(e => e.Type == EventType.Germinated))
+        var matches = events
+            .Where(e => e.Type == EventType.Germinated)
+            .Select(ev => (ev.Id, CountId: LifecycleEndpoints.TryReadCountEventId(ev.Payload)))
+            .Where(pair => pair.CountId is not null)
+            .Select(pair => (pair.Id, CountId: pair.CountId!.Value, Details: eventsById.TryGetValue(pair.CountId.Value, out var countEvent) ? EventStore.CountOf(countEvent.Payload) : null))
+            .Where(match => match.Details is not null);
+        foreach (var match in matches)
         {
-            if (LifecycleEndpoints.TryReadCountEventId(ev.Payload) is { } countId
-                && eventsById.TryGetValue(countId, out var countEvent)
-                && EventStore.CountOf(countEvent.Payload) is { } details)
-            {
-                linked[ev.Id] = details;
-                absorbed.Add(countId);
-            }
+            linked[match.Id] = match.Details!;
+            absorbed.Add(match.CountId);
         }
 
         return (linked, absorbed);

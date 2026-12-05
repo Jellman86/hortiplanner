@@ -145,17 +145,21 @@
       api.GET("/api/plants"),
       api.GET("/api/locations"),
     ]);
-    plants = plantsRes.data ?? [];
-    locations = placesRes.data ?? [];
-    lookupsLoaded = true;
-    const s = detail.seedStock;
-    if (s?.plantId && seedPlantId === s.plantId) {
-      const plantIsActive = plants.some(
-        (p) => p.id === s.plantId && !p.archived,
-      );
-      if (!plantIsActive) {
-        seedPlantId = "";
-        seedPlantArchivedName = s.plantName ?? "Archived plant";
+    if (placesRes.response.ok && placesRes.data) {
+      locations = placesRes.data;
+    }
+    if (plantsRes.response.ok && plantsRes.data) {
+      plants = plantsRes.data;
+      lookupsLoaded = true;
+      const s = detail.seedStock;
+      if (s?.plantId && seedPlantId === s.plantId) {
+        const plantIsActive = plants.some(
+          (p) => p.id === s.plantId && !p.archived,
+        );
+        if (!plantIsActive) {
+          seedPlantId = "";
+          seedPlantArchivedName = s.plantName ?? "Archived plant";
+        }
       }
     }
   });

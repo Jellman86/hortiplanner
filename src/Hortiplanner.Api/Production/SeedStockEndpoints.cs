@@ -218,6 +218,10 @@ internal static class SeedStockEndpoints
 
         var canEditInvoiceRefs = CanSeeCosts(user);
         var cleanedSourceRef = Clean(request.SourceReference);
+        var preserveRedactedSourceRef = !canEditInvoiceRefs
+            && cleanedSourceRef is null
+            && !string.IsNullOrWhiteSpace(stock.SourceReference)
+            && await MatchesInvoiceReferenceAsync(stock.SourceReference, stock.SupplierDocumentRef, stock.PurchaseLineId, db, cancellationToken);
         stock.PlantId = request.PlantId;
         stock.Description = request.Description.Trim();
         stock.SupplierId = request.SupplierId;
@@ -226,9 +230,7 @@ internal static class SeedStockEndpoints
         stock.InitialAmount = roundedInitial;
         stock.SeedsPerPacket = request.SeedsPerPacket;
         stock.PacketSays = Clean(request.PacketSays);
-        if (canEditInvoiceRefs
-            || cleanedSourceRef is not null
-            || !string.Equals(stock.SourceReference?.Trim(), stock.SupplierDocumentRef?.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!preserveRedactedSourceRef)
         {
             stock.SourceReference = cleanedSourceRef;
         }
@@ -243,6 +245,24 @@ internal static class SeedStockEndpoints
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    private static async Task<bool> MatchesInvoiceReferenceAsync(
+        string sourceReference,
+        string? supplierDocumentRef,
+        Guid? purchaseLineId,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var trimmed = sourceReference.Trim();
+        if (!string.IsNullOrWhiteSpace(supplierDocumentRef)
+            && string.Equals(trimmed, supplierDocumentRef.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var purchaseRefs = await LifecycleEndpoints.LoadPurchaseHistoryReferencesAsync(purchaseLineId, db, cancellationToken);
+        return purchaseRefs.Any(r => string.Equals(trimmed, r, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<IResult> AdjustAsync(
