@@ -5,6 +5,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileDown from "@lucide/svelte/icons/file-down";
   import FileText from "@lucide/svelte/icons/file-text";
+  import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Paperclip from "@lucide/svelte/icons/paperclip";
@@ -32,6 +33,7 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
+  import type { LifecycleRef } from "../../lib/lifecycles";
   import type { ReadEngine } from "../../lib/upload";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import WizardSteps from "../WizardSteps.svelte";
@@ -45,6 +47,7 @@
     onBack,
     onOpenSupplier,
     onOpenSeedStock,
+    onOpenLifecycle,
     onPurchaseChanged,
     onEdit,
     onSetPaid,
@@ -61,6 +64,7 @@
     onBack: () => void;
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
+    onOpenLifecycle?: (ref: LifecycleRef) => void;
     onPurchaseChanged?: () => Promise<void>;
     onEdit: (purchase: Purchase) => void;
     onSetPaid: (id: string, paidOn: string | null) => void;
@@ -716,6 +720,20 @@
                         >
                           <Sprout size={16} aria-hidden="true" />
                           Sow from this
+                        </button>
+                      {/if}
+                      {#if onOpenLifecycle && line.seedStockId}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() =>
+                            onOpenLifecycle({
+                              kind: "seed-stock",
+                              id: line.seedStockId!,
+                            })}
+                        >
+                          <GitCommitVertical size={16} aria-hidden="true" />
+                          Lifecycle
                         </button>
                       {/if}
                       {#if onOpenSeedStock}

@@ -59,6 +59,7 @@
     type ReadingState,
   } from "../../lib/readingProgress";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import type { LifecycleRef } from "../../lib/lifecycles";
   import {
     prepareReceiptFile,
     readInvoice as sendInvoice,
@@ -86,6 +87,7 @@
     onOpenSupplier,
     onOpenSeedStock,
     onOpenSeedStockList,
+    onOpenLifecycle,
   }: {
     purchaseId?: string | null;
     onBack: () => void;
@@ -93,6 +95,7 @@
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
     onOpenSeedStockList?: () => void;
+    onOpenLifecycle?: (ref: LifecycleRef) => void;
   } = $props();
 
   interface FormLine {
@@ -1365,6 +1368,7 @@
       {busy}
       {problem}
       {checkNewSeed}
+      {onOpenLifecycle}
       onBack={() => {
         checkNewSeed = false;
         openList();

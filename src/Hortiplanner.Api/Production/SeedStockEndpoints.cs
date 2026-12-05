@@ -184,6 +184,7 @@ internal static class SeedStockEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid id,
         UpdateSeedStockRequest request,
+        ClaimsPrincipal user,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -215,6 +216,12 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        var canEditInvoiceRefs = CanSeeCosts(user);
+        var cleanedSourceRef = Clean(request.SourceReference);
+        var preserveRedactedSourceRef = !canEditInvoiceRefs
+            && cleanedSourceRef is null
+            && !string.IsNullOrWhiteSpace(stock.SourceReference)
+            && await MatchesInvoiceReferenceAsync(stock.SourceReference, stock.SupplierDocumentRef, stock.PurchaseLineId, db, cancellationToken);
         stock.PlantId = request.PlantId;
         stock.Description = request.Description.Trim();
         stock.SupplierId = request.SupplierId;
@@ -223,15 +230,39 @@ internal static class SeedStockEndpoints
         stock.InitialAmount = roundedInitial;
         stock.SeedsPerPacket = request.SeedsPerPacket;
         stock.PacketSays = Clean(request.PacketSays);
-        stock.SourceReference = Clean(request.SourceReference);
+        if (!preserveRedactedSourceRef)
+        {
+            stock.SourceReference = cleanedSourceRef;
+        }
         stock.SowBy = request.SowBy;
         stock.OriginCountry = request.OriginCountry.Trim().ToUpperInvariant();
-        stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
+        if (canEditInvoiceRefs)
+        {
+            stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
+        }
         stock.Notes = Clean(request.Notes);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    private static async Task<bool> MatchesInvoiceReferenceAsync(
+        string sourceReference,
+        string? supplierDocumentRef,
+        Guid? purchaseLineId,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var trimmed = sourceReference.Trim();
+        if (!string.IsNullOrWhiteSpace(supplierDocumentRef)
+            && string.Equals(trimmed, supplierDocumentRef.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var purchaseRefs = await LifecycleEndpoints.LoadPurchaseHistoryReferencesAsync(purchaseLineId, db, cancellationToken);
+        return purchaseRefs.Any(r => string.Equals(trimmed, r, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<IResult> AdjustAsync(
