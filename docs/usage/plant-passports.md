@@ -42,3 +42,7 @@ Both tools live under **Production** (owner only):
 
 - **Trace a batch:** search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
 - **Plant health register:** inspect received passports, issued passports, examinations, and holds in one printable register, and export CSV records for APHA inspections or offline archiving.
+
+![Trace a batch report showing batch origin, supplier registration, received and issued passports, cost summary, and work history](../images/trace-batch-desktop-light.png)
+
+![Plant health register showing date filters, print button, issued and received passport sections, and CSV export buttons](../images/plant-health-register-desktop-light.png)

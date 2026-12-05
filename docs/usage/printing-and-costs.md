@@ -30,6 +30,8 @@ Under **Money and figures** (owner only):
 - **Money:** shows unpaid balances, monthly income and spending summaries, and recent daily takings.
 - **Figures:** breaks down per-plant and per-batch takings, growing costs, profit, germination performance, and the cost of lost plants, with charts and CSV export.
 
+![Figures screen showing takings, growing costs, lost-plant cost, Costs to fill in link, and per-plant breakdown table](../images/figures-desktop-light.png)
+
 ## Data import, export, and backups
 
 Open **Settings** > **Data and backups** (owner only):

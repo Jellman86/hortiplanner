@@ -2,6 +2,13 @@
 
 Hortiplanner is open-source record keeping for small plant nurseries in England and Wales. These guides explain how to deploy it, configure it for your team, and use it day to day.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/record-work-desktop-dark.png">
+    <img src="images/record-work-desktop-light.png" alt="Hortiplanner Record work screen on desktop" width="100%">
+  </picture>
+</p>
+
 ## Setup and operations
 
 - [Getting started](setup/getting-started.md): deploy with Docker Compose, finish first-run setup, try example data, and plan backups.

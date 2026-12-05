@@ -18,6 +18,8 @@ Open **Buying** > **Purchases** and choose **Add a purchase**. The 3-step wizard
 2. **Items:** add each line and mark it as **Seed**, **Plants**, or **Sundries** (compost, pots, labels, carriage). Enter quantity, net cost before VAT, and VAT band (**Standard**, **Reduced**, or **None**). VAT is calculated using the UK rates in force on the purchase date, and any figure you type by hand is preserved.
 3. **Totals and VAT:** check the net total, VAT by rate, and grand total against the supplier invoice before saving.
 
+![Purchases list showing unpaid balance, supplier badges, Not paid and Has seed filters, and purchase totals](../images/purchases-desktop-light.png)
+
 ### Reading supplier invoices automatically
 
 When you upload a supplier invoice (up to 10 MB; up to 10 pages for PDFs):
@@ -35,6 +37,8 @@ Opening any purchase opens tabbed **Purchase details**:
 - **Overview:** supplier details, paid status, line items with VAT, linked batches, and actions (mark paid, edit, or void).
 - **Invoice:** view saved PDF receipts or receipt photos beside the purchase record, or attach another receipt.
 - **New seed** *(shown when the purchase has seed lines)*: review the seed stock entries created from this purchase and add packet details (such as seeds per packet, sow-by date, storage place, or UK seed plant passport details) or sow straight from a line.
+
+![Tabbed Purchase details screen showing Overview and Invoice tabs, line items with Start a batch, and payment and edit controls](../images/purchase-detail-desktop-light.png)
 
 Editing a saved purchase safely voids the old record and saves a corrected replacement in its place, keeping the paid date, attached receipts, and batch links intact. Once a batch has been started from a line, that line cannot be removed or changed to sundries, and the supplier and date stay fixed.
 
@@ -55,3 +59,5 @@ Open **Production** > **Seed stock** to see packets, seeds, and grams held in st
 - Filter the list by **In stock**, **Needs checking**, or **Finished**.
 - When you start a batch from **Seed stock**, Hortiplanner draws down the amount sown (whole packets, half or part packets, exact seed counts, or grams) and allocates a proportional share of the seed cost to the new batch.
 - Remaining balances are derived from the starting quantity, sowing events, and any manual adjustments. Purchase costs stay hidden from staff and bench sessions.
+
+![Seed stock ledger showing search, In stock / Needs checking / Finished filters, remaining packet and gram balances, and Sow from this actions](../images/seed-stock-desktop-light.png)

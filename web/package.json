@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "e2e:layout": "E2E_LAYOUT=1 playwright test layout --project chromium",
     "e2e:layout:webkit": "dotnet dev-certs https && E2E_LAYOUT=webkit playwright test layout --project layout-webkit",
+    "docs:screenshots": "node scripts/capture-docs.mjs",
     "generate:api": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts"
   },
   "overrides": {
