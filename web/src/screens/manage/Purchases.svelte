@@ -857,10 +857,16 @@
             .trim();
         const remaining = [...readLines];
         const exactMerged: Record<string, FormLine> = {};
-        // Pass 1: exact normalised description matches across all locked lines first so
-        // a substring match can never steal another line's exact match.
-        for (const locked of lockedLines) {
-          const lockedNorm = normalise(locked.description);
+        const lockedNorms = lockedLines.map((line) =>
+          normalise(line.description),
+        );
+        // Pass 1: 1-to-1 exact normalised description match (unique on both sides).
+        for (let i = 0; i < lockedLines.length; i++) {
+          const locked = lockedLines[i];
+          const lockedNorm = lockedNorms[i];
+          if (lockedNorms.filter((n) => n === lockedNorm).length !== 1) {
+            continue;
+          }
           const exactIndices = remaining
             .map((candidate, index) =>
               normalise(candidate.description) === lockedNorm ? index : -1,
@@ -877,36 +883,52 @@
             };
           }
         }
-        // Pass 2: unambiguous single substring match only; leave ambiguous or unmatched lines marked to check.
-        const mergedLocked = lockedLines.map((locked) => {
-          const exact = exactMerged[locked.key];
-          if (exact) return exact;
+        // Pass 2: 1-to-1 unambiguous substring match across remaining unmatched locked lines.
+        const unmatchedLocked = lockedLines.filter(
+          (locked) => !exactMerged[locked.key],
+        );
+        const subPairs = new Array<{ locked: FormLine; candIndex: number }>();
+        const subFit = (a: string, b: string) =>
+          a.length >= 6 && (b.includes(a) || a.includes(b));
+        for (const locked of unmatchedLocked) {
           const lockedNorm = normalise(locked.description);
-          const subIndices =
-            lockedNorm.length >= 6
-              ? remaining
-                  .map((candidate, index) => {
-                    const candNorm = normalise(candidate.description);
-                    return candNorm.includes(lockedNorm) ||
-                      lockedNorm.includes(candNorm)
-                      ? index
-                      : -1;
-                  })
-                  .filter((index) => index >= 0)
-              : [];
-          if (subIndices.length !== 1) {
-            return { ...locked, unsureReason: "CheckAmount" };
+          const candIndices = remaining
+            .map((candidate, index) =>
+              subFit(lockedNorm, normalise(candidate.description)) ? index : -1,
+            )
+            .filter((index) => index >= 0);
+          if (candIndices.length === 1) {
+            const candNorm = normalise(remaining[candIndices[0]].description);
+            const reverseMatches = unmatchedLocked.filter((other) =>
+              subFit(normalise(other.description), candNorm),
+            ).length;
+            if (reverseMatches === 1) {
+              subPairs.push({ locked, candIndex: candIndices[0] });
+            }
           }
-          const [matched] = remaining.splice(subIndices[0], 1);
-          return {
+        }
+        const subMerged: Record<string, FormLine> = {};
+        const consumedIndices: Record<number, boolean> = {};
+        for (const pair of subPairs) {
+          consumedIndices[pair.candIndex] = true;
+          const matched = remaining[pair.candIndex];
+          subMerged[pair.locked.key] = {
             ...matched,
-            key: locked.key,
-            replacesLineId: locked.replacesLineId,
-            batchCount: locked.batchCount,
-            kind: locked.kind,
+            key: pair.locked.key,
+            replacesLineId: pair.locked.replacesLineId,
+            batchCount: pair.locked.batchCount,
+            kind: pair.locked.kind,
           };
-        });
-        lines = [...mergedLocked, ...remaining];
+        }
+        const leftoverRead = remaining.filter(
+          (_, index) => !consumedIndices[index],
+        );
+        const mergedLocked = lockedLines.map(
+          (locked) =>
+            exactMerged[locked.key] ??
+            subMerged[locked.key] ?? { ...locked, unsureReason: "CheckAmount" },
+        );
+        lines = [...mergedLocked, ...leftoverRead];
       }
     } else if (ratesKnown !== false) {
       lines = remapLineVatRates(lines, previousRates, effectiveRates);

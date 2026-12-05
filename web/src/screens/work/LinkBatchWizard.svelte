@@ -385,7 +385,10 @@
                 class="choice-card"
                 class:selected={chosenKind === "SeedStock"}
                 aria-pressed={chosenKind === "SeedStock"}
-                onclick={() => (chosenKind = "SeedStock")}
+                onclick={() => {
+                  chosenKind = "SeedStock";
+                  replaceSupplier = false;
+                }}
               >
                 <strong>Seed stock</strong>
                 <span class="muted">
@@ -475,7 +478,12 @@
                   class="pick-row"
                   class:selected={selectedLineId === entry.line.id}
                   aria-pressed={selectedLineId === entry.line.id}
-                  onclick={() => (selectedLineId = entry.line.id)}
+                  onclick={() => {
+                    if (selectedLineId !== entry.line.id) {
+                      selectedLineId = entry.line.id;
+                      replaceSupplier = false;
+                    }
+                  }}
                 >
                   <span class="pick-main">
                     <strong>{entry.line.description}</strong>
