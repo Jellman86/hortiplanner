@@ -212,7 +212,7 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
             model = "test/model",
             forStaff = false,
         }, Cancellation);
-        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
 
         var pdf = await InvoiceFixtures.PdfAsync("two-pages");
         using var req = new HttpRequestMessage(HttpMethod.Post, Route("/api/purchases/read-invoice?engine=ai"))
