@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Hortiplanner.Api.Assistant;
 using Hortiplanner.Api.Buying;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
@@ -117,6 +119,195 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         };
         using var badRes = await nursery.Owner.SendAsync(badReq, Cancellation);
         Assert.Equal(HttpStatusCode.BadRequest, badRes.StatusCode);
+    }
+
+    [Fact]
+    public void Ai_invoice_request_adapts_output_tokens_reasoning_and_temperature_to_model_limits()
+    {
+        var reasoningModel = OpenRouter.ModelChoice.From(JsonNode.Parse("""
+            {
+              "id": "openai/gpt-5-mini",
+              "name": "GPT-5 Mini",
+              "architecture": { "input_modalities": ["text", "image"] },
+              "pricing": { "prompt": "0.00000025", "completion": "0.000002" },
+              "context_length": 400000,
+              "top_provider": { "max_completion_tokens": 128000 },
+              "supported_parameters": ["max_tokens", "reasoning", "reasoning_effort", "tools", "tool_choice"]
+            }
+            """));
+        Assert.NotNull(reasoningModel);
+        Assert.True(reasoningModel.SupportsReasoning);
+        Assert.False(reasoningModel.SupportsTemperature);
+        Assert.Equal(24_000, AiInvoiceReader.OutputTokenLimit(reasoningModel));
+
+        var reasoningRequest = AiInvoiceReader.BuildTextRequest("Sample invoice", reasoningModel.Id, reasoningModel);
+        Assert.Equal(24_000, reasoningRequest["max_tokens"]!.GetValue<int>());
+        Assert.Null(reasoningRequest["temperature"]);
+        Assert.Equal("low", reasoningRequest["reasoning"]?["effort"]?.GetValue<string>());
+        Assert.True(reasoningRequest["reasoning"]?["exclude"]?.GetValue<bool>());
+
+        var cappedModel = OpenRouter.ModelChoice.From(JsonNode.Parse("""
+            {
+              "id": "example/small-model",
+              "name": "Small Model",
+              "architecture": { "input_modalities": ["text"] },
+              "pricing": { "prompt": "0.000001", "completion": "0.000002" },
+              "context_length": 32000,
+              "top_provider": { "max_completion_tokens": 8192 },
+              "supported_parameters": ["max_tokens", "temperature", "tools", "tool_choice"]
+            }
+            """));
+        Assert.NotNull(cappedModel);
+        Assert.False(cappedModel.SupportsReasoning);
+        Assert.True(cappedModel.SupportsTemperature);
+        Assert.Equal(8_192, AiInvoiceReader.OutputTokenLimit(cappedModel));
+
+        var cappedRequest = AiInvoiceReader.BuildTextRequest("Sample invoice", cappedModel.Id, cappedModel);
+        Assert.Equal(8_192, cappedRequest["max_tokens"]!.GetValue<int>());
+        Assert.Equal(0, cappedRequest["temperature"]!.GetValue<int>());
+        Assert.Null(cappedRequest["reasoning"]);
+    }
+
+    [Fact]
+    public void Ai_invoice_merge_readings_combines_chunked_pages_and_keeps_header_and_final_totals()
+    {
+        var page1 = new InvoiceReading(
+            "INV-900",
+            new DateOnly(2026, 10, 25),
+            "Yorkshire Seeds",
+            [new ReadLine("Clary Sage Seeds", 1, 2.98m, 2.98m)],
+            new PrintedTotals(),
+            [],
+            true);
+        var page2 = new InvoiceReading(
+            null,
+            null,
+            null,
+            [new ReadLine("Dwarf Scarlet Sage Seeds", 1, 1.59m, 1.59m)],
+            new PrintedTotals { Net = 4.57m, Vat = 0m, Total = 4.57m, Discount = new InvoiceDiscount(1.00m, null) },
+            [new InvoiceDiscount(1.00m, null)],
+            true);
+
+        var merged = AiInvoiceReader.MergeReadings([page1, page2], "page 1\npage 2");
+        Assert.NotNull(merged);
+        Assert.Equal("Yorkshire Seeds", merged.SupplierName);
+        Assert.Equal("INV-900", merged.Reference);
+        Assert.Equal(new DateOnly(2026, 10, 25), merged.Date);
+        Assert.Equal(2, merged.Lines.Count);
+        Assert.Equal(4.57m, merged.Totals.Total);
+        Assert.Equal(1.00m, merged.Totals.Discount?.Amount);
+        Assert.Single(merged.Discounts);
+    }
+
+    [Fact]
+    public async Task Ai_invoice_read_splits_multi_page_digital_pdf_when_single_pass_truncates()
+    {
+        var chatCalls = 0;
+        using var handler = new StubOpenRouterHandler(request => RespondForChunkedTest(request, () => ++chatCalls));
+
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: handler);
+        using var saved = await nursery.Owner.PutAsJsonAsync(Route("/api/assistant/settings"), new
+        {
+            key = "sk-or-test-chunking-key",
+            model = "test/model",
+            forStaff = false,
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+
+        var pdf = await InvoiceFixtures.PdfAsync("two-pages");
+        using var req = new HttpRequestMessage(HttpMethod.Post, Route("/api/purchases/read-invoice?engine=ai"))
+        {
+            Content = new ByteArrayContent(pdf),
+        };
+        using var res = await nursery.Owner.SendAsync(req, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        var draft = Json(await res.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("Ai", draft.GetProperty("source").GetString());
+        Assert.Equal("MP-5521", draft.GetProperty("reference").GetString());
+        Assert.Equal(2, draft.GetProperty("lines").GetArrayLength());
+        Assert.Equal(24.00m, draft.GetProperty("totals").GetProperty("total").GetDecimal());
+        Assert.Equal(3, chatCalls);
+    }
+
+    private static HttpResponseMessage RespondForChunkedTest(HttpRequestMessage request, Func<int> nextCall)
+    {
+        if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/models", StringComparison.Ordinal))
+        {
+            return JsonResponse("""
+                {
+                  "data": [
+                    {
+                      "id": "test/model",
+                      "name": "Chunk Test Model",
+                      "architecture": { "input_modalities": ["text", "image"] },
+                      "pricing": { "prompt": "0.000001", "completion": "0.000002" },
+                      "context_length": 128000,
+                      "top_provider": { "max_completion_tokens": 32768 },
+                      "supported_parameters": ["max_tokens", "reasoning", "tools", "tool_choice"]
+                    }
+                  ]
+                }
+                """);
+        }
+
+        if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/key", StringComparison.Ordinal))
+        {
+            return JsonResponse("""{"data":{"usage":0,"limit":10}}""");
+        }
+
+        var call = nextCall();
+        if (call == 1)
+        {
+            return JsonResponse("""{"choices":[{"finish_reason":"length","message":{"content":""}}],"usage":{"completion_tokens":24000,"cost":0.01}}""");
+        }
+
+        if (call == 2)
+        {
+            return JsonResponse(WrapToolReply(new JsonObject
+            {
+                ["supplierName"] = "Moorland Plugs Ltd",
+                ["reference"] = "MP-5521",
+                ["date"] = "2026-10-12",
+                ["lines"] = new JsonArray(
+                    new JsonObject { ["description"] = "Geranium 'Rozanne' 1L pot, tray 1", ["quantity"] = 1, ["lineNet"] = 10.00m, ["vatCode"] = "S" }),
+            }, 0.005));
+        }
+
+        return JsonResponse(WrapToolReply(new JsonObject
+        {
+            ["printedSubtotal"] = 20.00m,
+            ["printedVat"] = 4.00m,
+            ["printedTotal"] = 24.00m,
+            ["lines"] = new JsonArray(
+                new JsonObject { ["description"] = "Geranium 'Rozanne' 1L pot, tray 2", ["quantity"] = 1, ["lineNet"] = 10.00m, ["vatCode"] = "S" }),
+        }, 0.005));
+    }
+
+    private static string WrapToolReply(JsonObject toolArgs, double cost) =>
+        new JsonObject
+        {
+            ["choices"] = new JsonArray(new JsonObject
+            {
+                ["finish_reason"] = "tool_calls",
+                ["message"] = new JsonObject
+                {
+                    ["tool_calls"] = new JsonArray(new JsonObject
+                    {
+                        ["function"] = new JsonObject { ["name"] = "read_invoice", ["arguments"] = toolArgs.ToJsonString() },
+                    }),
+                },
+            }),
+            ["usage"] = new JsonObject { ["cost"] = cost },
+        }.ToJsonString();
+
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private sealed class StubOpenRouterHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
     }
 
     [Fact]

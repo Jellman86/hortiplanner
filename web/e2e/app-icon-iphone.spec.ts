@@ -72,6 +72,10 @@ test("My account switches the app icon and dark theme cleanly on a phone", async
     "href",
     "/icons/potting.png",
   );
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    "/icons/potting.png",
+  );
 
   // Reload and confirm the chosen icon persists on this device.
   await page.reload();
@@ -80,6 +84,10 @@ test("My account switches the app icon and dark theme cleanly on a phone", async
     "/icons/potting.png",
   );
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    "/icons/potting.png",
+  );
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
     "href",
     "/icons/potting.png",
   );

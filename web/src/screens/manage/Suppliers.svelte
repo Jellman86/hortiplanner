@@ -57,16 +57,10 @@
 
   crumbs(() => {
     if (view === "detail" && selectedSupplier) {
-      return [
-        { label: "Suppliers", go: openList },
-        { label: selectedSupplier.name },
-      ];
+      return [{ label: selectedSupplier.name }];
     }
     if (view === "wizard") {
-      return [
-        { label: "Suppliers", go: openList },
-        { label: editing ? `Change ${editing.name}` : "Add a supplier" },
-      ];
+      return [{ label: editing ? `Change ${editing.name}` : "Add a supplier" }];
     }
     return [];
   });

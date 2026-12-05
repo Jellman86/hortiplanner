@@ -93,6 +93,8 @@
 
   const italic = (rank: string) => rank === "genus" || !aboveSpecies.has(rank);
   const rankWord = (rank: string) => rankLabel(rank).toLowerCase();
+  const displayCommonName = (name: string) =>
+    name.length > 0 ? name[0].toUpperCase() + name.slice(1) : name;
   const nodeId = (branch: Branch) => `family-node-${branch.taxonId}`;
   const listId = (branch: Branch) => `family-children-${branch.taxonId}`;
   const plants = (count: number) =>
@@ -145,7 +147,9 @@
   <span class="ftree-names">
     {#if commonName}
       <span class="rung-name"
-        >{commonName}<span class="visually-hidden">, </span></span
+        >{displayCommonName(commonName)}<span class="visually-hidden"
+          >,
+        </span></span
       >
     {/if}
     <span class={commonName ? "rung-latin" : "rung-name"} lang="la"
@@ -343,19 +347,25 @@
         {/if}
       </ul>
 
-      {#if lastRank && aboveSpecies.has(lastRank)}
-        <p class="muted">
-          This plant is matched to its {rankWord(lastRank)} rather than to one species,
-          so its family tree stops at the {rankWord(lastRank)}.
-        </p>
-      {/if}
+      {#if (lastRank && aboveSpecies.has(lastRank)) || tree.relatives.length === 0 || (family && closeCount === 0)}
+        <div class="family-notes">
+          {#if lastRank && aboveSpecies.has(lastRank)}
+            <p class="muted">
+              This plant is matched to its {rankWord(lastRank)} rather than to one
+              species, so its family tree stops at the {rankWord(lastRank)}.
+            </p>
+          {/if}
 
-      {#if tree.relatives.length === 0}
-        <p class="muted">
-          Nothing else at the nursery is related to this plant yet.
-        </p>
-      {:else if family && closeCount === 0}
-        <p class="muted">Nothing else at the nursery is in this family yet.</p>
+          {#if tree.relatives.length === 0}
+            <p class="muted">
+              Nothing else at the nursery is related to this plant yet.
+            </p>
+          {:else if family && closeCount === 0}
+            <p class="muted">
+              Nothing else at the nursery is in this family yet.
+            </p>
+          {/if}
+        </div>
       {/if}
 
       {#if distantCount > 0 && root}

@@ -505,16 +505,10 @@
 
   crumbs(() => {
     if (view === "detail" && selectedPurchase) {
-      return [
-        { label: "Purchases", go: openList },
-        { label: selectedPurchase.supplierName },
-      ];
+      return [{ label: selectedPurchase.supplierName }];
     }
     if (view === "form") {
-      return [
-        { label: "Purchases", go: openList },
-        { label: editing ? "Change purchase" : "Add a purchase" },
-      ];
+      return [{ label: editing ? "Change purchase" : "Add a purchase" }];
     }
     return [];
   });
@@ -2579,20 +2573,29 @@
     z-index: 20;
     top: calc(100% + 0.25rem);
     left: 0;
-    width: 22rem;
+    width: min(26rem, calc(100vw - 2rem));
     max-width: min(26rem, 60vw);
+    box-sizing: border-box;
+    overflow: hidden;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     box-shadow: 0 12px 28px rgb(0 0 0 / 0.18);
     pointer-events: none;
   }
 
   .popover-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.9rem;
   }
 
   .popover-lines {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.3rem;
     margin: 0;
     padding: 0;
@@ -2601,9 +2604,11 @@
   }
 
   .popover-lines li {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
     gap: 0.75rem;
-    justify-content: space-between;
+    min-width: 0;
   }
 
   .popover-desc {
@@ -2615,9 +2620,11 @@
 
   .popover-foot {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
+    min-width: 0;
     padding-top: 0.45rem;
     border-top: 1px solid var(--line);
     font-size: 0.85rem;
@@ -2749,8 +2756,12 @@
 
   @media (min-width: 48rem) {
     .form-row-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: end;
+    }
+
+    .form-row-grid > :global(.day-picker) {
+      grid-column: 1 / -1;
     }
   }
 
