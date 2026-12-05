@@ -184,6 +184,7 @@ internal static class SeedStockEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid id,
         UpdateSeedStockRequest request,
+        ClaimsPrincipal user,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -215,6 +216,8 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        var canEditInvoiceRefs = CanSeeCosts(user);
+        var cleanedSourceRef = Clean(request.SourceReference);
         stock.PlantId = request.PlantId;
         stock.Description = request.Description.Trim();
         stock.SupplierId = request.SupplierId;
@@ -223,10 +226,18 @@ internal static class SeedStockEndpoints
         stock.InitialAmount = roundedInitial;
         stock.SeedsPerPacket = request.SeedsPerPacket;
         stock.PacketSays = Clean(request.PacketSays);
-        stock.SourceReference = Clean(request.SourceReference);
+        if (canEditInvoiceRefs
+            || cleanedSourceRef is not null
+            || !string.Equals(stock.SourceReference?.Trim(), stock.SupplierDocumentRef?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            stock.SourceReference = cleanedSourceRef;
+        }
         stock.SowBy = request.SowBy;
         stock.OriginCountry = request.OriginCountry.Trim().ToUpperInvariant();
-        stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
+        if (canEditInvoiceRefs)
+        {
+            stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
+        }
         stock.Notes = Clean(request.Notes);
 
         await db.SaveChangesAsync(cancellationToken);

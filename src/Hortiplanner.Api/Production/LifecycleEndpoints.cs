@@ -116,7 +116,9 @@ internal static class LifecycleEndpoints
 
         var stock = batchIds.Length == 0
             ? []
-            : (await store.GetStockAsync(cancellationToken)).Where(row => batchIds.Contains(row.BatchId)).ToList();
+            : onlyStockId is not null || onlyBatchId is not null
+                ? await store.GetStockForBatchesAsync(batchIds, cancellationToken)
+                : await store.GetStockAsync(cancellationToken);
         var stockByBatch = stock.GroupBy(row => row.BatchId).ToDictionary(g => g.Key, g => g.ToList());
         var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
         var containerLabels = containerIds.Count == 0
@@ -171,20 +173,77 @@ internal static class LifecycleEndpoints
                     p.ArchivedAt != null))
                 .ToDictionaryAsync(info => info.Id, cancellationToken);
 
-    private static async Task<Dictionary<Guid, PurchaseInfo>> LoadPurchaseLinesAsync(Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        lineIds.Length == 0
-            ? []
-            : await db.PurchaseLines.AsNoTracking()
-                .Where(line => lineIds.Contains(line.Id))
-                .Join(db.Purchases.AsNoTracking(), line => line.PurchaseId, purchase => purchase.Id, (line, purchase) => new PurchaseInfo(
-                    line.Id,
-                    purchase.Id,
-                    purchase.PurchasedOn,
-                    purchase.Reference,
-                    line.NetCost,
-                    line.Vat,
-                    purchase.VoidedAt != null))
-                .ToDictionaryAsync(info => info.LineId, cancellationToken);
+    private static async Task<Dictionary<Guid, PurchaseInfo>> LoadPurchaseLinesAsync(Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (lineIds.Length == 0)
+        {
+            return [];
+        }
+
+        var rows = await db.PurchaseLines.AsNoTracking()
+            .Where(line => lineIds.Contains(line.Id))
+            .Join(db.Purchases.AsNoTracking(), line => line.PurchaseId, purchase => purchase.Id, (line, purchase) => new
+            {
+                LineId = line.Id,
+                PurchaseId = purchase.Id,
+                purchase.PurchasedOn,
+                purchase.Reference,
+                line.NetCost,
+                line.Vat,
+                IsVoided = purchase.VoidedAt != null,
+                purchase.ReplacesPurchaseId,
+            })
+            .ToListAsync(cancellationToken);
+
+        var chainRefs = await LoadReplacedPurchaseReferencesAsync(rows.Select(r => r.ReplacesPurchaseId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
+        return rows.ToDictionary(
+            r => r.LineId,
+            r =>
+            {
+                var refs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!string.IsNullOrWhiteSpace(r.Reference)) refs.Add(r.Reference.Trim());
+                var prev = r.ReplacesPurchaseId;
+                var guard = 0;
+                while (prev is { } pid && guard++ < 16 && chainRefs.TryGetValue(pid, out var node))
+                {
+                    if (!string.IsNullOrWhiteSpace(node.Reference)) refs.Add(node.Reference.Trim());
+                    prev = node.ReplacesPurchaseId;
+                }
+
+                return new PurchaseInfo(r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList());
+            });
+    }
+
+    private static async Task<Dictionary<Guid, (string? Reference, Guid? ReplacesPurchaseId)>> LoadReplacedPurchaseReferencesAsync(
+        Guid[] seedIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, (string? Reference, Guid? ReplacesPurchaseId)>();
+        var frontier = seedIds;
+        var hops = 0;
+        while (frontier.Length > 0 && hops++ < 16)
+        {
+            var found = await db.Purchases.AsNoTracking()
+                .Where(p => frontier.Contains(p.Id))
+                .Select(p => new { p.Id, p.Reference, p.ReplacesPurchaseId })
+                .ToListAsync(cancellationToken);
+            var next = new List<Guid>();
+            foreach (var p in found)
+            {
+                if (result.TryAdd(p.Id, (p.Reference, p.ReplacesPurchaseId))
+                    && p.ReplacesPurchaseId is { } prev
+                    && !result.ContainsKey(prev))
+                {
+                    next.Add(prev);
+                }
+            }
+
+            frontier = next.ToArray();
+        }
+
+        return result;
+    }
 
     private sealed record EffectiveLine(Guid BatchId, EventType EffectiveType, int QuantityChange, DateTimeOffset EffectiveAt);
 
@@ -467,8 +526,8 @@ internal static class LifecycleEndpoints
         }
 
         var trimmed = sourceReference.Trim();
-        if (!string.IsNullOrWhiteSpace(purchase?.Reference)
-            && string.Equals(trimmed, purchase.Reference.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (purchase is not null
+            && purchase.AllReferences.Any(r => string.Equals(trimmed, r, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
@@ -553,7 +612,7 @@ internal static class LifecycleEndpoints
         {
             var batchCostings = batches.Select(b => data.Costings.Batches.GetValueOrDefault(b.Id)).OfType<BatchCostings.BatchCosting>().ToList();
             var totals = batchCostings.Select(c => PickMoney(c.Total, data.VatRegistered)).OfType<decimal>().ToList();
-            if (totals.Count > 0)
+            if (totals.Count == batches.Count)
             {
                 var sum = decimal.Round(totals.Sum(), 2);
                 var unit = batchCostings.Count == 1
@@ -563,6 +622,8 @@ internal static class LifecycleEndpoints
                         : null;
                 return (sum, unit);
             }
+
+            return (null, null);
         }
 
         if (stock.FinancialVoided)

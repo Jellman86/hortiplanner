@@ -18,17 +18,18 @@ public sealed class LifecycleTests(PostgresFixture database)
     public async Task Seed_to_growing_lifecycle_stitches_invoice_seed_stock_events_and_redacts_for_staff_and_bench()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var (stockId, batchId) = await SeedAndGrowSalviaAsync(nursery.Owner);
+        var (stockId, batchId, purchaseId, plantId, supplierId) = await SeedAndGrowSalviaAsync(nursery.Owner);
         await AssertOwnerLifecycleViewsAsync(nursery.Owner, stockId, batchId);
-        await AssertRedactedForAsync(nursery.Staff, stockId);
+        await AssertRedactedForAsync(nursery.Staff, stockId, purchaseId);
+        await AssertStaffSeedStockEditPreservesInvoiceProvenanceAsync(nursery.Owner, nursery.Staff, stockId, plantId, supplierId);
 
         await SignInOwnerAtBenchAsync(nursery.Owner);
-        await AssertRedactedForAsync(nursery.Owner, stockId);
+        await AssertRedactedForAsync(nursery.Owner, stockId, purchaseId);
     }
 
-    private static async Task<(Guid StockId, Guid BatchId)> SeedAndGrowSalviaAsync(HttpClient owner)
+    private static async Task<(Guid StockId, Guid BatchId, Guid PurchaseId, Guid PlantId, Guid SupplierId)> SeedAndGrowSalviaAsync(HttpClient owner)
     {
-        var (stockId, plantId) = await CreateMatchedSeedStockAsync(owner);
+        var (stockId, plantId, purchaseId, supplierId) = await CreateMatchedSeedStockAsync(owner);
         var started = Json(await PostForTextAsync(owner, "/api/batches", new
         {
             eventId = Guid.CreateVersion7(),
@@ -72,10 +73,10 @@ public sealed class LifecycleTests(PostgresFixture database)
             reason = "DampingOff",
         }));
 
-        return (stockId, batchId);
+        return (stockId, batchId, purchaseId, plantId, supplierId);
     }
 
-    private static async Task<(Guid StockId, Guid PlantId)> CreateMatchedSeedStockAsync(HttpClient owner)
+    private static async Task<(Guid StockId, Guid PlantId, Guid PurchaseId, Guid SupplierId)> CreateMatchedSeedStockAsync(HttpClient owner)
     {
         var supplierId = Json(await PostForTextAsync(owner, "/api/suppliers", new { name = "Yorkshire Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
         var plantId = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Salvia", variety = "Piccolo", botanicalName = "Salvia splendens", vatBand = "Standard" })).GetProperty("id").GetGuid();
@@ -100,9 +101,10 @@ public sealed class LifecycleTests(PostgresFixture database)
             seedsPerPacket = 100,
             sourceReference = "YS-442",
             originCountry = "GB",
+            supplierDocumentRef = "YS17389",
         }, Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, matched.StatusCode);
-        return (stockId, plantId);
+        return (stockId, plantId, purchaseId, supplierId);
     }
 
     private static async Task AssertOwnerLifecycleViewsAsync(HttpClient owner, Guid stockId, Guid batchId)
@@ -133,13 +135,14 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.NotEmpty(pricked.GetProperty("branches").EnumerateArray());
     }
 
-    private static async Task AssertRedactedForAsync(HttpClient client, Guid stockId)
+    private static async Task AssertRedactedForAsync(HttpClient client, Guid stockId, Guid purchaseId)
     {
         var invoiceSearch = await client.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles?q=YS17389"), Cancellation);
         Assert.Empty(invoiceSearch.EnumerateArray());
 
         var rawDetail = await client.GetStringAsync(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
         Assert.DoesNotContain("YS17389", rawDetail, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(purchaseId.ToString(), rawDetail, StringComparison.OrdinalIgnoreCase);
 
         var detail = Json(rawDetail);
         var summary = detail.GetProperty("summary");
@@ -152,6 +155,28 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("purchaseId").ValueKind);
         Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("purchaseLineId").ValueKind);
         Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("supplierDocumentRef").ValueKind);
+    }
+
+    private static async Task AssertStaffSeedStockEditPreservesInvoiceProvenanceAsync(HttpClient owner, HttpClient staff, Guid stockId, Guid plantId, Guid supplierId)
+    {
+        using var staffEdit = await staff.PutAsJsonAsync(Route($"/api/seed-stock/{stockId}"), new
+        {
+            description = "Salvia Piccolo 100 seeds",
+            unit = "Packets",
+            initialAmount = 2m,
+            plantId,
+            supplierId,
+            seedsPerPacket = 100,
+            sourceReference = "YS-442",
+            originCountry = "GB",
+            supplierDocumentRef = (string?)null,
+            notes = "Kept in cold store",
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, staffEdit.StatusCode);
+
+        var ownerDetail = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        Assert.Equal("YS17389", ownerDetail.GetProperty("seedStock").GetProperty("supplierDocumentRef").GetString());
+        Assert.Equal("Kept in cold store", ownerDetail.GetProperty("seedStock").GetProperty("notes").GetString());
     }
 
     private static async Task SignInOwnerAtBenchAsync(HttpClient owner)

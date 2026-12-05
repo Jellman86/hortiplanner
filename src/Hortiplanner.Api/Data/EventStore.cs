@@ -138,7 +138,11 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
     /// <summary>Every batch in every container that still has plants, or was sown and hasn't been counted yet.</summary>
     public Task<List<ContainerStock>> GetStockAsync(CancellationToken cancellationToken) =>
-        SumStockAsync(containerId: null, cancellationToken);
+        SumStockAsync(containerId: null, batchIds: null, cancellationToken);
+
+    /// <summary>Live stock rows scoped to one set of batches so detail reads do not scan the whole nursery.</summary>
+    public Task<List<ContainerStock>> GetStockForBatchesAsync(Guid[] batchIds, CancellationToken cancellationToken) =>
+        batchIds.Length == 0 ? Task.FromResult(new List<ContainerStock>()) : SumStockAsync(containerId: null, batchIds, cancellationToken);
 
     /// <summary>Where each container is and what pot size it's in, as its events have left it.</summary>
     public async Task<Dictionary<Guid, ContainerPlacement>> GetPlacementsAsync(List<Guid> containerIds, CancellationToken cancellationToken)
@@ -654,16 +658,19 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
         return null;
     }
 
-    private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, CancellationToken cancellationToken)
+    private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, CancellationToken cancellationToken) =>
+        await SumStockAsync(containerId, batchIds: null, cancellationToken);
+
+    private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken)
     {
         var lines = await ActiveLines(ignoring: null)
-            .Where(line => containerId == null || line.ContainerId == containerId)
+            .Where(line => (containerId == null || line.ContainerId == containerId) && (batchIds == null || batchIds.Contains(line.BatchId)))
             .GroupBy(line => new { line.ContainerId, line.BatchId })
             .Select(group => new ContainerStock(group.Key.ContainerId, group.Key.BatchId, group.Sum(line => line.QuantityChange)))
             .ToListAsync(cancellationToken);
 
         var adjustments = await ActiveAdjustments(ignoring: null)
-            .Where(adjustment => containerId == null || adjustment.ContainerId == containerId)
+            .Where(adjustment => (containerId == null || adjustment.ContainerId == containerId) && (batchIds == null || batchIds.Contains(adjustment.BatchId)))
             .GroupBy(adjustment => new { adjustment.ContainerId, adjustment.BatchId })
             .Select(group => new ContainerStock(group.Key.ContainerId, group.Key.BatchId, group.Sum(adjustment => adjustment.QuantityChange)))
             .ToListAsync(cancellationToken);
@@ -675,7 +682,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .ToList();
 
         // Sown without a count: there, but how many nobody knows yet.
-        var notCounted = (await NotCountedAsync(containerId, cancellationToken))
+        var notCounted = (await NotCountedAsync(containerId, batchIds, cancellationToken))
             .Where(key => !counted.Any(row => row.ContainerId == key.ContainerId && row.BatchId == key.BatchId))
             .Select(key => new ContainerStock(key.ContainerId, key.BatchId, 0, NotCounted: true));
 
@@ -686,10 +693,15 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     /// Batches sown into a container without a count (a sowing line of nought) that nobody has counted there since,
     /// and that weren't all lost. Worked out each time, so undoing the first count makes them uncounted again.
     /// </summary>
-    private async Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, CancellationToken cancellationToken)
+    private Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, CancellationToken cancellationToken) =>
+        NotCountedAsync(containerId, batchIds: null, cancellationToken);
+
+    private async Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken)
     {
         var sown = await ActiveLines(ignoring: null)
-            .Where(line => line.QuantityChange == 0 && (containerId == null || line.ContainerId == containerId))
+            .Where(line => line.QuantityChange == 0
+                && (containerId == null || line.ContainerId == containerId)
+                && (batchIds == null || batchIds.Contains(line.BatchId)))
             .Join(db.Events.Where(e => e.Type == EventType.Sown || e.Type == EventType.Corrected), line => line.EventId, e => e.Id, (line, e) => new { line.ContainerId, line.BatchId, e.Type, e.CorrectsEventId })
             .ToListAsync(cancellationToken);
 

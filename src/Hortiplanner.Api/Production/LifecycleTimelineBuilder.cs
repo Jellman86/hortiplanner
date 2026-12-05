@@ -100,7 +100,7 @@ internal static class LifecycleTimelineBuilder
             : $"Bought from {summary.SupplierName}";
 
         items.Add(new LifecycleTimelineItem(
-            $"purchase-{purchase.PurchaseId}",
+            showCosts ? $"purchase-{purchase.PurchaseId}" : "purchase-origin",
             LifecycleTimelineKind.Purchase,
             purchasedAt,
             "Purchase invoice",
@@ -195,6 +195,7 @@ internal static class LifecycleTimelineBuilder
         Dictionary<Guid, string> Places,
         Dictionary<Guid, string> PotSizes,
         ILookup<Guid, StandingLine> LinesByEvent,
+        ILookup<Guid, (DateTimeOffset EffectiveAt, Guid BatchId)> ContainerHistory,
         Dictionary<(Guid ContainerId, Guid BatchId), LifecycleContainer> LiveByPair,
         Dictionary<Guid, LifecycleContainer> LiveByContainer,
         Dictionary<Guid, OriginalMeta> Originals,
@@ -271,11 +272,17 @@ internal static class LifecycleTimelineBuilder
                 .ToDictionaryAsync(e => e.Id, e => e.Meta, cancellationToken);
 
         var (linkedCounts, absorbed) = ResolveLinkedGerminationCounts(events);
+        var eventTimeById = events.ToDictionary(
+            e => e.Id,
+            e => e.Type == EventType.Corrected && e.CorrectsEventId is { } cid && originals.TryGetValue(cid, out var o) ? o.OccurredAt : e.OccurredAt);
+        var containerHistory = standingLines
+            .Select(l => (l.ContainerId, EffectiveAt: eventTimeById.GetValueOrDefault(l.EventId, DateTimeOffset.MinValue), l.BatchId))
+            .ToLookup(x => x.ContainerId, x => (x.EffectiveAt, x.BatchId));
         var liveByPair = liveContainers.ToDictionary(c => (c.ContainerId, c.BatchId));
         var liveByContainer = liveContainers.GroupBy(c => c.ContainerId).ToDictionary(g => g.Key, g => g.First());
 
         return (
-            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, places, potSizes, standingLines.ToLookup(l => l.EventId), liveByPair, liveByContainer, originals, linkedCounts),
+            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, places, potSizes, standingLines.ToLookup(l => l.EventId), containerHistory, liveByPair, liveByContainer, originals, linkedCounts),
             absorbed);
     }
 
@@ -307,7 +314,7 @@ internal static class LifecycleTimelineBuilder
         var effectiveType = original?.Type ?? ev.Type;
         var effectiveAt = original?.OccurredAt ?? ev.OccurredAt;
         var linkedCount = lookups.LinkedGerminationCounts.GetValueOrDefault(ev.Id);
-        var (batch, batchIds) = ResolveEventBatches(evLines, linkedCount, fallbackBatch, lookups.Batches);
+        var (batch, batchIds) = ResolveEventBatches(ev.ContainerId, effectiveAt, evLines, linkedCount, fallbackBatch, lookups);
         var primaryContainerId = ev.ContainerId ?? evLines.FirstOrDefault()?.ContainerId;
         var primaryLabel = primaryContainerId is { } cId ? lookups.ContainerLabels.GetValueOrDefault(cId) : null;
         var displayQty = ComputeDisplayQuantity(effectiveType, evLines, linkedCount);
@@ -347,19 +354,35 @@ internal static class LifecycleTimelineBuilder
     }
 
     private static (Batch Primary, List<Guid> BatchIds) ResolveEventBatches(
+        Guid? containerId,
+        DateTimeOffset effectiveAt,
         List<StandingLine> evLines,
         EventStore.CountDetails? linkedCount,
         Batch fallbackBatch,
-        Dictionary<Guid, Batch> batches)
+        EventLookups lookups)
     {
         var batchIds = evLines.Select(l => l.BatchId).Distinct().ToList();
-        if (batchIds.Count == 0 && linkedCount is not null && batches.ContainsKey(linkedCount.BatchId))
+        if (batchIds.Count == 0 && linkedCount is not null && lookups.Batches.ContainsKey(linkedCount.BatchId))
         {
             batchIds.Add(linkedCount.BatchId);
         }
 
+        if (batchIds.Count == 0 && containerId is { } cid)
+        {
+            var history = lookups.ContainerHistory[cid].ToList();
+            batchIds = history
+                .Where(h => h.EffectiveAt <= effectiveAt)
+                .Select(h => h.BatchId)
+                .Distinct()
+                .ToList();
+            if (batchIds.Count == 0)
+            {
+                batchIds = history.Select(h => h.BatchId).Distinct().ToList();
+            }
+        }
+
         var primaryBatchId = batchIds.FirstOrDefault() != Guid.Empty ? batchIds[0] : fallbackBatch.Id;
-        var batch = batches.GetValueOrDefault(primaryBatchId) ?? fallbackBatch;
+        var batch = lookups.Batches.GetValueOrDefault(primaryBatchId) ?? fallbackBatch;
         if (batchIds.Count == 0)
         {
             batchIds.Add(batch.Id);

@@ -61,6 +61,7 @@
   // Seed stock inline form state
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
+  let lookupsLoaded = $state(false);
   let seedPlantId = $state("");
   let seedPlantArchivedName = $state<string | null>(null);
   let seedLocationId = $state("");
@@ -146,6 +147,17 @@
     ]);
     plants = plantsRes.data ?? [];
     locations = placesRes.data ?? [];
+    lookupsLoaded = true;
+    const s = detail.seedStock;
+    if (s?.plantId && seedPlantId === s.plantId) {
+      const plantIsActive = plants.some(
+        (p) => p.id === s.plantId && !p.archived,
+      );
+      if (!plantIsActive) {
+        seedPlantId = "";
+        seedPlantArchivedName = s.plantName ?? "Archived plant";
+      }
+    }
   });
 
   function closeEditors() {
@@ -198,10 +210,13 @@
     if (item.editKind === "edit-seed-stock" && detail.seedStock) {
       const s = detail.seedStock;
       const plantIsActive =
-        !!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived);
+        !lookupsLoaded ||
+        (!!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived));
       seedPlantId = plantIsActive ? (s.plantId ?? "") : "";
       seedPlantArchivedName =
-        s.plantId && !plantIsActive ? (s.plantName ?? "Archived plant") : null;
+        lookupsLoaded && s.plantId && !plantIsActive
+          ? (s.plantName ?? "Archived plant")
+          : null;
       seedLocationId = s.locationId ?? "";
       seedLot = s.sourceReference ?? "";
       seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
@@ -749,6 +764,12 @@
                       Plant
                       <select bind:value={seedPlantId}>
                         <option value="">Not matched yet</option>
+                        {#if !lookupsLoaded && detail.seedStock.plantId}
+                          <option value={detail.seedStock.plantId}
+                            >{detail.seedStock.plantName ??
+                              "Current plant"}</option
+                          >
+                        {/if}
                         {#each plants.filter((p) => !p.archived) as plant (plant.id)}
                           <option value={plant.id}
                             >{plantName(
