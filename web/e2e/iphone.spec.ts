@@ -140,17 +140,17 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
     page.getByRole("list", { name: "Photos of this batch" }).locator("img"),
   ).toHaveCount(1);
 
-  // Edit batch uses a 3-step wizard with Back, Next and Skip optional details.
+  // Edit batch uses a 4-step numbered wizard with Back, Next and Skip optional details.
   await expect(
-    page.getByText("Step 1 of 3 · Core batch details"),
+    page.getByText("Step 1 of 4 · Core batch details"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
-    page.getByText("Step 2 of 3 · Starting date and count"),
+    page.getByText("Step 2 of 4 · Starting date and count"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(
-    page.getByText("Step 3 of 3 · Supplier, lot and origin"),
+    page.getByText("Step 3 of 4 · Supplier, lot and origin"),
   ).toBeVisible();
   await page.getByLabel("Lot or reference").fill("PKT-88");
   await page
@@ -162,7 +162,7 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
     .click();
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await expect(
-    page.getByText("Step 2 of 3 · Starting date and count"),
+    page.getByText("Step 2 of 4 · Starting date and count"),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Skip optional details", exact: true })
@@ -271,7 +271,7 @@ test("Tray Overview collapses secondary actions on a phone and keeps them expand
   // Tab switching: Edit batch -> History -> Overview returns cleanly to Overview.
   await page.getByRole("button", { name: "Edit batch" }).click();
   await expect(
-    page.getByText("Step 1 of 3 · Core batch details"),
+    page.getByText("Step 1 of 4 · Core batch details"),
   ).toBeVisible();
   await page.getByRole("button", { name: /^History/ }).click();
   await expect(

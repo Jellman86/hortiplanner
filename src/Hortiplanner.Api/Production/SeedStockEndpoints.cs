@@ -51,6 +51,10 @@ internal static class SeedStockEndpoints
             .Produces<SeedStockCreated>(StatusCodes.Status201Created)
             .Produces<SeedStockCreated>()
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+        stock.MapPost("/{id:guid}/link-purchase-line", SeedStockLinking.LinkPurchaseLineAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<SeedStockLinking.LinkSeedStockResult>()
+            .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
     }
 
     private static bool CanSeeCosts(ClaimsPrincipal user) =>

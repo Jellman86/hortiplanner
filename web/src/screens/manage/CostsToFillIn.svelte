@@ -2,6 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
   import Gift from "@lucide/svelte/icons/gift";
+  import Link2 from "@lucide/svelte/icons/link-2";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import {
@@ -12,6 +13,8 @@
   } from "../../lib/costs";
   import { loadNeeds } from "../../lib/needs.svelte";
   import type { Schemas } from "../../lib/types";
+  import { plantName } from "../../lib/work";
+  import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
 
   // The batches nobody has said the cost of, for the owner to answer one by one or all at once as not known.
@@ -26,6 +29,7 @@
   let problem = $state("");
   let said = $state("");
   let busy = $state(false);
+  let linkingBatch = $state<Missing | null>(null);
   let heading = $state<HTMLHeadingElement>();
 
   const unreachable =
@@ -203,7 +207,22 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if said}<p class="card done" role="status">{said}</p>{/if}
 
-  {#if batches && batches.length === 0}
+  {#if linkingBatch}
+    <LinkBatchWizard
+      batchId={linkingBatch.batchId}
+      traceabilityCode={linkingBatch.traceabilityCode}
+      plantId={linkingBatch.plantId}
+      plantLabel={plantName(linkingBatch.commonName, linkingBatch.variety)}
+      source={linkingBatch.source}
+      isOwner={true}
+      onLinked={async (message) => {
+        const linked = linkingBatch!;
+        linkingBatch = null;
+        await answered(linked, message);
+      }}
+      onCancel={() => (linkingBatch = null)}
+    />
+  {:else if batches && batches.length === 0}
     <p class="note-empty muted">
       Every batch has a cost, or you've said it isn't known.
     </p>
@@ -269,6 +288,17 @@
               </p>{/if}
           </form>
           <div class="cost-other">
+            {#if batch.canLinkSource}
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={() => (linkingBatch = batch)}
+              >
+                <Link2 size={16} aria-hidden="true" />
+                Link to seed stock or invoice
+              </button>
+            {/if}
             <button
               type="button"
               class="link-button"

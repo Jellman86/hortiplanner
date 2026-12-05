@@ -12,10 +12,12 @@
   import Plus from "@lucide/svelte/icons/plus";
   import ScanText from "@lucide/svelte/icons/scan-text";
   import Search from "@lucide/svelte/icons/search";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { assistant } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
@@ -61,6 +63,7 @@
     prepareReceiptFile,
     readInvoice as sendInvoice,
     readSavedReceipt,
+    type ReadEngine,
     type ReadResult,
   } from "../../lib/upload";
   import {
@@ -71,6 +74,8 @@
   import { money, type BatchPrefill } from "../../lib/work";
   import DayPicker from "../DayPicker.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
+  import WizardSteps from "../WizardSteps.svelte";
+  import LifecyclePathway from "./LifecyclePathway.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
@@ -80,12 +85,14 @@
     onStartBatch,
     onOpenSupplier,
     onOpenSeedStock,
+    onOpenSeedStockList,
   }: {
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
+    onOpenSeedStockList?: () => void;
   } = $props();
 
   interface FormLine {
@@ -130,15 +137,12 @@
 
   // Add/edit form state.
   type PurchaseStep = 1 | 2 | 3;
-  const purchaseSteps = $derived<readonly string[]>(
-    editing
-      ? ["Supplier and details", "Items on the purchase", "Totals and VAT"]
-      : ["Supplier and invoice", "Items on the purchase", "Totals and VAT"],
-  );
   let purchaseStep = $state<PurchaseStep>(1);
   let supplierId = $state("");
   let purchasedOn = $state(today());
   let reference = $state("");
+  let nextReadEngine: ReadEngine = "local";
+  let lastReadEngine = $state<ReadEngine>("local");
 
   const selectedSupplierName = $derived(
     suppliers.find((item) => item.id === supplierId)?.name ??
@@ -166,6 +170,33 @@
   });
 
   let lines = $state<FormLine[]>([emptyLine(20)]);
+  const formHasSeed = $derived(lines.some((line) => line.kind === "Seed"));
+  const purchaseSteps = $derived<readonly string[]>(
+    editing
+      ? ["Supplier and details", "Items and costs", "Check and save"]
+      : formHasSeed
+        ? [
+            "Invoice and details",
+            "Items and costs",
+            "Check and save",
+            "Put new seed in stock",
+          ]
+        : ["Invoice and details", "Items and costs", "Check and save"],
+  );
+  const canReadWithAi = $derived(assistant.canAsk);
+  const canRereadCurrentWithAi = $derived.by(() => {
+    if (!canReadWithAi || reading) return false;
+    if (pendingInvoiceFile) {
+      const isPdf =
+        pendingInvoiceFile.type === "application/pdf" ||
+        pendingInvoiceFile.name.toLowerCase().endsWith(".pdf");
+      return isPdf || assistant.readsImages;
+    }
+    if (savedReceiptPreview) {
+      return savedReceiptPreview.isPdf || assistant.readsImages;
+    }
+    return false;
+  });
   const totalBatches = $derived(
     lines.reduce((sum, line) => sum + line.batchCount, 0),
   );
@@ -684,9 +715,16 @@
     );
   };
 
+  const pickInvoiceToRead = (engine: ReadEngine) => {
+    nextReadEngine = engine;
+    invoiceInput?.click();
+  };
+
   const readInvoice = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
     const rawFile = input.files?.[0];
+    const engine = nextReadEngine;
+    nextReadEngine = "local";
 
     if (!rawFile) {
       return;
@@ -713,8 +751,9 @@
         return;
       }
 
+      lastReadEngine = engine;
       await runInvoiceRead(
-        (onProgress, signal) => sendInvoice(file, onProgress, signal),
+        (onProgress, signal) => sendInvoice(file, onProgress, signal, engine),
         {
           pendingFile: file,
           clearInput: () => {
@@ -725,7 +764,11 @@
     }, setProblem);
   };
 
-  const readSavedPurchaseReceipt = (purchase: Purchase, receiptId: string) => {
+  const readSavedPurchaseReceipt = (
+    purchase: Purchase,
+    receiptId: string,
+    engine: ReadEngine = "local",
+  ) => {
     const receipts = purchaseReceipts(purchase);
     const receipt = receipts.find((item) => item.id === receiptId);
     if (!editing || editing.id !== purchase.id || view !== "form") {
@@ -739,10 +782,27 @@
         }
       : null;
     savedReceiptPreview = savedPreview;
+    lastReadEngine = engine;
     return runInvoiceRead(
-      (onProgress, signal) => readSavedReceipt(receiptId, onProgress, signal),
+      (onProgress, signal) =>
+        readSavedReceipt(receiptId, onProgress, signal, engine),
       { savedPreview },
     );
+  };
+
+  const rereadCurrentWithAi = () => {
+    if (pendingInvoiceFile) {
+      const file = pendingInvoiceFile;
+      lastReadEngine = "ai";
+      return runInvoiceRead(
+        (onProgress, signal) => sendInvoice(file, onProgress, signal, "ai"),
+        { pendingFile: file },
+      );
+    }
+    if (savedReceiptPreview && editing) {
+      return readSavedPurchaseReceipt(editing, savedReceiptPreview.id, "ai");
+    }
+    return undefined;
   };
 
   function fillFromDraft(draft: Schemas["InvoiceDraft"]) {
@@ -774,6 +834,7 @@
     }
     draftRates = nextDraftRates;
 
+    let matchedLockedNotice = false;
     if (draft.lines.length > 0) {
       const lockedLines = editing
         ? lines.filter((line) => line.batchCount > 0)
@@ -784,7 +845,91 @@
         replacesLineId: null,
         batchCount: 0,
       }));
-      lines = [...lockedLines, ...readLines];
+
+      if (lockedLines.length === 0) {
+        lines = readLines;
+      } else {
+        matchedLockedNotice = true;
+        const normalise = (text: string) =>
+          text
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim();
+        const remaining = [...readLines];
+        const exactMerged: Record<string, FormLine> = {};
+        const lockedNorms = lockedLines.map((line) =>
+          normalise(line.description),
+        );
+        // Pass 1: 1-to-1 exact normalised description match (unique on both sides).
+        for (let i = 0; i < lockedLines.length; i++) {
+          const locked = lockedLines[i];
+          const lockedNorm = lockedNorms[i];
+          if (lockedNorms.filter((n) => n === lockedNorm).length !== 1) {
+            continue;
+          }
+          const exactIndices = remaining
+            .map((candidate, index) =>
+              normalise(candidate.description) === lockedNorm ? index : -1,
+            )
+            .filter((index) => index >= 0);
+          if (exactIndices.length === 1) {
+            const [matched] = remaining.splice(exactIndices[0], 1);
+            exactMerged[locked.key] = {
+              ...matched,
+              key: locked.key,
+              replacesLineId: locked.replacesLineId,
+              batchCount: locked.batchCount,
+              kind: locked.kind,
+            };
+          }
+        }
+        // Pass 2: 1-to-1 unambiguous substring match across remaining unmatched locked lines.
+        const unmatchedLocked = lockedLines.filter(
+          (locked) => !exactMerged[locked.key],
+        );
+        const subPairs = new Array<{ locked: FormLine; candIndex: number }>();
+        const subFit = (a: string, b: string) =>
+          a.length >= 6 && (b.includes(a) || a.includes(b));
+        for (const locked of unmatchedLocked) {
+          const lockedNorm = normalise(locked.description);
+          const candIndices = remaining
+            .map((candidate, index) =>
+              subFit(lockedNorm, normalise(candidate.description)) ? index : -1,
+            )
+            .filter((index) => index >= 0);
+          if (candIndices.length === 1) {
+            const candNorm = normalise(remaining[candIndices[0]].description);
+            const reverseMatches = unmatchedLocked.filter((other) =>
+              subFit(normalise(other.description), candNorm),
+            ).length;
+            if (reverseMatches === 1) {
+              subPairs.push({ locked, candIndex: candIndices[0] });
+            }
+          }
+        }
+        const subMerged: Record<string, FormLine> = {};
+        const consumedIndices: Record<number, boolean> = {};
+        for (const pair of subPairs) {
+          consumedIndices[pair.candIndex] = true;
+          const matched = remaining[pair.candIndex];
+          subMerged[pair.locked.key] = {
+            ...matched,
+            key: pair.locked.key,
+            replacesLineId: pair.locked.replacesLineId,
+            batchCount: pair.locked.batchCount,
+            kind: pair.locked.kind,
+          };
+        }
+        const leftoverRead = remaining.filter(
+          (_, index) => !consumedIndices[index],
+        );
+        const mergedLocked = lockedLines.map(
+          (locked) =>
+            exactMerged[locked.key] ??
+            subMerged[locked.key] ?? { ...locked, unsureReason: "CheckAmount" },
+        );
+        lines = [...mergedLocked, ...leftoverRead];
+      }
     } else if (ratesKnown !== false) {
       lines = remapLineVatRates(lines, previousRates, effectiveRates);
     }
@@ -797,7 +942,16 @@
     const matchedSupplierName = headerLocked
       ? (editing?.supplierName ?? supplier?.name ?? null)
       : (supplier?.name ?? null);
-    readOutcome = readNotes(draft, rates, matchedSupplierName);
+    const notes = readNotes(draft, rates, matchedSupplierName);
+    readOutcome = matchedLockedNotice
+      ? {
+          ...notes,
+          toCheck: [
+            ...notes.toCheck,
+            "Some lines on this purchase already have batches started from them, so please check those rows carefully before saving.",
+          ],
+        }
+      : notes;
     announcement = readOutcome.summary;
   }
 
@@ -1253,25 +1407,18 @@
       </div>
 
       <h1>{editing ? "Change this purchase" : "Add a purchase"}</h1>
-      <div class="stage-head">
-        <div class="stage-summary">
-          <span
-            >Step {purchaseStep} of {purchaseSteps.length} · {purchaseSteps[
-              purchaseStep - 1
-            ]}</span
-          >
-          {#if purchaseStep < purchaseSteps.length}
-            <span>Next: {purchaseSteps[purchaseStep]}</span>
-          {:else}
-            <strong>Final step</strong>
-          {/if}
-        </div>
-        <div class="stage-bar" aria-hidden="true">
-          {#each purchaseSteps as stepLabel, index (stepLabel)}
-            <span class:reached={index < purchaseStep}></span>
-          {/each}
-        </div>
-      </div>
+      <WizardSteps
+        steps={purchaseSteps}
+        current={purchaseStep}
+        label="Purchase steps"
+        busy={busy || reading}
+        canVisit={(target) => target < purchaseStep}
+        onSelect={(target) => {
+          problem = "";
+          purchaseStep = target as 1 | 2 | 3;
+          void focusStepHeading();
+        }}
+      />
 
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -1326,17 +1473,30 @@
                   </div>
                 </details>
               {/if}
-              {#if filledFromInvoice}
-                <div class="read-notice-foot">
-                  <button
-                    type="button"
-                    class="link-button"
-                    onmousedown={(event) => event.preventDefault()}
-                    onclick={clearForm}
-                  >
-                    <Eraser size={16} aria-hidden="true" />
-                    {editing ? "Restore original purchase" : "Clear the form"}
-                  </button>
+              {#if filledFromInvoice || (canRereadCurrentWithAi && lastReadEngine !== "ai")}
+                <div class="read-notice-foot row">
+                  {#if canRereadCurrentWithAi && lastReadEngine !== "ai"}
+                    <button
+                      type="button"
+                      class="secondary compact"
+                      disabled={busy || reading}
+                      onclick={rereadCurrentWithAi}
+                    >
+                      <Sparkles size={16} aria-hidden="true" />
+                      Try reading with AI instead
+                    </button>
+                  {/if}
+                  {#if filledFromInvoice}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onmousedown={(event) => event.preventDefault()}
+                      onclick={clearForm}
+                    >
+                      <Eraser size={16} aria-hidden="true" />
+                      {editing ? "Restore original purchase" : "Clear the form"}
+                    </button>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -1398,13 +1558,36 @@
                             disabled={busy}
                             onclick={() =>
                               editing &&
-                              readSavedPurchaseReceipt(editing, receipt.id)}
+                              readSavedPurchaseReceipt(
+                                editing,
+                                receipt.id,
+                                "local",
+                              )}
                           >
                             <ScanText size={18} aria-hidden="true" />
                             {editingReceipts.length === 1
                               ? "Read saved invoice"
                               : `Read saved receipt ${idx + 1}`}
                           </button>
+                          {#if canReadWithAi && (!isImageReceipt(receipt) || assistant.readsImages)}
+                            <button
+                              type="button"
+                              class="secondary"
+                              disabled={busy}
+                              onclick={() =>
+                                editing &&
+                                readSavedPurchaseReceipt(
+                                  editing,
+                                  receipt.id,
+                                  "ai",
+                                )}
+                            >
+                              <Sparkles size={18} aria-hidden="true" />
+                              {editingReceipts.length === 1
+                                ? "Read saved invoice with AI"
+                                : `Read receipt ${idx + 1} with AI`}
+                            </button>
+                          {/if}
                         {/each}
                       {/if}
                       <button
@@ -1412,13 +1595,24 @@
                         type="button"
                         class="secondary"
                         disabled={busy}
-                        onclick={() => invoiceInput?.click()}
+                        onclick={() => pickInvoiceToRead("local")}
                       >
                         <FileUp size={18} aria-hidden="true" />
                         {editing
                           ? "Upload and read another invoice"
                           : "Fill in from an invoice"}
                       </button>
+                      {#if canReadWithAi}
+                        <button
+                          type="button"
+                          class="secondary"
+                          disabled={busy}
+                          onclick={() => pickInvoiceToRead("ai")}
+                        >
+                          <Sparkles size={18} aria-hidden="true" />
+                          Read an invoice with AI
+                        </button>
+                      {/if}
                       {#if pendingInvoiceFile}
                         <span class="muted invoice-attached-note">
                           <Paperclip size={15} aria-hidden="true" />
@@ -1426,6 +1620,15 @@
                         </span>
                       {/if}
                     </div>
+                    {#if canReadWithAi}
+                      <p class="muted">
+                        AI reading is optional: it sends only this invoice
+                        document to your configured OpenRouter model with data
+                        collection denied (scanned PDFs also use OpenRouter's
+                        Mistral OCR parser), and nothing is saved until you
+                        check the result.
+                      </p>
+                    {/if}
                   {/if}
                 </section>
 
@@ -1841,6 +2044,11 @@
     <HubNav page="purchases" />
 
     <div class="stack">
+      <LifecyclePathway
+        current={1}
+        summary="Upload a supplier invoice to read and check it. The original file is kept automatically, and every seed line moves straight into Seed stock ready for sowing."
+        onOpenSeedStock={onOpenSeedStockList}
+      />
       <div class="purchases-hero card">
         <div class="purchases-hero-copy">
           <strong>

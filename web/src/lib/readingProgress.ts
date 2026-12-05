@@ -58,6 +58,34 @@ export function stageSentence(state: ReadingState): string {
         return "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.";
       }
 
+      if (state.reason === "AiNotSetUp") {
+        return "AI invoice reading isn't set up. Add an OpenRouter key and model under Settings, AI assistant, or use standard reading.";
+      }
+
+      if (state.reason === "CantReadPhotos") {
+        return "The chosen AI model can't read photos. Choose a vision model under Settings, AI assistant, or use standard reading.";
+      }
+
+      if (state.reason === "TooMany") {
+        return "Too many AI requests this hour. Please wait a while or use standard reading.";
+      }
+
+      if (state.reason === "KeyRefused") {
+        return "OpenRouter turned the API key away. Check your OpenRouter credit or limit, or use standard reading.";
+      }
+
+      if (state.reason === "ModelUnavailable") {
+        return "The chosen AI model isn't available right now. Choose another under Settings, AI assistant, or use standard reading.";
+      }
+
+      if (state.reason === "AiTruncated") {
+        return "This invoice was too long for the AI model to finish in one go. Please use standard reading or type the purchase in.";
+      }
+
+      if (state.reason === "AiUnavailable") {
+        return "The AI service didn't answer in time. Please try again or use standard reading.";
+      }
+
       return "That invoice couldn't be read, so please type the purchase in.";
     case "Cancelled":
       return "You stopped reading the invoice, so nothing was filled in.";

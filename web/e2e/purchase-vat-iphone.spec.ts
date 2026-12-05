@@ -11,6 +11,7 @@ async function standIn(
     rateChanges = [] as unknown[],
     purchases = [] as unknown[],
     plants = [] as unknown[],
+    assistantStatus = { canAsk: false, setUp: false, readsImages: false },
     onCorrect,
     onRead,
   }: {
@@ -18,7 +19,12 @@ async function standIn(
     rateChanges?: unknown[];
     purchases?: unknown[];
     plants?: unknown[];
-    onRead?: () => Promise<string>;
+    assistantStatus?: {
+      canAsk: boolean;
+      setUp: boolean;
+      readsImages: boolean;
+    };
+    onRead?: (engine: string | null) => Promise<string>;
     onCorrect?: (
       id: string,
       body: Record<string, unknown>,
@@ -27,7 +33,8 @@ async function standIn(
 ) {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
 
     if (path === "/api/purchases" && request.method() === "POST") {
       saved.push(request.postDataJSON());
@@ -36,7 +43,7 @@ async function standIn(
     }
 
     if (path === "/api/purchases/read-invoice" && onRead) {
-      const body = await onRead();
+      const body = await onRead(url.searchParams.get("engine"));
       // The reading may have been stopped while it waited.
       await route
         .fulfill({ contentType: "application/x-ndjson", body })
@@ -81,6 +88,7 @@ async function standIn(
         { id: "0193a6f0-0000-7000-8000-0000000000b1", name: "Hillside Plants" },
       ],
       "/api/plants": plants,
+      "/api/assistant/status": assistantStatus,
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
     };
     await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
@@ -105,16 +113,14 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await openPurchases(page);
 
   await expect(
-    page.getByText("Step 1 of 3 · Supplier and invoice"),
+    page.getByText("Step 1 of 3 · Invoice and details"),
   ).toBeVisible();
   await page
     .locator("label", { hasText: /^\s*Supplier/ })
     .locator("select")
     .selectOption({ label: "Hillside Plants" });
   await button(page, "Next").click();
-  await expect(
-    page.getByText("Step 2 of 3 · Items on the purchase"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 3 · Items and costs")).toBeVisible();
 
   const items = page.locator(".card", { has: page.getByLabel("Item") });
   const costs = page.getByLabel("Cost before VAT (£)");
@@ -145,7 +151,7 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expectAccessible(page, "Purchases, adding one with VAT");
 
   await button(page, "Next").click();
-  await expect(page.getByText("Step 3 of 3 · Totals and VAT")).toBeVisible();
+  await expect(page.getByText("Step 3 of 3 · Check and save")).toBeVisible();
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
   await expect(page.getByText("VAT at 20%: £0.17")).toBeVisible();
   await expect(page.getByText("Total with VAT: £1.16")).toBeVisible();
@@ -823,7 +829,68 @@ test("a photographed invoice failure shows a focused red alert card when OCR is 
       "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.",
     ),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Read an invoice with AI" }),
+  ).toHaveCount(0);
   await expectAccessible(page, "Purchases, invoice read failed");
+});
+
+test("AI invoice reading is offered only when configured and sends engine=ai", async ({
+  page,
+}) => {
+  const engines: (string | null)[] = [];
+  const reply = [
+    { stage: "Reading" },
+    {
+      stage: "Done",
+      draft: {
+        reference: "AI-42",
+        date: "2026-04-12",
+        supplierName: "Hillside Plants",
+        supplierId: hillside,
+        lines: [
+          {
+            description: "Tomato Moneymaker seeds",
+            quantity: 1,
+            netCost: 4.0,
+            vat: 0.0,
+            vatBand: "Zero",
+            isPlants: true,
+            kind: "Seed",
+          },
+        ],
+        totals: { net: 4.0, vat: 0.0, total: 4.0 },
+        vatRounding: "Total",
+        warnings: [],
+        source: "Ai",
+      },
+    },
+  ]
+    .map((line) => JSON.stringify(line))
+    .join("\n");
+
+  await standIn(page, [], {
+    assistantStatus: { canAsk: true, setUp: true, readsImages: true },
+    onRead: (engine) => {
+      engines.push(engine);
+      return Promise.resolve(reply);
+    },
+  });
+  await openPurchases(page);
+
+  const aiBtn = page.getByRole("button", { name: "Read an invoice with AI" });
+  await expect(aiBtn).toBeVisible();
+  const chooserPromise = page.waitForEvent("filechooser");
+  await aiBtn.click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: "invoice.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+  });
+
+  await expect.poll(() => engines).toEqual(["ai"]);
+  await expect(page.getByLabel("Invoice reference")).toHaveValue("AI-42");
 });
 
 test("pressing Change while an invoice is reading cancels the read and keeps the saved purchase", async ({

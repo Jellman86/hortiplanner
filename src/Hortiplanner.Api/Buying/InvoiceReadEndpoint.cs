@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Assistant;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
@@ -12,6 +14,7 @@ namespace Hortiplanner.Api.Buying;
 /// Suggests a purchase from a supplier's PDF or photographed invoice, for a person to check before saving. Asked for
 /// "application/x-ndjson", it answers a line at a time as it goes, such as <c>{"stage":"Reading"}</c>, and ends with
 /// <c>{"stage":"Done","draft":{…}}</c>, so a slower reader can show its progress; otherwise it answers with the draft.
+/// Pass <c>?engine=ai</c> to opt in to reading through the nursery's configured OpenRouter model.
 /// </summary>
 internal static class InvoiceReadEndpoint
 {
@@ -21,21 +24,45 @@ internal static class InvoiceReadEndpoint
     /// <summary>One step of reading an invoice, sent as a line of its own while streaming.</summary>
     internal sealed record ReadProgress(string Stage, int? Page = null, int? Pages = null, InvoiceDraft? Draft = null, string? Reason = null);
 
+    /// <summary>Why an AI invoice read could not run or complete.</summary>
+    internal sealed record ReadRefused(string Reason);
+
     private sealed record DraftOutcome(InvoiceDraft? Draft, string? FailureReason = null);
 
     /// <summary>What was read, and how many scanned pages had to be left out because the reader for scans couldn't be reached.</summary>
-    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null, int ScannedPagesNotRead = 0);
+    private sealed record Extraction(InvoiceReading? Reading, string Source, string? FailureReason = null, int ScannedPagesNotRead = 0, bool WasClipped = false);
 
     private sealed record PdfText(InvoiceReading Reading, List<TextRow> Rows, List<int> ScannedPages);
 
+    private sealed record ReadServices(
+        ClaimsPrincipal User,
+        HortiplannerDbContext Db,
+        InvoiceOcrClient Ocr,
+        AssistantKeys Keys,
+        AskLimiter Limiter,
+        IHttpClientFactory Clients,
+        TimeProvider Clock,
+        ILoggerFactory Logs);
+
     public static async Task<IResult> ReadAsync(
         HttpRequest request,
+        ClaimsPrincipal user,
         HortiplannerDbContext db,
         InvoiceOcrClient ocr,
+        AssistantKeys keys,
+        AskLimiter limiter,
+        IHttpClientFactory clients,
         TimeProvider clock,
+        ILoggerFactory logs,
         IOptions<JsonOptions> json,
-        CancellationToken cancellationToken)
+        string? engine = null,
+        CancellationToken cancellationToken = default)
     {
+        if (!TryParseEngine(engine, out var useAi))
+        {
+            return TypedResults.BadRequest();
+        }
+
         var (content, tooLarge) = await ReadBodyAsync(request.Body, cancellationToken);
 
         if (tooLarge)
@@ -48,23 +75,30 @@ internal static class InvoiceReadEndpoint
             return TypedResults.BadRequest();
         }
 
-        if (!request.Headers.Accept.Any(accept => accept?.Contains(Stream, StringComparison.OrdinalIgnoreCase) == true))
-        {
-            return await PlainResultAsync(content, contentType, db, ocr, clock, cancellationToken);
-        }
-
-        return Results.Stream(stream => StreamResultAsync(stream, content, contentType, db, ocr, clock, json.Value.SerializerOptions, cancellationToken), Stream);
+        var services = new ReadServices(user, db, ocr, keys, limiter, clients, clock, logs);
+        return await RespondAsync(request, content, contentType, useAi, services, json.Value.SerializerOptions, cancellationToken);
     }
 
     public static async Task<IResult> ReadReceiptAsync(
         Guid id,
         HttpRequest request,
+        ClaimsPrincipal user,
         HortiplannerDbContext db,
         InvoiceOcrClient ocr,
+        AssistantKeys keys,
+        AskLimiter limiter,
+        IHttpClientFactory clients,
         TimeProvider clock,
+        ILoggerFactory logs,
         IOptions<JsonOptions> json,
-        CancellationToken cancellationToken)
+        string? engine = null,
+        CancellationToken cancellationToken = default)
     {
+        if (!TryParseEngine(engine, out var useAi))
+        {
+            return TypedResults.BadRequest();
+        }
+
         var receipt = await db.PurchaseReceipts.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id && r.RemovedAt == null, cancellationToken);
         if (receipt is null)
         {
@@ -76,12 +110,43 @@ internal static class InvoiceReadEndpoint
             return TypedResults.BadRequest();
         }
 
-        if (!request.Headers.Accept.Any(accept => accept?.Contains(Stream, StringComparison.OrdinalIgnoreCase) == true))
+        var services = new ReadServices(user, db, ocr, keys, limiter, clients, clock, logs);
+        return await RespondAsync(request, receipt.Content, contentType, useAi, services, json.Value.SerializerOptions, cancellationToken);
+    }
+
+    private static bool TryParseEngine(string? engine, out bool useAi)
+    {
+        if (string.IsNullOrWhiteSpace(engine) || string.Equals(engine, "local", StringComparison.OrdinalIgnoreCase))
         {
-            return await PlainResultAsync(receipt.Content, contentType, db, ocr, clock, cancellationToken);
+            useAi = false;
+            return true;
         }
 
-        return Results.Stream(stream => StreamResultAsync(stream, receipt.Content, contentType, db, ocr, clock, json.Value.SerializerOptions, cancellationToken), Stream);
+        if (string.Equals(engine, "ai", StringComparison.OrdinalIgnoreCase))
+        {
+            useAi = true;
+            return true;
+        }
+
+        useAi = false;
+        return false;
+    }
+
+    private static async Task<IResult> RespondAsync(
+        HttpRequest request,
+        byte[] content,
+        string contentType,
+        bool useAi,
+        ReadServices services,
+        JsonSerializerOptions jsonOptions,
+        CancellationToken cancellationToken)
+    {
+        if (!request.Headers.Accept.Any(accept => accept?.Contains(Stream, StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return await PlainResultAsync(content, contentType, useAi, services, cancellationToken);
+        }
+
+        return Results.Stream(stream => StreamResultAsync(stream, content, contentType, useAi, services, jsonOptions, cancellationToken), Stream);
     }
 
     private static async Task<(byte[] Content, bool TooLarge)> ReadBodyAsync(Stream body, CancellationToken cancellationToken)
@@ -106,20 +171,24 @@ internal static class InvoiceReadEndpoint
     private static async Task<IResult> PlainResultAsync(
         byte[] content,
         string contentType,
-        HortiplannerDbContext db,
-        InvoiceOcrClient ocr,
-        TimeProvider clock,
+        bool useAi,
+        ReadServices services,
         CancellationToken cancellationToken)
     {
-        var outcome = await DraftAsync(content, contentType, db, ocr, clock, cancellationToken);
+        var outcome = await DraftAsync(content, contentType, useAi, services, cancellationToken);
 
         if (outcome.Draft is not null)
         {
             return TypedResults.Ok(outcome.Draft);
         }
 
-        return string.Equals(outcome.FailureReason, OcrUnavailableReason, StringComparison.Ordinal)
-            ? TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable)
+        if (string.Equals(outcome.FailureReason, OcrUnavailableReason, StringComparison.Ordinal))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return outcome.FailureReason is not null
+            ? TypedResults.Conflict(new ReadRefused(outcome.FailureReason))
             : TypedResults.UnprocessableEntity();
     }
 
@@ -127,9 +196,8 @@ internal static class InvoiceReadEndpoint
         Stream stream,
         byte[] content,
         string contentType,
-        HortiplannerDbContext db,
-        InvoiceOcrClient ocr,
-        TimeProvider clock,
+        bool useAi,
+        ReadServices services,
         JsonSerializerOptions jsonOptions,
         CancellationToken cancellationToken)
     {
@@ -148,9 +216,8 @@ internal static class InvoiceReadEndpoint
             outcome = await DraftAsync(
                 content,
                 contentType,
-                db,
-                ocr,
-                clock,
+                useAi,
+                services,
                 cancellationToken,
                 (page, pages) => SendAsync(new ReadProgress("Reading", page, pages)),
                 () => SendAsync(new ReadProgress("Checking")));
@@ -170,24 +237,22 @@ internal static class InvoiceReadEndpoint
     private static async Task<DraftOutcome> DraftAsync(
         byte[] content,
         string contentType,
-        HortiplannerDbContext db,
-        InvoiceOcrClient ocr,
-        TimeProvider clock,
+        bool useAi,
+        ReadServices services,
         CancellationToken cancellationToken,
         Func<int, int, Task>? onPage = null,
         Func<Task>? checking = null)
     {
-        var settings = await db.GetNurserySettingsAsync(cancellationToken);
-        var extraction = string.Equals(contentType, "application/pdf", StringComparison.Ordinal)
-            ? await ExtractPdfAsync(content, settings.NurseryName, ocr, onPage, cancellationToken)
-            : await ExtractPhotoAsync(content, contentType, settings.NurseryName, ocr, onPage, cancellationToken);
+        var extraction = useAi
+            ? await ExtractWithAiAsync(content, contentType, services, cancellationToken)
+            : await ExtractLocallyAsync(content, contentType, services, onPage, cancellationToken);
 
         if (extraction.Reading is null)
         {
             return new DraftOutcome(null, extraction.FailureReason);
         }
 
-        var draft = await ReconcileAsync(extraction.Reading, extraction.Source, db, clock, checking, cancellationToken);
+        var draft = await ReconcileAsync(extraction.Reading, extraction.Source, services.Db, services.Clock, checking, cancellationToken);
 
         // The digital pages' items are kept, and the person is told how many scanned pages weren't read.
         if (draft is not null && extraction.ScannedPagesNotRead > 0)
@@ -195,7 +260,45 @@ internal static class InvoiceReadEndpoint
             draft = draft with { Warnings = [.. draft.Warnings, new InvoiceWarning(InvoiceReconciler.ScannedPagesNotRead, extraction.ScannedPagesNotRead, null)] };
         }
 
+        if (draft is not null && extraction.WasClipped)
+        {
+            draft = draft with { Warnings = [.. draft.Warnings, new InvoiceWarning("AiTextClipped", null, null)] };
+        }
+
         return new DraftOutcome(draft);
+    }
+
+    private static async Task<Extraction> ExtractLocallyAsync(
+        byte[] content,
+        string contentType,
+        ReadServices services,
+        Func<int, int, Task>? onPage,
+        CancellationToken cancellationToken)
+    {
+        var settings = await services.Db.GetNurserySettingsAsync(cancellationToken);
+        return string.Equals(contentType, "application/pdf", StringComparison.Ordinal)
+            ? await ExtractPdfAsync(content, settings.NurseryName, services.Ocr, onPage, cancellationToken)
+            : await ExtractPhotoAsync(content, contentType, settings.NurseryName, services.Ocr, onPage, cancellationToken);
+    }
+
+    private static async Task<Extraction> ExtractWithAiAsync(
+        byte[] content,
+        string contentType,
+        ReadServices services,
+        CancellationToken cancellationToken)
+    {
+        var outcome = await AiInvoiceReader.ReadAsync(
+            content,
+            contentType,
+            services.User,
+            services.Db,
+            services.Keys,
+            services.Limiter,
+            services.Clients,
+            services.Clock,
+            services.Logs,
+            cancellationToken);
+        return new Extraction(outcome.Reading, "Ai", outcome.FailureReason, WasClipped: outcome.WasClipped);
     }
 
     private static async Task<Extraction> ExtractPdfAsync(

@@ -12,6 +12,7 @@
     focusHeading,
     onStepChange,
     pushStep,
+    replaceSteps,
     stepOf,
   } from "../../lib/steps";
   import { api } from "../../api/client";
@@ -29,6 +30,7 @@
     type PickedPlant,
   } from "../../lib/work";
   import ActionFrame from "./ActionFrame.svelte";
+  import WizardSteps from "../WizardSteps.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
   import ReadLabel from "./ReadLabel.svelte";
@@ -657,6 +659,13 @@
     void focusHeading();
   }
 
+  function jumpBackTo(target: number) {
+    if (target >= stage) return;
+    stage = target;
+    replaceSteps({ batchStage: target });
+    void focusHeading();
+  }
+
   function stepped() {
     moving = false;
     const kept = stepOf<number>("batchStage") ?? 1;
@@ -1115,21 +1124,14 @@
 {/snippet}
 
 <ActionFrame title={stages[stage - 1]} {problem} onCancel={back}>
-  <div class="stage-head">
-    <div class="stage-summary">
-      <span>Step {stage} of {stages.length}</span>
-      {#if stage < stages.length}
-        <span>Next: {stages[stage]}</span>
-      {:else}
-        <strong>Final check</strong>
-      {/if}
-    </div>
-    <div class="stage-bar" aria-hidden="true">
-      {#each stages as name, index (name)}
-        <span class:reached={index < stage}></span>
-      {/each}
-    </div>
-  </div>
+  <WizardSteps
+    steps={stages}
+    current={stage}
+    label="New batch steps"
+    {busy}
+    canVisit={(target) => target < stage}
+    onSelect={jumpBackTo}
+  />
   {#if chosenStock}
     <p class="muted">
       From seed stock: {chosenStock.description} · {formatSeedAmount(

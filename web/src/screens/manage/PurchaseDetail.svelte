@@ -10,9 +10,11 @@
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Pencil from "@lucide/svelte/icons/pencil";
   import ScanText from "@lucide/svelte/icons/scan-text";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
+  import { assistant } from "../../lib/assistant.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { batchSourceFor } from "../../lib/purchaseLines";
@@ -30,7 +32,9 @@
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
+  import type { ReadEngine } from "../../lib/upload";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import WizardSteps from "../WizardSteps.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
@@ -61,7 +65,11 @@
     onEdit: (purchase: Purchase) => void;
     onSetPaid: (id: string, paidOn: string | null) => void;
     onAddReceipt: (id: string, event: Event) => void;
-    onReadReceipt: (purchase: Purchase, receiptId: string) => void;
+    onReadReceipt: (
+      purchase: Purchase,
+      receiptId: string,
+      engine?: ReadEngine,
+    ) => void;
     onRemoveReceipt: (purchaseId: string, receiptId: string) => void;
     onVoid: (purchase: Purchase) => void;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -219,6 +227,63 @@
       (message) => (seedProblem = message),
     );
 
+  const sowItemNow = (item: SeedStockItem) =>
+    attempt(
+      async () => {
+        const draft = seedDrafts[item.id];
+        const nextPlant = draft
+          ? draft.plantId || null
+          : (item.plantId ?? null);
+        const nextLoc = draft
+          ? draft.locationId || null
+          : (item.locationId ?? null);
+        if (
+          nextPlant === (item.plantId ?? null) &&
+          nextLoc === (item.locationId ?? null)
+        ) {
+          onStartBatch(seedStockPrefill(item));
+          return;
+        }
+        seedBusy = true;
+        seedProblem = "";
+        try {
+          const { response } = await api.PUT("/api/seed-stock/{id}", {
+            params: { path: { id: item.id } },
+            body: {
+              description: item.description,
+              unit: item.unit,
+              initialAmount: item.initialAmount,
+              plantId: nextPlant,
+              supplierId: item.supplierId ?? null,
+              locationId: nextLoc,
+              seedsPerPacket: item.seedsPerPacket ?? null,
+              packetSays: item.packetSays ?? null,
+              sourceReference: item.sourceReference ?? null,
+              sowBy: item.sowBy ?? null,
+              originCountry: item.originCountry,
+              supplierDocumentRef: item.supplierDocumentRef ?? null,
+              notes: item.notes ?? null,
+            },
+          });
+          if (!response.ok) {
+            seedProblem =
+              "The seed details couldn't be saved before sowing. Please try again.";
+            return;
+          }
+          await loadSeedStock();
+          const refreshed = seedItems.find((row) => row.id === item.id) ?? {
+            ...item,
+            plantId: nextPlant,
+            locationId: nextLoc,
+          };
+          onStartBatch(seedStockPrefill(refreshed));
+        } finally {
+          seedBusy = false;
+        }
+      },
+      (message) => (seedProblem = message),
+    );
+
   const convertLegacyLine = (lineId: string) =>
     attempt(
       async () => {
@@ -344,6 +409,18 @@
           class="card stack seed-check-card"
           aria-label="Check your new seed"
         >
+          {#if checkNewSeed}
+            <WizardSteps
+              steps={[
+                "Invoice and details",
+                "Items and costs",
+                "Check and save",
+                "Put new seed in stock",
+              ]}
+              current={4}
+              label="Purchase ingestion steps"
+            />
+          {/if}
           <div class="section-head">
             <h2>Check your new seed</h2>
             <span class="muted"
@@ -439,6 +516,15 @@
                       {/each}
                     </select>
                   </label>
+                  <button
+                    type="button"
+                    class="secondary inline-btn"
+                    disabled={seedBusy}
+                    onclick={() => sowItemNow(item)}
+                  >
+                    <Sprout size={15} aria-hidden="true" />
+                    Sow now
+                  </button>
                 </div>
               </li>
             {/each}
@@ -483,11 +569,24 @@
                   type="button"
                   class="inline-btn"
                   disabled={busy}
-                  onclick={() => onReadReceipt(purchase, activeReceipt.id)}
+                  onclick={() =>
+                    onReadReceipt(purchase, activeReceipt.id, "local")}
                 >
                   <ScanText size={16} aria-hidden="true" />
                   Read this invoice
                 </button>
+                {#if assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
+                  <button
+                    type="button"
+                    class="secondary inline-btn"
+                    disabled={busy}
+                    onclick={() =>
+                      onReadReceipt(purchase, activeReceipt.id, "ai")}
+                  >
+                    <Sparkles size={16} aria-hidden="true" />
+                    Read with AI
+                  </button>
+                {/if}
                 <a
                   class="small-button"
                   href="/api/purchases/receipts/{activeReceipt.id}?download=true"
@@ -517,6 +616,15 @@
               {/if}
             </div>
           </div>
+
+          {#if activeReceipt && assistant.canAsk && (!isImageReceipt(activeReceipt) || assistant.readsImages)}
+            <p class="muted">
+              Read with AI is optional: it sends only this invoice document to
+              your configured OpenRouter model with data collection denied
+              (scanned PDFs also use OpenRouter's Mistral OCR parser), and
+              nothing is saved until you check the result.
+            </p>
+          {/if}
 
           {#if receipts.length > 1}
             <div

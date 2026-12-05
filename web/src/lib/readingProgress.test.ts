@@ -57,6 +57,16 @@ describe("reading progress", () => {
     ).toBe(
       "That file is bigger than 10 MB. Please choose a smaller one or type the purchase in.",
     );
+    expect(
+      stageSentence({ stage: "Failed", percent: null, reason: "AiNotSetUp" }),
+    ).toContain("AI invoice reading isn't set up");
+    expect(
+      stageSentence({
+        stage: "Failed",
+        percent: null,
+        reason: "CantReadPhotos",
+      }),
+    ).toContain("can't read photos");
   });
 
   it("uses a forward-only progress scale across sending, reading pages and checking", () => {

@@ -105,7 +105,8 @@ internal static class BatchCostings
             costings.Add(batch.Id, new BatchCosting(
                 batch.Id, batch.TraceabilityCode, batch.Source, batch.VatBand,
                 registered, registered ? VatCounts.BeforeVat : VatCounts.WithVat,
-                material, others, pots, total, perPlant, TakingsOf(sales[batch.Id]), entries, standard, reduced));
+                material, others, pots, total, perPlant, TakingsOf(sales[batch.Id]), entries, standard, reduced,
+                batch.SeedStockId, batch.PurchaseLineId));
         }
 
         return new Costings(registered, costings, sales[null]);
@@ -318,5 +319,7 @@ internal static class BatchCostings
         Takings Takings,
         IReadOnlyList<CostEntry> History,
         decimal StandardRate,
-        decimal ReducedRate);
+        decimal ReducedRate,
+        Guid? SeedStockId = null,
+        Guid? PurchaseLineId = null);
 }

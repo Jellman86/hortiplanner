@@ -29,8 +29,12 @@ internal static class PurchaseEndpoints
         purchases.MapPost("/{id:guid}/receipts", AddReceiptAsync).Produces<PurchaseCreated>(StatusCodes.Status201Created);
         purchases.MapDelete("/{purchaseId:guid}/receipts/{receiptId:guid}", DeleteReceiptAsync);
         purchases.MapGet("/receipts/{id:guid}", GetReceiptAsync);
-        purchases.MapPost("/receipts/{id:guid}/read", InvoiceReadEndpoint.ReadReceiptAsync).Produces<InvoiceDraft>();
-        purchases.MapPost("/read-invoice", InvoiceReadEndpoint.ReadAsync).Produces<InvoiceDraft>();
+        purchases.MapPost("/receipts/{id:guid}/read", InvoiceReadEndpoint.ReadReceiptAsync)
+            .Produces<InvoiceDraft>()
+            .Produces<InvoiceReadEndpoint.ReadRefused>(StatusCodes.Status409Conflict);
+        purchases.MapPost("/read-invoice", InvoiceReadEndpoint.ReadAsync)
+            .Produces<InvoiceDraft>()
+            .Produces<InvoiceReadEndpoint.ReadRefused>(StatusCodes.Status409Conflict);
         purchases.MapPost("/parse-seed-lines", ParseSeedLinesAsync).Produces<IReadOnlyList<ParsedSeedLine>>();
     }
 
