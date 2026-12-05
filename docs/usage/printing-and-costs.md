@@ -1,0 +1,39 @@
+# Printing, costing, selling, and backups
+
+## Printing labels, bench cards, and place signs
+
+Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send labels directly to network thermal printers.
+
+- **Individual PDFs:** print 50 x 25 mm container or plant labels, 100 x 150 mm bench cards, and place signs straight from a tray, plant, or place screen.
+- **A4 sticker sheets:** select multiple trays in **Production** and print a sheet of labels on an ordinary office printer.
+- **Network thermal printers (ZPL and TSPL):** add your label printers under **Settings** > **Printers** and customise label sizes and templates under **Settings** > **Labels**.
+
+## Batch costing and Costs to fill in
+
+While **Costs** is enabled under **Settings** > **Features**, Hortiplanner tracks what each batch costs to grow:
+
+- **Material cost:** drawn automatically from a linked purchase line, from **Seed stock** (allocated proportionally when sowing part of a packet), or entered directly on **Start a batch** (with an option for "It cost nothing").
+- **Potting allowances:** configure standard per-pot costs (pot, compost, and label) under **Settings** > **Pot sizes**; Hortiplanner applies them automatically when plants are potted on.
+- **Extra costs:** record additional batch costs from the tray's **Costs and takings** tab. Cost entries are append-only corrections keeping both ex-VAT and inc-VAT figures and the VAT rate applied.
+- **Costs to fill in:** reached from the top-bar bell or **Money and figures** > **Figures**, this list highlights active batches that are still missing a starting cost.
+
+## Selling, invoices, and till totals
+
+- **Customers:** manage trade and repeat buyers under **Selling** > **Customers**, with UK GDPR contact erasure when a customer asks for personal details to be removed while keeping financial and passport history intact.
+- **Invoices and credit notes:** raise trade invoices under **Selling** > **Invoices**. Sales are reversed only through credit notes so stock counts and invoiced quantities always agree.
+- **Daily till totals:** record cash, card, and retail takings under **Money and figures** > **Money**, including importing Square summaries. Till totals are immutable once saved; fix mistakes by voiding and re-entering.
+
+## Money and Figures
+
+Under **Money and figures** (owner only):
+
+- **Money:** shows unpaid balances, monthly income and spending summaries, and recent daily takings.
+- **Figures:** breaks down per-plant and per-batch takings, growing costs, profit, germination performance, and the cost of lost plants, with charts and CSV export.
+
+## Data import, export, and backups
+
+Open **Settings** > **Data and backups** (owner only):
+
+- **CSV import:** bring existing plant lists, places, or records in from spreadsheets.
+- **CSV export:** download your nursery records as plain CSV files at any time.
+- **Database backups:** schedule automated `pg_dump` backups of PostgreSQL outside the container and test restoring them periodically. See [Getting started](../setup/getting-started.md) for deployment backup guidance.

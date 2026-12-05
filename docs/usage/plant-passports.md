@@ -1,0 +1,44 @@
+# UK Plant Passports and plant health
+
+Hortiplanner helps small nurseries in England and Wales keep UK Plant Passport traceability and plant health records as part of daily production work.
+
+> [!NOTE]
+> Rules in this release target England and Wales (APHA / Defra). Scotland has a separate plant health authority and is not yet verified.
+
+## Received plant passports
+
+When you buy in plants or regulated seed (such as *Capsicum* pepper/chilli or *Solanum lycopersicum* tomato seed):
+
+- Hortiplanner prompts for the supplier's passport fields (botanical name, supplier registration number, traceability code, and ISO 3166-1 alpha-2 country of origin).
+- Structural checks catch malformed botanical names or invalid country codes before saving.
+- Received-passport records are stored permanently and linked to the originating batch or seed stock entry. Even if you later edit a batch's description, the received passport keeps what was printed on the supplier's passport.
+
+## Issuing plant passports and country-of-origin rules
+
+When issuing a UK Plant Passport (either from a tray or across a multi-package consignment under **Selling** > **Consignments**):
+
+- Hortiplanner derives the country of origin at issue time from the batch's lineage and growth history in Great Britain, applying:
+  - the 2-week indoor growth rule and 4-week outdoor growth rule (with active-growth confirmation where required), and
+  - the 1-year growth rules for regulated *Xylella* host genera and plane trees (*Platanus*).
+- Issued passports are kept for at least 3 years and include printable labels and **Package passport previews** for single-species or multi-species packages.
+- Make sure your nursery's passport registration number is set under **Settings** > **Nursery details**.
+
+## Consignments and packages
+
+Under **Selling** > **Consignments**:
+
+1. Create a consignment for a trade buyer or distance-sale shipment and add the packages and batches going out.
+2. Hortiplanner checks automatically which items require a UK Plant Passport.
+3. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels.
+
+## Tray examinations and notifiable-pest holds
+
+- Record routine or targeted plant health examinations directly on a tray.
+- If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any descendant batches split from it, blocking passport issue and highlighting them until the owner explicitly clears the hold.
+
+## Tracing and the Plant health register
+
+Both tools live under **Production** (owner only):
+
+- **Trace a batch:** search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
+- **Plant health register:** inspect received passports, issued passports, examinations, and holds in one printable register, and export CSV records for APHA inspections or offline archiving.
