@@ -336,4 +336,41 @@ describe("money seasonal ledger helpers", () => {
       a.y + a.height > b.y;
     expect(overlaps).toBe(false);
   });
+
+  it("clamps milestone pills inside narrow 300px SVG plot bounds without clipping or overlap", () => {
+    const bounds = { left: 50, right: 288, top: 6, bottom: 240 };
+    const placed = placeMilestonePills(bounds, [
+      {
+        id: "trough",
+        anchorX: 70,
+        anchorY: 190,
+        width: 150,
+        height: 24,
+        preferBelow: true,
+      },
+      {
+        id: "breakEven",
+        anchorX: 275,
+        anchorY: 110,
+        width: 150,
+        height: 24,
+      },
+    ]);
+
+    expect(placed).toHaveLength(2);
+    for (const box of placed) {
+      expect(box.x).toBeGreaterThanOrEqual(bounds.left);
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.right);
+      expect(box.y).toBeGreaterThanOrEqual(bounds.top);
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.bottom);
+    }
+
+    const [a, b] = placed;
+    const overlaps =
+      a.x < b.x + b.width &&
+      a.x + a.width > b.x &&
+      a.y < b.y + b.height &&
+      a.y + a.height > b.y;
+    expect(overlaps).toBe(false);
+  });
 });

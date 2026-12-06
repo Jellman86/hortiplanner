@@ -536,7 +536,7 @@
   .heading-with-help {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
   }
 
@@ -549,13 +549,17 @@
     font-size: 0.92rem;
   }
 
+  .money-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
+  }
+
   .money-kpis .stat-tile {
     min-width: 0;
   }
 
   .money-kpis .stat-tile strong {
-    font-size: clamp(1.25rem, 2.3vw, 1.75rem);
-    overflow-wrap: anywhere;
+    font-size: clamp(1.2rem, 2.4cqi, 1.7rem);
+    overflow-wrap: break-word;
   }
 
   .money-analytics {
@@ -583,12 +587,28 @@
     padding: 0;
   }
 
+  .ledger-mobile-list li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.4rem 0.75rem;
+  }
+
   .month-row-main {
+    flex: 1 1 9.5rem;
     min-width: 0;
   }
 
   .month-meta {
     font-size: 0.85rem;
+  }
+
+  .ledger-mobile-list .month-figures {
+    margin-left: auto;
+    font-size: 0.9rem;
+  }
+
+  .ledger-mobile-list .month-figures > * {
+    white-space: nowrap;
   }
 
   .ledger-monthly-card :global(.data-table th),
@@ -603,6 +623,12 @@
 
   .recent-takings .table-heading {
     margin-top: 0.25rem;
+  }
+
+  @container page (max-width: 30rem) {
+    .money-kpis .stat-tile {
+      padding: 0.75rem 0.8rem;
+    }
   }
 
   @container page (min-width: 34rem) {
@@ -629,9 +655,9 @@
     }
   }
 
-  @container page (min-width: 56rem) {
+  @container page (min-width: 60rem) {
     .money-analytics:has(> :nth-child(2)) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     }
   }
 </style>

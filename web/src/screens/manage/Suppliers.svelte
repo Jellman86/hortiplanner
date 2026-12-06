@@ -460,7 +460,8 @@
     font-size: 0.78rem;
     font-weight: 600;
     line-height: 1.3;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .reg-other {

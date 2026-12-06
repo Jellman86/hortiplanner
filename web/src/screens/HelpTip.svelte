@@ -116,6 +116,7 @@
 <style>
   button.icon-button.help-tip,
   :global(.with-sidebar .row) > button.icon-button.help-tip {
+    position: relative;
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -134,6 +135,13 @@
     line-height: 1;
     cursor: pointer;
     vertical-align: middle;
+  }
+
+  button.icon-button.help-tip::after {
+    content: "";
+    position: absolute;
+    inset: -0.42rem;
+    border-radius: 999px;
   }
 
   button.icon-button.help-tip:hover:not(:disabled),

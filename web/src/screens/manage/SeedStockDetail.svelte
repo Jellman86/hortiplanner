@@ -915,11 +915,15 @@
 
   .facts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: 0.75rem 1.25rem;
     margin: 0;
     padding-top: 0.75rem;
     border-top: 1px solid var(--line);
+  }
+
+  .facts-grid > div {
+    min-width: 0;
   }
 
   .facts-grid dt {
@@ -930,6 +934,7 @@
   .facts-grid dd {
     margin: 0.15rem 0 0;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .field-row {
@@ -975,6 +980,26 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface-subtle);
+  }
+
+  .detail-row > div {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @container page (max-width: 34rem) {
+    .detail-amount {
+      width: 100%;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--line);
+      justify-items: start;
+      text-align: left;
+    }
+
+    .detail-actions button {
+      flex: 1 1 9.5rem;
+    }
   }
 
   .detail-row p {

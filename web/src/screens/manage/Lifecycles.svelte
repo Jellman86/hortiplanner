@@ -886,7 +886,7 @@
   .toggle-with-help {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.45rem;
     max-width: 100%;
   }
 
@@ -918,8 +918,8 @@
 
   .stage-pill {
     width: auto;
-    min-height: 2.1rem;
-    padding: 0.3rem 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.78rem;
     border-radius: 999px;
     font-size: 0.85rem;
     display: inline-flex;
@@ -1194,8 +1194,8 @@
 
   .compact-btn {
     width: auto;
-    min-height: 2rem;
-    padding: 0.28rem 0.7rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.78rem;
     font-size: 0.85rem;
   }
 

@@ -361,6 +361,10 @@
     margin: 0;
   }
 
+  .detail-dl > div {
+    min-width: 0;
+  }
+
   .detail-dl dt {
     color: var(--muted);
     font-size: 0.85rem;
@@ -375,6 +379,8 @@
 
   .detail-dl dd {
     margin: 0.15rem 0 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .preserve {
@@ -414,9 +420,11 @@
 
   .sp-main {
     display: flex;
+    flex: 1 1 12rem;
     flex-wrap: wrap;
     gap: 0.35rem;
     align-items: baseline;
+    min-width: 0;
   }
 
   .sp-items {
@@ -428,6 +436,7 @@
     display: grid;
     gap: 0.25rem;
     justify-items: end;
+    margin-left: auto;
   }
 
   .status-pill {

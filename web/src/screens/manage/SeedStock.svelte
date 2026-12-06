@@ -1028,10 +1028,14 @@
   .seed-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
     align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 1rem;
+  }
+
+  .seed-head > div {
+    flex: 1 1 14rem;
+    min-width: 0;
   }
 
   .inline-btn,
@@ -1046,7 +1050,6 @@
     flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
-    margin-bottom: 1rem;
   }
 
   .search-field {
@@ -1107,7 +1110,7 @@
 
   .filter-pills button {
     padding: 0.35rem 0.75rem;
-    min-height: 2.25rem;
+    min-height: 2.5rem;
     border: 1px solid transparent;
     border-radius: 0.5rem;
     background: transparent;
@@ -1268,14 +1271,15 @@
 
   .seed-action-btn {
     width: auto;
-    min-height: 2.15rem;
-    padding: 0.3rem 0.65rem;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.68rem;
     font-size: 0.84rem;
     white-space: nowrap;
   }
 
   .stock-grid {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     margin: 0;
     padding: 0;
@@ -1337,6 +1341,10 @@
     background: var(--warning);
   }
 
+  .stock-card .stock-progress {
+    max-width: none;
+  }
+
   .stock-pills {
     display: flex;
     flex-wrap: wrap;
@@ -1345,19 +1353,53 @@
   }
 
   .stock-card-actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
-    align-items: center;
     padding-top: 0.55rem;
     border-top: 1px solid var(--line);
   }
 
+  .stock-card-actions > :first-child:nth-last-child(3),
+  .stock-card-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+
   .stock-card-btn {
-    width: auto;
-    min-height: 2.6rem;
-    padding: 0.38rem 0.75rem;
-    font-size: 0.88rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  @container page (max-width: 32rem) {
+    .filter-pills {
+      width: 100%;
+    }
+
+    .filter-pills button {
+      flex: 1 1 auto;
+    }
+
+    .place-filter {
+      flex: 1 1 100%;
+    }
+  }
+
+  @container page (min-width: 38rem) {
+    .stock-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+    }
+
+    .stock-card {
+      height: 100%;
+    }
+
+    .stock-card-actions {
+      margin-top: auto;
+    }
   }
 
   .status-pill,

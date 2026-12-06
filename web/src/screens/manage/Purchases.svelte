@@ -2461,7 +2461,7 @@
 
   .pill-button {
     width: auto;
-    min-height: 2.4rem;
+    min-height: 2.5rem;
     padding: 0.4rem 0.85rem;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -2502,6 +2502,11 @@
     flex: 1 1 auto;
     min-width: 0;
     gap: 0.1rem;
+  }
+
+  .purchase-card-title strong,
+  .purchase-card-title span {
+    overflow-wrap: anywhere;
   }
 
   .purchase-card-total {

@@ -577,12 +577,14 @@ export function placeMilestonePills(
   const placements: MilestonePillPlacement[] = [];
 
   for (const req of requests) {
+    const maxWidth = Math.max(1, bounds.right - bounds.left);
+    const pillWidth = Math.min(req.width, maxWidth);
     const minX = bounds.left;
-    const maxX = Math.max(bounds.left, bounds.right - req.width);
+    const maxX = Math.max(bounds.left, bounds.right - pillWidth);
     const minY = bounds.top;
     const maxY = Math.max(bounds.top, bounds.bottom - req.height);
 
-    const centeredX = clamp(req.anchorX - req.width / 2, minX, maxX);
+    const centeredX = clamp(req.anchorX - pillWidth / 2, minX, maxX);
     const aboveY = clamp(req.anchorY - req.height - 12, minY, maxY);
     const belowY = clamp(req.anchorY + 14, minY, maxY);
 
@@ -598,7 +600,7 @@ export function placeMilestonePills(
 
     for (const prev of placements) {
       const shiftRightX = clamp(prev.x + prev.width + 8, minX, maxX);
-      const shiftLeftX = clamp(prev.x - req.width - 8, minX, maxX);
+      const shiftLeftX = clamp(prev.x - pillWidth - 8, minX, maxX);
       const stackAboveY = clamp(prev.y - req.height - 8, minY, maxY);
       const stackBelowY = clamp(prev.y + prev.height + 8, minY, maxY);
 
@@ -617,7 +619,7 @@ export function placeMilestonePills(
         placements.every(
           (prev) =>
             !boxesOverlap(
-              { ...candidate, width: req.width, height: req.height },
+              { ...candidate, width: pillWidth, height: req.height },
               prev,
             ),
         ),
@@ -627,7 +629,7 @@ export function placeMilestonePills(
       id: req.id,
       x: chosen.x,
       y: chosen.y,
-      width: req.width,
+      width: pillWidth,
       height: req.height,
     });
   }

@@ -26,7 +26,6 @@
   } = $props();
 
   const height = 276;
-  const margin = { top: 44, right: 16, bottom: 32, left: 56 };
 
   let width = $state(640);
   let selectedIndex = $state(0);
@@ -51,10 +50,17 @@
   });
 
   const svgWidth = $derived(Math.max(width, 300));
+  const isCompact = $derived(svgWidth < 400);
+  const margin = $derived({
+    top: 44,
+    right: isCompact ? 12 : 16,
+    bottom: 32,
+    left: isCompact ? 50 : 56,
+  });
   const plotWidth = $derived(
     Math.max(svgWidth - margin.left - margin.right, 160),
   );
-  const plotHeight = height - margin.top - margin.bottom;
+  const plotHeight = $derived(height - margin.top - margin.bottom);
 
   const ticks = $derived.by(() => {
     if (series.rows.length === 0) {
@@ -94,25 +100,39 @@
       .join(" "),
   );
 
-  const labelStep = $derived(
-    Math.ceil(series.rows.length / Math.max(Math.floor(plotWidth / 46), 1)),
-  );
-
   const multiYear = $derived(
     new Set(series.rows.map((row) => row.month.slice(0, 4))).size > 1,
   );
+  const minLabelSpacing = $derived(
+    multiYear ? (isCompact ? 50 : 56) : isCompact ? 42 : 46,
+  );
+  const labelStep = $derived(
+    Math.ceil(
+      series.rows.length / Math.max(Math.floor(plotWidth / minLabelSpacing), 1),
+    ),
+  );
+
+  function labelX(index: number, includeYear: boolean): number {
+    const halfPad = includeYear ? 20 : 14;
+    return Math.min(
+      Math.max(centerX(index), margin.left + halfPad),
+      svgWidth - margin.right - halfPad,
+    );
+  }
 
   const placedPills = $derived.by(() => {
     const requests: (MilestonePillRequest & { label: string })[] = [];
+    const charWidth = isCompact ? 6.2 : 6.8;
 
     if (series.breakEven) {
       const text = `Break-even: ${formatMonthAxis(series.breakEven.month, false)}`;
+      const rawWidth = Math.max(106, text.length * charWidth + 16);
       requests.push({
         id: "breakEven",
         label: text,
         anchorX: centerX(series.breakEven.index),
         anchorY: y(series.breakEven.runningNet),
-        width: Math.max(114, text.length * 6.8 + 18),
+        width: Math.min(rawWidth, Math.max(88, plotWidth)),
         height: 24,
         preferBelow: false,
       });
@@ -120,12 +140,13 @@
 
     if (series.trough) {
       const text = `Season low: ${signedMoney(series.trough.runningNet)}`;
+      const rawWidth = Math.max(114, text.length * charWidth + 16);
       requests.push({
         id: "trough",
         label: text,
         anchorX: centerX(series.trough.index),
         anchorY: y(series.trough.runningNet),
-        width: Math.max(122, text.length * 6.8 + 18),
+        width: Math.min(rawWidth, Math.max(88, plotWidth)),
         height: 24,
         preferBelow: true,
       });
@@ -248,6 +269,7 @@
     <div class="cash-chart-frame" bind:clientWidth={width}>
       <svg
         class="cash-chart-svg"
+        class:compact={isCompact}
         viewBox="0 0 {svgWidth} {height}"
         width="100%"
         {height}
@@ -324,16 +346,15 @@
         <g class="x-axis" aria-hidden="true">
           {#each series.rows as row, index (row.month)}
             {#if index % labelStep === 0}
+              {@const showYear =
+                multiYear && (row.month.endsWith("-01") || index === 0)}
               <text
                 class="axis-tick month-tick"
                 class:active={selectedIndex === index}
-                x={centerX(index)}
+                x={labelX(index, showYear)}
                 y={height - 10}
               >
-                {formatMonthAxis(
-                  row.month,
-                  multiYear && (row.month.endsWith("-01") || index === 0),
-                )}
+                {formatMonthAxis(row.month, showYear)}
               </text>
             {/if}
           {/each}
@@ -523,6 +544,11 @@
     font-size: 11px;
     text-anchor: end;
     font-variant-numeric: tabular-nums;
+  }
+
+  .cash-chart-svg.compact .axis-tick,
+  .cash-chart-svg.compact .milestone-pill text {
+    font-size: 10px;
   }
 
   .x-axis,
@@ -720,12 +746,28 @@
   .heading-with-help {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
   }
 
   .heading-with-help h2 {
     margin: 0;
+  }
+
+  @container page (max-width: 30rem) {
+    .inspector-nav {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+      gap: 0.5rem;
+    }
+
+    .inspector-nav :global(.link-button) {
+      width: 100%;
+      min-width: 0;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.85rem;
+    }
   }
 
   @container page (min-width: 44rem) {

@@ -901,6 +901,13 @@
     font-size: 1.45rem;
   }
 
+  @container page (max-width: 32rem) {
+    .detail-total {
+      justify-items: start;
+      text-align: left;
+    }
+  }
+
   .detail-facts {
     display: flex;
     flex-wrap: wrap;

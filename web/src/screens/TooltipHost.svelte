@@ -15,16 +15,25 @@
     if (!tooltipState.open || !tooltipState.rect) {
       return { top: -9999, left: -9999, placement: "top" as const };
     }
+    const viewportWidth =
+      typeof document === "undefined"
+        ? 1280
+        : document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight =
+      typeof document === "undefined"
+        ? 900
+        : document.documentElement.clientHeight || window.innerHeight;
     return computeTooltipPosition({
       anchor: tooltipState.rect,
       tooltipWidth: measured.width,
       tooltipHeight: measured.height,
-      viewportWidth: typeof window === "undefined" ? 1280 : window.innerWidth,
-      viewportHeight: typeof window === "undefined" ? 900 : window.innerHeight,
+      viewportWidth,
+      viewportHeight,
     });
   });
 
   $effect(() => {
+    void tooltipState.rect;
     if (tooltipState.open && tooltipState.text && hostEl) {
       const box = hostEl.getBoundingClientRect();
       if (
@@ -90,7 +99,8 @@
     position: fixed;
     z-index: 100;
     box-sizing: border-box;
-    max-width: min(19rem, calc(100vw - 1.5rem));
+    width: max-content;
+    max-width: min(19rem, calc(100vw - 24px));
     padding: 0.55rem 0.78rem;
     border: 1px solid color-mix(in srgb, var(--border) 78%, var(--line));
     border-radius: var(--radius);

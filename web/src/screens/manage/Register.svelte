@@ -912,6 +912,11 @@
     align-items: center;
   }
 
+  .register-presets :global(button) {
+    min-height: 2.5rem;
+    padding: 0.3rem 0.78rem;
+  }
+
   .register-span {
     display: flex;
     flex-wrap: wrap;
@@ -939,7 +944,18 @@
     margin-left: auto;
   }
 
+  @container page (max-width: 44rem) {
+    .register-span-actions {
+      margin-left: 0;
+    }
+  }
+
   @media (max-width: 639.98px) {
+    .register-operator,
+    .register-section {
+      padding: 0.95rem 0.9rem;
+    }
+
     .register-date-field {
       max-width: none;
     }
@@ -1031,6 +1047,8 @@
   .register-row-card {
     display: grid;
     gap: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 0.85rem 0.95rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);

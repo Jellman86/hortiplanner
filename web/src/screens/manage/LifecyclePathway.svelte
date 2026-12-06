@@ -150,8 +150,8 @@
   button.pathway-guide-toggle {
     width: auto;
     min-width: 0;
-    min-height: 2.2rem;
-    padding: 0.3rem 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.38rem 0.85rem;
     font-size: 0.84rem;
     align-self: flex-start;
   }
@@ -167,7 +167,7 @@
     align-items: center;
     gap: 0.4rem;
     width: auto;
-    min-height: 2rem;
+    min-height: 2.5rem;
     padding: 0.25rem 0.6rem;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -178,6 +178,7 @@
   }
 
   button.pathway-pill.interactive {
+    min-height: 2.5rem;
     cursor: pointer;
     background: var(--surface);
     color: var(--text);
@@ -241,11 +242,42 @@
 
   .pathway-guide-steps {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+
+  @container page (max-width: 34rem) {
+    .pathway-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+      gap: 0.45rem;
+    }
+
+    .pathway-item {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .pathway-pill {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 0.35rem 0.55rem;
+      font-size: 0.82rem;
+    }
+
+    :global(.pathway-arrow) {
+      display: none;
+    }
+  }
+
+  @container page (min-width: 34rem) {
+    .pathway-guide-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .pathway-guide-step {
