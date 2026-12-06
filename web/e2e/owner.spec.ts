@@ -28,10 +28,17 @@ const chooser = (page: Page, name: string) =>
     .filter({ hasText: new RegExp(`^\\s*${name}`) })
     .locator("select");
 
-// A page of the owner's on a phone: Trace a batch from the row at the top of Production, the rest from More.
+// A page of the owner's on a phone: Trace a batch from the Tools menu on Production, the rest from More.
 async function openManage(page: Page, section: string) {
   if (section === "Trace a batch") {
     await button(page, "Production").click();
+    await expect(
+      page.getByRole("heading", { name: "Production", exact: true }),
+    ).toBeVisible();
+    const tools = button(page, "Tools");
+    if (await tools.isVisible()) {
+      await tools.click();
+    }
   } else {
     await button(page, "More").click();
   }
