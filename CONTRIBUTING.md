@@ -6,6 +6,7 @@
 - Start from current `dev` and create a short-lived branch for one reviewable change.
 - Open the pull request into `dev`. Only release pull requests target `main`.
 - A release merges `dev` into `main` through a pull request, then tags that commit on `main` as `vMAJOR.MINOR.PATCH`.
+- Every release pull request into `main` must verify that external documentation, internal specification, in-app help copy and Ask Hortiplanner's product model and tools reflect every change in the release (see "Documentation and Ask Hortiplanner (release rule)" below).
 
 Do not commit directly to `main`.
 
@@ -62,8 +63,20 @@ Everything people read in Hortiplanner is written as a person would say it to a 
 - **Use an icon where it helps you recognise the action at a glance:** an arrow to go somewhere, external-link for a page outside Hortiplanner, a download icon for a PDF, undo for Undo, a bin for removing or voiding, a pencil for changing. Icons come from `@lucide/svelte`, at size 16 in small buttons, with `aria-hidden="true"`, and never replace the words.
 - **The exceptions:** breadcrumbs stay text links, and the sidebar, the bars along the top and bottom, Settings' menu, Back and icon-only buttons stay flat.
 
+## Documentation and Ask Hortiplanner (release rule)
+
+Documentation serves both people using Hortiplanner and the built-in AI assistant (**Ask Hortiplanner**), so keeping it current is part of every feature and every release, never an afterthought.
+
+- **In every feature or UI pull request into `dev`:**
+  - Update external user and setup guides (`docs/index.md`, `docs/usage/*.md`, `docs/setup/*.md` and `README.md`) whenever screens, navigation hubs, settings, workflows or operational behaviour change.
+  - Update internal product documentation (`docs/spec.md`) and plain-English in-app tooltips/help copy (`web/src/lib/helpCopy.ts`).
+  - Update **Ask Hortiplanner** (`src/Hortiplanner.Api/Assistant/`) so its product model, embedded documentation and read-only tools understand the new screens, concepts and nursery data (keeping staff/bench privacy boundaries intact).
+- **Before every release pull request (`dev` into `main`) and `vMAJOR.MINOR.PATCH` tag:**
+  - Audit `docs/index.md`, `docs/usage/`, `docs/setup/` (including release image tags in `docs/setup/getting-started.md`), `README.md`, `docs/spec.md` and `web/src/lib/helpCopy.ts` against the live app.
+  - Confirm Ask Hortiplanner's system prompt, embedded help docs and tools match the release, and that all documentation and assistant tests pass.
+
 ## Before opening a pull request
 
-Keep each change small and focused, and update [the specification](docs/spec.md) if behaviour changes. Do not commit credentials, customer data or nursery records.
+Keep each change small and focused, update [the specification](docs/spec.md), user/setup docs and Ask Hortiplanner if behaviour changes (per the release rule above), and complete the pull request checklist. Do not commit credentials, customer data or nursery records.
 
 Dependencies and bundled assets must use licences compatible with [AGPL-3.0-or-later](LICENSE).
