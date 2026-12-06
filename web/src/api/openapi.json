@@ -12265,6 +12265,40 @@
         }
       },
       "JsonElement": { },
+      "KindTotals": {
+        "required": [
+          "seed",
+          "plants",
+          "sundries"
+        ],
+        "type": "object",
+        "properties": {
+          "seed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plants": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "sundries": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "LabelKind": {
         "enum": [
           "ContainerLabel",
@@ -13960,7 +13994,12 @@
         "required": [
           "months",
           "owed",
-          "owedToUs"
+          "owedToUs",
+          "owedNet",
+          "owedToUsNet",
+          "unpaidPurchases",
+          "unpaidInvoices",
+          "vatRegistered"
         ],
         "type": "object",
         "properties": {
@@ -13985,6 +14024,41 @@
               "string"
             ],
             "format": "double"
+          },
+          "owedNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "owedToUsNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unpaidPurchases": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unpaidInvoices": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "vatRegistered": {
+            "type": "boolean"
           }
         }
       },
@@ -14040,7 +14114,11 @@
         "required": [
           "month",
           "income",
-          "spending"
+          "spending",
+          "incomeNet",
+          "spendingNet",
+          "spendingByKind",
+          "spendingByKindNet"
         ],
         "type": "object",
         "properties": {
@@ -14062,6 +14140,28 @@
               "string"
             ],
             "format": "double"
+          },
+          "incomeNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spendingNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spendingByKind": {
+            "$ref": "#/components/schemas/KindTotals"
+          },
+          "spendingByKindNet": {
+            "$ref": "#/components/schemas/KindTotals"
           }
         }
       },

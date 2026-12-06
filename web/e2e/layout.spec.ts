@@ -82,16 +82,19 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     }
 
     if (name === "money") {
-      const form = main.locator(".split > section").first();
-      const list = main.locator(".split > section").last();
-      await beside(form, list);
-      const listBox = await box(list);
-      const table = list.locator(".table-wrap").first();
-      expectWithinPixel((await box(table)).width, listBox.width);
-      expectWithinPixel(
-        (await box(list.locator(".stat-tiles"))).width,
-        listBox.width,
-      );
+      const tiles = main.locator(".stat-tiles");
+      const chartCard = main.locator(".seasonal-cash-card");
+      const [tilesBox, chartBox] = await Promise.all([
+        box(tiles),
+        box(chartCard),
+      ]);
+      expectWithinPixel(chartBox.x, tilesBox.x);
+      expectWithinPixel(chartBox.width, tilesBox.width);
+      const mix = main.locator(".money-analytics > section").first();
+      const ledger = main.locator(".money-analytics > section").last();
+      await beside(mix, ledger);
+      const table = main.locator(".recent-takings .table-wrap").first();
+      expectWithinPixel((await box(table)).width, tilesBox.width);
     } else if (name === "purchases") {
       const table = main.locator(".table-wrap").first();
       await expect(table).toBeVisible();

@@ -102,13 +102,141 @@ public sealed class MoneyTests(PostgresFixture database)
     public async Task Voided_records_are_left_out_of_the_summary()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var purchase = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner), Day, 40m, 0m);
+        var initial = await GetAsync(nursery.Owner, "/api/money/summary");
+        Assert.False(initial.GetProperty("vatRegistered").GetBoolean());
+        Assert.Equal(0, initial.GetProperty("unpaidPurchases").GetInt32());
+        Assert.Equal(0, initial.GetProperty("unpaidInvoices").GetInt32());
+        Assert.Equal(0m, initial.GetProperty("owedNet").GetDecimal());
+        Assert.Equal(0m, initial.GetProperty("owedToUsNet").GetDecimal());
+
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var purchase = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Day,
+            reference = "VOID-1",
+            lines = new[]
+            {
+                new { description = "Seeds", netCost = 15m, vat = 3m, kind = "Seed" },
+                new { description = "Pots", netCost = 10m, vat = 2m, kind = "Sundries" },
+            },
+        })).GetProperty("id").GetGuid();
         await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void");
 
         var summary = await GetAsync(nursery.Owner, "/api/money/summary");
 
+        Assert.False(summary.GetProperty("vatRegistered").GetBoolean());
         Assert.Equal(0m, summary.GetProperty("owed").GetDecimal());
+        Assert.Equal(0m, summary.GetProperty("owedNet").GetDecimal());
+        Assert.Equal(0m, summary.GetProperty("owedToUs").GetDecimal());
+        Assert.Equal(0m, summary.GetProperty("owedToUsNet").GetDecimal());
+        Assert.Equal(0, summary.GetProperty("unpaidPurchases").GetInt32());
+        Assert.Equal(0, summary.GetProperty("unpaidInvoices").GetInt32());
         Assert.Equal(0, summary.GetProperty("months").GetArrayLength());
+    }
+
+    private static async Task<Guid> AddPurchaseLinesAsync(HttpClient owner, Guid supplierId, DateOnly purchasedOn, string reference, params object[] lines) =>
+        Json(await PostForTextAsync(owner, "/api/purchases", new { supplierId, purchasedOn, reference, lines })).GetProperty("id").GetGuid();
+
+    private static async Task<Guid> AddCustomerAsync(HttpClient owner) =>
+        Json(await PostForTextAsync(owner, "/api/customers", new { name = "Hilltop Garden Centre", address = "1 High Street", email = "buyer@example.com" })).GetProperty("id").GetGuid();
+
+    private static async Task<Guid> IssueInvoiceAsync(HttpClient owner, Guid customerId, DateOnly issuedOn, string description, int quantity, decimal unitPrice, decimal vatRate) =>
+        Json(await PostForTextAsync(owner, "/api/invoices", new { customerId, issuedOn, notes = "", lines = new[] { new { description, quantity, unitPrice, vatRate } } })).GetProperty("id").GetGuid();
+
+    private static async Task SetVatRegisteredAsync(HttpClient owner, bool registered)
+    {
+        using var settings = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
+        {
+            name = "Croft View",
+            address = "Croft Lane",
+            vatNumber = registered ? "GB123456789" : null,
+            hasLogo = false,
+            vatRegistered = registered,
+            paymentTermsDays = 14,
+        }, Cancellation);
+        settings.EnsureSuccessStatusCode();
+    }
+
+    private static void AssertKindTotals(JsonElement totals, decimal seed, decimal plants, decimal sundries)
+    {
+        Assert.Equal(seed, totals.GetProperty("seed").GetDecimal());
+        Assert.Equal(plants, totals.GetProperty("plants").GetDecimal());
+        Assert.Equal(sundries, totals.GetProperty("sundries").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_summary_breaks_down_vat_registered_months_by_kind_and_counts_unpaid_items()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await SetVatRegisteredAsync(nursery.Owner, registered: true);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentMonth = new DateOnly(today.Year, today.Month, 1);
+        var previousMonth = currentMonth.AddMonths(-1);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var customer = await AddCustomerAsync(nursery.Owner);
+
+        await AddTakingAsync(nursery.Owner, previousMonth, 100m);
+        await AddTakingAsync(nursery.Owner, currentMonth, 80m);
+
+        var paidPurchase = await AddPurchaseLinesAsync(nursery.Owner, supplier, previousMonth, "INV-10",
+            new { description = "Herb seed", netCost = 25m, vat = 0m, kind = "Seed" },
+            new { description = "Plug trays", netCost = 40m, vat = 8m, kind = "Plants" });
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{paidPurchase}/paid", new { paidOn = previousMonth });
+
+        await AddPurchaseLinesAsync(nursery.Owner, supplier, previousMonth, "INV-11",
+            new { description = "Compost", netCost = 30m, vat = 6m, kind = "Sundries" });
+
+        var voidedPurchase = await AddPurchaseLinesAsync(nursery.Owner, supplier, previousMonth, "INV-VOID",
+            new { description = "Voided seed", netCost = 50m, vat = 10m, kind = "Seed" },
+            new { description = "Voided pots", netCost = 20m, vat = 4m, kind = "Sundries" });
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchase}/void");
+
+        await AddPurchaseLinesAsync(nursery.Owner, supplier, currentMonth, "INV-12",
+            new { description = "Young perennials", netCost = 60m, vat = 12m, kind = "Plants" },
+            new { description = "Pots", netCost = 15m, vat = 3m, kind = "Sundries" });
+
+        await IssueInvoiceAsync(nursery.Owner, customer, previousMonth, "Lavender", 10, 5m, 20m);
+        var paidInvoice = await IssueInvoiceAsync(nursery.Owner, customer, currentMonth, "Salvia", 5, 10m, 20m);
+        await PostStatusAsync(nursery.Owner, $"/api/invoices/{paidInvoice}/paid", new { paidOn = today });
+        var creditedInvoice = await IssueInvoiceAsync(nursery.Owner, customer, currentMonth, "Geranium", 4, 10m, 20m);
+        await PostStatusAsync(nursery.Owner, $"/api/invoices/{creditedInvoice}/credit");
+
+        var summary = await GetAsync(nursery.Owner, "/api/money/summary");
+        AssertVatRegisteredSummary(summary, currentMonth, previousMonth);
+    }
+
+    private static void AssertVatRegisteredSummary(JsonElement summary, DateOnly currentMonth, DateOnly previousMonth)
+    {
+        Assert.True(summary.GetProperty("vatRegistered").GetBoolean());
+        Assert.Equal(126m, summary.GetProperty("owed").GetDecimal());
+        Assert.Equal(105m, summary.GetProperty("owedNet").GetDecimal());
+        Assert.Equal(2, summary.GetProperty("unpaidPurchases").GetInt32());
+        Assert.Equal(60m, summary.GetProperty("owedToUs").GetDecimal());
+        Assert.Equal(50m, summary.GetProperty("owedToUsNet").GetDecimal());
+        Assert.Equal(1, summary.GetProperty("unpaidInvoices").GetInt32());
+
+        var months = summary.GetProperty("months");
+        Assert.Equal(2, months.GetArrayLength());
+
+        var current = months[0];
+        Assert.Equal(Month(currentMonth), current.GetProperty("month").GetString());
+        Assert.Equal(140m, current.GetProperty("income").GetDecimal());
+        Assert.Equal(130m, current.GetProperty("incomeNet").GetDecimal());
+        Assert.Equal(90m, current.GetProperty("spending").GetDecimal());
+        Assert.Equal(75m, current.GetProperty("spendingNet").GetDecimal());
+        AssertKindTotals(current.GetProperty("spendingByKind"), 0m, 72m, 18m);
+        AssertKindTotals(current.GetProperty("spendingByKindNet"), 0m, 60m, 15m);
+
+        var previous = months[1];
+        Assert.Equal(Month(previousMonth), previous.GetProperty("month").GetString());
+        Assert.Equal(160m, previous.GetProperty("income").GetDecimal());
+        Assert.Equal(150m, previous.GetProperty("incomeNet").GetDecimal());
+        Assert.Equal(109m, previous.GetProperty("spending").GetDecimal());
+        Assert.Equal(95m, previous.GetProperty("spendingNet").GetDecimal());
+        AssertKindTotals(previous.GetProperty("spendingByKind"), 25m, 48m, 36m);
+        AssertKindTotals(previous.GetProperty("spendingByKindNet"), 25m, 40m, 30m);
     }
 
     private static async Task<string> ExportAsync(HttpClient owner)
