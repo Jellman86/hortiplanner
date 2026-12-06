@@ -141,7 +141,8 @@ internal static class AccountServices
         authentication.AddPolicyScheme(DefaultAuthScheme, "Cookie or API token", options =>
         {
             options.ForwardDefaultSelector = context =>
-                ApiTokenFormat.TryReadBearerToken(context.Request, out _)
+                context.Request.Headers.ContainsKey("Authorization")
+                && !context.Request.Path.StartsWithSegments("/api/sensor-readings", StringComparison.OrdinalIgnoreCase)
                     ? ApiTokenScheme
                     : IdentityConstants.ApplicationScheme;
         });

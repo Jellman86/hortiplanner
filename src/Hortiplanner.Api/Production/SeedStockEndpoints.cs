@@ -181,7 +181,7 @@ internal static class SeedStockEndpoints
         RequestFingerprint = fingerprint,
     };
 
-    internal static async Task<IResult> UpdateAsync(
+    internal static Task<IResult> UpdateAsync(
         Guid id,
         UpdateSeedStockRequest request,
         ClaimsPrincipal user,
@@ -190,15 +190,37 @@ internal static class SeedStockEndpoints
     {
         if (!IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes))
         {
-            return TypedResults.BadRequest();
+            return Task.FromResult<IResult>(TypedResults.BadRequest());
         }
 
+        return UpdatePatchAsync(id, _ => (request, null), user, db, cancellationToken);
+    }
+
+    internal static async Task<IResult> UpdatePatchAsync(
+        Guid id,
+        Func<SeedStock, (UpdateSeedStockRequest? Request, string? Error)> buildRequest,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LockStockAsync(db, [id], cancellationToken);
 
         if (await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } stock)
         {
             return TypedResults.NotFound();
+        }
+
+        var (request, buildError) = buildRequest(stock);
+        if (buildError is not null)
+        {
+            return TypedResults.BadRequest(buildError);
+        }
+
+        if (request is null
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes))
+        {
+            return TypedResults.BadRequest();
         }
 
         var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
@@ -222,6 +244,21 @@ internal static class SeedStockEndpoints
             && cleanedSourceRef is null
             && !string.IsNullOrWhiteSpace(stock.SourceReference)
             && await MatchesInvoiceReferenceAsync(stock.SourceReference, stock.SupplierDocumentRef, stock.PurchaseLineId, db, cancellationToken);
+        ApplySeedStockUpdate(stock, request, roundedInitial, cleanedSourceRef, preserveRedactedSourceRef, canEditInvoiceRefs);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static void ApplySeedStockUpdate(
+        SeedStock stock,
+        UpdateSeedStockRequest request,
+        decimal roundedInitial,
+        string? cleanedSourceRef,
+        bool preserveRedactedSourceRef,
+        bool canEditInvoiceRefs)
+    {
         stock.PlantId = request.PlantId;
         stock.Description = request.Description.Trim();
         stock.SupplierId = request.SupplierId;
@@ -241,10 +278,6 @@ internal static class SeedStockEndpoints
             stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
         }
         stock.Notes = Clean(request.Notes);
-
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.NoContent();
     }
 
     private static async Task<bool> MatchesInvoiceReferenceAsync(

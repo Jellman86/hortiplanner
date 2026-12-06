@@ -19,7 +19,8 @@ internal static class McpReadTools
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error))
+        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error)
+            || !TryGetListLimit(args, out var limit, out error))
         {
             return McpToolResult.Error(error!);
         }
@@ -31,7 +32,14 @@ internal static class McpReadTools
             suppliers = suppliers.Where(s => MatchesSupplier(s, query)).ToList();
         }
 
-        return McpToolResult.Ok(new { suppliers });
+        var totalCount = suppliers.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            suppliers = suppliers.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { suppliers, totalCount, truncated });
     }
 
     public static async Task<McpToolResult> GetSupplierAsync(
@@ -44,8 +52,8 @@ internal static class McpReadTools
             return McpToolResult.Error(error!);
         }
 
-        var suppliers = await CatalogueEndpoints.ListAllSuppliersAsync(db, includeArchived: true, includeSpend: true, cancellationToken);
-        var supplier = suppliers.FirstOrDefault(s => s.Id == supplierId);
+        var suppliers = await CatalogueEndpoints.ListAllSuppliersAsync(db, includeArchived: true, includeSpend: true, cancellationToken, supplierId);
+        var supplier = suppliers.FirstOrDefault();
         if (supplier is null)
         {
             return McpToolResult.Error("Supplier not found.");
@@ -64,7 +72,8 @@ internal static class McpReadTools
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error))
+        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error)
+            || !TryGetListLimit(args, out var limit, out error))
         {
             return McpToolResult.Error(error!);
         }
@@ -76,7 +85,14 @@ internal static class McpReadTools
             plants = plants.Where(p => MatchesPlant(p, query)).ToList();
         }
 
-        return McpToolResult.Ok(new { plants });
+        var totalCount = plants.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            plants = plants.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { plants, totalCount, truncated });
     }
 
     public static async Task<McpToolResult> GetPlantAsync(
@@ -89,8 +105,7 @@ internal static class McpReadTools
             return McpToolResult.Error(error!);
         }
 
-        var plants = await CatalogueEndpoints.ListPlantsAsync(db, includeArchived: true, cancellationToken);
-        var plant = plants.FirstOrDefault(p => p.Id == plantId);
+        var plant = await CatalogueEndpoints.GetPlantAsync(db, plantId, cancellationToken);
         if (plant is null)
         {
             return McpToolResult.Error("Plant not found.");
@@ -132,8 +147,20 @@ internal static class McpReadTools
             return McpToolResult.Error(guidError!);
         }
 
+        if (!TryGetListLimit(args, out var limit, out var limitError))
+        {
+            return McpToolResult.Error(limitError!);
+        }
+
         var purchases = await PurchaseEndpoints.ListAsync(db, includeVoided ?? false, supplierId, cancellationToken);
-        return McpToolResult.Ok(new { purchases });
+        var totalCount = purchases.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            purchases = purchases.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { purchases, totalCount, truncated });
     }
 
     public static async Task<McpToolResult> GetPurchaseAsync(
@@ -183,8 +210,20 @@ internal static class McpReadTools
             return McpToolResult.Error(boolError!);
         }
 
+        if (!TryGetListLimit(args, out var limit, out var limitError))
+        {
+            return McpToolResult.Error(limitError!);
+        }
+
         var items = await SeedStockEndpoints.ListAsync(user, db, plantId, locationId, purchaseId, includeFinished ?? false, cancellationToken);
-        return McpToolResult.Ok(new { seedStock = items });
+        var totalCount = items.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            items = items.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { seedStock = items, totalCount, truncated });
     }
 
     public static async Task<McpToolResult> GetSeedStockAsync(
@@ -221,11 +260,23 @@ internal static class McpReadTools
             return McpToolResult.Error(finError!);
         }
 
+        if (!TryGetListLimit(args, out var limit, out var limitError))
+        {
+            return McpToolResult.Error(limitError!);
+        }
+
         var query = GetOptionalString(args, "query");
         var stage = GetOptionalString(args, "stage");
         var lifecycles = await LifecycleEndpoints.ListAsync(
             user, db, store, clock, query, stage, gapsOnly ?? false, includeFinished ?? false, cancellationToken);
-        return McpToolResult.Ok(new { lifecycles });
+        var totalCount = lifecycles.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            lifecycles = lifecycles.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { lifecycles, totalCount, truncated });
     }
 
     public static async Task<McpToolResult> GetLifecycleAsync(
@@ -263,13 +314,21 @@ internal static class McpReadTools
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error))
+        if (!TryGetOptionalBool(args, "includeArchived", out var includeArchived, out var error)
+            || !TryGetListLimit(args, out var limit, out error))
         {
             return McpToolResult.Error(error!);
         }
 
         var locations = await CatalogueEndpoints.ListLocationsAsync(db, includeArchived ?? false, cancellationToken);
-        return McpToolResult.Ok(new { locations });
+        var totalCount = locations.Count;
+        var truncated = totalCount > limit;
+        if (truncated)
+        {
+            locations = locations.Take(limit).ToList();
+        }
+
+        return McpToolResult.Ok(new { locations, totalCount, truncated });
     }
 
     private static bool MatchesSupplier(CatalogueEndpoints.SupplierResponse supplier, string query) =>

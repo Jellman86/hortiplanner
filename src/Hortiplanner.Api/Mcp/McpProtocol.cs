@@ -14,7 +14,11 @@ internal static class McpProtocol
     public const int InvalidRequestCode = -32600;
     public const int MethodNotFoundCode = -32601;
     public const int InvalidParamsCode = -32602;
+    public const int InternalErrorCode = -32603;
     public const int ForbiddenCode = -32003;
+
+    public const int DefaultListLimit = 200;
+    public const int MaxListLimit = 500;
 
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -63,8 +67,64 @@ internal static class McpProtocol
     private static JsonElement? NormalizeId(JsonElement? id) =>
         id is null || id.Value.ValueKind == JsonValueKind.Null ? null : id.Value;
 
+    public static bool IsValidRequestId(JsonElement id) =>
+        id.ValueKind is JsonValueKind.String or JsonValueKind.Number;
+
     public static bool HasProperty(JsonElement args, string name) =>
         args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out _);
+
+    public static bool TryGetListLimit(JsonElement args, out int limit, out string? error)
+    {
+        limit = DefaultListLimit;
+        error = null;
+        if (!TryGetOptionalInt(args, "limit", out var parsed, out error))
+        {
+            return false;
+        }
+
+        if (parsed is null)
+        {
+            return true;
+        }
+
+        if (parsed.Value < 1 || parsed.Value > MaxListLimit)
+        {
+            error = $"'limit' must be between 1 and {MaxListLimit}.";
+            return false;
+        }
+
+        limit = parsed.Value;
+        return true;
+    }
+
+    public static bool TryGetRequiredText(JsonElement args, string name, int maxLength, out string value, out string? error)
+    {
+        value = string.Empty;
+        error = null;
+        if (args.ValueKind != JsonValueKind.Object
+            || !args.TryGetProperty(name, out var element)
+            || element.ValueKind != JsonValueKind.String)
+        {
+            error = $"'{name}' must be a non-empty string.";
+            return false;
+        }
+
+        var trimmed = element.GetString()?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            error = $"'{name}' cannot be empty.";
+            return false;
+        }
+
+        if (trimmed.Length > maxLength)
+        {
+            error = $"'{name}' must be at most {maxLength} characters.";
+            return false;
+        }
+
+        value = trimmed;
+        return true;
+    }
 
     public static string? GetOptionalString(JsonElement args, string name)
     {

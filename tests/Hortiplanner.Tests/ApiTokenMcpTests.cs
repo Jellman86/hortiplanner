@@ -135,9 +135,14 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         using var putSupplier = await reader.PutAsJsonAsync(Route($"/api/suppliers/{supplierId}"), new { name = "Renamed" }, Cancellation);
         Assert.Equal(HttpStatusCode.Forbidden, putSupplier.StatusCode);
 
-        // MCP protocol lifecycle: GET -> 405, initialize, notification -> 202, ping, tools/list, read tool.
+        // MCP protocol lifecycle: GET/DELETE -> 405 with Allow: POST, initialize, notification -> 202, tools/list (read-only filtered), read tool.
         using var getMcp = await reader.GetAsync(Route("/mcp"), Cancellation);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, getMcp.StatusCode);
+        Assert.Contains("POST", getMcp.Content.Headers.Allow, StringComparer.OrdinalIgnoreCase);
+
+        using var deleteMcp = await reader.DeleteAsync(Route("/mcp"), Cancellation);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, deleteMcp.StatusCode);
+        Assert.Contains("POST", deleteMcp.Content.Headers.Allow, StringComparer.OrdinalIgnoreCase);
 
         using var initRes = await PostMcpAsync(reader, new { jsonrpc = "2.0", id = "init-1", method = "initialize", @params = new { protocolVersion = "2025-03-26" } });
         Assert.Equal(HttpStatusCode.OK, initRes.StatusCode);
@@ -150,7 +155,8 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         using var listToolsRes = await PostMcpAsync(reader, new { jsonrpc = "2.0", id = 2, method = "tools/list" });
         Assert.Equal(HttpStatusCode.OK, listToolsRes.StatusCode);
         var tools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
-        Assert.True(tools.GetArrayLength() >= 17);
+        Assert.Equal(11, tools.GetArrayLength());
+        Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upsert_supplier", StringComparison.Ordinal));
 
         var (listStatus, listBody) = await CallMcpToolAsync(reader, "list_suppliers");
         Assert.Equal(HttpStatusCode.OK, listStatus);
@@ -158,7 +164,7 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Assert.Equal("Brookside Seeds", suppliers[0].GetProperty("name").GetString());
 
         var (writeStatus, writeBody) = await CallMcpToolAsync(reader, "upsert_supplier", new { supplierId, notes = "Blocked write" });
-        Assert.Equal(HttpStatusCode.Forbidden, writeStatus);
+        Assert.Equal(HttpStatusCode.OK, writeStatus);
         Assert.Equal(-32003, writeBody.GetProperty("error").GetProperty("code").GetInt32());
     }
 
@@ -169,19 +175,24 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (_, writeToken, _) = await CreateTokenAsync(nursery.Owner, "Enrichment agent", canWrite: true);
         using var agent = TokenClient(nursery.App, writeToken);
 
-        var supplierId = Json(await PostForTextAsync(agent, "/api/suppliers", new { name = "Chiltern Seeds", phone = "01234 567890" }))
+        using var listToolsRes = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 10, method = "tools/list" });
+        Assert.Equal(HttpStatusCode.OK, listToolsRes.StatusCode);
+        var writeTools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
+        Assert.Equal(17, writeTools.GetArrayLength());
+
+        var supplierId = Json(await PostForTextAsync(agent, "/api/suppliers", new { name = "Meadowbrook Seeds", phone = "01234 567890" }))
             .GetProperty("id").GetGuid();
 
         var (upsertSupStatus, upsertSupBody) = await CallMcpToolAsync(agent, "upsert_supplier", new
         {
             supplierId,
-            email = "orders@chiltern.example",
+            email = "orders@meadowbrook.example",
             supplies = "Flower and herb seed",
         });
         Assert.Equal(HttpStatusCode.OK, upsertSupStatus);
         var updatedSupplier = ParseToolText(upsertSupBody).GetProperty("supplier");
         Assert.Equal("01234 567890", updatedSupplier.GetProperty("phone").GetString());
-        Assert.Equal("orders@chiltern.example", updatedSupplier.GetProperty("email").GetString());
+        Assert.Equal("orders@meadowbrook.example", updatedSupplier.GetProperty("email").GetString());
 
         var (logoStatus, logoBody) = await CallMcpToolAsync(agent, "upload_supplier_logo", new
         {
@@ -323,19 +334,33 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/staff"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(agent, "/api/staff", new { name = "Rogue" }));
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(agent, "/api/account/me"));
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/account/settings"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(agent, "/api/account/sign-in/team", new { }));
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/external-sign-in"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/assistant/settings"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/sensors"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/locations/map"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(agent, "/api/demo/load", new { }));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(agent, "/api/bench/stations"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(agent, "/api/settings/clear-records", new { confirmation = "clear everything" }));
 
-        // Browser cookie alone cannot authenticate against /mcp.
+        // Browser cookie alone cannot authenticate against /mcp (including DELETE /mcp).
         var (cookieMcpStatus, _) = await CallMcpToolAsync(owner, "list_suppliers");
         Assert.Equal(HttpStatusCode.Unauthorized, cookieMcpStatus);
+        using (var cookieDeleteMcp = await owner.DeleteAsync(Route("/mcp"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, cookieDeleteMcp.StatusCode);
+        }
 
-        // Invalid hp_live_ header never falls back to browser cookie auth.
-        using var badHeaderReq = new HttpRequestMessage(HttpMethod.Get, Route("/api/suppliers"));
-        badHeaderReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "hp_live_not_a_real_token");
-        using var badHeaderRes = await owner.SendAsync(badHeaderReq, Cancellation);
-        Assert.Equal(HttpStatusCode.Unauthorized, badHeaderRes.StatusCode);
+        // Invalid or non-hp_live_ Authorization headers never fall back to browser cookie auth.
+        foreach (var badToken in new[] { "hp_live_not_a_real_token", "wrong_prefix_token", "hp_live_" })
+        {
+            using var badHeaderReq = new HttpRequestMessage(HttpMethod.Get, Route("/api/suppliers"));
+            badHeaderReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", badToken);
+            using var badHeaderRes = await owner.SendAsync(badHeaderReq, Cancellation);
+            Assert.Equal(HttpStatusCode.Unauthorized, badHeaderRes.StatusCode);
+        }
 
         // Turning off Purchases makes purchase MCP tools return a clean tool error.
         using var disablePurchases = await owner.PutAsJsonAsync(Route("/api/settings/features/Purchases"), new { enabled = false }, Cancellation);
@@ -344,5 +369,103 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (purStatus, purBody) = await CallMcpToolAsync(agent, "list_purchases");
         Assert.Equal(HttpStatusCode.OK, purStatus);
         Assert.True(purBody.GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Mcp_validates_protocol_inputs_and_origins()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        await SetUpOwnerAsync(owner, new TestAuthenticator());
+
+        var (_, writeToken, _) = await CreateTokenAsync(owner, "Validation agent", canWrite: true);
+        using var agent = TokenClient(app, writeToken);
+
+        using (var badJson = await agent.PostAsync(Route("/mcp"), new StringContent("{bad", System.Text.Encoding.UTF8, "application/json"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, badJson.StatusCode);
+            Assert.Equal(-32700, Json(await badJson.Content.ReadAsStringAsync(Cancellation)).GetProperty("error").GetProperty("code").GetInt32());
+        }
+
+        using (var badId = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = true, method = "ping" }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, badId.StatusCode);
+            Assert.Equal(-32600, Json(await badId.Content.ReadAsStringAsync(Cancellation)).GetProperty("error").GetProperty("code").GetInt32());
+        }
+
+        using (var notifyWithId = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 1, method = "notifications/initialized" }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, notifyWithId.StatusCode);
+            Assert.Equal(-32600, Json(await notifyWithId.Content.ReadAsStringAsync(Cancellation)).GetProperty("error").GetProperty("code").GetInt32());
+        }
+
+        using (var unknownMethod = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 2, method = "resources/list" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, unknownMethod.StatusCode);
+            Assert.Equal(-32601, Json(await unknownMethod.Content.ReadAsStringAsync(Cancellation)).GetProperty("error").GetProperty("code").GetInt32());
+        }
+
+        using (var badArgs = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 3, method = "tools/call", @params = new { name = "list_suppliers", arguments = "bad" } }))
+        {
+            Assert.Equal(HttpStatusCode.OK, badArgs.StatusCode);
+            Assert.Equal(-32602, Json(await badArgs.Content.ReadAsStringAsync(Cancellation)).GetProperty("error").GetProperty("code").GetInt32());
+        }
+
+        using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, Route("/mcp"))
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 4, method = "ping" }),
+        };
+        crossOrigin.Headers.Add("Origin", "https://evil.example");
+        using var crossRes = await agent.SendAsync(crossOrigin, Cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, crossRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task Mcp_rejects_numeric_vat_bands_and_oversized_logos()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        await SetUpOwnerAsync(owner, new TestAuthenticator());
+
+        var (_, writeToken, _) = await CreateTokenAsync(owner, "Input validation agent", canWrite: true);
+        using var agent = TokenClient(app, writeToken);
+
+        foreach (var badBand in new[] { "999", "0" })
+        {
+            var (status, body) = await CallMcpToolAsync(agent, "upsert_plant", new { commonName = "Thyme", vatBand = badBand });
+            Assert.Equal(HttpStatusCode.OK, status);
+            Assert.True(body.GetProperty("result").GetProperty("isError").GetBoolean());
+        }
+
+        var supplierId = Json(await PostForTextAsync(owner, "/api/suppliers", new { name = "Heath Seeds" }))
+            .GetProperty("id").GetGuid();
+        var oversized = new string('A', (2 * 1024 * 1024 * 4 / 3) + 100);
+        var (logoStatus, logoBody) = await CallMcpToolAsync(agent, "upload_supplier_logo", new { supplierId, base64Data = oversized });
+        Assert.Equal(HttpStatusCode.OK, logoStatus);
+        Assert.True(logoBody.GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Archiving_token_owner_immediately_invalidates_api_tokens()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        await SetUpOwnerAsync(owner, new TestAuthenticator());
+
+        var (_, writeToken, _) = await CreateTokenAsync(owner, "Archive check agent", canWrite: true);
+        using var agent = TokenClient(app, writeToken);
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(agent, "/api/suppliers"));
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+            var userRow = await db.Users.FirstAsync(Cancellation);
+            userRow.ArchivedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(Cancellation);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetStatusAsync(agent, "/api/suppliers"));
+        var (afterArchiveStatus, _) = await CallMcpToolAsync(agent, "list_suppliers");
+        Assert.Equal(HttpStatusCode.Unauthorized, afterArchiveStatus);
     }
 }

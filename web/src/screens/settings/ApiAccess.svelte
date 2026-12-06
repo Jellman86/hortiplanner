@@ -43,8 +43,15 @@
   onMount(() => void attempt(load, setProblem));
 
   async function copyText(text: string, kind: "url" | "token") {
+    problem = "";
+    if (!navigator.clipboard?.writeText) {
+      problem =
+        "Your browser could not copy that automatically. Select the text and copy it instead.";
+      return;
+    }
+
     try {
-      await navigator.clipboard?.writeText(text);
+      await navigator.clipboard.writeText(text);
       copiedKind = kind;
     } catch {
       problem =
@@ -76,7 +83,9 @@
 
         if (!response.ok || !data) {
           problem =
-            "That token could not be created. Choose a shorter name and try again.";
+            response.status === 400
+              ? "That token could not be created. Choose a shorter name and try again."
+              : "That token could not be created right now. Please try again.";
           return;
         }
 
@@ -128,7 +137,8 @@
     API tokens let AI agents and scripts connect to Hortiplanner through the
     built-in MCP endpoint or REST API under your owner account. Every change
     they make is kept in the nursery's change history, and tokens can never
-    change staff accounts, sign-in settings or other tokens.
+    access account credentials, staff, nursery settings, AI keys, sensor keys,
+    map keys, bench stations or other tokens.
   </p>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -213,11 +223,13 @@
         </label>
         <p class="muted">
           {#if accessLevel === "read"}
-            A read-only token can look up suppliers, plants, purchases, seed
-            stock, lifecycles and places, but cannot change anything.
+            A read-only token can inspect nursery records through the read-only
+            MCP tools and GET requests to the REST API, but cannot change
+            anything.
           {:else}
-            A read and write token can also add or enrich suppliers, logos,
-            plants, seed stock and provenance links.
+            A read and write token can enrich suppliers, logos, plants, seed
+            stock and provenance links through MCP, and can update nursery
+            records through the owner REST API.
           {/if}
         </p>
         <button type="submit" disabled={busy}>
@@ -231,8 +243,8 @@
       <h2 class="form-heading">Active tokens</h2>
       {#if activeTokens.length === 0}
         <p class="note-empty muted">
-          You have no active API tokens yet. Create one beside this list when
-          you want to connect an AI agent or script.
+          You have no active API tokens yet. Create one using the form when you
+          want to connect an AI agent or script.
         </p>
       {:else}
         {#each activeTokens as token (token.id)}
@@ -244,14 +256,15 @@
               </span>
             </div>
             <p class="muted token-meta">
-              Prefix: <code>{token.tokenPrefix}...</code>
+              This token starts with <code>{token.tokenPrefix}...</code>.
             </p>
             <p class="muted token-meta">
-              Created {momentLabel(token.createdAt)}.
               {#if token.lastUsedAt}
-                Last used {momentLabel(token.lastUsedAt)}.
+                You created it {momentLabel(token.createdAt)}, and it was last
+                used {momentLabel(token.lastUsedAt)}.
               {:else}
-                Not used yet.
+                You created it {momentLabel(token.createdAt)}, and it has not
+                been used yet.
               {/if}
             </p>
             <div class="row">
@@ -277,11 +290,11 @@
               <span class="token-badge revoked">Revoked</span>
             </div>
             <p class="muted token-meta">
-              Prefix: <code>{token.tokenPrefix}...</code>
+              This token started with <code>{token.tokenPrefix}...</code>.
             </p>
             <p class="muted token-meta">
-              {token.canWrite ? "Read and write" : "Read only"}. Created
-              {momentLabel(token.createdAt)}. Revoked
+              It had {token.canWrite ? "read and write" : "read-only"} access, was
+              created {momentLabel(token.createdAt)} and was revoked
               {momentLabel(token.revokedAt!)}.
             </p>
           </article>

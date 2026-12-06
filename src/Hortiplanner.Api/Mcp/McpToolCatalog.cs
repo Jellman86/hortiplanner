@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using static Hortiplanner.Api.Mcp.McpProtocol;
 
@@ -16,8 +17,14 @@ internal static class McpToolCatalog
         .. BuildProvenanceWriteTools(),
     ];
 
+    private static readonly IReadOnlyList<McpToolDefinition> ReadOnlyTools =
+        All.Where(tool => !tool.RequiresWrite).ToArray();
+
     private static readonly Dictionary<string, McpToolDefinition> ByName =
         All.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+
+    public static IReadOnlyList<McpToolDefinition> ForUser(ClaimsPrincipal user) =>
+        AccountServices.CanWriteWithToken(user) ? All : ReadOnlyTools;
 
     public static McpToolDefinition? Find(string name) => ByName.GetValueOrDefault(name);
 
@@ -85,6 +92,7 @@ internal static class McpToolCatalog
             {
                 includeArchived = Prop("boolean", "Include archived suppliers. Defaults to false."),
                 query = Prop("string", "Optional case-insensitive filter matching name, supplies, email or account reference."),
+                limit = Prop("integer", "Maximum number of suppliers to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_supplier",
@@ -98,6 +106,7 @@ internal static class McpToolCatalog
             {
                 includeArchived = Prop("boolean", "Include archived plants. Defaults to false."),
                 query = Prop("string", "Optional case-insensitive filter matching common name, variety, botanical name or category."),
+                limit = Prop("integer", "Maximum number of plants to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_plant",
@@ -107,7 +116,11 @@ internal static class McpToolCatalog
         ReadTool(
             "list_locations",
             "List nursery locations with their kind, hierarchy path and label code.",
-            new { includeArchived = Prop("boolean", "Include archived locations. Defaults to false.") }),
+            new
+            {
+                includeArchived = Prop("boolean", "Include archived locations. Defaults to false."),
+                limit = Prop("integer", "Maximum number of locations to return (1 to 500, defaults to 200)."),
+            }),
     ];
 
     private static McpToolDefinition[] BuildOperationsReadTools() =>
@@ -119,6 +132,7 @@ internal static class McpToolCatalog
             {
                 includeVoided = Prop("boolean", "Include voided purchases. Defaults to false."),
                 supplierId = Prop("string", "Optional supplier UUID filter."),
+                limit = Prop("integer", "Maximum number of purchases to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_purchase",
@@ -134,6 +148,7 @@ internal static class McpToolCatalog
                 locationId = Prop("string", "Optional storage location UUID filter."),
                 purchaseId = Prop("string", "Optional purchase UUID filter."),
                 includeFinished = Prop("boolean", "Include finished and discarded stock. Defaults to false."),
+                limit = Prop("integer", "Maximum number of seed stock items to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_seed_stock",
@@ -149,6 +164,7 @@ internal static class McpToolCatalog
                 stage = Prop("string", "Optional stage filter."),
                 gapsOnly = Prop("boolean", "Only return lifecycles with missing provenance or cost gaps. Defaults to false."),
                 includeFinished = Prop("boolean", "Include finished lifecycles. Defaults to false."),
+                limit = Prop("integer", "Maximum number of lifecycles to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_lifecycle",

@@ -101,7 +101,7 @@ internal sealed class ApiTokenAuthenticationHandler(
 
         var threshold = now - LastUsedThrottle;
         await db.ApiTokens
-            .Where(row => row.Id == token.Id && (row.LastUsedAt == null || row.LastUsedAt < threshold))
+            .Where(row => row.Id == token.Id && row.RevokedAt == null && (row.LastUsedAt == null || row.LastUsedAt < threshold))
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LastUsedAt, now), cancellationToken);
     }
 

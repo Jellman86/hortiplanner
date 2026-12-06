@@ -15,6 +15,12 @@ namespace Hortiplanner.Api.Mcp;
 /// <summary>Write and enrichment MCP tools requiring a read-and-write owner API token.</summary>
 internal static class McpWriteTools
 {
+    private const int MaxShortFieldLength = 200;
+    private const int MaxLongFieldLength = 2000;
+    private const int MaxPassportNumberLength = 100;
+    private const int MaxOtherRegistrationsLength = 500;
+    private const int MaxLogoBase64Chars = (CatalogueEndpoints.LargestSupplierLogo * 4 / 3) + 4;
+
     public static async Task<McpToolResult> UpsertSupplierAsync(
         JsonElement args,
         HortiplannerDbContext db,
@@ -29,10 +35,9 @@ internal static class McpWriteTools
         Supplier? supplier;
         if (created)
         {
-            var name = Clean(GetOptionalString(args, "name"));
-            if (name is null)
+            if (!TryGetRequiredText(args, "name", MaxShortFieldLength, out var name, out var nameError))
             {
-                return McpToolResult.Error("'name' is required when creating a supplier.");
+                return McpToolResult.Error(nameError!);
             }
 
             supplier = new Supplier { Name = name };
@@ -57,8 +62,7 @@ internal static class McpWriteTools
             return McpToolResult.Error(saveError);
         }
 
-        var all = await CatalogueEndpoints.ListAllSuppliersAsync(db, includeArchived: true, includeSpend: true, cancellationToken);
-        var saved = all.First(s => s.Id == supplier.Id);
+        var saved = (await CatalogueEndpoints.ListAllSuppliersAsync(db, includeArchived: true, includeSpend: true, cancellationToken, supplier.Id)).First();
         return McpToolResult.Ok(new { created, supplier = saved });
     }
 
@@ -78,9 +82,9 @@ internal static class McpWriteTools
             return McpToolResult.Error("'base64Data' is required.");
         }
 
-        if (!TryDecodeBase64Image(rawBase64, out var content))
+        if (!TryDecodeBase64Image(rawBase64, out var content, out var decodeError))
         {
-            return McpToolResult.Error("'base64Data' is not valid base64 data.");
+            return McpToolResult.Error(decodeError!);
         }
 
         var declaredType = NormalizeContentType(GetOptionalString(args, "contentType"));
@@ -121,10 +125,9 @@ internal static class McpWriteTools
         Plant? plant;
         if (created)
         {
-            var commonName = Clean(GetOptionalString(args, "commonName"));
-            if (commonName is null)
+            if (!TryGetRequiredText(args, "commonName", MaxShortFieldLength, out var commonName, out var nameError))
             {
-                return McpToolResult.Error("'commonName' is required when creating a plant.");
+                return McpToolResult.Error(nameError!);
             }
 
             plant = new Plant { CommonName = commonName };
@@ -159,8 +162,7 @@ internal static class McpWriteTools
             return McpToolResult.Error(saveError);
         }
 
-        var all = await CatalogueEndpoints.ListPlantsAsync(db, includeArchived: true, cancellationToken);
-        var saved = all.First(p => p.Id == plant.Id);
+        var saved = (await CatalogueEndpoints.GetPlantAsync(db, plant.Id, cancellationToken))!;
         return McpToolResult.Ok(new { created, plant = saved, noteAdded = noteText is not null });
     }
 
@@ -175,19 +177,12 @@ internal static class McpWriteTools
             return McpToolResult.Error(idError!);
         }
 
-        var existing = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(row => row.Id == seedStockId, cancellationToken);
-        if (existing is null)
-        {
-            return McpToolResult.Error("Seed stock item not found.");
-        }
-
-        var (request, buildError) = BuildSeedStockUpdateRequest(args, existing);
-        if (buildError is not null)
-        {
-            return McpToolResult.Error(buildError);
-        }
-
-        var result = await SeedStockEndpoints.UpdateAsync(seedStockId, request!, user, db, cancellationToken);
+        var result = await SeedStockEndpoints.UpdatePatchAsync(
+            seedStockId,
+            existing => BuildSeedStockUpdateRequest(args, existing),
+            user,
+            db,
+            cancellationToken);
         if (DescribeSeedStockResult(result) is { } failure)
         {
             return McpToolResult.Error(failure);
@@ -291,10 +286,9 @@ internal static class McpWriteTools
     {
         if (HasProperty(args, "name"))
         {
-            var name = Clean(GetOptionalString(args, "name"));
-            if (name is null)
+            if (!TryGetRequiredText(args, "name", MaxShortFieldLength, out var name, out var nameError))
             {
-                return "'name' cannot be empty.";
+                return nameError;
             }
 
             supplier.Name = name;
@@ -315,20 +309,15 @@ internal static class McpWriteTools
             supplier.TypicalLeadTimeDays = leadDays;
         }
 
-        if (!TryApplyOptionalText(args, "contactName", value => supplier.ContactName = value)
-            || !TryApplyOptionalText(args, "phone", value => supplier.Phone = value)
-            || !TryApplyOptionalText(args, "email", value => supplier.Email = value)
-            || !TryApplyOptionalText(args, "address", value => supplier.Address = value)
-            || !TryApplyOptionalText(args, "accountReference", value => supplier.AccountReference = value)
-            || !TryApplyOptionalText(args, "supplies", value => supplier.Supplies = value)
-            || !TryApplyOptionalText(args, "passportRegistrationNumber", value => supplier.PassportRegistrationNumber = value)
-            || !TryApplyOptionalText(args, "otherRegistrations", value => supplier.OtherRegistrations = value)
-            || !TryApplyOptionalText(args, "notes", value => supplier.Notes = value))
-        {
-            return "Text fields must be strings or null.";
-        }
-
-        return null;
+        return TryApplyOptionalText(args, "contactName", MaxShortFieldLength, value => supplier.ContactName = value)
+            ?? TryApplyOptionalText(args, "phone", MaxShortFieldLength, value => supplier.Phone = value)
+            ?? TryApplyOptionalText(args, "email", MaxShortFieldLength, value => supplier.Email = value)
+            ?? TryApplyOptionalText(args, "address", MaxLongFieldLength, value => supplier.Address = value)
+            ?? TryApplyOptionalText(args, "accountReference", MaxShortFieldLength, value => supplier.AccountReference = value)
+            ?? TryApplyOptionalText(args, "supplies", MaxShortFieldLength, value => supplier.Supplies = value)
+            ?? TryApplyOptionalText(args, "passportRegistrationNumber", MaxPassportNumberLength, value => supplier.PassportRegistrationNumber = value)
+            ?? TryApplyOptionalText(args, "otherRegistrations", MaxOtherRegistrationsLength, value => supplier.OtherRegistrations = value)
+            ?? TryApplyOptionalText(args, "notes", MaxLongFieldLength, value => supplier.Notes = value);
     }
 
     private static string? ApplyPlantFields(JsonElement args, Plant plant, out string? noteText)
@@ -336,10 +325,9 @@ internal static class McpWriteTools
         noteText = null;
         if (HasProperty(args, "commonName"))
         {
-            var commonName = Clean(GetOptionalString(args, "commonName"));
-            if (commonName is null)
+            if (!TryGetRequiredText(args, "commonName", MaxShortFieldLength, out var commonName, out var nameError))
             {
-                return "'commonName' cannot be empty.";
+                return nameError;
             }
 
             plant.CommonName = commonName;
@@ -356,15 +344,23 @@ internal static class McpWriteTools
             plant.XylellaHost = xylellaHost;
         }
 
-        if (HasProperty(args, "protectedVariety") && protectedVariety is { } pv)
+        if (HasProperty(args, "protectedVariety"))
         {
+            if (protectedVariety is not { } pv)
+            {
+                return "'protectedVariety' must be true or false.";
+            }
+
             plant.ProtectedVariety = pv;
         }
 
         if (HasProperty(args, "vatBand"))
         {
             var rawBand = GetOptionalString(args, "vatBand");
-            if (rawBand is null || !Enum.TryParse<VatBand>(rawBand, ignoreCase: true, out var band))
+            if (rawBand is null
+                || rawBand.Any(char.IsDigit)
+                || !Enum.TryParse<VatBand>(rawBand, ignoreCase: true, out var band)
+                || !Enum.IsDefined(band))
             {
                 return "'vatBand' must be 'Standard', 'Reduced' or 'Zero'.";
             }
@@ -372,17 +368,14 @@ internal static class McpWriteTools
             plant.VatBand = band;
         }
 
-        if (!TryApplyOptionalText(args, "variety", value => plant.Variety = value)
-            || !TryApplyOptionalText(args, "botanicalName", value => plant.BotanicalName = value)
-            || !TryApplyOptionalText(args, "category", value => plant.Category = value)
-            || !TryApplyOptionalText(args, "position", value => plant.Position = value)
-            || !TryApplyOptionalText(args, "watering", value => plant.Watering = value)
-            || !TryApplyOptionalText(args, "hardiness", value => plant.Hardiness = value))
-        {
-            return "Text fields must be strings or null.";
-        }
+        var textError = TryApplyOptionalText(args, "variety", MaxShortFieldLength, value => plant.Variety = value)
+            ?? TryApplyOptionalText(args, "botanicalName", MaxShortFieldLength, value => plant.BotanicalName = value)
+            ?? TryApplyOptionalText(args, "category", MaxShortFieldLength, value => plant.Category = value)
+            ?? TryApplyOptionalText(args, "position", MaxShortFieldLength, value => plant.Position = value)
+            ?? TryApplyOptionalText(args, "watering", MaxShortFieldLength, value => plant.Watering = value)
+            ?? TryApplyOptionalText(args, "hardiness", MaxShortFieldLength, value => plant.Hardiness = value);
 
-        return TryReadPlantNote(args, out noteText);
+        return textError ?? TryReadPlantNote(args, out noteText);
     }
 
     private static string? TryReadPlantNote(JsonElement args, out string? noteText)
@@ -418,18 +411,11 @@ internal static class McpWriteTools
             return (null, err);
         }
 
-        var unit = existing.Unit;
-        if (HasProperty(args, "unit"))
+        if (!TryReadSeedStockCoreFields(args, existing, initialAmount, out var description, out var unit, out var nextInitialAmount, out var originCountry, out var coreError))
         {
-            var rawUnit = GetOptionalString(args, "unit");
-            if (rawUnit is null || !Enum.TryParse<SeedStockUnit>(rawUnit, ignoreCase: true, out unit))
-            {
-                return (null, "'unit' must be 'Packets', 'Seeds' or 'Grams'.");
-            }
+            return (null, coreError);
         }
 
-        var description = HasProperty(args, "description") ? GetOptionalString(args, "description") ?? string.Empty : existing.Description;
-        var originCountry = HasProperty(args, "originCountry") ? GetOptionalString(args, "originCountry") ?? string.Empty : existing.OriginCountry;
         var sourceRef = ReadOptionalOverride(args, "sourceReference", existing.SourceReference, out var textErr);
         var packetSays = ReadOptionalOverride(args, "packetSays", existing.PacketSays, out var packetErr);
         var docRef = ReadOptionalOverride(args, "supplierDocumentRef", existing.SupplierDocumentRef, out var docErr);
@@ -442,7 +428,7 @@ internal static class McpWriteTools
         return (new SeedStockEndpoints.UpdateSeedStockRequest(
             description,
             unit,
-            HasProperty(args, "initialAmount") && initialAmount is { } amt ? amt : existing.InitialAmount,
+            nextInitialAmount,
             HasProperty(args, "plantId") ? plantId : existing.PlantId,
             HasProperty(args, "supplierId") ? supplierId : existing.SupplierId,
             HasProperty(args, "locationId") ? locationId : existing.LocationId,
@@ -455,10 +441,64 @@ internal static class McpWriteTools
             notes), null);
     }
 
+    private static bool TryReadSeedStockCoreFields(
+        JsonElement args,
+        SeedStock existing,
+        decimal? initialAmount,
+        out string description,
+        out SeedStockUnit unit,
+        out decimal nextInitialAmount,
+        out string originCountry,
+        out string? error)
+    {
+        description = existing.Description;
+        unit = existing.Unit;
+        nextInitialAmount = existing.InitialAmount;
+        originCountry = existing.OriginCountry;
+        error = null;
+
+        if (HasProperty(args, "unit"))
+        {
+            var rawUnit = GetOptionalString(args, "unit");
+            if (rawUnit is null
+                || rawUnit.Any(char.IsDigit)
+                || !Enum.TryParse<SeedStockUnit>(rawUnit, ignoreCase: true, out unit)
+                || !Enum.IsDefined(unit))
+            {
+                error = "'unit' must be 'Packets', 'Seeds' or 'Grams'.";
+                return false;
+            }
+        }
+
+        if (HasProperty(args, "initialAmount"))
+        {
+            if (initialAmount is not { } amt)
+            {
+                error = "'initialAmount' must be a number.";
+                return false;
+            }
+
+            nextInitialAmount = amt;
+        }
+
+        if (HasProperty(args, "description") && !TryGetRequiredText(args, "description", MaxShortFieldLength, out description, out error))
+        {
+            return false;
+        }
+
+        if (HasProperty(args, "originCountry") && !TryGetRequiredText(args, "originCountry", 2, out originCountry, out error))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     private static string? DescribeSeedStockResult(IResult result) => result switch
     {
         NoContent => null,
         NotFound => "Seed stock item not found.",
+        BadRequest<string> bad => bad.Value,
         Conflict<SeedStockEndpoints.SeedStockRefused> conflict => $"Cannot update seed stock: {conflict.Value?.Problem}.",
         _ => "One or more seed stock fields or references are not valid.",
     };
@@ -486,20 +526,26 @@ internal static class McpWriteTools
         }
     }
 
-    private static bool TryApplyOptionalText(JsonElement args, string name, Action<string?> apply)
+    private static string? TryApplyOptionalText(JsonElement args, string name, int maxLength, Action<string?> apply)
     {
         if (!HasProperty(args, name))
         {
-            return true;
+            return null;
         }
 
         if (!TryGetOptionalNullableString(args, name, out var raw))
         {
-            return false;
+            return $"'{name}' must be a string or null.";
         }
 
-        apply(Clean(raw));
-        return true;
+        var cleaned = Clean(raw);
+        if (cleaned is not null && cleaned.Length > maxLength)
+        {
+            return $"'{name}' must be at most {maxLength} characters.";
+        }
+
+        apply(cleaned);
+        return null;
     }
 
     private static string? ReadOptionalOverride(JsonElement args, string name, string? existing, out string? error)
@@ -519,28 +565,44 @@ internal static class McpWriteTools
         return raw;
     }
 
-    private static bool TryDecodeBase64Image(string input, out byte[] bytes)
+    private static bool TryDecodeBase64Image(string input, out byte[] bytes, out string? error)
     {
         bytes = [];
+        error = null;
         var payload = input;
         if (payload.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             var comma = payload.IndexOf(',', StringComparison.Ordinal);
             if (comma < 0)
             {
+                error = "'base64Data' is not valid base64 data.";
                 return false;
             }
 
             payload = payload[(comma + 1)..];
         }
 
+        payload = payload.Trim();
+        if (payload.Length > MaxLogoBase64Chars)
+        {
+            error = "Logo exceeds the 2 MB size limit.";
+            return false;
+        }
+
         try
         {
             bytes = Convert.FromBase64String(payload);
-            return bytes.Length > 0;
+            if (bytes.Length == 0)
+            {
+                error = "'base64Data' is not valid base64 data.";
+                return false;
+            }
+
+            return true;
         }
         catch (FormatException)
         {
+            error = "'base64Data' is not valid base64 data.";
             return false;
         }
     }

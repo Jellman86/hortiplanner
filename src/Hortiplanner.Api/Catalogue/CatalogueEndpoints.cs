@@ -117,9 +117,15 @@ internal static class CatalogueEndpoints
 
     private static Created<EntryCreated> CreatedEntry(string path, Guid id) => TypedResults.Created($"{path}/{id}", new EntryCreated(id));
 
-    internal static async Task<List<PlantResponse>> ListPlantsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+    internal static Task<List<PlantResponse>> ListPlantsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        QueryPlantsAsync(db, includeArchived, plantId: null, cancellationToken);
+
+    internal static async Task<PlantResponse?> GetPlantAsync(HortiplannerDbContext db, Guid plantId, CancellationToken cancellationToken = default) =>
+        (await QueryPlantsAsync(db, includeArchived: true, plantId, cancellationToken)).FirstOrDefault();
+
+    private static async Task<List<PlantResponse>> QueryPlantsAsync(HortiplannerDbContext db, bool includeArchived, Guid? plantId, CancellationToken cancellationToken) =>
         await db.Plants
-            .Where(plant => includeArchived || plant.ArchivedAt == null)
+            .Where(plant => (plantId == null || plant.Id == plantId.Value) && (includeArchived || plant.ArchivedAt == null))
             .Select(plant => new
             {
                 Plant = plant,
@@ -300,11 +306,11 @@ internal static class CatalogueEndpoints
             });
     }
 
-    internal static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken)
+    internal static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken, Guid? supplierId = null)
     {
         var rows = await db.Suppliers
             .AsNoTracking()
-            .Where(supplier => includeArchived || supplier.ArchivedAt == null)
+            .Where(supplier => (supplierId == null || supplier.Id == supplierId.Value) && (includeArchived || supplier.ArchivedAt == null))
             .Select(supplier => new
             {
                 Supplier = supplier,
@@ -315,28 +321,13 @@ internal static class CatalogueEndpoints
             .ThenBy(row => row.Supplier.Name)
             .ToListAsync(cancellationToken);
 
-        var logos = (await db.SupplierLogos.AsNoTracking().Select(logo => logo.SupplierId).ToListAsync(cancellationToken)).ToHashSet();
+        var logos = (await db.SupplierLogos
+            .AsNoTracking()
+            .Where(logo => supplierId == null || logo.SupplierId == supplierId.Value)
+            .Select(logo => logo.SupplierId)
+            .ToListAsync(cancellationToken)).ToHashSet();
 
-        Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)> stats = [];
-        if (includeSpend)
-        {
-            var purchaseRows = await db.Purchases
-                .AsNoTracking()
-                .Where(purchase => purchase.VoidedAt == null)
-                .Select(purchase => new
-                {
-                    purchase.SupplierId,
-                    purchase.PurchasedOn,
-                    Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
-                })
-                .ToListAsync(cancellationToken);
-
-            stats = purchaseRows
-                .GroupBy(row => row.SupplierId)
-                .ToDictionary(
-                    group => group.Key,
-                    group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
-        }
+        var stats = includeSpend ? await LoadSupplierSpendStatsAsync(db, supplierId, cancellationToken) : [];
 
         return rows.ConvertAll(row =>
         {
@@ -360,6 +351,29 @@ internal static class CatalogueEndpoints
                 hasStats ? spend.LastOn : null,
                 hasStats ? spend.Total : (includeSpend ? 0m : null));
         });
+    }
+
+    private static async Task<Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)>> LoadSupplierSpendStatsAsync(
+        HortiplannerDbContext db,
+        Guid? supplierId,
+        CancellationToken cancellationToken)
+    {
+        var purchaseRows = await db.Purchases
+            .AsNoTracking()
+            .Where(purchase => purchase.VoidedAt == null && (supplierId == null || purchase.SupplierId == supplierId.Value))
+            .Select(purchase => new
+            {
+                purchase.SupplierId,
+                purchase.PurchasedOn,
+                Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
+            })
+            .ToListAsync(cancellationToken);
+
+        return purchaseRows
+            .GroupBy(row => row.SupplierId)
+            .ToDictionary(
+                group => group.Key,
+                group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
     }
 
     internal static string? DetectLogoContentType(ReadOnlySpan<byte> content)
