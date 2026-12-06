@@ -453,21 +453,25 @@
 
   .logo-preview {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
-    width: 3.75rem;
-    height: 3.75rem;
+    width: 7rem;
+    height: 4rem;
+    padding: 0.25rem 0.45rem;
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 0.75rem;
-    background: var(--surface);
+    background: var(--paper, #ffffff);
   }
 
   .logo-preview img {
-    width: 100%;
-    height: 100%;
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
-    padding: 2px;
   }
 
   .logo-picker-actions {

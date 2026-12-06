@@ -97,14 +97,14 @@ describe("lifecycles helpers", () => {
     expect(gapped[0].state).toBe("gap");
     expect(gapped[2].state).toBe("now");
 
-    // When an invoice IS linked and only the plant match is missing, Bought stays done and Seed store flags the gap.
+    // Unsown seed stock awaiting a plant match highlights Seed store as the current stage calmly rather than flagging a gap.
     const unmatchedSeed = milestoneStops(
       sampleSummary({
         stage: "SeedStore",
         hasPurchaseLink: true,
         hasProvenanceGap: true,
         provenanceGapReason: "MissingPlant",
-        purchaseReference: "SS299422",
+        purchaseReference: "EX-4012",
         batchCount: 0,
         germinatedTotal: 0,
         growingNow: 0,
@@ -112,9 +112,35 @@ describe("lifecycles helpers", () => {
       }),
     );
     expect(unmatchedSeed[0].state).toBe("done");
-    expect(unmatchedSeed[0].sub).toBe("SS299422");
-    expect(unmatchedSeed[1].state).toBe("gap");
-    expect(unmatchedSeed[1].sub).toBe("Match plant");
+    expect(unmatchedSeed[0].sub).toBe("EX-4012");
+    expect(unmatchedSeed[1].state).toBe("now");
+    expect(unmatchedSeed[1].sub).toBe("In seed store");
+
+    // Once sown without a plant match, or when origin is missing on seed stock, Seed store flags the gap.
+    const sownUnmatchedSeed = milestoneStops(
+      sampleSummary({
+        stage: "Sown",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingPlant",
+        purchaseReference: "EX-4012",
+        batchCount: 1,
+      }),
+    );
+    expect(sownUnmatchedSeed[1].state).toBe("gap");
+    expect(sownUnmatchedSeed[1].sub).toBe("Match plant");
+
+    const missingOriginSeed = milestoneStops(
+      sampleSummary({
+        stage: "SeedStore",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingOrigin",
+        batchCount: 0,
+      }),
+    );
+    expect(missingOriginSeed[1].state).toBe("gap");
+    expect(missingOriginSeed[1].sub).toBe("Add origin");
     expect(mapProductionStageToLifecycleFilter("Ready")).toBe("ready");
     expect(mapProductionStageToLifecycleFilter("PottedOn")).toBe("growing");
     expect(isGrowingLifecycleStage("Growing")).toBe(true);

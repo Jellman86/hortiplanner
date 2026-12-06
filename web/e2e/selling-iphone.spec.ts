@@ -29,6 +29,18 @@ async function standIn(page: Page, off: string[]) {
         "BenchStations",
       ].map((feature) => ({ feature, on: !off.includes(feature) })),
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
+      "/api/passport-register": {
+        operator: {
+          nurseryName: "Croft View Nursery",
+          registrationNumber: "123456",
+          authorisationRenewsOn: "2027-04-01",
+        },
+        from: "2023-12-06",
+        to: "2026-12-06",
+        issued: [],
+        received: [],
+        examinations: [],
+      },
     };
     await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
   });
@@ -45,22 +57,20 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
   await expect(sidebar(page).getByRole("button")).toHaveText([
     "Record work",
     "Production",
+    "Seed store",
     "Plants",
     "Places",
     "Selling",
     "Buying",
+    "Plant passports",
     "Money and figures",
   ]);
 
-  // Selling opens on Invoices, with its other pages in a row under the heading.
+  // Selling opens on Invoices, with Customers in a row under the heading.
   await sidebar(page).getByRole("button", { name: "Selling" }).click();
   await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
   const row = page.getByRole("navigation", { name: "Selling" });
-  await expect(row.getByRole("button")).toHaveText([
-    "Invoices",
-    "Customers",
-    "Consignments",
-  ]);
+  await expect(row.getByRole("button")).toHaveText(["Invoices", "Customers"]);
   await expect(row.getByRole("button", { name: "Invoices" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -73,7 +83,20 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(crumbs).toContainText("Selling");
 
-  // With trade invoices and plant passports both off, there's nothing to sell from here.
+  // Plant passports opens on Plant health register, with Consignments beside it.
+  await sidebar(page).getByRole("button", { name: "Plant passports" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Plant health register" }),
+  ).toBeVisible();
+  const passportsRow = page.getByRole("navigation", {
+    name: "Plant passports",
+  });
+  await expect(passportsRow.getByRole("button")).toHaveText([
+    "Plant health register",
+    "Consignments",
+  ]);
+
+  // With trade invoices and plant passports both off, Selling and Plant passports both hide.
   await standIn(page, ["Invoices", "Passports"]);
   await page.reload();
   await expect(
@@ -81,6 +104,9 @@ test("on a desk the sidebar has the places, and Selling goes when nothing in it 
   ).toBeVisible();
   await expect(
     sidebar(page).getByRole("button", { name: "Selling" }),
+  ).toHaveCount(0);
+  await expect(
+    sidebar(page).getByRole("button", { name: "Plant passports" }),
   ).toHaveCount(0);
 });
 
@@ -95,10 +121,12 @@ test("on a phone More lists the places that aren't in the bar below", async ({
     .click();
   await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Seed store",
     "Plants",
     "Places",
     "Selling",
     "Buying",
+    "Plant passports",
     "Money and figures",
   ]);
   // Purchases is off, so Buying is just Suppliers; and Trace a batch is on Production.

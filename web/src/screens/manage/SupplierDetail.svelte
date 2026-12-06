@@ -80,18 +80,20 @@
 
   <header class="card stack supplier-header">
     <div class="supplier-head-row">
-      <SupplierBadge
-        supplierId={supplier.id}
-        name={supplier.name}
-        hasLogo={supplier.hasLogo}
-        cacheKey={logoCacheKey}
-        size="lg"
-      />
-      <div class="supplier-title-copy">
-        <h1>{supplier.name}</h1>
-        {#if supplier.supplies}
-          <p class="muted">{supplier.supplies}</p>
-        {/if}
+      <div class="supplier-identity">
+        <SupplierBadge
+          supplierId={supplier.id}
+          name={supplier.name}
+          hasLogo={supplier.hasLogo}
+          cacheKey={logoCacheKey}
+          size="lg"
+        />
+        <div class="supplier-title-copy">
+          <h1>{supplier.name}</h1>
+          {#if supplier.supplies}
+            <p class="muted">{supplier.supplies}</p>
+          {/if}
+        </div>
       </div>
       <div class="supplier-actions">
         <button
@@ -135,7 +137,11 @@
       {#if supplier.typicalLeadTimeDays !== null && supplier.typicalLeadTimeDays !== undefined}
         <div>
           <span class="muted">Typical lead time</span>
-          <strong>{supplier.typicalLeadTimeDays} days</strong>
+          <strong>
+            {supplier.typicalLeadTimeDays === 1
+              ? "1 day"
+              : `${supplier.typicalLeadTimeDays} days`}
+          </strong>
         </div>
       {/if}
     </div>
@@ -260,26 +266,40 @@
   .supplier-head-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 1rem 1.25rem;
     align-items: center;
+    justify-content: space-between;
+  }
+
+  .supplier-identity {
+    display: flex;
+    flex: 1 1 18rem;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    align-items: center;
+    min-width: 0;
   }
 
   .supplier-title-copy {
-    flex: 1 1 14rem;
+    flex: 1 1 10rem;
     min-width: 0;
   }
 
   .supplier-title-copy h1 {
     margin: 0;
     font-size: 1.5rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   .supplier-title-copy p {
-    margin: 0.2rem 0 0;
+    margin: 0.25rem 0 0;
+    line-height: 1.35;
   }
 
   .supplier-actions {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
@@ -292,14 +312,22 @@
   .supplier-facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.5rem;
-    padding-top: 0.75rem;
+    gap: 0.85rem 1.75rem;
+    padding-top: 0.8rem;
     border-top: 1px solid var(--line);
   }
 
   .supplier-facts > div {
     display: grid;
     gap: 0.15rem;
+  }
+
+  .supplier-facts .muted {
+    font-size: 0.85rem;
+  }
+
+  .supplier-facts strong {
+    font-variant-numeric: tabular-nums;
   }
 
   .supplier-details-grid {
@@ -363,8 +391,11 @@
     font-weight: 400;
   }
 
-  .supplier-purchase-btn:hover {
-    border-color: var(--primary);
+  .supplier-purchase-btn:hover:not(:disabled) {
+    border-color: var(--border);
+    background: var(--surface);
+    color: inherit;
+    box-shadow: var(--shadow-lift);
   }
 
   .sp-main {

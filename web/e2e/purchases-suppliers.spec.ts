@@ -29,7 +29,8 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
       supplies: "Vegetable and flower seed",
       typicalLeadTimeDays: 3,
       passportRegistrationNumber: "GB 12345",
-      otherRegistrations: null,
+      otherRegistrations:
+        "DEFRA Seed Merchant 40123 · Organic Certification UK-ORG-09",
       notes: "Reliable germination",
       archived: false,
       hasLogo: false,
@@ -299,4 +300,47 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   expect(uploadedLogo).toBe(true);
   await expect(page.getByText("Organic herb seed")).toBeVisible();
   await expect(page.getByText("GB 77777")).toBeVisible();
+
+  // Back on the Suppliers grid: verify landscape logo badge, aligned card footers, clean stats and search bar.
+  await button(page, "Back to suppliers").click();
+  await expect(page.getByRole("heading", { name: "Suppliers" })).toBeVisible();
+  const searchInput = page.getByPlaceholder(
+    "Search suppliers, what they supply or passport number...",
+  );
+  await expect(searchInput).toBeVisible();
+
+  const chilternCard = page.getByRole("button", { name: /Chiltern Seeds/ });
+  await expect(chilternCard).toContainText("Passport GB 12345");
+  await expect(chilternCard).toContainText("£30.00");
+  await expect(chilternCard).toContainText("1 purchase");
+  await expect(chilternCard).not.toContainText("(1)");
+
+  const meadowCard = page.getByRole("button", { name: /Meadow Seed Co/ });
+  await expect(meadowCard).toContainText("No purchases yet");
+  await expect(meadowCard).not.toContainText("£0.00");
+  const meadowBadge = meadowCard.locator(".supplier-badge.has-image");
+  await expect(meadowBadge).toBeVisible();
+  const badgeBox = await meadowBadge.boundingBox();
+  expect(badgeBox).not.toBeNull();
+  expect(badgeBox!.width).toBeGreaterThan(badgeBox!.height * 1.4);
+
+  const footBoxes = await page
+    .locator(".supplier-card-foot")
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom };
+      }),
+    );
+  expect(footBoxes.length).toBe(3);
+  const firstRowBottom = footBoxes[0].bottom;
+  for (const box of footBoxes) {
+    expect(Math.abs(box.bottom - firstRowBottom)).toBeLessThanOrEqual(2);
+  }
+
+  await expectAccessible(page, "Suppliers grid desktop");
+
+  await searchInput.fill("Meadow");
+  await expect(meadowCard).toBeVisible();
+  await expect(chilternCard).toHaveCount(0);
 });

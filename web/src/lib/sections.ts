@@ -14,6 +14,7 @@ import ReceiptText from "@lucide/svelte/icons/receipt-text";
 import RouteIcon from "@lucide/svelte/icons/route";
 import ScanLine from "@lucide/svelte/icons/scan-line";
 import Scissors from "@lucide/svelte/icons/scissors";
+import ShieldCheck from "@lucide/svelte/icons/shield-check";
 import ShoppingCart from "@lucide/svelte/icons/shopping-cart";
 import Sprout from "@lucide/svelte/icons/sprout";
 import Thermometer from "@lucide/svelte/icons/thermometer";
@@ -49,7 +50,15 @@ export type ManageSection =
 export type HubPage = "production" | ManageSection;
 
 export type HubName =
-  "home" | "production" | "plants" | "places" | "selling" | "buying" | "money";
+  | "home"
+  | "production"
+  | "seed-stock"
+  | "plants"
+  | "places"
+  | "selling"
+  | "buying"
+  | "passports"
+  | "money";
 
 export type HubItem = {
   page: HubPage;
@@ -106,13 +115,6 @@ export const hubs: Hub[] = [
         parent: "lifecycles",
       },
       {
-        page: "seed-stock",
-        label: "Seed stock",
-        icon: PackageOpen,
-        listed: false,
-        parent: "lifecycles",
-      },
-      {
         page: "trace",
         label: "Trace a batch",
         icon: RouteIcon,
@@ -120,16 +122,14 @@ export const hubs: Hub[] = [
         listed: false,
         parent: "lifecycles",
       },
-      {
-        page: "register",
-        label: "Plant health register",
-        icon: ClipboardCheck,
-        features: ["Passports"],
-        ownerOnly: true,
-        listed: false,
-        parent: "lifecycles",
-      },
     ],
+  },
+  {
+    hub: "seed-stock",
+    label: "Seed store",
+    icon: PackageOpen,
+    inPhoneBar: false,
+    items: [{ page: "seed-stock", label: "Seed store", icon: PackageOpen }],
   },
   {
     hub: "plants",
@@ -183,13 +183,6 @@ export const hubs: Hub[] = [
         features: ["Invoices", "Passports"],
         ownerOnly: true,
       },
-      {
-        page: "consignments",
-        label: "Consignments",
-        icon: Package,
-        features: ["Passports"],
-        ownerOnly: true,
-      },
     ],
   },
   {
@@ -206,6 +199,28 @@ export const hubs: Hub[] = [
         ownerOnly: true,
       },
       { page: "suppliers", label: "Suppliers", icon: Truck, ownerOnly: true },
+    ],
+  },
+  {
+    hub: "passports",
+    label: "Plant passports",
+    icon: ShieldCheck,
+    inPhoneBar: false,
+    items: [
+      {
+        page: "register",
+        label: "Plant health register",
+        icon: ClipboardCheck,
+        features: ["Passports"],
+        ownerOnly: true,
+      },
+      {
+        page: "consignments",
+        label: "Consignments",
+        icon: Package,
+        features: ["Passports"],
+        ownerOnly: true,
+      },
     ],
   },
   {

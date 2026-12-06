@@ -25,10 +25,11 @@
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
-  import { plantName, type BatchPrefill } from "../../lib/work";
+  import type { BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
+  import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LifecyclePathway from "./LifecyclePathway.svelte";
   import SeedStockDetail from "./SeedStockDetail.svelte";
@@ -440,6 +441,9 @@
       {onStartBatch}
       {onTrace}
       {onOpenPurchase}
+      onPlantCreated={(plant) => {
+        plants = [...plants.filter((p) => p.id !== plant.id), plant];
+      }}
     />
   {:else if mode === "add"}
     <div class="stack seed-wizard">
@@ -486,17 +490,15 @@
                   placeholder="Tomato Moneymaker — 250 seeds"
                 />
               </label>
-              <label>
-                Plant (optional — can be linked later)
-                <select bind:value={plantId}>
-                  <option value="">Not linked yet</option>
-                  {#each plants as plant (plant.id)}
-                    <option value={plant.id}
-                      >{plantName(plant.commonName, plant.variety)}</option
-                    >
-                  {/each}
-                </select>
-              </label>
+              <SeedPlantPicker
+                bind:plantId
+                {plants}
+                label="Plant (optional, can be linked later)"
+                disabled={busy}
+                onPlantCreated={(plant) => {
+                  plants = [...plants.filter((p) => p.id !== plant.id), plant];
+                }}
+              />
               <div class="stack tight">
                 <span class="field-label">Unit</span>
                 <div class="segmented" role="group" aria-label="Unit">

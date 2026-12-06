@@ -1,8 +1,76 @@
+import { addDays, isoDay } from "./days";
 import { plainDay } from "./vatRates";
 import type { Schemas } from "./types";
 
 export type Register = Schemas["PassportRegister"];
 export type RegisterOperator = Schemas["RegisterOperator"];
+
+export type OperatorAuthorisationState = {
+  kind: "authorised" | "attention";
+  label: string;
+};
+
+/** Summarises whether the nursery's APHA registration and passport authorisation are ready for inspection. */
+export function operatorAuthorisationState(
+  operator: RegisterOperator,
+  todayIso = isoDay(new Date()),
+): OperatorAuthorisationState {
+  if (!operator.registrationNumber?.trim()) {
+    return { kind: "attention", label: "Registration number missing" };
+  }
+
+  if (!operator.authorisationRenewsOn) {
+    return { kind: "attention", label: "Renewal date not recorded" };
+  }
+
+  if (operator.authorisationRenewsOn < todayIso) {
+    return { kind: "attention", label: "Authorisation renewal overdue" };
+  }
+
+  if (operator.authorisationRenewsOn <= addDays(todayIso, 60)) {
+    return { kind: "attention", label: "Renewal due soon" };
+  }
+
+  return { kind: "authorised", label: "Authorised to issue passports" };
+}
+
+export type RegisterDatePreset = {
+  key: "three-years" | "this-year" | "ninety-days";
+  label: string;
+  from: string;
+  to: string;
+};
+
+/** Standard inspection spans: the statutory three-year lookback, the current calendar year, and the last 90 days. */
+export function registerDatePresets(today = new Date()): RegisterDatePreset[] {
+  const to = isoDay(today);
+  const threeYearsAgo = new Date(
+    today.getFullYear() - 3,
+    today.getMonth(),
+    today.getDate(),
+  );
+
+  return [
+    {
+      key: "three-years",
+      label: "Last 3 years",
+      from: isoDay(threeYearsAgo),
+      to,
+    },
+    {
+      key: "this-year",
+      label: "This year",
+      from: `${today.getFullYear()}-01-01`,
+      to,
+    },
+    {
+      key: "ninety-days",
+      label: "Last 90 days",
+      from: addDays(to, -90),
+      to,
+    },
+  ];
+}
 
 /** The nursery's plant health registration, as sentences an inspector can read at a glance. */
 export function operatorSentences(operator: RegisterOperator): string[] {

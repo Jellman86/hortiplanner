@@ -493,8 +493,10 @@ const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
   lifecycles:
     "production lifecycles growing stock trays stages ready provenance seeds",
   production: "trays bulk work growing stock stages ready choose several",
-  "seed-stock": "seed store packets grams lots",
+  "seed-stock": "seed stock store packets grams lots",
   trace: "traceability report history batch",
+  register:
+    "plant health register apha passports issued received examinations inspection",
   plants: "catalogue species varieties",
   mothers: "cuttings stock plants",
   places: "locations greenhouses benches polytunnels map",
@@ -640,9 +642,11 @@ export function suggestions(context: SearchContext): SearchGroup[] {
     "action:home",
     "action:start",
     "page:lifecycles",
+    "page:seed-stock",
     "page:plants",
     "page:places",
     "page:invoices",
+    "page:register",
     "page:money",
     "action:needs",
   ];

@@ -1,7 +1,14 @@
 <script lang="ts">
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
   import Download from "@lucide/svelte/icons/download";
+  import Inbox from "@lucide/svelte/icons/inbox";
   import Printer from "@lucide/svelte/icons/printer";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Send from "@lucide/svelte/icons/send";
+  import Settings from "@lucide/svelte/icons/settings";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import ShieldExclamationPoint from "@lucide/svelte/icons/shield-exclamation-point";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { dayLabel, momentLabel } from "../../lib/dates";
@@ -9,10 +16,13 @@
   import {
     countWords,
     csvLink,
+    operatorAuthorisationState,
     operatorSentences,
     receivedStatus,
+    registerDatePresets,
     spanSentence,
     type Register,
+    type RegisterDatePreset,
   } from "../../lib/register";
   import { attempt } from "../../lib/types";
   import HubNav from "../HubNav.svelte";
@@ -22,21 +32,33 @@
   let {
     onBack,
     onTrace,
-  }: { onBack: () => void; onTrace: (batchId: string) => void } = $props();
+    onOpenNurseryDetails,
+    onOpenConsignments,
+  }: {
+    onBack: () => void;
+    onTrace: (batchId: string) => void;
+    onOpenNurseryDetails?: () => void;
+    onOpenConsignments?: () => void;
+  } = $props();
 
   const today = new Date();
-  // Three years back, as long as issued passports must be kept.
-  const threeYearsAgo = new Date(
-    today.getFullYear() - 3,
-    today.getMonth(),
-    today.getDate(),
-  );
+  const todayIso = isoDay(today);
+  const presets = registerDatePresets(today);
 
-  let from = $state(isoDay(threeYearsAgo));
-  let to = $state(isoDay(today));
+  let from = $state(presets[0].from);
+  let to = $state(presets[0].to);
   let register = $state<Register | null>(null);
   let problem = $state("");
   let busy = $state(false);
+
+  const authState = $derived(
+    register ? operatorAuthorisationState(register.operator, todayIso) : null,
+  );
+
+  const activePreset = $derived(
+    presets.find((preset) => preset.from === from && preset.to === to)?.key ??
+      null,
+  );
 
   const load = () =>
     attempt(
@@ -47,7 +69,7 @@
             params: { query: { from, to } },
           });
 
-          if (data) {
+          if (data && data.operator) {
             register = data;
             problem = "";
           } else {
@@ -72,6 +94,18 @@
     void load();
   }
 
+  function applyPreset(preset: RegisterDatePreset) {
+    from = preset.from;
+    to = preset.to;
+    void load();
+  }
+
+  function jumpTo(sectionId: string) {
+    document
+      .getElementById(sectionId)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   const issuedOrigin = (row: Register["issued"][number]) =>
     row.activeGrowthConfirmed === true
       ? `${row.originRule} Active growth was confirmed.`
@@ -81,26 +115,165 @@
 <main class="register">
   <h1>Plant health register</h1>
   <HubNav page="register" />
+  <p class="muted register-subtitle">
+    This is the nursery's plant health register for APHA inspections. It brings
+    together the plant passports you have issued, the passports you have
+    received and the examinations you have recorded, kept for at least three
+    years.
+  </p>
+
+  {#if register && authState}
+    <section
+      class="card register-operator"
+      class:is-attention={authState.kind === "attention"}
+      aria-label="Operator registration"
+    >
+      <div class="register-operator-head">
+        <div class="register-operator-identity">
+          <span
+            class="register-operator-badge"
+            class:is-authorised={authState.kind === "authorised"}
+            class:is-attention={authState.kind === "attention"}
+            aria-hidden="true"
+          >
+            {#if authState.kind === "authorised"}
+              <ShieldCheck size={22} />
+            {:else}
+              <ShieldExclamationPoint size={22} />
+            {/if}
+          </span>
+          <div class="register-operator-titles">
+            <span class="register-operator-kicker"
+              >APHA professional operator</span
+            >
+            <strong class="register-operator-number">
+              {register.operator.registrationNumber?.trim() ||
+                "Registration number not recorded"}
+            </strong>
+          </div>
+        </div>
+
+        <div class="register-operator-actions">
+          <span
+            class="register-status-pill"
+            class:is-authorised={authState.kind === "authorised"}
+            class:is-attention={authState.kind === "attention"}
+          >
+            {authState.label}
+          </span>
+          {#if onOpenNurseryDetails}
+            <button
+              type="button"
+              class="link-button no-print"
+              onclick={onOpenNurseryDetails}
+            >
+              <Settings size={16} aria-hidden="true" />
+              Update in Nursery details
+            </button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="register-operator-copy">
+        {#each operatorSentences(register.operator) as sentence (sentence)}
+          <p>{sentence}</p>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
   {#if register}
-    <div class="card register-operator">
-      {#each operatorSentences(register.operator) as sentence (sentence)}
-        <p>{sentence}</p>
-      {/each}
+    <div class="register-summary" role="region" aria-label="Register summary">
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-issued")}
+      >
+        <span class="register-kpi-label">
+          <Send size={17} aria-hidden="true" />
+          Passports issued
+        </span>
+        <strong class="register-kpi-value">{register.issued.length}</strong>
+        <span class="register-kpi-note"
+          >{countWords(register.issued.length, "passport", "passports")} in these
+          dates</span
+        >
+      </button>
+
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-received")}
+      >
+        <span class="register-kpi-label">
+          <Inbox size={17} aria-hidden="true" />
+          Passports received
+        </span>
+        <strong class="register-kpi-value">{register.received.length}</strong>
+        <span class="register-kpi-note"
+          >{countWords(register.received.length, "passport", "passports")} in these
+          dates</span
+        >
+      </button>
+
+      <button
+        type="button"
+        class="register-kpi"
+        onclick={() => jumpTo("register-section-examinations")}
+      >
+        <span class="register-kpi-label">
+          <ClipboardCheck size={17} aria-hidden="true" />
+          Examinations
+        </span>
+        <strong class="register-kpi-value"
+          >{register.examinations.length}</strong
+        >
+        <span class="register-kpi-note"
+          >{countWords(
+            register.examinations.length,
+            "examination",
+            "examinations",
+          )} in these dates</span
+        >
+      </button>
     </div>
   {/if}
 
-  <form class="register-span no-print" onsubmit={show}>
-    <label>From <input type="date" bind:value={from} max={to} required /></label
+  <div class="card register-toolbar no-print">
+    <div
+      class="chips register-presets"
+      role="group"
+      aria-label="Quick date ranges"
     >
-    <label>To <input type="date" bind:value={to} min={from} required /></label>
-    <button type="submit" class="secondary" disabled={busy}
-      ><RefreshCw size={16} aria-hidden="true" /> Show these dates</button
-    >
-    <button type="button" class="secondary" onclick={() => window.print()}
-      ><Printer size={16} aria-hidden="true" /> Print the register</button
-    >
-  </form>
+      {#each presets as preset (preset.key)}
+        <button
+          type="button"
+          aria-pressed={activePreset === preset.key}
+          disabled={busy}
+          onclick={() => applyPreset(preset)}
+        >
+          {preset.label}
+        </button>
+      {/each}
+    </div>
+
+    <form class="register-span" onsubmit={show}>
+      <label class="register-date-field"
+        >From <input type="date" bind:value={from} max={to} required /></label
+      >
+      <label class="register-date-field"
+        >To <input type="date" bind:value={to} min={from} required /></label
+      >
+      <div class="register-span-actions">
+        <button type="submit" class="secondary" disabled={busy}
+          ><RefreshCw size={16} aria-hidden="true" /> Show these dates</button
+        >
+        <button type="button" class="secondary" onclick={() => window.print()}
+          ><Printer size={16} aria-hidden="true" /> Print the register</button
+        >
+      </div>
+    </form>
+  </div>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -109,25 +282,53 @@
       {spanSentence(register.from, register.to)}
     </p>
 
-    <section aria-labelledby="register-issued">
+    <section
+      id="register-section-issued"
+      class="card register-section"
+      aria-labelledby="register-issued"
+    >
       <div class="register-heading">
-        <h2 id="register-issued">Passports issued</h2>
-        <span class="muted"
-          >{countWords(register.issued.length, "passport", "passports")}</span
-        >
-        <a
-          class="small-button no-print"
-          href={csvLink("issued", register.from, register.to)}
-          download
-          ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
-        >
+        <div class="register-heading-title">
+          <Send size={18} aria-hidden="true" class="register-section-icon" />
+          <h2 id="register-issued">Passports issued</h2>
+          <span class="register-count-pill"
+            >{countWords(register.issued.length, "passport", "passports")}</span
+          >
+        </div>
+        {#if register.issued.length > 0}
+          <a
+            class="small-button no-print"
+            href={csvLink("issued", register.from, register.to)}
+            download
+            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
+          >
+        {/if}
       </div>
+
       {#if register.issued.length === 0}
-        <p class="note-empty muted">No passports were issued in these dates.</p>
+        <div class="register-empty">
+          <p class="register-empty-title">
+            No passports were issued in these dates.
+          </p>
+          <p class="muted">
+            When you issue a plant passport for a consignment package, it will
+            appear here automatically.
+          </p>
+          {#if onOpenConsignments}
+            <button
+              type="button"
+              class="link-button no-print"
+              onclick={onOpenConsignments}
+            >
+              <ArrowRight size={16} aria-hidden="true" />
+              Open consignments
+            </button>
+          {/if}
+        </div>
       {:else}
         <div class="narrow-only stack">
           {#each register.issued as row (row.id)}
-            <div class="card register-card">
+            <div class="register-row-card">
               <strong
                 >{dayLabel(row.issuedOn)}: {row.quantity} to {row.issuedTo}</strong
               >
@@ -225,27 +426,47 @@
       {/if}
     </section>
 
-    <section aria-labelledby="register-received">
+    <section
+      id="register-section-received"
+      class="card register-section"
+      aria-labelledby="register-received"
+    >
       <div class="register-heading">
-        <h2 id="register-received">Passports received</h2>
-        <span class="muted"
-          >{countWords(register.received.length, "passport", "passports")}</span
-        >
-        <a
-          class="small-button no-print"
-          href={csvLink("received", register.from, register.to)}
-          download
-          ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
-        >
+        <div class="register-heading-title">
+          <Inbox size={18} aria-hidden="true" class="register-section-icon" />
+          <h2 id="register-received">Passports received</h2>
+          <span class="register-count-pill"
+            >{countWords(
+              register.received.length,
+              "passport",
+              "passports",
+            )}</span
+          >
+        </div>
+        {#if register.received.length > 0}
+          <a
+            class="small-button no-print"
+            href={csvLink("received", register.from, register.to)}
+            download
+            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
+          >
+        {/if}
       </div>
+
       {#if register.received.length === 0}
-        <p class="note-empty muted">
-          No passports were received in these dates.
-        </p>
+        <div class="register-empty">
+          <p class="register-empty-title">
+            No passports were received in these dates.
+          </p>
+          <p class="muted">
+            Record a supplier's plant passport on a tray or in Seed store when
+            bought-in plants or regulated seed arrive.
+          </p>
+        </div>
       {:else}
         <div class="narrow-only stack">
           {#each register.received as row (row.id)}
-            <div class="card register-card">
+            <div class="register-row-card">
               <strong>{dayLabel(row.receivedOn)}: from {row.supplier}</strong>
               <span>{row.plantName}, {row.partA}</span>
               <span class="muted"
@@ -325,31 +546,51 @@
       {/if}
     </section>
 
-    <section aria-labelledby="register-examinations">
+    <section
+      id="register-section-examinations"
+      class="card register-section"
+      aria-labelledby="register-examinations"
+    >
       <div class="register-heading">
-        <h2 id="register-examinations">Examinations</h2>
-        <span class="muted"
-          >{countWords(
-            register.examinations.length,
-            "examination",
-            "examinations",
-          )}</span
-        >
-        <a
-          class="small-button no-print"
-          href={csvLink("examinations", register.from, register.to)}
-          download
-          ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
-        >
+        <div class="register-heading-title">
+          <ClipboardCheck
+            size={18}
+            aria-hidden="true"
+            class="register-section-icon"
+          />
+          <h2 id="register-examinations">Examinations</h2>
+          <span class="register-count-pill"
+            >{countWords(
+              register.examinations.length,
+              "examination",
+              "examinations",
+            )}</span
+          >
+        </div>
+        {#if register.examinations.length > 0}
+          <a
+            class="small-button no-print"
+            href={csvLink("examinations", register.from, register.to)}
+            download
+            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
+          >
+        {/if}
       </div>
+
       {#if register.examinations.length === 0}
-        <p class="note-empty muted">
-          No examinations were recorded in these dates.
-        </p>
+        <div class="register-empty">
+          <p class="register-empty-title">
+            No examinations were recorded in these dates.
+          </p>
+          <p class="muted">
+            You can record routine checks and pre-passport examinations on any
+            tray's page.
+          </p>
+        </div>
       {:else}
         <div class="narrow-only stack">
           {#each register.examinations as row (row.id)}
-            <div class="card register-card">
+            <div class="register-row-card">
               <strong
                 >{momentLabel(row.examinedAt)}{row.trayCode
                   ? `, tray ${row.trayCode}`
@@ -405,55 +646,351 @@
 </main>
 
 <style>
-  .register-operator p {
-    margin: 0;
+  .register-subtitle {
+    max-width: 50rem;
+    margin: 0 0 1.1rem;
   }
 
   .register-operator {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.85rem;
     margin-bottom: 1rem;
+    padding: 1.1rem 1.2rem;
+    border: 1px solid var(--line);
+  }
+
+  .register-operator.is-attention {
+    border-color: var(--callout-warm-border);
+    background: var(--callout-warm);
+  }
+
+  .register-operator-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
+  .register-operator-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  .register-operator-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--surface-subtle);
+    color: var(--primary);
+  }
+
+  .register-operator-badge.is-authorised {
+    border-color: var(--growing-border);
+    background: var(--growing-tag-bg);
+    color: var(--growing-tag-text);
+  }
+
+  .register-operator-badge.is-attention {
+    border-color: var(--callout-icon-border);
+    background: var(--callout-icon-bg);
+    color: var(--warning);
+  }
+
+  .register-operator-titles {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .register-operator-kicker {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .register-operator-number {
+    font-family: var(--heading);
+    font-size: 1.25rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .register-operator-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
+  }
+
+  .register-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.25rem 0.72rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .register-status-pill::before {
+    content: "";
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: currentcolor;
+  }
+
+  .register-status-pill.is-authorised {
+    border-color: var(--growing-border);
+    background: var(--growing-tag-bg);
+    color: var(--growing-tag-text);
+  }
+
+  .register-status-pill.is-attention {
+    border-color: var(--callout-warm-border);
+    background: var(--callout-icon-bg);
+    color: var(--warning);
+  }
+
+  .register-operator-copy {
+    display: grid;
+    gap: 0.3rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .register-operator-copy p {
+    margin: 0;
+  }
+
+  .register-summary {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+  }
+
+  @media (min-width: 600px) {
+    .register-summary {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.8rem;
+    }
+  }
+
+  .register-kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
+    width: 100%;
+    min-height: 0;
+    padding: 0.9rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-weight: 400;
+    text-align: left;
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease,
+      box-shadow 0.14s ease;
+  }
+
+  @media (min-width: 600px) {
+    .register-kpi {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.3rem;
+      padding: 1rem 1.15rem;
+    }
+  }
+
+  .register-kpi:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--surface-subtle);
+    box-shadow: var(--shadow-lift);
+    color: var(--text);
+  }
+
+  .register-kpi-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .register-kpi-value {
+    font-family: var(--heading);
+    font-size: 1.75rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .register-kpi:hover:not(:disabled) .register-kpi-value {
+    color: var(--primary);
+  }
+
+  .register-kpi-note {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+
+  .register-toolbar {
+    display: grid;
+    gap: 0.85rem;
+    margin-bottom: 0.85rem;
+    padding: 1rem 1.15rem;
+  }
+
+  .register-presets {
+    align-items: center;
   }
 
   .register-span {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 0.6rem 0.75rem;
-    margin-bottom: 0.75rem;
+    gap: 0.65rem 0.85rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
   }
 
-  .register-span label {
-    flex: 0 1 11rem;
+  .register-date-field {
+    flex: 1 1 9.5rem;
+    min-width: 0;
+    max-width: 12.5rem;
+  }
+
+  .register-date-field input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .register-span-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-left: auto;
+  }
+
+  @media (max-width: 639.98px) {
+    .register-date-field {
+      max-width: none;
+    }
+
+    .register-span-actions {
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .register-span-actions button {
+      flex: 1 1 auto;
+    }
   }
 
   .register-intro {
-    max-width: 48rem;
+    max-width: 52rem;
+    margin: 0.25rem 0 1.1rem;
   }
 
-  section {
-    margin-top: 1.5rem;
+  .register-section {
+    display: grid;
+    gap: 0.9rem;
+    margin-top: 1.1rem;
+    padding: 1.15rem 1.2rem;
   }
 
   .register-heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.35rem 0.9rem;
-    margin-bottom: 0.6rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 0.9rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .register-heading-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+  }
+
+  .register-heading :global(.register-section-icon) {
+    flex: none;
+    color: var(--primary);
   }
 
   .register-heading h2 {
     margin: 0;
   }
 
-  .register-heading .small-button {
-    margin-left: auto;
+  .register-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.62rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
-  .register-card {
+  .register-empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .register-empty p {
+    margin: 0;
+  }
+
+  .register-empty-title {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .register-empty .link-button {
+    margin-top: 0.35rem;
+  }
+
+  .register-row-card {
     display: grid;
     gap: 0.25rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
   }
 
   .register-table td {
@@ -461,6 +998,7 @@
   }
 
   @media print {
+    .register :global(.hub-nav),
     .register :global(.narrow-only) {
       display: none !important;
     }
@@ -469,11 +1007,31 @@
       display: block !important;
     }
 
+    .register-operator,
+    .register-kpi,
+    .register-section,
+    .register-empty {
+      box-shadow: none;
+      background: #ffffff;
+    }
+
+    .register-summary {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .register-operator {
+      break-inside: avoid;
+    }
+
     .register-table {
       font-size: 0.8rem;
     }
 
-    section {
+    .register-table tr {
+      break-inside: avoid;
+    }
+
+    .register-section {
       break-inside: auto;
     }
   }

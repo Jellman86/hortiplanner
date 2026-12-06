@@ -42,7 +42,7 @@
   aria-label="Your account, signed in as {me.name}"
   title="Your account"
 >
-  <Avatar id={me.id} name={me.name} pictureAt={me.pictureAt} size={30} />
+  <Avatar id={me.id} name={me.name} pictureAt={me.pictureAt} size={26} />
 </button>
 
 <div

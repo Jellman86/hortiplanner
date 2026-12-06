@@ -61,14 +61,18 @@
   }
 
   .supplier-badge.has-image {
-    background: var(--surface);
+    padding: 0.25rem 0.45rem;
+    border: 1px solid var(--line);
+    background: var(--paper, #ffffff);
   }
 
   .supplier-badge img {
-    width: 100%;
-    height: 100%;
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
-    padding: 2px;
   }
 
   .size-sm {
@@ -77,10 +81,21 @@
     font-size: 0.72rem;
   }
 
+  .size-sm.has-image {
+    width: 3rem;
+    height: 2rem;
+    padding: 0.18rem 0.3rem;
+  }
+
   .size-md {
     width: 2.5rem;
     height: 2.5rem;
     font-size: 0.82rem;
+  }
+
+  .size-md.has-image {
+    width: 4.75rem;
+    height: 2.85rem;
   }
 
   .size-lg {
@@ -88,5 +103,10 @@
     height: 3.75rem;
     border-radius: 0.75rem;
     font-size: 1.05rem;
+  }
+
+  .size-lg.has-image {
+    width: 7rem;
+    height: 4rem;
   }
 </style>

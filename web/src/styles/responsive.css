@@ -1541,8 +1541,7 @@ button.link-button.ftree-leaf:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 }
 
-/* The bell for what needs a look, and Ask Hortiplanner, at the right of the bar along the top, with a number on
-   the bell's corner when there's something. The number is never the only sign: the button's name says it too. */
+/* The bar along the top: flat icon controls on the dark spruce phone bar, and unified bordered buttons on a desk. */
 .topbar-tools > button,
 .topbar-tools > button:hover:not(:disabled) {
   position: relative;
@@ -1566,16 +1565,6 @@ button.link-button.ftree-leaf:focus-visible {
 
 .topbar-tools > button svg {
   flex: none;
-}
-
-/* On a desk, a bar button that shows words beside its icon widens to fit them on one line, rather than staying a
-   square icon button. */
-@media (min-width: 900px) {
-  .topbar-tools > button:has(.topbar-words) {
-    width: auto;
-    padding: 0 0.7rem;
-    white-space: nowrap;
-  }
 }
 
 .needs-icon {
@@ -1749,17 +1738,6 @@ button.link-button.ftree-leaf:focus-visible {
   display: none;
 }
 
-@media (min-width: 900px) {
-  .topbar-tools .topbar-new-batch {
-    display: inline-flex;
-  }
-
-  .topbar-tools .topbar-person {
-    display: inline-flex;
-    padding: 0.2rem;
-  }
-}
-
 /* What the picture opens: the browser's own popover, so Escape and a click outside close it. Just under the bar's
    right end. */
 .account-panel {
@@ -1802,73 +1780,96 @@ button.link-button.ftree-leaf:focus-visible {
   display: inline-flex;
 }
 
-.topbar-search-label,
 .topbar-search-kbd {
   display: none;
 }
 
+/* On a desk, every control in the topbar shares one crisp 1px bordered button chrome, height and hover treatment. */
 @media (min-width: 900px) {
-  .topbar-tools .topbar-search,
-  .topbar-tools .topbar-search:hover:not(:disabled) {
-    width: auto;
-    min-width: 13.5rem;
-    min-height: 2.2rem;
+  .topbar-tools > button {
+    width: 2.2rem;
+    min-width: 2.2rem;
     height: 2.2rem;
-    padding: 0 0.55rem 0 0.7rem;
-    border: 1px solid color-mix(in srgb, var(--border) 55%, var(--line));
+    min-height: 2.2rem;
+    padding: 0;
+    gap: 0.4rem;
+    border: 1px solid var(--line);
     border-radius: 0.55rem;
     background: var(--surface);
-    box-shadow: inset 0 1px 2px rgb(24 38 28 / 4%);
-    color: var(--muted);
-    font-size: 0.85rem;
-    font-weight: 500;
-    justify-content: flex-start;
-  }
-
-  .topbar-tools .topbar-search:hover:not(:disabled),
-  .topbar-tools .topbar-search[aria-expanded="true"] {
-    border-color: var(--primary);
-    background: var(--surface);
+    box-shadow: 0 1px 2px rgb(24 38 28 / 4%);
     color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease,
+      color 0.14s ease,
+      box-shadow 0.14s ease;
   }
 
-  .topbar-search-label {
-    display: inline;
+  .topbar-tools > button:has(.topbar-words) {
+    width: auto;
+    min-width: 0;
+    padding: 0 0.72rem;
+  }
+
+  .topbar-tools > .topbar-search {
+    padding: 0 0.52rem 0 0.7rem;
+  }
+
+  .topbar-tools .topbar-new-batch,
+  .topbar-tools .topbar-person {
+    display: inline-flex;
+  }
+
+  .topbar-tools > button:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+    box-shadow: var(--shadow);
+    color: var(--primary);
+  }
+
+  .topbar-tools > button[aria-current="page"],
+  .topbar-tools > button[aria-current="page"]:hover:not(:disabled),
+  .topbar-tools > .topbar-search[aria-expanded="true"],
+  .topbar-tools > .topbar-search[aria-expanded="true"]:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    box-shadow: var(--shadow);
+    color: var(--primary);
+  }
+
+  .topbar-tools .topbar-bell .bell-badge {
+    top: -0.22rem;
+    right: -0.22rem;
   }
 
   .topbar-search-kbd {
-    display: inline-block;
-    margin-left: auto;
-    padding: 0.08rem 0.38rem;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.1rem;
+    padding: 0.05rem 0.34rem;
     border: 1px solid var(--line);
     border-radius: 0.3rem;
     background: var(--surface-subtle);
     color: var(--muted);
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 600;
     line-height: 1.3;
+    transition:
+      border-color 0.14s ease,
+      color 0.14s ease;
   }
 
   .topbar-search-kbd::after {
     content: attr(data-shortcut);
   }
 
-  .topbar-tools .topbar-new-batch {
-    min-height: 2.2rem;
-    height: 2.2rem;
-    padding: 0 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: 0.55rem;
-    background: var(--surface);
-    color: var(--text);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-
-  .topbar-tools .topbar-new-batch:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  .topbar-tools > .topbar-search:hover:not(:disabled) .topbar-search-kbd,
+  .topbar-tools > .topbar-search[aria-expanded="true"] .topbar-search-kbd {
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
     color: var(--primary);
   }
 }
