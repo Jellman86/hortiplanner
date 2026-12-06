@@ -490,7 +490,10 @@ type Destination = {
 
 // Everyday words for pages, so "sales" finds Invoices and "temperature" finds Climate.
 const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
-  production: "growing stock trays stages ready",
+  lifecycles:
+    "production lifecycles growing stock trays stages ready provenance seeds",
+  production: "trays bulk work growing stock stages ready choose several",
+  "seed-stock": "seed store packets grams lots",
   trace: "traceability report history batch",
   plants: "catalogue species varieties",
   mothers: "cuttings stock plants",
@@ -635,7 +638,7 @@ export function suggestions(context: SearchContext): SearchGroup[] {
   const keys = [
     "action:home",
     "action:start",
-    "page:production",
+    "page:lifecycles",
     "page:plants",
     "page:places",
     "page:invoices",

@@ -123,6 +123,7 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await standIn(page, asked);
   await page.goto("/");
   await button(page, "Production").click();
+  await button(page, "Tools").click();
   await button(page, "Plant health register").click();
 
   await expect(
@@ -181,10 +182,7 @@ test("on a desk the register is three tables, and a batch opens its trace", asyn
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Production" })
     .click();
-  await page
-    .getByRole("navigation", { name: "Production" })
-    .getByRole("button", { name: "Plant health register" })
-    .click();
+  await page.getByRole("button", { name: "Plant health register" }).click();
 
   await expect(
     page.getByRole("table", { name: "Passports issued" }),

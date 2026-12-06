@@ -67,6 +67,11 @@
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
   import type { Stage } from "../lib/production";
+  import {
+    mapProductionStageToLifecycleFilter,
+    type LifecycleRef,
+    type LifecycleStageFilter,
+  } from "../lib/lifecycles";
   import Plants from "./manage/Plants.svelte";
   import Overview from "./Overview.svelte";
   import PrintButton from "./PrintButton.svelte";
@@ -143,9 +148,23 @@
   const sendEvery = 30 * 1000;
   const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
 
+  type TrayOrigin =
+    | {
+        kind: "lifecycles";
+        ref: LifecycleRef | null;
+        label: string | null;
+        stage: LifecycleStageFilter | null;
+      }
+    | { kind: "trays"; stage: Stage | null }
+    | false;
+
   type View =
     | { name: "home" }
-    | { name: "container"; label: string; fromProduction?: boolean }
+    | {
+        name: "container";
+        label: string;
+        fromProduction?: TrayOrigin;
+      }
     | { name: "start"; prefill?: BatchPrefill }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
@@ -161,6 +180,8 @@
         section: ManageSection | null;
         batchId?: string | null;
         plantId?: string | null;
+        lifecycleRef?: LifecycleRef | null;
+        lifecycleStage?: LifecycleStageFilter | null;
       };
 
   /** Where an item that needs a look is dealt with. */
@@ -171,7 +192,7 @@
       case "nursery":
         return { name: "settings", page: "nursery" };
       case "production":
-        return { name: "production" };
+        return { name: "manage", section: "lifecycles" };
       case "seed-stock":
         return { name: "manage", section: "seed-stock" };
       case "jobs":
@@ -208,7 +229,7 @@
   }
 
   function openPage(page: HubPage) {
-    view = pageView(page);
+    again(pageView(page));
   }
 
   // svelte-ignore state_referenced_locally
@@ -232,14 +253,15 @@
             label: hub.label,
             go: () => again(pageView(firstPage(hub, me.isOwner))),
           };
-    const between: Crumb[] = item?.parent
-      ? [
-          {
-            label: sectionLabel(item.parent),
-            go: () => again({ name: "manage", section: item.parent! }),
-          },
-        ]
-      : [];
+    const between: Crumb[] =
+      item?.parent && sectionLabel(item.parent) !== hub.label
+        ? [
+            {
+              label: sectionLabel(item.parent),
+              go: () => again({ name: "manage", section: item.parent! }),
+            },
+          ]
+        : [];
     const own: Crumb = {
       label: sectionLabel(section),
       go: () => again({ name: "manage", section }),
@@ -280,22 +302,62 @@
     switch (current.name) {
       case "home":
         return [{ label: "Record work" }];
-      case "container":
-        return current.fromProduction
-          ? [
-              {
-                label: "Production",
-                go: () => again({ name: "production" }),
-              },
-            ]
-          : [recordWorkCrumb];
+      case "container": {
+        const origin = current.fromProduction;
+        if (origin && origin.kind === "trays") {
+          return [
+            {
+              label: "Production",
+              go: () => again({ name: "manage", section: "lifecycles" }),
+            },
+            {
+              label: "Trays & bulk work",
+              go: () => again({ name: "production", stage: origin.stage }),
+            },
+          ];
+        }
+        if (origin && origin.kind === "lifecycles") {
+          const trail: Crumb[] = [
+            {
+              label: "Production",
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: origin.stage,
+                }),
+            },
+          ];
+          if (origin.ref && origin.label) {
+            trail.push({
+              label: origin.label,
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef: origin.ref,
+                  lifecycleStage: origin.stage,
+                }),
+            });
+          }
+          return trail;
+        }
+        return [recordWorkCrumb];
+      }
       case "start":
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
         return [recordWorkCrumb, { label: "Scan" }];
       case "production":
         return [
-          { label: "Production", go: () => again({ name: "production" }) },
+          {
+            label: "Production",
+            go: () => again({ name: "manage", section: "lifecycles" }),
+          },
+          {
+            label: "Trays & bulk work",
+            go: () => again({ name: "production" }),
+          },
         ];
       case "manage":
         return manageCrumbs(current.section);
@@ -597,7 +659,7 @@
     }
   }
 
-  function open(code: string, fromProduction = false) {
+  function open(code: string, fromProduction: TrayOrigin = false) {
     const scanned = code.trim();
 
     if (isPlaceCode(scanned)) {
@@ -885,11 +947,24 @@
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
+      lifecycleRef={view.lifecycleRef ?? null}
+      lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code) => open(code)}
+      onOpenTray={(code, lifecycleRef, lifecycleStage, lifecycleLabel) =>
+        open(
+          code,
+          view.name === "manage" && view.section === "lifecycles"
+            ? {
+                kind: "lifecycles",
+                ref: lifecycleRef ?? null,
+                label: lifecycleLabel ?? null,
+                stage: lifecycleStage ?? null,
+              }
+            : false,
+        )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
       onAsk={askAbout}
     />
@@ -936,8 +1011,9 @@
   {:else if view.name === "production"}
     <Production
       initialStage={view.stage ?? null}
-      onOpen={(code) => open(code, true)}
-      onBack={goHome}
+      onOpen={(code, stage) =>
+        open(code, { kind: "trays", stage: stage ?? null })}
+      onBack={() => (view = { name: "manage", section: "lifecycles" })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
     />
@@ -966,9 +1042,36 @@
           ? () => (view = { name: "settings", page: "potSizes" })
           : undefined}
         onDone={finishWork}
-        onCancel={view.fromProduction
-          ? () => (view = { name: "production" })
-          : goHome}
+        onCancel={view.fromProduction && view.fromProduction.kind === "trays"
+          ? () =>
+              (view = {
+                name: "production",
+                stage:
+                  view.name === "container" &&
+                  view.fromProduction &&
+                  view.fromProduction.kind === "trays"
+                    ? view.fromProduction.stage
+                    : null,
+              })
+          : view.fromProduction && view.fromProduction.kind === "lifecycles"
+            ? () =>
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.ref
+                      : null,
+                  lifecycleStage:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.stage
+                      : null,
+                })
+            : goHome}
         onNotFound={(message) => {
           problem = message;
           void goHome();
@@ -1112,7 +1215,8 @@
             {#if atBench}
               <button
                 class="secondary"
-                onclick={() => (view = { name: "production" })}
+                onclick={() =>
+                  (view = { name: "manage", section: "lifecycles" })}
                 >Production</button
               >
               <button
@@ -1172,7 +1276,12 @@
             <Overview
               onOpen={(code) => open(code)}
               onProduction={(stage) =>
-                (view = { name: "production", stage: stage ?? null })}
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: mapProductionStageToLifecycleFilter(stage),
+                })}
+              onTrays={(stage) => (view = { name: "production", stage })}
               onMoney={() => (view = { name: "manage", section: "money" })}
             />
           </div>
@@ -1288,19 +1397,20 @@
     </div>
     <BottomNav
       {me}
-      current={view.name === "home" ||
-      view.name === "start" ||
-      view.name === "manage" ||
-      view.name === "settings" ||
-      view.name === "plants" ||
-      view.name === "production"
-        ? view.name
-        : null}
+      current={currentHub === "production"
+        ? "production"
+        : view.name === "home" ||
+            view.name === "start" ||
+            view.name === "manage" ||
+            view.name === "settings" ||
+            view.name === "plants"
+          ? view.name
+          : null}
       onHome={goHome}
       onNewBatch={() => (view = { name: "start" })}
       onManage={() => (view = { name: "manage", section: null })}
-      onProduction={() => (view = { name: "production" })}
-      onPlants={() => (view = { name: "plants" })}
+      onProduction={() => again({ name: "manage", section: "lifecycles" })}
+      onPlants={() => again({ name: "plants" })}
       onSettings={() => (view = { name: "settings", page: null })}
     />
   </div>

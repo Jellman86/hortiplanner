@@ -12601,6 +12601,12 @@
           }
         }
       },
+      "LifecycleSegment": {
+        "enum": [
+          "Office",
+          "Growing"
+        ]
+      },
       "LifecycleStage": {
         "enum": [
           "SeedStore",
@@ -12903,6 +12909,7 @@
         "required": [
           "id",
           "kind",
+          "segment",
           "occurredAt",
           "stageLabel",
           "headline",
@@ -12919,6 +12926,7 @@
           "quantity",
           "costAmount",
           "editKind",
+          "actionNeeded",
           "branches"
         ],
         "type": "object",
@@ -12928,6 +12936,9 @@
           },
           "kind": {
             "$ref": "#/components/schemas/LifecycleTimelineKind"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/LifecycleSegment"
           },
           "occurredAt": {
             "type": "string",
@@ -13026,6 +13037,12 @@
             "format": "double"
           },
           "editKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actionNeeded": {
             "type": [
               "null",
               "string"

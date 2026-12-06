@@ -31,6 +31,10 @@
   --on-accent: #ffffff;
   --accent-surface: #e6f0ee;
   --accent-text: #1b454c;
+  --growing-surface: #f2f7f1;
+  --growing-border: #c5dac4;
+  --growing-tag-bg: #e1efe0;
+  --growing-tag-text: #1f4d2b;
   --chart-warm: #b5532c;
   --chart-cool: #265b63;
   --badge-surface: #f1e6f2;
@@ -96,6 +100,10 @@
     --on-accent: #0f2428;
     --accent-surface: #1b3135;
     --accent-text: #b7e3e8;
+    --growing-surface: #1b2d21;
+    --growing-border: #385842;
+    --growing-tag-bg: #233c2a;
+    --growing-tag-text: #b7e4c1;
     --chart-warm: #dc7a52;
     --chart-cool: #82c8d1;
     --badge-surface: #302337;
@@ -145,6 +153,10 @@
   --on-accent: #0f2428;
   --accent-surface: #1b3135;
   --accent-text: #b7e3e8;
+  --growing-surface: #1b2d21;
+  --growing-border: #385842;
+  --growing-tag-bg: #233c2a;
+  --growing-tag-text: #b7e4c1;
   --chart-warm: #dc7a52;
   --chart-cool: #82c8d1;
   --badge-surface: #302337;

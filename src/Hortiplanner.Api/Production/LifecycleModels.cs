@@ -30,6 +30,12 @@ internal static class LifecycleModels
         PassportReceived,
     }
 
+    internal enum LifecycleSegment
+    {
+        Office,
+        Growing,
+    }
+
     internal sealed record LifecycleBranchChip(Guid ContainerId, string LabelCode, int Quantity, string? PotSizeName, string? LocationName);
 
     internal sealed record LifecycleSummary(
@@ -109,6 +115,7 @@ internal static class LifecycleModels
     internal sealed record LifecycleTimelineItem(
         string Id,
         LifecycleTimelineKind Kind,
+        LifecycleSegment Segment,
         DateTimeOffset OccurredAt,
         string StageLabel,
         string Headline,
@@ -125,6 +132,7 @@ internal static class LifecycleModels
         int? Quantity,
         decimal? CostAmount,
         string? EditKind,
+        string? ActionNeeded,
         IReadOnlyList<LifecycleBranchChip> Branches);
 
     internal sealed record LifecycleDetail(

@@ -11,6 +11,7 @@
   import { api } from "../../api/client";
   import { originCountries } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
+  import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
     elapsedDayLabel,
@@ -441,21 +442,52 @@
 
   function nodeTone(item: LifecycleTimelineItem): string {
     if (item.kind === "ProvenanceGap") return "gap";
+    if (item.actionNeeded) return "step-gap";
+    if (item.segment === "Growing") {
+      if (item.eventType === "PottedOn" || item.eventType === "Ready")
+        return "growing-current";
+      return "growing";
+    }
     if (item.kind === "PassportIssued" || item.eventType === "Sold")
       return "sold";
-    if (item.eventType === "PottedOn" || item.eventType === "Ready")
-      return "current";
-    return "done";
+    return "office";
+  }
+
+  function inlineActionText(reason: string): string {
+    if (reason === "MissingPlant") {
+      return "Not matched to a catalogue plant yet (needed for UK Plant Passports).";
+    }
+    if (reason === "MissingOrigin") {
+      return "Country of origin is missing for UK Plant Passports.";
+    }
+    return provenanceGapMessage(reason);
+  }
+
+  function inlineActionButton(reason: string): string {
+    if (reason === "MissingPlant") return "Match plant";
+    if (reason === "MissingOrigin") return "Set origin";
+    return "Fix now";
+  }
+
+  const canUsePurchases = $derived(isOwner && isOn("Purchases"));
+
+  function canLinkBatchSource(batchId: string | null | undefined): boolean {
+    const batch =
+      (batchId ? detail.batches.find((b) => b.batchId === batchId) : null) ??
+      detail.batches[0];
+    if (!batch) return false;
+    if (batch.source === "SeedLot") return true;
+    return canUsePurchases && batch.source !== "Cuttings";
   }
 
   function canEdit(item: LifecycleTimelineItem): boolean {
     if (!item.editKind) return false;
     if (item.editKind === "open-purchase")
-      return isOwner && !!summary.purchaseId && !!onOpenPurchase;
+      return canUsePurchases && !!summary.purchaseId && !!onOpenPurchase;
     if (item.editKind === "link-seed-stock")
-      return isOwner && !!detail.seedStock;
+      return canUsePurchases && !!detail.seedStock;
     if (item.editKind === "link-source")
-      return isOwner && detail.batches.length > 0;
+      return canLinkBatchSource(item.batchId);
     if (item.editKind === "add-cost") return isOwner && !!item.batchId;
     if (item.editKind === "edit-seed-stock") return !!detail.seedStock;
     if (item.editKind === "edit-batch") return !!item.batchId;
@@ -467,7 +499,8 @@
   function editLabel(item: LifecycleTimelineItem): string {
     if (item.editKind === "open-purchase") return "Open invoice";
     if (item.editKind === "link-seed-stock") return "Link invoice";
-    if (item.editKind === "link-source") return "Link invoice or lot";
+    if (item.editKind === "link-source")
+      return canUsePurchases ? "Link invoice or lot" : "Link seed stock";
     if (item.editKind === "count-container") return "Adjust stock";
     if (item.editKind === "add-cost") return "Add cost";
     if (item.editKind === "edit-seed-stock") return "Edit seed stock";
@@ -487,7 +520,7 @@
   <div class="row lifecycle-detail-head">
     <button type="button" class="secondary" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
-      Back to lifecycles
+      Back to production
     </button>
     {#if isOwner && activeBatch && onTrace}
       <button
@@ -628,7 +661,7 @@
       <ol class="lifecycle-milestone-rail" aria-label="Lifecycle stages">
         {#each stops as stop (stop.label)}
           <li
-            class="lifecycle-stop {stop.state}"
+            class="lifecycle-stop {stop.state} seg-{stop.segment.toLowerCase()}"
             aria-current={stop.state === "now" ? "step" : undefined}
           >
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
@@ -639,6 +672,17 @@
         {/each}
       </ol>
     </section>
+
+    <div class="lifecycle-segment-legend" aria-hidden="true">
+      <span class="segment-key">
+        <span class="segment-swatch office"></span>
+        Office &amp; admin
+      </span>
+      <span class="segment-key">
+        <span class="segment-swatch growing"></span>
+        Growing &amp; nursery work
+      </span>
+    </div>
 
     {#if detail.batches.length > 1}
       <div
@@ -734,6 +778,24 @@
                     ·
                   {/if}{#if item.actor}Recorded by {item.actor}{/if}
                 </p>
+              {/if}
+
+              {#if item.actionNeeded && openEditId !== item.id}
+                <div class="lifecycle-inline-callout">
+                  <span>
+                    <strong>Action needed on this step:</strong>
+                    {inlineActionText(item.actionNeeded)}
+                  </span>
+                  {#if canEdit(item)}
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      onclick={() => startEditItem(item)}
+                    >
+                      {inlineActionButton(item.actionNeeded)}
+                    </button>
+                  {/if}
+                </div>
               {/if}
 
               {#if item.branches.length > 0}
@@ -849,7 +911,7 @@
                   <EditBatch
                     batchId={editingBatchId}
                     embedded={true}
-                    canLinkPurchase={isOwner}
+                    canLinkPurchase={canUsePurchases}
                     onSaved={async (msg) => {
                       closeEditors();
                       notice = msg;
@@ -1041,7 +1103,7 @@
                   </button>
                 {/each}
               {/if}
-              {#if isOwner && detail.seedStock && !detail.seedStock.purchaseLineId}
+              {#if canUsePurchases && detail.seedStock && !detail.seedStock.purchaseLineId}
                 <button
                   type="button"
                   class="secondary"
@@ -1053,7 +1115,7 @@
                   <Link2 size={15} aria-hidden="true" />
                   Link purchase invoice
                 </button>
-              {:else if isOwner && !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink}
+              {:else if !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink && canLinkBatchSource(detail.batches[0].batchId)}
                 <button
                   type="button"
                   class="secondary"
@@ -1063,7 +1125,9 @@
                   }}
                 >
                   <Link2 size={15} aria-hidden="true" />
-                  Link to seed stock or invoice
+                  {canUsePurchases
+                    ? "Link to seed stock or invoice"
+                    : "Link to seed stock"}
                 </button>
               {/if}
               {#if isOwner && activeBatch}
@@ -1414,16 +1478,22 @@
     height: 0.9rem;
     border-radius: 50%;
     background: var(--accent);
-    border: 2px solid var(--bg);
+    border: 2px solid var(--background);
     box-shadow: 0 0 0 1.5px var(--accent);
   }
 
-  .lifecycle-t-node.current {
-    background: var(--surface);
-    box-shadow: 0 0 0 2px var(--accent);
+  .lifecycle-t-node.growing {
+    background: var(--success);
+    box-shadow: 0 0 0 1.5px var(--success);
   }
 
-  .lifecycle-t-node.gap {
+  .lifecycle-t-node.growing-current {
+    background: var(--surface);
+    box-shadow: 0 0 0 2px var(--primary);
+  }
+
+  .lifecycle-t-node.gap,
+  .lifecycle-t-node.step-gap {
     background: var(--surface);
     box-shadow: 0 0 0 2px var(--warning);
   }
@@ -1431,6 +1501,47 @@
   .lifecycle-t-node.next {
     background: var(--surface);
     box-shadow: 0 0 0 1.5px var(--border);
+  }
+
+  .lifecycle-stop.seg-growing.done .lifecycle-stop-dot {
+    background: var(--success);
+    border-color: var(--success);
+  }
+
+  .lifecycle-stop.seg-growing.now .lifecycle-stop-dot {
+    border-color: var(--primary);
+  }
+
+  .lifecycle-segment-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .segment-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .segment-swatch {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--line);
+    display: inline-block;
+  }
+
+  .segment-swatch.office {
+    background: var(--surface);
+  }
+
+  .segment-swatch.growing {
+    background: var(--growing-surface);
+    border-color: var(--growing-border);
   }
 
   .lifecycle-t-slot {
@@ -1449,8 +1560,14 @@
     border: 1px solid var(--line);
   }
 
-  .lifecycle-event-card.current {
-    border-color: var(--accent);
+  .lifecycle-event-card.growing {
+    background: var(--growing-surface);
+    border-color: var(--growing-border);
+  }
+
+  .lifecycle-event-card.growing-current {
+    background: var(--growing-surface);
+    border-color: var(--primary);
   }
 
   .lifecycle-event-card.gap {
@@ -1461,6 +1578,19 @@
   .lifecycle-event-card.next-card {
     border-style: dashed;
     background: transparent;
+  }
+
+  .lifecycle-inline-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px dashed var(--warning);
+    background: var(--callout-warm);
+    font-size: 0.86rem;
   }
 
   .lifecycle-event-top {
@@ -1502,13 +1632,19 @@
     text-transform: uppercase;
   }
 
-  .lifecycle-stage-tag.current,
+  .lifecycle-stage-tag.growing,
+  .lifecycle-stage-tag.growing-current {
+    background: var(--growing-tag-bg);
+    color: var(--growing-tag-text);
+  }
+
   .lifecycle-stage-tag.sold {
     background: var(--accent-surface);
     color: var(--accent-text);
   }
 
-  .lifecycle-stage-tag.gap {
+  .lifecycle-stage-tag.gap,
+  .lifecycle-stage-tag.step-gap {
     border: 1px solid var(--warning);
     color: var(--text);
   }

@@ -75,6 +75,7 @@ test("choose trays by row or tick box and record germination without counting", 
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Production" })
     .click();
+  await page.getByRole("button", { name: "Trays & bulk work" }).click();
   await page.getByRole("button", { name: "Choose several" }).click();
 
   const table = page.locator(".data-table");
@@ -205,6 +206,92 @@ test("overview stat tiles jump straight to ready trays on a desk", async ({
           notCounted: false,
         },
       ],
+      "/api/lifecycles": [
+        {
+          kind: "batch",
+          id: "batch-ready",
+          title: "Lavender",
+          variety: null,
+          botanicalName: "Lavandula angustifolia",
+          plantId: "plant-1",
+          hasPhoto: false,
+          stage: "Ready",
+          source: "SeedLot",
+          supplierId: null,
+          supplierName: null,
+          purchaseId: null,
+          purchaseReference: null,
+          purchasedOn: null,
+          sourceReference: null,
+          originCountry: "GB",
+          sowBy: null,
+          hasPurchaseLink: false,
+          hasProvenanceGap: false,
+          provenanceGapReason: null,
+          passportReady: true,
+          provenanceComplete: true,
+          isFinished: false,
+          seedInitialAmount: null,
+          seedRemainingAmount: null,
+          seedUnit: null,
+          seedsPerPacket: null,
+          batchCount: 1,
+          containerCount: 1,
+          growingNow: 30,
+          germinatedTotal: 0,
+          lostTotal: 0,
+          soldTotal: 0,
+          notCounted: false,
+          totalCost: null,
+          unitCost: null,
+          traceabilityCodes: ["B000010"],
+          containerLabels: ["C000010"],
+          startedAt: "2026-11-10T09:00:00Z",
+          latestActivityAt: "2026-11-10T09:00:00Z",
+        },
+        {
+          kind: "batch",
+          id: "batch-sown",
+          title: "Thyme",
+          variety: null,
+          botanicalName: "Thymus vulgaris",
+          plantId: "plant-2",
+          hasPhoto: false,
+          stage: "Sown",
+          source: "SeedLot",
+          supplierId: null,
+          supplierName: null,
+          purchaseId: null,
+          purchaseReference: null,
+          purchasedOn: null,
+          sourceReference: null,
+          originCountry: "GB",
+          sowBy: null,
+          hasPurchaseLink: false,
+          hasProvenanceGap: false,
+          provenanceGapReason: null,
+          passportReady: false,
+          provenanceComplete: true,
+          isFinished: false,
+          seedInitialAmount: null,
+          seedRemainingAmount: null,
+          seedUnit: null,
+          seedsPerPacket: null,
+          batchCount: 1,
+          containerCount: 1,
+          growingNow: 20,
+          germinatedTotal: 0,
+          lostTotal: 0,
+          soldTotal: 0,
+          notCounted: false,
+          totalCost: null,
+          unitCost: null,
+          traceabilityCodes: ["B000011"],
+          containerLabels: ["C000011"],
+          startedAt: "2026-11-12T09:00:00Z",
+          latestActivityAt: "2026-11-12T09:00:00Z",
+        },
+      ],
     };
     await route.fulfill({
       json: Object.hasOwn(data, url.pathname) ? data[url.pathname] : [],
@@ -214,6 +301,6 @@ test("overview stat tiles jump straight to ready trays on a desk", async ({
   await page.goto("/");
   await page.locator(".stat-tile-button", { hasText: "ready" }).click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
-  await expect(page.locator(".data-table")).toContainText("Lavender");
-  await expect(page.locator(".data-table")).not.toContainText("Thyme");
+  await expect(page.getByText("Lavender")).toBeVisible();
+  await expect(page.getByText("Thyme")).toHaveCount(0);
 });

@@ -1,8 +1,10 @@
+import type { Stage } from "./production";
 import type { Schemas } from "./types";
 
 export type LifecycleSummary = Schemas["LifecycleSummary"];
 export type LifecycleDetail = Schemas["LifecycleDetail"];
 export type LifecycleStage = Schemas["LifecycleStage"];
+export type LifecycleSegment = Schemas["LifecycleSegment"];
 export type LifecycleTimelineItem = Schemas["LifecycleTimelineItem"];
 export type LifecycleStageFilter =
   "all" | "seed" | "sown" | "germinated" | "growing" | "ready" | "sold";
@@ -14,9 +16,39 @@ export interface LifecycleRef {
 
 export interface MilestoneStop {
   key: LifecycleStage;
+  segment: LifecycleSegment;
   label: string;
   sub: string;
   state: "done" | "now" | "gap" | "idle";
+}
+
+export function mapProductionStageToLifecycleFilter(
+  stage: Stage | null | undefined,
+): LifecycleStageFilter {
+  switch (stage) {
+    case "Sown":
+      return "sown";
+    case "Germinated":
+      return "germinated";
+    case "PrickedOut":
+    case "PottedOn":
+    case "BoughtIn":
+    case "Cuttings":
+      return "growing";
+    case "Ready":
+      return "ready";
+    default:
+      return "all";
+  }
+}
+
+export function isGrowingLifecycleStage(stage: LifecycleStage): boolean {
+  return (
+    stage === "Sown" ||
+    stage === "Germinated" ||
+    stage === "Growing" ||
+    stage === "Ready"
+  );
 }
 
 export function asNum(value: number | string | null | undefined): number {
@@ -121,14 +153,19 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
   const growing = asNum(summary.growingNow);
   const sold = asNum(summary.soldTotal);
 
-  const boughtState: MilestoneStop["state"] = summary.hasProvenanceGap
-    ? "gap"
-    : summary.hasPurchaseLink ||
-        summary.purchasedOn ||
-        summary.supplierName ||
-        summary.source === "Cuttings"
-      ? "done"
-      : "idle";
+  const missingInvoice = summary.provenanceGapReason === "MissingInvoice";
+  const missingPlant = summary.provenanceGapReason === "MissingPlant";
+  const missingOrigin = summary.provenanceGapReason === "MissingOrigin";
+
+  const boughtState: MilestoneStop["state"] =
+    missingInvoice || (summary.kind === "batch" && missingOrigin)
+      ? "gap"
+      : summary.hasPurchaseLink ||
+          summary.purchasedOn ||
+          summary.supplierName ||
+          summary.source === "Cuttings"
+        ? "done"
+        : "idle";
 
   const stopState = (
     rank: number,
@@ -139,32 +176,41 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     return "idle";
   };
 
+  const seedStoreGap =
+    summary.kind === "seed-stock" && (missingPlant || missingOrigin);
+
   return [
     {
       key: "SeedStore",
+      segment: "Office",
       label: summary.kind === "seed-stock" ? "Bought" : "Origin",
-      sub: summary.hasProvenanceGap
+      sub: missingInvoice
         ? "Missing"
         : summary.purchaseReference
           ? summary.purchaseReference
-          : summary.originCountry || "Recorded",
+          : summary.hasPurchaseLink
+            ? "Linked"
+            : summary.originCountry || "Recorded",
       state: boughtState,
     },
     {
       key: "SeedStore",
+      segment: "Office",
       label: summary.kind === "seed-stock" ? "Seed store" : "Started",
-      sub:
-        summary.seedInitialAmount != null
-          ? `${seedRemaining}/${seedInitial}`
-          : `${batchCount} batch`,
-      state:
-        summary.kind === "seed-stock" &&
-        summary.provenanceGapReason === "MissingPlant"
-          ? "gap"
-          : stopState(1, batchCount > 0 || seedInitial > 0),
+      sub: missingPlant
+        ? "Match plant"
+        : summary.kind === "seed-stock" && missingOrigin
+          ? "Add origin"
+          : summary.seedInitialAmount != null
+            ? `${seedRemaining}/${seedInitial}`
+            : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
+      state: seedStoreGap
+        ? "gap"
+        : stopState(1, batchCount > 0 || seedInitial > 0),
     },
     {
       key: "Sown",
+      segment: "Growing",
       label: "Sown",
       sub:
         batchCount > 0
@@ -174,12 +220,14 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     },
     {
       key: "Germinated",
+      segment: "Growing",
       label: "Emerged",
       sub: germinated > 0 ? `${germinated}` : "-",
       state: stopState(3, germinated > 0),
     },
     {
       key: "Growing",
+      segment: "Growing",
       label: "Growing",
       sub:
         growing > 0
@@ -194,6 +242,7 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     },
     {
       key: "Sold",
+      segment: "Office",
       label: "Sold",
       sub: sold > 0 ? `${sold} sold` : "-",
       state: summary.stage === "Ready" ? "now" : sold > 0 ? "done" : "idle",

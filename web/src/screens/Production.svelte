@@ -33,7 +33,7 @@
   }: {
     /** Optional stage to filter by when opened from an overview tile. */
     initialStage?: Stage | null;
-    onOpen: (label: string) => void;
+    onOpen: (label: string, currentStage?: Stage | null) => void;
     onBack: () => void;
     onLabels: (labelCodes: string[]) => void;
     /** Starts a new batch, from the top of Production. */
@@ -49,7 +49,7 @@
 
   function tap(row: ProductionRow) {
     if (!choosing) {
-      onOpen(row.labelCode);
+      onOpen(row.labelCode, stage);
       return;
     }
 

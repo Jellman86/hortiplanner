@@ -8,7 +8,7 @@
     type ManageSection,
   } from "../lib/sections";
   import { getHubNav } from "../lib/hubNav";
-  import type { LifecycleRef } from "../lib/lifecycles";
+  import type { LifecycleRef, LifecycleStageFilter } from "../lib/lifecycles";
   import type { BatchPrefill } from "../lib/work";
   import type { AskAbout } from "../lib/assistant.svelte";
   import Climate from "./manage/Climate.svelte";
@@ -34,6 +34,8 @@
     isOwner = true,
     batchId = null,
     plantId = null,
+    lifecycleRef = null,
+    lifecycleStage = null,
     onSection,
     onTrace,
     onBack,
@@ -47,11 +49,18 @@
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
+    lifecycleRef?: LifecycleRef | null;
+    lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
     onTrace: (batchId: string | null) => void;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
-    onOpenTray: (label: string) => void;
+    onOpenTray: (
+      label: string,
+      lifecycleRef?: LifecycleRef | null,
+      lifecycleStage?: LifecycleStageFilter | null,
+      lifecycleLabel?: string | null,
+    ) => void;
     onMoveTraysHere: (id: string) => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
@@ -100,7 +109,12 @@
     if (hub?.hub === "home") {
       onBack();
     } else if (hub?.inPhoneBar && nav) {
-      nav.open(firstPage(hub, isOwner));
+      const target = firstPage(hub, isOwner);
+      if (target === section) {
+        onBack();
+      } else {
+        nav.open(target);
+      }
     } else {
       onSection(null);
     }
@@ -118,13 +132,23 @@
 {#if open === "lifecycles"}
   <Lifecycles
     {isOwner}
-    initialLifecycle={linkedLifecycle}
+    initialLifecycle={linkedLifecycle ?? lifecycleRef}
+    initialStage={lifecycleStage}
     onBack={back}
     {onStartBatch}
     {onOpenTray}
-    onOpenPurchase={isOwner ? openPurchase : undefined}
-    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenTrays={() => nav?.open("production")}
+    onOpenPurchase={isOwner && isManageSectionOn("purchases")
+      ? openPurchase
+      : undefined}
+    onOpenPurchases={isOwner && isManageSectionOn("purchases")
+      ? () => onSection("purchases")
+      : undefined}
     onOpenSeedStockList={() => onSection("seed-stock")}
+    onOpenTrace={isOwner ? () => onSection("trace") : undefined}
+    onOpenRegister={isOwner && isManageSectionOn("register")
+      ? () => onSection("register")
+      : undefined}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
   />
 {:else if open === "seed-stock"}

@@ -421,9 +421,7 @@ internal static class LifecycleEndpoints
         var stage = ResolveStage(activeSeedRemaining, metrics);
         var gapReason = ResolveSeedStockGap(stock, activePurchase);
         var (totalCost, unitCost) = ComputeSeedLifecycleCost(stock, activePurchase, batches, metrics, data, showCosts);
-        var startedAt = activePurchase is not null
-            ? new DateTimeOffset(activePurchase.PurchasedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
-            : stock.CreatedAt;
+        var startedAt = ResolveStartedAt(activePurchase, stock.CreatedAt);
         var latestAt = metrics.LatestAt is { } latest && latest > stock.CreatedAt ? latest : stock.CreatedAt;
         var provenanceComplete = gapReason is null && !string.IsNullOrWhiteSpace(stock.OriginCountry);
         var passportReady = IsPassportReady(provenanceComplete, plant?.BotanicalName, stock.OriginCountry, metrics, data);
@@ -485,6 +483,8 @@ internal static class LifecycleEndpoints
         var provenanceComplete = gapReason is null && !string.IsNullOrWhiteSpace(batch.OriginCountry);
         var passportReady = IsPassportReady(provenanceComplete, plant?.BotanicalName, batch.OriginCountry, metrics, data);
 
+        var startedAt = ResolveStartedAt(activePurchase, metrics.FirstAt ?? batch.CreatedAt);
+
         return new LifecycleSummary(
             "batch",
             batch.Id,
@@ -524,8 +524,19 @@ internal static class LifecycleEndpoints
             unitCost,
             [batch.TraceabilityCode],
             metrics.ContainerLabels,
-            metrics.FirstAt ?? batch.CreatedAt,
+            startedAt,
             metrics.LatestAt ?? batch.CreatedAt);
+    }
+
+    private static DateTimeOffset ResolveStartedAt(PurchaseInfo? activePurchase, DateTimeOffset fallbackAt)
+    {
+        if (activePurchase is null)
+        {
+            return fallbackAt;
+        }
+
+        var purchasedAt = new DateTimeOffset(activePurchase.PurchasedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        return purchasedAt < fallbackAt ? purchasedAt : fallbackAt;
     }
 
     internal static string? RedactSourceReference(string? sourceReference, PurchaseInfo? purchase, string? supplierDocRef, bool showCosts)
