@@ -53,7 +53,7 @@ public sealed class InvoiceParserImprovementsTests
             Row(530, ("Postage", 360), ("2.69", 500)),
             Row(515, ("TAX", 360), ("0.00", 500)),
             Row(500, ("TOTAL", 360), ("14.67", 500)),
-            Row(40, ("HerbWeb.co.uk : Meadow Spice Ltd", 40)));
+            Row(40, ("herbweb.example : Meadow Spice Ltd", 40)));
 
         Assert.Equal("409876", draft.Reference);
         Assert.Equal(new DateOnly(2026, 11, 8), draft.Date);
@@ -198,7 +198,7 @@ public sealed class InvoiceParserImprovementsTests
     public void Multipage_headers_sku_above_item_comment_rows_and_vat_analysis_block_are_handled()
     {
         var draft = Draft(
-            PageRow(1, 780, ("Cotswold Seed & Co Ltd. Mill Farm, Market Road, Kelvedon, Essex CO5 9PG", 40)),
+            PageRow(1, 780, ("Cotswold Seed & Co Ltd. Mill Farm, Market Road, Market Town, AB1 2CD", 40)),
             PageRow(1, 745, ("INVOICE", 40)),
             PageRow(1, 730, ("245 Church Street", 40)),
             PageRow(1, 710, ("Your Ref", 40), ("Account", 120), ("Date", 360), ("Number", 440)),
@@ -210,7 +210,7 @@ public sealed class InvoiceParserImprovementsTests
             PageRow(1, 598, ("CAP 138", 40)),
             PageRow(1, 588, ("Lobelia Crystal Palace", 40), ("2.00", 265), ("3.00", 335), ("0.00", 400), ("6.00", 475), ("1", 530)),
             PageRow(1, 40, ("Page 1 of 2", 470)),
-            PageRow(2, 780, ("Cotswold Seed & Co Ltd. Mill Farm, Market Road, Kelvedon, Essex CO5 9PG", 40)),
+            PageRow(2, 780, ("Cotswold Seed & Co Ltd. Mill Farm, Market Road, Market Town, AB1 2CD", 40)),
             PageRow(2, 740, ("G072", 40), ("Page:2", 260), ("5 NOV 26", 360), ("401234", 475)),
             PageRow(2, 700, ("Description", 40), ("Quantity", 260), ("Price £", 330), ("Discount £", 395), ("Value £", 470), ("*", 530)),
             PageRow(2, 680, ("CAP 210", 40)),
@@ -340,5 +340,27 @@ public sealed class InvoiceParserImprovementsTests
 
         Assert.False(SeedLineParser.IsVegetativeStockCue("Garlic Chives 250 Seeds"));
         Assert.True(SeedLineParser.IsSeedCue("Garlic Chives 250 Seeds"));
+
+        Assert.False(SeedLineParser.IsVegetativeStockCue("Runner Bean Scarlet Emperor - 50 Seeds"));
+        Assert.True(SeedLineParser.IsSeedCue("Runner Bean Scarlet Emperor - 50 Seeds"));
+
+        Assert.False(SeedLineParser.IsVegetativeStockCue("Squash Crown Prince 20 Seeds"));
+        Assert.True(SeedLineParser.IsSeedCue("Squash Crown Prince 20 Seeds"));
+    }
+
+    [Fact]
+    public void Unpriced_quantity_one_item_is_kept_as_no_amount_instead_of_dropped()
+    {
+        var draft = Draft(
+            Row(760, ("Meadowbrook Nursery Supplies Ltd", 40)),
+            Row(700, ("Description", 40), ("Qty", 260), ("Net", 340), ("VAT", 420)),
+            Row(680, ("Lavender Hidcote 9cm", 40), ("1", 265)),
+            Row(660, ("Rosemary Miss Jessopp", 40), ("2", 265), ("6.00", 340), ("1.20", 420)));
+
+        Assert.Equal(2, draft.Lines.Count);
+        Assert.Equal("Lavender Hidcote 9cm", draft.Lines[0].Description);
+        Assert.Equal(0m, draft.Lines[0].NetCost);
+        Assert.True(draft.Lines[0].Unsure);
+        Assert.Equal("NoAmount", draft.Lines[0].UnsureReason);
     }
 }

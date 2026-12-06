@@ -282,21 +282,21 @@ internal sealed class InvoiceColumns
         return mergedExplicit > partialExplicit;
     }
 
-    /// <summary>When PDF font metrics report inflated glyph boxes that overlap the next word, estimates sane right edges.</summary>
+    /// <summary>When PDF font metrics report inflated glyph boxes that overlap the next word, trims overlapping edges.</summary>
     private static IReadOnlyList<TextWord> EffectiveWords(TextRow row)
     {
-        var hasOverlaps = false;
+        var hasSignificantOverlap = false;
 
         for (var index = 1; index < row.Words.Count; index++)
         {
-            if (row.Words[index].Left < row.Words[index - 1].Right - 0.5)
+            if (row.Words[index].Left < row.Words[index - 1].Right - 2.0)
             {
-                hasOverlaps = true;
+                hasSignificantOverlap = true;
                 break;
             }
         }
 
-        if (!hasOverlaps)
+        if (!hasSignificantOverlap)
         {
             return row.Words;
         }
@@ -306,9 +306,17 @@ internal sealed class InvoiceColumns
         for (var index = 0; index < row.Words.Count; index++)
         {
             var word = row.Words[index];
+            var overlapsNext = index + 1 < row.Words.Count && row.Words[index + 1].Left < word.Right - 0.5;
             var estimatedRight = word.Left + EstimateWidth(word);
-            var right = Math.Min(word.Right, estimatedRight);
+            var inflated = word.Right - word.Left > (estimatedRight - word.Left) * 1.5;
 
+            if (!overlapsNext && !inflated)
+            {
+                adjusted.Add(word);
+                continue;
+            }
+
+            var right = Math.Min(word.Right, estimatedRight);
             if (index + 1 < row.Words.Count && row.Words[index + 1].Left > word.Left)
             {
                 right = Math.Min(right, row.Words[index + 1].Left);

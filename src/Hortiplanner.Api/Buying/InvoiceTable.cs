@@ -29,13 +29,12 @@ internal static partial class InvoiceTable
 
         public bool HasMoneyText => Text(ColumnKind.Net).Length > 0 || Text(ColumnKind.UnitPrice).Length > 0;
 
-        /// <summary>An item whose figures couldn't be read: it has a description and a quantity, with unreadable money or a non-comment quantity.</summary>
+        /// <summary>An item whose figures couldn't be read: it has a description and a quantity, unless it is a comment line.</summary>
         public bool IsUnpriced => !HasMoney && Description.Length > 0
-            && InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) is { } qty
-            && (HasMoneyText || (qty != 1 && !InvoiceLabels.IsCommentLine(Description)));
+            && InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) is not null
+            && (HasMoneyText || !InvoiceLabels.IsCommentLine(Description));
 
-        public bool IsComment => !HasMoney && !HasMoneyText
-            && (InvoiceLabels.IsCommentLine(Description) || InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) == 1);
+        public bool IsComment => !HasMoney && !HasMoneyText && InvoiceLabels.IsCommentLine(Description);
 
         public bool IsItem => HasMoney || IsUnpriced;
 
@@ -84,8 +83,6 @@ internal static partial class InvoiceTable
 
             if (InvoiceLabels.IsPageFooter(row.Text))
             {
-                Finish(table, result);
-                columns = null;
                 continue;
             }
 
@@ -186,13 +183,29 @@ internal static partial class InvoiceTable
     private static Cells? ChooseAnchor(Cells text, List<Cells> anchors, Dictionary<Cells, List<Cells>> bands, bool centred, bool hasUnlabelledItem)
     {
         // A short SKU/product code sitting above the next item belongs to that item below, never the item above.
-        if (SkuLinePattern().IsMatch(text.Description.Trim()) && BelowAnchor(text, anchors) is { } below)
+        if (IsSkuLine(text.Description) && BelowAnchor(text, anchors) is { } below)
         {
-            return below;
+            var above = anchors.LastOrDefault(anchor => anchor.Row.Page == text.Row.Page && anchor.Row.Y > text.Row.Y);
+            if (above is null || (text.Row.Y - below.Row.Y) <= (above.Row.Y - text.Row.Y))
+            {
+                return below;
+            }
         }
 
         var nearest = centred || hasUnlabelledItem ? Nearest(text, anchors) : null;
         return centred || nearest is { Description.Length: 0 } ? nearest : Above(text, anchors, bands);
+    }
+
+    private static bool IsSkuLine(string description)
+    {
+        var trimmed = description.Trim();
+        if (!SkuLinePattern().IsMatch(trimmed))
+        {
+            return false;
+        }
+
+        var prefix = trimmed.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries)[0];
+        return prefix is not ("TRAY" or "PACK" or "BOX" or "BAG" or "POT" or "LOT" or "GRADE" or "SIZE");
     }
 
     private static Cells? BelowAnchor(Cells text, List<Cells> anchors) =>

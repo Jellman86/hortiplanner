@@ -4,7 +4,7 @@ export const GROUPED_LINE_WARNING =
   "This looks like a grouped line rather than a single plant or seed variety. Enter each variety on its own line so Hortiplanner can track sowing, losses and UK Plant Passports properly.";
 
 const SEE_DOCUMENT_PATTERN =
-  /\b(?:see|as\s+per|per)\s+(?:the\s+)?(?:receipt|invoice|attached|attachment|list|packing\s+list|delivery\s+note|order)\b/i;
+  /\b(?:see|as\s+per)\s+(?:the\s+)?(?:receipt|invoice|attached|attachment|list|packing\s+list|delivery\s+note|order)\b/i;
 
 const EXPLICIT_GROUP_PATTERN =
   /\b(?:(?:a\s+)?(?:group|bundle|collection|assortment|selection)\s+of\s+(?:mixed\s+|assorted\s+|various\s+)?(?:seeds?|plants?|plugs?|varieties|cultivars|flowers?|herbs?|veg(?:etables?)?)|(?:seeds?|plants?|plugs?)\s+(?:bundle|collection|assortment|selection|multipack)|bulk\s+(?:seeds?|plants?|plugs?)|(?:mixed|assorted|various)\s+(?:varieties|cultivars)|job\s+lot)\b/i;

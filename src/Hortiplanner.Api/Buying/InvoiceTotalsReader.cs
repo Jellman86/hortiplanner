@@ -11,7 +11,8 @@ internal static class InvoiceTotalsReader
     {
         var rowList = rows.ToList();
         var figures = rowList.Select(FigureOf).OfType<Figure>().ToList();
-        figures.AddRange(HorizontalTotals(rowList));
+        var existingKinds = figures.Select(figure => figure.Kind).ToHashSet();
+        figures.AddRange(HorizontalTotals(rowList).Where(figure => !existingKinds.Contains(figure.Kind)));
 
         decimal? Last(InvoiceLabels.TotalKind kind) => figures.LastOrDefault(figure => figure.Kind == kind)?.Amount;
 
@@ -65,7 +66,10 @@ internal static class InvoiceTotalsReader
                 continue;
             }
 
-            if (headerRow.Words.Any(word => InvoiceAmounts.Money(word.Text, wholeAllowed: false) is not null))
+            if (headerRow.Words.Any(word => InvoiceAmounts.Money(word.Text, wholeAllowed: false) is not null)
+                || InvoiceLabels.IsPaymentTableHeading(headerRow.Text)
+                || headerRow.Text.Contains("rate", StringComparison.OrdinalIgnoreCase)
+                || headerRow.Text.Contains("vat code", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

@@ -151,6 +151,7 @@
     details = null;
     gathering = false;
     showForm = false;
+    trail = [];
     problem = "";
   }
 
@@ -158,6 +159,7 @@
     problem = "";
 
     if (choice.kind === "plant") {
+      trail = [];
       cardId = choice.id;
       return;
     }
@@ -224,6 +226,7 @@
       plant.prices.map((price) => [price.potSizeId, String(price.price)]),
     );
     cardId = null;
+    trail = [];
     showForm = true;
   }
 
@@ -283,6 +286,7 @@
       );
       problem = refused ?? "";
       cardId = null;
+      trail = [];
       await load();
     }, setProblem);
 </script>
