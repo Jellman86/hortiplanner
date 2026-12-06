@@ -547,6 +547,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.SignInLevel).HasConversion<string>();
             entity.Property(e => e.LabelStyles).HasColumnType("jsonb");
+            entity.Property(e => e.AssistantShareBusinessData).HasDefaultValue(false);
             entity.PrimitiveCollection(e => e.FeaturesOff).ElementType().HasConversion<string>();
             entity.Property(e => e.EmailSmtpHost).HasMaxLength(255);
             entity.Property(e => e.EmailSmtpSecurity).HasMaxLength(20);

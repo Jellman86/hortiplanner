@@ -17,6 +17,7 @@
   let key = $state("");
   let model = $state("");
   let forStaff = $state(false);
+  let shareBusinessData = $state(false);
   let photosOnly = $state(false);
   let filter = $state("");
   let problem = $state("");
@@ -28,6 +29,7 @@
     settings = (await api.GET("/api/assistant/settings")).data ?? null;
     model = settings?.model ?? "";
     forStaff = !!settings?.forStaff;
+    shareBusinessData = !!settings?.shareBusinessData;
   }
 
   async function loadModels() {
@@ -84,6 +86,7 @@
           key: takeKeyAway ? null : key.trim() || null,
           model: model || null,
           forStaff,
+          shareBusinessData,
           removeKey: takeKeyAway,
         },
       });
@@ -175,12 +178,24 @@
         </label>
         <p class="muted">
           Each person can ask up to 40 questions an hour. The real cap on
-          spending is the limit you set on the key at openrouter.ai. The AI
-          never sees customers, money or who recorded the work, though notes are
-          sent as typed. Hortiplanner shows you what each person's questions
-          have cost, but never what was asked. When people sign in as
+          spending is the limit you set on the key at openrouter.ai. By default,
+          the AI never sees customers, money or who recorded the work, though
+          notes are sent as typed. Hortiplanner shows you what each person's
+          questions have cost, but never what was asked. When people sign in as
           themselves, their conversations are kept for them alone, and you can't
           open them. They are in the database and its backups.
+        </p>
+        <label class="tick">
+          <input type="checkbox" bind:checked={shareBusinessData} /> Allow Ask Hortiplanner
+          to read nursery finances and buying records (owner only)
+        </label>
+        <p class="muted">
+          Off by default. When turned on, Ask Hortiplanner can answer your
+          questions about Money ledgers, purchases, trade invoice summaries,
+          batch costings, supplier contact details, and issued plant passports
+          or consignments when you are signed in as the owner on your own
+          device. Staff and bench PIN sessions never see this data, and customer
+          email, phone, and postal address details are never sent.
         </p>
       </div>
       <button type="submit">Save</button>

@@ -57,6 +57,9 @@ internal sealed class NurserySettings
     /// <summary>Whether staff can ask too, or only the owner.</summary>
     public bool AssistantForStaff { get; set; }
 
+    /// <summary>Whether Ask Hortiplanner may read nursery finances and buying records for the owner alone. Off by default.</summary>
+    public bool AssistantShareBusinessData { get; set; }
+
     /// <summary>The parts of Hortiplanner the owner has turned off. Everything else is on.</summary>
     public List<NurseryFeature> FeaturesOff { get; set; } = [];
 

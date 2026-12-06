@@ -9,6 +9,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Hortiplanner.Tests" />
     <EmbeddedResource Include="Labels/Templates/*.typ" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/index.md" LogicalName="HelpDocs.index.md" />
+    <EmbeddedResource Include="../../docs/usage/*.md" LogicalName="HelpDocs.usage.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/setup/configuration.md" LogicalName="HelpDocs.setup.configuration.md" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />

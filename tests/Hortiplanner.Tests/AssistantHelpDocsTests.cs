@@ -1,0 +1,43 @@
+using Hortiplanner.Api.Assistant;
+using Hortiplanner.Api.Data;
+using Xunit;
+
+namespace Hortiplanner.Tests;
+
+public sealed class AssistantHelpDocsTests
+{
+    [Fact]
+    public void Embedded_help_docs_load_without_em_dashes_and_answer_key_topics()
+    {
+        var sections = AssistantHelpDocs.AllSections;
+        Assert.NotEmpty(sections);
+        Assert.All(sections, section =>
+        {
+            Assert.DoesNotContain("\u2014", section.Heading, StringComparison.Ordinal);
+            Assert.DoesNotContain("\u2014", section.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("$1", section.Heading, StringComparison.Ordinal);
+            Assert.DoesNotContain("$1", section.Body, StringComparison.Ordinal);
+        });
+
+        Assert.NotEmpty(AssistantHelpDocs.Search("plant passport issue", "passports", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("seed store packet", "seed-store", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("production lifecycle timeline", "daily-work", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("money ledger profit", "money", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("MCP token API access", "configuration", isOwner: true, []));
+    }
+
+    [Fact]
+    public void Help_doc_search_filters_by_role_and_enabled_features()
+    {
+        var staffMatches = AssistantHelpDocs.Search("money invoices purchases api token", topic: null, isOwner: false, []);
+        Assert.DoesNotContain(staffMatches, match =>
+            match.Topic is "configuration" || match.Heading.Contains("Money", StringComparison.OrdinalIgnoreCase));
+
+        var withoutPassports = AssistantHelpDocs.Search("plant passport consignments", topic: null, isOwner: true, [NurseryFeature.Passports]);
+        Assert.DoesNotContain(withoutPassports, match => string.Equals(match.Topic, "passports", StringComparison.Ordinal));
+
+        var withoutPurchases = AssistantHelpDocs.Search("purchase supplier bill", topic: "purchases-and-seed-stock", isOwner: true, [NurseryFeature.Purchases]);
+        Assert.DoesNotContain(withoutPurchases, match =>
+            match.Heading.Contains("Recording a purchase", StringComparison.OrdinalIgnoreCase));
+    }
+}

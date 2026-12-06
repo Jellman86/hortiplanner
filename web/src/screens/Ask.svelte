@@ -24,7 +24,9 @@
     type AskSource,
   } from "../lib/assistant.svelte";
   import { isOn } from "../lib/features.svelte";
+  import type { LifecycleRef } from "../lib/lifecycles";
   import { shrinkPhoto } from "../lib/photo";
+  import type { SettingsPage } from "../lib/settings";
 
   // Ask Hortiplanner: questions about plants, the nursery's records and photos of plants. Signed in as themselves, a
   // person's conversations are kept on the server for them alone; otherwise the conversation stays on this device for
@@ -34,11 +36,25 @@
     about = null,
     onOpenTray,
     onOpenPlace,
+    onOpenPlant,
+    onOpenSeedStock,
+    onOpenLifecycle,
+    onOpenMoney,
+    onOpenPurchase,
+    onOpenSupplier,
+    onOpenSettings,
   }: {
-    me: { id: string };
+    me: { id: string; isOwner?: boolean };
     about?: AskAbout | null;
     onOpenTray: (label: string) => void;
     onOpenPlace: (id: string) => void;
+    onOpenPlant?: (id: string) => void;
+    onOpenSeedStock?: (id: string) => void;
+    onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onOpenMoney?: (target: string) => void;
+    onOpenPurchase?: (id: string) => void;
+    onOpenSupplier?: (id: string) => void;
+    onOpenSettings?: (page: SettingsPage) => void;
   } = $props();
 
   type Line = {
@@ -340,21 +356,67 @@
               "Has anything here been waiting too long?",
               isOn("Climate") ? "Has it been too cold or too hot here?" : null,
             ]
-          : context?.kind === "photo"
+          : context?.kind === "seed-stock"
             ? [
-                context.placePhotoId
-                  ? "What can you see in this photo?"
-                  : "What can you see in this photo, and is anything wrong?",
+                "Should we sow or check this seed soon?",
+                "Which batches have already been sown from this seed lot?",
               ]
-            : [
-                "What needs attention this week?",
-                "Which sown trays have waited longest without germinating?",
-                "What did we lose in the last month, and why?",
-                isOn("Climate")
-                  ? "How cold did the greenhouses get this week?"
-                  : null,
-                "How do I take lavender cuttings, and when?",
-              ]
+            : context?.kind === "lifecycle"
+              ? [
+                  "Summarise this crop's progress and any gaps.",
+                  "What should happen next in this lifecycle?",
+                ]
+              : context?.kind === "batch"
+                ? [
+                    "Trace where this batch came from and what is growing now.",
+                    "Have any losses or treatments been recorded on this batch?",
+                  ]
+                : context?.kind === "supplier"
+                  ? [
+                      "What seed stock and trays do we have from this supplier?",
+                      assistant.canAskBusinessData
+                        ? "Summarise recent purchases and totals for this supplier."
+                        : null,
+                    ]
+                  : context?.kind === "purchase"
+                    ? assistant.canAskBusinessData
+                      ? [
+                          "Summarise this bill and whether its lines are linked to seed store or batches.",
+                          "Are any items on this purchase still missing provenance links?",
+                        ]
+                      : []
+                    : context?.kind === "money"
+                      ? assistant.canAskBusinessData
+                        ? [
+                            "Summarise cash position, income vs spending mix, and unpaid totals.",
+                            "Which months had the largest deficit or break-even point?",
+                          ]
+                        : []
+                      : context?.kind === "figures"
+                        ? [
+                            assistant.canAskBusinessData && isOn("Costs")
+                              ? "Which plants have the best margin and which batches still lack costs?"
+                              : null,
+                            "Which plants have the highest germination and propagation survival rates?",
+                          ]
+                        : context?.kind === "photo"
+                          ? [
+                              context.placePhotoId
+                                ? "What can you see in this photo?"
+                                : "What can you see in this photo, and is anything wrong?",
+                            ]
+                          : [
+                              "What needs attention this week?",
+                              "Which sown trays have waited longest without germinating?",
+                              "What did we lose in the last month, and why?",
+                              isOn("Climate")
+                                ? "How cold did the greenhouses get this week?"
+                                : null,
+                              assistant.canAskBusinessData
+                                ? "Summarise income, spending and unpaid bills for the last 12 months."
+                                : null,
+                              "How do I take lavender cuttings, and when?",
+                            ]
     ).filter((item): item is string => item !== null),
   );
 
@@ -415,6 +477,13 @@
                 plantPhotoId: context.plantPhotoId ?? null,
                 placeId: context.placeId ?? null,
                 placePhotoId: context.placePhotoId ?? null,
+                seedStockId: context.seedStockId ?? null,
+                lifecycleKind: context.lifecycleKind ?? null,
+                lifecycleId: context.lifecycleId ?? null,
+                batchId: context.batchId ?? null,
+                topic: context.topic ?? null,
+                purchaseId: context.purchaseId ?? null,
+                supplierId: context.supplierId ?? null,
               }
             : null,
         },
@@ -510,11 +579,49 @@
     keep();
   }
 
+  function canOpenSource(source: AskSource): boolean {
+    if (source.kind === "tray" || source.kind === "place") {
+      return true;
+    }
+
+    if (source.kind === "plant") return !!onOpenPlant;
+    if (source.kind === "seed-stock") return !!onOpenSeedStock;
+    if (source.kind === "money") return !!onOpenMoney;
+    if (source.kind === "purchase") return !!onOpenPurchase;
+    if (source.kind === "supplier") return !!onOpenSupplier;
+    if (source.kind === "lifecycle") {
+      return (
+        !!onOpenLifecycle && /^(seed-stock|batch)\/[^/]+$/.test(source.key)
+      );
+    }
+
+    return false;
+  }
+
   function openSource(source: AskSource) {
     if (source.kind === "tray") {
       onOpenTray(source.key);
     } else if (source.kind === "place") {
       onOpenPlace(source.key);
+    } else if (source.kind === "plant") {
+      onOpenPlant?.(source.key);
+    } else if (source.kind === "seed-stock") {
+      onOpenSeedStock?.(source.key);
+    } else if (source.kind === "money") {
+      onOpenMoney?.(source.key);
+    } else if (source.kind === "purchase") {
+      onOpenPurchase?.(source.key);
+    } else if (source.kind === "supplier") {
+      onOpenSupplier?.(source.key);
+    } else if (source.kind === "lifecycle") {
+      const slash = source.key.indexOf("/");
+      if (slash > 0) {
+        const kind = source.key.slice(0, slash);
+        const id = source.key.slice(slash + 1);
+        if ((kind === "seed-stock" || kind === "batch") && id) {
+          onOpenLifecycle?.({ kind, id });
+        }
+      }
     }
   }
 
@@ -525,10 +632,12 @@
 {#snippet privacy()}
   <p class="muted">
     Your question goes to the model the owner chose through OpenRouter, asking
-    for providers that keep nothing. With it go plants, places, trays, work,
-    losses, treatments, climate, notes as they were typed, and the photos you
-    add or ask about. It is never sent customers, money, where places are on the
-    map, or who recorded the work.{saving
+    for providers that keep nothing. With it go plants, places, trays, seed
+    store, lifecycles, mother plants, work, losses, treatments, climate, plant
+    health checks, notes as they were typed, and the photos you add or ask
+    about. {assistant.canAskBusinessData
+      ? "For this owner session, financial sharing is turned on, so Money ledgers, purchases, trade invoice summaries, batch costs, supplier contact details and issued passports can also go with your question. Staff names, map coordinates, and customer emails, phone numbers or postal addresses are never sent."
+      : "It is never sent customers, money, purchases, invoices, batch costs, where places are on the map, or who recorded the work."}{saving
       ? " When you carry on a conversation, its earlier questions and answers go too, and if you mention something from before, Ask Hortiplanner can look through your own earlier conversations for it."
       : ""}
   </p>
@@ -593,7 +702,7 @@
   <ul class="ask-sources">
     {#each sources as source (`${source.kind}/${source.key}`)}
       <li>
-        {#if source.kind === "tray" || source.kind === "place"}
+        {#if canOpenSource(source)}
           <button class="pill-button" onclick={() => openSource(source)}
             >{source.label}</button
           >
@@ -723,6 +832,27 @@
                 ? `Hortiplanner sends this photo, and what it knows about ${context.subject ?? context.title}, with your first question.`
                 : `Hortiplanner sends what it knows about ${context.title} with your first question.`}
             </p>
+            {#if !assistant.canAskBusinessData && (context.kind === "money" || context.kind === "purchase" || (context.kind === "figures" && isOn("Costs")))}
+              <div class="card notice stack tight">
+                <p>
+                  Sharing nursery finances and buying records with Ask
+                  Hortiplanner is turned off by default. Turn it on in settings
+                  to ask about Money ledgers, purchases, trade invoices, or
+                  batch costs.
+                </p>
+                {#if me.isOwner && onOpenSettings}
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => onOpenSettings("assistant")}
+                    >
+                      Open Ask Hortiplanner settings
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
           {/if}
           <div class="ask-suggestions mobile-only">
             {#each suggestions as suggestion (suggestion)}

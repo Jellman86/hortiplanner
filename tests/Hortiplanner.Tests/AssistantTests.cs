@@ -32,6 +32,9 @@ public sealed class AssistantTests(PostgresFixture database)
         /// <summary>The tool the pretend model looks something up with first.</summary>
         public string Tool { get; set; } = "stock";
 
+        /// <summary>JSON arguments passed to <see cref="Tool"/> on the first turn.</summary>
+        public string ToolArguments { get; set; } = "{}";
+
         /// <summary>What a label reads as, as the tool's arguments, when a label is read; with Mode "label as text", sent as text.</summary>
         public string? Label { get; set; }
 
@@ -41,7 +44,7 @@ public sealed class AssistantTests(PostgresFixture database)
 
             if (path.EndsWith("/models", StringComparison.Ordinal))
             {
-                return Reply("""{"data":[{"id":"test/model","name":"Test model","pricing":{"prompt":"0.000001","completion":"0.000002"},"context_length":100000,"architecture":{"input_modalities":["text","image"]}},{"id":"test/model:batch","name":"Test model (batch)","pricing":{"prompt":"0.0000005","completion":"0.000001"},"context_length":100000,"architecture":{"input_modalities":["text","image"]}}]}""");
+                return Reply("""{"data":[{"id":"test/model","name":"Test model","pricing":{"prompt":"0.000001","completion":"0.000002"},"context_length":100000,"architecture":{"input_modalities":["text","image"]},"supported_parameters":["tools","temperature"]},{"id":"test/reasoning","name":"Test reasoning","pricing":{"prompt":"0.000002","completion":"0.000004"},"context_length":100000,"architecture":{"input_modalities":["text","image"]},"supported_parameters":["tools","reasoning"],"top_provider":{"max_completion_tokens":8192}},{"id":"test/model:batch","name":"Test model (batch)","pricing":{"prompt":"0.0000005","completion":"0.000001"},"context_length":100000,"architecture":{"input_modalities":["text","image"]}}]}""");
             }
 
             if (path.EndsWith("/key", StringComparison.Ordinal))
@@ -53,13 +56,14 @@ public sealed class AssistantTests(PostgresFixture database)
             Questions.Add((request.Headers.Authorization?.ToString() ?? string.Empty, body));
             var askedForTools = JsonNode.Parse(body)!["messages"]!.AsArray().Any(message => string.Equals(message?["role"]?.GetValue<string>(), "tool", StringComparison.Ordinal));
 
-            // Like OpenRouter, a batch model never answers straight away.
             if (JsonNode.Parse(body)!["model"]!.GetValue<string>().EndsWith(":batch", StringComparison.Ordinal) || string.Equals(Mode, "no provider", StringComparison.Ordinal))
             {
-                return new HttpResponseMessage(HttpStatusCode.NotFound)
-                {
-                    Content = new StringContent("""{"error":{"code":404,"message":"No endpoints found matching your data policy"}}""", Encoding.UTF8, "application/json"),
-                };
+                return Error(HttpStatusCode.NotFound, """{"error":{"code":404,"message":"No endpoints found matching your data policy"}}""");
+            }
+
+            if (string.Equals(Mode, "first fail", StringComparison.Ordinal))
+            {
+                return Error(HttpStatusCode.BadGateway, """{"error":{"message":"Upstream failed immediately"}}""");
             }
 
             switch (Mode)
@@ -68,6 +72,10 @@ public sealed class AssistantTests(PostgresFixture database)
                     return Reply("this is not json");
                 case "empty":
                     return Reply("""{"choices":[]}""");
+                case "length":
+                    return askedForTools
+                        ? Reply("""{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"Partial answer"}}],"usage":{"cost":0.001}}""")
+                        : Reply(ToolCallReply());
                 case "parts":
                     return askedForTools
                         ? Reply("""{"choices":[{"message":{"role":"assistant","content":[{"type":"text","text":"Lavender is growing."}]}}]}""")
@@ -76,9 +84,7 @@ public sealed class AssistantTests(PostgresFixture database)
 
             if (Label is { } label && body.Contains("\"read_seed_packet\"", StringComparison.Ordinal))
             {
-                return string.Equals(Mode, "label as text", StringComparison.Ordinal)
-                    ? Reply(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = $"Here is what it says: {label}" } }), ["usage"] = new JsonObject { ["cost"] = 0.0005 } }.ToJsonString())
-                    : Reply(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = null, ["tool_calls"] = new JsonArray(new JsonObject { ["id"] = "call-1", ["type"] = "function", ["function"] = new JsonObject { ["name"] = "read_seed_packet", ["arguments"] = label } }) } }), ["usage"] = new JsonObject { ["cost"] = 0.0005 } }.ToJsonString());
+                return LabelReply(label);
             }
 
             // "fails after a look": the first turn looks something up and is charged; the next fails.
@@ -89,11 +95,39 @@ public sealed class AssistantTests(PostgresFixture database)
 
             return askedForTools
                 ? Reply("""{"choices":[{"message":{"role":"assistant","content":"You have 40 Lavender growing."}}],"usage":{"cost":0.002}}""")
-                : Reply(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = null, ["tool_calls"] = new JsonArray(new JsonObject { ["id"] = "call-1", ["type"] = "function", ["function"] = new JsonObject { ["name"] = Tool, ["arguments"] = "{}" } }) } }), ["usage"] = new JsonObject { ["cost"] = 0.001 } }.ToJsonString());
+                : Reply(ToolCallReply());
         }
+
+        private HttpResponseMessage LabelReply(string label) =>
+            string.Equals(Mode, "label as text", StringComparison.Ordinal)
+                ? Reply(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = $"Here is what it says: {label}" } }), ["usage"] = new JsonObject { ["cost"] = 0.0005 } }.ToJsonString())
+                : Reply(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = null, ["tool_calls"] = new JsonArray(new JsonObject { ["id"] = "call-1", ["type"] = "function", ["function"] = new JsonObject { ["name"] = "read_seed_packet", ["arguments"] = label } }) } }), ["usage"] = new JsonObject { ["cost"] = 0.0005 } }.ToJsonString());
+
+        private string ToolCallReply() =>
+            new JsonObject
+            {
+                ["choices"] = new JsonArray(new JsonObject
+                {
+                    ["message"] = new JsonObject
+                    {
+                        ["role"] = "assistant",
+                        ["content"] = null,
+                        ["tool_calls"] = new JsonArray(new JsonObject
+                        {
+                            ["id"] = "call-1",
+                            ["type"] = "function",
+                            ["function"] = new JsonObject { ["name"] = Tool, ["arguments"] = ToolArguments },
+                        }),
+                    },
+                }),
+                ["usage"] = new JsonObject { ["cost"] = 0.001 },
+            }.ToJsonString();
 
         private static HttpResponseMessage Reply(string json) =>
             new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+        private static HttpResponseMessage Error(HttpStatusCode status, string json) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     private static async Task<Guid> AddAsync(HttpClient client, string path, object body) =>
@@ -360,9 +394,14 @@ public sealed class AssistantTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(nursery.Owner, "/api/assistant/status"));
     }
 
-    internal static async Task<PretendOpenRouter> SetUpAsync(TwoPersonNursery nursery, PretendOpenRouter openRouter, bool forStaff = false)
+    internal static async Task<PretendOpenRouter> SetUpAsync(
+        TwoPersonNursery nursery,
+        PretendOpenRouter openRouter,
+        bool forStaff = false,
+        bool shareBusinessData = false,
+        string model = "test/model")
     {
-        using var saved = await nursery.Owner.PutAsJsonAsync(Route("/api/assistant/settings"), new { key = Key, model = "test/model", forStaff }, Cancellation);
+        using var saved = await nursery.Owner.PutAsJsonAsync(Route("/api/assistant/settings"), new { key = Key, model, forStaff, shareBusinessData }, Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
         return openRouter;
     }
@@ -561,4 +600,159 @@ public sealed class AssistantTests(PostgresFixture database)
         var spent = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/assistant/status"), Cancellation)).GetProperty("spent");
         Assert.Equal(0.001m, spent.GetProperty("thisMonth").GetDecimal());
     }
+
+    [Fact]
+    public async Task Reasoning_models_adjust_tokens_omit_temperature_on_labels_and_flag_truncation()
+    {
+        var openRouter = new PretendOpenRouter { Label = """{"what":"other"}""" };
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, model: "test/reasoning");
+
+        using var asked = await AskAsync(nursery.Owner, "What's growing?");
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        Assert.Equal(4096, JsonNode.Parse(openRouter.Questions[0].Body)!["max_tokens"]!.GetValue<int>());
+
+        using var labelled = await nursery.Owner.PostAsJsonAsync(Route("/api/assistant/read-label"), new { kind = "SeedPacket", image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, labelled.StatusCode);
+        var labelBody = JsonNode.Parse(openRouter.Questions[^1].Body)!;
+        Assert.Null(labelBody["temperature"]);
+        Assert.Equal(2500, labelBody["max_tokens"]!.GetValue<int>());
+
+        openRouter.Mode = "length";
+        using var truncated = await AskAsync(nursery.Owner, "Give detail");
+        Assert.Contains("cut short by the model's reply length limit", Json(await truncated.Content.ReadAsStringAsync(Cancellation)).GetProperty("answer").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task First_turn_failure_records_zero_spend_rows()
+    {
+        var openRouter = new PretendOpenRouter { Mode = "first fail" };
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        using var failed = await AskAsync(nursery.Owner, "What's growing?");
+        Assert.Equal(HttpStatusCode.Conflict, failed.StatusCode);
+
+        await using var scope = nursery.App.Services.CreateAsyncScope();
+        Assert.Equal(0, await scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>().AssistantSpends.CountAsync(Cancellation));
+    }
+
+    [Fact]
+    public async Task Stock_matches_descendant_places_and_includes_botanical_supplier_and_sown_estimate()
+    {
+        var openRouter = new PretendOpenRouter { Tool = "stock" };
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var greenhouse = await AddAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 1", kind = "Greenhouse", parentId = site });
+        var bench = await AddAsync(nursery.Owner, "/api/locations", new { name = "Propagation Bench", kind = "Bench", parentId = greenhouse });
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia", xylellaHost = false, protectedVariety = false });
+        var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Moles Seeds" });
+        await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-2), plantId = plant, supplierId = supplier, quantity = 0, sownAs = "About", sownAmount = 120m, source = "SeedLot", originCountry = "GB", containerKind = "Tray", locationId = bench });
+
+        openRouter.ToolArguments = $$"""{"place_id":"{{greenhouse}}"}""";
+        using var asked = await AskAsync(nursery.Owner, "What's in Glasshouse 1?");
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        var toolResult = ToolResult(openRouter.Questions[1].Body);
+        Assert.Contains("Lavandula angustifolia", toolResult, StringComparison.Ordinal);
+        Assert.Contains("Moles Seeds", toolResult, StringComparison.Ordinal);
+        Assert.Contains("about 120 seeds", toolResult, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Climate_flags_silent_sensors_clamps_days_and_rounds_humidity()
+    {
+        var openRouter = new PretendOpenRouter { Tool = "climate" };
+        var clock = new TestClock();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "Tunnel A", kind = "Polytunnel", parentId = site });
+        await using (var scope = nursery.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+            var sensorId = Guid.CreateVersion7();
+            db.Sensors.Add(new Sensor { Id = sensorId, LocationId = house, Name = "S1", KeyHash = [1, 2, 3, 4] });
+            db.SensorReadings.AddRange(
+                new SensorReading { SensorId = sensorId, LocationId = house, TakenAt = clock.GetUtcNow().AddHours(-3), Temperature = 14.2m, Humidity = 61.22m },
+                new SensorReading { SensorId = sensorId, LocationId = house, TakenAt = clock.GetUtcNow().AddHours(-2), Temperature = 18.4m, Humidity = 61.34m });
+            await db.SaveChangesAsync(Cancellation);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(nursery.Owner, "Climate now?")).StatusCode);
+        Assert.Contains("\"silentOverAnHour\":true", ToolResult(openRouter.Questions[1].Body), StringComparison.Ordinal);
+
+        openRouter.Questions.Clear();
+        openRouter.ToolArguments = $$"""{"place_id":"{{house}}","days":999}""";
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(nursery.Owner, "Climate history?")).StatusCode);
+        Assert.Contains("\"humidity\":61.3", ToolResult(openRouter.Questions[1].Body), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Losses_include_all_flag_and_work_tools_record_tray_sources()
+    {
+        var openRouter = new PretendOpenRouter { Tool = "losses" };
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Salvia", xylellaHost = false, protectedVariety = false });
+        var started = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId = plant, quantity = 10, source = "SeedLot", originCountry = "GB", containerKind = "Tray" }));
+        var trayId = started.GetProperty("containerId").GetGuid();
+        var batchId = started.GetProperty("batchId").GetGuid();
+        var trayLabel = started.GetProperty("labelCode").GetString()!;
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{trayId}/losses", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-3), batchId, quantity = 10, reason = "Frost", all = true }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{trayId}/treatments", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-2), product = "SB Invigorator", dose = "10 ml/L", area = "Bench 1" }));
+
+        using var lost = await AskAsync(nursery.Owner, "What did we lose?");
+        Assert.Equal(HttpStatusCode.OK, lost.StatusCode);
+        Assert.Contains("\"all\":true", ToolResult(openRouter.Questions[1].Body), StringComparison.Ordinal);
+        Assert.Contains(trayLabel, await lost.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
+
+        openRouter.Questions.Clear();
+        openRouter.Tool = "treatments";
+        using var treated = await AskAsync(nursery.Owner, "What was sprayed?");
+        Assert.Equal(HttpStatusCode.OK, treated.StatusCode);
+        Assert.Contains(trayLabel, await treated.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Batch_and_plant_photos_validate_supplied_parent_ids()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        var plantA = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme", xylellaHost = false, protectedVariety = false });
+        var plantB = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Mint", xylellaHost = false, protectedVariety = false });
+        var startedA = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-1), plantId = plantA, quantity = 10, source = "SeedLot", originCountry = "GB", containerKind = "Tray" }));
+        var batchA = startedA.GetProperty("batchId").GetGuid();
+
+        async Task<Guid> UploadAsync(string path)
+        {
+            using var content = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 7]);
+            using var res = await nursery.Owner.PostAsync(Route(path), content, Cancellation);
+            return Json(await res.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+        }
+
+        var batchPhoto = await UploadAsync($"/api/batches/{batchA}/photos?kind=Growing");
+        var plantPhoto = await UploadAsync($"/api/plants/{plantA}/photos?kind=Flower");
+
+        async Task<bool> SentAsync(object about)
+        {
+            openRouter.Questions.Clear();
+            using var res = await nursery.Owner.PostAsJsonAsync(Route("/api/assistant/ask"), new { messages = new[] { new { role = "user", text = "See?" } }, about }, Cancellation);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            return openRouter.Questions[0].Body.Contains("data:image/jpeg;base64,", StringComparison.Ordinal);
+        }
+
+        Assert.True(await SentAsync(new { batchId = batchA, photoId = batchPhoto }));
+        Assert.False(await SentAsync(new { plantId = plantB, photoId = batchPhoto }));
+        Assert.False(await SentAsync(new { plantId = plantB, plantPhotoId = plantPhoto }));
+        Assert.True(await SentAsync(new { plantId = plantA, plantPhotoId = plantPhoto }));
+    }
+
+    private static string ToolResult(string body) =>
+        JsonNode.Parse(body)!["messages"]!.AsArray().Last(m => string.Equals(m?["role"]?.GetValue<string>(), "tool", StringComparison.Ordinal))!["content"]!.GetValue<string>();
 }

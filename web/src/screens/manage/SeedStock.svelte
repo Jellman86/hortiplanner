@@ -49,6 +49,7 @@
     onOpenPurchases,
     onOpenLifecycle,
     onOpenPlant,
+    onAsk,
   }: {
     isOwner?: boolean;
     seedStockId?: string | null;
@@ -59,6 +60,7 @@
     onOpenPurchases?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onOpenPlant?: (plantId: string) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -484,6 +486,7 @@
       {locations}
       {onOpenLifecycle}
       {onOpenPlant}
+      {onAsk}
       onBack={() => {
         detail = null;
         mode = "list";

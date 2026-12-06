@@ -30,16 +30,24 @@ Hortiplanner splits configuration into two layers:
 Configure how staff sign in under **Settings** > **Signing in**, **Staff**, and **Bench stations**:
 
 - **Sign-in levels:** Choose the level that fits how your nursery runs: no login (for a trusted single-user setup), name-tap (on a private network), per-person credentials (passkey, password, or name-tap), or strict sign-in.
-- **Staff accounts:** Owners can invite staff, reset access, and choose roles. Staff see **Record work**, **Production** (including **Seed stock**), **Plants**, **My account**, and **About Hortiplanner**. Business figures, purchase costs, invoices, customers, and nursery settings stay hidden from staff and bench sessions.
+- **Staff accounts:** Owners can invite staff, reset access, and choose roles. Staff see **Record work**, **Production**, **Seed store**, **Plants**, **My account**, and **About Hortiplanner**. Business figures, purchase costs, invoices, customers, and nursery settings stay hidden from staff and bench sessions.
 - **Bench stations:** Pair a shared potting-bench tablet under **Settings** > **Bench stations**. Staff switch quickly with a personal bench PIN, and the tablet layout puts the active tray side by side with its next actions.
 - **OpenID Connect (OIDC):** Connect an existing identity provider either through the `Oidc__*` environment variables or in **Settings** > **Signing in**. Register `<Passkeys__Origin>/signin-oidc` as the redirect URI in your identity provider.
 
 ## Turning features on or off
 
-Open **Settings** > **Features** to hide sections your nursery does not need (such as **Purchases**, **Invoices**, **Passports**, **Costs**, **Climate**, **PlacesMap**, **MotherPlants**, **Jobs**, **BenchStations**, or **Assistant**).
+Open **Settings** > **Features** to hide sections your nursery does not need (such as **Purchases**, **Invoices**, **Passports**, **Costs**, **Climate**, **PlacesMap**, **MotherPlants**, **Jobs**, **TraySales**, **BenchStations**, or **Assistant**).
 
 - Turning a feature off hides its sidebar links, tabs, and related prompts.
 - Existing records are preserved in PostgreSQL and reappear if you turn the feature back on later.
+
+## API access and MCP server
+
+Under **Settings** > **API access** (owner only), you can create permanent API tokens so external tools, scripts, and MCP-compatible AI clients can connect to Hortiplanner's REST API or its built-in Streamable HTTP MCP endpoint (`/mcp`) with an `Authorization: Bearer hp_live_...` header.
+
+- **Read only** tokens can call GET, HEAD, and OPTIONS routes and read-only MCP tools (write tools stay hidden from `tools/list`).
+- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock, and provenance links through MCP and update nursery records under the owner account with full change audit history.
+- API tokens can never access account credentials, staff management, nursery settings, external sign-in settings, Ask Hortiplanner keys or spend, sensor keys, map keys, bench stations, or other API tokens. Revoking a token ends access straight away.
 
 ## Printing and labels
 
@@ -55,9 +63,10 @@ Open **Settings** > **Features** to hide sections your nursery does not need (su
 
 Under **Settings** > **AI assistant**, owners can connect an OpenRouter API key and choose a model to turn on three optional tools (while **Ask Hortiplanner** is turned on under **Settings** > **Features**):
 
-- **Ask Hortiplanner:** A read-only assistant available from the top bar and from trays, plants, places, and photos. Each person keeps their own saved conversations and can see their own spend, while the owner sees total spend across everyone.
-- **Seed packet photo reading:** Prefills plant name, sow-by date, quantity, and packet price from a photograph of a seed packet when starting a new batch (when the chosen model reads images).
-- **Opt-in invoice reading:** Adds **Read an invoice with AI**, **Read with AI**, **Read saved invoice with AI**, and **Try reading with AI instead** alongside standard local invoice reading on **Purchases**. Only the invoice document is sent to OpenRouter with `data_collection: "deny"` (scanned PDFs also use OpenRouter's Mistral OCR parser), and nothing is saved until you check the draft. Spend is tracked per person and shares the hourly **Ask Hortiplanner** request limit.
+- **Ask Hortiplanner:** A read-only assistant available from the top bar and from trays, plants, places, photos, seed stock, plant lifecycles, batches, and (for owners) suppliers, purchases, Money, and Figures. It includes built-in documentation help lookup alongside live queries for plants, trays, seed store, lifecycles, mother plants, plant health holds/examinations, suppliers, climate, jobs, and non-financial growing figures. Each person signed in as themselves keeps their own saved conversations and can see their own spend, while the owner sees total spend across everyone.
+- **Optional owner-only financial and buying access:** By default, Ask Hortiplanner never sees money, costs, purchases, invoices, or customer names. Under **Settings** > **AI assistant**, the owner can tick **Allow Ask Hortiplanner to read nursery finances and buying records (owner only)** to let their own non-bench sessions ask about the Money seasonal ledger, purchases, unpaid invoices, batch costing figures, issued plant passports, and consignments. Staff accounts and bench PIN sessions can never access financial or buying records, even when this setting is turned on, and customer contact details and staff names are still never sent.
+- **Seed packet photo reading:** Prefills plant name, sow-by date, quantity, and packet price from a photograph of a seed packet when starting a new batch or adding seed stock (when the chosen model reads images).
+- **Opt-in invoice reading:** Adds **Read an invoice with AI**, **Read with AI**, **Read saved invoice with AI**, **Upload & read with AI** (inside **New plant lifecycle**), and **Try reading with AI instead** alongside standard local invoice reading. Only the invoice document is sent to OpenRouter with `data_collection: "deny"` (scanned PDFs also use OpenRouter's Mistral OCR parser), and nothing is saved until you check the draft. Spend is tracked per person and shares the hourly **Ask Hortiplanner** request limit.
 
 None of these features are enabled unless an owner explicitly supplies an API key and model.
 

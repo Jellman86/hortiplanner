@@ -36,7 +36,7 @@ When you upload a supplier invoice (up to 10 MB; up to 10 pages for PDFs):
 
 If the owner has turned on **Ask Hortiplanner** under **Settings** > **Features** and configured an OpenRouter API key and model under **Settings** > **AI assistant**, opt-in AI buttons appear beside standard local reading:
 
-- **Read an invoice with AI** on step 1 of **Add a purchase** or **Change this purchase**.
+- **Read an invoice with AI** on step 1 of **Add a purchase** or **Change this purchase**, and **Upload & read with AI** inside **Production** > **New plant lifecycle**.
 - **Read with AI** on an already-uploaded file in **Purchase details** > **Invoice**.
 - **Read saved invoice with AI** (or **Read receipt 1 with AI** when several receipts are attached) inside **Change this purchase**.
 - **Try reading with AI instead** in the notice card after a standard local read.
@@ -57,21 +57,22 @@ Editing a saved purchase opens the 3-step **Change this purchase** wizard (**Sup
 
 ## Tracking seed stock before sowing
 
-Open **Production** > **Seed stock** to see packets, seeds, and grams held in storage before they are sown.
+Open **Seed store** (the **Seed stock** screen) to see packets, seeds, and grams held in storage before they are sown.
 
 ### How seed stock gets created and linked
 
 - **From purchases:** saving a purchase with **Seed** lines automatically creates matching **Seed stock** entries (marked under **Needs checking** if optional packet details such as sow-by date or seeds per packet are still blank).
-- **By hand:** choose **Add seed stock** to run the 3-step wizard:
-  1. **What seed is this?:** plant or description, unit (**Packets**, **Seeds**, or **Grams**), and starting amount. Once step 1 is filled in, you can choose **Skip details and save** or continue.
+- **By hand (with optional packet photo reading):** choose **Add seed stock** to run the 3-step wizard:
+  1. **What seed is this?:** if the optional AI assistant is configured with an image-capable model, you can press **Read a photo of the seed packet** to prefill plant, variety, supplier, lot, sow-by date, packet contents, and price. Otherwise, fill in the plant or description, unit (**Packets**, **Seeds**, or **Grams**), and starting amount. Once step 1 is filled in, you can choose **Skip details and save** or continue.
   2. **Storage and packet details:** storage place, supplier, seeds per packet, packet notes, and lot or reference.
   3. **Origin, sow-by and cost:** country of origin, sow-by month, optional purchase cost or **It cost nothing (own seed or gift)**, and notes.
 - **Linking existing seed stock to an invoice later (owner only):** if you entered seed stock by hand before recording the supplier's invoice, open the entry's detail screen and choose **Link to a purchase invoice** to run the 3-step wizard (**Pick purchase**, **Pick seed line**, **Check and link**). Hortiplanner links the stock to the supplier's **Seed** line so it inherits the purchase cost, supplier, and retained invoice without disturbing any trays already sown from it. If saving the invoice earlier created an untouched placeholder seed stock entry on that line (with no storage place, notes, edits, sowings, adjustments, manual costs, or passports), Hortiplanner retires that unused placeholder cleanly as part of linking; if the placeholder has already been used or edited, linking is safely refused to protect your records.
 
 ### Balances, drawdown, and cost sharing
 
-- Filter the list by **In stock**, **Needs checking**, or **Finished**.
-- When you start a batch from **Seed stock**, Hortiplanner draws down the amount sown (whole packets, half or part packets, exact seed counts, or grams) and allocates a proportional share of the seed cost to the new batch.
+- Filter the list by **In stock**, **Needs checking**, or **Finished**, and open **Open lifecycle**, **Plant info**, **Sow from this**, or **Details** directly from the table or cards.
+- **Needs checking** highlights packets missing a linked plant, needing a received UK Plant Passport, approaching or past their sow-by date, or needing a balance check.
+- When you start a batch from **Seed stock**, Hortiplanner draws down the amount sown (whole packets, half or part packets, exact seed counts, or grams) and allocates a proportional share of the seed cost to the new batch. Unmeasured sowings (such as part of a packet or an unknown amount) keep the remaining amount marked with `(check packet)` until someone counts or reconciles the packet.
 - Remaining balances are derived from the starting quantity, sowing events, and any manual adjustments. Purchase costs stay hidden from staff and bench sessions.
 
 ![Seed stock ledger showing search, In stock / Needs checking / Finished filters, remaining packet and gram balances, and Sow from this actions](../images/seed-stock-desktop-light.png)

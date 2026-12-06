@@ -10396,6 +10396,18 @@ export interface components {
             placeId?: null | string;
             /** Format: uuid */
             placePhotoId?: null | string;
+            /** Format: uuid */
+            seedStockId?: null | string;
+            lifecycleKind?: null | string;
+            /** Format: uuid */
+            lifecycleId?: null | string;
+            /** Format: uuid */
+            batchId?: null | string;
+            topic?: null | string;
+            /** Format: uuid */
+            purchaseId?: null | string;
+            /** Format: uuid */
+            supplierId?: null | string;
         };
         AskAnswer: {
             answer: string;
@@ -10438,6 +10450,8 @@ export interface components {
             /** Format: double */
             limit: null | number | string;
             people: components["schemas"]["PersonSpending"][];
+            /** @default false */
+            shareBusinessData: boolean;
         };
         AssistantSettingsRequest: {
             key: null | string;
@@ -10445,6 +10459,8 @@ export interface components {
             forStaff: boolean;
             /** @default false */
             removeKey: boolean;
+            /** @default false */
+            shareBusinessData: boolean;
         };
         AssistantStatus: {
             canAsk: boolean;
@@ -10452,6 +10468,7 @@ export interface components {
             readsImages: boolean;
             spent: null | components["schemas"]["YourSpend"];
             savesConversations?: boolean;
+            canAskBusinessData?: boolean;
         };
         BackupHealth: {
             known: boolean;

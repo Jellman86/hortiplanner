@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { answerBlocks, clearTemporaryAskState } from "./assistant.svelte";
+import {
+  aboutBatch,
+  aboutFigures,
+  aboutLifecycle,
+  aboutMoney,
+  aboutPurchase,
+  aboutSeedStock,
+  aboutSupplier,
+  answerBlocks,
+  assistant,
+  clearAssistant,
+  clearTemporaryAskState,
+} from "./assistant.svelte";
 
 describe("answerBlocks", () => {
   it("turns an answer into paragraphs and lists, never markup", () => {
@@ -15,6 +27,65 @@ describe("answerBlocks", () => {
       },
       { kind: "p", text: "Water in the morning." },
     ]);
+  });
+});
+
+describe("AskAbout constructors and assistant state", () => {
+  it("builds typed contextual descriptors for manage and money screens", () => {
+    expect(aboutSeedStock("ss-1", "Lavender 'Hidcote'")).toEqual({
+      kind: "seed-stock",
+      title: "Lavender 'Hidcote'",
+      seedStockId: "ss-1",
+    });
+    expect(aboutLifecycle("seed-stock", "lc-1", "Salvia")).toEqual({
+      kind: "lifecycle",
+      title: "Salvia",
+      lifecycleKind: "seed-stock",
+      lifecycleId: "lc-1",
+    });
+    expect(aboutBatch("b-1", "H26-0042")).toEqual({
+      kind: "batch",
+      title: "batch H26-0042",
+      batchId: "b-1",
+    });
+    expect(aboutMoney()).toEqual({
+      kind: "money",
+      title: "Money ledger",
+      topic: "money",
+    });
+    expect(aboutFigures()).toEqual({
+      kind: "figures",
+      title: "Figures",
+      topic: "figures",
+    });
+    expect(aboutPurchase("p-1", "Moles Seeds (1 Apr 2026)")).toEqual({
+      kind: "purchase",
+      title: "Moles Seeds (1 Apr 2026)",
+      purchaseId: "p-1",
+    });
+    expect(aboutSupplier("sup-1", "Moles Seeds")).toEqual({
+      kind: "supplier",
+      title: "Moles Seeds",
+      supplierId: "sup-1",
+    });
+  });
+
+  it("resets canAskBusinessData and assistant flags in clearAssistant", () => {
+    assistant.canAsk = true;
+    assistant.readsImages = true;
+    assistant.savesConversations = true;
+    assistant.canAskBusinessData = true;
+    assistant.spentThisMonth = 0.25;
+    assistant.spentInAll = 1.5;
+
+    clearAssistant();
+
+    expect(assistant.canAsk).toBe(false);
+    expect(assistant.readsImages).toBe(false);
+    expect(assistant.savesConversations).toBe(false);
+    expect(assistant.canAskBusinessData).toBe(false);
+    expect(assistant.spentThisMonth).toBeNull();
+    expect(assistant.spentInAll).toBeNull();
   });
 });
 

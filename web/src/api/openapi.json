@@ -8829,6 +8829,53 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lifecycleKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "topic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9021,6 +9068,10 @@
             "items": {
               "$ref": "#/components/schemas/PersonSpending"
             }
+          },
+          "shareBusinessData": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -9048,6 +9099,10 @@
             "type": "boolean"
           },
           "removeKey": {
+            "type": "boolean",
+            "default": false
+          },
+          "shareBusinessData": {
             "type": "boolean",
             "default": false
           }
@@ -9082,6 +9137,9 @@
             ]
           },
           "savesConversations": {
+            "type": "boolean"
+          },
+          "canAskBusinessData": {
             "type": "boolean"
           }
         }

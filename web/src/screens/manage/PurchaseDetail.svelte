@@ -15,7 +15,11 @@
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
-  import { assistant } from "../../lib/assistant.svelte";
+  import {
+    aboutPurchase,
+    assistant,
+    type AskAbout,
+  } from "../../lib/assistant.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { batchSourceFor } from "../../lib/purchaseLines";
@@ -36,6 +40,7 @@
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { ReadEngine } from "../../lib/upload";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
@@ -56,6 +61,7 @@
     onRemoveReceipt,
     onVoid,
     onStartBatch,
+    onAsk,
   }: {
     purchase: Purchase;
     busy?: boolean;
@@ -77,6 +83,7 @@
     onRemoveReceipt: (purchaseId: string, receiptId: string) => void;
     onVoid: (purchase: Purchase) => void;
     onStartBatch: (prefill: BatchPrefill) => void;
+    onAsk?: (about: AskAbout) => void;
   } = $props();
 
   const today = () => isoDay(new Date());
@@ -321,6 +328,13 @@
       <ArrowLeft size={16} aria-hidden="true" />
       Back to purchases
     </button>
+    <AskAboutButton
+      about={aboutPurchase(
+        purchase.id,
+        `${purchase.supplierName} (${dayLabel(purchase.purchasedOn)})`,
+      )}
+      {onAsk}
+    />
   </div>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

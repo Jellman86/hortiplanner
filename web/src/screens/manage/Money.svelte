@@ -31,6 +31,8 @@
   import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { money } from "../../lib/work";
+  import { aboutMoney, type AskAbout } from "../../lib/assistant.svelte";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
   import DayPicker from "../DayPicker.svelte";
@@ -41,10 +43,12 @@
   let {
     onBack,
     onFigures,
+    onAsk,
   }: {
     onBack: () => void;
     /** Opens Figures, where what each batch cost and made is shown. */
     onFigures?: () => void;
+    onAsk?: (about: AskAbout) => void;
   } = $props();
 
   const today = () => isoDay(new Date());
@@ -229,6 +233,7 @@
       Track what the nursery has taken, spent and still owes across the seasons.
     </p>
     <div class="money-toolbar-actions">
+      <AskAboutButton about={aboutMoney()} {onAsk} />
       <button
         type="button"
         aria-expanded={takingFormOpen}

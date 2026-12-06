@@ -18,7 +18,7 @@ internal static class FigureEndpoints
 
     private static string? LossReasonOf(string payload) => BatchLedger.LossReasonOf(payload);
 
-    private static async Task<Figures> GetFiguresAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    internal static async Task<Figures> GetFiguresAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         var ledger = await BatchLedger.LoadAsync(db, cancellationToken);
         var (events, reversed, batches, lines) = (ledger.Events, ledger.Reversed, ledger.Batches, ledger.Rows);

@@ -4,9 +4,9 @@ Hortiplanner is designed so everyday bench work builds your stock list, survival
 
 ## Starting a batch
 
-Open **New batch** (from the top bar on desktop, the bottom bar on a phone, or the **Start a new batch** button on **Record work** and **Production**). A 6-step numbered wizard guides you through each choice, with clickable completed steps if you want to go back:
+Open **New batch** (from the top bar on desktop, the bottom bar on a phone, or the **Start a new batch** button on **Record work**). A 6-step numbered wizard guides you through each choice, with clickable completed steps if you want to go back:
 
-1. **Find the plant:** choose a plant from your nursery list (or add a new one with plant lookup across your nursery list, cached species, iNaturalist, GBIF, and Wikipedia). If you are sowing from held packets, pick an entry from **Seed stock** to draw down what remains and share its cost automatically. If the optional AI assistant is configured, you can photograph a seed packet to prefill the plant, sow-by date, quantity, and price.
+1. **Find the plant:** choose a plant from your nursery list (or add a new one with plant lookup across your nursery list, cached species, iNaturalist, GBIF, and Wikipedia). If you are sowing from held packets, pick an entry from **Seed store** to draw down what remains and share its cost automatically. If the optional AI assistant is configured, you can photograph a seed packet to prefill the plant, sow-by date, quantity, and price.
 2. **How many?:** choose how it started (seed, bought-in plants, or cuttings) and enter how much went in. For seed, you can enter an exact count, an approximate ("about") count, a weight in grams, a whole, half, or part packet, or "don't know". Anything other than an exact count starts the tray as **not counted yet** so you never have to invent a number.
 3. **Where from?:** confirm the date (today is filled in by default, or pick an earlier day when writing up work later), supplier, lot or reference, sow-by date, mother plant (for cuttings), optional cost, and country of origin. Bought-in plants require a supplier for UK Plant Passport traceability.
 4. **Photos:** attach optional photos of the seed packet, label, packaging, or the plant itself.
@@ -45,7 +45,7 @@ If a tray was sown or potted before its seed stock or supplier invoice was enter
 1. Open **Link to seed stock or invoice** from step 3 of **Edit batch**, from the tray's **Costs and takings** tab (owner only), or from **Costs to fill in** (owner only).
 2. Follow the 4-step **Link batch** wizard (**Choose source**, **Pick stock or invoice**, **Amount and details**, and **Check and link**):
    - **Seed stock** *(owner or staff, for seed batches)*: pick the matching seed stock entry and optionally record how much seed was used (for example `0.25`, `0.5`, or `1`, or leave it blank if unsure so the remaining stock balance stays unchanged).
-   - **Purchase invoice line** *(owner only, for bought-in plants or older seed lines not held in **Seed stock**)*: pick the supplier purchase line. If the batch already has a different supplier recorded, you must explicitly tick the box to replace the supplier before linking.
+   - **Purchase invoice line** *(owner only, for bought-in plants or older seed lines not held in **Seed store**)*: pick the supplier purchase line. If the batch already has a different supplier recorded, you must explicitly tick the box to replace the supplier before linking.
 3. Choose whether to fill in any blank supplier, lot/reference, or sow-by details on the batch from the linked source, review the summary, and press **Link this batch**. Every link updates costing, stock balances where an amount was entered, and the batch's correction history. Cuttings batches come from a mother plant and cannot be linked to seed stock or a purchase.
 
 ### Common tray actions
@@ -58,12 +58,14 @@ If a tray was sown or potted before its seed stock or supplier invoice was enter
 - **Treat / Note / Plant health:** log treatments, notes, batch photos, or plant health examinations.
 - **Sell:** record a direct tray sale, or invoice trade customers under **Selling** > **Invoices**.
 
-## Production overview and bulk actions
+## Production lifecycles, trays, and bulk actions
 
-Under **Production**, trays are grouped by stage with live totals (including uncounted trays shown beside counted plants, for example `40 + 2 uncounted`).
+Open **Production** in the sidebar (or bottom bar on a phone) to follow every crop as a unified plant lifecycle from supplier invoice or seed packet through sowing, germination, growing, selling, and UK Plant Passports.
 
-- Filter by stage, place, or search term.
-- Select multiple trays to run bulk actions in one go: **Germinated**, **Move**, **Treat**, **Mark ready**, or print **A4 label sheets**.
+- **Plant lifecycles and timelines:** search by plant, variety, batch code, tray label, supplier, or reference, filter by stage (**Seed store**, **Sown**, **Germinated**, **Growing**, **Ready**, **Sold**) or **Provenance gaps**, and include finished crops when looking back. Opening any crop shows its milestone pathway, timeline of office and growing steps, inline fixes for missing details, and **Open APHA trace** (owner only).
+- **New plant lifecycle:** choose **New plant lifecycle** to run the 4-step wizard that lets you upload a supplier invoice (with local OCR or **Upload & read with AI**), add seed stock, or start a growing batch in one flow.
+- **Nursery pathway and plain-English help:** key pages across **Production**, **Seed store**, and **Buying** display the four-stage nursery flow (**Upload invoice** -> **Check seed stock** -> **Sow and grow** -> **Sell and passport**) alongside plain-English help tooltips explaining terms like provenance gaps, Xylella host checks, and germination rates.
+- **Trays & bulk work:** switch to **Trays & bulk work** at the top of **Production** to see active trays grouped by stage with live totals (including uncounted trays shown beside counted plants, for example `40 + 2 uncounted`), filter by stage, place, or supplier, and select multiple trays to run bulk actions in one go (**Germinated**, **Move**, **Treat**, **Mark ready**, or print **A4 label sheets**).
 
 ![Production overview screen showing stage filter pills with plant counts, place and supplier filters, and the tray table](../images/production-desktop-light.png)
 

@@ -23,7 +23,7 @@ internal static class MissingCostEndpoints
     }
 
     /// <summary>Each batch with no answer, oldest first, with the trays it's in now.</summary>
-    private static async Task<List<MissingCost>> ListAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    internal static async Task<List<MissingCost>> ListAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         var missing = await BatchCostings.MissingAsync(db, await db.Batches.Select(batch => batch.Id).ToListAsync(cancellationToken), cancellationToken);
 

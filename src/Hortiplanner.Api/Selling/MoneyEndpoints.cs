@@ -25,7 +25,7 @@ internal static class MoneyEndpoints
 
     private static string Month(DateOnly date) => date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
-    private static async Task<List<TakingResponse>> ListTakingsAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>
+    internal static async Task<List<TakingResponse>> ListTakingsAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>
         await db.TillTakings
             .AsNoTracking()
             .Where(taking => taking.VoidedAt == null)
@@ -109,7 +109,7 @@ internal static class MoneyEndpoints
         return new KindTotals(seed, plants, sundries);
     }
 
-    private static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var takings = await db.TillTakings.AsNoTracking().Where(taking => taking.VoidedAt == null).ToListAsync(cancellationToken);
         var purchases = await LivePurchasesAsync(db, cancellationToken);

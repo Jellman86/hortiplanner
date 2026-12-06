@@ -1,7 +1,8 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
   import TraceCost from "./TraceCost.svelte";
-  import type { AskAbout } from "../../lib/assistant.svelte";
+  import { aboutBatch, type AskAbout } from "../../lib/assistant.svelte";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -200,11 +201,19 @@
         </p>
       </header>
 
-      <button
-        class="link-button trace-print no-print"
-        onclick={() => window.print()}
-        ><Printer size={16} aria-hidden="true" />Print this report</button
-      >
+      <div class="row no-print">
+        <button
+          class="link-button trace-print no-print"
+          onclick={() => window.print()}
+          ><Printer size={16} aria-hidden="true" />Print this report</button
+        >
+        {#if batchId}
+          <AskAboutButton
+            about={aboutBatch(batchId, trace.traceabilityCode)}
+            {onAsk}
+          />
+        {/if}
+      </div>
 
       <div class="split trace">
         <section class="stack">

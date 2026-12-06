@@ -31,7 +31,7 @@ The capture script ([web/scripts/capture-docs.mjs](../../web/scripts/capture-doc
 | `production-desktop-light.png` | **Production** stage filters and tray table | 1440 x 900 |
 | `tray-desktop-light.png` | Tabbed tray view (**Overview** on desktop) | 1440 x 900 |
 | `tray-phone-light.png` | Phone tray view with **Likely next step** and **More actions** | 390 x 920 |
-| `edit-batch-phone-light.png` | 3-step **Edit batch** mobile wizard | 390 x 844 |
+| `edit-batch-phone-light.png` | 4-step **Edit batch** mobile wizard | 390 x 844 |
 | `purchases-desktop-light.png` | **Purchases** list with supplier badges and filters | 1440 x 900 |
 | `purchase-detail-desktop-light.png` | Tabbed **Purchase details** (**Overview** and **Invoice**) | 1440 x 900 |
 | `seed-stock-desktop-light.png` | **Seed stock** ledger with remaining balances | 1440 x 900 |

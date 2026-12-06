@@ -34,9 +34,11 @@
   import { sowByWords } from "../../lib/sowBy";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
+  import { aboutSeedStock, type AskAbout } from "../../lib/assistant.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { money, type BatchPrefill } from "../../lib/work";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
@@ -55,6 +57,7 @@
     onOpenLifecycle,
     onOpenPlant,
     onPlantCreated,
+    onAsk,
   }: {
     detail: SeedStockDetail;
     isOwner?: boolean;
@@ -69,6 +72,7 @@
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onOpenPlant?: (plantId: string) => void;
     onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
+    onAsk?: (about: AskAbout) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -438,6 +442,10 @@
     {/if}
 
     <div class="detail-actions">
+      <AskAboutButton
+        about={aboutSeedStock(item.id, item.plantName ?? item.description)}
+        {onAsk}
+      />
       {#if active}
         <button
           type="button"

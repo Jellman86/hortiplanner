@@ -35,6 +35,8 @@
     batchId = null,
     plantId = null,
     seedStockId = null,
+    purchaseId = null,
+    supplierId = null,
     lifecycleRef = null,
     lifecycleStage = null,
     onSection,
@@ -53,6 +55,8 @@
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
     seedStockId?: string | null;
+    purchaseId?: string | null;
+    supplierId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
@@ -161,6 +165,7 @@
       : undefined}
     onOpenTrace={isOwner ? () => onSection("trace") : undefined}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
+    {onAsk}
   />
 {:else if open === "seed-stock"}
   <SeedStock
@@ -177,30 +182,33 @@
       : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
+    {onAsk}
   />
 {:else if open === "figures"}
-  <Figures onBack={back} onCosts={() => onSection("costs")} />
+  <Figures onBack={back} onCosts={() => onSection("costs")} {onAsk} />
 {:else if open === "costs"}
   <CostsToFillIn onBack={() => onSection("figures")} />
 {:else if open === "money"}
-  <Money onBack={back} onFigures={() => onSection("figures")} />
+  <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
-    purchaseId={linkedPurchaseId}
+    purchaseId={linkedPurchaseId ?? purchaseId}
     onBack={back}
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
     onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenLifecycle={openLifecycle}
+    {onAsk}
   />
 {:else if open === "plants"}
   <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
 {:else if open === "suppliers"}
   <Suppliers
-    supplierId={linkedSupplierId}
+    supplierId={linkedSupplierId ?? supplierId}
     onBack={back}
     onOpenPurchase={openPurchase}
+    {onAsk}
   />
 {:else if open === "places"}
   <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />

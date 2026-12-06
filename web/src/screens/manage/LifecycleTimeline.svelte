@@ -24,10 +24,12 @@
   } from "../../lib/lifecycles";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
   import { loadNeeds } from "../../lib/needs.svelte";
+  import { aboutLifecycle, type AskAbout } from "../../lib/assistant.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { helpCopy, milestoneStopHelp } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { money, type BatchPrefill } from "../../lib/work";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import HelpTip from "../HelpTip.svelte";
   import EditBatch from "../work/EditBatch.svelte";
   import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
@@ -44,6 +46,7 @@
     onOpenTray,
     onOpenPurchase,
     onTrace,
+    onAsk,
   }: {
     detail: LifecycleDetail;
     isOwner?: boolean;
@@ -53,6 +56,7 @@
     onOpenTray: (label: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onTrace?: (batchId: string) => void;
+    onAsk?: (about: AskAbout) => void;
   } = $props();
 
   let notice = $state("");
@@ -634,6 +638,14 @@
       <ArrowLeft size={16} aria-hidden="true" />
       Back to production
     </button>
+    <AskAboutButton
+      about={aboutLifecycle(
+        summary.kind === "seed-stock" ? "seed-stock" : "batch",
+        summary.id,
+        title,
+      )}
+      {onAsk}
+    />
     {#if isOwner && activeBatch && onTrace}
       <div class="action-with-help">
         <button

@@ -15,17 +15,17 @@ When you buy in plants or regulated seed (such as *Capsicum* pepper/chilli or *S
 
 ## Issuing plant passports and country-of-origin rules
 
-When issuing a UK Plant Passport (either from a tray or across a multi-package consignment under **Selling** > **Consignments**):
+When issuing a UK Plant Passport (either from a tray or across a multi-package consignment under **Plant passports** > **Consignments**):
 
 - Hortiplanner derives the country of origin at issue time from the batch's lineage and growth history in Great Britain, applying:
   - the 2-week indoor growth rule and 4-week outdoor growth rule (with active-growth confirmation where required), and
   - the 1-year growth rules for regulated *Xylella* host genera and plane trees (*Platanus*).
 - Issued passports are kept for at least 3 years and include printable labels and **Package passport previews** for single-species or multi-species packages.
-- Make sure your nursery's passport registration number is set under **Settings** > **Nursery details**.
+- Make sure your nursery's passport registration number and renewal date are set under **Settings** > **Nursery details**.
 
 ## Consignments and packages
 
-Under **Selling** > **Consignments**:
+Under **Plant passports** > **Consignments**:
 
 1. Create a consignment for a trade buyer or distance-sale shipment and add the packages and batches going out.
 2. Hortiplanner checks automatically which items require a UK Plant Passport.
@@ -38,10 +38,10 @@ Under **Selling** > **Consignments**:
 
 ## Tracing and the Plant health register
 
-Both tools live under **Production** (owner only):
+Both tools are owner-only:
 
-- **Trace a batch:** search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
-- **Plant health register:** inspect received passports, issued passports, examinations, and holds in one printable register, and export CSV records for APHA inspections or offline archiving.
+- **Trace a batch** (reached from **Production** > **Trace a batch**, from a tray, or from the register): search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
+- **Plant health register** (under **Plant passports** > **Plant health register**): displays your APHA professional operator authorisation banner (registration number, authorisation status, renewal date, and **Update in Nursery details** shortcut), clickable summary KPI cards (**Passports issued**, **Passports received**, **Examinations**) that jump straight to each section, quick date presets (defaulting to a 3-year inspection window), print layout without navigation, and CSV exports for APHA inspections or offline archiving.
 
 ![Trace a batch report showing batch origin, supplier registration, received and issued passports, cost summary, and work history](../images/trace-batch-desktop-light.png)
 

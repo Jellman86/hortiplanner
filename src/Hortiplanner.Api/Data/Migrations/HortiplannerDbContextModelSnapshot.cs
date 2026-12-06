@@ -1762,6 +1762,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("assistant_model");
 
+                    b.Property<bool>("AssistantShareBusinessData")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("assistant_share_business_data");
+
                     b.Property<DateOnly?>("AuthorisationRenewsOn")
                         .HasColumnType("date")
                         .HasColumnName("authorisation_renews_on");

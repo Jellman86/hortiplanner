@@ -197,6 +197,8 @@
         batchId?: string | null;
         plantId?: string | null;
         seedStockId?: string | null;
+        purchaseId?: string | null;
+        supplierId?: string | null;
         lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
       };
@@ -1006,6 +1008,8 @@
       batchId={view.batchId}
       plantId={view.plantId}
       seedStockId={view.seedStockId ?? null}
+      purchaseId={view.purchaseId ?? null}
+      supplierId={view.supplierId ?? null}
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
@@ -1074,6 +1078,40 @@
       about={view.about ?? null}
       onOpenTray={(code) => open(code)}
       onOpenPlace={(id) => (view = { name: "place", id })}
+      onOpenPlant={(id) =>
+        (view =
+          me.isOwner && !atBench
+            ? { name: "manage", section: "plants", plantId: id }
+            : { name: "plants", plantId: id })}
+      onOpenSeedStock={(id) =>
+        (view = { name: "manage", section: "seed-stock", seedStockId: id })}
+      onOpenLifecycle={(ref) =>
+        (view = { name: "manage", section: "lifecycles", lifecycleRef: ref })}
+      onOpenMoney={me.isOwner && !atBench
+        ? (target) =>
+            (view = {
+              name: "manage",
+              section:
+                target === "figures"
+                  ? "figures"
+                  : target === "purchases"
+                    ? "purchases"
+                    : target === "invoices"
+                      ? "invoices"
+                      : "money",
+            })
+        : undefined}
+      onOpenPurchase={me.isOwner && !atBench
+        ? (id) =>
+            (view = { name: "manage", section: "purchases", purchaseId: id })
+        : undefined}
+      onOpenSupplier={me.isOwner && !atBench
+        ? (id) =>
+            (view = { name: "manage", section: "suppliers", supplierId: id })
+        : undefined}
+      onOpenSettings={me.isOwner && !atBench
+        ? (page) => (view = { name: "settings", page })
+        : undefined}
     />
   {:else if view.name === "needs"}
     <NeedsALook

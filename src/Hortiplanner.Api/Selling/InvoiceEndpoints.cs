@@ -32,7 +32,7 @@ internal static class InvoiceEndpoints
 
     private static string Money(decimal value) => string.Create(CultureInfo.InvariantCulture, $"£{value:N2}");
 
-    private static async Task<List<InvoiceSummary>> ListAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal static async Task<List<InvoiceSummary>> ListAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).OrderByDescending(invoice => invoice.Number).ToListAsync(cancellationToken);
         var credited = invoices.Where(invoice => invoice.CreditsInvoiceId is not null).Select(invoice => invoice.CreditsInvoiceId!.Value).ToHashSet();

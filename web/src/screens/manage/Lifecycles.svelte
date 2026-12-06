@@ -49,6 +49,7 @@
     onOpenTrace,
     onOpenRegister,
     onTrace,
+    onAsk,
   }: {
     isOwner?: boolean;
     initialLifecycle?: LifecycleRef | null;
@@ -68,6 +69,7 @@
     onOpenTrace?: () => void;
     onOpenRegister?: () => void;
     onTrace?: (batchId: string) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   let items = $state<LifecycleSummary[]>([]);
@@ -305,6 +307,7 @@
         )}
       {onOpenPurchase}
       {onTrace}
+      {onAsk}
     />
   {:else if loadingDetail}
     <p class="muted">Loading lifecycle timeline…</p>

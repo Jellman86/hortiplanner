@@ -24,7 +24,7 @@ internal static class MoneyFigures
         money.MapGet("/money.csv", CsvAsync).Produces(StatusCodes.Status200OK, contentType: "text/csv");
     }
 
-    private static async Task<Money> GetAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken, StartedIn started = StartedIn.ThisYear)
+    internal static async Task<Money> GetAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken, StartedIn started = StartedIn.ThisYear)
     {
         var (batches, costings) = await BatchesAsync(started, db, clock, cancellationToken, includeUnbatched: true);
         var registered = costings.VatRegistered;

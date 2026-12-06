@@ -29,8 +29,20 @@ internal static class LifecycleEndpoints
     private static Guid? TryUserId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
-    internal static async Task<List<LifecycleSummary>> ListAsync(
+    internal static Task<List<LifecycleSummary>> ListAsync(
         ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        TimeProvider clock,
+        string? q = null,
+        string? stage = null,
+        bool gapsOnly = false,
+        bool includeFinished = false,
+        CancellationToken cancellationToken = default) =>
+        ListForAsync(CanSeeCosts(user), db, store, clock, q, stage, gapsOnly, includeFinished, cancellationToken);
+
+    internal static async Task<List<LifecycleSummary>> ListForAsync(
+        bool showCosts,
         HortiplannerDbContext db,
         EventStore store,
         TimeProvider clock,
@@ -40,7 +52,6 @@ internal static class LifecycleEndpoints
         bool includeFinished = false,
         CancellationToken cancellationToken = default)
     {
-        var showCosts = CanSeeCosts(user);
         var data = await LoadDataAsync(null, null, showCosts, db, store, clock, cancellationToken);
         var summaries = BuildAllSummaries(data, showCosts);
 
@@ -50,17 +61,26 @@ internal static class LifecycleEndpoints
             .ToList();
     }
 
-    internal static async Task<(bool InvalidKind, LifecycleDetail? Detail)> GetDetailAsync(
+    internal static Task<(bool InvalidKind, LifecycleDetail? Detail)> GetDetailAsync(
         string kind,
         Guid id,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
         TimeProvider clock,
+        CancellationToken cancellationToken) =>
+        GetDetailForAsync(kind, id, CanSeeCosts(user), TryUserId(user), db, store, clock, cancellationToken);
+
+    internal static async Task<(bool InvalidKind, LifecycleDetail? Detail)> GetDetailForAsync(
+        string kind,
+        Guid id,
+        bool showCosts,
+        Guid? currentUserId,
+        HortiplannerDbContext db,
+        EventStore store,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var showCosts = CanSeeCosts(user);
-        var currentUserId = TryUserId(user);
         var normalizedKind = kind.Trim().ToLowerInvariant();
         if (!string.Equals(normalizedKind, "seed-stock", StringComparison.Ordinal)
             && !string.Equals(normalizedKind, "batch", StringComparison.Ordinal))

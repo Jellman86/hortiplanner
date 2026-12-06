@@ -92,6 +92,7 @@
     onOpenSeedStock,
     onOpenSeedStockList,
     onOpenLifecycle,
+    onAsk,
   }: {
     purchaseId?: string | null;
     onBack: () => void;
@@ -100,6 +101,7 @@
     onOpenSeedStock?: (seedStockId: string) => void;
     onOpenSeedStockList?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   interface FormLine {
@@ -1387,6 +1389,7 @@
       onRemoveReceipt={removeReceipt}
       onVoid={voidPurchase}
       {onStartBatch}
+      {onAsk}
     />
   {:else if view === "form"}
     <div class="stack">
