@@ -164,8 +164,12 @@
     onBack={back}
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
-    onOpenPurchase={isOwner ? openPurchase : undefined}
-    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenPurchase={isOwner && isManageSectionOn("purchases")
+      ? openPurchase
+      : undefined}
+    onOpenPurchases={isOwner && isManageSectionOn("purchases")
+      ? () => onSection("purchases")
+      : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
   />
@@ -231,7 +235,7 @@
               class="secondary menu-item"
               onclick={() => onSection(item.page as ManageSection)}
             >
-              <item.icon size={20} />
+              <item.icon size={20} aria-hidden="true" />
               {item.label}
             </button>
           {/each}

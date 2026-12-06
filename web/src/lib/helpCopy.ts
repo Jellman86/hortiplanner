@@ -136,7 +136,7 @@ export const helpCopy = {
         tooltip:
           "Step 3: Sow a batch from seed or cuttings, print the tray label and record potting on, moves and losses as the crop grows.",
         guide:
-          "Click Sow from this seed or New batch to print tray labels. As staff pot on, move trays or note losses, Hortiplanner updates live counts and batch costs.",
+          "Choose Sow from this seed or New batch to print tray labels. As staff pot on, move trays or note losses, Hortiplanner updates live counts and batch costs.",
       },
       {
         id: 4,

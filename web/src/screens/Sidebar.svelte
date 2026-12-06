@@ -75,7 +75,7 @@
       use:tooltip={helpCopy.sidebar.home}
       onclick={onHome}
     >
-      <ScanLine size={19} />
+      <ScanLine size={19} aria-hidden="true" />
       <span class="nav-text">Record work</span>
     </button>
 
@@ -89,7 +89,7 @@
           use:tooltip={helpCopy.sidebar[hub.hub]}
           onclick={() => onHub(hub)}
         >
-          <hub.icon size={19} />
+          <hub.icon size={19} aria-hidden="true" />
           <span class="nav-text">{hub.label}</span>
         </button>
       {/each}
@@ -105,7 +105,7 @@
           use:tooltip={helpCopy.sidebar[hub.hub]}
           onclick={() => onHub(hub)}
         >
-          <hub.icon size={19} />
+          <hub.icon size={19} aria-hidden="true" />
           <span class="nav-text">{hub.label}</span>
         </button>
       {/each}
@@ -119,7 +119,7 @@
       use:tooltip={helpCopy.sidebar.settings}
       onclick={onSettings}
     >
-      <Settings size={19} />
+      <Settings size={19} aria-hidden="true" />
       <span class="nav-text">Settings</span>
     </button>
     <button
@@ -130,9 +130,9 @@
       onclick={onToggleCollapsed}
     >
       {#if collapsed}
-        <PanelLeftOpen size={19} />
+        <PanelLeftOpen size={19} aria-hidden="true" />
       {:else}
-        <PanelLeftClose size={19} />
+        <PanelLeftClose size={19} aria-hidden="true" />
       {/if}
       <span class="nav-text">Collapse</span>
     </button>

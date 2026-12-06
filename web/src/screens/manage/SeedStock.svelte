@@ -198,7 +198,7 @@
   onMount(() =>
     attempt(async () => {
       await loadAll();
-      if (seedStockId) {
+      if (seedStockId && seedStockId !== lastLinkedSeedStockId) {
         lastLinkedSeedStockId = seedStockId;
         await openDetail(seedStockId);
       }
@@ -1012,11 +1012,7 @@
       </div>
     {/if}
 
-    <div class="back-row">
-      <button type="button" class="secondary inline-btn" onclick={onBack}>
-        Back
-      </button>
-    </div>
+    <button class="back mobile-only" onclick={onBack}>Back</button>
   {/if}
 </main>
 
@@ -1475,9 +1471,5 @@
     padding: 2rem 1.25rem;
     text-align: center;
     align-items: center;
-  }
-
-  .back-row {
-    margin-top: 1.25rem;
   }
 </style>
