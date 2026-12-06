@@ -24,7 +24,10 @@
   } from "../../lib/lifecycles";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { helpCopy, milestoneStopHelp } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { money, type BatchPrefill } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import EditBatch from "../work/EditBatch.svelte";
   import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
@@ -555,14 +558,18 @@
       Back to production
     </button>
     {#if isOwner && activeBatch && onTrace}
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => onTrace?.(activeBatch.batchId)}
-      >
-        <RouteIcon size={16} aria-hidden="true" />
-        Open APHA trace ({activeBatch.traceabilityCode})
-      </button>
+      <div class="action-with-help">
+        <button
+          type="button"
+          class="secondary"
+          use:tooltip={helpCopy.terms.openAphaTrace}
+          onclick={() => onTrace?.(activeBatch.batchId)}
+        >
+          <RouteIcon size={16} aria-hidden="true" />
+          Open APHA trace ({activeBatch.traceabilityCode})
+        </button>
+        <HelpTip topic="APHA trace" text={helpCopy.terms.openAphaTrace} />
+      </div>
     {/if}
   </div>
 
@@ -726,6 +733,7 @@
           <li
             class="lifecycle-stop {stop.state} seg-{stop.segment.toLowerCase()}"
             aria-current={stop.state === "now" ? "step" : undefined}
+            use:tooltip={milestoneStopHelp(stop.label)}
           >
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
             <span class="lifecycle-stop-label">{stop.label}</span>
@@ -855,6 +863,9 @@
                     <button
                       type="button"
                       class="secondary compact-btn"
+                      use:tooltip={item.actionNeeded === "MissingPlant"
+                        ? helpCopy.terms.matchPlant
+                        : ""}
                       onclick={() => startEditItem(item)}
                     >
                       {inlineActionButton(item.actionNeeded)}
@@ -1141,25 +1152,38 @@
           <div class="card lifecycle-event-card next-card">
             <div class="row lifecycle-next-actions">
               {#if detail.seedStock && asNum(detail.seedStock.remainingAmount) > 0}
-                <button type="button" onclick={sowFromSeed}>
+                <button
+                  type="button"
+                  use:tooltip={helpCopy.terms.sowFromSeed}
+                  onclick={sowFromSeed}
+                >
                   <Sprout size={16} aria-hidden="true" />
                   Sow from this seed
                 </button>
               {/if}
               {#if needsSeedPlantMatch}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={openQuickMatchPlant}
-                >
-                  {#if openEditId === "quick-match-plant"}
-                    <X size={16} aria-hidden="true" />
-                    Close
-                  {:else}
-                    <Link2 size={16} aria-hidden="true" />
-                    Match plant
-                  {/if}
-                </button>
+                <div class="action-with-help">
+                  <button
+                    type="button"
+                    class="secondary"
+                    use:tooltip={openEditId === "quick-match-plant"
+                      ? ""
+                      : helpCopy.terms.matchPlant}
+                    onclick={openQuickMatchPlant}
+                  >
+                    {#if openEditId === "quick-match-plant"}
+                      <X size={16} aria-hidden="true" />
+                      Close
+                    {:else}
+                      <Link2 size={16} aria-hidden="true" />
+                      Match plant
+                    {/if}
+                  </button>
+                  <HelpTip
+                    topic="matching a plant"
+                    text={helpCopy.terms.matchPlant}
+                  />
+                </div>
               {/if}
               {#if detail.containers.length > 0}
                 {#each detail.containers.slice(0, 3) as container (container.containerId)}
@@ -1350,6 +1374,14 @@
     width: auto;
   }
 
+  .action-with-help {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+  }
+
   .lifecycle-hero {
     display: grid;
     gap: 1rem;
@@ -1475,6 +1507,7 @@
     display: grid;
     justify-items: center;
     gap: 0.2rem;
+    min-width: 0;
     text-align: center;
   }
 
@@ -1533,12 +1566,6 @@
     display: grid;
     grid-template-columns: 5.25rem 2.25rem minmax(0, 1fr);
     align-items: stretch;
-  }
-
-  @media (max-width: 38rem) {
-    .lifecycle-t-row {
-      grid-template-columns: 3.75rem 1.75rem minmax(0, 1fr);
-    }
   }
 
   .lifecycle-t-date {
@@ -1680,6 +1707,63 @@
     border: 1px solid var(--line);
   }
 
+  @media (max-width: 36rem) {
+    .lifecycle-t-row {
+      grid-template-columns: 1.5rem minmax(0, 1fr);
+    }
+
+    .lifecycle-t-rail {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+
+    .lifecycle-t-rail::before {
+      left: 0.55rem;
+    }
+
+    .lifecycle-t-row:first-child .lifecycle-t-rail::before {
+      top: 0.85rem;
+    }
+
+    .lifecycle-t-row:last-child .lifecycle-t-rail::before {
+      bottom: calc(100% - 0.85rem);
+    }
+
+    .lifecycle-t-rail::after {
+      display: none;
+    }
+
+    .lifecycle-t-node {
+      top: 0.4rem;
+      left: 0.15rem;
+    }
+
+    .lifecycle-t-date {
+      grid-column: 2;
+      grid-row: 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.45rem;
+      padding: 0.15rem 0 0.35rem;
+      text-align: left;
+    }
+
+    .lifecycle-t-date small {
+      display: inline;
+      margin-top: 0;
+    }
+
+    .lifecycle-t-slot {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .lifecycle-event-card {
+      padding: 0.8rem 0.85rem;
+    }
+  }
+
   .lifecycle-event-card.growing {
     background: var(--growing-surface);
     border-color: var(--growing-border);
@@ -1786,8 +1870,8 @@
 
   .compact-btn {
     width: auto;
-    min-height: 2rem;
-    padding: 0.25rem 0.65rem;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.72rem;
     font-size: 0.85rem;
   }
 
@@ -1815,7 +1899,7 @@
 
   .lifecycle-edit-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: 0.65rem;
   }
 

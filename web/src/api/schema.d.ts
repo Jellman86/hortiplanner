@@ -10867,6 +10867,14 @@ export interface components {
             daysLate: number | string;
         };
         JsonElement: unknown;
+        KindTotals: {
+            /** Format: double */
+            seed: number | string;
+            /** Format: double */
+            plants: number | string;
+            /** Format: double */
+            sundries: number | string;
+        };
         /** @enum {unknown} */
         LabelKind: "ContainerLabel" | "PlantLabel" | "BenchCard" | "PlaceLabel" | "PlantPassport" | "PackagePassport" | "Invoice";
         /** @enum {unknown} */
@@ -11257,6 +11265,15 @@ export interface components {
             owed: number | string;
             /** Format: double */
             owedToUs: number | string;
+            /** Format: double */
+            owedNet: number | string;
+            /** Format: double */
+            owedToUsNet: number | string;
+            /** Format: int32 */
+            unpaidPurchases: number | string;
+            /** Format: int32 */
+            unpaidInvoices: number | string;
+            vatRegistered: boolean;
         };
         MoneyTotals: {
             taken: components["schemas"]["MoneyPair"];
@@ -11271,6 +11288,12 @@ export interface components {
             income: number | string;
             /** Format: double */
             spending: number | string;
+            /** Format: double */
+            incomeNet: number | string;
+            /** Format: double */
+            spendingNet: number | string;
+            spendingByKind: components["schemas"]["KindTotals"];
+            spendingByKindNet: components["schemas"]["KindTotals"];
         };
         MotherAdded: {
             /** Format: uuid */

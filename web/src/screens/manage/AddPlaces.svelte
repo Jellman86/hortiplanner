@@ -7,6 +7,8 @@
     type PlaceKind,
   } from "../../lib/places";
   import { attempt } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
 
   // Adds a place, or a numbered row of them such as Bench 1 to Bench 12. A single place is handed back, so it can be
   // drawn on the map next.
@@ -106,7 +108,11 @@
   {#if !inside && kind !== "Site"}
     <label>
       Inside
-      <select bind:value={parentId} required>
+      <select
+        bind:value={parentId}
+        required
+        use:tooltip={helpCopy.terms.placeHierarchy}
+      >
         <option value="">Choose…</option>
         {#each choices as choice (choice.id)}
           <option value={choice.id}>{choice.path}</option>

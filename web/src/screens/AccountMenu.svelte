@@ -2,7 +2,9 @@
   import LogOut from "@lucide/svelte/icons/log-out";
   import UserRound from "@lucide/svelte/icons/user-round";
   import type { Me } from "../lib/boot";
+  import { helpCopy } from "../lib/helpCopy";
   import { themes, type Theme } from "../lib/theme";
+  import { tooltip } from "../lib/tooltip.svelte";
   import Avatar from "./Avatar.svelte";
 
   // The person's picture at the right of the bar along the top, on a desk: their account, how Hortiplanner looks, and
@@ -22,6 +24,7 @@
   } = $props();
 
   let panel = $state<HTMLElement>();
+  let open = $state(false);
 
   // Light, Dark, then Match device, as the choices are read.
   const choices = [
@@ -40,7 +43,7 @@
   class="icon-button topbar-person"
   popovertarget="account-panel"
   aria-label="Your account, signed in as {me.name}"
-  title="Your account"
+  use:tooltip={open ? "" : helpCopy.topbar.account}
 >
   <Avatar id={me.id} name={me.name} pictureAt={me.pictureAt} size={26} />
 </button>
@@ -50,6 +53,7 @@
   class="account-panel"
   popover
   bind:this={panel}
+  ontoggle={(event) => (open = event.newState === "open")}
   aria-label="Your account"
 >
   <p>You're signed in as {me.name}.</p>

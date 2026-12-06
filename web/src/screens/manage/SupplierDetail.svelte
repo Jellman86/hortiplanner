@@ -12,7 +12,9 @@
     type Purchase,
   } from "../../lib/purchases";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
   import { money } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   type Supplier = Schemas["SupplierResponse"];
@@ -183,7 +185,13 @@
         {/if}
         {#if supplier.passportRegistrationNumber}
           <div>
-            <dt>Passport registration</dt>
+            <dt class="dt-with-help">
+              <span>Passport registration</span>
+              <HelpTip
+                topic="supplier passport registration"
+                text={helpCopy.terms.passportRegistration}
+              />
+            </dt>
             <dd>{supplier.passportRegistrationNumber}</dd>
           </div>
         {/if}
@@ -353,14 +361,26 @@
     margin: 0;
   }
 
+  .detail-dl > div {
+    min-width: 0;
+  }
+
   .detail-dl dt {
     color: var(--muted);
     font-size: 0.85rem;
     font-weight: 600;
   }
 
+  .dt-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
   .detail-dl dd {
     margin: 0.15rem 0 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .preserve {
@@ -400,9 +420,11 @@
 
   .sp-main {
     display: flex;
+    flex: 1 1 12rem;
     flex-wrap: wrap;
     gap: 0.35rem;
     align-items: baseline;
+    min-width: 0;
   }
 
   .sp-items {
@@ -414,6 +436,7 @@
     display: grid;
     gap: 0.25rem;
     justify-items: end;
+    margin-left: auto;
   }
 
   .status-pill {

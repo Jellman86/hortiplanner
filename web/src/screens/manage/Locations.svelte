@@ -9,7 +9,9 @@
   import { nestLocations } from "../../lib/locations";
   import { kindLabel, type AddedPlace, type Place } from "../../lib/places";
   import { attempt } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
   import type { AskAbout } from "../../lib/assistant.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import PlaceView from "../work/PlaceView.svelte";
   import AddPlaces from "./AddPlaces.svelte";
   import ArchivedEntries from "./ArchivedEntries.svelte";
@@ -111,7 +113,13 @@
   {/key}
 {:else}
   <main>
-    <h1>Places</h1>
+    <div class="heading-with-help">
+      <h1>Places</h1>
+      <HelpTip
+        topic="how places and benches fit together"
+        text={helpCopy.terms.placeHierarchy}
+      />
+    </div>
     <HubNav page="places" />
 
     <div class="split">
@@ -208,3 +216,12 @@
     <button class="back mobile-only" onclick={onBack}>Back</button>
   </main>
 {/if}
+
+<style>
+  .heading-with-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+</style>

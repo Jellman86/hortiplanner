@@ -63,6 +63,8 @@
     type Theme,
   } from "../lib/theme";
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
+  import { helpCopy } from "../lib/helpCopy";
+  import { tooltip } from "../lib/tooltip.svelte";
   import BottomNav from "./BottomNav.svelte";
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
@@ -1182,7 +1184,7 @@
                     type="button"
                     class="secondary scan-camera"
                     aria-label="Use camera"
-                    title="Use camera"
+                    use:tooltip={helpCopy.home.camera}
                     onclick={() => (view = { name: "camera" })}
                     ><CameraIcon size={20} aria-hidden="true" /></button
                   >
@@ -1198,17 +1200,20 @@
           <div class="home-actions">
             <button
               class="secondary home-action-lead"
+              use:tooltip={helpCopy.home.startBatch}
               onclick={() => (view = { name: "start" })}
               ><Plus size={18} aria-hidden="true" /> Start a new batch</button
             >
             <button
               class="secondary"
+              use:tooltip={helpCopy.home.moveMany}
               onclick={() => (view = { name: "moveMany" })}
               ><Move size={18} aria-hidden="true" /> Move several trays</button
             >
             {#if !atBench}
               <button
                 class="secondary"
+                use:tooltip={helpCopy.home.printSheets}
                 onclick={() => (view = { name: "labelSheets" })}
                 ><Printer size={18} aria-hidden="true" /> Print labels on A4</button
               >
@@ -1340,7 +1345,7 @@
           <button
             class="icon-button topbar-new-batch"
             aria-label="New batch"
-            title="Start a new batch"
+            use:tooltip={helpCopy.topbar.newBatch}
             aria-current={view.name === "start" ? "page" : undefined}
             onclick={() => (view = { name: "start" })}
           >
@@ -1352,7 +1357,7 @@
             <button
               class="icon-button topbar-ask"
               aria-label="Ask Hortiplanner"
-              title="Ask Hortiplanner"
+              use:tooltip={helpCopy.topbar.ask}
               aria-current={view.name === "ask" ? "page" : undefined}
               onclick={() => (view = { name: "ask" })}
             >
@@ -1364,7 +1369,7 @@
           <button
             class="icon-button topbar-bell"
             aria-label={bellName(allNeeds.length)}
-            title={bellName(allNeeds.length)}
+            use:tooltip={helpCopy.topbar.bell}
             aria-current={view.name === "needs" ? "page" : undefined}
             onclick={() => (view = { name: "needs" })}
           >

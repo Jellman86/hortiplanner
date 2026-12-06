@@ -74,6 +74,7 @@
   let linkedSupplierId = $state<string | null>(null);
   let linkedSeedStockId = $state<string | null>(null);
   let linkedLifecycle = $state<LifecycleRef | null>(null);
+  let linkedPlantId = $state<string | null>(null);
 
   function openPurchase(id: string) {
     linkedPurchaseId = id;
@@ -95,11 +96,17 @@
     onSection("lifecycles");
   }
 
+  function openPlant(id: string) {
+    linkedPlantId = id;
+    onSection("plants");
+  }
+
   $effect(() => {
     if (section !== "purchases") linkedPurchaseId = null;
     if (section !== "suppliers") linkedSupplierId = null;
     if (section !== "seed-stock") linkedSeedStockId = null;
     if (section !== "lifecycles") linkedLifecycle = null;
+    if (section !== "plants") linkedPlantId = null;
   });
 
   /**
@@ -157,9 +164,14 @@
     onBack={back}
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
-    onOpenPurchase={isOwner ? openPurchase : undefined}
-    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenPurchase={isOwner && isManageSectionOn("purchases")
+      ? openPurchase
+      : undefined}
+    onOpenPurchases={isOwner && isManageSectionOn("purchases")
+      ? () => onSection("purchases")
+      : undefined}
     onOpenLifecycle={openLifecycle}
+    onOpenPlant={openPlant}
   />
 {:else if open === "figures"}
   <Figures onBack={back} onCosts={() => onSection("costs")} />
@@ -178,7 +190,7 @@
     onOpenLifecycle={openLifecycle}
   />
 {:else if open === "plants"}
-  <Plants onBack={back} {plantId} {onAsk} />
+  <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
 {:else if open === "suppliers"}
   <Suppliers
     supplierId={linkedSupplierId}
@@ -223,7 +235,7 @@
               class="secondary menu-item"
               onclick={() => onSection(item.page as ManageSection)}
             >
-              <item.icon size={20} />
+              <item.icon size={20} aria-hidden="true" />
               {item.label}
             </button>
           {/each}

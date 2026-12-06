@@ -1,6 +1,8 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Flower2 from "@lucide/svelte/icons/flower-2";
+  import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Sprout from "@lucide/svelte/icons/sprout";
@@ -23,11 +25,14 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
   import WizardSteps from "../WizardSteps.svelte";
+  import PlantThumb from "../work/PlantThumb.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
@@ -43,6 +48,7 @@
     onOpenPurchase,
     onOpenPurchases,
     onOpenLifecycle,
+    onOpenPlant,
   }: {
     isOwner?: boolean;
     seedStockId?: string | null;
@@ -52,6 +58,7 @@
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenPurchases?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onOpenPlant?: (plantId: string) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -86,6 +93,49 @@
       todayIso,
     }),
   );
+  const plantById = $derived(new Map(plants.map((p) => [p.id, p])));
+
+  function seedRowMeta(item: SeedStockItem) {
+    const active = isActiveSeedStock(item);
+    const plant = item.plantId ? plantById.get(item.plantId) : undefined;
+    const photoUrl =
+      plant?.hasPhoto && item.plantId
+        ? `/api/plants/${item.plantId}/photo`
+        : null;
+    const botanical = item.botanicalName ?? plant?.botanicalName ?? null;
+    const extraDescription =
+      item.plantName && item.description !== item.plantName
+        ? item.description
+        : null;
+    const unsownUnmatched =
+      active && !item.plantId && Number(item.batchCount) === 0;
+    const allReasons = needsCheckingReasons(item, todayIso);
+    const alertReasons = unsownUnmatched
+      ? allReasons.filter((reason) => reason !== "No plant linked")
+      : allReasons;
+    const initial = Number(item.initialAmount);
+    const pct =
+      initial > 0
+        ? Math.max(
+            0,
+            Math.min(
+              100,
+              Math.round((Number(item.remainingAmount) / initial) * 100),
+            ),
+          )
+        : 0;
+    const showProgress = active && initial > 0 && !item.remainingUncertain;
+    return {
+      active,
+      photoUrl,
+      botanical,
+      extraDescription,
+      unsownUnmatched,
+      alertReasons,
+      pct,
+      showProgress,
+    };
+  }
 
   // Add form state
   let description = $state("");
@@ -148,7 +198,7 @@
   onMount(() =>
     attempt(async () => {
       await loadAll();
-      if (seedStockId) {
+      if (seedStockId && seedStockId !== lastLinkedSeedStockId) {
         lastLinkedSeedStockId = seedStockId;
         await openDetail(seedStockId);
       }
@@ -433,6 +483,7 @@
       {suppliers}
       {locations}
       {onOpenLifecycle}
+      {onOpenPlant}
       onBack={() => {
         detail = null;
         mode = "list";
@@ -487,7 +538,7 @@
                   bind:value={description}
                   required
                   maxlength="300"
-                  placeholder="Tomato Moneymaker — 250 seeds"
+                  placeholder="Tomato Moneymaker, 250 seeds"
                 />
               </label>
               <SeedPlantPicker
@@ -525,7 +576,7 @@
               </label>
             {:else if addStep === 2}
               <p class="muted">
-                All of these are optional — add what's on the packet or skip
+                All of these are optional. Add what's on the packet, or skip
                 straight to the last step.
               </p>
               <div class="field-row">
@@ -657,15 +708,15 @@
     />
 
     <div class="card toolbar">
-      <label class="search-field">
-        <span class="visually-hidden">Search seed stock</span>
+      <div class="search-field">
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
+          aria-label="Search seed stock"
           bind:value={query}
           placeholder="Search plant, variety, supplier or lot"
         />
-      </label>
+      </div>
 
       <div class="filter-pills" role="group" aria-label="Filter seed stock">
         <button
@@ -681,6 +732,7 @@
           class={filter === "needs-checking" ? "" : "secondary"}
           aria-pressed={filter === "needs-checking"}
           onclick={() => (filter = "needs-checking")}
+          use:tooltip={helpCopy.seedStock.needsChecking}
         >
           Needs checking ({checkingCount})
         </button>
@@ -727,99 +779,240 @@
         {/if}
       </div>
     {:else}
-      <ul class="stock-grid">
-        {#each visible as item (item.id)}
-          {@const active = isActiveSeedStock(item)}
-          {@const reasons = needsCheckingReasons(item, todayIso)}
-          <li class="card stock-card">
-            <div class="stock-card-top">
-              <div class="stock-card-main">
-                <div class="stock-title-row">
-                  <strong>{item.plantName ?? item.description}</strong>
-                  <span
-                    class="status-pill"
-                    class:active
-                    class:finished={!active}
-                  >
-                    {seedStatusLabel(item.status)}
-                  </span>
+      {#snippet seedTitle(item: SeedStockItem)}
+        <button
+          type="button"
+          class="seed-row-title"
+          onclick={() =>
+            onOpenLifecycle
+              ? onOpenLifecycle({ kind: "seed-stock", id: item.id })
+              : openDetail(item.id)}
+          use:tooltip={onOpenLifecycle
+            ? helpCopy.seedStock.openLifecycle
+            : helpCopy.seedStock.openDetails}
+        >
+          {item.plantName ?? item.description}
+        </button>
+      {/snippet}
+
+      {#snippet seedSubtitle(
+        botanical: string | null,
+        extraDescription: string | null,
+      )}
+        {#if botanical || extraDescription}
+          <p class="muted stock-desc">
+            {#if botanical}<em>{botanical}</em
+              >{/if}{#if botanical && extraDescription}
+              ·
+            {/if}{#if extraDescription}{extraDescription}{/if}
+          </p>
+        {/if}
+      {/snippet}
+
+      {#snippet seedProgress(showProgress: boolean, pct: number)}
+        {#if showProgress}
+          <div class="stock-progress" aria-hidden="true">
+            <div
+              class="stock-progress-fill"
+              class:low={pct <= 25}
+              style={`width: ${pct}%`}
+            ></div>
+          </div>
+        {/if}
+      {/snippet}
+
+      {#snippet seedPills(
+        item: SeedStockItem,
+        row: ReturnType<typeof seedRowMeta>,
+      )}
+        {#if item.hasValidPassport || row.unsownUnmatched || row.alertReasons.length > 0}
+          <div class="stock-pills">
+            {#if item.hasValidPassport}
+              <span class="passport-pill">Passport held</span>
+            {/if}
+            {#if row.unsownUnmatched}
+              <span class="calm-pill">Not matched to a plant yet</span>
+            {/if}
+            {#each row.alertReasons as reason (reason)}
+              <span class="check-pill">{reason}</span>
+            {/each}
+          </div>
+        {/if}
+      {/snippet}
+
+      {#snippet seedActions(
+        item: SeedStockItem,
+        active: boolean,
+        btnClass: string,
+      )}
+        {#if active}
+          <button
+            type="button"
+            class={`inline-btn ${btnClass}`}
+            onclick={() => onStartBatch(seedStockPrefill(item))}
+            use:tooltip={helpCopy.seedStock.sowFromThis}
+          >
+            <Sprout size={16} aria-hidden="true" />
+            Sow from this
+          </button>
+        {/if}
+        {#if onOpenLifecycle}
+          <button
+            type="button"
+            class={`secondary inline-btn ${btnClass}`}
+            onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+            use:tooltip={helpCopy.seedStock.openLifecycle}
+          >
+            <GitCommitVertical size={16} aria-hidden="true" />
+            Open lifecycle
+          </button>
+        {/if}
+        {#if item.plantId && onOpenPlant}
+          <button
+            type="button"
+            class={`secondary inline-btn ${btnClass}`}
+            onclick={() => onOpenPlant(item.plantId!)}
+            use:tooltip={helpCopy.seedStock.plantInfo}
+          >
+            <Flower2 size={16} aria-hidden="true" />
+            Plant info
+          </button>
+        {/if}
+        <button
+          type="button"
+          class={`secondary inline-btn ${btnClass}`}
+          onclick={() => openDetail(item.id)}
+          use:tooltip={helpCopy.seedStock.openDetails}
+        >
+          Open details
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      {/snippet}
+
+      <div class="wide-only">
+        <div class="card table-wrap seed-table-wrap">
+          <table class="data-table seed-table">
+            <caption class="visually-hidden">Seed stock</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-seed">Seed &amp; plant</th>
+                <th scope="col" class="col-balance">Stock &amp; balance</th>
+                <th scope="col" class="col-origin">Supplier &amp; place</th>
+                <th scope="col" class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each visible as item (item.id)}
+                {@const row = seedRowMeta(item)}
+                <tr>
+                  <td>
+                    <div class="seed-identity">
+                      <PlantThumb url={row.photoUrl} />
+                      <div class="seed-identity-body">
+                        {@render seedTitle(item)}
+                        {@render seedSubtitle(
+                          row.botanical,
+                          row.extraDescription,
+                        )}
+                        {@render seedPills(item, row)}
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="seed-balance-cell">
+                      <span
+                        class="status-pill"
+                        class:active={row.active}
+                        class:finished={!row.active}
+                      >
+                        {seedStatusLabel(item.status)}
+                      </span>
+                      <strong class="stock-qty"
+                        >{formatSeedAmount(
+                          item.remainingAmount,
+                          item.unit,
+                          item.remainingUncertain,
+                        )} left</strong
+                      >
+                      {@render seedProgress(row.showProgress, row.pct)}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="seed-origin-cell">
+                      {#if item.supplierName}
+                        <span class="seed-supplier">{item.supplierName}</span>
+                      {/if}
+                      {#if item.locationName}
+                        <span class="muted seed-place">{item.locationName}</span
+                        >
+                      {/if}
+                      {#if item.sowBy}
+                        <span class="muted seed-sowby"
+                          >Sow by {sowByWords(item.sowBy)}</span
+                        >
+                      {/if}
+                      {#if !item.supplierName && !item.locationName && !item.sowBy}
+                        <span class="muted">Not recorded yet</span>
+                      {/if}
+                    </div>
+                  </td>
+                  <td>
+                    <div class="seed-table-actions">
+                      {@render seedActions(item, row.active, "seed-action-btn")}
+                    </div>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="narrow-only">
+        <ul class="stock-grid">
+          {#each visible as item (item.id)}
+            {@const row = seedRowMeta(item)}
+            <li class="card stock-card">
+              <div class="stock-card-head">
+                <PlantThumb url={row.photoUrl} />
+                <div class="stock-card-main">
+                  <div class="stock-title-row">
+                    {@render seedTitle(item)}
+                    <span
+                      class="status-pill"
+                      class:active={row.active}
+                      class:finished={!row.active}
+                    >
+                      {seedStatusLabel(item.status)}
+                    </span>
+                  </div>
+                  {@render seedSubtitle(row.botanical, row.extraDescription)}
                 </div>
-                {#if item.plantName && item.description !== item.plantName}
-                  <p class="muted stock-desc">{item.description}</p>
-                {/if}
-                <p class="muted stock-meta">
-                  <strong class="stock-qty"
-                    >{formatSeedAmount(
-                      item.remainingAmount,
-                      item.unit,
-                      item.remainingUncertain,
-                    )} left</strong
-                  >
-                  {#if item.locationName}· {item.locationName}{/if}
-                  {#if item.supplierName}· {item.supplierName}{/if}
-                  {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
-                </p>
-                {#if active && Number(item.initialAmount) > 0 && !item.remainingUncertain}
-                  {@const pct = Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      Math.round(
-                        (Number(item.remainingAmount) /
-                          Number(item.initialAmount)) *
-                          100,
-                      ),
-                    ),
-                  )}
-                  <div class="stock-progress" aria-hidden="true">
-                    <div
-                      class="stock-progress-fill"
-                      class:low={pct <= 25}
-                      style={`width: ${pct}%`}
-                    ></div>
-                  </div>
-                {/if}
-                {#if reasons.length > 0 || item.hasValidPassport}
-                  <div class="stock-pills">
-                    {#if item.hasValidPassport}
-                      <span class="passport-pill">Passport held</span>
-                    {/if}
-                    {#each reasons as reason (reason)}
-                      <span class="check-pill">{reason}</span>
-                    {/each}
-                  </div>
-                {/if}
               </div>
-              <div class="stock-card-actions">
-                {#if active}
-                  <button
-                    type="button"
-                    class="inline-btn"
-                    onclick={() => onStartBatch(seedStockPrefill(item))}
-                  >
-                    <Sprout size={16} aria-hidden="true" />
-                    Sow from this
-                  </button>
-                {/if}
-                <button
-                  type="button"
-                  class="secondary inline-btn"
-                  onclick={() => openDetail(item.id)}
+              <p class="muted stock-meta">
+                <strong class="stock-qty"
+                  >{formatSeedAmount(
+                    item.remainingAmount,
+                    item.unit,
+                    item.remainingUncertain,
+                  )} left</strong
                 >
-                  Open details
-                </button>
+                {#if item.locationName}· {item.locationName}{/if}
+                {#if item.supplierName}· {item.supplierName}{/if}
+                {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
+              </p>
+              {@render seedProgress(row.showProgress, row.pct)}
+              {@render seedPills(item, row)}
+              <div class="stock-card-actions">
+                {@render seedActions(item, row.active, "stock-card-btn")}
               </div>
-            </div>
-          </li>
-        {/each}
-      </ul>
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
 
-    <div class="back-row">
-      <button type="button" class="secondary inline-btn" onclick={onBack}>
-        Back
-      </button>
-    </div>
+    <button class="back mobile-only" onclick={onBack}>Back</button>
   {/if}
 </main>
 
@@ -831,10 +1024,14 @@
   .seed-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
     align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 1rem;
+  }
+
+  .seed-head > div {
+    flex: 1 1 14rem;
+    min-width: 0;
   }
 
   .inline-btn,
@@ -849,24 +1046,29 @@
     flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
-    margin-bottom: 1rem;
   }
 
   .search-field {
-    flex: 1 1 15rem;
+    flex: 1 1 16rem;
+    min-width: 0;
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding: 0 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
     border-radius: var(--radius);
     background: var(--surface);
+    transition:
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
   }
 
   .search-field :global(svg) {
     flex: none;
     color: var(--muted);
+    pointer-events: none;
   }
 
   .search-field:focus-within {
@@ -876,10 +1078,14 @@
   }
 
   .search-field input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.55rem;
+    padding: 0.4rem 0;
     border: 0;
     background: transparent;
-    padding: 0.55rem 0;
-    min-height: 2.5rem;
+    box-shadow: none;
   }
 
   .search-field input:focus,
@@ -891,6 +1097,7 @@
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+    max-width: 100%;
     padding: 0.25rem;
     border: 1px solid var(--line);
     border-radius: 0.72rem;
@@ -899,7 +1106,7 @@
 
   .filter-pills button {
     padding: 0.35rem 0.75rem;
-    min-height: 2.25rem;
+    min-height: 2.5rem;
     border: 1px solid transparent;
     border-radius: 0.5rem;
     background: transparent;
@@ -925,27 +1132,165 @@
   }
 
   .place-filter {
-    min-width: 11rem;
+    flex: 0 1 14rem;
+    min-width: min(100%, 11rem);
+    max-width: 100%;
+  }
+
+  .place-filter select {
+    min-height: 2.75rem;
+  }
+
+  .seed-table-wrap {
+    display: block;
+    padding: 0;
+    gap: 0;
+    overflow-x: auto;
+  }
+
+  .seed-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seed-table .col-seed {
+    width: 34%;
+    min-width: 16rem;
+  }
+
+  .seed-table .col-balance {
+    width: 17%;
+    min-width: 8.5rem;
+  }
+
+  .seed-table .col-origin {
+    width: 21%;
+    min-width: 10rem;
+  }
+
+  .seed-table .col-actions {
+    width: 28%;
+    min-width: 14rem;
+  }
+
+  .seed-table th {
+    padding: 0.65rem 0.9rem;
+    vertical-align: middle;
+  }
+
+  .seed-table td {
+    padding: 0.85rem 0.9rem;
+    vertical-align: top;
+  }
+
+  .seed-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .seed-identity-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .seed-identity :global(.plant-thumb),
+  .stock-card-head :global(.plant-thumb) {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.5rem;
+  }
+
+  .seed-identity :global(.plant-thumb svg),
+  .stock-card-head :global(.plant-thumb svg) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .seed-row-title {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    justify-self: start;
+    width: auto;
+    max-width: 100%;
+    min-height: 0;
+    margin: -0.15rem -0.3rem;
+    padding: 0.15rem 0.3rem;
+    border: 1px solid transparent;
+    border-radius: 0.45rem;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .seed-row-title:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 28%, var(--line));
+    background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+    color: var(--primary);
+  }
+
+  .seed-balance-cell,
+  .seed-origin-cell {
+    display: grid;
+    justify-items: start;
+    gap: 0.28rem;
+    min-width: 0;
+  }
+
+  .seed-supplier {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .seed-place,
+  .seed-sowby {
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+  }
+
+  .seed-table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .seed-action-btn {
+    width: auto;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.68rem;
+    font-size: 0.84rem;
+    white-space: nowrap;
   }
 
   .stock-grid {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .stock-card-top {
+  .stock-card-head {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1rem;
-    align-items: center;
-    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: flex-start;
+    min-width: 0;
   }
 
   .stock-card-main {
-    flex: 1 1 18rem;
+    flex: 1 1 auto;
     min-width: 0;
     display: grid;
     gap: 0.25rem;
@@ -954,14 +1299,16 @@
   .stock-title-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem 0.55rem;
     align-items: center;
+    justify-content: space-between;
   }
 
   .stock-desc,
   .stock-meta {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
   }
 
   .stock-qty {
@@ -970,9 +1317,10 @@
   }
 
   .stock-progress {
+    width: 100%;
     height: 0.35rem;
-    max-width: 14rem;
-    margin-top: 0.2rem;
+    max-width: 9rem;
+    margin-top: 0.1rem;
     overflow: hidden;
     border-radius: 999px;
     background: var(--line);
@@ -989,22 +1337,70 @@
     background: var(--warning);
   }
 
+  .stock-card .stock-progress {
+    max-width: none;
+  }
+
   .stock-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    margin-top: 0.2rem;
+    margin-top: 0.15rem;
   }
 
   .stock-card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .stock-card-actions > :first-child:nth-last-child(3),
+  .stock-card-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .stock-card-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  @container page (max-width: 32rem) {
+    .filter-pills {
+      width: 100%;
+    }
+
+    .filter-pills button {
+      flex: 1 1 auto;
+    }
+
+    .place-filter {
+      flex: 1 1 100%;
+    }
+  }
+
+  @container page (min-width: 38rem) {
+    .stock-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+    }
+
+    .stock-card {
+      height: 100%;
+    }
+
+    .stock-card-actions {
+      margin-top: auto;
+    }
   }
 
   .status-pill,
   .passport-pill,
+  .calm-pill,
   .check-pill {
     display: inline-flex;
     align-items: center;
@@ -1021,6 +1417,7 @@
 
   .status-pill::before,
   .passport-pill::before,
+  .calm-pill::before,
   .check-pill::before {
     content: "";
     width: 0.42rem;
@@ -1040,12 +1437,14 @@
     background: var(--success);
   }
 
-  .status-pill.finished {
+  .status-pill.finished,
+  .calm-pill {
     color: var(--muted);
   }
 
-  .status-pill.finished::before {
-    background: var(--muted);
+  .status-pill.finished::before,
+  .calm-pill::before {
+    background: var(--border);
   }
 
   .check-pill {
@@ -1072,9 +1471,5 @@
     padding: 2rem 1.25rem;
     text-align: center;
     align-items: center;
-  }
-
-  .back-row {
-    margin-top: 1.25rem;
   }
 </style>

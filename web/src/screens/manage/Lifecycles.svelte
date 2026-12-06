@@ -27,7 +27,10 @@
   import { formatSeedAmount } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { money, type BatchPrefill } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
   import LifecycleTimeline from "./LifecycleTimeline.svelte";
@@ -340,6 +343,7 @@
               <button
                 type="button"
                 class="secondary compact-btn"
+                use:tooltip={helpCopy.hubPages.production}
                 onclick={() => {
                   mobileToolsOpen = false;
                   onOpenTrays?.();
@@ -353,6 +357,7 @@
               <button
                 type="button"
                 class="secondary compact-btn"
+                use:tooltip={helpCopy.hubPages["seed-stock"]}
                 onclick={() => {
                   mobileToolsOpen = false;
                   onOpenSeedStockList?.();
@@ -366,6 +371,7 @@
               <button
                 type="button"
                 class="secondary compact-btn"
+                use:tooltip={helpCopy.hubPages.trace}
                 onclick={() => {
                   mobileToolsOpen = false;
                   onOpenTrace?.();
@@ -379,6 +385,7 @@
               <button
                 type="button"
                 class="secondary compact-btn"
+                use:tooltip={helpCopy.hubPages.register}
                 onclick={() => {
                   mobileToolsOpen = false;
                   onOpenRegister?.();
@@ -426,19 +433,27 @@
         />
       </div>
       <div class="lifecycles-toggles">
-        <button
-          type="button"
-          class="secondary filter-toggle-btn"
-          aria-pressed={gapsOnly}
-          onclick={() => (gapsOnly = !gapsOnly)}
-        >
-          <Link2 size={14} aria-hidden="true" />
-          Provenance gaps ({gapCount})
-        </button>
+        <div class="toggle-with-help">
+          <button
+            type="button"
+            class="secondary filter-toggle-btn"
+            aria-pressed={gapsOnly}
+            use:tooltip={helpCopy.terms.provenanceGaps}
+            onclick={() => (gapsOnly = !gapsOnly)}
+          >
+            <Link2 size={14} aria-hidden="true" />
+            Provenance gaps ({gapCount})
+          </button>
+          <HelpTip
+            topic="Provenance gaps"
+            text={helpCopy.terms.provenanceGaps}
+          />
+        </div>
         <button
           type="button"
           class="secondary filter-toggle-btn"
           aria-pressed={includeFinished}
+          use:tooltip={helpCopy.terms.includeFinished}
           onclick={async () => {
             includeFinished = !includeFinished;
             await loadList();
@@ -460,6 +475,7 @@
           class="secondary stage-pill"
           class:growing-pill={btn.growing}
           aria-pressed={stageFilter === btn.key}
+          use:tooltip={helpCopy.terms.stageFilter[btn.key]}
           onclick={() => void selectStage(btn.key)}
         >
           <span>{btn.label}</span>
@@ -867,6 +883,13 @@
     gap: 0.45rem;
   }
 
+  .toggle-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+  }
+
   .filter-toggle-btn {
     flex: 0 0 auto;
     width: auto;
@@ -895,8 +918,8 @@
 
   .stage-pill {
     width: auto;
-    min-height: 2.1rem;
-    padding: 0.3rem 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.78rem;
     border-radius: 999px;
     font-size: 0.85rem;
     display: inline-flex;
@@ -1171,8 +1194,8 @@
 
   .compact-btn {
     width: auto;
-    min-height: 2rem;
-    padding: 0.28rem 0.7rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.78rem;
     font-size: 0.85rem;
   }
 

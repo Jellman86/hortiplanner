@@ -219,8 +219,9 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await page.getByRole("button", { name: "Seed store" }).click();
 
   await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
-  await expect(page.getByText("Tomato 'Moneymaker'")).toBeVisible();
-  await expect(page.getByText("Needs a passport")).toBeVisible();
+  const stockList = page.locator(".narrow-only");
+  await expect(stockList.getByText("Tomato 'Moneymaker'")).toBeVisible();
+  await expect(stockList.getByText("Needs a passport")).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Open details" }).click();
@@ -248,4 +249,406 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await page.getByRole("button", { name: "Start batch" }).click();
 
   await expect(page.getByText(/T-001/)).toBeVisible();
+});
+
+test("enriched desktop seed stock table renders plant thumbnails, calm unmatched pills, lifecycle navigation and plant info", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const supplierId = "00000000-0000-0000-0000-000000000801";
+  const plantId = "00000000-0000-0000-0000-000000000802";
+  const placeId = "00000000-0000-0000-0000-000000000803";
+  const tomatoStockId = "00000000-0000-0000-0000-000000000804";
+  const sweetPeaStockId = "00000000-0000-0000-0000-000000000805";
+
+  const tinyPng = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+    0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+    0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  ]);
+
+  const tomatoStock = {
+    id: tomatoStockId,
+    plantId,
+    plantName: "Tomato 'Moneymaker'",
+    botanicalName: "Solanum lycopersicum",
+    description: "Tomato Moneymaker 250 seeds",
+    purchaseId: null,
+    purchaseLineId: null,
+    supplierId,
+    supplierName: "Meadowbank Seeds",
+    locationId: placeId,
+    locationName: "Seed Fridge",
+    unit: "Packets",
+    initialAmount: 2,
+    remainingAmount: 2,
+    usedAmount: 0,
+    remainingUncertain: false,
+    status: "Held",
+    batchCount: 0,
+    unitLocked: false,
+    seedsPerPacket: 250,
+    packetSays: "250 seeds",
+    sourceReference: "MB-204",
+    sowBy: "2027-12-31",
+    originCountry: "GB",
+    supplierDocumentRef: null,
+    notes: null,
+    financialVoided: false,
+    passportRequirement: "Required",
+    hasValidPassport: true,
+    netCost: 4.2,
+    vat: 0,
+    costAnswer: "Amount",
+    acquiredOn: "2026-12-01",
+    createdAt: "2026-12-01T09:00:00Z",
+  };
+
+  const sweetPeaStock = {
+    id: sweetPeaStockId,
+    plantId: null,
+    plantName: null,
+    botanicalName: null,
+    description: "Sweet Pea 'Matucana' 50 seeds",
+    purchaseId: null,
+    purchaseLineId: null,
+    supplierId,
+    supplierName: "Meadowbank Seeds",
+    locationId: placeId,
+    locationName: "Seed Fridge",
+    unit: "Packets",
+    initialAmount: 1,
+    remainingAmount: 1,
+    usedAmount: 0,
+    remainingUncertain: false,
+    status: "Held",
+    batchCount: 0,
+    unitLocked: false,
+    seedsPerPacket: 50,
+    packetSays: "50 seeds",
+    sourceReference: "MB-311",
+    sowBy: null,
+    originCountry: "GB",
+    supplierDocumentRef: null,
+    notes: null,
+    financialVoided: false,
+    passportRequirement: "None",
+    hasValidPassport: false,
+    netCost: 3.1,
+    vat: 0,
+    costAnswer: "Amount",
+    acquiredOn: "2026-12-02",
+    createdAt: "2026-12-02T09:00:00Z",
+  };
+
+  const tomatoLifecycleSummary = {
+    kind: "seed-stock",
+    id: tomatoStockId,
+    title: "Tomato",
+    variety: "Moneymaker",
+    botanicalName: "Solanum lycopersicum",
+    plantId,
+    hasPhoto: true,
+    stage: "SeedStore",
+    source: "SeedLot",
+    supplierId,
+    supplierName: "Meadowbank Seeds",
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: null,
+    sourceReference: "MB-204",
+    originCountry: "GB",
+    sowBy: "2027-12-31",
+    hasPurchaseLink: false,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: true,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: 2,
+    seedRemainingAmount: 2,
+    seedUnit: "Packets",
+    seedsPerPacket: 250,
+    batchCount: 0,
+    containerCount: 0,
+    growingNow: 0,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: 4.2,
+    unitCost: null,
+    traceabilityCodes: [],
+    containerLabels: [],
+    startedAt: "2026-12-01T09:00:00Z",
+    latestActivityAt: "2026-12-01T09:00:00Z",
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const method = req.method();
+
+    if (path === "/api/account/me") {
+      return route.fulfill({
+        json: {
+          id: "owner-1",
+          name: "Sam",
+          isOwner: true,
+          isTeam: false,
+          pictureAt: null,
+        },
+      });
+    }
+    if (path === "/api/bench/people") return route.fulfill({ json: null });
+    if (path === "/api/settings/features") {
+      return route.fulfill({
+        json: [
+          "Passports",
+          "Invoices",
+          "Purchases",
+          "Jobs",
+          "Costs",
+          "MotherPlants",
+          "BatchPhotos",
+        ].map((feature) => ({ feature, on: true })),
+      });
+    }
+    if (path === "/api/settings/vat-rates") {
+      return route.fulfill({ json: { standard: 20, reduced: 5, changes: [] } });
+    }
+    if (path === "/api/settings/nursery") {
+      return route.fulfill({ json: { vatRegistered: true } });
+    }
+    if (path === "/api/backups/status") {
+      return route.fulfill({ json: { known: true, healthy: true } });
+    }
+    if (path === "/api/plants" && method === "GET") {
+      return route.fulfill({
+        json: [
+          {
+            id: plantId,
+            commonName: "Tomato",
+            variety: "Moneymaker",
+            botanicalName: "Solanum lycopersicum",
+            category: "Vegetable",
+            position: "Full sun",
+            watering: "Regular",
+            hardiness: "Tender",
+            xylellaHost: false,
+            protectedVariety: false,
+            vatBand: "Zero",
+            archived: false,
+            hasPhoto: true,
+            prices: [],
+          },
+        ],
+      });
+    }
+    if (path === `/api/plants/${plantId}/photo` && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: tinyPng,
+      });
+    }
+    if (path === `/api/plants/${plantId}/card` && method === "GET") {
+      return route.fulfill({
+        json: {
+          id: plantId,
+          commonName: "Tomato",
+          variety: "Moneymaker",
+          botanicalName: "Solanum lycopersicum",
+          category: "Vegetable",
+          position: "Full sun",
+          watering: "Regular",
+          hardiness: "Tender",
+          xylellaHost: false,
+          protectedVariety: false,
+          archived: false,
+          hasPhoto: true,
+          photoCredit: null,
+          linkedToSpecies: false,
+          family: null,
+          nativeToUk: null,
+          description: null,
+          growing: null,
+          notes: [],
+          lookupUnavailable: false,
+        },
+      });
+    }
+    if (path === `/api/plants/${plantId}/family-tree` && method === "GET") {
+      return route.fulfill({
+        json: {
+          linked: false,
+          unavailable: false,
+          lineage: [],
+          relatives: [],
+        },
+      });
+    }
+    if (path === "/api/suppliers" && method === "GET") {
+      return route.fulfill({
+        json: [
+          {
+            id: supplierId,
+            name: "Meadowbank Seeds",
+            passportRegistrationNumber: "UK-54321",
+            archived: false,
+          },
+        ],
+      });
+    }
+    if (path === "/api/locations" && method === "GET") {
+      return route.fulfill({
+        json: [
+          {
+            id: placeId,
+            name: "Seed Fridge",
+            kind: "Store",
+            parentId: null,
+            archived: false,
+            path: "Seed Fridge",
+            photoIds: [],
+          },
+        ],
+      });
+    }
+    if (path === "/api/seed-stock" && method === "GET") {
+      const filterPlant = url.searchParams.get("plantId");
+      if (filterPlant) {
+        return route.fulfill({
+          json: filterPlant === plantId ? [tomatoStock] : [],
+        });
+      }
+      return route.fulfill({ json: [tomatoStock, sweetPeaStock] });
+    }
+    if (path === "/api/lifecycles" && method === "GET") {
+      return route.fulfill({ json: [tomatoLifecycleSummary] });
+    }
+    if (path === `/api/lifecycles/seed-stock/${tomatoStockId}`) {
+      return route.fulfill({
+        json: {
+          summary: tomatoLifecycleSummary,
+          focusedBatchId: null,
+          seedStock: tomatoStock,
+          batches: [],
+          containers: [],
+          timeline: [
+            {
+              id: `seed-stock-${tomatoStockId}`,
+              kind: "SeedStock",
+              segment: "Office",
+              occurredAt: "2026-12-01T09:00:00Z",
+              stageLabel: "Seed store",
+              headline: "Logged 2 packets into seed stock",
+              delta: "2 packets left",
+              detail: "Stored in Seed Fridge · Lot MB-204",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: 4.2,
+              editKind: "edit-seed-stock",
+              actionNeeded: null,
+              branches: [],
+            },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "Seed store", exact: true })
+    .click();
+
+  await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
+  const table = page.getByRole("table", { name: "Seed stock" });
+  await expect(table).toBeVisible();
+
+  const tomatoRow = table
+    .locator("tbody tr")
+    .filter({ hasText: "Tomato 'Moneymaker'" });
+  await expect(tomatoRow).toBeVisible();
+  const thumb = tomatoRow.locator("img.plant-thumb");
+  await expect(thumb).toBeVisible();
+  await expect(thumb).toHaveAttribute("src", `/api/plants/${plantId}/photo`);
+  await expect(tomatoRow.getByText("In stock")).toBeVisible();
+  await expect(tomatoRow.getByText("2 packets left")).toBeVisible();
+  await expect(tomatoRow.getByText("Meadowbank Seeds")).toBeVisible();
+  await expect(tomatoRow.getByText("Seed Fridge")).toBeVisible();
+  await expect(tomatoRow.getByText(/Sow by/)).toBeVisible();
+
+  const sweetPeaRow = table
+    .locator("tbody tr")
+    .filter({ hasText: "Sweet Pea 'Matucana' 50 seeds" });
+  await expect(sweetPeaRow).toBeVisible();
+  await expect(
+    sweetPeaRow.locator(".calm-pill", {
+      hasText: "Not matched to a plant yet",
+    }),
+  ).toBeVisible();
+  await expect(
+    sweetPeaRow.getByRole("button", { name: "Plant info" }),
+  ).toHaveCount(0);
+
+  const tableOverflow = await page
+    .locator(".seed-table-wrap")
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(tableOverflow).toBeLessThanOrEqual(1);
+  const pageOverflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(pageOverflow).toBe(0);
+
+  await expectAccessible(page, "Seed stock desktop table");
+
+  // Open lifecycle directly from the desktop table row.
+  await tomatoRow.getByRole("button", { name: "Open lifecycle" }).click();
+  await expect(
+    page.getByRole("list", { name: "Crop lifecycle timeline" }),
+  ).toBeVisible();
+
+  // Return to Seed store and open the plant's catalogue page via Plant info.
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "Seed store", exact: true })
+    .click();
+  await expect(table).toBeVisible();
+  await tomatoRow.getByRole("button", { name: "Plant info" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Tomato 'Moneymaker'" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Back to plants" }),
+  ).toBeVisible();
+
+  // Return to Seed store and start a batch prefilled from stock.
+  await page
+    .locator(".sidebar")
+    .getByRole("button", { name: "Seed store", exact: true })
+    .click();
+  await expect(table).toBeVisible();
+  await tomatoRow.getByRole("button", { name: "Sow from this" }).click();
+  await expect(page.getByRole("heading", { name: "How many?" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Half", exact: true }),
+  ).toBeVisible();
 });

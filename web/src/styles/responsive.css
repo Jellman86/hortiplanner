@@ -1672,6 +1672,12 @@ button.link-button.ftree-leaf:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
+@media (max-width: 639.98px) {
+  .hub-nav {
+    gap: 0 1rem;
+  }
+}
+
 .hub-nav button {
   gap: 0.4rem;
   min-height: 2.6rem;
@@ -1787,10 +1793,10 @@ button.link-button.ftree-leaf:focus-visible {
 /* On a desk, every control in the topbar shares one crisp 1px bordered button chrome, height and hover treatment. */
 @media (min-width: 900px) {
   .topbar-tools > button {
-    width: 2.2rem;
-    min-width: 2.2rem;
-    height: 2.2rem;
-    min-height: 2.2rem;
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
+    min-height: 2.5rem;
     padding: 0;
     gap: 0.4rem;
     border: 1px solid var(--line);

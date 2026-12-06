@@ -14,6 +14,8 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api } from "../api/client";
+  import { helpCopy } from "../lib/helpCopy";
+  import { tooltip } from "../lib/tooltip.svelte";
   import {
     rememberContainers,
     rememberedContainers,
@@ -352,7 +354,7 @@
   bind:this={button}
   class="icon-button topbar-search"
   aria-label="Search"
-  title="Search ({shortcut})"
+  use:tooltip={open ? "" : helpCopy.topbar.search}
   aria-keyshortcuts="Control+K Meta+K"
   aria-expanded={open}
   aria-controls="search-panel"

@@ -426,12 +426,13 @@
 
   .compact-picker-btn {
     width: auto;
-    min-height: 2.25rem;
-    padding: 0.3rem 0.7rem;
+    min-height: 2.5rem;
+    padding: 0.32rem 0.75rem;
     font-size: 0.85rem;
   }
 
   .seed-plant-search-box {
+    min-width: 0;
     padding: 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);

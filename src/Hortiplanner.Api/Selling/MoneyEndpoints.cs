@@ -77,7 +77,37 @@ internal static class MoneyEndpoints
     private static async Task<List<Purchase>> LivePurchasesAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>
         await db.Purchases.AsNoTracking().Include(purchase => purchase.Lines).Where(purchase => purchase.VoidedAt == null).ToListAsync(cancellationToken);
 
+    private static readonly KindTotals NoKindSpending = new(0m, 0m, 0m);
+
     private static decimal Gross(Purchase purchase) => purchase.Lines.Sum(line => line.NetCost + line.Vat);
+
+    private static decimal Net(Purchase purchase) => purchase.Lines.Sum(line => line.NetCost);
+
+    private static KindTotals ByKind(IEnumerable<Purchase> purchases, bool gross)
+    {
+        decimal seed = 0m;
+        decimal plants = 0m;
+        decimal sundries = 0m;
+
+        foreach (var line in purchases.SelectMany(purchase => purchase.Lines))
+        {
+            var amount = gross ? line.NetCost + line.Vat : line.NetCost;
+            switch (line.Kind)
+            {
+                case PurchaseLineKind.Seed:
+                    seed += amount;
+                    break;
+                case PurchaseLineKind.Plants:
+                    plants += amount;
+                    break;
+                case PurchaseLineKind.Sundries:
+                    sundries += amount;
+                    break;
+            }
+        }
+
+        return new KindTotals(seed, plants, sundries);
+    }
 
     private static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
@@ -86,24 +116,59 @@ internal static class MoneyEndpoints
 
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).ToListAsync(cancellationToken);
         var credited = invoices.Where(invoice => invoice.CreditsInvoiceId is not null).Select(invoice => invoice.CreditsInvoiceId!.Value).ToHashSet();
+        var vatRegistered = await db.NurserySettings.AsNoTracking().Select(settings => settings.VatRegistered).FirstOrDefaultAsync(cancellationToken);
 
         // Trade invoices count as income when issued; a credit note takes its invoice back out.
-        var invoiced = invoices.Select(invoice => (Month: Month(invoice.IssuedOn), Amount: (invoice.Kind == InvoiceKind.CreditNote ? -1 : 1) * InvoiceTotals.Of(invoice.Lines).Total));
-        var income = takings.Select(taking => (Month: Month(taking.TakenOn), taking.Amount))
-            .Concat(invoiced)
+        var invoiceEntries = invoices
+            .Select(invoice =>
+            {
+                var totals = InvoiceTotals.Of(invoice.Lines);
+                var sign = invoice.Kind == InvoiceKind.CreditNote ? -1 : 1;
+                return (Month: Month(invoice.IssuedOn), Gross: sign * totals.Total, Net: sign * totals.Net, Invoice: invoice, Totals: totals);
+            })
+            .ToList();
+
+        var income = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
+            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Gross)))
             .GroupBy(entry => entry.Month, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
-        var owedToUs = invoices
-            .Where(invoice => invoice.Kind == InvoiceKind.Invoice && invoice.PaidOn is null && !credited.Contains(invoice.Id))
-            .Sum(invoice => InvoiceTotals.Of(invoice.Lines).Total);
-        var spending = purchases.GroupBy(purchase => Month(purchase.PurchasedOn), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Sum(Gross), StringComparer.Ordinal);
+        var incomeNet = takings.Select(taking => (Month: Month(taking.TakenOn), Amount: taking.Amount))
+            .Concat(invoiceEntries.Select(entry => (entry.Month, Amount: entry.Net)))
+            .GroupBy(entry => entry.Month, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
+
+        var purchasesByMonth = purchases.GroupBy(purchase => Month(purchase.PurchasedOn), StringComparer.Ordinal).ToList();
+        var spending = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(Gross), StringComparer.Ordinal);
+        var spendingNet = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(Net), StringComparer.Ordinal);
+        var spendingByKind = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: true), StringComparer.Ordinal);
+        var spendingByKindNet = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: false), StringComparer.Ordinal);
 
         var months = income.Keys.Union(spending.Keys, StringComparer.Ordinal)
             .OrderDescending(StringComparer.Ordinal)
-            .Select(month => new MonthFigures(month, income.GetValueOrDefault(month), spending.GetValueOrDefault(month)))
+            .Select(month => new MonthFigures(
+                month,
+                income.GetValueOrDefault(month),
+                spending.GetValueOrDefault(month),
+                incomeNet.GetValueOrDefault(month),
+                spendingNet.GetValueOrDefault(month),
+                spendingByKind.GetValueOrDefault(month, NoKindSpending),
+                spendingByKindNet.GetValueOrDefault(month, NoKindSpending)))
             .ToList();
 
-        return new MoneySummary(months, purchases.Where(purchase => purchase.PaidOn is null).Sum(Gross), owedToUs);
+        var unpaidPurchasesList = purchases.Where(purchase => purchase.PaidOn is null).ToList();
+        var unpaidInvoicesList = invoiceEntries
+            .Where(entry => entry.Invoice.Kind == InvoiceKind.Invoice && entry.Invoice.PaidOn is null && !credited.Contains(entry.Invoice.Id))
+            .ToList();
+
+        return new MoneySummary(
+            months,
+            unpaidPurchasesList.Sum(Gross),
+            unpaidInvoicesList.Sum(entry => entry.Totals.Total),
+            unpaidPurchasesList.Sum(Net),
+            unpaidInvoicesList.Sum(entry => entry.Totals.Net),
+            unpaidPurchasesList.Count,
+            unpaidInvoicesList.Count,
+            vatRegistered);
     }
 
     /// <summary>Quotes a value for CSV, and stops a spreadsheet treating text as a formula.</summary>
@@ -167,9 +232,26 @@ internal static class MoneyEndpoints
 
     internal sealed record TakingResponse(Guid Id, DateOnly TakenOn, decimal Amount, string? Notes);
 
-    internal sealed record MonthFigures(string Month, decimal Income, decimal Spending);
+    internal sealed record KindTotals(decimal Seed, decimal Plants, decimal Sundries);
+
+    internal sealed record MonthFigures(
+        string Month,
+        decimal Income,
+        decimal Spending,
+        decimal IncomeNet,
+        decimal SpendingNet,
+        KindTotals SpendingByKind,
+        KindTotals SpendingByKindNet);
 
     /// <param name="Owed">Still owed to suppliers.</param>
     /// <param name="OwedToUs">Still owed by customers on trade invoices.</param>
-    internal sealed record MoneySummary(IReadOnlyList<MonthFigures> Months, decimal Owed, decimal OwedToUs);
+    internal sealed record MoneySummary(
+        IReadOnlyList<MonthFigures> Months,
+        decimal Owed,
+        decimal OwedToUs,
+        decimal OwedNet,
+        decimal OwedToUsNet,
+        int UnpaidPurchases,
+        int UnpaidInvoices,
+        bool VatRegistered);
 }

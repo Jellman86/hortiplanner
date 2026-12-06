@@ -10,7 +10,10 @@
   import { stopUsing } from "../../lib/archive";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { plantName, type PickedPlant } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
   import Loading from "../work/Loading.svelte";
   import PlantCard from "../work/PlantCard.svelte";
@@ -483,18 +486,34 @@
         <fieldset class="form-card">
           <legend>Rules that apply</legend>
           <div class="tick-row">
-            <label>
-              Xylella host
-              <select bind:value={form.xylellaHost}>
+            <div class="field-with-help">
+              <div class="label-with-help">
+                <label for="plant-xylella-host">Xylella host</label>
+                <HelpTip
+                  topic="Xylella host"
+                  text={helpCopy.terms.xylellaHost}
+                />
+              </div>
+              <select
+                id="plant-xylella-host"
+                bind:value={form.xylellaHost}
+                use:tooltip={helpCopy.terms.xylellaHost}
+              >
                 <option value={null}>Not checked yet</option>
                 <option value={true}>Yes</option>
                 <option value={false}>No</option>
               </select>
-            </label>
-            <label class="tick">
-              <input type="checkbox" bind:checked={form.protectedVariety} /> Protected
-              variety
-            </label>
+            </div>
+            <div class="tick-with-help">
+              <label class="tick">
+                <input type="checkbox" bind:checked={form.protectedVariety} /> Protected
+                variety
+              </label>
+              <HelpTip
+                topic="protected variety"
+                text={helpCopy.terms.protectedVariety}
+              />
+            </div>
           </div>
         </fieldset>
 
@@ -599,3 +618,22 @@
     <button class="back mobile-only" onclick={onBack}>Back</button>
   </main>
 {/if}
+
+<style>
+  .field-with-help {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .label-with-help,
+  .tick-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .tick-with-help {
+    align-self: center;
+  }
+</style>

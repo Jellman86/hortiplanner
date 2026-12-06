@@ -5,9 +5,11 @@
   import { api } from "../../api/client";
   import type { Column } from "../../lib/table";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
   import { lossReasons, percent, plantName } from "../../lib/work";
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import { isOn } from "../../lib/features.svelte";
   import MoneyFigures from "./MoneyFigures.svelte";
 
@@ -58,12 +60,14 @@
       text: (row) =>
         germination(row.germinationRate, row.germinationApproximate),
       numeric: true,
+      tooltip: helpCopy.terms.germination,
     },
     {
       label: "Survival",
       value: (row) => rate(row.survivalRate),
       text: (row) => percent(row.survivalRate),
       numeric: true,
+      tooltip: helpCopy.terms.survival,
     },
     { label: "Lost", value: (row) => Number(row.lost), numeric: true },
     {
@@ -87,12 +91,14 @@
         text: (row) =>
           germination(row.germinationRate, row.germinationApproximate),
         numeric: true,
+        tooltip: helpCopy.terms.germination,
       },
       {
         label: "Survival",
         value: (row) => rate(row.survivalRate),
         text: (row) => percent(row.survivalRate),
         numeric: true,
+        tooltip: helpCopy.terms.survival,
       },
       { label: "Lost", value: (row) => Number(row.lost), numeric: true },
     ] as Column<GroupFigures>[];
@@ -156,7 +162,17 @@
     {#if figures.plants.length === 0}
       <p class="note-empty muted">Nothing has been recorded yet.</p>
     {:else}
-      <div class="wide-only">
+      <div class="wide-only stack tight">
+        <div class="figures-terms-bar">
+          <span class="term-with-help">
+            <span class="muted">Germination</span>
+            <HelpTip topic="germination" text={helpCopy.terms.germination} />
+          </span>
+          <span class="term-with-help">
+            <span class="muted">Survival</span>
+            <HelpTip topic="survival" text={helpCopy.terms.survival} />
+          </span>
+        </div>
         <DataTable
           rows={figures.plants}
           columns={plantColumns}
@@ -216,14 +232,23 @@
               <dl class="figure-facts">
                 <dt>Started</dt>
                 <dd>{plant.started}</dd>
-                <dt>Germination</dt>
+                <dt class="dt-with-help">
+                  <span>Germination</span>
+                  <HelpTip
+                    topic="germination"
+                    text={helpCopy.terms.germination}
+                  />
+                </dt>
                 <dd>
                   {germination(
                     plant.germinationRate,
                     plant.germinationApproximate,
                   )}
                 </dd>
-                <dt>Survival</dt>
+                <dt class="dt-with-help">
+                  <span>Survival</span>
+                  <HelpTip topic="survival" text={helpCopy.terms.survival} />
+                </dt>
                 <dd>{percent(plant.survivalRate)}</dd>
                 <dt>Lost</dt>
                 <dd>{plant.lost}</dd>
@@ -243,3 +268,20 @@
 
   <button class="back mobile-only" onclick={onBack}>Back</button>
 </main>
+
+<style>
+  .figures-terms-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  .term-with-help,
+  .dt-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+</style>

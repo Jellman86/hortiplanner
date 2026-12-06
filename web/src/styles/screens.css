@@ -845,6 +845,12 @@ button.production-row.chosen:hover:not(:disabled) {
     font-weight: 400;
   }
 
+  @media (max-width: 1120px) {
+    .with-sidebar .topbar .breadcrumbs {
+      padding-left: 0.5rem;
+    }
+  }
+
   .with-sidebar .breadcrumbs {
     max-width: var(--page-wide);
     margin: 0;

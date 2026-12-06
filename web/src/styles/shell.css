@@ -444,6 +444,20 @@
   }
 }
 
+@media (min-width: 900px) and (max-width: 1120px) {
+  .with-sidebar main {
+    padding: 1.5rem 1.5rem 2.5rem;
+  }
+
+  .with-sidebar .topbar {
+    padding-inline: 0.75rem;
+  }
+
+  .with-sidebar .topbar-tools {
+    gap: 0.35rem;
+  }
+}
+
 /* A touch screen keeps large targets even when wide enough for the desktop layout. */
 @media (min-width: 900px) and (pointer: coarse) {
   :root:has(.with-sidebar) {

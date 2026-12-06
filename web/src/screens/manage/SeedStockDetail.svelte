@@ -2,6 +2,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import Flower2 from "@lucide/svelte/icons/flower-2";
   import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -24,6 +25,8 @@
     type SeedStockDetail,
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { money, type BatchPrefill } from "../../lib/work";
@@ -43,6 +46,7 @@
     onTrace,
     onOpenPurchase,
     onOpenLifecycle,
+    onOpenPlant,
     onPlantCreated,
   }: {
     detail: SeedStockDetail;
@@ -56,6 +60,7 @@
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onOpenPlant?: (plantId: string) => void;
     onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
   } = $props();
 
@@ -345,6 +350,7 @@
           type="button"
           disabled={busy}
           onclick={() => onStartBatch(seedStockPrefill(item))}
+          use:tooltip={helpCopy.seedStock.sowFromThis}
         >
           <Sprout size={16} aria-hidden="true" />
           Sow from this
@@ -356,9 +362,22 @@
           class="secondary"
           disabled={busy}
           onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+          use:tooltip={helpCopy.seedStock.openLifecycle}
         >
           <GitCommitVertical size={16} aria-hidden="true" />
           Open lifecycle
+        </button>
+      {/if}
+      {#if item.plantId && onOpenPlant}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => onOpenPlant(item.plantId!)}
+          use:tooltip={helpCopy.seedStock.plantInfo}
+        >
+          <Flower2 size={16} aria-hidden="true" />
+          Plant info
         </button>
       {/if}
       <button
@@ -896,11 +915,15 @@
 
   .facts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: 0.75rem 1.25rem;
     margin: 0;
     padding-top: 0.75rem;
     border-top: 1px solid var(--line);
+  }
+
+  .facts-grid > div {
+    min-width: 0;
   }
 
   .facts-grid dt {
@@ -911,6 +934,7 @@
   .facts-grid dd {
     margin: 0.15rem 0 0;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .field-row {
@@ -956,6 +980,26 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface-subtle);
+  }
+
+  .detail-row > div {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @container page (max-width: 34rem) {
+    .detail-amount {
+      width: 100%;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--line);
+      justify-items: start;
+      text-align: left;
+    }
+
+    .detail-actions button {
+      flex: 1 1 9.5rem;
+    }
   }
 
   .detail-row p {

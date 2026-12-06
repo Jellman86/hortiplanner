@@ -25,9 +25,12 @@
   } from "../../lib/moneyFigures";
   import type { Column } from "../../lib/table";
   import { attempt } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { money, plantName } from "../../lib/work";
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
+  import HelpTip from "../HelpTip.svelte";
 
   // What the plants cost and made, for the owner, above the growing figures.
   let { onCosts }: { onCosts: () => void } = $props();
@@ -113,6 +116,7 @@
           row.lostValue ? counting(row.lostValue, counts) : null,
         text: (row) => lostCell(row, counts),
         numeric: true,
+        tooltip: helpCopy.terms.lostPlantsValue,
       },
     ];
   });
@@ -206,10 +210,28 @@
     {:else}
       <div class="stat-tiles money-tiles">
         {#each tiles(figures) as tile (tile.key)}
-          <div class="stat-tile">
-            {#if tile.amount}<strong>{tile.amount}</strong><span
-                >{tile.words}</span
-              >{:else}<p class="unknown">{tile.words}</p>{/if}
+          <div
+            class="stat-tile"
+            use:tooltip={tile.key === "lost"
+              ? helpCopy.terms.lostPlantsValue
+              : ""}
+          >
+            {#if tile.amount}
+              <strong>{tile.amount}</strong>
+              {#if tile.key === "lost"}
+                <span class="tile-label-with-help">
+                  <span>{tile.words}</span>
+                  <HelpTip
+                    topic="lost plants value"
+                    text={helpCopy.terms.lostPlantsValue}
+                  />
+                </span>
+              {:else}
+                <span>{tile.words}</span>
+              {/if}
+            {:else}
+              <p class="unknown">{tile.words}</p>
+            {/if}
             {#if tile.compare}<span class="compare">{tile.compare}</span>{/if}
           </div>
         {/each}
@@ -302,7 +324,13 @@
                 <dd>{figureCell(plant.profit, counts)}</dd>
                 <dt>Cost for each plant</dt>
                 <dd>{figureCell(plant.each, counts)}</dd>
-                <dt>Lost plants had cost</dt>
+                <dt class="dt-with-help">
+                  <span>Lost plants had cost</span>
+                  <HelpTip
+                    topic="lost plants value"
+                    text={helpCopy.terms.lostPlantsValue}
+                  />
+                </dt>
                 <dd>{lostCell(plant, counts)}</dd>
               </dl>
               {#if plant.unbatched}
@@ -333,5 +361,13 @@
   .money-tiles .unknown {
     margin: 0;
     color: var(--muted);
+  }
+
+  .tile-label-with-help,
+  .dt-with-help {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
   }
 </style>
