@@ -279,6 +279,7 @@ public sealed class LifecycleTests(PostgresFixture database)
             eventId = Guid.CreateVersion7(),
             occurredAt = startedAt,
             plantId,
+            supplierId,
             source = "BoughtIn",
             originCountry = "GB",
             quantity = 40,
