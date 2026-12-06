@@ -675,7 +675,7 @@ internal static class LifecycleEndpoints
 
         if (source == BatchSource.SeedLot)
         {
-            var requirement = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description);
+            var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description);
             if (requirement != SeedPassportRequirement.NotRequired && !hasValidSeedPassport)
             {
                 return false;

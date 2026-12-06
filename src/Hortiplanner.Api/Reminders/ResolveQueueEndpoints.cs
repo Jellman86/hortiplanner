@@ -319,7 +319,7 @@ internal static class ResolveQueueEndpoints
                 })
                 .ToDictionaryAsync(
                     row => row.Id,
-                    row => new UnmeasuredBatchInfo(row.TraceabilityCode, row.SownAt ?? row.CreatedAt),
+                    row => new UnmeasuredBatchInfo(row.TraceabilityCode, row.SownAt.GetValueOrDefault(row.CreatedAt)),
                     cancellationToken);
 
     private static ResolveQueueItem MapUncertainSeedItem(
