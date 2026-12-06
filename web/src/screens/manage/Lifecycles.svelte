@@ -562,7 +562,10 @@
                 <div class="row lifecycle-row-badges">
                   {#if item.hasProvenanceGap && (hasBatches || item.provenanceGapReason !== "MissingPlant")}
                     <span class="lifecycle-badge warn">
-                      {provenanceGapMessage(item.provenanceGapReason)}
+                      {provenanceGapMessage(
+                        item.provenanceGapReason,
+                        item.source,
+                      )}
                     </span>
                   {:else if item.passportReady}
                     <span class="lifecycle-badge ok">Passport ready</span>
@@ -638,7 +641,10 @@
                     {:else if item.hasProvenanceGap}
                       <span class="seed-inline-prompt">
                         <Link2 size={14} aria-hidden="true" />
-                        {provenanceGapMessage(item.provenanceGapReason)}
+                        {provenanceGapMessage(
+                          item.provenanceGapReason,
+                          item.source,
+                        )}
                       </span>
                     {:else if item.sowBy}
                       <span class="muted lifecycle-row-meta">

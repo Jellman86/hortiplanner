@@ -1041,3 +1041,275 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   ).toBeVisible();
   expect(matchedPlantId).toBe(createdPlantId);
 });
+
+test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoice at iPhone width", async ({
+  page,
+}) => {
+  const batchId = "01940000-0000-7000-8000-000000000101";
+  const plantId = "01940000-0000-7000-8000-000000000110";
+  const containerId = "01940000-0000-7000-8000-000000000120";
+  let postedCost: { kind?: string; answer?: string } | null = null;
+  let confirmed = false;
+
+  const makeSummary = () => ({
+    kind: "batch",
+    id: batchId,
+    title: "Courgette",
+    variety: "Romanesco",
+    botanicalName: "Cucurbita pepo",
+    plantId,
+    hasPhoto: false,
+    stage: "Sown",
+    source: "SeedLot",
+    supplierId: null,
+    supplierName: null,
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: null,
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: false,
+    hasProvenanceGap: !confirmed,
+    provenanceGapReason: confirmed ? null : "MissingInvoice",
+    passportReady: true,
+    provenanceComplete: confirmed,
+    isFinished: false,
+    seedInitialAmount: null,
+    seedRemainingAmount: null,
+    seedUnit: null,
+    seedsPerPacket: null,
+    batchCount: 1,
+    containerCount: 1,
+    growingNow: 25,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: confirmed ? 0 : null,
+    unitCost: confirmed ? 0 : null,
+    traceabilityCodes: ["B000149"],
+    containerLabels: ["C000094"],
+    startedAt: "2026-11-30T00:00:00Z",
+    latestActivityAt: "2026-11-30T09:00:00Z",
+  });
+
+  const makeTimeline = () => {
+    const items: Array<Record<string, unknown>> = [];
+    if (!confirmed) {
+      items.push({
+        id: "gap-origin",
+        kind: "ProvenanceGap",
+        segment: "Office",
+        occurredAt: "2026-11-30T00:00:00Z",
+        stageLabel: "Provenance gap",
+        headline: "No supplier invoice linked yet",
+        delta: "Missing link",
+        detail:
+          "Link a supplier invoice or seed lot, or confirm this was own or leftover seed with no invoice.",
+        actor: null,
+        batchId,
+        traceabilityCode: "B000149",
+        batchIds: [batchId],
+        containerId: null,
+        containerLabel: null,
+        eventId: null,
+        eventType: null,
+        quantity: null,
+        costAmount: null,
+        editKind: "link-source",
+        actionNeeded: "MissingInvoice",
+        branches: [],
+      });
+    } else {
+      items.push({
+        id: "cost-own-seed",
+        kind: "BatchCost",
+        segment: "Office",
+        occurredAt: "2026-11-30T00:05:00Z",
+        stageLabel: "Seed origin",
+        headline: "Confirmed own or leftover seed",
+        delta: "£0.00",
+        detail: "Batch B000149 · Recorded with no supplier invoice",
+        actor: "Test owner",
+        batchId,
+        traceabilityCode: "B000149",
+        batchIds: [batchId],
+        containerId: null,
+        containerLabel: null,
+        eventId: null,
+        eventType: null,
+        quantity: null,
+        costAmount: 0,
+        editKind: null,
+        actionNeeded: null,
+        branches: [],
+      });
+    }
+    items.push({
+      id: "event-sown",
+      kind: "WorkEvent",
+      segment: "Growing",
+      occurredAt: "2026-11-30T09:00:00Z",
+      stageLabel: "Sown",
+      headline: "Sown into C000094",
+      delta: "25 seeds",
+      detail: "Batch B000149 · Container C000094",
+      actor: "Test owner",
+      batchId,
+      traceabilityCode: "B000149",
+      batchIds: [batchId],
+      containerId,
+      containerLabel: "C000094",
+      eventId: "01940000-0000-7000-8000-000000000130",
+      eventType: "Sown",
+      quantity: 25,
+      costAmount: null,
+      editKind: "edit-batch",
+      actionNeeded: null,
+      branches: [],
+    });
+    return items;
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+
+    if (req.method() === "POST" && path === `/api/batches/${batchId}/costs`) {
+      postedCost = req.postDataJSON() as typeof postedCost;
+      confirmed = true;
+      await route.fulfill({
+        status: 201,
+        json: { eventId: "01940000-0000-7000-8000-000000000140" },
+      });
+      return;
+    }
+
+    if (path === `/api/lifecycles/batch/${batchId}`) {
+      await route.fulfill({
+        json: {
+          summary: makeSummary(),
+          focusedBatchId: batchId,
+          seedStock: null,
+          batches: [
+            {
+              batchId,
+              traceabilityCode: "B000149",
+              plantId,
+              plantName: "Courgette 'Romanesco'",
+              source: "SeedLot",
+              startedAt: "2026-11-30T09:00:00Z",
+              seedStockUsed: null,
+              originCountry: "GB",
+              sourceReference: null,
+              sowBy: null,
+              supplierId: null,
+              supplierName: null,
+              hasPurchaseLink: false,
+              growingNow: 25,
+              lostTotal: 0,
+              soldTotal: 0,
+            },
+          ],
+          containers: [
+            {
+              containerId,
+              labelCode: "C000094",
+              kind: "Tray",
+              batchId,
+              traceabilityCode: "B000149",
+              quantity: 25,
+              notCounted: false,
+              stage: "Sown",
+              locationId: null,
+              locationName: null,
+              potSizeId: null,
+              potSizeName: null,
+            },
+          ],
+          timeline: makeTimeline(),
+        },
+      });
+      return;
+    }
+
+    const routes: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/attention": { total: 0, groups: [] },
+      "/api/alerts": [],
+      "/api/features": ["Purchases", "Costs", "Passports"],
+      "/api/plants": [
+        {
+          id: plantId,
+          commonName: "Courgette",
+          variety: "Romanesco",
+          botanicalName: "Cucurbita pepo",
+          archived: false,
+          hasPhoto: false,
+        },
+      ],
+      "/api/locations": [],
+      "/api/lifecycles": [makeSummary()],
+    };
+    const body = routes[path];
+    await route.fulfill({ json: body !== undefined ? body : [] });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Production" })
+    .click();
+
+  await expect(
+    page.getByText("Link invoice or confirm own seed"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Open timeline" }).click();
+
+  await page.getByRole("button", { name: "Own or leftover seed" }).click();
+  await expect(
+    page.getByText(
+      "Confirm that this seed was own or leftover seed with no supplier invoice",
+    ),
+  ).toBeVisible();
+  await expectAccessible(page, "Own or leftover seed confirmation (phone)");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+
+  await page
+    .getByRole("button", { name: "Saved or leftover seed (£0)" })
+    .click();
+  expect(postedCost?.kind).toBe("Material");
+  expect(postedCost?.answer).toBe("Free");
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Confirmed as own or leftover seed with no supplier invoice.",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("No supplier invoice linked yet")).toHaveCount(0);
+  await expect(page.getByText("Passport ready")).toBeVisible();
+  await expect(page.getByText("Confirmed own or leftover seed")).toBeVisible();
+  const originStop = page.locator(".lifecycle-milestone-rail li").first();
+  await expect(originStop).toHaveClass(/done/);
+  await expect(originStop).toContainText("GB");
+
+  await expectAccessible(page, "Confirmed own seed timeline (phone)");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

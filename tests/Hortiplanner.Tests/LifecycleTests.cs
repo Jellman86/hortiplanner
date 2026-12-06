@@ -312,4 +312,276 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal("WorkEvent", timeline[1].GetProperty("kind").GetString());
         Assert.Equal("Growing", timeline[1].GetProperty("segment").GetString());
     }
+
+    [Fact]
+    public async Task Own_or_leftover_seed_batch_clears_missing_invoice_and_aligns_passport_readiness()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterNurseryAsync(nursery.Owner, "GB-123456");
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new
+        {
+            commonName = "Courgette",
+            variety = "Romanesco",
+            botanicalName = "Cucurbita pepo",
+            vatBand = "Standard",
+        })).GetProperty("id").GetGuid();
+
+        var (freeBatchId, freeTrayId) = await StartSeedBatchAsync(nursery.Owner, plantId, 25);
+        var (unknownBatchId, unknownTrayId) = await StartSeedBatchAsync(nursery.Owner, plantId, 25);
+
+        await AssertInitialSeedGapAndDraftAsync(nursery.Owner, freeBatchId, freeTrayId);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{freeBatchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "Free",
+        }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{unknownBatchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "NotKnown",
+        }));
+
+        var remainingGaps = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles?gapsOnly=true"), Cancellation);
+        Assert.Empty(remainingGaps.EnumerateArray());
+
+        await AssertConfirmedSeedBatchOwnerViewAsync(nursery.Owner, freeBatchId, freeTrayId, "Confirmed own or leftover seed", "£0.00", 0m);
+        await AssertConfirmedSeedBatchOwnerViewAsync(nursery.Owner, unknownBatchId, unknownTrayId, "Recorded with no supplier invoice", "Cost unknown", null);
+        await AssertConfirmedSeedBatchStaffRedactionAsync(nursery.Staff, freeBatchId);
+        await AssertConfirmedSeedBatchStaffRedactionAsync(nursery.Staff, unknownBatchId);
+    }
+
+    [Fact]
+    public async Task Unlinked_seed_stock_with_supplier_clears_missing_invoice_once_standalone_cost_is_recorded()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Chiltern Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Salvia", variety = "Blue", botanicalName = "Salvia splendens", vatBand = "Standard" })).GetProperty("id").GetGuid();
+
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Salvia Blue leftover packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId,
+            supplierId,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        await AssertSeedStockMissingInvoiceAsync(nursery.Owner, stockId);
+        await AssertSeedStockMissingInvoiceAsync(nursery.Staff, stockId);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/cost", new
+        {
+            eventId = Guid.CreateVersion7(),
+            answer = "Free",
+        }));
+
+        var ownerDetail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        var ownerSummary = ownerDetail.GetProperty("summary");
+        Assert.False(ownerSummary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, ownerSummary.GetProperty("provenanceGapReason").ValueKind);
+        Assert.True(ownerSummary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.Equal("Free", ownerDetail.GetProperty("seedStock").GetProperty("costAnswer").GetString());
+        Assert.DoesNotContain(ownerDetail.GetProperty("timeline").EnumerateArray(), item => string.Equals(item.GetProperty("kind").GetString(), "ProvenanceGap", StringComparison.Ordinal));
+
+        await AssertSeedStockConfirmedRedactedAsync(nursery.Staff, stockId);
+        await SignInOwnerAtBenchAsync(nursery.Owner);
+        await AssertSeedStockConfirmedRedactedAsync(nursery.Owner, stockId);
+    }
+
+    [Fact]
+    public async Task Regulated_seed_batch_never_reports_passport_ready_without_received_passport()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterNurseryAsync(nursery.Owner, "GB-123456");
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new
+        {
+            name = "Tomato Seed Co",
+            supplies = "Seeds",
+            passportRegistrationNumber = "GB-77777",
+        })).GetProperty("id").GetGuid();
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new
+        {
+            commonName = "Tomato",
+            variety = "Gardener's Delight",
+            botanicalName = "Solanum lycopersicum",
+            vatBand = "Standard",
+        })).GetProperty("id").GetGuid();
+
+        var (batchId, _) = await StartSeedBatchAsync(nursery.Owner, plantId, 30);
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{batchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "Free",
+        }));
+
+        await AssertRegulatedPassportStateAsync(nursery.Owner, batchId, expectedComplete: false, expectedReady: false);
+        await AssertRegulatedPassportStateAsync(nursery.Staff, batchId, expectedComplete: false, expectedReady: false);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/received-passports", new
+        {
+            batchId,
+            supplierId,
+            receivedOn = Today,
+            partA = "Solanum lycopersicum",
+            partB = "GB-77777",
+            partC = "TOM-2026-1",
+            partD = "GB",
+        }));
+
+        await AssertRegulatedPassportStateAsync(nursery.Owner, batchId, expectedComplete: true, expectedReady: true);
+        await AssertRegulatedPassportStateAsync(nursery.Staff, batchId, expectedComplete: true, expectedReady: true);
+    }
+
+    private static async Task RegisterNurseryAsync(HttpClient owner, string registrationNumber)
+    {
+        using var response = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), new
+        {
+            name = "Croft View",
+            address = "Croft Lane",
+            phone = "",
+            email = "",
+            website = "",
+            registrationNumber,
+            hasLogo = false,
+            vatRegistered = false,
+            paymentTermsDays = 30,
+        }, Cancellation);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static async Task<(Guid BatchId, Guid ContainerId)> StartSeedBatchAsync(HttpClient client, Guid plantId, int quantity)
+    {
+        var started = Json(await PostForTextAsync(client, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-2),
+            plantId,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity,
+            containerKind = "Tray",
+        }));
+        return (started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
+    }
+
+    private static async Task AssertInitialSeedGapAndDraftAsync(HttpClient owner, Guid batchId, Guid containerId)
+    {
+        var detail = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        var summary = detail.GetProperty("summary");
+        Assert.True(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal("MissingInvoice", summary.GetProperty("provenanceGapReason").GetString());
+        Assert.False(summary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.True(summary.GetProperty("passportReady").GetBoolean());
+
+        var draft = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}/passport-draft?containerId={containerId}"), Cancellation);
+        Assert.Empty(draft.GetProperty("problems").EnumerateArray());
+
+        var gap = detail.GetProperty("timeline").EnumerateArray().First();
+        Assert.Equal("ProvenanceGap", gap.GetProperty("kind").GetString());
+        Assert.Equal("No supplier invoice linked yet", gap.GetProperty("headline").GetString());
+        Assert.Equal("Link a supplier invoice or seed lot, or confirm this was own or leftover seed with no invoice.", gap.GetProperty("detail").GetString());
+    }
+
+    private static async Task AssertConfirmedSeedBatchOwnerViewAsync(
+        HttpClient owner,
+        Guid batchId,
+        Guid containerId,
+        string expectedHeadline,
+        string expectedDelta,
+        decimal? expectedAmount)
+    {
+        var detail = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        var summary = detail.GetProperty("summary");
+        Assert.False(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("provenanceGapReason").ValueKind);
+        Assert.True(summary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.True(summary.GetProperty("passportReady").GetBoolean());
+
+        var draft = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}/passport-draft?containerId={containerId}"), Cancellation);
+        Assert.Empty(draft.GetProperty("problems").EnumerateArray());
+
+        var timeline = detail.GetProperty("timeline").EnumerateArray().ToList();
+        Assert.DoesNotContain(timeline, item => string.Equals(item.GetProperty("kind").GetString(), "ProvenanceGap", StringComparison.Ordinal));
+        var originItem = Assert.Single(timeline, item => string.Equals(item.GetProperty("kind").GetString(), "BatchCost", StringComparison.Ordinal));
+        Assert.Equal("Seed origin", originItem.GetProperty("stageLabel").GetString());
+        Assert.Equal(expectedHeadline, originItem.GetProperty("headline").GetString());
+        Assert.Equal(expectedDelta, originItem.GetProperty("delta").GetString());
+        if (expectedAmount is { } amt)
+        {
+            Assert.Equal(amt, originItem.GetProperty("costAmount").GetDecimal());
+        }
+        else
+        {
+            Assert.Equal(JsonValueKind.Null, originItem.GetProperty("costAmount").ValueKind);
+        }
+    }
+
+    private static async Task AssertConfirmedSeedBatchStaffRedactionAsync(HttpClient staff, Guid batchId)
+    {
+        var raw = await staff.GetStringAsync(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        Assert.DoesNotContain("Seed origin", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Confirmed own or leftover seed", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Cost unknown", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("£0.00", raw, StringComparison.OrdinalIgnoreCase);
+
+        var detail = Json(raw);
+        var summary = detail.GetProperty("summary");
+        Assert.False(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("provenanceGapReason").ValueKind);
+        Assert.True(summary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.True(summary.GetProperty("passportReady").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("totalCost").ValueKind);
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("unitCost").ValueKind);
+        Assert.DoesNotContain(detail.GetProperty("timeline").EnumerateArray(), item => string.Equals(item.GetProperty("kind").GetString(), "BatchCost", StringComparison.Ordinal));
+    }
+
+    private static async Task AssertSeedStockMissingInvoiceAsync(HttpClient client, Guid stockId)
+    {
+        var detail = await client.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        var summary = detail.GetProperty("summary");
+        Assert.True(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal("MissingInvoice", summary.GetProperty("provenanceGapReason").GetString());
+        Assert.False(summary.GetProperty("provenanceComplete").GetBoolean());
+        var first = detail.GetProperty("timeline").EnumerateArray().First();
+        Assert.Equal("ProvenanceGap", first.GetProperty("kind").GetString());
+    }
+
+    private static async Task AssertSeedStockConfirmedRedactedAsync(HttpClient client, Guid stockId)
+    {
+        var raw = await client.GetStringAsync(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        Assert.DoesNotContain("\"Free\"", raw, StringComparison.Ordinal);
+
+        var detail = Json(raw);
+        var summary = detail.GetProperty("summary");
+        Assert.False(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("provenanceGapReason").ValueKind);
+        Assert.True(summary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("totalCost").ValueKind);
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("unitCost").ValueKind);
+
+        var seedStock = detail.GetProperty("seedStock");
+        Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("costAnswer").ValueKind);
+        Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("netCost").ValueKind);
+        Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("vat").ValueKind);
+        Assert.Equal(JsonValueKind.Null, seedStock.GetProperty("acquiredOn").ValueKind);
+        Assert.DoesNotContain(detail.GetProperty("timeline").EnumerateArray(), item => string.Equals(item.GetProperty("kind").GetString(), "BatchCost", StringComparison.Ordinal));
+    }
+
+    private static async Task AssertRegulatedPassportStateAsync(HttpClient client, Guid batchId, bool expectedComplete, bool expectedReady)
+    {
+        var detail = await client.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        var summary = detail.GetProperty("summary");
+        Assert.False(summary.GetProperty("hasProvenanceGap").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("provenanceGapReason").ValueKind);
+        Assert.Equal(expectedComplete, summary.GetProperty("provenanceComplete").GetBoolean());
+        Assert.Equal(expectedReady, summary.GetProperty("passportReady").GetBoolean());
+    }
 }

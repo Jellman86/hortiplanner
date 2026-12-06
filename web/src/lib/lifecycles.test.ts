@@ -66,10 +66,42 @@ describe("lifecycles helpers", () => {
     expect(lifecycleStageLabel("SeedStore")).toBe("Seed store");
     expect(lifecycleStageLabel("Ready")).toBe("Ready to sell");
     expect(provenanceGapMessage("MissingInvoice")).toContain("invoice");
+    expect(provenanceGapMessage("MissingInvoice", "SeedLot")).toBe(
+      "Link invoice or confirm own seed",
+    );
+    expect(provenanceGapMessage("MissingInvoice", "BoughtIn")).toBe(
+      "Link supplier invoice for provenance",
+    );
     expect(provenanceGapMessage("MissingPlant")).toContain("plant");
     expect(
       elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
     ).toBe("Day 8");
+  });
+
+  it("marks Origin done for confirmed own or leftover seed without a supplier", () => {
+    const stops = milestoneStops(
+      sampleSummary({
+        kind: "batch",
+        stage: "Sown",
+        source: "SeedLot",
+        supplierId: null,
+        supplierName: null,
+        purchaseId: null,
+        purchaseReference: null,
+        purchasedOn: null,
+        hasPurchaseLink: false,
+        hasProvenanceGap: false,
+        provenanceGapReason: null,
+        provenanceComplete: true,
+        originCountry: "GB",
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+        seedUnit: null,
+      }),
+    );
+    expect(stops[0].label).toBe("Origin");
+    expect(stops[0].state).toBe("done");
+    expect(stops[0].sub).toBe("GB");
   });
 
   it("builds six milestone stops and marks provenance gaps clearly", () => {

@@ -78,6 +78,7 @@ export function lifecycleStageLabel(stage: LifecycleStage): string {
 
 export function provenanceGapMessage(
   reason: string | null | undefined,
+  source?: Schemas["BatchSource"] | null,
 ): string {
   switch (reason) {
     case "MissingPlant":
@@ -85,7 +86,9 @@ export function provenanceGapMessage(
     case "MissingOrigin":
       return "Add country of origin for passports";
     case "MissingInvoice":
-      return "Link supplier invoice for provenance";
+      return source === "SeedLot"
+        ? "Link invoice or confirm own seed"
+        : "Link supplier invoice for provenance";
     default:
       return "Complete provenance details";
   }
@@ -163,7 +166,8 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
       : summary.hasPurchaseLink ||
           summary.purchasedOn ||
           summary.supplierName ||
-          summary.source === "Cuttings"
+          summary.source === "Cuttings" ||
+          summary.provenanceComplete
         ? "done"
         : "idle";
 

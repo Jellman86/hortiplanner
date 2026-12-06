@@ -83,8 +83,14 @@ internal static class LifecycleTimelineBuilder
         {
             "MissingPlant" => "Seed stock is not matched to a plant yet",
             "MissingOrigin" => "Country of origin is missing for plant passports",
+            "MissingInvoice" => "No supplier invoice linked yet",
             _ => "No supplier invoice or seed lot linked yet",
         };
+        var detail = string.Equals(summary.ProvenanceGapReason, "MissingInvoice", StringComparison.Ordinal)
+            ? summary.Source == BatchSource.SeedLot
+                ? "Link a supplier invoice or seed lot, or confirm this was own or leftover seed with no invoice."
+                : "Link this bought-in batch to its supplier invoice so provenance and costs stay complete."
+            : "Complete this provenance link so plant traceability stays unbroken.";
         var editKind = string.Equals(summary.ProvenanceGapReason, "MissingPlant", StringComparison.Ordinal)
             ? "edit-seed-stock"
             : string.Equals(summary.Kind, "seed-stock", StringComparison.Ordinal) ? "link-seed-stock" : "link-source";
@@ -98,7 +104,7 @@ internal static class LifecycleTimelineBuilder
             "Provenance gap",
             headline,
             "Missing link",
-            "Complete this provenance link so plant traceability stays unbroken.",
+            detail,
             null,
             batches.Count == 1 ? batches[0].Id : null,
             batches.Count == 1 ? batches[0].TraceabilityCode : null,
@@ -499,6 +505,11 @@ internal static class LifecycleTimelineBuilder
                 continue;
             }
 
+            if (TryMakeSeedOriginItem(batch, costing) is { } originItem)
+            {
+                items.Add(originItem);
+            }
+
             var activeEntries = new List<BatchCostings.CostEntry>();
             if (costing.Material.Entry is { Answer: CostAnswer.Amount, Cost: not null } matEntry)
             {
@@ -534,6 +545,44 @@ internal static class LifecycleTimelineBuilder
                     []));
             }
         }
+    }
+
+    private static LifecycleTimelineItem? TryMakeSeedOriginItem(Batch batch, BatchCostings.BatchCosting costing)
+    {
+        if (batch.Source != BatchSource.SeedLot
+            || batch.PurchaseLineId is not null
+            || batch.SeedStockId is not null
+            || costing.Material.Purchase is not null
+            || costing.Material.Entry is not { Answer: CostAnswer.Free or CostAnswer.NotKnown } entry)
+        {
+            return null;
+        }
+
+        var isFree = entry.Answer == CostAnswer.Free;
+        return new LifecycleTimelineItem(
+            $"cost-{entry.Id}",
+            LifecycleTimelineKind.BatchCost,
+            LifecycleSegment.Office,
+            entry.OccurredAt,
+            "Seed origin",
+            isFree ? "Confirmed own or leftover seed" : "Recorded with no supplier invoice",
+            isFree ? FormatMoney(0m) : "Cost unknown",
+            isFree
+                ? $"Batch {batch.TraceabilityCode} · Recorded with no supplier invoice"
+                : $"Batch {batch.TraceabilityCode} · Excluded from cost and profit figures",
+            entry.AddedBy,
+            batch.Id,
+            batch.TraceabilityCode,
+            [batch.Id],
+            null,
+            null,
+            null,
+            null,
+            null,
+            isFree ? 0m : (decimal?)null,
+            null,
+            null,
+            []);
     }
 
     private static async Task AddPassportItemsAsync(

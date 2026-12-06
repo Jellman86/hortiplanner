@@ -23,6 +23,7 @@
     type LifecycleTimelineItem,
   } from "../../lib/lifecycles";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
+  import { loadNeeds } from "../../lib/needs.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { helpCopy, milestoneStopHelp } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
@@ -60,6 +61,7 @@
 
   // Active inline editor state (at most one event card open at a time).
   let openEditId = $state<string | null>(null);
+  let confirmingOwnSeedId = $state<string | null>(null);
   let linkingSeed = $state(false);
   let linkingBatchId = $state<string | null>(null);
   let editingBatchId = $state<string | null>(null);
@@ -184,6 +186,7 @@
 
   function closeEditors() {
     openEditId = null;
+    confirmingOwnSeedId = null;
     linkingSeed = false;
     linkingBatchId = null;
     editingBatchId = null;
@@ -495,13 +498,87 @@
     if (reason === "MissingOrigin") {
       return "Country of origin is missing for UK Plant Passports.";
     }
-    return provenanceGapMessage(reason);
+    return provenanceGapMessage(reason, summary.source);
   }
 
   function inlineActionButton(reason: string): string {
     if (reason === "MissingPlant") return "Match plant";
     if (reason === "MissingOrigin") return "Set origin";
     return "Fix now";
+  }
+
+  function canConfirmOwnSeed(item: LifecycleTimelineItem): boolean {
+    return (
+      item.kind === "ProvenanceGap" &&
+      item.actionNeeded === "MissingInvoice" &&
+      isOwner &&
+      summary.source === "SeedLot" &&
+      (summary.kind === "seed-stock"
+        ? !!detail.seedStock
+        : !!(item.batchId ?? detail.batches[0]?.batchId))
+    );
+  }
+
+  async function confirmOwnSeed(
+    item: LifecycleTimelineItem,
+    answer: "Free" | "NotKnown",
+  ) {
+    busy = true;
+    problem = "";
+    notice = "";
+    try {
+      await attempt(
+        async () => {
+          const eventId = crypto.randomUUID();
+          const { response } =
+            summary.kind === "seed-stock"
+              ? await api.POST("/api/seed-stock/{id}/cost", {
+                  params: { path: { id: detail.seedStock?.id ?? summary.id } },
+                  body: { eventId, answer },
+                })
+              : await api.POST("/api/batches/{id}/costs", {
+                  params: {
+                    path: {
+                      id:
+                        item.batchId ??
+                        detail.batches[0]?.batchId ??
+                        summary.id,
+                    },
+                  },
+                  body: {
+                    eventId,
+                    occurredAt: new Date().toISOString(),
+                    kind: "Material",
+                    answer,
+                  },
+                });
+
+          if (response.status === 409) {
+            void loadNeeds();
+            closeEditors();
+            notice =
+              "This seed provenance has already been recorded, so the timeline has been refreshed.";
+            await onRefresh(notice);
+            return;
+          }
+
+          if (!response.ok) {
+            problem =
+              "Could not confirm own or leftover seed just now. Please try again in a minute.";
+            return;
+          }
+
+          void loadNeeds();
+          closeEditors();
+          notice =
+            "Confirmed as own or leftover seed with no supplier invoice.";
+          await onRefresh(notice);
+        },
+        (msg) => (problem = msg),
+      );
+    } finally {
+      busy = false;
+    }
   }
 
   const canUsePurchases = $derived(isOwner && isOn("Purchases"));
@@ -636,7 +713,10 @@
             <span class="lifecycle-pill ok">Currently in seed store</span>
             {#if summary.hasProvenanceGap && summary.provenanceGapReason !== "MissingPlant"}
               <span class="lifecycle-pill warn">
-                {provenanceGapMessage(summary.provenanceGapReason)}
+                {provenanceGapMessage(
+                  summary.provenanceGapReason,
+                  summary.source,
+                )}
               </span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
@@ -650,7 +730,10 @@
           {:else}
             {#if summary.hasProvenanceGap}
               <span class="lifecycle-pill warn">
-                {provenanceGapMessage(summary.provenanceGapReason)}
+                {provenanceGapMessage(
+                  summary.provenanceGapReason,
+                  summary.source,
+                )}
               </span>
             {:else if summary.passportReady}
               <span class="lifecycle-pill ok">Passport ready</span>
@@ -853,23 +936,42 @@
                 </p>
               {/if}
 
-              {#if item.actionNeeded && !isCalmedSeedPlantStep(item) && openEditId !== item.id}
+              {#if item.actionNeeded && !isCalmedSeedPlantStep(item) && openEditId !== item.id && confirmingOwnSeedId !== item.id}
                 <div class="lifecycle-inline-callout">
                   <span>
                     <strong>Action needed on this step:</strong>
                     {inlineActionText(item.actionNeeded)}
                   </span>
-                  {#if canEdit(item)}
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      use:tooltip={item.actionNeeded === "MissingPlant"
-                        ? helpCopy.terms.matchPlant
-                        : ""}
-                      onclick={() => startEditItem(item)}
-                    >
-                      {inlineActionButton(item.actionNeeded)}
-                    </button>
+                  {#if canEdit(item) || canConfirmOwnSeed(item)}
+                    <div class="row lifecycle-callout-actions">
+                      {#if canEdit(item)}
+                        <button
+                          type="button"
+                          class="secondary compact-btn"
+                          use:tooltip={item.actionNeeded === "MissingPlant"
+                            ? helpCopy.terms.matchPlant
+                            : ""}
+                          onclick={() => startEditItem(item)}
+                        >
+                          {inlineActionButton(item.actionNeeded)}
+                        </button>
+                      {/if}
+                      {#if canConfirmOwnSeed(item)}
+                        <button
+                          type="button"
+                          class="secondary compact-btn"
+                          onclick={() => {
+                            problem = "";
+                            notice = "";
+                            closeEditors();
+                            confirmingOwnSeedId = item.id;
+                          }}
+                        >
+                          <Sprout size={16} aria-hidden="true" />
+                          Own or leftover seed
+                        </button>
+                      {/if}
+                    </div>
                   {/if}
                 </div>
               {/if}
@@ -1133,6 +1235,42 @@
                     </div>
                   </div>
                 </form>
+              {:else if confirmingOwnSeedId === item.id && canConfirmOwnSeed(item)}
+                <div class="stack lifecycle-inline-edit">
+                  <p class="muted lifecycle-own-seed-note">
+                    Confirm that this seed was own or leftover seed with no
+                    supplier invoice. Choosing saved or leftover seed records
+                    its cost as £0.00, while choosing cost not known leaves it
+                    out of the cost and profit figures.
+                  </p>
+                  <div class="row lifecycle-own-seed-actions">
+                    <button
+                      type="button"
+                      class="compact-btn"
+                      disabled={busy}
+                      onclick={() => void confirmOwnSeed(item, "Free")}
+                    >
+                      <Check size={16} aria-hidden="true" />
+                      Saved or leftover seed (£0)
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      disabled={busy}
+                      onclick={() => void confirmOwnSeed(item, "NotKnown")}
+                    >
+                      No invoice (cost not known)
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      disabled={busy}
+                      onclick={closeEditors}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
               {/if}
             </article>
           </div>
@@ -1795,6 +1933,23 @@
     border: 1px dashed var(--warning);
     background: var(--callout-warm);
     font-size: 0.86rem;
+  }
+
+  .lifecycle-callout-actions,
+  .lifecycle-own-seed-actions {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lifecycle-callout-actions button,
+  .lifecycle-own-seed-actions button {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .lifecycle-own-seed-note {
+    margin: 0;
+    font-size: 0.88rem;
   }
 
   .lifecycle-event-top {

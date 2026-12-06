@@ -158,7 +158,10 @@ internal static class LifecycleModels
         bool HasRegistrationNumber,
         HashSet<Guid> HeldContainerIds,
         HashSet<Guid> HeldBatchIds,
-        HashSet<Guid> ActiveBatchIds);
+        HashSet<Guid> ActiveBatchIds,
+        HashSet<Guid> AnsweredBatchIds,
+        HashSet<Guid> AnsweredSeedStockIds,
+        HashSet<Guid> HeldBatchPassportIds);
 
     internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 
