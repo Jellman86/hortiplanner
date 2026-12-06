@@ -5,7 +5,9 @@
   import Settings from "@lucide/svelte/icons/settings";
   import type { Me } from "../lib/boot";
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
+  import { helpCopy } from "../lib/helpCopy";
   import { visibleHubs, type Hub, type HubName } from "../lib/sections";
+  import { tooltip } from "../lib/tooltip.svelte";
   import Avatar from "./Avatar.svelte";
 
   // Only shown on wide screens: phones get the bottom bar instead.
@@ -52,7 +54,7 @@
   <button
     class="brand"
     aria-label="Hortiplanner, go to Record work"
-    title="Go to Record work"
+    use:tooltip={helpCopy.sidebar.brand}
     onclick={onHome}
   >
     <img
@@ -70,7 +72,7 @@
     <button
       aria-current={here("home")}
       aria-label="Record work"
-      title="Record work"
+      use:tooltip={helpCopy.sidebar.home}
       onclick={onHome}
     >
       <ScanLine size={19} />
@@ -84,7 +86,7 @@
         <button
           aria-current={here(hub.hub)}
           aria-label={hub.label}
-          title={hub.label}
+          use:tooltip={helpCopy.sidebar[hub.hub]}
           onclick={() => onHub(hub)}
         >
           <hub.icon size={19} />
@@ -100,7 +102,7 @@
         <button
           aria-current={here(hub.hub)}
           aria-label={hub.label}
-          title={hub.label}
+          use:tooltip={helpCopy.sidebar[hub.hub]}
           onclick={() => onHub(hub)}
         >
           <hub.icon size={19} />
@@ -114,7 +116,7 @@
     <button
       aria-current={here("settings")}
       aria-label="Settings"
-      title="Settings"
+      use:tooltip={helpCopy.sidebar.settings}
       onclick={onSettings}
     >
       <Settings size={19} />
@@ -122,7 +124,9 @@
     </button>
     <button
       aria-label={collapseLabel}
-      title={collapseLabel}
+      use:tooltip={collapsed
+        ? helpCopy.sidebar.expand
+        : helpCopy.sidebar.collapse}
       onclick={onToggleCollapsed}
     >
       {#if collapsed}

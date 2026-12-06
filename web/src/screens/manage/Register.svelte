@@ -25,6 +25,9 @@
     type RegisterDatePreset,
   } from "../../lib/register";
   import { attempt } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
 
   // The plant health register an inspector asks to see: the nursery's registration, then every passport issued,
@@ -143,9 +146,15 @@
             {/if}
           </span>
           <div class="register-operator-titles">
-            <span class="register-operator-kicker"
-              >APHA professional operator</span
-            >
+            <span class="kicker-with-help">
+              <span class="register-operator-kicker"
+                >APHA professional operator</span
+              >
+              <HelpTip
+                topic="APHA operator registration"
+                text={helpCopy.terms.operatorRegistration}
+              />
+            </span>
             <strong class="register-operator-number">
               {register.operator.registrationNumber?.trim() ||
                 "Registration number not recorded"}
@@ -158,6 +167,7 @@
             class="register-status-pill"
             class:is-authorised={authState.kind === "authorised"}
             class:is-attention={authState.kind === "attention"}
+            use:tooltip={helpCopy.terms.operatorRegistration}
           >
             {authState.label}
           </span>
@@ -187,6 +197,7 @@
       <button
         type="button"
         class="register-kpi"
+        use:tooltip={helpCopy.terms.issuedPassports}
         onclick={() => jumpTo("register-section-issued")}
       >
         <span class="register-kpi-label">
@@ -203,6 +214,7 @@
       <button
         type="button"
         class="register-kpi"
+        use:tooltip={helpCopy.terms.receivedPassports}
         onclick={() => jumpTo("register-section-received")}
       >
         <span class="register-kpi-label">
@@ -219,6 +231,7 @@
       <button
         type="button"
         class="register-kpi"
+        use:tooltip={helpCopy.terms.examinations}
         onclick={() => jumpTo("register-section-examinations")}
       >
         <span class="register-kpi-label">
@@ -294,6 +307,10 @@
           <span class="register-count-pill"
             >{countWords(register.issued.length, "passport", "passports")}</span
           >
+          <HelpTip
+            topic="issued plant passports"
+            text={helpCopy.terms.issuedPassports}
+          />
         </div>
         {#if register.issued.length > 0}
           <a
@@ -442,6 +459,10 @@
               "passports",
             )}</span
           >
+          <HelpTip
+            topic="received plant passports"
+            text={helpCopy.terms.receivedPassports}
+          />
         </div>
         {#if register.received.length > 0}
           <a
@@ -566,6 +587,7 @@
               "examinations",
             )}</span
           >
+          <HelpTip topic="examinations" text={helpCopy.terms.examinations} />
         </div>
         {#if register.examinations.length > 0}
           <a
@@ -575,6 +597,14 @@
             ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
         {/if}
+      </div>
+
+      <div class="register-holds-bar no-print">
+        <span class="muted">Plant health holds</span>
+        <HelpTip
+          topic="plant health holds"
+          text={helpCopy.terms.plantHealthHolds}
+        />
       </div>
 
       {#if register.examinations.length === 0}
@@ -708,6 +738,20 @@
     display: grid;
     gap: 0.1rem;
     min-width: 0;
+  }
+
+  .kicker-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .register-holds-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.88rem;
   }
 
   .register-operator-kicker {

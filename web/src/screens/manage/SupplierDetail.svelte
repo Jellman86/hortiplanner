@@ -12,7 +12,9 @@
     type Purchase,
   } from "../../lib/purchases";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
   import { money } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   type Supplier = Schemas["SupplierResponse"];
@@ -183,7 +185,13 @@
         {/if}
         {#if supplier.passportRegistrationNumber}
           <div>
-            <dt>Passport registration</dt>
+            <dt class="dt-with-help">
+              <span>Passport registration</span>
+              <HelpTip
+                topic="supplier passport registration"
+                text={helpCopy.terms.passportRegistration}
+              />
+            </dt>
             <dd>{supplier.passportRegistrationNumber}</dd>
           </div>
         {/if}
@@ -357,6 +365,12 @@
     color: var(--muted);
     font-size: 0.85rem;
     font-weight: 600;
+  }
+
+  .dt-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
   }
 
   .detail-dl dd {

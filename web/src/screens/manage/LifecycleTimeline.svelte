@@ -24,7 +24,10 @@
   } from "../../lib/lifecycles";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { helpCopy, milestoneStopHelp } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { money, type BatchPrefill } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import EditBatch from "../work/EditBatch.svelte";
   import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
@@ -555,14 +558,18 @@
       Back to production
     </button>
     {#if isOwner && activeBatch && onTrace}
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => onTrace?.(activeBatch.batchId)}
-      >
-        <RouteIcon size={16} aria-hidden="true" />
-        Open APHA trace ({activeBatch.traceabilityCode})
-      </button>
+      <div class="action-with-help">
+        <button
+          type="button"
+          class="secondary"
+          use:tooltip={helpCopy.terms.openAphaTrace}
+          onclick={() => onTrace?.(activeBatch.batchId)}
+        >
+          <RouteIcon size={16} aria-hidden="true" />
+          Open APHA trace ({activeBatch.traceabilityCode})
+        </button>
+        <HelpTip topic="APHA trace" text={helpCopy.terms.openAphaTrace} />
+      </div>
     {/if}
   </div>
 
@@ -726,6 +733,7 @@
           <li
             class="lifecycle-stop {stop.state} seg-{stop.segment.toLowerCase()}"
             aria-current={stop.state === "now" ? "step" : undefined}
+            use:tooltip={milestoneStopHelp(stop.label)}
           >
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
             <span class="lifecycle-stop-label">{stop.label}</span>
@@ -855,6 +863,9 @@
                     <button
                       type="button"
                       class="secondary compact-btn"
+                      use:tooltip={item.actionNeeded === "MissingPlant"
+                        ? helpCopy.terms.matchPlant
+                        : ""}
                       onclick={() => startEditItem(item)}
                     >
                       {inlineActionButton(item.actionNeeded)}
@@ -1141,25 +1152,38 @@
           <div class="card lifecycle-event-card next-card">
             <div class="row lifecycle-next-actions">
               {#if detail.seedStock && asNum(detail.seedStock.remainingAmount) > 0}
-                <button type="button" onclick={sowFromSeed}>
+                <button
+                  type="button"
+                  use:tooltip={helpCopy.terms.sowFromSeed}
+                  onclick={sowFromSeed}
+                >
                   <Sprout size={16} aria-hidden="true" />
                   Sow from this seed
                 </button>
               {/if}
               {#if needsSeedPlantMatch}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={openQuickMatchPlant}
-                >
-                  {#if openEditId === "quick-match-plant"}
-                    <X size={16} aria-hidden="true" />
-                    Close
-                  {:else}
-                    <Link2 size={16} aria-hidden="true" />
-                    Match plant
-                  {/if}
-                </button>
+                <div class="action-with-help">
+                  <button
+                    type="button"
+                    class="secondary"
+                    use:tooltip={openEditId === "quick-match-plant"
+                      ? ""
+                      : helpCopy.terms.matchPlant}
+                    onclick={openQuickMatchPlant}
+                  >
+                    {#if openEditId === "quick-match-plant"}
+                      <X size={16} aria-hidden="true" />
+                      Close
+                    {:else}
+                      <Link2 size={16} aria-hidden="true" />
+                      Match plant
+                    {/if}
+                  </button>
+                  <HelpTip
+                    topic="matching a plant"
+                    text={helpCopy.terms.matchPlant}
+                  />
+                </div>
               {/if}
               {#if detail.containers.length > 0}
                 {#each detail.containers.slice(0, 3) as container (container.containerId)}
@@ -1348,6 +1372,14 @@
 
   .lifecycle-detail-head button {
     width: auto;
+  }
+
+  .action-with-help {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
   }
 
   .lifecycle-hero {

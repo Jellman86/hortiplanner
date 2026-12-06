@@ -12,6 +12,8 @@ export interface Column<T> {
   pill?: boolean;
   /** An optional thumbnail URL shown beside the cell's text. */
   thumb?: (row: T) => string | null;
+  /** Optional plain-English tooltip shown on hover or keyboard focus of the column heading. */
+  tooltip?: string;
 }
 
 export function cellText<T>(column: Column<T>, row: T): string {

@@ -7,7 +7,10 @@
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { money } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
@@ -163,7 +166,13 @@
       {onOpenPurchase}
     />
   {:else}
-    <h1>Suppliers</h1>
+    <div class="heading-with-help">
+      <h1>Suppliers</h1>
+      <HelpTip
+        topic="supplier passport registration numbers"
+        text={helpCopy.terms.passportRegistration}
+      />
+    </div>
     <HubNav page="suppliers" />
 
     <div class="stack">
@@ -234,7 +243,10 @@
               {#if supplier.passportRegistrationNumber || supplier.otherRegistrations}
                 <div class="supplier-card-meta">
                   {#if supplier.passportRegistrationNumber}
-                    <span class="reg-pill">
+                    <span
+                      class="reg-pill"
+                      use:tooltip={helpCopy.terms.passportRegistration}
+                    >
                       Passport {supplier.passportRegistrationNumber}
                     </span>
                   {/if}
@@ -279,6 +291,13 @@
 </main>
 
 <style>
+  .heading-with-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
   .suppliers-hero {
     display: flex;
     flex-direction: row;

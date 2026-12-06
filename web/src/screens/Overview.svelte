@@ -15,6 +15,8 @@
   } from "../lib/production";
   import { byContainer } from "../lib/places";
   import type { Schemas } from "../lib/types";
+  import { helpCopy } from "../lib/helpCopy";
+  import { tooltip } from "../lib/tooltip.svelte";
   import { describeRecent, money } from "../lib/work";
   import BarList from "./BarList.svelte";
 
@@ -113,6 +115,7 @@
       <button
         type="button"
         class="stat-tile stat-tile-button"
+        use:tooltip={helpCopy.overview.plantsGrowing}
         onclick={() => onProduction?.(null)}
       >
         <strong>{totalPlants(rows)}</strong><span
@@ -122,6 +125,7 @@
       <button
         type="button"
         class="stat-tile stat-tile-button"
+        use:tooltip={helpCopy.overview.traysActive}
         onclick={() => (onTrays ?? onProduction)?.(null)}
       >
         <strong>{trays.length}</strong><span
@@ -133,6 +137,7 @@
       <button
         type="button"
         class="stat-tile stat-tile-button"
+        use:tooltip={helpCopy.overview.readyTrays}
         onclick={() => onProduction?.("Ready")}
       >
         <strong>{ready.length}</strong><span>ready</span>
@@ -141,6 +146,7 @@
         <button
           type="button"
           class="stat-tile stat-tile-button"
+          use:tooltip={helpCopy.overview.owedToSuppliers}
           onclick={() => onMoney?.()}
         >
           <strong>{money(owed)}</strong><span>owed to suppliers</span>

@@ -74,7 +74,10 @@
     type VatRatePair,
   } from "../../lib/vatRates";
   import { money, type BatchPrefill } from "../../lib/work";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import DayPicker from "../DayPicker.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import LifecyclePathway from "./LifecyclePathway.svelte";
@@ -1519,11 +1522,17 @@
                 {/if}
                 <section class="invoice-step invoice-reader card stack tight">
                   <div class="invoice-step-head">
-                    <h2>
-                      {editing
-                        ? "Fill in from an invoice"
-                        : "Read an invoice, or enter details by hand"}
-                    </h2>
+                    <div class="heading-with-help">
+                      <h2>
+                        {editing
+                          ? "Fill in from an invoice"
+                          : "Read an invoice, or enter details by hand"}
+                      </h2>
+                      <HelpTip
+                        topic="reading an invoice"
+                        text={helpCopy.terms.invoiceReading}
+                      />
+                    </div>
                     <p class="muted">
                       {editing
                         ? "Read a saved receipt or upload a new PDF, scan or photo to update these items for you to check."
@@ -1594,6 +1603,7 @@
                         type="button"
                         class="secondary"
                         disabled={busy}
+                        use:tooltip={helpCopy.terms.invoiceReading}
                         onclick={() => pickInvoiceToRead("local")}
                       >
                         <FileUp size={18} aria-hidden="true" />
@@ -1606,6 +1616,7 @@
                           type="button"
                           class="secondary"
                           disabled={busy}
+                          use:tooltip={helpCopy.terms.invoiceReading}
                           onclick={() => pickInvoiceToRead("ai")}
                         >
                           <Sparkles size={18} aria-hidden="true" />
@@ -1727,23 +1738,30 @@
                           required
                         />
                       </label>
-                      <div
-                        class="segmented purchase-kind"
-                        role="group"
-                        aria-label="What it is"
-                      >
-                        {#each purchaseLineKinds as kind (kind)}
-                          <button
-                            type="button"
-                            aria-pressed={line.kind === kind}
-                            disabled={reading ||
-                              (kind === "Sundries" && line.batchCount > 0)}
-                            onclick={() => {
-                              line.kind = kind;
-                              line.kindSuggested = false;
-                            }}>{kind}</button
-                          >
-                        {/each}
+                      <div class="kind-row">
+                        <div
+                          class="segmented purchase-kind"
+                          role="group"
+                          aria-label="What it is"
+                        >
+                          {#each purchaseLineKinds as kind (kind)}
+                            <button
+                              type="button"
+                              aria-pressed={line.kind === kind}
+                              disabled={reading ||
+                                (kind === "Sundries" && line.batchCount > 0)}
+                              use:tooltip={helpCopy.terms.lineKind[kind]}
+                              onclick={() => {
+                                line.kind = kind;
+                                line.kindSuggested = false;
+                              }}>{kind}</button
+                            >
+                          {/each}
+                        </div>
+                        <HelpTip
+                          topic="item types"
+                          text={helpCopy.terms.lineKindSummary}
+                        />
                       </div>
                       {#if groupedWarning}
                         <div class="grouped-line-warning" role="status">
@@ -2741,6 +2759,29 @@
   .invoice-step-head h2 {
     margin: 0 0 0.25rem;
     font-size: 1rem;
+  }
+
+  .heading-with-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .heading-with-help h2 {
+    margin: 0;
+  }
+
+  .kind-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .kind-row .segmented.purchase-kind {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .invoice-step-head p {

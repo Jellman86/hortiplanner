@@ -1,0 +1,235 @@
+import type { LifecycleStageFilter } from "./lifecycles";
+import type { PurchaseLineKind } from "./purchaseLines";
+import type { HubName, HubPage } from "./sections";
+
+export interface PathwayStepCopy {
+  id: 1 | 2 | 3 | 4;
+  title: string;
+  tooltip: string;
+  guide: string;
+}
+
+export const helpCopy = {
+  sidebar: {
+    brand: "Go back to Record work so you can scan a label or log a job.",
+    home: "Scan a tray or bench label, record daily nursery jobs and see what needs a look today.",
+    production:
+      "Follow every crop from seed packet or cutting through sowing, growing and potting on to ready plants.",
+    "seed-stock":
+      "Check the seed packets and lots you have in store, how much is left and when they are ready to sow.",
+    plants:
+      "Look up the plants you grow, with care notes, photos, pot prices and plant health rules.",
+    places:
+      "See your glasshouses, polytunnels, benches and beds, and find out which trays are sitting in each spot.",
+    selling:
+      "Write trade invoices for customers and keep track of who you sell plants to.",
+    buying:
+      "Upload supplier invoices, keep your receipts together and manage the suppliers you buy from.",
+    passports:
+      "Keep your plant health register ready for inspections and print UK Plant Passports for trade orders.",
+    money:
+      "See what you owe suppliers, what customers owe you and how well each plant is growing and selling.",
+    settings:
+      "Change your account, nursery details, pot sizes, printers, team members and backups.",
+    collapse:
+      "Tuck the side menu down to icons so you have more room for tables and lists.",
+    expand:
+      "Open the side menu again so you can read the full name of each section.",
+  } satisfies Record<
+    HubName | "brand" | "settings" | "collapse" | "expand",
+    string
+  >,
+
+  topbar: {
+    search:
+      "Find any tray, batch, plant, bench or page by typing a few letters or a label code.",
+    newBatch:
+      "Start a new batch of plants from seed, cuttings or bought-in plugs.",
+    ask: "Ask a question in plain English about your plants, trays, places or recent nursery work.",
+    bell: "See anything that needs a look today, such as overdue jobs, low seed dates or missing costs.",
+    account:
+      "Check who is signed in, switch between light and dark colours, or sign out.",
+  },
+
+  home: {
+    camera:
+      "Use your phone or tablet camera to scan the code on a tray or bench label.",
+    startBatch:
+      "Sow seed, pot up bought-in plugs or strike cuttings and print the first tray label.",
+    moveMany: "Move a group of trays to a new bench, tunnel or bed in one go.",
+    printSheets:
+      "Print a full A4 sheet of blank tray or place labels ready for the potting bench.",
+  },
+
+  overview: {
+    plantsGrowing:
+      "Open Production to see every batch currently growing across the nursery.",
+    traysActive:
+      "Open Trays and bulk work to view, move or update active trays and pot groups.",
+    readyTrays: "See the trays that are marked ready to sell.",
+    owedToSuppliers:
+      "Open Money to check unpaid supplier bills and mark them paid.",
+  },
+
+  hubPages: {
+    lifecycles:
+      "Follow every crop from supplier invoice or cutting through growing, potting on and selling.",
+    production:
+      "View active trays and pot groups by stage, print labels or update several trays together.",
+    trace:
+      "Look up the complete history of any batch from where it came from to who bought it.",
+    "seed-stock":
+      "Check every seed packet and lot held in store before sowing.",
+    plants:
+      "Browse the plants you grow, check care details and set pot prices and plant health rules.",
+    mothers:
+      "Keep track of the stock plants you take cuttings from and where they live.",
+    places:
+      "Organise your glasshouses, tunnels, benches and beds, and see what sits in each spot.",
+    climate:
+      "Check temperature and humidity readings from your glasshouses and tunnels.",
+    invoices:
+      "Create and send trade invoices for customers and record when they pay.",
+    customers:
+      "Keep customer contact details, delivery addresses and order histories together.",
+    purchases:
+      "Upload supplier invoices, check the lines and costs, and track which bills are paid.",
+    suppliers:
+      "Keep supplier contact details, plant passport numbers and order history in one place.",
+    register:
+      "See the plant passports you have issued and received alongside crop health checks for APHA inspections.",
+    consignments:
+      "Pack customer orders into trays or boxes and print UK Plant Passports for trade dispatches.",
+    money:
+      "See supplier bills, customer invoices and monthly takings side by side.",
+    figures:
+      "See what plants cost, what they made and how well seeds germinated and survived.",
+    costs:
+      "Fill in any missing batch costs so your plant profit figures stay accurate.",
+    jobs: "See nursery tasks due today or coming up, and tick them off when done.",
+  } satisfies Record<HubPage, string>,
+
+  pathway: {
+    toggleLabel: "How the nursery flow works",
+    intro:
+      "Every crop follows the same four steps in Hortiplanner, so your costs, tray labels and UK Plant Passports stay joined up without typing things twice.",
+    steps: [
+      {
+        id: 1,
+        title: "Upload invoice",
+        tooltip:
+          "Step 1: Upload a supplier invoice or photo. Hortiplanner saves the receipt and sends seed lines into your seed store automatically.",
+        guide:
+          "Start in Buying by uploading a PDF, scan or photo of a supplier invoice. Hortiplanner keeps the receipt and automatically puts seed items into your Seed store.",
+      },
+      {
+        id: 2,
+        title: "Check seed stock",
+        tooltip:
+          "Step 2: Match seed packets to your plant list, check how many packets are left and fill in lot numbers or sow-by dates.",
+        guide:
+          "Open Seed store to check what is on the shelf, match each packet to a plant on your list and note the lot number, origin and sow-by date.",
+      },
+      {
+        id: 3,
+        title: "Sow and grow",
+        tooltip:
+          "Step 3: Sow a batch from seed or cuttings, print the tray label and record potting on, moves and losses as the crop grows.",
+        guide:
+          "Click Sow from this seed or New batch to print tray labels. As staff pot on, move trays or note losses, Hortiplanner updates live counts and batch costs.",
+      },
+      {
+        id: 4,
+        title: "Sell and passport",
+        tooltip:
+          "Step 4: Record sales or build trade consignments. All batch details and plant health checks flow straight onto your UK Plant Passports.",
+        guide:
+          "When plants are ready to sell, create consignments or trade invoices. Because everything is linked back to the supplier invoice, UK Plant Passports and the plant health register fill in automatically.",
+      },
+    ] as readonly PathwayStepCopy[],
+  },
+
+  terms: {
+    provenanceGaps:
+      "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
+    includeFinished:
+      "Show older crops that have already been sold, used up or finished alongside what is growing now.",
+    openAphaTrace:
+      "Open a printable one-page history of this batch showing where it came from, every check done on it and who bought it, ready for an APHA inspector.",
+    matchPlant:
+      "Link this seed packet to a plant in your nursery list so its botanical name, care notes and plant passport details fill in automatically when you sow.",
+    sowFromSeed:
+      "Start a new sowing batch using this seed lot. Hortiplanner carries across the plant, supplier, lot number and seed cost for you.",
+    passportRegistration:
+      "This is the supplier's official APHA plant health registration number, shown as Part B on a UK Plant Passport. Keeping it here saves typing it again.",
+    operatorRegistration:
+      "This is your nursery's official APHA professional operator number. It prints in Part B of every UK Plant Passport you issue and needs to stay up to date.",
+    receivedPassports:
+      "These are the plant passports that arrived with bought-in plants or regulated seed, so inspectors can trace where incoming stock came from.",
+    issuedPassports:
+      "These are the UK Plant Passports your nursery has printed for trade orders, kept here for at least three years for APHA checks.",
+    plantHealthHolds:
+      "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
+    examinations:
+      "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
+    germination:
+      "Germination is the share of sown seeds that came up as seedlings. If a tray was sown with a rough seed count, this figure is shown as approximate.",
+    survival:
+      "Survival is the share of started plants that are still alive or have been sold, after counting any losses along the way.",
+    lostPlantsValue:
+      "This shows how much money had already gone into seed, plugs, pots and other costs for plants that were later lost.",
+    xylellaHost:
+      "Xylella fastidiosa is a serious plant disease. Mark whether this plant can carry it so Hortiplanner reminds you about extra UK Plant Passport checks.",
+    protectedVariety:
+      "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
+    placeHierarchy:
+      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label.",
+    invoiceReading:
+      "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
+    lineKindSummary:
+      "Choose Seed for seed packets, Plants for bought-in plugs or young plants, and Sundries for compost, pots, carriage and other supplies.",
+    lineKind: {
+      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store ready to sow later.",
+      Plants:
+        "Choose Plants for bought-in plugs, liners or young plants ready to pot on and grow as batches.",
+      Sundries:
+        "Choose Sundries for compost, pots, trays, labels, delivery or other supplies that do not start plant batches.",
+    } satisfies Record<PurchaseLineKind, string>,
+    stageFilter: {
+      all: "Show every active crop across seed store, sowing and growing.",
+      seed: "Show seed lots currently sitting in the seed store or still partly unsown.",
+      sown: "Show batches that have been sown and are waiting for seedlings to come up.",
+      germinated:
+        "Show batches where seedlings have come up and are ready to prick out or pot on.",
+      growing:
+        "Show batches that have been pricked out, potted on, struck as cuttings or bought in.",
+      ready: "Show batches that have been marked ready to sell.",
+      sold: "Show crops where plants have already been sold, including finished lots.",
+    } satisfies Record<LifecycleStageFilter, string>,
+    milestoneStops: {
+      Bought:
+        "This shows whether this seed lot is linked back to the supplier invoice it was bought on.",
+      Origin:
+        "This shows where this batch came from, including the supplier invoice or country of origin.",
+      "Seed store":
+        "This shows how much of the bought seed is still waiting in store and whether it is matched to a plant.",
+      Started: "This shows how many batches have been started from this crop.",
+      Sown: "This shows how many sowing batches have been started from this seed lot.",
+      Emerged: "This shows how many seedlings came up across the sown trays.",
+      Growing:
+        "This shows how many live plants are currently growing across active trays and pots.",
+      Sold: "This shows how many plants from this crop have been sold to customers.",
+    } satisfies Record<string, string>,
+  },
+} as const;
+
+export function pathwayStep(id: 1 | 2 | 3 | 4): PathwayStepCopy {
+  return (
+    helpCopy.pathway.steps.find((step) => step.id === id) ??
+    helpCopy.pathway.steps[0]
+  );
+}
+
+export function milestoneStopHelp(label: string): string {
+  return (helpCopy.terms.milestoneStops as Record<string, string>)[label] ?? "";
+}

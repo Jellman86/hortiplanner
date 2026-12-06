@@ -15,6 +15,7 @@
   import Invite from "./screens/Invite.svelte";
   import Setup from "./screens/Setup.svelte";
   import SignIn from "./screens/SignIn.svelte";
+  import TooltipHost from "./screens/TooltipHost.svelte";
 
   let start = $state<Start | null>(null);
   let unreachable = $state(false);
@@ -121,3 +122,5 @@
 {:else}
   <main><p class="muted">Loading…</p></main>
 {/if}
+
+<TooltipHost />

@@ -6,8 +6,10 @@
   import { aboutPlant, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
   import { formatSeedAmount, type SeedStockItem } from "../../lib/seedStock";
   import { plantName, type PickedPlant } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "./ArticleSection.svelte";
   import Loading from "./Loading.svelte";
   import PlantHero from "./PlantHero.svelte";
@@ -200,7 +202,25 @@
           {#if facts.length > 0}
             <dl class="facts card">
               {#each facts as [name, value] (name)}
-                <dt>{name}</dt>
+                {#if name === "Xylella host"}
+                  <dt class="fact-with-help">
+                    <span>{name}</span>
+                    <HelpTip
+                      topic="Xylella host"
+                      text={helpCopy.terms.xylellaHost}
+                    />
+                  </dt>
+                {:else if name === "Protected variety"}
+                  <dt class="fact-with-help">
+                    <span>{name}</span>
+                    <HelpTip
+                      topic="protected variety"
+                      text={helpCopy.terms.protectedVariety}
+                    />
+                  </dt>
+                {:else}
+                  <dt>{name}</dt>
+                {/if}
                 <dd>{value}</dd>
               {/each}
             </dl>
@@ -333,3 +353,11 @@
     </div>
   {/if}
 </svelte:element>
+
+<style>
+  .fact-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+</style>

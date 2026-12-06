@@ -1,6 +1,7 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
   import { cellText, sortRows, type Column } from "../lib/table";
+  import { tooltip } from "../lib/tooltip.svelte";
   import PlantThumb from "./work/PlantThumb.svelte";
 
   // A table for wide screens, sorted by tapping a column's heading.
@@ -73,7 +74,11 @@
             aria-sort={sortState(index)}
             class:numeric={column.numeric}
           >
-            <button class="sort-button" onclick={() => sortOn(index)}>
+            <button
+              class="sort-button"
+              use:tooltip={column.tooltip}
+              onclick={() => sortOn(index)}
+            >
               {column.label}{#if column.hint}<span class="visually-hidden"
                   >, {column.hint}</span
                 >{/if}
