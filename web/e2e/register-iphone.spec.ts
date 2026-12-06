@@ -122,13 +122,14 @@ test("the owner shows an inspector the plant health register on a phone", async 
   const asked: string[] = [];
   await standIn(page, asked);
   await page.goto("/");
-  await button(page, "Production").click();
-  await button(page, "Tools").click();
+  await button(page, "More").click();
   await button(page, "Plant health register").click();
 
   await expect(
     page.getByRole("heading", { name: "Plant health register" }),
   ).toBeVisible();
+  await expect(page.getByText("Authorised to issue passports")).toBeVisible();
+  await expect(button(page, "Update in Nursery details")).toBeVisible();
   await expect(
     page.getByText(
       "Croft View Nursery is registered as a plant health professional operator with the number 123456.",
@@ -160,15 +161,19 @@ test("the owner shows an inspector the plant health register on a phone", async 
   );
   await expectAccessible(page, "Plant health register");
 
-  // Other dates, with nothing in them, say so in sentences.
+  // Other dates, with nothing in them, say so in sentences and offer a link to Consignments.
   await page.getByLabel("From").fill("2020-01-01");
   await button(page, "Show these dates").click();
   await expect(
     page.getByText("No passports were issued in these dates."),
   ).toBeVisible();
+  await expect(button(page, "Open consignments")).toBeVisible();
   await expect(
     page.getByText("No examinations were recorded in these dates."),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Download as a spreadsheet (CSV)" }),
+  ).toHaveCount(0);
 });
 
 test("on a desk the register is three tables, and a batch opens its trace", async ({
@@ -180,9 +185,8 @@ test("on a desk the register is three tables, and a batch opens its trace", asyn
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("button", { name: "Production" })
+    .getByRole("button", { name: "Plant passports" })
     .click();
-  await page.getByRole("button", { name: "Plant health register" }).click();
 
   await expect(
     page.getByRole("table", { name: "Passports issued" }),

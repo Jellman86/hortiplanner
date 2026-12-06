@@ -43,6 +43,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
             "record-work",
             "figures",
             "production",
+            "seed-stock",
             "new-lifecycle",
             "plants",
             "invoices",
@@ -257,10 +258,12 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     page.getByRole("navigation", { name: hub }).getByRole("button", { name });
   for (const [hub, pages] of [
     ["Production", ["Production"]],
+    ["Seed store", ["Seed stock"]],
     ["Plants", ["Plants", "Mother plants"]],
     ["Places", ["Places", "Climate"]],
-    ["Selling", ["Invoices", "Customers", "Consignments"]],
+    ["Selling", ["Invoices", "Customers"]],
     ["Buying", ["Purchases", "Suppliers"]],
+    ["Plant passports", ["Plant health register", "Consignments"]],
     ["Money and figures", ["Money", "Figures"]],
   ] as const) {
     await sidebar(page, hub).click();

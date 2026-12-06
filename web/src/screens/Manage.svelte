@@ -42,6 +42,7 @@
     onStartBatch,
     onOpenTray,
     onMoveTraysHere,
+    onOpenNurseryDetails,
     onAsk,
   }: {
     section: ManageSection | null;
@@ -62,6 +63,8 @@
       lifecycleLabel?: string | null,
     ) => void;
     onMoveTraysHere: (id: string) => void;
+    /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
+    onOpenNurseryDetails?: () => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
   } = $props();
@@ -144,11 +147,7 @@
     onOpenPurchases={isOwner && isManageSectionOn("purchases")
       ? () => onSection("purchases")
       : undefined}
-    onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenTrace={isOwner ? () => onSection("trace") : undefined}
-    onOpenRegister={isOwner && isManageSectionOn("register")
-      ? () => onSection("register")
-      : undefined}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
   />
 {:else if open === "seed-stock"}
@@ -197,7 +196,12 @@
 {:else if open === "trace"}
   <Trace {batchId} onChoose={onTrace} onBack={back} {onOpenTray} {onAsk} />
 {:else if open === "register"}
-  <Register onBack={back} onTrace={(id) => onTrace(id)} />
+  <Register
+    onBack={back}
+    onTrace={(id) => onTrace(id)}
+    {onOpenNurseryDetails}
+    onOpenConsignments={() => onSection("consignments")}
+  />
 {:else if open === "invoices"}
   <Invoices onBack={back} />
 {:else if open === "consignments"}

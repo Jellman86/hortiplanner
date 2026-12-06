@@ -201,6 +201,10 @@
     display: inline;
   }
 
+  .topbar-tools {
+    gap: 0.45rem;
+  }
+
   .with-sidebar .bottom-nav,
   .with-sidebar .mobile-only,
   .with-sidebar .panel-toggle {

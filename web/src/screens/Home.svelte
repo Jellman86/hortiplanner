@@ -966,6 +966,8 @@
             : false,
         )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+      onOpenNurseryDetails={() =>
+        (view = { name: "settings", page: "nursery" })}
       onAsk={askAbout}
     />
   {:else if view.name === "start"}
@@ -1223,7 +1225,7 @@
                 class="secondary"
                 onclick={() =>
                   (view = { name: "manage", section: "seed-stock" })}
-                >Seed stock</button
+                >Seed store</button
               >
               <button
                 class="secondary"
@@ -1342,19 +1344,19 @@
             aria-current={view.name === "start" ? "page" : undefined}
             onclick={() => (view = { name: "start" })}
           >
-            <Plus size={18} aria-hidden="true" /><span class="topbar-words"
+            <Plus size={17} aria-hidden="true" /><span class="topbar-words"
               >New batch</span
             >
           </button>
           {#if assistant.canAsk}
             <button
-              class="icon-button"
+              class="icon-button topbar-ask"
               aria-label="Ask Hortiplanner"
               title="Ask Hortiplanner"
               aria-current={view.name === "ask" ? "page" : undefined}
               onclick={() => (view = { name: "ask" })}
             >
-              <Sparkles size={20} aria-hidden="true" /><span
+              <Sparkles size={17} aria-hidden="true" /><span
                 class="topbar-words">Ask Hortiplanner</span
               >
             </button>
@@ -1366,7 +1368,7 @@
             aria-current={view.name === "needs" ? "page" : undefined}
             onclick={() => (view = { name: "needs" })}
           >
-            <Bell size={22} aria-hidden="true" />
+            <Bell size={19} aria-hidden="true" />
             {#if allNeeds.length > 0}<span
                 class="bell-badge"
                 aria-hidden="true"

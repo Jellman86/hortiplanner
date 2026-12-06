@@ -31,12 +31,12 @@
 
   const growingHubs = $derived(
     visibleHubs(me.isOwner).filter((hub) =>
-      ["production", "plants", "places"].includes(hub.hub),
+      ["production", "seed-stock", "plants", "places"].includes(hub.hub),
     ),
   );
   const businessHubs = $derived(
     visibleHubs(me.isOwner).filter((hub) =>
-      ["selling", "buying", "money"].includes(hub.hub),
+      ["selling", "buying", "passports", "money"].includes(hub.hub),
     ),
   );
 

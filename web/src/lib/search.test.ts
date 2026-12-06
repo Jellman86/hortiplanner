@@ -192,6 +192,18 @@ describe("search", () => {
     const groups = search("  ", sources, owner);
     expect(groups.map((group) => group.heading)).toEqual(["Go to"]);
     expect(groups[0].results.map((each) => each.title)).toContain("Production");
+    const seedStore = groups[0].results.find(
+      (each) => each.key === "page:seed-stock",
+    );
+    expect(seedStore?.title).toBe("Seed store");
+    expect(seedStore?.detail).toBe("It's in the sidebar.");
+    const registerPage = groups[0].results.find(
+      (each) => each.key === "page:register",
+    );
+    expect(registerPage?.title).toBe("Plant health register");
+    expect(registerPage?.detail).toBe(
+      "It's under Plant passports in the sidebar.",
+    );
   });
 
   it("puts the tray with that exact code first, in a group of its own kind", () => {

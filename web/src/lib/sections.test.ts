@@ -15,16 +15,18 @@ const names = (isOwner: boolean) =>
 describe("places in the sidebar", () => {
   beforeEach(() => off.clear());
 
-  it("gives the owner six places after Record work, and staff two", () => {
+  it("gives the owner eight places after Record work, and staff three", () => {
     expect(names(true)).toEqual([
       "Production",
+      "Seed store",
       "Plants",
       "Places",
       "Selling",
       "Buying",
+      "Plant passports",
       "Money and figures",
     ]);
-    expect(names(false)).toEqual(["Production", "Plants"]);
+    expect(names(false)).toEqual(["Production", "Seed store", "Plants"]);
   });
 
   it("gives staff no owner-only pages, and keeps Production as one unified view without a tab bar", () => {
@@ -40,13 +42,22 @@ describe("places in the sidebar", () => {
       listedPages(hubOf("production"), true).map((item) => item.page),
     ).toEqual(["lifecycles"]);
     expect(firstPage(hubOf("production"), true)).toBe("lifecycles");
+    expect(
+      listedPages(hubOf("register"), true).map((item) => item.page),
+    ).toEqual(["register", "consignments"]);
+    expect(firstPage(hubOf("register"), true)).toBe("register");
+    expect(
+      listedPages(hubOf("invoices"), true).map((item) => item.page),
+    ).toEqual(["invoices", "customers"]);
   });
 
   it("hides a place with no page left on, and opens one on its first page that's on", () => {
     off.add("Invoices");
     expect(firstPage(hubOf("invoices"), true)).toBe("customers");
+    expect(names(true)).toContain("Plant passports");
     off.add("Passports");
     expect(names(true)).not.toContain("Selling");
+    expect(names(true)).not.toContain("Plant passports");
     off.add("Purchases");
     expect(
       listedPages(hubOf("suppliers"), true).map((item) => item.page),
@@ -59,7 +70,12 @@ describe("places in the sidebar", () => {
     );
     expect(listed).not.toContain("costs");
     expect(listed).not.toContain("jobs");
+    expect(listed).not.toContain("trace");
+    expect(listed).not.toContain("production");
     expect(hubOf("costs").hub).toBe("money");
     expect(hubOf("jobs").hub).toBe("home");
+    expect(hubOf("seed-stock").hub).toBe("seed-stock");
+    expect(hubOf("register").hub).toBe("passports");
+    expect(hubOf("consignments").hub).toBe("passports");
   });
 });
