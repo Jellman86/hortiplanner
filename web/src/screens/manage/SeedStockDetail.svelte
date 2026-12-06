@@ -2,6 +2,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import Flower2 from "@lucide/svelte/icons/flower-2";
   import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -43,6 +44,7 @@
     onTrace,
     onOpenPurchase,
     onOpenLifecycle,
+    onOpenPlant,
     onPlantCreated,
   }: {
     detail: SeedStockDetail;
@@ -56,6 +58,7 @@
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onOpenPlant?: (plantId: string) => void;
     onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
   } = $props();
 
@@ -359,6 +362,17 @@
         >
           <GitCommitVertical size={16} aria-hidden="true" />
           Open lifecycle
+        </button>
+      {/if}
+      {#if item.plantId && onOpenPlant}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => onOpenPlant(item.plantId!)}
+        >
+          <Flower2 size={16} aria-hidden="true" />
+          Plant info
         </button>
       {/if}
       <button
