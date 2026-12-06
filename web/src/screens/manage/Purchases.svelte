@@ -1759,7 +1759,7 @@
                           {/each}
                         </div>
                         <HelpTip
-                          topic="item types"
+                          topic="line categories"
                           text={helpCopy.terms.lineKindSummary}
                         />
                       </div>

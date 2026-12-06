@@ -347,13 +347,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // Money in: a day's takings show in the month's figures, with the purchase.
   await openManage(page, "Money");
+  await button(page, "Add a day's takings").click();
   await page.getByLabel("Amount taken (£)").fill("123.45");
   await button(page, "Save takings").click();
   await expect(page.getByText("Income: £123.45")).toBeVisible();
   await expect(page.getByText("Spending: £54.60")).toBeVisible();
   await expect(
-    page.locator(".stat-tile", { hasText: "still owed to suppliers" }),
+    page.locator(".stat-tile", { hasText: /still owed to suppliers/i }),
   ).toContainText("£0.00");
+  await button(page, "Add a day's takings").click();
   await page.getByLabel("Amount taken (£)").fill("10");
   await button(page, "Save takings").click();
   await expect(page.getByRole("alert")).toContainText("already entered");
