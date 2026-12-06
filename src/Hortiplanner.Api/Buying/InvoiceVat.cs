@@ -15,9 +15,9 @@ internal static partial class InvoiceVat
     public const string ByTotal = "Total";
     public const string ByLine = "PerLine";
 
-    private static readonly HashSet<string> StandardCodes = new(["S", "SR", "STD", "STANDARD", "T1", "V", "VAT"], StringComparer.Ordinal);
+    private static readonly HashSet<string> StandardCodes = new(["S", "SR", "STD", "STANDARD", "T1", "V", "VAT", "GB01"], StringComparer.Ordinal);
     private static readonly HashSet<string> ReducedCodes = new(["R", "RR", "RED", "REDUCED", "T5", "L", "LOWER"], StringComparer.Ordinal);
-    private static readonly HashSet<string> ZeroCodes = new(["Z", "ZR", "ZERO", "E", "EX", "EXEMPT", "EXE", "T0", "T2", "T9", "O", "OS", "N", "N/A", "NA", "NIL", "NONE", "NV", "-"], StringComparer.Ordinal);
+    private static readonly HashSet<string> ZeroCodes = new(["Z", "ZR", "ZERO", "E", "EX", "EXEMPT", "EXE", "T0", "T2", "T9", "O", "OS", "N", "N/A", "NA", "NIL", "NONE", "NV", "-", "GB00", "GB02"], StringComparer.Ordinal);
 
     /// <summary>The band a VAT column's code or rate stands for, or null when it can't be told.</summary>
     public static string? BandOf(string? text, VatPercentages rates)
@@ -42,6 +42,11 @@ internal static partial class InvoiceVat
         if (ZeroCodes.Contains(code))
         {
             return Zero;
+        }
+
+        if (string.Equals(code, "1", StringComparison.Ordinal) && rates.Standard != 1 && rates.Reduced != 1)
+        {
+            return Standard;
         }
 
         return InvoiceAmounts.Number(code) is { } percent ? BandOfPercent(percent, rates) : null;
@@ -90,6 +95,23 @@ internal static partial class InvoiceVat
                 if (Worked(lines, bands, rounding, rates) == vat)
                 {
                     return (bands, rounding);
+                }
+            }
+        }
+
+        // When every line carries a printed VAT code, allow a single-penny rounding difference across the invoice.
+        if (shown)
+        {
+            foreach (var (_, carriage) in candidates)
+            {
+                var bands = lines.Select(line => line.PrintedBand ?? (line.IsCarriage ? carriage : Standard)).ToList();
+
+                foreach (var rounding in roundings)
+                {
+                    if (InvoiceAmounts.Near(Worked(lines, bands, rounding, rates), vat))
+                    {
+                        return (bands, rounding);
+                    }
                 }
             }
         }

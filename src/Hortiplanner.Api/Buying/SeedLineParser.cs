@@ -35,32 +35,48 @@ internal static partial class SeedLineParser
         "shipping",
         "p&p",
         "freight",
-        "pots",
+        "hanging pot",
+        "hanging pots",
+        "hanging basket",
+        "hanging baskets",
+        "bedding pack",
+        "bedding packs",
+        "thermo-form",
+        "thermoform",
+        "ground cover",
+        "peat free",
+        "peat-free",
+        "fish blood and bone",
+        "fish, blood and bone",
+        "fish blood & bone",
+        "blood fish and bone",
         "labels",
-        "cane",
         "canes",
         "fleece",
-        "feed",
         "fertiliser",
         "fertilizer",
     ];
 
     public static bool IsSundryCue(string description)
     {
-        var lower = description.Trim().ToLowerInvariant();
-        return SundryPhrases.Any(phrase => lower.Contains(phrase, StringComparison.Ordinal));
+        var scrubbed = BenignSundryMentionRegex().Replace(description.Trim(), " ").ToLowerInvariant();
+        return SundryPhrases.Any(phrase => scrubbed.Contains(phrase, StringComparison.Ordinal))
+            || SundryWordRegex().IsMatch(scrubbed);
     }
+
+    public static bool IsVegetativeStockCue(string description) =>
+        !string.IsNullOrWhiteSpace(description) && VegetativeStockRegex().IsMatch(description);
 
     public static bool IsSeedCue(string description)
     {
-        if (string.IsNullOrWhiteSpace(description) || IsSundryCue(description))
+        if (string.IsNullOrWhiteSpace(description) || IsSundryCue(description) || IsVegetativeStockCue(description))
         {
             return false;
         }
 
-        return ExplicitSeedsRegex().IsMatch(description)
+        return MatchSeedCount(description) is not null
             || PacketCueRegex().IsMatch(description)
-            || GramsCueRegex().IsMatch(description);
+            || MatchGrams(description) is not null;
     }
 
     public static DraftSeedDetails Parse(string description)
@@ -85,15 +101,13 @@ internal static partial class SeedLineParser
             working = working.Remove(sowByMatch.Index, sowByMatch.Length);
         }
 
-        if (ExplicitSeedsRegex().Match(working) is { Success: true } seedMatch
-            && int.TryParse(seedMatch.Groups["count"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var count)
-            && count is > 0 and <= 1_000_000)
+        if (MatchSeedCount(working) is { } seedMatch)
         {
-            seedsPerPacket = count;
-            packetSays = $"{count} seeds";
+            seedsPerPacket = seedMatch.Count;
+            packetSays = $"{seedMatch.Count} seeds";
             working = working.Remove(seedMatch.Index, seedMatch.Length);
         }
-        else if (GramsCueRegex().Match(working) is { Success: true } gramMatch)
+        else if (MatchGrams(working) is { } gramMatch)
         {
             packetSays = $"{gramMatch.Groups["grams"].Value} g";
             working = working.Remove(gramMatch.Index, gramMatch.Length);
@@ -110,6 +124,46 @@ internal static partial class SeedLineParser
 
         var query = CleanQuery(working, original);
         return new DraftSeedDetails(query, seedsPerPacket, packetSays, sourceRef, sowBy, unsure);
+    }
+
+    private static (int Count, int Index, int Length)? MatchSeedCount(string text)
+    {
+        // Prefer explicit "1100x ..." leading counts when "seeds" appears, so cultivar numbers like "Great Lakes 118 Seeds" stay intact.
+        if (SeedsWordRegex().IsMatch(text)
+            && LeadingMultiplySeedRegex().Match(text) is { Success: true } leading
+            && TryParseSeedCount(leading.Groups["count"].Value, out var leadingCount))
+        {
+            return (leadingCount, leading.Index, leading.Length);
+        }
+
+        foreach (var pattern in new[] { ExplicitXSeedsRegex(), SeedsAfterCountRegex(), ExplicitSeedsRegex() })
+        {
+            if (pattern.Match(text) is { Success: true } match && TryParseSeedCount(match.Groups["count"].Value, out var count))
+            {
+                return (count, match.Index, match.Length);
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryParseSeedCount(string raw, out int count) =>
+        int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out count) && count is > 0 and <= 1_000_000;
+
+    /// <summary>Matches gram weights while ignoring leading uppercase stock codes such as "88G" at position 0.</summary>
+    private static Match? MatchGrams(string text)
+    {
+        foreach (Match match in GramsCueRegex().Matches(text))
+        {
+            if (match.Index == 0 && LeadingStockCodeRegex().IsMatch(match.Value))
+            {
+                continue;
+            }
+
+            return match;
+        }
+
+        return null;
     }
 
     private static DateOnly? ParseMonthEnd(string monthText, string yearText)
@@ -158,7 +212,19 @@ internal static partial class SeedLineParser
         return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
 
-    [GeneratedRegex(@"(?:[-–—,\s]|^)(?<count>\d{1,6})\s*seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SeedsWordRegex();
+
+    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s*[x×]\s*(?:seeds?\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex LeadingMultiplySeedRegex();
+
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*[x×]\s*(?:(?:chilli|chili|pepper|herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex ExplicitXSeedsRegex();
+
+    [GeneratedRegex(@"\bseeds?\s*(?:[x×]\s*)?(?<count>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SeedsAfterCountRegex();
+
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*(?:(?:chilli|chili|pepper|herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex ExplicitSeedsRegex();
 
     [GeneratedRegex(@"\b(?<count>\d{1,4})\s*(?:pkt|pkts|packet|packets)\b|\bseed\s+packet\b|\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
@@ -166,6 +232,18 @@ internal static partial class SeedLineParser
 
     [GeneratedRegex(@"(?:[-–—,\s]|^)(?<grams>\d+(?:\.\d{1,3})?)\s*g(?:rams?)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex GramsCueRegex();
+
+    [GeneratedRegex(@"^\d+G$", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex LeadingStockCodeRegex();
+
+    [GeneratedRegex(@"\bfree\s+(?:uk\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p)\b|\b(?:for|in|ideal\s+for|suitable\s+for|great\s+for)\s+(?:patio\s+|balcony\s+|container\s+|hanging\s+)?pots?\b|\bgrown\s+peat[\s-]free\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex BenignSundryMentionRegex();
+
+    [GeneratedRegex(@"\b(?:pots|cane|feed|coco)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SundryWordRegex();
+
+    [GeneratedRegex(@"\b(?:garlic(?!\s+chives)|onion\s+sets?|shallot\s+sets?|seed\s+potato(?:es)?|bulbs?|corms?|tubers?|rhizomes?|crowns?|bare[\s-]root|plug\s+plants?|runners?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex VegetativeStockRegex();
 
     [GeneratedRegex(@"\s*[-–—]\s*(?<count>\d{1,6})\s*$", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex BareTrailingNumberRegex();

@@ -283,7 +283,7 @@ internal static partial class InvoiceReader
 
         var tokens = row.Words.Take(start).Select(word => word.Text).ToList();
         var description = string.Join(' ', tokens.Where(token => token.Any(char.IsLetter)));
-        var quantity = tokens.Select(token => int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (int?)null).FirstOrDefault(number => number is > 0 and < 100_000);
+        var quantity = ExtractFallbackQuantity(tokens);
 
         if (description.Length < 2 || quantity is null)
         {
@@ -293,11 +293,45 @@ internal static partial class InvoiceReader
         return new ReadLine(description, quantity, null, net) { IsCarriage = InvoiceLabels.IsCarriage(description) };
     }
 
-    /// <summary>The amount that ends a row, taking in a £ or minus written as words of their own just before it.</summary>
+    /// <summary>Reads a quantity from fallback tokens, skipping 5+ digit leading SKU codes.</summary>
+    private static int? ExtractFallbackQuantity(List<string> tokens)
+    {
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            var token = tokens[index];
+
+            // A 5+ digit leading number (or zero-padded code) at the start of a row is an item SKU, not a quantity.
+            if (index == 0 && (token.Length >= 5 || (token.Length > 1 && token[0] == '0')))
+            {
+                continue;
+            }
+
+            if (int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is > 0 and < 10_000)
+            {
+                return number;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The amount that ends a row, skipping trailing VAT percentages and taking in a £ or minus just before it.</summary>
     private static (decimal? Amount, int Start) EndingAmount(IReadOnlyList<TextWord> words)
     {
+        var end = words.Count - 1;
+
+        // Skip trailing VAT percentage tokens such as "20.0%" or "20 %".
+        if (end > 1 && words[end].Text.EndsWith('%') && InvoiceAmounts.Percent(words[end].Text) is not null)
+        {
+            end--;
+        }
+        else if (end > 2 && string.Equals(words[end].Text, "%", StringComparison.Ordinal) && InvoiceAmounts.Number(words[end - 1].Text) is not null)
+        {
+            end -= 2;
+        }
+
         // A credit can be marked by "CR" or a minus written after the amount, as a word of its own.
-        var last = words[^1].Text is "CR" or "cr" or "Cr" or "-" && words.Count > 2 ? words.Count - 2 : words.Count - 1;
+        var last = end > 1 && words[end].Text is "CR" or "cr" or "Cr" or "-" ? end - 1 : end;
         var start = last;
 
         while (start > 0 && last - start < 2 && words[start - 1].Text is "-" or "£" or "-£")
@@ -305,7 +339,8 @@ internal static partial class InvoiceReader
             start--;
         }
 
-        return InvoiceAmounts.Money(TextRow.TextOf(words.Skip(start)), wholeAllowed: false) is { } amount
+        var slice = words.Skip(start).Take(end - start + 1);
+        return InvoiceAmounts.Money(TextRow.TextOf(slice), wholeAllowed: false) is { } amount
             ? (amount, start)
             : (null, words.Count);
     }

@@ -280,7 +280,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     page.getByRole("link", { name: "Print place label" }),
   ).toBeVisible();
   await expectAccessible(page, "Place page");
-  await button(page, "Back").click();
+  await button(page, "Back to places").click();
 
   // A place's own page opens it on the map again, outline and all. Breadcrumbs show the way back up.
   await page.locator(".place-row", { hasText: "Greenhouse 2" }).click();
@@ -304,7 +304,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(
     page.getByRole("heading", { name: "Greenhouse 2" }),
   ).toBeVisible();
-  await button(page, "Back").click();
+  await button(page, "Back to places").click();
   await leaveManage(page);
 
   // Money out: a purchase with its VAT, then paying it.
@@ -619,7 +619,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     page.getByRole("link", { name: "Open the PDF instead" }),
   ).toBeVisible();
   await expectAccessible(page, "Place label printing");
-  await button(page, "Back").click();
+  await button(page, "Back to places").click();
   await leaveManage(page);
 
   // Plants come in from a spreadsheet: problem rows are named first, and everything comes out in one download.
@@ -744,7 +744,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     fullPage: true,
   });
   await page.emulateMedia({ colorScheme: "light" });
-  await button(page, "Back").click();
+  await button(page, "Back to climate").click();
   await leaveManage(page);
 
   // A nursery without sensors turns them off: Climate goes from More until it's turned back on.
@@ -1132,7 +1132,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("heading", { name: label })).toBeVisible();
   await button(page, "Back").click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
-  await button(page, "Back").click();
+  await button(page, "Back to Production").click();
   await button(page, "Back").click();
 
   // A plant not on any list can be added by hand, in the same steps.

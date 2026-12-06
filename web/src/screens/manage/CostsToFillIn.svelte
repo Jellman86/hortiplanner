@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
   import Gift from "@lucide/svelte/icons/gift";
@@ -202,6 +203,12 @@
 </script>
 
 <main class="page-wide costs-to-fill-in">
+  <div class="detail-top">
+    <button type="button" class="secondary detail-back" onclick={onBack}>
+      <ArrowLeft size={16} aria-hidden="true" />
+      Back to figures
+    </button>
+  </div>
   <h1 tabindex="-1" bind:this={heading}>Costs to fill in</h1>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -326,8 +333,6 @@
       cost</button
     >
   {/if}
-
-  <button class="back" onclick={onBack}>Back</button>
 </main>
 
 <style>

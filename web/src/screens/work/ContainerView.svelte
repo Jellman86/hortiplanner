@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Clock from "@lucide/svelte/icons/clock";
   import Flower2 from "@lucide/svelte/icons/flower-2";
@@ -517,6 +518,16 @@
   <Sell {container} {when} owner={!!onTrace} {onDone} onCancel={back} />
 {:else}
   <main class="tray">
+    <div class="detail-top">
+      <button
+        type="button"
+        class="secondary detail-back"
+        onclick={activeTab !== "overview" ? back : onCancel}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back
+      </button>
+    </div>
     <header class="tray-header">
       <div class="plant-title">
         <h1>{container.labelCode}</h1>
@@ -889,9 +900,5 @@
         {/if}
       </div>
     {/key}
-
-    <button class="back" onclick={activeTab !== "overview" ? back : onCancel}
-      >Back</button
-    >
   </main>
 {/if}

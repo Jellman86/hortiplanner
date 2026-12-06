@@ -21,6 +21,7 @@
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
+  import { groupedLineWarning } from "../../lib/groupedLineWarning";
   import {
     draftFormLines,
     invoiceTotalsSentence,
@@ -1681,9 +1682,14 @@
                       line.unsureReason,
                       ratesKnown !== false,
                     )}
+                    {@const groupedWarning = groupedLineWarning(
+                      line.description,
+                      line.kind,
+                    )}
                     <div
                       class="card purchase-item"
-                      class:unsure-card={!!line.unsureReason}
+                      class:unsure-card={!!line.unsureReason ||
+                        !!groupedWarning}
                       data-line-key={line.key}
                     >
                       {#if lines.length > 1}
@@ -1739,6 +1745,12 @@
                           >
                         {/each}
                       </div>
+                      {#if groupedWarning}
+                        <div class="grouped-line-warning" role="status">
+                          <TriangleAlert size={16} aria-hidden="true" />
+                          <span>{groupedWarning}</span>
+                        </div>
+                      {/if}
                       {#if line.kind === "Seed" && line.kindSuggested}
                         <p class="muted kind-hint">
                           Suggested as seed{#if line.seedDetails?.seedsPerPacket}
@@ -2943,6 +2955,28 @@
   }
 
   .unsure-note :global(svg) {
+    flex: none;
+    margin-top: 0.15rem;
+    color: var(--warning);
+  }
+
+  .grouped-line-warning {
+    display: flex;
+    gap: 0.45rem;
+    align-items: flex-start;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--line));
+    background: var(
+      --callout-warm,
+      color-mix(in srgb, var(--warning) 10%, var(--surface))
+    );
+    color: var(--text);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .grouped-line-warning :global(svg) {
     flex: none;
     margin-top: 0.15rem;
     color: var(--warning);

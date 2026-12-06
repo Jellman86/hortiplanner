@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
@@ -5,8 +7,9 @@ namespace Hortiplanner.Api.Buying;
 /// using where each heading sits across the page. A row with money in it is an item; the lines of text around it, where
 /// a long description wraps, belong to the nearest item.
 /// </summary>
-internal static class InvoiceTable
+internal static partial class InvoiceTable
 {
+    private const int MatchTimeout = 500;
     private const int MostLines = 200;
     private const int MostLabelWords = 5;
 
@@ -18,14 +21,21 @@ internal static class InvoiceTable
         public string Text(ColumnKind kind) =>
             Columns.Of(kind) is { } column && Words.TryGetValue(column, out var words) ? TextRow.TextOf(words) : string.Empty;
 
-        /// <summary>The amount in a column: pence for line amounts, and up to four decimal places for a price for one.</summary>
+        /// <summary>The amount in a column: up to four decimal places, rounded to pence except for a unit price.</summary>
         public decimal? Money(ColumnKind kind) =>
-            InvoiceAmounts.Money(Text(kind).Replace("£ ", "£", StringComparison.Ordinal), places: kind == ColumnKind.UnitPrice ? 4 : 2);
+            InvoiceAmounts.Money(Text(kind).Replace("£ ", "£", StringComparison.Ordinal), places: 4, round: kind != ColumnKind.UnitPrice);
 
         public bool HasMoney => Money(ColumnKind.Net) is not null || Money(ColumnKind.UnitPrice) is not null;
 
-        /// <summary>An item whose figures couldn't be read: it has a description and a quantity, but no amount.</summary>
-        public bool IsUnpriced => !HasMoney && Description.Length > 0 && InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) is not null;
+        public bool HasMoneyText => Text(ColumnKind.Net).Length > 0 || Text(ColumnKind.UnitPrice).Length > 0;
+
+        /// <summary>An item whose figures couldn't be read: it has a description and a quantity, with unreadable money or a non-comment quantity.</summary>
+        public bool IsUnpriced => !HasMoney && Description.Length > 0
+            && InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) is { } qty
+            && (HasMoneyText || (qty != 1 && !InvoiceLabels.IsCommentLine(Description)));
+
+        public bool IsComment => !HasMoney && !HasMoneyText
+            && (InvoiceLabels.IsCommentLine(Description) || InvoiceAmounts.Quantity(Text(ColumnKind.Quantity)) == 1);
 
         public bool IsItem => HasMoney || IsUnpriced;
 
@@ -38,22 +48,44 @@ internal static class InvoiceTable
         InvoiceColumns? columns = null;
         var table = new List<Cells>();
         int? firstHeading = null;
+        var previousPage = -1;
 
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
 
-            if (InvoiceColumns.FromHeadings(row) is { } headings)
+            // When a new page repeats table headings, reset so the page letterhead and metadata are skipped.
+            if (columns is not null && row.Page != previousPage && PageHasHeading(rows, index))
             {
                 Finish(table, result);
-                columns = headings;
+                columns = null;
+            }
+
+            previousPage = row.Page;
+
+            if (InvoiceColumns.FromHeadingRows(rows, index) is { } found)
+            {
+                Finish(table, result);
+                columns = found.Columns;
                 firstHeading ??= index;
-                result.Used.Add(row);
+                for (var offset = 0; offset < found.RowCount; offset++)
+                {
+                    result.Used.Add(rows[index + offset]);
+                }
+
+                index += found.RowCount - 1;
                 continue;
             }
 
             if (columns is null)
             {
+                continue;
+            }
+
+            if (InvoiceLabels.IsPageFooter(row.Text))
+            {
+                Finish(table, result);
+                columns = null;
                 continue;
             }
 
@@ -73,15 +105,49 @@ internal static class InvoiceTable
         return result with { FirstHeading = firstHeading };
     }
 
-    /// <summary>A row of totals, with no description or quantity of its own, ends the items.</summary>
+    private static bool PageHasHeading(IReadOnlyList<TextRow> rows, int start)
+    {
+        var page = rows[start].Page;
+
+        for (var index = start; index < rows.Count && rows[index].Page == page; index++)
+        {
+            if (InvoiceColumns.FromHeadingRows(rows, index) is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A row of totals, VAT analysis or payment summary ends the items.</summary>
     private static bool EndsItems(Cells cells)
     {
         var quantity = InvoiceAmounts.Quantity(cells.Text(ColumnKind.Quantity));
-        var description = cells.Description;
+        if (quantity is not null)
+        {
+            return false;
+        }
 
-        return quantity is null
-            && (description.Length == 0 ? InvoiceLabels.StartsTotals(cells.Row.Text) && cells.Row.Words.Any(word => InvoiceAmounts.Money(word.Text) is not null)
-                : IsTotalsLabel(description));
+        if (InvoiceLabels.IsSummaryBoundary(cells.Row.Text))
+        {
+            return true;
+        }
+
+        var description = cells.Description;
+        if (description.Length == 0)
+        {
+            return InvoiceLabels.StartsTotals(cells.Row.Text) && cells.Row.Words.Any(word => InvoiceAmounts.Money(word.Text) is not null);
+        }
+
+        if (IsTotalsLabel(description))
+        {
+            return true;
+        }
+
+        return !InvoiceLabels.IsCarriage(description) && !InvoiceLabels.IsDiscount(description)
+            && cells.Row.Segments().Any(segment =>
+                InvoiceLabels.StartsTotals(TextRow.TextOf(segment)) && InvoiceAmounts.LastMoney(segment) is not null);
     }
 
     /// <summary>Turns one table's rows into items, giving each line of wrapped text to the item it belongs to.</summary>
@@ -92,18 +158,15 @@ internal static class InvoiceTable
         if (anchors.Count > 0)
         {
             var bands = anchors.ToDictionary(anchor => anchor, anchor => new List<Cells> { anchor });
-            var texts = table.Where(cells => !cells.IsItem && IsWords(cells.Description)).ToList();
+            var texts = table.Where(cells => !cells.IsItem && !cells.IsComment && IsWords(cells.Description)).ToList();
 
             // Descriptions that start above the first item's figures are centred on them; otherwise they hang below.
             var centred = texts.Any(text => text.Row.Page == anchors[0].Row.Page && text.Row.Y > anchors[0].Row.Y);
-
             var hasUnlabelledItem = anchors.Exists(anchor => anchor.Description.Length == 0);
 
             foreach (var text in texts)
             {
-                // Figures on a line of their own can have the description immediately above them.
-                var nearest = centred || hasUnlabelledItem ? Nearest(text, anchors) : null;
-                var anchor = centred || nearest is { Description.Length: 0 } ? nearest : Above(text, anchors, bands);
+                var anchor = ChooseAnchor(text, anchors, bands, centred, hasUnlabelledItem);
 
                 if (anchor is not null)
                 {
@@ -119,6 +182,24 @@ internal static class InvoiceTable
 
         table.Clear();
     }
+
+    private static Cells? ChooseAnchor(Cells text, List<Cells> anchors, Dictionary<Cells, List<Cells>> bands, bool centred, bool hasUnlabelledItem)
+    {
+        // A short SKU/product code sitting above the next item belongs to that item below, never the item above.
+        if (SkuLinePattern().IsMatch(text.Description.Trim()) && BelowAnchor(text, anchors) is { } below)
+        {
+            return below;
+        }
+
+        var nearest = centred || hasUnlabelledItem ? Nearest(text, anchors) : null;
+        return centred || nearest is { Description.Length: 0 } ? nearest : Above(text, anchors, bands);
+    }
+
+    private static Cells? BelowAnchor(Cells text, List<Cells> anchors) =>
+        anchors
+            .Where(anchor => anchor.Row.Page == text.Row.Page && text.Row.Y > anchor.Row.Y && text.Row.Y - anchor.Row.Y <= 2.5 * text.Row.Size)
+            .OrderByDescending(anchor => anchor.Row.Y)
+            .FirstOrDefault();
 
     private static bool IsWords(string description) =>
         description.Length > 0 && !InvoiceLabels.IsLongNumber(description) && !InvoiceLabels.IsCarriedOver(description) && !IsTotalsLabel(description);
@@ -167,24 +248,7 @@ internal static class InvoiceTable
 
         if (InvoiceLabels.IsDiscount(description))
         {
-            // A discount with an amount is a credit, kept with its VAT code; one given only as a percentage isn't.
-            var amount = anchor.Money(ColumnKind.Net) ?? anchor.Money(ColumnKind.UnitPrice);
-
-            if (amount is { } off && off != 0)
-            {
-                var creditVat = InvoiceAmounts.Money(First(ColumnKind.VatAmount));
-                result.Lines.Add(new ReadLine(description, null, null, -Math.Abs(off))
-                {
-                    VatText = First(ColumnKind.Vat) is { Length: > 0 } code ? code : null,
-                    VatAmount = creditVat is null ? null : -Math.Abs(creditVat.Value),
-                });
-            }
-            else
-            {
-                result.Discounts.Add(new InvoiceDiscount(null, InvoiceAmounts.Percent(anchor.Row.Text)));
-            }
-
-            band.ForEach(cells => result.Used.Add(cells.Row));
+            AddDiscount(anchor, description, First, band, result);
             return;
         }
 
@@ -197,6 +261,7 @@ internal static class InvoiceTable
         var discountColumn = anchor.Columns.Of(ColumnKind.Discount);
         var percent = InvoiceAmounts.Percent(discountText) ?? (discountColumn?.Percent == true ? InvoiceAmounts.Number(discountText) : null);
         var amountOff = percent is null ? InvoiceAmounts.Money(discountText.Replace("£ ", "£", StringComparison.Ordinal)) : null;
+        var (vatText, vatAmount) = ReadVat(First(ColumnKind.Vat), First(ColumnKind.VatAmount));
 
         result.Lines.Add(new ReadLine(description, InvoiceAmounts.Quantity(First(ColumnKind.Quantity)), anchor.Money(ColumnKind.UnitPrice), anchor.Money(ColumnKind.Net))
         {
@@ -204,10 +269,50 @@ internal static class InvoiceTable
             Discount = percent ?? (amountOff is null ? null : Math.Abs(amountOff.Value)),
             DiscountPercent = percent is not null,
             DiscountUnclear = percent is null && amountOff is not null && !discountText.Contains('£', StringComparison.Ordinal),
-            VatText = First(ColumnKind.Vat) is { Length: > 0 } vat ? vat : null,
-            VatAmount = InvoiceAmounts.Money(First(ColumnKind.VatAmount)),
+            VatText = vatText,
+            VatAmount = vatAmount,
             IsCarriage = anchor.Columns.IsCharges || InvoiceLabels.IsCarriage(description),
         });
         band.ForEach(cells => result.Used.Add(cells.Row));
     }
+
+    private static void AddDiscount(Cells anchor, string description, Func<ColumnKind, string> first, List<Cells> band, Result result)
+    {
+        // A discount with an amount is a credit, kept with its VAT code; one given only as a percentage isn't.
+        var amount = anchor.Money(ColumnKind.Net) ?? anchor.Money(ColumnKind.UnitPrice);
+
+        if (amount is { } off && off != 0)
+        {
+            var creditVat = InvoiceAmounts.Money(first(ColumnKind.VatAmount));
+            result.Lines.Add(new ReadLine(description, null, null, -Math.Abs(off))
+            {
+                VatText = first(ColumnKind.Vat) is { Length: > 0 } code ? code : null,
+                VatAmount = creditVat is null ? null : -Math.Abs(creditVat.Value),
+            });
+        }
+        else
+        {
+            result.Discounts.Add(new InvoiceDiscount(null, InvoiceAmounts.Percent(anchor.Row.Text)));
+        }
+
+        band.ForEach(cells => result.Used.Add(cells.Row));
+    }
+
+    private static (string? VatText, decimal? VatAmount) ReadVat(string rawVat, string rawVatAmount)
+    {
+        var vatAmount = InvoiceAmounts.Money(rawVatAmount.Replace("£ ", "£", StringComparison.Ordinal));
+        var vatText = rawVat.Length > 0 ? rawVat : null;
+
+        // A column headed simply "Tax" or "VAT" can hold a currency amount (e.g. "£0.00" or "0.00 GBP") rather than a rate.
+        if (vatAmount is null && vatText is not null && (vatText.Contains('£', StringComparison.Ordinal) || vatText.Contains("GBP", StringComparison.OrdinalIgnoreCase))
+            && InvoiceAmounts.Money(vatText.Replace("£ ", "£", StringComparison.Ordinal), wholeAllowed: false) is { } inlineAmount)
+        {
+            return (null, inlineAmount);
+        }
+
+        return (vatText, vatAmount);
+    }
+
+    [GeneratedRegex(@"^[A-Z]{2,5}(?:[\s\-]?\d{1,6}[A-Z]?)$", RegexOptions.None, MatchTimeout)]
+    private static partial Regex SkuLinePattern();
 }

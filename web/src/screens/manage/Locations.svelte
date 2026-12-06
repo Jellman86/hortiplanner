@@ -97,6 +97,7 @@
     <PlaceView
       placeId={openId}
       canManage
+      backLabel="Back to places"
       onDrawOnMap={(place) => drawOnMap(place, openId)}
       onBack={() => {
         openId = null;

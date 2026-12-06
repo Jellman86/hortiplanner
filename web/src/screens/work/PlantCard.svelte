@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import type { Snippet } from "svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
@@ -18,6 +19,7 @@
     plantId,
     canManage = false,
     embedded = false,
+    backLabel = "Back",
     onBack,
     onAsk,
     onOpenPlant,
@@ -26,6 +28,7 @@
     plantId: string;
     canManage?: boolean;
     embedded?: boolean;
+    backLabel?: string;
     onBack: () => void;
     /** Asks Ask Hortiplanner about one of the plant's photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
@@ -150,6 +153,14 @@
   this={embedded ? "div" : "main"}
   class={embedded ? "stack" : undefined}
 >
+  {#if !embedded}
+    <div class="detail-top">
+      <button type="button" class="secondary detail-back" onclick={onBack}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {backLabel}
+      </button>
+    </div>
+  {/if}
   {#if card}
     <header class="plant-title">
       {#if embedded}
@@ -320,9 +331,5 @@
         </span>
       </div>
     </div>
-  {/if}
-
-  {#if !embedded}
-    <button class="back" onclick={onBack}>Back</button>
   {/if}
 </svelte:element>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Droplets from "@lucide/svelte/icons/droplets";
   import Thermometer from "@lucide/svelte/icons/thermometer";
   import { onMount } from "svelte";
@@ -124,6 +125,16 @@
 {#if opened}
   {@const place = opened}
   <main>
+    <div class="detail-top">
+      <button
+        type="button"
+        class="secondary detail-back"
+        onclick={() => (opened = null)}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to climate
+      </button>
+    </div>
     <h1>{place.place}</h1>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="segmented" role="group" aria-label="How far back">
@@ -195,7 +206,6 @@
     {:else}
       <p class="muted">Loading…</p>
     {/if}
-    <button class="back" onclick={() => (opened = null)}>Back</button>
   </main>
 {:else}
   <main>

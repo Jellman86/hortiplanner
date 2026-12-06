@@ -9,22 +9,154 @@ internal static class InvoiceTotalsReader
 
     public static PrintedTotals Read(IEnumerable<TextRow> rows)
     {
-        var figures = rows.Select(FigureOf).OfType<Figure>().ToList();
+        var rowList = rows.ToList();
+        var figures = rowList.Select(FigureOf).OfType<Figure>().ToList();
+        figures.AddRange(HorizontalTotals(rowList));
+
         decimal? Last(InvoiceLabels.TotalKind kind) => figures.LastOrDefault(figure => figure.Kind == kind)?.Amount;
 
         var carriage = figures.LastOrDefault(figure => figure.Kind == InvoiceLabels.TotalKind.Carriage);
-        var discount = figures.LastOrDefault(figure => figure.Kind == InvoiceLabels.TotalKind.Discount);
+        var discount = figures.LastOrDefault(figure => figure.Kind == InvoiceLabels.TotalKind.Discount && figure.Amount != 0);
 
         return new PrintedTotals
         {
             Net = Last(InvoiceLabels.TotalKind.Net),
             Vat = Vat(figures),
-            Total = Last(InvoiceLabels.TotalKind.Total),
-            Discount = discount is null ? PercentOnly(rows) : new InvoiceDiscount(Math.Abs(discount.Amount), InvoiceAmounts.Percent(discount.Label)),
+            Total = Total(figures),
+            Discount = discount is null ? PercentOnly(rowList) : new InvoiceDiscount(Math.Abs(discount.Amount), InvoiceAmounts.Percent(discount.Label)),
             LoyaltyCredit = -Last(InvoiceLabels.TotalKind.LoyaltyCredit),
             Carriage = carriage?.Amount,
             CarriageLabel = carriage?.Label,
         };
+    }
+
+    /// <summary>The invoice total: a zero "Remaining To Pay" or "Amount due" never overwrites an earlier positive total.</summary>
+    private static decimal? Total(List<Figure> figures)
+    {
+        var totals = figures.Where(figure => figure.Kind == InvoiceLabels.TotalKind.Total).ToList();
+
+        if (totals.Count == 0)
+        {
+            return null;
+        }
+
+        var last = totals[^1];
+
+        if (last.Amount == 0 && InvoiceLabels.IsRemainingDue(last.Label) && totals.LastOrDefault(figure => figure.Amount > 0) is { } earlier)
+        {
+            return earlier.Amount;
+        }
+
+        return last.Amount;
+    }
+
+    /// <summary>Horizontal 2-row totals blocks where labels sit directly above their amounts.</summary>
+    private static List<Figure> HorizontalTotals(List<TextRow> rows)
+    {
+        var found = new List<Figure>();
+
+        for (var index = 0; index + 1 < rows.Count; index++)
+        {
+            var headerRow = rows[index];
+            var valueRow = rows[index + 1];
+
+            if (valueRow.Page != headerRow.Page || headerRow.Y <= valueRow.Y || headerRow.Y - valueRow.Y > 3.0 * Math.Max(headerRow.Size, valueRow.Size))
+            {
+                continue;
+            }
+
+            if (headerRow.Words.Any(word => InvoiceAmounts.Money(word.Text, wholeAllowed: false) is not null))
+            {
+                continue;
+            }
+
+            var headings = InvoiceColumns.Phrases(headerRow)
+                .Select(phrase => (Label: TextRow.TextOf(phrase), Kind: InvoiceLabels.KindOf(TextRow.TextOf(phrase)), Left: phrase[0].Left, Right: phrase[^1].Right))
+                .Where(heading => heading.Kind != InvoiceLabels.TotalKind.None)
+                .ToList();
+
+            if (headings.Count < 2 || !headings.Exists(heading => heading.Kind is InvoiceLabels.TotalKind.Net or InvoiceLabels.TotalKind.Vat or InvoiceLabels.TotalKind.Total))
+            {
+                continue;
+            }
+
+            var amounts = ReadRowAmounts(valueRow);
+            if (amounts.Count < 2)
+            {
+                continue;
+            }
+
+            MatchHorizontalAmounts(headings, amounts, valueRow, found);
+        }
+
+        return found;
+    }
+
+    private static List<(decimal Amount, double Left, double Right)> ReadRowAmounts(TextRow row)
+    {
+        var result = new List<(decimal Amount, double Left, double Right)>();
+
+        for (var index = 0; index < row.Words.Count; index++)
+        {
+            var word = row.Words[index];
+            var text = word.Text;
+            var left = word.Left;
+
+            if (text is "-" or "£" or "-£" && index + 1 < row.Words.Count)
+            {
+                text += row.Words[index + 1].Text;
+                index++;
+                word = row.Words[index];
+            }
+
+            if (InvoiceAmounts.Money(text, wholeAllowed: false) is { } amount)
+            {
+                result.Add((amount, left, word.Right));
+            }
+        }
+
+        return result;
+    }
+
+    private static void MatchHorizontalAmounts(
+        List<(string Label, InvoiceLabels.TotalKind Kind, double Left, double Right)> headings,
+        List<(decimal Amount, double Left, double Right)> amounts,
+        TextRow valueRow,
+        List<Figure> found)
+    {
+        var used = new HashSet<int>();
+
+        foreach (var heading in headings)
+        {
+            var center = (heading.Left + heading.Right) / 2;
+            var bestIndex = -1;
+            var bestScore = double.MaxValue;
+
+            for (var index = 0; index < amounts.Count; index++)
+            {
+                if (used.Contains(index))
+                {
+                    continue;
+                }
+
+                var amount = amounts[index];
+                var overlap = Math.Min(amount.Right, heading.Right) - Math.Max(amount.Left, heading.Left);
+                var distance = Math.Abs(((amount.Left + amount.Right) / 2) - center);
+                var score = overlap > 0 ? -overlap : distance + 100;
+
+                if ((overlap > -25 || distance <= 45) && score < bestScore)
+                {
+                    bestScore = score;
+                    bestIndex = index;
+                }
+            }
+
+            if (bestIndex >= 0)
+            {
+                used.Add(bestIndex);
+                found.Add(new Figure(heading.Kind, heading.Label, amounts[bestIndex].Amount, valueRow));
+            }
+        }
     }
 
     /// <summary>The VAT: a "Total VAT" when there is one, or else every VAT figure added up, one for each rate.</summary>

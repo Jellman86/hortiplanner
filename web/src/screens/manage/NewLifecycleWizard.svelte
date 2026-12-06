@@ -9,6 +9,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onDestroy, onMount } from "svelte";
   import { api } from "../../api/client";
   import { assistant } from "../../lib/assistant.svelte";
@@ -16,6 +17,7 @@
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
+  import { groupedLineWarning } from "../../lib/groupedLineWarning";
   import {
     draftFormLines,
     invoiceTotalsSentence,
@@ -1247,6 +1249,10 @@
                 </button>
               </div>
               {#each draftLines as line, index (line.key)}
+                {@const groupedWarning = groupedLineWarning(
+                  line.description,
+                  line.kind,
+                )}
                 <div class="card wizard-line-card">
                   <div class="wizard-line-grid">
                     <label class="span-wide">
@@ -1318,6 +1324,12 @@
                       />
                     </label>
                   </div>
+                  {#if groupedWarning}
+                    <div class="grouped-line-warning" role="status">
+                      <TriangleAlert size={16} aria-hidden="true" />
+                      <span>{groupedWarning}</span>
+                    </div>
+                  {/if}
                   {#if line.unsureReason}
                     <p class="muted">{unsureSentence(line.unsureReason)}</p>
                   {/if}
@@ -2079,5 +2091,24 @@
     border: 1px solid var(--problem);
     color: var(--problem);
     background: var(--surface);
+  }
+
+  .grouped-line-warning {
+    display: flex;
+    gap: 0.45rem;
+    align-items: flex-start;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--line));
+    background: var(--callout-warm);
+    color: var(--text);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .grouped-line-warning :global(svg) {
+    flex: none;
+    margin-top: 0.15rem;
+    color: var(--warning);
   }
 </style>

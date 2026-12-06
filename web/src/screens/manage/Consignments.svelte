@@ -1,5 +1,6 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -312,6 +313,16 @@
 {#if opened}
   {@const consignment = opened}
   <main class="page-form">
+    <div class="detail-top">
+      <button
+        type="button"
+        class="secondary detail-back"
+        onclick={() => (opened = null)}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to consignments
+      </button>
+    </div>
     <h1>Consignment {consignment.number}</h1>
     <p>
       <strong>{kindLabel(consignment.kind)}</strong> to {consignment.sentTo},
@@ -430,10 +441,22 @@
         >Remove this consignment</button
       >
     {/if}
-    <button class="back" onclick={() => (opened = null)}>Back</button>
   </main>
 {:else if writing}
   <main class="page-form">
+    <div class="detail-top">
+      <button
+        type="button"
+        class="secondary detail-back"
+        onclick={() => {
+          writing = false;
+          problem = "";
+        }}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to consignments
+      </button>
+    </div>
     <h1>New consignment</h1>
     <p class="caution">
       If these are ornamental propagating material (including seeds, plugs,

@@ -60,6 +60,21 @@ internal static partial class InvoiceLabels
     /// <summary>A row that only carries a total over from one page to the next.</summary>
     public static bool IsCarriedOver(string text) => CarriedOverPattern().IsMatch(text);
 
+    /// <summary>A page footer or repeated page-break marker that never holds an item line.</summary>
+    public static bool IsPageFooter(string text) => PageFooterPattern().IsMatch(text);
+
+    /// <summary>A VAT analysis, payment summary or horizontal totals header that ends the item rows.</summary>
+    public static bool IsSummaryBoundary(string text) => SummaryBoundaryPattern().IsMatch(text);
+
+    /// <summary>A payment summary table heading such as "Payments Received | Comments | Amount | Change".</summary>
+    public static bool IsPaymentTableHeading(string text) => PaymentTablePattern().IsMatch(text);
+
+    /// <summary>A balance or remaining-to-pay label that can print 0.00 after an earlier invoice total was paid.</summary>
+    public static bool IsRemainingDue(string label) => RemainingDuePattern().IsMatch(label);
+
+    /// <summary>A comment, order reference or payment note printed inside an item table with no price.</summary>
+    public static bool IsCommentLine(string text) => CommentLinePattern().IsMatch(text);
+
     /// <summary>A line that's nothing but a long number, such as an order number printed under an item.</summary>
     public static bool IsLongNumber(string text) => LongNumberPattern().IsMatch(text);
 
@@ -70,7 +85,7 @@ internal static partial class InvoiceLabels
         : label.Contains("shipping", StringComparison.OrdinalIgnoreCase) ? "Shipping"
         : "Delivery charge";
 
-    [GeneratedRegex(@"\b(?:charges?|services?)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"\b(?:charges?|services?|delivery|carriage|postage|shipping)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex ChargeHeadingPattern();
 
     [GeneratedRegex(@"\b(?:settlement|early\s+payment|prompt\s+payment|if\s+paid)\b", RegexOptions.IgnoreCase, MatchTimeout)]
@@ -82,13 +97,13 @@ internal static partial class InvoiceLabels
     [GeneratedRegex(@"^(?:loyalty|reward)\s+points(?:\s+(?:redeemed|used))?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex LoyaltyPointsPattern();
 
-    [GeneratedRegex(@"^(?:(?:total|add|plus)\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p|charges?)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:(?:total|add|plus)\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p|charges?(?!\s*/\s*\(?credits?\)?|\s+to\s+date))\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CarriageLabelPattern();
 
     [GeneratedRegex(@"\b(?:inc|incl|including)\.?\s*(?:vat|tax)\b|^gross\b|\b(?:due|payable|owing|to\s+pay)\b|^balance\b|^grand\s+total\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex TotalIncludingPattern();
 
-    [GeneratedRegex(@"^(?:sub[\s-]?total|(?:total\s+)?net\b|net\s+(?:total|amount|value)|(?:total\s+)?goods\b|(?:items|lines)\s+total|total\s+(?:ex|excl|excluding|before)\.?\s+(?:vat|tax))", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:(?:sales|goods|order|merchandise)\s+)?sub[\s-]?total\b|^(?:(?:total|order|goods|invoice)\s+)?nett?\b|^nett?\s+(?:total|amount|value)\b|^(?:total\s+)?goods\b|^(?:items|lines)\s+total\b|^total\s+(?:ex|excl|excluding|before)\.?\s+(?:vat|tax)|^total\s+charges\s*/\s*\(?credits?\)?", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex NetLabelPattern();
 
     [GeneratedRegex(@"^(?:total\s+)?(?:vat|tax(?:es)?)\b", RegexOptions.IgnoreCase, MatchTimeout)]
@@ -97,7 +112,7 @@ internal static partial class InvoiceLabels
     [GeneratedRegex(@"^(?:(?:invoice|order|grand)\s+)?total\b|^amount\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex TotalLabelPattern();
 
-    [GeneratedRegex(@"^\W*(?:sub[\s-]?total|total|net\s+total|vat\b|tax(?:es)?\b|amount\s+(?:due|payable)|balance|(?:invoice|grand|goods|order)\s+total|charge\s+sub)", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^\W*(?:(?:sales|goods|order)\s+)?(?:sub[\s-]?total|total|nett?\s+(?:total|amount|value)|vat\b|tax(?:es)?\b|amount\s+(?:due|payable)|balance|(?:invoice|grand|goods|order)\s+total|charge\s+sub)", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex EndOfItemsPattern();
 
     [GeneratedRegex(@"\b(?:carriage|delivery|postage|shipping|p\s*&\s*p|courier|freight)\b", RegexOptions.IgnoreCase, MatchTimeout)]
@@ -106,8 +121,23 @@ internal static partial class InvoiceLabels
     [GeneratedRegex(@"\bfree\s+(?:uk\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex FreeDeliveryMentionPattern();
 
-    [GeneratedRegex(@"\b(?:carried|brought)\s+(?:forward|fwd)\b|^continued\b|^page\s+\d", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"\b(?:carried|brought)\s+(?:forward|fwd)\b|^continued\b|^page\s*:?\s*\d", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex CarriedOverPattern();
+
+    [GeneratedRegex(@"^(?:page\s*:?\s*\d+(?:\s+of\s+\d+)?|vat\s+reg(?:istration)?(?:\s+no\.?)?|company\s+reg(?:istration)?(?:\s+no\.?)?|registered\s+(?:office|in\s+england))\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex PageFooterPattern();
+
+    [GeneratedRegex(@"\bvat\s+(?:analysis|summary|breakdown)\b|\bpayments?\s+received\b|\bpayment\s+(?:summary|details|history)\b|\bremittance\s+advice\b|\bsales\s+subtotal\b|\bnett?\s+amount\b.*\bvat\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex SummaryBoundaryPattern();
+
+    [GeneratedRegex(@"\bpayments?\s+received\b|\bpayment\s+(?:method|type|summary)\b.*\b(?:amount|change)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex PaymentTablePattern();
+
+    [GeneratedRegex(@"\b(?:remaining(?:\s+to\s+pay)?|balance(?:\s+(?:due|remaining|to\s+pay|owing))?|amount\s+(?:due|owing|outstanding|payable|to\s+pay)|outstanding)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex RemainingDuePattern();
+
+    [GeneratedRegex(@"^(?:order\s+ref(?:erence)?|your\s+ref(?:erence)?|our\s+ref(?:erence)?|payment\s+received|paid\s+at\s+time|thank\s+you|please\s+note|seed\s+supplied|plant\s+passport|note\s*:)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex CommentLinePattern();
 
     [GeneratedRegex(@"^\s*\d{8,}\s*$", RegexOptions.None, MatchTimeout)]
     private static partial Regex LongNumberPattern();
