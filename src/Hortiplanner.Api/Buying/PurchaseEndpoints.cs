@@ -297,6 +297,55 @@ internal static class PurchaseEndpoints
         return TypedResults.Ok<IReadOnlyList<ParsedSeedLine>>(results);
     }
 
+    internal readonly record struct SaveReceiptOutcome(int StatusCode, Guid? ReceiptId, string? DetectedContentType, int SizeBytes);
+
+    internal static async Task<SaveReceiptOutcome> SaveReceiptBytesAsync(
+        Guid purchaseId,
+        byte[] content,
+        Guid uploadedBy,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (content.Length > MaxReceiptBytes)
+        {
+            return new SaveReceiptOutcome(StatusCodes.Status413PayloadTooLarge, null, null, 0);
+        }
+
+        if (content.Length == 0 || InvoiceText.DetectContentType(content) is not { } contentType)
+        {
+            return new SaveReceiptOutcome(StatusCodes.Status415UnsupportedMediaType, null, null, 0);
+        }
+
+        if (!await db.Purchases.AnyAsync(purchase => purchase.Id == purchaseId && purchase.VoidedAt == null, cancellationToken))
+        {
+            return new SaveReceiptOutcome(StatusCodes.Status404NotFound, null, null, 0);
+        }
+
+        // Checked again while holding the purchase, so a receipt can't land on one changed meanwhile.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var live = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM purchases WHERE id = {purchaseId} AND voided_at IS NULL FOR SHARE")
+            .ToListAsync(cancellationToken);
+
+        if (live.Count == 0)
+        {
+            return new SaveReceiptOutcome(StatusCodes.Status404NotFound, null, null, 0);
+        }
+
+        var receipt = new PurchaseReceipt
+        {
+            PurchaseId = purchaseId,
+            ContentType = contentType,
+            Content = content,
+            UploadedBy = uploadedBy,
+        };
+
+        db.PurchaseReceipts.Add(receipt);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new SaveReceiptOutcome(StatusCodes.Status201Created, receipt.Id, contentType, content.Length);
+    }
+
     private static async Task<IResult> AddReceiptAsync(Guid id, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (!await db.Purchases.AnyAsync(purchase => purchase.Id == id && purchase.VoidedAt == null, cancellationToken))
@@ -318,36 +367,14 @@ internal static class PurchaseEndpoints
             }
         }
 
-        var content = body.ToArray();
-
-        if (InvoiceText.DetectContentType(content) is not { } contentType)
+        var uploadedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var outcome = await SaveReceiptBytesAsync(id, body.ToArray(), uploadedBy, db, cancellationToken);
+        return outcome.StatusCode switch
         {
-            return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
-        }
-
-        // Checked again once the file is in, holding the purchase, so a receipt can't land on one changed meanwhile.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var live = await db.Database
-            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM purchases WHERE id = {id} AND voided_at IS NULL FOR SHARE")
-            .ToListAsync(cancellationToken);
-
-        if (live.Count == 0)
-        {
-            return TypedResults.NotFound();
-        }
-
-        var receipt = new PurchaseReceipt
-        {
-            PurchaseId = id,
-            ContentType = contentType,
-            Content = content,
-            UploadedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            StatusCodes.Status201Created => TypedResults.Created($"/api/purchases/receipts/{outcome.ReceiptId}", new PurchaseCreated(outcome.ReceiptId!.Value)),
+            StatusCodes.Status404NotFound => TypedResults.NotFound(),
+            var status => TypedResults.StatusCode(status),
         };
-
-        db.PurchaseReceipts.Add(receipt);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Created($"/api/purchases/receipts/{receipt.Id}", new PurchaseCreated(receipt.Id));
     }
 
     private static async Task<IResult> DeleteReceiptAsync(Guid purchaseId, Guid receiptId, HortiplannerDbContext db, CancellationToken cancellationToken)

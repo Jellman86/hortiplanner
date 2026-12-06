@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Lookup;
@@ -20,6 +21,8 @@ internal static class McpWriteTools
     private const int MaxPassportNumberLength = 100;
     private const int MaxOtherRegistrationsLength = 500;
     private const int MaxLogoBase64Chars = (CatalogueEndpoints.LargestSupplierLogo * 4 / 3) + 4;
+    private const int MaxReceiptBase64Chars = (PurchaseEndpoints.MaxReceiptBytes * 4 / 3) + 4;
+    private const string PurchasesTurnedOff = "Purchases is turned off in Settings, Features.";
 
     public static async Task<McpToolResult> UpsertSupplierAsync(
         JsonElement args,
@@ -82,7 +85,7 @@ internal static class McpWriteTools
             return McpToolResult.Error("'base64Data' is required.");
         }
 
-        if (!TryDecodeBase64Image(rawBase64, out var content, out var decodeError))
+        if (!TryDecodeBase64Payload(rawBase64, CatalogueEndpoints.LargestSupplierLogo, MaxLogoBase64Chars, "Logo exceeds the 2 MB size limit.", out var content, out var decodeError))
         {
             return McpToolResult.Error(decodeError!);
         }
@@ -107,6 +110,58 @@ internal static class McpWriteTools
             StatusCodes.Status413PayloadTooLarge => McpToolResult.Error("Logo exceeds the 2 MB size limit."),
             StatusCodes.Status415UnsupportedMediaType => McpToolResult.Error("Unsupported logo format. Use PNG, JPEG or WebP."),
             _ => McpToolResult.Error("Could not save the supplier logo."),
+        };
+    }
+
+    public static async Task<McpToolResult> UploadPurchaseReceiptAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
+        {
+            return McpToolResult.Error(PurchasesTurnedOff);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseId", out var purchaseId, out var idError))
+        {
+            return McpToolResult.Error(idError!);
+        }
+
+        var rawBase64 = GetOptionalString(args, "base64Data")?.Trim();
+        if (string.IsNullOrEmpty(rawBase64))
+        {
+            return McpToolResult.Error("'base64Data' is required.");
+        }
+
+        if (!TryDecodeBase64Payload(rawBase64, PurchaseEndpoints.MaxReceiptBytes, MaxReceiptBase64Chars, "Receipt exceeds the 10 MB size limit.", out var content, out var decodeError))
+        {
+            return McpToolResult.Error(decodeError!);
+        }
+
+        var declaredType = NormalizeContentType(GetOptionalString(args, "contentType"));
+        var detectedType = InvoiceText.DetectContentType(content);
+        if (declaredType is not null && detectedType is not null && !string.Equals(declaredType, detectedType, StringComparison.OrdinalIgnoreCase))
+        {
+            return McpToolResult.Error($"Declared contentType '{declaredType}' does not match detected receipt format '{detectedType}'.");
+        }
+
+        var uploadedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var outcome = await PurchaseEndpoints.SaveReceiptBytesAsync(purchaseId, content, uploadedBy, db, cancellationToken);
+        return outcome.StatusCode switch
+        {
+            StatusCodes.Status201Created => McpToolResult.Ok(new
+            {
+                purchaseId,
+                receiptId = outcome.ReceiptId!.Value,
+                contentType = outcome.DetectedContentType,
+                sizeBytes = outcome.SizeBytes,
+            }),
+            StatusCodes.Status404NotFound => McpToolResult.Error("Purchase not found."),
+            StatusCodes.Status413PayloadTooLarge => McpToolResult.Error("Receipt exceeds the 10 MB size limit."),
+            StatusCodes.Status415UnsupportedMediaType => McpToolResult.Error("Unsupported receipt format. Use PDF, JPEG, PNG or WebP."),
+            _ => McpToolResult.Error("Could not save the purchase receipt."),
         };
     }
 
@@ -200,7 +255,7 @@ internal static class McpWriteTools
     {
         if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
         {
-            return McpToolResult.Error("Purchases is turned off in Settings, Features.");
+            return McpToolResult.Error(PurchasesTurnedOff);
         }
 
         if (!TryGetRequiredGuid(args, "seedStockId", out var seedStockId, out var stockError))
@@ -257,7 +312,7 @@ internal static class McpWriteTools
 
         if (purchaseLineId is not null && !await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
         {
-            return McpToolResult.Error("Purchases is turned off in Settings, Features.");
+            return McpToolResult.Error(PurchasesTurnedOff);
         }
 
         var result = await BatchSourceLinking.LinkAsync(
@@ -565,7 +620,13 @@ internal static class McpWriteTools
         return raw;
     }
 
-    private static bool TryDecodeBase64Image(string input, out byte[] bytes, out string? error)
+    private static bool TryDecodeBase64Payload(
+        string input,
+        int maxDecodedBytes,
+        int maxBase64Chars,
+        string tooLargeError,
+        out byte[] bytes,
+        out string? error)
     {
         bytes = [];
         error = null;
@@ -583,9 +644,9 @@ internal static class McpWriteTools
         }
 
         payload = payload.Trim();
-        if (payload.Length > MaxLogoBase64Chars)
+        if (payload.Length > maxBase64Chars)
         {
-            error = "Logo exceeds the 2 MB size limit.";
+            error = tooLargeError;
             return false;
         }
 
@@ -595,6 +656,13 @@ internal static class McpWriteTools
             if (bytes.Length == 0)
             {
                 error = "'base64Data' is not valid base64 data.";
+                return false;
+            }
+
+            if (bytes.Length > maxDecodedBytes)
+            {
+                bytes = [];
+                error = tooLargeError;
                 return false;
             }
 

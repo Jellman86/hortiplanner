@@ -12,7 +12,7 @@ namespace Hortiplanner.Api.Mcp;
 /// </summary>
 internal static partial class McpEndpoints
 {
-    private const int MaxRequestBodyBytes = 4 * 1024 * 1024;
+    private const int MaxRequestBodyBytes = 16 * 1024 * 1024;
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled error while handling MCP request.")]
     private static partial void LogUnhandledMcpError(ILogger logger, Exception exception);
@@ -79,7 +79,7 @@ internal static partial class McpEndpoints
         catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
             return JsonRpcResult(
-                ErrorResponse(null, InvalidRequestCode, "Request body exceeds the 4 MB limit."),
+                ErrorResponse(null, InvalidRequestCode, "Request body exceeds the 16 MB limit."),
                 StatusCodes.Status413PayloadTooLarge);
         }
 

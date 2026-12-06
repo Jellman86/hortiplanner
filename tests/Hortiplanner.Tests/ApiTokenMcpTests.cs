@@ -18,6 +18,7 @@ namespace Hortiplanner.Tests;
 public sealed class ApiTokenMcpTests(PostgresFixture database)
 {
     private static readonly byte[] MinimalPng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+    private static readonly byte[] MinimalPdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"u8.ToArray();
 
     private static HttpClient TokenClient(TestApp app, string rawToken)
     {
@@ -68,6 +69,16 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Assert.Equal(1, content.GetArrayLength());
         Assert.Equal("text", content[0].GetProperty("type").GetString());
         return Json(content[0].GetProperty("text").GetString()!);
+    }
+
+    private static string ParseToolError(JsonElement rpcBody)
+    {
+        var result = rpcBody.GetProperty("result");
+        Assert.True(result.GetProperty("isError").GetBoolean(), result.ToString());
+        var content = result.GetProperty("content");
+        Assert.Equal(1, content.GetArrayLength());
+        Assert.Equal("text", content[0].GetProperty("type").GetString());
+        return Json(content[0].GetProperty("text").GetString()!).GetProperty("error").GetString()!;
     }
 
     [Fact]
@@ -157,6 +168,7 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var tools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
         Assert.Equal(11, tools.GetArrayLength());
         Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upsert_supplier", StringComparison.Ordinal));
+        Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upload_purchase_receipt", StringComparison.Ordinal));
 
         var (listStatus, listBody) = await CallMcpToolAsync(reader, "list_suppliers");
         Assert.Equal(HttpStatusCode.OK, listStatus);
@@ -166,6 +178,10 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (writeStatus, writeBody) = await CallMcpToolAsync(reader, "upsert_supplier", new { supplierId, notes = "Blocked write" });
         Assert.Equal(HttpStatusCode.OK, writeStatus);
         Assert.Equal(-32003, writeBody.GetProperty("error").GetProperty("code").GetInt32());
+
+        var (receiptWriteStatus, receiptWriteBody) = await CallMcpToolAsync(reader, "upload_purchase_receipt", new { purchaseId = Guid.NewGuid(), base64Data = Convert.ToBase64String(MinimalPdf) });
+        Assert.Equal(HttpStatusCode.OK, receiptWriteStatus);
+        Assert.Equal(-32003, receiptWriteBody.GetProperty("error").GetProperty("code").GetInt32());
     }
 
     [Fact]
@@ -178,7 +194,8 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         using var listToolsRes = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 10, method = "tools/list" });
         Assert.Equal(HttpStatusCode.OK, listToolsRes.StatusCode);
         var writeTools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
-        Assert.Equal(17, writeTools.GetArrayLength());
+        Assert.Equal(18, writeTools.GetArrayLength());
+        Assert.Contains(writeTools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upload_purchase_receipt", StringComparison.Ordinal));
 
         var supplierId = Json(await PostForTextAsync(agent, "/api/suppliers", new { name = "Meadowbrook Seeds", phone = "01234 567890" }))
             .GetProperty("id").GetGuid();
@@ -443,6 +460,113 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (logoStatus, logoBody) = await CallMcpToolAsync(agent, "upload_supplier_logo", new { supplierId, base64Data = oversized });
         Assert.Equal(HttpStatusCode.OK, logoStatus);
         Assert.True(logoBody.GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Mcp_uploads_purchase_receipt_and_serves_matching_pdf_bytes()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (_, writeToken, _) = await CreateTokenAsync(nursery.Owner, "Receipt agent", canWrite: true);
+        using var agent = TokenClient(nursery.App, writeToken);
+
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Brookside Nursery" }))
+            .GetProperty("id").GetGuid();
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            reference = "INV-1042",
+            lines = new[] { new { description = "Compost bales", quantity = 4, netCost = 24.00m, vat = 4.80m, kind = "Sundries" } },
+        })).GetProperty("id").GetGuid();
+
+        var (pdfStatus, pdfBody) = await CallMcpToolAsync(agent, "upload_purchase_receipt", new
+        {
+            purchaseId,
+            contentType = "application/pdf",
+            base64Data = Convert.ToBase64String(MinimalPdf),
+        });
+        Assert.Equal(HttpStatusCode.OK, pdfStatus);
+        var pdfResult = ParseToolText(pdfBody);
+        var pdfReceiptId = pdfResult.GetProperty("receiptId").GetGuid();
+        Assert.NotEqual(Guid.Empty, pdfReceiptId);
+        Assert.Equal(purchaseId, pdfResult.GetProperty("purchaseId").GetGuid());
+        Assert.Equal("application/pdf", pdfResult.GetProperty("contentType").GetString());
+        Assert.Equal(MinimalPdf.Length, pdfResult.GetProperty("sizeBytes").GetInt32());
+
+        var (pngStatus, pngBody) = await CallMcpToolAsync(agent, "upload_purchase_receipt", new
+        {
+            purchaseId,
+            base64Data = $"data:image/png;base64,{Convert.ToBase64String(MinimalPng)}",
+        });
+        Assert.Equal(HttpStatusCode.OK, pngStatus);
+        var pngResult = ParseToolText(pngBody);
+        var pngReceiptId = pngResult.GetProperty("receiptId").GetGuid();
+        Assert.Equal("image/png", pngResult.GetProperty("contentType").GetString());
+        Assert.Equal(MinimalPng.Length, pngResult.GetProperty("sizeBytes").GetInt32());
+
+        var (getStatus, getBody) = await CallMcpToolAsync(agent, "get_purchase", new { purchaseId });
+        Assert.Equal(HttpStatusCode.OK, getStatus);
+        var purchase = ParseToolText(getBody).GetProperty("purchase");
+        var receiptIds = purchase.GetProperty("receiptIds").EnumerateArray().Select(id => id.GetGuid()).ToList();
+        Assert.Equal(2, receiptIds.Count);
+        Assert.Contains(pdfReceiptId, receiptIds);
+        Assert.Contains(pngReceiptId, receiptIds);
+        var receipts = purchase.GetProperty("receipts").EnumerateArray()
+            .Select(r => (Id: r.GetProperty("id").GetGuid(), Type: r.GetProperty("contentType").GetString()))
+            .ToList();
+        Assert.Contains((pdfReceiptId, "application/pdf"), receipts);
+        Assert.Contains((pngReceiptId, "image/png"), receipts);
+
+        using var download = await agent.GetAsync(Route($"/api/purchases/receipts/{pdfReceiptId}"), Cancellation);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", download.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(MinimalPdf, await download.Content.ReadAsByteArrayAsync(Cancellation));
+    }
+
+    [Fact]
+    public async Task Mcp_rejects_invalid_purchase_receipt_uploads_and_respects_feature_flag()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (_, writeToken, _) = await CreateTokenAsync(nursery.Owner, "Receipt validation agent", canWrite: true);
+        using var agent = TokenClient(nursery.App, writeToken);
+
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Valley Seeds" }))
+            .GetProperty("id").GetGuid();
+        var activePurchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            lines = new[] { new { description = "Pots", quantity = 10, netCost = 5m, vat = 1m, kind = "Sundries" } },
+        })).GetProperty("id").GetGuid();
+        var voidedPurchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            lines = new[] { new { description = "Trays", quantity = 5, netCost = 4m, vat = 0.80m, kind = "Sundries" } },
+        })).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchaseId}/void"));
+
+        async Task<string> ExpectErrorAsync(object args)
+        {
+            var (status, body) = await CallMcpToolAsync(agent, "upload_purchase_receipt", args);
+            Assert.Equal(HttpStatusCode.OK, status);
+            return ParseToolError(body);
+        }
+
+        Assert.Equal("Purchase not found.", await ExpectErrorAsync(new { purchaseId = Guid.NewGuid(), base64Data = Convert.ToBase64String(MinimalPdf) }));
+        Assert.Equal("Purchase not found.", await ExpectErrorAsync(new { purchaseId = voidedPurchaseId, base64Data = Convert.ToBase64String(MinimalPdf) }));
+        Assert.Contains("Unsupported receipt format", await ExpectErrorAsync(new { purchaseId = activePurchaseId, base64Data = Convert.ToBase64String("<html><script>"u8.ToArray()) }), StringComparison.Ordinal);
+        Assert.Contains("not valid base64", await ExpectErrorAsync(new { purchaseId = activePurchaseId, base64Data = "not!valid!base64" }), StringComparison.Ordinal);
+        Assert.Contains("does not match", await ExpectErrorAsync(new { purchaseId = activePurchaseId, contentType = "image/png", base64Data = Convert.ToBase64String(MinimalPdf) }), StringComparison.Ordinal);
+
+        // Over 10 MB decoded (and over the old 4 MB MCP body limit) reaches the tool and hits the 10 MB receipt cap.
+        var oversized = new string('A', (10 * 1024 * 1024 * 4 / 3) + 100);
+        Assert.Contains("10 MB", await ExpectErrorAsync(new { purchaseId = activePurchaseId, base64Data = oversized }), StringComparison.Ordinal);
+
+        using var disablePurchases = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/features/Purchases"), new { enabled = false }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, disablePurchases.StatusCode);
+        Assert.Equal("Purchases is turned off in Settings, Features.", await ExpectErrorAsync(new { purchaseId = activePurchaseId, base64Data = Convert.ToBase64String(MinimalPdf) }));
     }
 
     [Fact]

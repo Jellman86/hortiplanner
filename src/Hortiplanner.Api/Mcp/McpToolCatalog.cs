@@ -14,6 +14,7 @@ internal static class McpToolCatalog
         .. BuildCatalogueReadTools(),
         .. BuildOperationsReadTools(),
         .. BuildCatalogueWriteTools(),
+        .. BuildBuyingWriteTools(),
         .. BuildProvenanceWriteTools(),
     ];
 
@@ -51,6 +52,7 @@ internal static class McpToolCatalog
             "list_locations" => McpReadTools.ListLocationsAsync(args, db, cancellationToken),
             "upsert_supplier" => McpWriteTools.UpsertSupplierAsync(args, db, cancellationToken),
             "upload_supplier_logo" => McpWriteTools.UploadSupplierLogoAsync(args, db, cancellationToken),
+            "upload_purchase_receipt" => McpWriteTools.UploadPurchaseReceiptAsync(args, user, db, cancellationToken),
             "upsert_plant" => McpWriteTools.UpsertPlantAsync(args, user, db, cancellationToken),
             "update_seed_stock" => McpWriteTools.UpdateSeedStockAsync(args, user, db, cancellationToken),
             "link_seed_stock_purchase" => McpWriteTools.LinkSeedStockPurchaseAsync(args, user, db, cancellationToken),
@@ -230,6 +232,22 @@ internal static class McpToolCatalog
                 vatBand = Prop("string", "VAT rate band: Standard, Reduced or Zero."),
                 notes = NullableProp("string", "Optional growing note text to append to the plant."),
             }),
+    ];
+
+    private static McpToolDefinition[] BuildBuyingWriteTools() =>
+    [
+        WriteTool(
+            "upload_purchase_receipt",
+            "Attach a PDF or image receipt (PDF, JPEG, PNG or WebP, up to 10 MB) to an active purchase using base64-encoded bytes. Requires the Purchases feature to be enabled.",
+            idempotent: false,
+            new
+            {
+                purchaseId = Prop("string", "Purchase UUID."),
+                base64Data = Prop("string", "Base64-encoded PDF or image bytes (raw base64 or data URI, up to 10 MB decoded)."),
+                contentType = Prop("string", "Optional MIME type: application/pdf, image/jpeg, image/png or image/webp."),
+            },
+            "purchaseId",
+            "base64Data"),
     ];
 
     private static McpToolDefinition[] BuildProvenanceWriteTools() =>
