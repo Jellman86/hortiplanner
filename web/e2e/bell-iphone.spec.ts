@@ -285,7 +285,7 @@ for (const width of [390, 1280]) {
     // A card for each lifecycle or tray on a phone, a card or table row on a desk.
     const tray = page
       .locator(
-        ".lifecycle-card:visible, .production-row:visible, .data-table tbody tr:visible",
+        ".lifecycle-row-card:visible, .production-row:visible, .data-table tbody tr:visible",
       )
       .nth(6);
     const top = (await tray.boundingBox())!.y;

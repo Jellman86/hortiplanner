@@ -11,6 +11,7 @@
   import { api } from "../../api/client";
   import { originCountries } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
+  import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
     elapsedDayLabel,
@@ -468,14 +469,25 @@
     return "Fix now";
   }
 
+  const canUsePurchases = $derived(isOwner && isOn("Purchases"));
+
+  function canLinkBatchSource(batchId: string | null | undefined): boolean {
+    const batch =
+      (batchId ? detail.batches.find((b) => b.batchId === batchId) : null) ??
+      detail.batches[0];
+    if (!batch) return false;
+    if (batch.source === "SeedLot") return true;
+    return canUsePurchases && batch.source !== "Cuttings";
+  }
+
   function canEdit(item: LifecycleTimelineItem): boolean {
     if (!item.editKind) return false;
     if (item.editKind === "open-purchase")
-      return isOwner && !!summary.purchaseId && !!onOpenPurchase;
+      return canUsePurchases && !!summary.purchaseId && !!onOpenPurchase;
     if (item.editKind === "link-seed-stock")
-      return isOwner && !!detail.seedStock;
+      return canUsePurchases && !!detail.seedStock;
     if (item.editKind === "link-source")
-      return isOwner && detail.batches.length > 0;
+      return canLinkBatchSource(item.batchId);
     if (item.editKind === "add-cost") return isOwner && !!item.batchId;
     if (item.editKind === "edit-seed-stock") return !!detail.seedStock;
     if (item.editKind === "edit-batch") return !!item.batchId;
@@ -487,7 +499,8 @@
   function editLabel(item: LifecycleTimelineItem): string {
     if (item.editKind === "open-purchase") return "Open invoice";
     if (item.editKind === "link-seed-stock") return "Link invoice";
-    if (item.editKind === "link-source") return "Link invoice or lot";
+    if (item.editKind === "link-source")
+      return canUsePurchases ? "Link invoice or lot" : "Link seed stock";
     if (item.editKind === "count-container") return "Adjust stock";
     if (item.editKind === "add-cost") return "Add cost";
     if (item.editKind === "edit-seed-stock") return "Edit seed stock";
@@ -1090,7 +1103,7 @@
                   </button>
                 {/each}
               {/if}
-              {#if isOwner && detail.seedStock && !detail.seedStock.purchaseLineId}
+              {#if canUsePurchases && detail.seedStock && !detail.seedStock.purchaseLineId}
                 <button
                   type="button"
                   class="secondary"
@@ -1102,7 +1115,7 @@
                   <Link2 size={15} aria-hidden="true" />
                   Link purchase invoice
                 </button>
-              {:else if isOwner && !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink}
+              {:else if !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink && canLinkBatchSource(detail.batches[0].batchId)}
                 <button
                   type="button"
                   class="secondary"
@@ -1112,7 +1125,9 @@
                   }}
                 >
                   <Link2 size={15} aria-hidden="true" />
-                  Link to seed stock or invoice
+                  {canUsePurchases
+                    ? "Link to seed stock or invoice"
+                    : "Link to seed stock"}
                 </button>
               {/if}
               {#if isOwner && activeBatch}

@@ -69,6 +69,7 @@
   import type { Stage } from "../lib/production";
   import {
     mapProductionStageToLifecycleFilter,
+    type LifecycleRef,
     type LifecycleStageFilter,
   } from "../lib/lifecycles";
   import Plants from "./manage/Plants.svelte";
@@ -147,12 +148,21 @@
   const sendEvery = 30 * 1000;
   const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
 
+  type TrayOrigin =
+    | {
+        kind: "lifecycles";
+        ref: LifecycleRef | null;
+        stage: LifecycleStageFilter | null;
+      }
+    | { kind: "trays"; stage: Stage | null }
+    | false;
+
   type View =
     | { name: "home" }
     | {
         name: "container";
         label: string;
-        fromProduction?: "lifecycles" | "trays" | false;
+        fromProduction?: TrayOrigin;
       }
     | { name: "start"; prefill?: BatchPrefill }
     | { name: "camera" }
@@ -169,6 +179,7 @@
         section: ManageSection | null;
         batchId?: string | null;
         plantId?: string | null;
+        lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
       };
 
@@ -217,7 +228,7 @@
   }
 
   function openPage(page: HubPage) {
-    view = pageView(page);
+    again(pageView(page));
   }
 
   // svelte-ignore state_referenced_locally
@@ -290,26 +301,36 @@
     switch (current.name) {
       case "home":
         return [{ label: "Record work" }];
-      case "container":
-        return current.fromProduction === "trays"
-          ? [
-              {
-                label: "Production",
-                go: () => again({ name: "manage", section: "lifecycles" }),
-              },
-              {
-                label: "Trays & bulk work",
-                go: () => again({ name: "production" }),
-              },
-            ]
-          : current.fromProduction === "lifecycles"
-            ? [
-                {
-                  label: "Production",
-                  go: () => again({ name: "manage", section: "lifecycles" }),
-                },
-              ]
-            : [recordWorkCrumb];
+      case "container": {
+        const origin = current.fromProduction;
+        if (origin && origin.kind === "trays") {
+          return [
+            {
+              label: "Production",
+              go: () => again({ name: "manage", section: "lifecycles" }),
+            },
+            {
+              label: "Trays & bulk work",
+              go: () => again({ name: "production", stage: origin.stage }),
+            },
+          ];
+        }
+        if (origin && origin.kind === "lifecycles") {
+          return [
+            {
+              label: "Production",
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef: origin.ref,
+                  lifecycleStage: origin.stage,
+                }),
+            },
+          ];
+        }
+        return [recordWorkCrumb];
+      }
       case "start":
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
@@ -625,10 +646,7 @@
     }
   }
 
-  function open(
-    code: string,
-    fromProduction: "lifecycles" | "trays" | false = false,
-  ) {
+  function open(code: string, fromProduction: TrayOrigin = false) {
     const scanned = code.trim();
 
     if (isPlaceCode(scanned)) {
@@ -916,16 +934,21 @@
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
+      lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code) =>
+      onOpenTray={(code, lifecycleRef, lifecycleStage) =>
         open(
           code,
           view.name === "manage" && view.section === "lifecycles"
-            ? "lifecycles"
+            ? {
+                kind: "lifecycles",
+                ref: lifecycleRef ?? null,
+                stage: lifecycleStage ?? null,
+              }
             : false,
         )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
@@ -974,7 +997,8 @@
   {:else if view.name === "production"}
     <Production
       initialStage={view.stage ?? null}
-      onOpen={(code) => open(code, "trays")}
+      onOpen={(code, stage) =>
+        open(code, { kind: "trays", stage: stage ?? null })}
       onBack={() => (view = { name: "manage", section: "lifecycles" })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
@@ -1004,10 +1028,35 @@
           ? () => (view = { name: "settings", page: "potSizes" })
           : undefined}
         onDone={finishWork}
-        onCancel={view.fromProduction === "trays"
-          ? () => (view = { name: "production" })
-          : view.fromProduction === "lifecycles"
-            ? () => (view = { name: "manage", section: "lifecycles" })
+        onCancel={view.fromProduction && view.fromProduction.kind === "trays"
+          ? () =>
+              (view = {
+                name: "production",
+                stage:
+                  view.name === "container" &&
+                  view.fromProduction &&
+                  view.fromProduction.kind === "trays"
+                    ? view.fromProduction.stage
+                    : null,
+              })
+          : view.fromProduction && view.fromProduction.kind === "lifecycles"
+            ? () =>
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.ref
+                      : null,
+                  lifecycleStage:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.stage
+                      : null,
+                })
             : goHome}
         onNotFound={(message) => {
           problem = message;
@@ -1346,8 +1395,8 @@
       onHome={goHome}
       onNewBatch={() => (view = { name: "start" })}
       onManage={() => (view = { name: "manage", section: null })}
-      onProduction={() => (view = { name: "manage", section: "lifecycles" })}
-      onPlants={() => (view = { name: "plants" })}
+      onProduction={() => again({ name: "manage", section: "lifecycles" })}
+      onPlants={() => again({ name: "plants" })}
       onSettings={() => (view = { name: "settings", page: null })}
     />
   </div>

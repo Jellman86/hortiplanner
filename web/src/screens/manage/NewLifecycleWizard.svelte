@@ -16,7 +16,13 @@
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
-  import { draftFormLines } from "../../lib/invoiceDraft";
+  import {
+    draftFormLines,
+    invoiceTotalsSentence,
+    readNotes,
+    unsureSentence,
+    type ReadNotice,
+  } from "../../lib/invoiceDraft";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { purchaseLineKinds } from "../../lib/purchaseLines";
   import {
@@ -27,7 +33,11 @@
     remapLineVatRates,
   } from "../../lib/purchaseVat";
   import type { ReadingState } from "../../lib/readingProgress";
-  import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
+  import {
+    formatSeedAmount,
+    isActiveSeedStock,
+    seedStockPrefill,
+  } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import {
     prepareReceiptFile,
@@ -62,6 +72,7 @@
   interface StockMatchDraft {
     stock: Schemas["SeedStockResponse"];
     plantId: string;
+    archivedPlantName: string | null;
     locationId: string;
     lot: string;
     seedsPerPacket: string;
@@ -145,6 +156,8 @@
   let skipNextDateRemap = false;
   let reference = $state("");
   let draftLines = $state<DraftLine[]>([makeEmptyLine("Seed", 0)]);
+  let readOutcome = $state<ReadNotice | null>(null);
+  let invoiceTotals = $state<Schemas["InvoiceTotals"] | null>(null);
   let savedPurchaseId = $state<string | null>(null);
   let savedPlantPrefills = $state<BatchPrefill[]>([]);
   let selectedPlantIndex = $state(0);
@@ -184,6 +197,20 @@
         vatTyped: true,
       })),
     ),
+  );
+  const vatTotalPreview = $derived(
+    vatPreview.vat.reduce((sum, item) => sum + item.vat, 0),
+  );
+  const totalsCheckSentence = $derived(
+    invoiceTotalsSentence(invoiceTotals, vatPreview.total, vatTotalPreview),
+  );
+  const selectedStockDraft = $derived(
+    stockDrafts[selectedStockIndex] ?? stockDrafts[0] ?? null,
+  );
+  const selectedStockCanSow = $derived(
+    selectedStockDraft !== null &&
+      isActiveSeedStock(selectedStockDraft.stock) &&
+      Number(selectedStockDraft.stock.remainingAmount) > 0,
   );
 
   // Remap untyped VAT rates when the invoice date changes manually.
@@ -344,7 +371,7 @@
 
       const draft = result.draft;
       pendingFile = prepared;
-      const nextDate = draft.date ?? purchasedOn;
+      const nextDate = draft.date ?? today();
       const nextDraftRates =
         draft.vatRates != null
           ? {
@@ -354,41 +381,54 @@
           : null;
       const effectiveRates =
         nextDraftRates ?? ratesOn(rateChanges, nextDate, fallbackRates);
-
-      if (draft.date && draft.date !== purchasedOn) {
-        skipNextDateRemap = true;
-        purchasedOn = draft.date;
-      }
-      draftRates = nextDraftRates;
-      if (draft.reference) reference = draft.reference;
-      if (draft.supplierId) {
-        supplierId = draft.supplierId;
-        newSupplierName = "";
-      } else if (draft.supplierName) {
-        supplierId = "";
-        newSupplierName = draft.supplierName;
-      }
-
-      const mapped = draftFormLines(draft, {
+      const readRates = {
         standard: effectiveRates.standard,
         reduced: effectiveRates.reduced,
         known: ratesKnown !== false,
-      });
-      if (mapped.length > 0) {
-        draftLines = mapped.map((line) => ({
-          key: crypto.randomUUID(),
-          description: line.description,
-          quantity: line.quantity,
-          net: line.net,
-          vatRate: line.vatRate,
-          vat: line.vat,
-          vatTyped: line.vatTyped,
-          kind: line.kind,
-          unsureReason: line.unsureReason,
-        }));
+      };
+
+      // Reset every invoice field from the new draft so nothing leaks from an earlier invoice.
+      if (nextDate !== purchasedOn) {
+        skipNextDateRemap = true;
+        purchasedOn = nextDate;
       }
+      draftRates = nextDraftRates;
+      reference = draft.reference ?? "";
+
+      const matchedSupplier = draft.supplierId
+        ? suppliers.find((s) => s.id === draft.supplierId)
+        : undefined;
+      if (matchedSupplier) {
+        supplierId = matchedSupplier.id;
+        newSupplierName = "";
+      } else {
+        supplierId = "";
+        newSupplierName = draft.supplierName ?? "";
+      }
+
+      const mapped = draftFormLines(draft, readRates);
+      draftLines =
+        mapped.length > 0
+          ? mapped.map((line) => ({
+              key: crypto.randomUUID(),
+              description: line.description,
+              quantity: line.quantity,
+              net: line.net,
+              vatRate: line.vatRate,
+              vat: line.vat,
+              vatTyped: line.vatTyped,
+              kind: line.kind,
+              unsureReason: line.unsureReason,
+            }))
+          : [makeEmptyLine("Seed", 0)];
+      invoiceTotals = draft.totals ?? null;
+      readOutcome = readNotes(
+        draft,
+        readRates,
+        matchedSupplier ? matchedSupplier.name : null,
+      );
       showInvoiceForm = true;
-      notice = `Read ${draftLines.length} ${draftLines.length === 1 ? "line" : "lines"} from the invoice. Check the details below and continue.`;
+      notice = readOutcome.tone === "done" ? readOutcome.summary : "";
     } catch {
       if (stale() || controller.signal.aborted) return;
       if (!showInvoiceForm) {
@@ -420,23 +460,29 @@
   function buildStockDrafts(
     stocks: Schemas["SeedStockResponse"][],
   ): StockMatchDraft[] {
-    return stocks.map((stock) => ({
-      stock,
-      plantId:
-        stock.plantId && plants.some((p) => p.id === stock.plantId)
-          ? stock.plantId
-          : "",
-      locationId: stock.locationId ?? "",
-      lot: stock.sourceReference ?? "",
-      seedsPerPacket:
-        stock.seedsPerPacket != null ? String(stock.seedsPerPacket) : "",
-      sowBy: stock.sowBy ?? "",
-      originCountry: stock.originCountry || "GB",
-      addingPlant: false,
-      newCommonName: "",
-      newVariety: "",
-      newBotanical: "",
-    }));
+    return stocks.map((stock) => {
+      const hasPlant = !!stock.plantId;
+      const plantIsActive =
+        hasPlant && plants.some((p) => p.id === stock.plantId);
+      return {
+        stock,
+        plantId: stock.plantId ?? "",
+        archivedPlantName:
+          hasPlant && !plantIsActive
+            ? (stock.plantName ?? "Archived plant")
+            : null,
+        locationId: stock.locationId ?? "",
+        lot: stock.sourceReference ?? "",
+        seedsPerPacket:
+          stock.seedsPerPacket != null ? String(stock.seedsPerPacket) : "",
+        sowBy: stock.sowBy ?? "",
+        originCountry: stock.originCountry || "GB",
+        addingPlant: false,
+        newCommonName: "",
+        newVariety: "",
+        newBotanical: "",
+      };
+    });
   }
 
   async function saveInvoiceAndAdvance(event: SubmitEvent) {
@@ -629,9 +675,20 @@
       api.GET("/api/seed-stock", { params: { query: { purchaseId } } }),
       api.GET("/api/purchases/{id}", { params: { path: { id: purchaseId } } }),
     ]);
+    if (
+      !stocksRes.response.ok ||
+      !purchaseRes.response.ok ||
+      !purchaseRes.data
+    ) {
+      problem = receiptWarning
+        ? `${receiptWarning} The invoice's lines could not be loaded just now, so please try continuing again.`
+        : "The invoice was saved, but its seed stock and lines could not be loaded just now. Please try continuing again.";
+      return;
+    }
+
     const stocks = stocksRes.data ?? [];
     const purchase = purchaseRes.data;
-    const allPlantLines = (purchase?.lines ?? []).filter(
+    const allPlantLines = (purchase.lines ?? []).filter(
       (l) => l.kind === "Plants",
     );
     const unstartedPlantLines = allPlantLines.filter(
@@ -890,7 +947,13 @@
 
   function startSowingSelectedStock() {
     const draft = stockDrafts[selectedStockIndex] ?? stockDrafts[0];
-    if (!draft) return;
+    if (
+      !draft ||
+      !isActiveSeedStock(draft.stock) ||
+      Number(draft.stock.remainingAmount) <= 0
+    ) {
+      return;
+    }
     sowingLifecycleRef = { kind: "seed-stock", id: draft.stock.id };
     sowingTarget = seedStockPrefill(draft.stock);
   }
@@ -1072,6 +1135,19 @@
       </div>
 
       {#if showInvoiceForm}
+        {#if readOutcome && (readOutcome.toCheck.length > 0 || readOutcome.tone === "caution")}
+          <div class="card stack read-caution" role="status">
+            <strong>{readOutcome.summary}</strong>
+            {#if readOutcome.toCheck.length > 0}
+              <ul class="read-check-list">
+                {#each readOutcome.toCheck as item (item)}
+                  <li>{item}</li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {/if}
+
         <form class="stack wizard-form" onsubmit={saveInvoiceAndAdvance}>
           <div class="wizard-field-grid">
             <label>
@@ -1192,7 +1268,7 @@
                   </label>
                 </div>
                 {#if line.unsureReason}
-                  <p class="muted">{line.unsureReason}</p>
+                  <p class="muted">{unsureSentence(line.unsureReason)}</p>
                 {/if}
                 {#if draftLines.length > 1}
                   <div class="row">
@@ -1211,12 +1287,19 @@
           </div>
 
           <div class="row wizard-footer">
-            <span class="muted">
-              Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} + VAT
-              {money(vatPreview.vat.reduce((sum, item) => sum + item.vat, 0))})
-            </span>
+            <div class="stack tight">
+              <span class="muted">
+                Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} + VAT
+                {money(vatTotalPreview)})
+              </span>
+              {#if totalsCheckSentence}
+                <span class="muted">{totalsCheckSentence}</span>
+              {/if}
+            </div>
             <button type="submit" disabled={busy || reading}>
-              Save invoice &amp; continue to Step 2
+              {createdPurchaseId
+                ? "Continue to Step 2"
+                : "Save invoice & continue to Step 2"}
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
@@ -1412,6 +1495,11 @@
               Catalogue plant
               <select bind:value={draft.plantId}>
                 <option value="">Not matched yet</option>
+                {#if draft.archivedPlantName && draft.stock.plantId}
+                  <option value={draft.stock.plantId}
+                    >{draft.archivedPlantName} (archived)</option
+                  >
+                {/if}
                 {#each plants as plant (plant.id)}
                   <option value={plant.id}
                     >{plantName(plant.commonName, plant.variety)}</option
@@ -1557,6 +1645,7 @@
           {/if}
         </div>
         <StartBatch
+          embedded
           prefill={sowingTarget}
           onDone={(msg, _eventId, _label, batchId) =>
             void handleStartBatchDone(msg, batchId)}
@@ -1613,13 +1702,19 @@
           <button
             type="button"
             class="origin-option primary-option"
+            disabled={!selectedStockCanSow}
             onclick={startSowingSelectedStock}
           >
             <Sprout size={18} aria-hidden="true" />
             <strong>Sow a tray now</strong>
             <span class="muted">
-              Record how much seed you sow, the tray and where it is going, then
-              open the live timeline.
+              {#if selectedStockCanSow}
+                Record how much seed you sow, the tray and where it is going,
+                then open the live timeline.
+              {:else}
+                This seed lot has no seed left to sow. Open its timeline in the
+                seed store instead.
+              {/if}
             </span>
           </button>
         </div>
@@ -1904,6 +1999,21 @@
   .status-banner {
     background: var(--accent-surface);
     color: var(--accent-text);
+  }
+
+  .read-caution {
+    border: 1px solid var(--warning);
+    background: var(--callout-warm);
+    padding: 0.75rem 0.9rem;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .read-check-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.25rem;
   }
 
   .error-banner {

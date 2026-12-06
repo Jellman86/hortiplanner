@@ -6,6 +6,7 @@
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
+  import { isOn } from "../../lib/features.svelte";
   import { formatSeedAmount, type SeedStockItem } from "../../lib/seedStock";
   import { attempt, type Schemas } from "../../lib/types";
   import { money } from "../../lib/work";
@@ -61,7 +62,9 @@
   let replaceSupplier = $state(false);
 
   const canUseSeedStock = $derived(source === "SeedLot");
-  const canUsePurchaseLine = $derived(isOwner && source !== "Cuttings");
+  const canUsePurchaseLine = $derived(
+    isOwner && isOn("Purchases") && source !== "Cuttings",
+  );
 
   const matchingStock = $derived.by(() => {
     const q = query.trim().toLowerCase();

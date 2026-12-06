@@ -51,7 +51,11 @@
     initialStage?: LifecycleStageFilter | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
-    onOpenTray: (label: string) => void;
+    onOpenTray: (
+      label: string,
+      lifecycleRef?: LifecycleRef | null,
+      lifecycleStage?: LifecycleStageFilter | null,
+    ) => void;
     onOpenTrays?: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenPurchases?: () => void;
@@ -271,7 +275,7 @@
   ];
 </script>
 
-<main class="stack lifecycles-screen">
+<main class="page-wide stack lifecycles-screen">
   <HubNav page="lifecycles" />
 
   {#if wizardOpen}
@@ -287,7 +291,7 @@
       onBack={closeDetail}
       onRefresh={refreshCurrent}
       {onStartBatch}
-      {onOpenTray}
+      onOpenTray={(label) => onOpenTray(label, selected, stageFilter)}
       {onOpenPurchase}
       {onTrace}
     />

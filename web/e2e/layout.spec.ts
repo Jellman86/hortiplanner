@@ -43,6 +43,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
             "record-work",
             "figures",
             "production",
+            "new-lifecycle",
             "plants",
             "invoices",
             "costs-to-fill-in",

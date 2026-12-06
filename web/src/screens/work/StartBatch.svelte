@@ -57,10 +57,12 @@
 
   let {
     prefill,
+    embedded = false,
     onDone,
     onCancel,
   }: {
     prefill?: BatchPrefill;
+    embedded?: boolean;
     onDone: (
       message: string,
       eventId: string,
@@ -1129,7 +1131,7 @@
     >{/if}
 {/snippet}
 
-<ActionFrame title={stages[stage - 1]} {problem} onCancel={back}>
+<ActionFrame title={stages[stage - 1]} {problem} onCancel={back} {embedded}>
   <WizardSteps
     steps={stages}
     current={stage}

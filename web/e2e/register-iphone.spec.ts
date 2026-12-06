@@ -123,6 +123,7 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await standIn(page, asked);
   await page.goto("/");
   await button(page, "Production").click();
+  await button(page, "Tools").click();
   await button(page, "Plant health register").click();
 
   await expect(

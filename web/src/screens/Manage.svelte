@@ -34,6 +34,7 @@
     isOwner = true,
     batchId = null,
     plantId = null,
+    lifecycleRef = null,
     lifecycleStage = null,
     onSection,
     onTrace,
@@ -48,12 +49,17 @@
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
+    lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
     onTrace: (batchId: string | null) => void;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
-    onOpenTray: (label: string) => void;
+    onOpenTray: (
+      label: string,
+      lifecycleRef?: LifecycleRef | null,
+      lifecycleStage?: LifecycleStageFilter | null,
+    ) => void;
     onMoveTraysHere: (id: string) => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
@@ -125,7 +131,7 @@
 {#if open === "lifecycles"}
   <Lifecycles
     {isOwner}
-    initialLifecycle={linkedLifecycle}
+    initialLifecycle={linkedLifecycle ?? lifecycleRef}
     initialStage={lifecycleStage}
     onBack={back}
     {onStartBatch}

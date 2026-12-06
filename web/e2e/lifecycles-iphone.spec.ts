@@ -634,7 +634,9 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
   await expectAccessible(page, "New plant lifecycle wizard Step 1");
   await page.getByRole("button", { name: "Enter invoice manually" }).click();
 
-  await page.getByLabel("Supplier").selectOption(supplierId);
+  await page
+    .getByRole("combobox", { name: "Supplier", exact: true })
+    .selectOption(supplierId);
   await page.getByLabel("Invoice reference").fill("SS299422");
   await page.getByLabel("Description").fill("Garlic Provence Wight");
   await page.getByLabel("Qty").fill("2");
