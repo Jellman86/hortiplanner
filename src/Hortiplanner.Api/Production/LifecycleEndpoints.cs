@@ -496,13 +496,14 @@ internal static class LifecycleEndpoints
         var purchase = stock.PurchaseLineId is { } lid ? data.PurchaseLines.GetValueOrDefault(lid) : null;
         var activePurchase = purchase is { IsVoided: false } ? purchase : null;
         var metrics = ComputeBatchGroupMetrics(batches, data);
-        var activeSeedRemaining = stock.RemainingAmount > 0
+        var activeSeedRemaining = (stock.RemainingAmount > 0 || stock.RemainingUncertain)
             && stock.Status is not (SeedStockAccounting.SeedStockStatus.UsedUp or SeedStockAccounting.SeedStockStatus.Discarded);
         var isFinished = !activeSeedRemaining && metrics.GrowingNow == 0 && !metrics.AnyNotCounted;
         var stage = ResolveStage(activeSeedRemaining, metrics);
         var gapReason = ResolveSeedStockGap(stock, activePurchase, data);
         var (totalCost, unitCost) = ComputeSeedLifecycleCost(stock, activePurchase, batches, metrics, data, showCosts);
-        var startedAt = ResolveStartedAt(activePurchase, stock.CreatedAt);
+        var earliestKnownAt = metrics.FirstAt is { } firstAt && firstAt < stock.CreatedAt ? firstAt : stock.CreatedAt;
+        var startedAt = ResolveStartedAt(activePurchase, earliestKnownAt);
         var latestAt = ResolveSeedStockLatestAt(stock, batches, metrics, data, startedAt);
         var hasValidSeedPassport = stock.HasValidPassport || batches.Any(b => data.HeldBatchPassportIds.Contains(b.Id));
         var needsSeedPassport = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description) == SeedPassportRequirement.Required
@@ -523,7 +524,8 @@ internal static class LifecycleEndpoints
             metrics.GrowingNow, metrics.GerminatedTotal, metrics.LostTotal, metrics.SoldTotal, metrics.AnyNotCounted,
             totalCost, unitCost,
             batches.Select(b => b.TraceabilityCode).OrderBy(c => c, StringComparer.Ordinal).ToList(),
-            metrics.ContainerLabels, startedAt, latestAt, stock.RemainingUncertain, needsSeedPassport);
+            metrics.ContainerLabels, startedAt, latestAt, stock.RemainingUncertain, needsSeedPassport,
+            stock.Status.ToString());
     }
 
     private static DateTimeOffset ResolveSeedStockLatestAt(

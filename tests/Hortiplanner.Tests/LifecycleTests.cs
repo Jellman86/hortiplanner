@@ -632,6 +632,7 @@ public sealed class LifecycleTests(PostgresFixture database)
         var summary = detail.GetProperty("summary");
         Assert.True(summary.GetProperty("seedRemainingUncertain").GetBoolean());
         Assert.True(summary.GetProperty("needsSeedPassport").GetBoolean());
+        Assert.True(summary.GetProperty("startedAt").GetDateTimeOffset() <= summary.GetProperty("latestActivityAt").GetDateTimeOffset());
         Assert.True(summary.GetProperty("latestActivityAt").GetDateTimeOffset() <= germAt.AddSeconds(1));
 
         var timeline = detail.GetProperty("timeline").EnumerateArray().ToList();

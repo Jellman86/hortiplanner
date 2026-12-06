@@ -366,6 +366,7 @@ internal static class ResolveQueueEndpoints
                 initialAmount: item.InitialAmount,
                 remainingAmount: item.RemainingAmount,
                 usedAmount: item.UsedAmount,
+                remainingUncertain: item.RemainingUncertain,
                 seedsPerPacket: item.SeedsPerPacket,
                 supplierId: item.SupplierId,
                 supplierName: item.SupplierName,
@@ -373,8 +374,7 @@ internal static class ResolveQueueEndpoints
                 sowBy: item.SowBy,
                 originCountry: item.OriginCountry,
                 locationName: item.LocationName,
-                startedAt: item.CreatedAt,
-                remainingUncertain: item.RemainingUncertain))
+                startedAt: item.CreatedAt))
             .ToList();
 
     private static List<ResolveQueueItem> BuildMissingPassportItems(QueueContext context) =>
@@ -392,6 +392,7 @@ internal static class ResolveQueueEndpoints
                 initialAmount: item.InitialAmount,
                 remainingAmount: item.RemainingAmount,
                 usedAmount: item.UsedAmount,
+                remainingUncertain: item.RemainingUncertain,
                 seedsPerPacket: item.SeedsPerPacket,
                 supplierId: item.SupplierId,
                 supplierName: item.SupplierName,

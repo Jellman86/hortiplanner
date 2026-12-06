@@ -602,6 +602,8 @@
                             item.seedRemainingAmount ?? 0,
                             item.seedUnit as Schemas["SeedStockUnit"],
                             item.seedRemainingUncertain,
+                            item.seedStatus as
+                              Schemas["SeedStockStatus"] | null | undefined,
                           )}
                         </span>
                       {:else if item.hasPurchaseLink}

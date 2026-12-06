@@ -17,6 +17,7 @@ namespace Hortiplanner.Api.Mcp;
 internal static class McpWriteTools
 {
     private const int MaxShortFieldLength = 200;
+    private const int MaxDescriptionLength = 300;
     private const int MaxLongFieldLength = 2000;
     private const int MaxPassportNumberLength = 100;
     private const int MaxOtherRegistrationsLength = 500;
@@ -592,7 +593,7 @@ internal static class McpWriteTools
             nextInitialAmount = amt;
         }
 
-        if (HasProperty(args, "description") && !TryGetRequiredText(args, "description", MaxShortFieldLength, out description, out error))
+        if (HasProperty(args, "description") && !TryGetRequiredText(args, "description", MaxDescriptionLength, out description, out error))
         {
             return false;
         }

@@ -140,9 +140,13 @@ internal static partial class WorkEndpoints
             return TypedResults.BadRequest();
         }
 
-        if (request.SeedStockUsed is not null && (request.SeedStockId is null || request.SeedStockUsed <= 0m))
+        if (request.SeedStockUsed is { } explicitSeedUsed)
         {
-            return TypedResults.BadRequest();
+            var roundedUsed = decimal.Round(explicitSeedUsed, 3, MidpointRounding.AwayFromZero);
+            if (request.SeedStockId is null || roundedUsed < 0.001m || roundedUsed > 1_000_000m)
+            {
+                return TypedResults.BadRequest();
+            }
         }
 
         var fromPurchase = purchase is not null;
@@ -294,6 +298,12 @@ internal static partial class WorkEndpoints
             }
         }
 
+        var (seedUsed, seedError) = ResolveStartSeedUsed(request, stock, balance);
+        if (seedError is not null)
+        {
+            return (null, false, seedError);
+        }
+
         var updated = request with
         {
             OccurredAt = occurredAt,
@@ -302,24 +312,27 @@ internal static partial class WorkEndpoints
             SowBy = request.SowBy ?? stock.SowBy,
             OriginCountry = string.IsNullOrWhiteSpace(request.OriginCountry) ? stock.OriginCountry : request.OriginCountry,
             PacketSays = Clean(request.PacketSays) ?? stock.PacketSays,
-            SeedStockUsed = ResolveStartSeedUsed(request, stock, balance),
+            SeedStockUsed = seedUsed,
         };
         return (updated, fromPurchase, null);
     }
 
-    private static decimal? ResolveStartSeedUsed(
+    private static (decimal? Used, IResult? Error) ResolveStartSeedUsed(
         StartBatchRequest request,
         SeedStock stock,
         SeedStockAccounting.DerivedSeedBalance balance)
     {
         if (request.SeedStockUsed is { } explicitUsed)
         {
-            return decimal.Round(explicitUsed, 3);
+            var rounded = decimal.Round(explicitUsed, 3, MidpointRounding.AwayFromZero);
+            return rounded > balance.RemainingAmount
+                ? (null, Refused("ExceedsRemainingSeed"))
+                : (rounded, null);
         }
 
         if (request.LeaveSeedStockUnmeasured)
         {
-            return null;
+            return (null, null);
         }
 
         var startQty = request.SownAs is null or SownMeasure.Counted ? request.Quantity : (int?)null;
@@ -330,9 +343,7 @@ internal static partial class WorkEndpoints
             request.SownAmount,
             request.PacketShare,
             startQty);
-        return derived is >= 0.001m && (balance.RemainingUncertain || derived <= balance.RemainingAmount)
-            ? derived
-            : null;
+        return (derived is >= 0.001m && derived <= balance.RemainingAmount ? derived : null, null);
     }
 
     /// <summary>

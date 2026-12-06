@@ -105,7 +105,7 @@ internal static partial class SeedPassportRules
                 return SeedPassportRequirement.Required;
             }
 
-            if (ReviewSpecies.Any(species => MatchesPrefix(botanical, species))
+            if (IsReviewSpecies(botanical)
                 || IsUnresolvedPartiallyRegulatedGenus(botanical))
             {
                 return SeedPassportRequirement.NeedsReview;
@@ -118,6 +118,9 @@ internal static partial class SeedPassportRules
         _ = HasRegulatedHint(commonName, description);
         return SeedPassportRequirement.NeedsReview;
     }
+
+    internal static bool IsReviewSpecies(string? botanicalName) =>
+        Normalise(botanicalName) is { } botanical && ReviewSpecies.Any(species => MatchesPrefix(botanical, species));
 
     internal static bool HasRegulatedDescription(string? description)
     {

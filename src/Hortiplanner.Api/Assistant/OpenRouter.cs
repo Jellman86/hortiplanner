@@ -30,9 +30,10 @@ internal static class OpenRouter
     /// <summary>The models that can use Hortiplanner's tools, cheapest first, kept for an hour.</summary>
     public static async Task<List<ModelChoice>> ModelsAsync(HttpClient client, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var now = clock.GetUtcNow();
         lock (CacheLock)
         {
-            if (cache is { } kept && clock.GetUtcNow() - kept.At < TimeSpan.FromHours(1))
+            if (cache is { } kept && now >= kept.At && now - kept.At < TimeSpan.FromHours(1))
             {
                 return kept.Models;
             }
@@ -62,9 +63,10 @@ internal static class OpenRouter
     /// </summary>
     public static async Task<List<ModelChoice>?> TryModelsAsync(HttpClient client, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var now = clock.GetUtcNow();
         lock (CacheLock)
         {
-            if (failedAt is { } failed && clock.GetUtcNow() - failed < TimeSpan.FromMinutes(5))
+            if (failedAt is { } failed && now >= failed && now - failed < TimeSpan.FromMinutes(5))
             {
                 return null;
             }

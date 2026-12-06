@@ -1543,4 +1543,57 @@ public sealed class CostTests(PostgresFixture database)
         var discardedCost = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{discardBatchId}/costing"), Cancellation);
         Assert.Equal(2.00m, discardedCost.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
     }
+
+    [Fact]
+    public async Task Mixed_measured_and_unmeasured_active_batches_keep_measured_usage_weights()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner, "Poppy");
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Poppy 100g sack",
+            unit = "Grams",
+            initialAmount = 100m,
+            plantId = plant,
+            originCountry = "GB",
+            cost = new { eventId = Guid.CreateVersion7(), answer = "Amount", acquiredOn = DateOnly.FromDateTime(DateTime.UtcNow), amount = 100.00m, vatBand = "Zero", includesVat = true },
+        })).GetProperty("id").GetGuid();
+
+        var measuredBatch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+            plantId = plant,
+            quantity = 40,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Grams",
+            sownAmount = 1m,
+            seedStockId = stockId,
+        })).GetProperty("batchId").GetGuid();
+
+        var unmeasuredBatch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+            plantId = plant,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+            seedStockId = stockId,
+        })).GetProperty("batchId").GetGuid();
+
+        var activeMeasuredCost = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{measuredBatch}/costing"), Cancellation);
+        Assert.Equal(1.00m, activeMeasuredCost.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Finish" }));
+        var finishedMeasured = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{measuredBatch}/costing"), Cancellation);
+        var finishedUnmeasured = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{unmeasuredBatch}/costing"), Cancellation);
+        Assert.Equal(1.00m, finishedMeasured.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+        Assert.Equal(99.00m, finishedUnmeasured.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+    }
 }

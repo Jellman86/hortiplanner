@@ -29,7 +29,8 @@ internal static partial class WorkEndpoints
 
         return new ReceivedPassport
         {
-            BatchId = batchId,
+            BatchId = request.SeedStockId is null ? batchId : null,
+            SeedStockId = request.SeedStockId,
             SupplierId = supplier,
             ReceivedOn = details.ReceivedOn,
             PartA = partA,

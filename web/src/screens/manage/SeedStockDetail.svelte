@@ -163,6 +163,7 @@
         if (response.ok) {
           editing = false;
           notice = "Seed stock details saved.";
+          void loadNeeds();
           await onRefresh();
         } else if (response.status === 409) {
           problem =
@@ -386,6 +387,7 @@
         if (response.ok) {
           showPassportForm = false;
           notice = "Received plant passport recorded.";
+          void loadNeeds();
           await onRefresh();
         } else {
           problem =

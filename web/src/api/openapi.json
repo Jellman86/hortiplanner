@@ -13970,6 +13970,12 @@
           "needsSeedPassport": {
             "type": "boolean",
             "default": false
+          },
+          "seedStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

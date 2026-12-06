@@ -245,6 +245,15 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
                       "context_length": 128000,
                       "top_provider": { "max_completion_tokens": 32768 },
                       "supported_parameters": ["max_tokens", "reasoning", "tools", "tool_choice"]
+                    },
+                    {
+                      "id": "test/reasoning",
+                      "name": "Test reasoning",
+                      "architecture": { "input_modalities": ["text", "image"] },
+                      "pricing": { "prompt": "0.000002", "completion": "0.000004" },
+                      "context_length": 100000,
+                      "top_provider": { "max_completion_tokens": 8192 },
+                      "supported_parameters": ["tools", "reasoning"]
                     }
                   ]
                 }
@@ -569,6 +578,23 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         Assert.Equal(JsonValueKind.Null, Json(await manualSkip.Content.ReadAsStringAsync(Cancellation)).GetProperty("seedStockUsed").ValueKind);
         var uncertainStock = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{halfStockId}"), Cancellation)).GetProperty("item");
         Assert.True(uncertainStock.GetProperty("remainingUncertain").GetBoolean());
+
+        var overBatch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-6),
+            plantId = cornflower,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+        })).GetProperty("batchId").GetGuid();
+
+        using var overLink = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{overBatch}/link-source"), new { seedStockId = wholeStockId, seedStockUsed = 0.5m }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, overLink.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await overLink.Content.ReadAsStringAsync(Cancellation)).GetProperty("reason").GetString());
     }
 
     private static async Task<(Guid StockId, Guid BatchId)> CreatePacketStockAndBatchAsync(

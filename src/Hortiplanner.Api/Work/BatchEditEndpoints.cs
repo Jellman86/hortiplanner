@@ -106,14 +106,7 @@ internal static class BatchEditEndpoints
         CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await store.LockRequestAsync(id, cancellationToken);
-        if (await db.Batches.AsNoTracking().Where(b => b.Id == id).Select(b => b.SeedStockId).FirstOrDefaultAsync(cancellationToken) is { } stockId)
-        {
-            await SeedStockAccounting.LockStockAsync(db, [stockId], cancellationToken);
-        }
-
-        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM batches WHERE id = {0} FOR UPDATE", [id], cancellationToken);
-        if (await db.Batches.FirstOrDefaultAsync(batch => batch.Id == id, cancellationToken) is not { } batch)
+        if (await LockAndLoadBatchForEditAsync(id, db, store, cancellationToken) is not { } batch)
         {
             return TypedResults.NotFound();
         }
@@ -162,9 +155,40 @@ internal static class BatchEditEndpoints
         return result;
     }
 
+    private static async Task<Batch?> LockAndLoadBatchForEditAsync(
+        Guid id,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        await store.LockRequestAsync(id, cancellationToken);
+        // Canonical lock order: request -> purchase -> seed_stock -> batch -> container.
+        var links = await db.Batches.AsNoTracking()
+            .Where(b => b.Id == id)
+            .Select(b => new { b.SeedStockId, b.PurchaseLineId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (links?.PurchaseLineId is { } initialLineId)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                SELECT 1 FROM purchases p
+                JOIN purchase_lines l ON l.purchase_id = p.id
+                WHERE l.id = {initialLineId}
+                FOR SHARE OF p
+                """, cancellationToken);
+        }
+
+        if (links?.SeedStockId is { } stockId)
+        {
+            await SeedStockAccounting.LockStockAsync(db, [stockId], cancellationToken);
+        }
+
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM batches WHERE id = {0} FOR UPDATE", [id], cancellationToken);
+        return await db.Batches.FirstOrDefaultAsync(batch => batch.Id == id, cancellationToken);
+    }
+
     private static bool IsValidSeedUsedUpdate(Batch batch, decimal? seedStockUsed) =>
         batch.SeedStockId is not null
-        && (seedStockUsed is null || (seedStockUsed.Value > 0m && seedStockUsed.Value <= 1_000_000m && decimal.Round(seedStockUsed.Value, 3) == seedStockUsed.Value));
+        && (seedStockUsed is null || (seedStockUsed.Value >= 0.001m && seedStockUsed.Value <= 1_000_000m && decimal.Round(seedStockUsed.Value, 3) == seedStockUsed.Value));
 
     private static EditBatchRequest ClampPurchaseStart(Purchase? purchase, Start? start, EditBatchRequest request, TimeProvider clock)
     {
@@ -206,14 +230,13 @@ internal static class BatchEditEndpoints
             .Where(u => u.BatchId != batch.Id)
             .ToList();
         var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stockId).ToListAsync(cancellationToken);
-        var anyOtherUnmeasured = otherUsage.Any(u => u.Used is null);
         var adjustDelta = adjustments.Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null).Sum(a => a.Amount!.Value);
         var available = Math.Max(0m, stock.InitialAmount + adjustDelta - otherUsage.Where(u => u.Used != null).Sum(u => u.Used!.Value));
 
         if (request.UpdateSeedStockUsed)
         {
             var target = request.SeedStockUsed is { } v ? decimal.Round(v, 3) : (decimal?)null;
-            if (target is not null && !anyOtherUnmeasured && target > available)
+            if (target is not null && target > available)
             {
                 return (new SeedUsedResolution(false, null, null), TypedResults.Conflict(new EditRefused("ExceedsRemainingSeed")));
             }
@@ -238,7 +261,7 @@ internal static class BatchEditEndpoints
         }
 
         var newDerived = SeedStockAccounting.DeriveUsedAmount(stock.Unit, stock.SeedsPerPacket, wanted.SownAs, wanted.SownAmount, wanted.PacketShare, effectiveQty);
-        if (newDerived is not null && !anyOtherUnmeasured && newDerived > available)
+        if (newDerived is not null && newDerived > available)
         {
             return (new SeedUsedResolution(false, null, null), null);
         }

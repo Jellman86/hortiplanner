@@ -552,8 +552,19 @@
         })
       : null,
   );
+  const usedExceedsRemaining = $derived(
+    Boolean(
+      chosenStock &&
+      seed &&
+      usedFromStock !== null &&
+      usedFromStock > Number(chosenStock.remainingAmount),
+    ),
+  );
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
+    if (usedExceedsRemaining) {
+      return "The remaining balance recorded in Seed store is lower than this sowing, so usage will be left unmeasured to confirm after sowing.";
+    }
     if (usedFromStock === null) {
       return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
     }
@@ -1386,9 +1397,10 @@
                   prefill?.purchaseLineId ??
                   null),
               seedStockId: chosenStock?.id ?? null,
-              seedStockUsed: chosenStock ? usedFromStock : null,
+              seedStockUsed:
+                chosenStock && !usedExceedsRemaining ? usedFromStock : null,
               leaveSeedStockUnmeasured: Boolean(
-                chosenStock && usedFromStock === null,
+                chosenStock && (usedFromStock === null || usedExceedsRemaining),
               ),
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.

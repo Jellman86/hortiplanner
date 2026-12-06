@@ -80,7 +80,8 @@ internal static class LifecycleModels
         DateTimeOffset StartedAt,
         DateTimeOffset LatestActivityAt,
         bool SeedRemainingUncertain = false,
-        bool NeedsSeedPassport = false);
+        bool NeedsSeedPassport = false,
+        string? SeedStatus = null);
 
     internal sealed record LifecycleContainer(
         Guid ContainerId,

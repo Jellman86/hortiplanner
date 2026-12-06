@@ -219,6 +219,29 @@ public sealed class SowingEditTests(PostgresFixture database)
         Assert.Equal(1m, stockAfter.GetProperty("remainingAmount").GetDecimal());
         var trace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}/trace"), Cancellation);
         Assert.Contains(trace.GetProperty("corrections").EnumerateArray(), c => string.Equals(c.GetProperty("field").GetString(), "Seed used", StringComparison.Ordinal));
+
+        // Even when a sibling sowing is unmeasured, explicit edits cannot exceed remaining pool.
+        await AssertSiblingPoolEnforcementAsync(nursery, plant, stockId, batch);
+    }
+
+    private static async Task AssertSiblingPoolEnforcementAsync(TwoPersonNursery nursery, Guid plant, Guid stockId, Guid batch)
+    {
+        await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = Sown.AddHours(2),
+            plantId = plant,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+            seedStockId = stockId,
+        });
+        using var overWithSibling = await PutSeedUsedAsync(nursery.Staff, batch, plant, 4.5m);
+        Assert.Equal(HttpStatusCode.Conflict, overWithSibling.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await overWithSibling.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
     }
 
     private static Task<HttpResponseMessage> PutSeedUsedAsync(HttpClient client, Guid batch, Guid plant, decimal used) =>

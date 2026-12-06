@@ -221,7 +221,6 @@
           (p) => p.id === s.plantId && !p.archived,
         );
         if (!plantIsActive) {
-          seedPlantId = "";
           seedPlantArchivedName = s.plantName ?? "Archived plant";
         }
       }
@@ -239,17 +238,33 @@
     problem = "";
   }
 
-  function openSeedPassportForm() {
+  async function openSeedPassportForm() {
     closeEditors();
     ppSupplierId = summary.supplierId ?? "";
     ppReceivedOn = summary.purchasedOn ?? isoDay(new Date());
-    ppPartA =
-      summary.botanicalName ?? detail.seedStock?.plantName ?? summary.title;
+    ppPartA = summary.botanicalName ?? "";
     ppPartB = "";
     ppPartC = summary.sourceReference ?? "";
     ppPartD = summary.originCountry || "GB";
     ppPartE = "";
     passportFormOpen = true;
+    const stockId = detail.seedStock?.id;
+    if (!stockId) return;
+    try {
+      const { data, response } = await api.GET(
+        "/api/seed-stock/{id}/received-passport-draft",
+        { params: { path: { id: stockId } } },
+      );
+      if (response.ok && data && passportFormOpen) {
+        if (!ppSupplierId && data.supplierId) ppSupplierId = data.supplierId;
+        if (!ppPartA.trim() && data.partA) ppPartA = data.partA;
+        if (!ppPartB.trim() && data.partB) ppPartB = data.partB;
+        if (!ppPartC.trim() && data.partC) ppPartC = data.partC;
+        if (data.partD) ppPartD = data.partD;
+      }
+    } catch {
+      // Keep prefilled values ready for manual entry if draft lookup fails.
+    }
   }
 
   async function submitSeedPassport(event: SubmitEvent) {
@@ -396,7 +411,7 @@
     const plantIsActive =
       !lookupsLoaded ||
       (!!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived));
-    seedPlantId = plantIsActive ? (s.plantId ?? "") : "";
+    seedPlantId = s.plantId ?? "";
     seedPlantArchivedName =
       lookupsLoaded && s.plantId && !plantIsActive
         ? (s.plantName ?? "Archived plant")
@@ -529,6 +544,7 @@
             return;
           }
           closeEditors();
+          void loadNeeds();
           notice = "Seed stock details saved.";
           await onRefresh(notice);
         },
@@ -925,9 +941,13 @@
               </span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
-              {#if summary.seedRemainingUncertain}
+              {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
+                <span class="lifecycle-pill">Seed discarded</span>
+              {:else if summary.seedRemainingUncertain}
                 <span class="lifecycle-pill warn"
-                  >Packet balance needs checking</span
+                  >{summary.seedUnit === "Packets"
+                    ? "Packet balance needs checking"
+                    : "Seed balance needs checking"}</span
                 >
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
@@ -937,7 +957,11 @@
                   )} left
                 </span>
               {:else}
-                <span class="lifecycle-pill">Seed packet finished</span>
+                <span class="lifecycle-pill"
+                  >{summary.seedUnit === "Packets"
+                    ? "Seed packet finished"
+                    : "Seed finished"}</span
+                >
               {/if}
             {/if}
           {:else}
@@ -954,9 +978,13 @@
               <span class="lifecycle-pill ok">Provenance complete</span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
-              {#if summary.seedRemainingUncertain}
+              {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
+                <span class="lifecycle-pill">Seed discarded</span>
+              {:else if summary.seedRemainingUncertain}
                 <span class="lifecycle-pill warn"
-                  >Packet balance needs checking</span
+                  >{summary.seedUnit === "Packets"
+                    ? "Packet balance needs checking"
+                    : "Seed balance needs checking"}</span
                 >
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
@@ -966,7 +994,11 @@
                   )} left in seed store
                 </span>
               {:else}
-                <span class="lifecycle-pill">Seed packet finished</span>
+                <span class="lifecycle-pill"
+                  >{summary.seedUnit === "Packets"
+                    ? "Seed packet finished"
+                    : "Seed finished"}</span
+                >
               {/if}
             {/if}
           {/if}

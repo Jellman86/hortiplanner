@@ -164,11 +164,11 @@ internal static class SeedStockCostShares
             }
         }
 
-        if (isFinished)
+        var measuredUsed = consumers.Where(c => c.Used is > 0m).Sum(c => c.Used!.Value);
+        var unmeasuredCount = consumers.Count(c => c.Used is null or <= 0m);
+        if (measuredUsed > 0m && measuredUsed < effectivePool && unmeasuredCount > 0)
         {
-            var measuredUsed = consumers.Where(c => c.Used is > 0m).Sum(c => c.Used!.Value);
-            var unmeasuredCount = consumers.Count(c => c.Used is null or <= 0m);
-            if (measuredUsed > 0m && measuredUsed < effectivePool && unmeasuredCount > 0)
+            if (isFinished)
             {
                 var unmeasuredWeight = (effectivePool - measuredUsed) / unmeasuredCount;
                 var weights = consumers.Select(c => c.Used is > 0m ? c.Used.Value : unmeasuredWeight).ToArray();
@@ -176,6 +176,14 @@ internal static class SeedStockCostShares
                 var vatShares = PennyShares.Allocate(vatCost, weights.Select(w => vatCost * 100m * w / effectivePool));
                 return (netShares, vatShares, false, false);
             }
+
+            var unmeasuredBucketWeight = (effectivePool - measuredUsed) / (unmeasuredCount + 1);
+            var activeWeights = consumers.Select(c => c.Used is > 0m ? c.Used.Value : unmeasuredBucketWeight)
+                .Append(unmeasuredBucketWeight)
+                .ToArray();
+            var activeNet = PennyShares.Allocate(netCost, activeWeights.Select(w => netCost * 100m * w / effectivePool));
+            var activeVat = PennyShares.Allocate(vatCost, activeWeights.Select(w => vatCost * 100m * w / effectivePool));
+            return (activeNet, activeVat, true, false);
         }
 
         var count = (decimal)consumers.Length;

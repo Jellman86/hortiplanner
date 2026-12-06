@@ -546,5 +546,86 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Staff, $"/api/seed-stock/{stockId}/confirm-balance", new { requestId = reqId, remainingAmount = 0.5m }));
         Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Staff, $"/api/seed-stock/{stockId}/confirm-balance", new { requestId = reqId, remainingAmount = 0.5m }));
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Staff, $"/api/seed-stock/{stockId}/confirm-balance", new { requestId = reqId, remainingAmount = 0.25m }));
+
+        using var overStart = await nursery.Staff.PostAsJsonAsync(Route("/api/batches"), new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+            seedStockId = stockId,
+            seedStockUsed = 0.8m,
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, overStart.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await overStart.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+    }
+
+    [Fact]
+    public async Task Staff_seed_stock_views_redact_invoice_references_and_start_batch_passport_attaches_to_stock()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var tomato = await AddPlantAsync(nursery.Owner, "Tomato", "Alicante", "Solanum lycopersicum");
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today.AddDays(-3),
+            reference = "INV-SECRET-9",
+            lines = new object[]
+            {
+                new { description = "Tomato Alicante 100 seeds INV-SECRET-9", quantity = 2, netCost = 6.00m, vat = 0m, kind = "Seed" },
+            },
+        })).GetProperty("id").GetGuid();
+
+        var ownerList = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={purchaseId}"), Cancellation);
+        var ownerStock = Assert.Single(ownerList.EnumerateArray());
+        var stockId = ownerStock.GetProperty("id").GetGuid();
+        Assert.Equal("INV-SECRET-9", ownerStock.GetProperty("supplierDocumentRef").GetString());
+
+        var staffList = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/seed-stock"), Cancellation);
+        var staffRow = staffList.EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == stockId);
+        Assert.Equal(JsonValueKind.Null, staffRow.GetProperty("purchaseId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffRow.GetProperty("purchaseLineId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffRow.GetProperty("supplierDocumentRef").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffRow.GetProperty("acquiredOn").ValueKind);
+
+        var staffDetail = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(JsonValueKind.Null, staffDetail.GetProperty("purchaseLineId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffDetail.GetProperty("supplierDocumentRef").ValueKind);
+
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-1),
+            plantId = tomato,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Whole",
+            seedStockId = stockId,
+            seedPassport = new { receivedOn = Today.AddDays(-2), partA = "Solanum lycopersicum", partB = "UK-12345", partC = "TOM-LOT", partD = "gb" },
+        }));
+        var batchId = started.GetProperty("batchId").GetGuid();
+
+        var afterStock = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.True(afterStock.GetProperty("hasValidPassport").GetBoolean());
+
+        var batchPassports = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/received-passports?batchId={batchId}"), Cancellation);
+        var storedPassport = Assert.Single(batchPassports.EnumerateArray());
+        Assert.Equal(stockId, storedPassport.GetProperty("seedStockId").GetGuid());
+        Assert.Equal("GB", storedPassport.GetProperty("partD").GetString());
+
+        var queue = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        Assert.DoesNotContain(queue.GetProperty("items").EnumerateArray(), i =>
+            string.Equals(i.GetProperty("category").GetString(), "SeedPassportMissing", StringComparison.Ordinal)
+            && i.GetProperty("seedStockId").GetGuid() == stockId);
     }
 }

@@ -88,17 +88,22 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Backfill tester" };
         var plant = new Plant { CommonName = "Cornflower" };
         var tray = new Container { LabelCode = "C-MIG", Kind = ContainerKind.Tray };
-        var wholeStock = new SeedStock { Description = "Whole lot", Unit = SeedStockUnit.Packets, InitialAmount = 1m, PlantId = plant.Id, OriginCountry = "GB", CreatedBy = person.Id };
-        var partStock = new SeedStock { Description = "Part lot", Unit = SeedStockUnit.Packets, InitialAmount = 1m, PlantId = plant.Id, OriginCountry = "GB", CreatedBy = person.Id };
-        var overStock = new SeedStock { Description = "Over-pool lot", Unit = SeedStockUnit.Packets, InitialAmount = 1m, PlantId = plant.Id, OriginCountry = "GB", CreatedBy = person.Id };
+        SeedStock AddStock(string description) => new() { Description = description, Unit = SeedStockUnit.Packets, InitialAmount = 1m, PlantId = plant.Id, OriginCountry = "GB", CreatedBy = person.Id };
+        Batch AddBatch(string code, Guid stockId, PacketShare share) => new() { PlantId = plant.Id, TraceabilityCode = code, Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = stockId, SownAs = SownMeasure.Packet, PacketShare = share };
 
-        var wholeBatch = new Batch { PlantId = plant.Id, TraceabilityCode = "B-WHOLE", Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = wholeStock.Id, SownAs = SownMeasure.Packet, PacketShare = PacketShare.Whole };
-        var partBatch = new Batch { PlantId = plant.Id, TraceabilityCode = "B-PART", Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = partStock.Id, SownAs = SownMeasure.Packet, PacketShare = PacketShare.Part };
-        var reversedBatch = new Batch { PlantId = plant.Id, TraceabilityCode = "B-REV", Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = wholeStock.Id, SownAs = SownMeasure.Packet, PacketShare = PacketShare.Half };
-        var overBatch1 = new Batch { PlantId = plant.Id, TraceabilityCode = "B-OV1", Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = overStock.Id, SownAs = SownMeasure.Packet, PacketShare = PacketShare.Whole };
-        var overBatch2 = new Batch { PlantId = plant.Id, TraceabilityCode = "B-OV2", Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = overStock.Id, SownAs = SownMeasure.Packet, PacketShare = PacketShare.Whole };
+        var wholeStock = AddStock("Whole lot");
+        var partStock = AddStock("Part lot");
+        var overStock = AddStock("Over-pool lot");
+        var mixedStock = AddStock("Mixed Whole + Part");
+        var wholeBatch = AddBatch("B-WHOLE", wholeStock.Id, PacketShare.Whole);
+        var partBatch = AddBatch("B-PART", partStock.Id, PacketShare.Part);
+        var reversedBatch = AddBatch("B-REV", wholeStock.Id, PacketShare.Half);
+        var overBatch1 = AddBatch("B-OV1", overStock.Id, PacketShare.Whole);
+        var overBatch2 = AddBatch("B-OV2", overStock.Id, PacketShare.Whole);
+        var mixedWholeBatch = AddBatch("B-MX1", mixedStock.Id, PacketShare.Whole);
+        var mixedPartBatch = AddBatch("B-MX2", mixedStock.Id, PacketShare.Part);
 
-        db.AddRange(person, plant, tray, wholeStock, partStock, overStock, wholeBatch, partBatch, reversedBatch, overBatch1, overBatch2);
+        db.AddRange(person, plant, tray, wholeStock, partStock, overStock, mixedStock, wholeBatch, partBatch, reversedBatch, overBatch1, overBatch2, mixedWholeBatch, mixedPartBatch);
         await db.SaveChangesAsync(Cancellation);
 
         var start = DateTimeOffset.UtcNow.AddDays(-10);
@@ -113,20 +118,42 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
             }
         }
 
-        AddSown(wholeBatch.Id);
-        AddSown(partBatch.Id);
+        foreach (var batchId in new[] { wholeBatch.Id, partBatch.Id, overBatch1.Id, overBatch2.Id, mixedWholeBatch.Id, mixedPartBatch.Id })
+        {
+            AddSown(batchId);
+        }
+
         AddSown(reversedBatch.Id, reversed: true);
-        AddSown(overBatch1.Id);
-        AddSown(overBatch2.Id);
         await db.SaveChangesAsync(Cancellation);
 
         await db.Database.MigrateAsync(Cancellation);
         db.ChangeTracker.Clear();
 
         Assert.Equal(1.000m, (await db.Batches.SingleAsync(b => b.Id == wholeBatch.Id, Cancellation)).SeedStockUsed);
-        Assert.Null((await db.Batches.SingleAsync(b => b.Id == partBatch.Id, Cancellation)).SeedStockUsed);
-        Assert.Null((await db.Batches.SingleAsync(b => b.Id == reversedBatch.Id, Cancellation)).SeedStockUsed);
-        Assert.Null((await db.Batches.SingleAsync(b => b.Id == overBatch1.Id, Cancellation)).SeedStockUsed);
-        Assert.Null((await db.Batches.SingleAsync(b => b.Id == overBatch2.Id, Cancellation)).SeedStockUsed);
+        foreach (var nullBatchId in new[] { partBatch.Id, reversedBatch.Id, overBatch1.Id, overBatch2.Id, mixedWholeBatch.Id, mixedPartBatch.Id })
+        {
+            Assert.Null((await db.Batches.SingleAsync(b => b.Id == nullBatchId, Cancellation)).SeedStockUsed);
+        }
+
+        // Saving a Confirm adjustment must still allow rolling back BackfillSeedStockUsageAndConfirmKind cleanly.
+        await AssertConfirmRollbackRoundTripAsync(db, partStock.Id, person.Id);
+    }
+
+    private static async Task AssertConfirmRollbackRoundTripAsync(HortiplannerDbContext db, Guid partStockId, Guid personId)
+    {
+        db.SeedStockAdjustments.Add(new SeedStockAdjustment
+        {
+            Id = Guid.CreateVersion7(),
+            SeedStockId = partStockId,
+            Kind = SeedStockAdjustmentKind.Confirm,
+            Amount = 0.500m,
+            Note = "Checked after sowing",
+            RecordedBy = personId,
+        });
+        await db.SaveChangesAsync(Cancellation);
+
+        await db.GetService<IMigrator>().MigrateAsync("20261206212255_AssistantShareBusinessData", Cancellation);
+        Assert.Equal(0, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM seed_stock_adjustments WHERE kind = 'Confirm'").SingleAsync(Cancellation));
+        await db.Database.MigrateAsync(Cancellation);
     }
 }

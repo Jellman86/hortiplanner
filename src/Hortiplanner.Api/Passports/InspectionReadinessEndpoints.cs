@@ -409,7 +409,7 @@ internal static class InspectionReadinessEndpoints
                 .ToList();
 
             var reviewNote = needsReview.Count > 0
-                ? $" Another {Plural(needsReview.Count, "unmatched packet needs", "unmatched packets need")} plant matching to confirm passport rules."
+                ? $" Another {Plural(needsReview.Count, "seed lot needs", "seed lots need")} checking to confirm passport rules."
                 : string.Empty;
 
             return new InspectionCheck(
@@ -425,12 +425,16 @@ internal static class InspectionReadinessEndpoints
 
         if (needsReview.Count > 0)
         {
+            var allUnmatched = needsReview.All(item => item.PlantId is null);
+            var summary = allUnmatched
+                ? $"{Plural(needsReview.Count, "seed packet needs", "seed packets need")} matching to a plant to confirm whether a received plant passport is required."
+                : $"{Plural(needsReview.Count, "seed lot needs", "seed lots need")} plant details checked to confirm whether a received plant passport is required.";
             return new InspectionCheck(
                 "received-passports",
                 "Received seed plant passports",
                 "Warn",
                 "Required",
-                $"{Plural(needsReview.Count, "seed packet needs", "seed packets need")} matching to a plant to confirm whether a received plant passport is required.",
+                summary,
                 needsReview.Count,
                 "seed-stock",
                 needsReview.Take(MaxItemsPerCheck).Select(BuildNeedsReviewSeedItem).ToList());
@@ -447,11 +451,19 @@ internal static class InspectionReadinessEndpoints
 
     private static InspectionCheckItem BuildNeedsReviewSeedItem(SeedStockReads.SeedStockResponse item)
     {
-        var regulatedHint = SeedPassportRules.HasRegulatedHint(item.PlantName, item.Description);
-        var detail = regulatedHint
-            ? "Looks like a regulated crop type. Match it to a plant in Seed store to confirm whether a received passport is needed."
-            : "Not matched to a plant yet. Match it in Seed store to confirm plant passport rules.";
-        return new InspectionCheckItem(item.PlantName ?? item.Description, detail, item.SourceReference);
+        if (item.PlantId is null)
+        {
+            var regulatedHint = SeedPassportRules.HasRegulatedHint(item.PlantName, item.Description);
+            var detail = regulatedHint
+                ? "Looks like a regulated crop type. Match it to a plant in Seed store to confirm whether a received passport is needed."
+                : "Not matched to a plant yet. Match it in Seed store to confirm plant passport rules.";
+            return new InspectionCheckItem(item.PlantName ?? item.Description, detail, item.SourceReference);
+        }
+
+        var matchedDetail = SeedPassportRules.IsReviewSpecies(item.BotanicalName)
+            ? "Check whether this broad bean seed is for vegetable sowing and needs a received plant passport."
+            : "Add the full botanical species name on the plant record to confirm whether bought seed needs a received passport.";
+        return new InspectionCheckItem(item.PlantName ?? item.Description, matchedDetail, item.SourceReference);
     }
 
     private static async Task<InspectionCheck> BuildBatchProvenanceCheckAsync(

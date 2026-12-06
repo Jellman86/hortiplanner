@@ -69,6 +69,20 @@
   let form = $state<BatchForm | null>(null);
   let before = $state<BatchForm | null>(null);
   let userEditedSeedUsed = $state(false);
+  let trackedQuantity = $state<number | null>(null);
+
+  $effect(() => {
+    if (!form) return;
+    const qty = form.quantity;
+    if (trackedQuantity === null) {
+      trackedQuantity = qty;
+      return;
+    }
+    if (qty !== trackedQuantity) {
+      trackedQuantity = qty;
+      syncDerivedSeedUsed();
+    }
+  });
 
   const currentPlantLabel = $derived.by(() => {
     const chosen = plants.find(
@@ -255,6 +269,7 @@
           seedStockUsed:
             data.seedStockUsed == null ? "" : String(data.seedStockUsed),
         };
+        trackedQuantity = freshQuantity;
         return;
       }
     } catch {
@@ -338,6 +353,7 @@
           details.seedStockUsed == null ? "" : String(details.seedStockUsed),
       };
       form = { ...before };
+      trackedQuantity = form.quantity;
       userEditedSeedUsed = false;
     }, setProblem),
   );
@@ -378,6 +394,9 @@
     }
 
     const sownAs = form.sownAs ?? "Counted";
+    if (sownAs === "Counted" && form.quantity <= 0) {
+      return;
+    }
     const packetCount =
       sownAs === "Packet" &&
       form.packetShare === "Whole" &&
@@ -801,7 +820,14 @@
                     type="button"
                     aria-pressed={form.sownAs === choice.measure}
                     onclick={() => {
-                      form!.sownAs = choice.measure;
+                      if (form!.sownAs !== choice.measure) {
+                        form!.sownAs = choice.measure;
+                        form!.sownAmount = "";
+                        form!.packetShare =
+                          choice.measure === "Packet"
+                            ? (form!.packetShare ?? "Part")
+                            : null;
+                      }
                       syncDerivedSeedUsed();
                     }}>{choice.label}</button
                   >
@@ -826,7 +852,10 @@
                     type="button"
                     aria-pressed={form.packetShare === item.share}
                     onclick={() => {
-                      form!.packetShare = item.share;
+                      if (form!.packetShare !== item.share) {
+                        form!.packetShare = item.share;
+                        form!.sownAmount = "";
+                      }
                       syncDerivedSeedUsed();
                     }}>{item.label}</button
                   >

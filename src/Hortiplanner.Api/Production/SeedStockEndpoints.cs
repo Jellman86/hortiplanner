@@ -107,7 +107,8 @@ internal static class SeedStockEndpoints
             .ThenBy(item => item.Description)
             .ToListAsync(cancellationToken);
 
-        var shaped = await ShapeAsync(items, db, CanSeeCosts(user), cancellationToken);
+        var showCosts = CanSeeCosts(user);
+        var shaped = await ShapeAsync(items, db, showCosts, cancellationToken, redactInvoiceDetails: !showCosts);
         return includeFinished || purchaseId is not null
             ? shaped
             : shaped.Where(item => item.Status is SeedStockStatus.Held or SeedStockStatus.PartlySown).ToList();
@@ -117,10 +118,13 @@ internal static class SeedStockEndpoints
         Guid id,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
-        CancellationToken cancellationToken) =>
-        await GetDetailAsync(id, db, CanSeeCosts(user), cancellationToken) is { } detail
+        CancellationToken cancellationToken)
+    {
+        var showCosts = CanSeeCosts(user);
+        return await GetDetailAsync(id, db, showCosts, cancellationToken, redactInvoiceDetails: !showCosts) is { } detail
             ? TypedResults.Ok(detail)
             : TypedResults.NotFound();
+    }
 
     private static async Task<IResult> AddAsync(
         AddSeedStockRequest request,
@@ -297,7 +301,8 @@ internal static class SeedStockEndpoints
         var adjustDelta = adjustments.Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null).Sum(a => a.Amount!.Value);
         var poolAmount = Math.Max(0m, stock.InitialAmount + adjustDelta);
         var existingUsed = usage.Sum(u => u.Used ?? 0m);
-        if (candidates.Count == 0 || existingUsed + candidates.Sum(c => c.Used) > poolAmount)
+        var remainingUnmeasuredCount = batches.Count(b => b.SeedStockUsed is null) - candidates.Count;
+        if (candidates.Count == 0 || existingUsed + candidates.Sum(c => c.Used) + (remainingUnmeasuredCount * 0.001m) > poolAmount)
         {
             return;
         }

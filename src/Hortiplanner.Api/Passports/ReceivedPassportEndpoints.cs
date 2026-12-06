@@ -127,7 +127,9 @@ internal static class ReceivedPassportEndpoints
         if (hasBatch == hasStock
             || Clean(request.PartA) is not { } partA
             || Clean(request.PartB) is not { } partB
-            || Clean(request.PartD) is not { } partD
+            || Clean(request.PartD)?.ToUpperInvariant() is not { } partD
+            || !PassportParts.Botanical(partA)
+            || !PassportParts.Country(partD)
             || request.ReceivedOn > DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)))
         {
             return TypedResults.BadRequest();

@@ -247,7 +247,10 @@
       seedsPerPacket:
         item.seedsPerPacket != null ? Number(item.seedsPerPacket) : null,
     });
-    seedUsed = derived != null ? String(derived) : "";
+    seedUsed =
+      derived != null && derived <= Number(item.remainingAmount)
+        ? String(derived)
+        : "";
   }
   const selectedPurchaseEntry = $derived(
     eligibleLines.find((entry) => entry.line.id === selectedLineId) ?? null,
@@ -322,6 +325,9 @@
     if (!Number.isFinite(parsed) || rounded <= 0 || rounded > 1_000_000) {
       return "Enter a positive amount used (at least 0.001), or leave it blank if you are not sure.";
     }
+    if (selectedStock && rounded > Number(selectedStock.remainingAmount)) {
+      return `There ${Number(selectedStock.remainingAmount) === 1 ? "is" : "are"} only ${formatSeedAmount(selectedStock.remainingAmount, selectedStock.unit)} left in that seed stock entry.`;
+    }
     return "";
   }
 
@@ -393,6 +399,8 @@
         return "That seed stock entry is set to a different plant than this batch.";
       case "SeedStockDiscarded":
         return "That seed stock entry was marked as discarded and can't be linked.";
+      case "ExceedsRemainingSeed":
+        return "That amount is more than the remaining seed recorded in stock. Enter a smaller amount or leave it blank.";
       case "UseSeedStock":
         return "That invoice line already has a seed stock entry. Please link to the seed stock instead.";
       case "SourceKindMismatch":

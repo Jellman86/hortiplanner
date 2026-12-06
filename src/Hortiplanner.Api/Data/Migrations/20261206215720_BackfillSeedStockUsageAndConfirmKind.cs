@@ -101,7 +101,13 @@ namespace Hortiplanner.Api.Data.Migrations
                             SELECT SUM(c.derived_used)
                             FROM candidates c
                             WHERE c.seed_stock_id = ss.id AND c.derived_used >= 0.001
-                        ), 0) AS candidate_used
+                        ), 0) AS candidate_used,
+                        COALESCE((
+                            SELECT COUNT(*)
+                            FROM candidates c
+                            WHERE c.seed_stock_id = ss.id
+                              AND (c.derived_used IS NULL OR c.derived_used < 0.001)
+                        ), 0) AS unmeasured_sibling_count
                     FROM seed_stock ss
                 )
                 UPDATE batches b
@@ -110,7 +116,7 @@ namespace Hortiplanner.Api.Data.Migrations
                 JOIN lot_totals lt ON lt.seed_stock_id = c.seed_stock_id
                 WHERE b.id = c.batch_id
                   AND c.derived_used >= 0.001
-                  AND (lt.existing_used + lt.candidate_used) <= lt.pool_amount;
+                  AND (lt.existing_used + lt.candidate_used + (lt.unmeasured_sibling_count * 0.001)) <= lt.pool_amount;
                 """);
         }
 
@@ -118,8 +124,14 @@ namespace Hortiplanner.Api.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""
+                DROP TRIGGER seed_stock_adjustments_refuse_update_delete ON seed_stock_adjustments;
+
                 DELETE FROM seed_stock_adjustments
                 WHERE kind = 'Confirm';
+
+                CREATE TRIGGER seed_stock_adjustments_refuse_update_delete
+                    BEFORE UPDATE OR DELETE ON seed_stock_adjustments
+                    FOR EACH ROW EXECUTE FUNCTION reject_event_change();
                 """);
 
             migrationBuilder.DropCheckConstraint(

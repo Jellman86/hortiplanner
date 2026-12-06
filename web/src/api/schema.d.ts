@@ -11606,6 +11606,7 @@ export interface components {
             seedRemainingUncertain: boolean;
             /** @default false */
             needsSeedPassport: boolean;
+            seedStatus?: null | string;
         };
         LifecycleTimelineItem: {
             id: string;

@@ -187,7 +187,7 @@ internal static class SeedStockAccounting
             return null;
         }
 
-        var rounded = decimal.Round(value.Value, 3);
+        var rounded = decimal.Round(value.Value, 3, MidpointRounding.AwayFromZero);
         return rounded >= 0.001m ? rounded : null;
     }
 

@@ -70,6 +70,9 @@ describe("seedStock helpers", () => {
       "Check balance",
     );
     expect(formatSeedRemainingCompact(0, "Packets", false)).toBe("Finished");
+    expect(formatSeedRemainingCompact(0, "Packets", false, "Discarded")).toBe(
+      "Discarded",
+    );
     expect(formatSeedRemainingCompact(2, "Packets", false)).toBe(
       "2 packets left",
     );
@@ -163,5 +166,43 @@ describe("seedStock helpers", () => {
         grams: "1.25",
       }),
     ).toBe(1.25);
+
+    expect(
+      sowingUsedAmount({
+        unit: "Packets",
+        sownAs: "Counted",
+        packetShare: "Part",
+        packetCount: 1,
+        quantity: 1,
+        aboutSeeds: 0,
+        grams: "",
+        seedsPerPacket: 5000,
+      }),
+    ).toBeNull();
+
+    expect(
+      sowingUsedAmount({
+        unit: "Grams",
+        sownAs: "Grams",
+        packetShare: "Whole",
+        packetCount: 1,
+        quantity: 0,
+        aboutSeeds: 0,
+        grams: "0.0004",
+      }),
+    ).toBeNull();
+
+    expect(
+      sowingUsedAmount({
+        unit: "Seeds",
+        sownAs: "Packet",
+        packetShare: "Half",
+        packetCount: 1,
+        quantity: 0,
+        aboutSeeds: 0,
+        grams: "",
+        seedsPerPacket: 1,
+      }),
+    ).toBe(1);
   });
 });

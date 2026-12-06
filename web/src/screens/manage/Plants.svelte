@@ -14,6 +14,7 @@
   import { helpCopy } from "../../lib/helpCopy";
   import {
     evaluateSeedPassport,
+    isReviewSeedSpecies,
     promptForSeedPassport,
   } from "../../lib/seedPassport";
   import { tooltip } from "../../lib/tooltip.svelte";
@@ -137,6 +138,13 @@
       return {
         tone: "passport" as const,
         text: "Regulated seed: bought seed of this plant needs a received UK Plant Passport from the supplier. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+      };
+    }
+
+    if (isReviewSeedSpecies(form.botanicalName)) {
+      return {
+        tone: "check" as const,
+        text: "Seed passport check: confirm whether bought seed is for vegetable sowing and needs a received UK Plant Passport from the supplier. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
       };
     }
 
