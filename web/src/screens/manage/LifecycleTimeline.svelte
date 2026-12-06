@@ -7,6 +7,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import RouteIcon from "@lucide/svelte/icons/route";
   import Sprout from "@lucide/svelte/icons/sprout";
+  import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { originCountries } from "../../lib/countries";
@@ -23,10 +24,11 @@
   } from "../../lib/lifecycles";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
-  import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import { money, type BatchPrefill } from "../../lib/work";
   import EditBatch from "../work/EditBatch.svelte";
   import LinkBatchWizard from "../work/LinkBatchWizard.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
+  import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
 
   let {
@@ -761,7 +763,9 @@
                       class="secondary compact-btn"
                       onclick={() => startEditItem(item)}
                     >
-                      {#if item.editKind === "link-seed-stock" || item.editKind === "link-source"}
+                      {#if openEditId === item.id}
+                        <X size={14} aria-hidden="true" />
+                      {:else if item.editKind === "link-seed-stock" || item.editKind === "link-source"}
                         <Link2 size={14} aria-hidden="true" />
                       {:else}
                         <Pencil size={14} aria-hidden="true" />
@@ -826,32 +830,22 @@
                   onsubmit={saveSeedStock}
                 >
                   <div class="lifecycle-edit-grid">
-                    <label>
-                      Plant
-                      <select bind:value={seedPlantId}>
-                        <option value="">Not matched yet</option>
-                        {#if !lookupsLoaded && detail.seedStock.plantId}
-                          <option value={detail.seedStock.plantId}
-                            >{detail.seedStock.plantName ??
-                              "Current plant"}</option
-                          >
-                        {/if}
-                        {#each plants.filter((p) => !p.archived) as plant (plant.id)}
-                          <option value={plant.id}
-                            >{plantName(
-                              plant.commonName,
-                              plant.variety,
-                            )}</option
-                          >
-                        {/each}
-                      </select>
-                      {#if seedPlantArchivedName}
-                        <span class="muted">
-                          Previously linked to {seedPlantArchivedName} (archived).
-                          Pick an active plant or leave unmatched to save.
-                        </span>
-                      {/if}
-                    </label>
+                    <div class="lifecycle-edit-full">
+                      <SeedPlantPicker
+                        bind:plantId={seedPlantId}
+                        {plants}
+                        fallbackName={detail.seedStock.plantName}
+                        fallbackBotanicalName={detail.seedStock.botanicalName}
+                        archivedName={seedPlantArchivedName}
+                        disabled={busy}
+                        onPlantCreated={(plant) => {
+                          plants = [
+                            ...plants.filter((p) => p.id !== plant.id),
+                            plant,
+                          ];
+                        }}
+                      />
+                    </div>
                     <label>
                       Storage place
                       <select bind:value={seedLocationId}>
@@ -883,7 +877,7 @@
                         {/each}
                       </select>
                     </label>
-                    <label>
+                    <label class="lifecycle-edit-full">
                       Notes
                       <input type="text" bind:value={seedNotes} />
                     </label>
@@ -1697,6 +1691,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: 0.65rem;
+  }
+
+  .lifecycle-edit-full {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .lifecycle-edit-foot {

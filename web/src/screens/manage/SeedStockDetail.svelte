@@ -26,7 +26,8 @@
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
-  import { money, plantName, type BatchPrefill } from "../../lib/work";
+  import { money, type BatchPrefill } from "../../lib/work";
+  import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
 
@@ -42,6 +43,7 @@
     onTrace,
     onOpenPurchase,
     onOpenLifecycle,
+    onPlantCreated,
   }: {
     detail: SeedStockDetail;
     isOwner?: boolean;
@@ -54,6 +56,7 @@
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
+    onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -555,17 +558,14 @@
         Description
         <input bind:value={description} required maxlength="300" />
       </label>
-      <label>
-        Plant
-        <select bind:value={plantId}>
-          <option value="">Not linked yet</option>
-          {#each plants as plant (plant.id)}
-            <option value={plant.id}
-              >{plantName(plant.commonName, plant.variety)}</option
-            >
-          {/each}
-        </select>
-      </label>
+      <SeedPlantPicker
+        bind:plantId
+        {plants}
+        fallbackName={item.plantName}
+        fallbackBotanicalName={item.botanicalName}
+        disabled={busy}
+        {onPlantCreated}
+      />
       <div class="field-row">
         <label>
           Stored in

@@ -18,6 +18,7 @@
     showRecent = true,
     speciesOnly = false,
     initialQuery = "",
+    embedded = false,
   }: {
     recent: Own[];
     onPick: (picked: PickedPlant) => void;
@@ -26,6 +27,8 @@
     speciesOnly?: boolean;
     /** Searched for straight away, such as the name read from a seed packet. */
     initialQuery?: string;
+    /** True when rendered inside another form, avoiding nested forms and form submits. */
+    embedded?: boolean;
   } = $props();
 
   const shortestSearch = 3;
@@ -36,6 +39,7 @@
   let searching = $state(false);
   let unavailable = $state(false);
   let byHand = $state(false);
+  let byHandProblem = $state("");
   let commonName = $state("");
   let variety = $state("");
   let botanicalName = $state("");
@@ -64,9 +68,11 @@
       });
 
       if (id === latest && data) {
-        own = data.plants as Own[];
-        species = data.species as Schemas["SpeciesResult"][];
-        unavailable = data.onlineUnavailable;
+        own = Array.isArray(data.plants) ? (data.plants as Own[]) : [];
+        species = Array.isArray(data.species)
+          ? (data.species as Schemas["SpeciesResult"][])
+          : [];
+        unavailable = Boolean(data.onlineUnavailable);
       }
     } catch {
       // No connection: the plants already on this screen can still be chosen.
@@ -138,11 +144,16 @@
 
   function startByHand() {
     commonName = query.trim();
+    byHandProblem = "";
     byHand = true;
   }
 
-  function finishByHand(event: SubmitEvent) {
-    event.preventDefault();
+  function submitByHand() {
+    if (!commonName.trim()) {
+      byHandProblem = "Please enter a common name for this plant.";
+      return;
+    }
+    byHandProblem = "";
     onPick({
       kind: "new",
       commonName: commonName.trim(),
@@ -150,22 +161,71 @@
       botanicalName: botanicalName.trim() || null,
     });
   }
+
+  function finishByHand(event: SubmitEvent) {
+    event.preventDefault();
+    submitByHand();
+  }
+
+  function blockOuterEnter(event: KeyboardEvent) {
+    if (embedded && event.key === "Enter") {
+      event.preventDefault();
+    }
+  }
+
+  function handleByHandEnter(event: KeyboardEvent) {
+    if (embedded && event.key === "Enter") {
+      event.preventDefault();
+      submitByHand();
+    }
+  }
 </script>
 
 {#if byHand}
-  <form class="stack" onsubmit={finishByHand}>
-    <label>Common name <input bind:value={commonName} required /></label>
-    <label>Variety (if there is one) <input bind:value={variety} /></label>
-    <label
-      >Botanical name (if you know it) <input
-        bind:value={botanicalName}
-      /></label
-    >
-    <button type="submit">Next</button>
-    <button type="button" class="secondary" onclick={() => (byHand = false)}
-      >Search instead</button
-    >
-  </form>
+  {#if embedded}
+    <div class="stack">
+      {#if byHandProblem}
+        <p class="problem" role="alert">{byHandProblem}</p>
+      {/if}
+      <label>
+        Common name
+        <input bind:value={commonName} onkeydown={handleByHandEnter} />
+      </label>
+      <label>
+        Variety (if there is one)
+        <input bind:value={variety} onkeydown={handleByHandEnter} />
+      </label>
+      <label>
+        Botanical name (if you know it)
+        <input bind:value={botanicalName} onkeydown={handleByHandEnter} />
+      </label>
+      <div class="row">
+        <button type="button" onclick={submitByHand}>Add this plant</button>
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => {
+            byHandProblem = "";
+            byHand = false;
+          }}>Search instead</button
+        >
+      </div>
+    </div>
+  {:else}
+    <form class="stack" onsubmit={finishByHand}>
+      <label>Common name <input bind:value={commonName} required /></label>
+      <label>Variety (if there is one) <input bind:value={variety} /></label>
+      <label
+        >Botanical name (if you know it) <input
+          bind:value={botanicalName}
+        /></label
+      >
+      <button type="submit">Next</button>
+      <button type="button" class="secondary" onclick={() => (byHand = false)}
+        >Search instead</button
+      >
+    </form>
+  {/if}
 {:else}
   <label>
     {label}
@@ -173,6 +233,7 @@
       type="search"
       bind:value={query}
       oninput={typing}
+      onkeydown={blockOuterEnter}
       autocomplete="off"
       placeholder="Lavender, foxglove…"
     />
@@ -202,10 +263,16 @@
   {/if}
 
   {#if shown.length > 0}
-    <h2>{anyTyped ? "Your plants" : "Recent plants"}</h2>
+    {#if embedded}
+      <p class="plant-search-group-label">
+        {anyTyped ? "Your plants" : "Recent plants"}
+      </p>
+    {:else}
+      <h2>{anyTyped ? "Your plants" : "Recent plants"}</h2>
+    {/if}
     <div class="card-grid appear">
       {#each shown as plant (plant.id)}
-        <button class="plant-card" onclick={() => pickOwn(plant)}>
+        <button type="button" class="plant-card" onclick={() => pickOwn(plant)}>
           <PlantThumb
             url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
           />
@@ -219,10 +286,18 @@
   {/if}
 
   {#if species.length > 0}
-    <h2>Other plants</h2>
+    {#if embedded}
+      <p class="plant-search-group-label">Other plants</p>
+    {:else}
+      <h2>Other plants</h2>
+    {/if}
     <div class="card-grid appear">
       {#each species as item (item.id)}
-        <button class="plant-card" onclick={() => pickSpecies(item)}>
+        <button
+          type="button"
+          class="plant-card"
+          onclick={() => pickSpecies(item)}
+        >
           <PlantThumb
             url={item.hasPhoto ? `/api/species/${item.id}/photo` : null}
           />
@@ -240,9 +315,20 @@
       <p class="muted">Nothing found for “{query.trim()}”.</p>
     {/if}
     {#if !speciesOnly}
-      <button class="secondary" onclick={startByHand}
+      <button type="button" class="secondary" onclick={startByHand}
         >Not listed? Add it by hand</button
       >
     {/if}
   {/if}
 {/if}
+
+<style>
+  .plant-search-group-label {
+    margin: 0.2rem 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+</style>

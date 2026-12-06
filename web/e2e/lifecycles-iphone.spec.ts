@@ -668,4 +668,356 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
   await expect(
     cards.nth(1).getByRole("button", { name: "Match plant" }),
   ).toBeVisible();
+
+  // Match the seed stock to an existing plant through SeedPlantPicker.
+  await cards.nth(1).getByRole("button", { name: "Match plant" }).click();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "Close" }),
+  ).toBeVisible();
+  await cards
+    .nth(1)
+    .getByRole("button", { name: /Garlic 'Provence Wight'/ })
+    .click();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "Change plant" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "Clear" }),
+  ).toBeVisible();
+  await cards.nth(1).getByRole("button", { name: "Save seed details" }).click();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "Match plant" }),
+  ).toHaveCount(0);
+});
+
+test("Production search bar, unsown seed cards and rich plant search picker work cleanly", async ({
+  page,
+}) => {
+  const stockId = "01940000-0000-7000-8000-000000000061";
+  const speciesId = "01940000-0000-7000-8000-000000000071";
+  const createdPlantId = "01940000-0000-7000-8000-000000000081";
+  const growingBatchId = "01940000-0000-7000-8000-000000000062";
+
+  let matchedPlantId: string | null = null;
+  let fromSpeciesCalled = false;
+  const cataloguePlants: Array<{
+    id: string;
+    commonName: string;
+    variety: string | null;
+    botanicalName: string | null;
+    archived: boolean;
+    hasPhoto: boolean;
+    vatBand: string;
+    protectedVariety: boolean;
+    prices: unknown[];
+  }> = [];
+
+  const unsownSummary = () => ({
+    kind: "seed-stock",
+    id: stockId,
+    title: matchedPlantId ? "Foxglove" : "Foxglove Excelsior",
+    variety: null,
+    botanicalName: matchedPlantId ? "Digitalis purpurea" : null,
+    plantId: matchedPlantId,
+    hasPhoto: false,
+    stage: "SeedStore",
+    source: "SeedLot",
+    supplierId: "01940000-0000-7000-8000-000000000032",
+    supplierName: "Chiltern Seeds",
+    purchaseId: "01940000-0000-7000-8000-000000000042",
+    purchaseReference: "CS-8821",
+    purchasedOn: "2026-11-12",
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: true,
+    hasProvenanceGap: matchedPlantId === null,
+    provenanceGapReason: matchedPlantId === null ? "MissingPlant" : null,
+    passportReady: false,
+    provenanceComplete: matchedPlantId !== null,
+    isFinished: false,
+    seedInitialAmount: 1,
+    seedRemainingAmount: 1,
+    seedUnit: "Packets",
+    seedsPerPacket: 200,
+    batchCount: 0,
+    containerCount: 0,
+    growingNow: 0,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: 2.95,
+    unitCost: null,
+    traceabilityCodes: [],
+    containerLabels: [],
+    startedAt: "2026-11-12T00:00:00Z",
+    latestActivityAt: "2026-11-12T09:00:00Z",
+  });
+
+  const sownGrowingSummary = {
+    kind: "batch",
+    id: growingBatchId,
+    title: "Sweet Pea",
+    variety: "Matucana",
+    botanicalName: "Lathyrus odoratus",
+    plantId: "01940000-0000-7000-8000-000000000099",
+    hasPhoto: false,
+    stage: "Sown",
+    source: "SeedLot",
+    supplierId: null,
+    supplierName: "Chiltern Seeds",
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: null,
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: true,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: false,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: null,
+    seedRemainingAmount: null,
+    seedUnit: null,
+    seedsPerPacket: null,
+    batchCount: 1,
+    containerCount: 1,
+    growingNow: 24,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: 3.4,
+    unitCost: null,
+    traceabilityCodes: ["B000201"],
+    containerLabels: ["C000120"],
+    startedAt: "2026-11-20T00:00:00Z",
+    latestActivityAt: "2026-11-20T09:00:00Z",
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+
+    if (path === "/api/species/search") {
+      await route.fulfill({
+        json: {
+          plants: [],
+          species: [
+            {
+              id: speciesId,
+              commonName: "Foxglove",
+              scientificName: "Digitalis purpurea",
+              hasPhoto: false,
+              photoCredit: null,
+            },
+          ],
+          onlineUnavailable: false,
+        },
+      });
+      return;
+    }
+
+    if (path === `/api/species/${speciesId}/details`) {
+      await route.fulfill({
+        json: {
+          suggestedPosition: "Partial shade",
+          suggestedWatering: "Keep moist",
+          suggestedHardiness: "Hardy",
+        },
+      });
+      return;
+    }
+
+    if (req.method() === "POST" && path === "/api/plants/from-species") {
+      fromSpeciesCalled = true;
+      cataloguePlants.push({
+        id: createdPlantId,
+        commonName: "Foxglove",
+        variety: null,
+        botanicalName: "Digitalis purpurea",
+        archived: false,
+        hasPhoto: false,
+        vatBand: "Standard",
+        protectedVariety: false,
+        prices: [],
+      });
+      await route.fulfill({ status: 200, json: { id: createdPlantId } });
+      return;
+    }
+
+    if (req.method() === "PUT" && path === `/api/seed-stock/${stockId}`) {
+      const body = req.postDataJSON() as { plantId?: string | null };
+      matchedPlantId = body.plantId ?? null;
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (path === `/api/lifecycles/seed-stock/${stockId}`) {
+      await route.fulfill({
+        json: {
+          summary: unsownSummary(),
+          focusedBatchId: null,
+          seedStock: {
+            id: stockId,
+            plantId: matchedPlantId,
+            plantName: matchedPlantId ? "Foxglove" : null,
+            botanicalName: matchedPlantId ? "Digitalis purpurea" : null,
+            description: "Foxglove Excelsior",
+            purchaseId: "01940000-0000-7000-8000-000000000042",
+            purchaseLineId: "01940000-0000-7000-8000-000000000043",
+            supplierId: "01940000-0000-7000-8000-000000000032",
+            supplierName: "Chiltern Seeds",
+            locationId: null,
+            locationName: null,
+            unit: "Packets",
+            initialAmount: 1,
+            remainingAmount: 1,
+            usedAmount: 0,
+            remainingUncertain: false,
+            status: "Held",
+            batchCount: 0,
+            unitLocked: false,
+            seedsPerPacket: 200,
+            packetSays: "200 seeds",
+            sourceReference: null,
+            sowBy: null,
+            originCountry: "GB",
+            supplierDocumentRef: "CS-8821",
+            notes: null,
+            financialVoided: false,
+            passportRequirement: "None",
+            hasValidPassport: false,
+            netCost: 2.95,
+            vat: 0,
+            costAnswer: "Amount",
+            acquiredOn: "2026-11-12",
+            createdAt: "2026-11-12T09:00:00Z",
+          },
+          batches: [],
+          containers: [],
+          timeline: [
+            {
+              id: `seed-stock-${stockId}`,
+              kind: "SeedStock",
+              segment: "Office",
+              occurredAt: "2026-11-12T09:00:00Z",
+              stageLabel: "Seed store",
+              headline: "Logged 1 packet into seed stock",
+              delta: "1 packet left",
+              detail: "Foxglove Excelsior",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: 2.95,
+              editKind: "edit-seed-stock",
+              actionNeeded: matchedPlantId ? null : "MissingPlant",
+              branches: [],
+            },
+          ],
+        },
+      });
+      return;
+    }
+
+    const routes: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/features": [],
+      "/api/plants": cataloguePlants,
+      "/api/locations": [],
+      "/api/lifecycles": [unsownSummary(), sownGrowingSummary],
+    };
+    const body = routes[path];
+    await route.fulfill({ json: body !== undefined ? body : [] });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Production" })
+    .click();
+
+  // Search bar sits in a single horizontal row (icon beside input, not stacked).
+  const searchBox = page.locator(".lifecycles-search");
+  const searchStyle = await searchBox.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      flexDirection: cs.flexDirection,
+      height: el.getBoundingClientRect().height,
+    };
+  });
+  expect(searchStyle.flexDirection).toBe("row");
+  expect(searchStyle.height).toBeLessThanOrEqual(56);
+
+  // Unsown seed store card has a solid border, airy metadata strip, and inline prompt without zero-filled growing cells.
+  const unsownCard = page
+    .locator(".lifecycle-row-card")
+    .filter({ hasText: "Foxglove Excelsior" });
+  const borderStyle = await unsownCard.evaluate(
+    (el) => getComputedStyle(el).borderTopStyle,
+  );
+  expect(borderStyle).toBe("solid");
+  await expect(unsownCard).toContainText("1 packet");
+  await expect(unsownCard).toContainText("£2.95");
+  await expect(unsownCard).toContainText("Chiltern Seeds · Invoice CS-8821");
+  await expect(unsownCard).toContainText("Needs a plant match");
+  await expect(unsownCard).not.toContainText("Bought 1 packet");
+  await expect(unsownCard.locator(".lifecycle-mini-funnel")).toHaveCount(0);
+
+  // Growing card shows "None yet" instead of a bare "-" and tray/batch code chips.
+  const growingCard = page
+    .locator(".lifecycle-row-card")
+    .filter({ hasText: "Sweet Pea 'Matucana'" });
+  await expect(growingCard).toContainText("None yet");
+  await expect(growingCard).toContainText("C000120");
+  await expect(growingCard).toContainText("B000201");
+
+  await expectAccessible(page, "Production overview (desktop)");
+
+  // Open unsown timeline, search online species in SeedPlantPicker, create plant from species, and save.
+  await unsownCard.getByRole("button", { name: "Open timeline" }).click();
+  await page.getByRole("button", { name: "Match plant" }).click();
+
+  // Notes field spans the full width of the inline editor grid.
+  const gridBox = await page.locator(".lifecycle-edit-grid").boundingBox();
+  const notesBox = await page.getByLabel("Notes").boundingBox();
+  expect(gridBox).not.toBeNull();
+  expect(notesBox).not.toBeNull();
+  expect(notesBox!.width / gridBox!.width).toBeGreaterThan(0.9);
+
+  await page
+    .getByLabel("Search your plants or add one from the plant lists")
+    .fill("Foxglove");
+  await page
+    .getByRole("button", { name: /Foxglove Digitalis purpurea/ })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Change plant" }),
+  ).toBeVisible();
+  expect(fromSpeciesCalled).toBe(true);
+  await expect(page.getByText("Digitalis purpurea")).toBeVisible();
+  await page.getByRole("button", { name: "Save seed details" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Seed stock details saved." }),
+  ).toBeVisible();
+  expect(matchedPlantId).toBe(createdPlantId);
 });

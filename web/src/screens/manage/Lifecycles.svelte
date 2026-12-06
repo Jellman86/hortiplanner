@@ -25,6 +25,7 @@
     type LifecycleSummary,
   } from "../../lib/lifecycles";
   import { formatSeedAmount } from "../../lib/seedStock";
+  import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
   import { money, type BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
@@ -415,21 +416,19 @@
     {/if}
 
     <div class="lifecycles-filter-bar">
-      <label class="lifecycles-search">
-        <span class="visually-hidden"
-          >Look up by plant, invoice reference, batch or tray ID</span
-        >
+      <div class="lifecycles-search">
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
+          aria-label="Look up by plant, invoice reference, batch or tray ID"
           bind:value={query}
           placeholder="Search plant, supplier, invoice ref, batch B000…, or tray C000…"
         />
-      </label>
-      <div class="row lifecycles-toggles">
+      </div>
+      <div class="lifecycles-toggles">
         <button
           type="button"
-          class="secondary compact-btn"
+          class="secondary filter-toggle-btn"
           aria-pressed={gapsOnly}
           onclick={() => (gapsOnly = !gapsOnly)}
         >
@@ -438,7 +437,7 @@
         </button>
         <button
           type="button"
-          class="secondary compact-btn"
+          class="secondary filter-toggle-btn"
           aria-pressed={includeFinished}
           onclick={async () => {
             includeFinished = !includeFinished;
@@ -472,7 +471,7 @@
     {#if loading}
       <p class="muted">Loading lifecycles…</p>
     {:else if visibleItems.length === 0}
-      <section class="card stack">
+      <section class="card stack lifecycles-empty">
         <p class="muted">
           {#if query.trim() || gapsOnly || stageFilter !== "all"}
             No plant lifecycles match those filters.
@@ -499,11 +498,15 @@
       <ul class="lifecycles-list">
         {#each visibleItems as item (`${item.kind}:${item.id}`)}
           {@const growingStage = isGrowingLifecycleStage(item.stage)}
+          {@const hasBatches = asNum(item.batchCount) > 0}
+          {@const hasRemainingSeed =
+            item.seedInitialAmount != null &&
+            !!item.seedUnit &&
+            asNum(item.seedRemainingAmount) > 0}
           <li>
             <article
               class="card lifecycle-row-card"
               class:growing-card={growingStage}
-              class:gap={item.hasProvenanceGap && !growingStage}
             >
               <div class="lifecycle-row-top">
                 <div class="lifecycle-row-id">
@@ -514,19 +517,34 @@
                   />
                   <div class="lifecycle-row-text">
                     <strong>{formatLifecycleTitle(item)}</strong>
-                    <p class="muted lifecycle-row-sub">
-                      {#if item.supplierName}{item.supplierName}{/if}
-                      {#if item.purchaseReference}
-                        · Invoice {item.purchaseReference}{/if}
-                      {#if item.sourceReference}
-                        · Lot {item.sourceReference}{/if}
-                      {#if item.traceabilityCodes.length > 0}
-                        · {item.traceabilityCodes.join(", ")}{/if}
-                    </p>
+                    {#if hasBatches}
+                      {#if item.supplierName || item.purchaseReference || item.sourceReference}
+                        <p class="muted lifecycle-row-sub">
+                          {[
+                            item.supplierName,
+                            item.purchaseReference
+                              ? `Invoice ${item.purchaseReference}`
+                              : null,
+                            item.sourceReference
+                              ? `Lot ${item.sourceReference}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      {/if}
+                    {:else if item.botanicalName || item.sourceReference}
+                      <p class="muted lifecycle-row-sub">
+                        {#if item.botanicalName}<em>{item.botanicalName}</em
+                          >{/if}{#if item.botanicalName && item.sourceReference}
+                          ·
+                        {/if}{#if item.sourceReference}Lot {item.sourceReference}{/if}
+                      </p>
+                    {/if}
                   </div>
                 </div>
                 <div class="row lifecycle-row-badges">
-                  {#if item.hasProvenanceGap}
+                  {#if item.hasProvenanceGap && (hasBatches || item.provenanceGapReason !== "MissingPlant")}
                     <span class="lifecycle-badge warn">
                       {provenanceGapMessage(item.provenanceGapReason)}
                     </span>
@@ -543,94 +561,197 @@
                 </div>
               </div>
 
-              <div class="lifecycle-mini-funnel">
-                <div class="mini-cell">
-                  <span class="muted">Seed store</span>
-                  <strong>
-                    {#if item.seedInitialAmount != null && item.seedUnit}
-                      {formatSeedAmount(
-                        item.seedRemainingAmount ?? 0,
-                        item.seedUnit as Schemas["SeedStockUnit"],
-                      )}
-                    {:else if item.hasPurchaseLink}
-                      Linked invoice
-                    {:else}
-                      {item.source ?? "Started"}
-                    {/if}
-                  </strong>
-                </div>
-                <div class="mini-cell desktop-cell">
-                  <span class="muted">Batches</span>
-                  <strong>{item.batchCount}</strong>
-                </div>
-                <div class="mini-cell desktop-cell">
-                  <span class="muted">Emerged</span>
-                  <strong
-                    >{asNum(item.germinatedTotal) > 0
-                      ? item.germinatedTotal
-                      : "-"}</strong
-                  >
-                </div>
-                <div class="mini-cell" class:now={asNum(item.growingNow) > 0}>
-                  <span class="muted">Growing</span>
-                  <strong
-                    >{item.notCounted && asNum(item.growingNow) === 0
-                      ? "Unmeasured"
-                      : item.growingNow}</strong
-                  >
-                </div>
-                <div class="mini-cell">
-                  <span class="muted">
-                    {#if isOwner && (item.unitCost != null || item.totalCost != null)}
-                      {item.unitCost != null ? "Unit cost" : "Cost"}
-                    {:else}
-                      Sold / Lost
-                    {/if}
-                  </span>
-                  <strong>
-                    {#if isOwner && item.unitCost != null}
-                      {money(asNum(item.unitCost))}
-                    {:else if isOwner && item.totalCost != null}
-                      {money(asNum(item.totalCost))}
-                    {:else}
-                      {item.soldTotal} / {item.lostTotal}
-                    {/if}
-                  </strong>
-                </div>
-              </div>
+              {#if !hasBatches}
+                <dl class="seed-store-strip">
+                  <div class="seed-strip-item">
+                    <dt>Seed store</dt>
+                    <dd>
+                      {#if item.seedInitialAmount != null && item.seedUnit}
+                        {formatSeedAmount(
+                          item.seedRemainingAmount ?? 0,
+                          item.seedUnit as Schemas["SeedStockUnit"],
+                        )}
+                      {:else if item.hasPurchaseLink}
+                        Linked invoice
+                      {:else}
+                        {item.source ?? "Started"}
+                      {/if}
+                    </dd>
+                  </div>
+                  {#if isOwner && item.totalCost != null}
+                    <div class="seed-strip-item">
+                      <dt>Cost</dt>
+                      <dd>{money(asNum(item.totalCost))}</dd>
+                    </div>
+                  {/if}
+                  {#if item.supplierName || item.purchaseReference}
+                    <div class="seed-strip-item seed-strip-wide">
+                      <dt>
+                        {item.supplierName && item.purchaseReference
+                          ? "Supplier & invoice"
+                          : item.supplierName
+                            ? "Supplier"
+                            : "Invoice"}
+                      </dt>
+                      <dd>
+                        {[
+                          item.supplierName,
+                          item.purchaseReference
+                            ? `Invoice ${item.purchaseReference}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </dd>
+                    </div>
+                  {:else if item.originCountry}
+                    <div class="seed-strip-item">
+                      <dt>Origin</dt>
+                      <dd>{item.originCountry}</dd>
+                    </div>
+                  {/if}
+                </dl>
 
-              <div class="row lifecycle-row-foot">
-                <span class="muted lifecycle-row-meta">
-                  {#if item.containerLabels.length > 0}
-                    Trays: {item.containerLabels.slice(0, 4).join(", ")}
-                  {:else if item.seedInitialAmount != null && item.seedUnit}
-                    Bought {formatSeedAmount(
-                      item.seedInitialAmount,
-                      item.seedUnit as Schemas["SeedStockUnit"],
-                    )}
-                  {:else}
-                    Origin {item.originCountry || "GB"}
-                  {/if}
-                  {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
-                    · {item.soldTotal} sold, {item.lostTotal} lost
-                  {/if}
-                </span>
-                <div class="row lifecycle-row-actions">
-                  <button
-                    type="button"
-                    class="compact-btn"
-                    onclick={() =>
-                      openLifecycle({
-                        kind:
-                          item.kind === "seed-stock" ? "seed-stock" : "batch",
-                        id: item.id,
-                      })}
-                  >
-                    Open timeline
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
+                <div class="row lifecycle-row-foot">
+                  <div class="lifecycle-row-meta-group">
+                    {#if item.provenanceGapReason === "MissingPlant"}
+                      <span class="seed-inline-prompt">
+                        <Link2 size={14} aria-hidden="true" />
+                        Needs a plant match
+                      </span>
+                    {:else if item.hasProvenanceGap}
+                      <span class="seed-inline-prompt">
+                        <Link2 size={14} aria-hidden="true" />
+                        {provenanceGapMessage(item.provenanceGapReason)}
+                      </span>
+                    {:else if item.sowBy}
+                      <span class="muted lifecycle-row-meta">
+                        Sow by {sowByWords(item.sowBy)}
+                      </span>
+                    {:else if item.originCountry && (item.supplierName || item.purchaseReference)}
+                      <span class="muted lifecycle-row-meta">
+                        Origin {item.originCountry}
+                      </span>
+                    {/if}
+                  </div>
+                  <div class="row lifecycle-row-actions">
+                    <button
+                      type="button"
+                      class="compact-btn"
+                      onclick={() =>
+                        openLifecycle({
+                          kind:
+                            item.kind === "seed-stock" ? "seed-stock" : "batch",
+                          id: item.id,
+                        })}
+                    >
+                      Open timeline
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              {:else}
+                <div class="lifecycle-mini-funnel">
+                  <div class="mini-cell">
+                    <span class="muted">Batches</span>
+                    <strong>{item.batchCount}</strong>
+                  </div>
+                  <div class="mini-cell">
+                    <span class="muted">Emerged</span>
+                    <strong>
+                      {#if asNum(item.germinatedTotal) > 0}
+                        {item.germinatedTotal}
+                      {:else if item.notCounted}
+                        Not counted
+                      {:else}
+                        None yet
+                      {/if}
+                    </strong>
+                  </div>
+                  <div class="mini-cell" class:now={asNum(item.growingNow) > 0}>
+                    <span class="muted">Growing now</span>
+                    <strong>
+                      {item.notCounted && asNum(item.growingNow) === 0
+                        ? "Not counted"
+                        : item.growingNow}
+                    </strong>
+                  </div>
+                  {#if hasRemainingSeed}
+                    <div class="mini-cell">
+                      <span class="muted">Seed store</span>
+                      <strong>
+                        {formatSeedAmount(
+                          item.seedRemainingAmount ?? 0,
+                          item.seedUnit as Schemas["SeedStockUnit"],
+                        )}
+                      </strong>
+                    </div>
+                  {/if}
+                  {#if isOwner && (item.unitCost != null || item.totalCost != null)}
+                    <div class="mini-cell">
+                      <span class="muted">
+                        {item.unitCost != null ? "Unit cost" : "Cost"}
+                      </span>
+                      <strong>
+                        {item.unitCost != null
+                          ? money(asNum(item.unitCost))
+                          : money(asNum(item.totalCost))}
+                      </strong>
+                    </div>
+                  {:else if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
+                    <div class="mini-cell">
+                      <span class="muted">Sold / Lost</span>
+                      <strong>{item.soldTotal} / {item.lostTotal}</strong>
+                    </div>
+                  {/if}
+                </div>
+
+                <div class="row lifecycle-row-foot">
+                  <div class="lifecycle-row-meta-group">
+                    {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
+                      <div class="lifecycle-code-chips">
+                        {#each item.containerLabels.slice(0, 4) as label (label)}
+                          <code class="lifecycle-code-chip">{label}</code>
+                        {/each}
+                        {#if item.containerLabels.length > 4}
+                          <span class="muted lifecycle-row-meta">
+                            +{item.containerLabels.length - 4} more
+                          </span>
+                        {/if}
+                        {#each item.traceabilityCodes.slice(0, 3) as code (code)}
+                          <code class="lifecycle-code-chip batch-chip"
+                            >{code}</code
+                          >
+                        {/each}
+                      </div>
+                    {:else}
+                      <span class="muted lifecycle-row-meta">
+                        Origin {item.originCountry || "GB"}
+                      </span>
+                    {/if}
+                    {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
+                      <span class="muted lifecycle-row-meta">
+                        {item.soldTotal} sold, {item.lostTotal} lost
+                      </span>
+                    {/if}
+                  </div>
+                  <div class="row lifecycle-row-actions">
+                    <button
+                      type="button"
+                      class="compact-btn"
+                      onclick={() =>
+                        openLifecycle({
+                          kind:
+                            item.kind === "seed-stock" ? "seed-stock" : "batch",
+                          id: item.id,
+                        })}
+                    >
+                      Open timeline
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              {/if}
             </article>
           </li>
         {/each}
@@ -699,33 +820,71 @@
 
   .lifecycles-search {
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 0.5rem;
-    flex: 1 1 16rem;
-    padding: 0 0.75rem;
+    gap: 0.55rem;
+    flex: 1 1 18rem;
+    min-height: 2.75rem;
+    padding: 0 0.85rem;
     border-radius: var(--radius);
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
     background: var(--surface);
+    transition:
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+
+  .lifecycles-search :global(svg) {
+    flex: none;
+    color: var(--muted);
+  }
+
+  .lifecycles-search:focus-within {
+    border-color: var(--accent);
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .lifecycles-search input {
     border: 0;
     background: transparent;
-    padding: 0.55rem 0;
-    min-height: 2.35rem;
+    padding: 0.4rem 0;
+    min-height: 2.55rem;
     width: 100%;
+    min-width: 0;
     box-shadow: none;
   }
 
+  .lifecycles-search input:focus,
+  .lifecycles-search input:focus-visible {
+    outline: none;
+  }
+
   .lifecycles-toggles {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.45rem;
+  }
+
+  .filter-toggle-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.875rem;
   }
 
   .lifecycles-toggles button[aria-pressed="true"] {
     background: var(--accent-surface);
     color: var(--accent-text);
     border-color: var(--accent);
+  }
+
+  .lifecycles-empty {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--border) 65%, var(--line));
+    background: var(--surface-subtle);
   }
 
   .lifecycles-stage-pills {
@@ -771,9 +930,18 @@
 
   .lifecycle-row-card {
     display: grid;
-    gap: 0.7rem;
-    padding: 0.95rem 1.05rem;
+    gap: 0.75rem;
+    padding: 1rem 1.1rem;
     border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    transition:
+      border-color 0.14s ease,
+      box-shadow 0.14s ease;
+  }
+
+  .lifecycle-row-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+    box-shadow: var(--shadow-lift);
   }
 
   .lifecycle-row-card.growing-card {
@@ -781,9 +949,8 @@
     border-color: var(--growing-border);
   }
 
-  .lifecycle-row-card.gap {
-    border-style: dashed;
-    border-color: var(--warning);
+  .lifecycle-row-card.growing-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 48%, var(--growing-border));
   }
 
   .lifecycle-row-top {
@@ -824,12 +991,14 @@
   .lifecycle-badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.18rem 0.6rem;
+    padding: 0.2rem 0.65rem;
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--surface-subtle);
+    color: var(--text);
     font-size: 0.78rem;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .lifecycle-badge.growing-badge {
@@ -841,40 +1010,102 @@
   .lifecycle-badge.ok {
     background: var(--accent-surface);
     color: var(--accent-text);
-    border-color: transparent;
+    border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
   }
 
   .lifecycle-badge.warn {
-    border-color: var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
     background: var(--callout-warm);
     color: var(--text);
   }
 
-  .lifecycle-mini-funnel {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.55rem;
-    border: 1px solid var(--line);
-    background: var(--surface);
+  .seed-store-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.4rem;
+    margin: 0;
+    padding: 0.55rem 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
-  .mini-cell {
+  .seed-strip-item {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
     min-width: 0;
   }
 
+  .seed-strip-wide {
+    flex: 1 1 12rem;
+  }
+
+  .seed-strip-item dt {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .seed-strip-item dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.92rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .seed-inline-prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--callout-warm-border);
+    background: var(--callout-warm);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .seed-inline-prompt :global(svg) {
+    flex: none;
+    color: var(--warning);
+  }
+
+  .lifecycle-mini-funnel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+    gap: 0.6rem 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.55rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .growing-card .lifecycle-mini-funnel {
+    border-color: var(--growing-border);
+  }
+
+  .mini-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
   .mini-cell .muted {
     font-size: 0.7rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
 
   .mini-cell strong {
     font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .mini-cell.now strong {
@@ -886,6 +1117,51 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.55rem;
+  }
+
+  .lifecycle-row-meta-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    min-width: 0;
+  }
+
+  .lifecycle-row-actions {
+    margin-left: auto;
+  }
+
+  .lifecycle-row-actions button {
+    flex: 0 0 auto;
+  }
+
+  .lifecycle-code-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .lifecycle-code-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem 0.5rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .growing-card .lifecycle-code-chip {
+    border-color: var(--growing-border);
+  }
+
+  .lifecycle-code-chip.batch-chip {
+    background: var(--surface-subtle);
+    color: var(--muted);
   }
 
   .lifecycle-row-meta {
@@ -955,12 +1231,12 @@
       width: 100%;
     }
 
-    .lifecycle-mini-funnel {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .lifecycles-toggles {
+      width: 100%;
     }
 
-    .desktop-cell {
-      display: none;
+    .lifecycle-mini-funnel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>
