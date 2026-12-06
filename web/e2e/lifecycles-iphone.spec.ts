@@ -657,36 +657,48 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
     page.getByRole("button", { name: "Back to Step 1" }),
   ).toHaveCount(0);
 
-  // Leave unmatched in Step 2 first so we also verify the inline Match plant callout on Seed store.
+  // Leave unmatched in Step 2 first so we verify the calm seed-store timeline and Match plant beside Sow.
   await page.getByRole("button", { name: /Save & continue to Step 3/ }).click();
   await page.getByRole("button", { name: /Keep in seed store/ }).click();
 
-  // Live timeline opens with Purchase invoice strictly first and inline Match plant callout on Seed store.
+  // Live timeline opens cleanly in seed store without an amber "Action needed on this step" box; Match plant sits beside Sow.
+  await expect(page.getByText("Currently in seed store")).toBeVisible();
+  await expect(page.locator(".lifecycle-stop").nth(1)).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
   const cards = page.locator(".lifecycle-timeline > li");
   await expect(cards.nth(0)).toContainText("Bought from Simply Seed");
   await expect(cards.nth(1)).toContainText("Logged 2 packets into seed stock");
+  await expect(cards.nth(1)).not.toContainText("Action needed on this step");
   await expect(
     cards.nth(1).getByRole("button", { name: "Match plant" }),
+  ).toHaveCount(0);
+  await expect(
+    cards.nth(2).getByRole("button", { name: "Sow from this seed" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "Match plant" }),
   ).toBeVisible();
 
-  // Match the seed stock to an existing plant through SeedPlantPicker.
-  await cards.nth(1).getByRole("button", { name: "Match plant" }).click();
+  // Match the seed stock to an existing plant right beside Sow from this seed through SeedPlantPicker.
+  await cards.nth(2).getByRole("button", { name: "Match plant" }).click();
   await expect(
-    cards.nth(1).getByRole("button", { name: "Close" }),
+    cards.nth(2).getByRole("button", { name: "Close" }),
   ).toBeVisible();
   await cards
-    .nth(1)
+    .nth(2)
     .getByRole("button", { name: /Garlic 'Provence Wight'/ })
     .click();
   await expect(
-    cards.nth(1).getByRole("button", { name: "Change plant" }),
+    cards.nth(2).getByRole("button", { name: "Change plant" }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "Clear" }),
+    cards.nth(2).getByRole("button", { name: "Clear" }),
   ).toBeVisible();
-  await cards.nth(1).getByRole("button", { name: "Save seed details" }).click();
+  await cards.nth(2).getByRole("button", { name: "Save plant match" }).click();
   await expect(
-    cards.nth(1).getByRole("button", { name: "Match plant" }),
+    cards.nth(2).getByRole("button", { name: "Match plant" }),
   ).toHaveCount(0);
 });
 
@@ -992,9 +1004,9 @@ test("Production search bar, unsown seed cards and rich plant search picker work
 
   await expectAccessible(page, "Production overview (desktop)");
 
-  // Open unsown timeline, search online species in SeedPlantPicker, create plant from species, and save.
+  // Open unsown timeline, check Edit seed stock has full-width Notes, then match via Next row beside Sow.
   await unsownCard.getByRole("button", { name: "Open timeline" }).click();
-  await page.getByRole("button", { name: "Match plant" }).click();
+  await page.getByRole("button", { name: "Edit seed stock" }).click();
 
   // Notes field spans the full width of the inline editor grid.
   const gridBox = await page.locator(".lifecycle-edit-grid").boundingBox();
@@ -1002,20 +1014,28 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   expect(gridBox).not.toBeNull();
   expect(notesBox).not.toBeNull();
   expect(notesBox!.width / gridBox!.width).toBeGreaterThan(0.9);
+  await page.getByRole("button", { name: "Close" }).click();
 
-  await page
+  // Match plant sits in the Next row beside Sow from this seed.
+  const nextCard = page.locator(".lifecycle-timeline > li").nth(2);
+  await expect(
+    nextCard.getByRole("button", { name: "Sow from this seed" }),
+  ).toBeVisible();
+  await nextCard.getByRole("button", { name: "Match plant" }).click();
+
+  await nextCard
     .getByLabel("Search your plants or add one from the plant lists")
     .fill("Foxglove");
-  await page
+  await nextCard
     .getByRole("button", { name: /Foxglove Digitalis purpurea/ })
     .click();
 
   await expect(
-    page.getByRole("button", { name: "Change plant" }),
+    nextCard.getByRole("button", { name: "Change plant" }),
   ).toBeVisible();
   expect(fromSpeciesCalled).toBe(true);
-  await expect(page.getByText("Digitalis purpurea")).toBeVisible();
-  await page.getByRole("button", { name: "Save seed details" }).click();
+  await expect(nextCard.getByText("Digitalis purpurea")).toBeVisible();
+  await nextCard.getByRole("button", { name: "Save plant match" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Seed stock details saved." }),
   ).toBeVisible();

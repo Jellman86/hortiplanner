@@ -103,6 +103,18 @@
   const summary = $derived(detail.summary);
   const title = $derived(formatLifecycleTitle(summary));
   const stops = $derived(milestoneStops(summary));
+  const isUnsownSeedStock = $derived(
+    summary.kind === "seed-stock" &&
+      asNum(summary.batchCount) === 0 &&
+      summary.stage === "SeedStore",
+  );
+  const needsSeedPlantMatch = $derived(
+    !!detail.seedStock && !detail.seedStock.plantId,
+  );
+  const isCalmedSeedPlantStep = (item: LifecycleTimelineItem) =>
+    item.kind === "SeedStock" &&
+    item.actionNeeded === "MissingPlant" &&
+    isUnsownSeedStock;
   const activeBatch = $derived(
     (batchFilter !== "all"
       ? detail.batches.find((b) => b.batchId === batchFilter)
@@ -175,6 +187,37 @@
     problem = "";
   }
 
+  function initSeedStockEditor() {
+    const s = detail.seedStock;
+    if (!s) return;
+    const plantIsActive =
+      !lookupsLoaded ||
+      (!!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived));
+    seedPlantId = plantIsActive ? (s.plantId ?? "") : "";
+    seedPlantArchivedName =
+      lookupsLoaded && s.plantId && !plantIsActive
+        ? (s.plantName ?? "Archived plant")
+        : null;
+    seedLocationId = s.locationId ?? "";
+    seedLot = s.sourceReference ?? "";
+    seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
+    seedOrigin = s.originCountry || "GB";
+    seedNotes = s.notes ?? "";
+  }
+
+  function openQuickMatchPlant() {
+    problem = "";
+    notice = "";
+    if (openEditId === "quick-match-plant") {
+      closeEditors();
+      return;
+    }
+    if (!detail.seedStock) return;
+    initSeedStockEditor();
+    closeEditors();
+    openEditId = "quick-match-plant";
+  }
+
   function startEditItem(item: LifecycleTimelineItem) {
     problem = "";
     notice = "";
@@ -215,20 +258,7 @@
     }
 
     if (item.editKind === "edit-seed-stock" && detail.seedStock) {
-      const s = detail.seedStock;
-      const plantIsActive =
-        !lookupsLoaded ||
-        (!!s.plantId && plants.some((p) => p.id === s.plantId && !p.archived));
-      seedPlantId = plantIsActive ? (s.plantId ?? "") : "";
-      seedPlantArchivedName =
-        lookupsLoaded && s.plantId && !plantIsActive
-          ? (s.plantName ?? "Archived plant")
-          : null;
-      seedLocationId = s.locationId ?? "";
-      seedLot = s.sourceReference ?? "";
-      seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
-      seedOrigin = s.originCountry || "GB";
-      seedNotes = s.notes ?? "";
+      initSeedStockEditor();
       closeEditors();
       openEditId = item.id;
       return;
@@ -444,7 +474,7 @@
 
   function nodeTone(item: LifecycleTimelineItem): string {
     if (item.kind === "ProvenanceGap") return "gap";
-    if (item.actionNeeded) return "step-gap";
+    if (item.actionNeeded && !isCalmedSeedPlantStep(item)) return "step-gap";
     if (item.segment === "Growing") {
       if (item.eventType === "PottedOn" || item.eventType === "Ready")
         return "growing-current";
@@ -595,22 +625,39 @@
           </div>
         </div>
         <div class="row lifecycle-hero-pills">
-          {#if summary.hasProvenanceGap}
-            <span class="lifecycle-pill warn">
-              {provenanceGapMessage(summary.provenanceGapReason)}
-            </span>
-          {:else if summary.passportReady}
-            <span class="lifecycle-pill ok">Passport ready</span>
-          {:else if summary.provenanceComplete}
-            <span class="lifecycle-pill ok">Provenance complete</span>
-          {/if}
-          {#if summary.seedRemainingAmount != null && summary.seedUnit}
-            <span class="lifecycle-pill accent">
-              {formatSeedAmount(
-                summary.seedRemainingAmount,
-                summary.seedUnit as Schemas["SeedStockUnit"],
-              )} left in seed store
-            </span>
+          {#if isUnsownSeedStock}
+            <span class="lifecycle-pill ok">Currently in seed store</span>
+            {#if summary.hasProvenanceGap && summary.provenanceGapReason !== "MissingPlant"}
+              <span class="lifecycle-pill warn">
+                {provenanceGapMessage(summary.provenanceGapReason)}
+              </span>
+            {/if}
+            {#if summary.seedRemainingAmount != null && summary.seedUnit}
+              <span class="lifecycle-pill accent">
+                {formatSeedAmount(
+                  summary.seedRemainingAmount,
+                  summary.seedUnit as Schemas["SeedStockUnit"],
+                )} left
+              </span>
+            {/if}
+          {:else}
+            {#if summary.hasProvenanceGap}
+              <span class="lifecycle-pill warn">
+                {provenanceGapMessage(summary.provenanceGapReason)}
+              </span>
+            {:else if summary.passportReady}
+              <span class="lifecycle-pill ok">Passport ready</span>
+            {:else if summary.provenanceComplete}
+              <span class="lifecycle-pill ok">Provenance complete</span>
+            {/if}
+            {#if summary.seedRemainingAmount != null && summary.seedUnit}
+              <span class="lifecycle-pill accent">
+                {formatSeedAmount(
+                  summary.seedRemainingAmount,
+                  summary.seedUnit as Schemas["SeedStockUnit"],
+                )} left in seed store
+              </span>
+            {/if}
           {/if}
         </div>
       </div>
@@ -627,27 +674,41 @@
             >
           </div>
         {/if}
-        <div class="lifecycle-stat">
-          <span class="muted">Batches</span>
-          <strong>{summary.batchCount}</strong>
-        </div>
-        <div class="lifecycle-stat">
-          <span class="muted">Growing now</span>
-          <strong
-            >{summary.notCounted && summary.growingNow === 0
-              ? "Unmeasured"
-              : summary.growingNow}</strong
-          >
-        </div>
-        <div class="lifecycle-stat">
-          <span class="muted">Lost</span>
-          <strong>{summary.lostTotal}</strong>
-        </div>
-        <div class="lifecycle-stat">
-          <span class="muted">Sold</span>
-          <strong>{summary.soldTotal}</strong>
-        </div>
-        {#if isOwner && summary.unitCost != null}
+        {#if isUnsownSeedStock}
+          {#if summary.seedRemainingAmount != null && summary.seedUnit}
+            <div class="lifecycle-stat">
+              <span class="muted">In seed store</span>
+              <strong
+                >{formatSeedAmount(
+                  summary.seedRemainingAmount,
+                  summary.seedUnit as Schemas["SeedStockUnit"],
+                )}</strong
+              >
+            </div>
+          {/if}
+        {:else}
+          <div class="lifecycle-stat">
+            <span class="muted">Batches</span>
+            <strong>{summary.batchCount}</strong>
+          </div>
+          <div class="lifecycle-stat">
+            <span class="muted">Growing now</span>
+            <strong
+              >{summary.notCounted && summary.growingNow === 0
+                ? "Unmeasured"
+                : summary.growingNow}</strong
+            >
+          </div>
+          <div class="lifecycle-stat">
+            <span class="muted">Lost</span>
+            <strong>{summary.lostTotal}</strong>
+          </div>
+          <div class="lifecycle-stat">
+            <span class="muted">Sold</span>
+            <strong>{summary.soldTotal}</strong>
+          </div>
+        {/if}
+        {#if !isUnsownSeedStock && isOwner && summary.unitCost != null}
           <div class="lifecycle-stat">
             <span class="muted">Unit cost</span>
             <strong>{money(asNum(summary.unitCost))}</strong>
@@ -784,7 +845,7 @@
                 </p>
               {/if}
 
-              {#if item.actionNeeded && openEditId !== item.id}
+              {#if item.actionNeeded && !isCalmedSeedPlantStep(item) && openEditId !== item.id}
                 <div class="lifecycle-inline-callout">
                   <span>
                     <strong>Action needed on this step:</strong>
@@ -1085,6 +1146,21 @@
                   Sow from this seed
                 </button>
               {/if}
+              {#if needsSeedPlantMatch}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={openQuickMatchPlant}
+                >
+                  {#if openEditId === "quick-match-plant"}
+                    <X size={16} aria-hidden="true" />
+                    Close
+                  {:else}
+                    <Link2 size={16} aria-hidden="true" />
+                    Match plant
+                  {/if}
+                </button>
+              {/if}
               {#if detail.containers.length > 0}
                 {#each detail.containers.slice(0, 3) as container (container.containerId)}
                   <button
@@ -1142,7 +1218,57 @@
               {/if}
             </div>
 
-            {#if openEditId === "quick-add-cost" && detail.batches.length > 0}
+            {#if isUnsownSeedStock && openEditId !== "quick-match-plant"}
+              <p class="muted lifecycle-next-note">
+                {#if needsSeedPlantMatch}
+                  Currently in the seed store. Match it to a plant in your
+                  catalogue now, or when you sow it.
+                {:else}
+                  Currently in the seed store and ready to sow whenever you need
+                  it.
+                {/if}
+              </p>
+            {/if}
+
+            {#if openEditId === "quick-match-plant" && detail.seedStock}
+              <form
+                class="stack lifecycle-inline-edit"
+                onsubmit={saveSeedStock}
+              >
+                <SeedPlantPicker
+                  bind:plantId={seedPlantId}
+                  {plants}
+                  fallbackName={detail.seedStock.plantName}
+                  fallbackBotanicalName={detail.seedStock.botanicalName}
+                  archivedName={seedPlantArchivedName}
+                  disabled={busy}
+                  onPlantCreated={(plant) => {
+                    plants = [
+                      ...plants.filter((p) => p.id !== plant.id),
+                      plant,
+                    ];
+                  }}
+                />
+                <div class="row lifecycle-edit-foot">
+                  <span class="muted"
+                    >Matching links this seed stock to your plant catalogue for
+                    sowing and UK Plant Passports.</span
+                  >
+                  <div class="row">
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      onclick={closeEditors}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" class="compact-btn" disabled={busy}>
+                      Save plant match
+                    </button>
+                  </div>
+                </div>
+              </form>
+            {:else if openEditId === "quick-add-cost" && detail.batches.length > 0}
               {@const targetCostBatch =
                 detail.batches.find((b) => b.batchId === quickCostBatchId) ??
                 activeBatch ??
@@ -1712,6 +1838,11 @@
 
   .lifecycle-next-actions button {
     width: auto;
+  }
+
+  .lifecycle-next-note {
+    margin: 0;
+    font-size: 0.88rem;
   }
 
   .status-banner {

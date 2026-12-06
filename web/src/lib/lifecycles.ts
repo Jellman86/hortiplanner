@@ -176,8 +176,13 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     return "idle";
   };
 
+  const isUnsownSeedStock =
+    summary.kind === "seed-stock" &&
+    batchCount === 0 &&
+    summary.stage === "SeedStore";
   const seedStoreGap =
-    summary.kind === "seed-stock" && (missingPlant || missingOrigin);
+    summary.kind === "seed-stock" &&
+    (missingOrigin || (missingPlant && batchCount > 0));
 
   return [
     {
@@ -197,13 +202,16 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
       key: "SeedStore",
       segment: "Office",
       label: summary.kind === "seed-stock" ? "Seed store" : "Started",
-      sub: missingPlant
-        ? "Match plant"
-        : summary.kind === "seed-stock" && missingOrigin
-          ? "Add origin"
-          : summary.seedInitialAmount != null
-            ? `${seedRemaining}/${seedInitial}`
-            : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
+      sub:
+        missingPlant && batchCount > 0
+          ? "Match plant"
+          : summary.kind === "seed-stock" && missingOrigin
+            ? "Add origin"
+            : isUnsownSeedStock
+              ? "In seed store"
+              : summary.seedInitialAmount != null
+                ? `${seedRemaining}/${seedInitial}`
+                : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
       state: seedStoreGap
         ? "gap"
         : stopState(1, batchCount > 0 || seedInitial > 0),
