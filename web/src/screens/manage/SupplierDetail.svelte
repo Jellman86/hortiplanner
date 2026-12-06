@@ -315,14 +315,17 @@
 
   .supplier-actions {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+    max-width: 100%;
+    min-width: 0;
   }
 
-  .supplier-actions button {
+  .supplier-actions :global(button) {
     width: auto;
+    max-width: 100%;
   }
 
   .supplier-facts {
