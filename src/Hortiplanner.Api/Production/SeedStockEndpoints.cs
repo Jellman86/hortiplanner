@@ -67,7 +67,7 @@ internal static class SeedStockEndpoints
     private static bool IsCountryCode(string? value) =>
         value?.Trim() is { Length: 2 } code && char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]);
 
-    private static async Task<List<SeedStockResponse>> ListAsync(
+    internal static async Task<List<SeedStockResponse>> ListAsync(
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         Guid? plantId = null,
@@ -181,7 +181,7 @@ internal static class SeedStockEndpoints
         RequestFingerprint = fingerprint,
     };
 
-    private static async Task<IResult> UpdateAsync(
+    internal static async Task<IResult> UpdateAsync(
         Guid id,
         UpdateSeedStockRequest request,
         ClaimsPrincipal user,

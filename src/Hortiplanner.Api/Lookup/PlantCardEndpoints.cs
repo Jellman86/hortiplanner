@@ -9,7 +9,7 @@ namespace Hortiplanner.Api.Lookup;
 /// <summary>Everything known about one plant: what the nursery recorded, what upstream sources say, and growing notes.</summary>
 internal static class PlantCardEndpoints
 {
-    private const int MostNoteLength = 4000;
+    internal const int MostNoteLength = 4000;
 
     public static void MapPlantCardEndpoints(this IEndpointRouteBuilder app)
     {

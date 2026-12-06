@@ -515,6 +515,7 @@ const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
   map: "satellite picture key esri",
   potSizes: "pots containers sizes",
   assistant: "ai openrouter model",
+  apiAccess: "api token mcp agent bearer key",
   sensors: "thermometers climate",
   printers: "label printer",
   labels: "label designs sizes",

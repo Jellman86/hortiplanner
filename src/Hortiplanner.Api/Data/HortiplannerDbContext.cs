@@ -13,6 +13,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<BenchStation> BenchStations => Set<BenchStation>();
 
+    public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
+
     public DbSet<CatalogueChange> CatalogueChanges => Set<CatalogueChange>();
 
     public DbSet<VatRateChange> VatRateChanges => Set<VatRateChange>();
@@ -171,6 +173,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureSensors(modelBuilder);
         ConfigurePurchases(modelBuilder);
         ConfigureSeedStock(modelBuilder);
+        ConfigureApiTokens(modelBuilder);
     }
 
     private static void ConfigureReceivedPassports(ModelBuilder modelBuilder)
@@ -825,6 +828,19 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureSupplierLogo(modelBuilder);
         ConfigureLocationHistory(modelBuilder);
     }
+
+    private static void ConfigureApiTokens(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<ApiToken>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasMaxLength(ApiToken.MaxNameLength);
+            entity.Property(e => e.TokenPrefix).HasMaxLength(ApiToken.MaxPrefixLength);
+            entity.Property(e => e.TokenHash).HasMaxLength(ApiToken.HashLength);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
     private static void ConfigureSupplierLogo(ModelBuilder modelBuilder) =>
         modelBuilder.Entity<SupplierLogo>(entity =>

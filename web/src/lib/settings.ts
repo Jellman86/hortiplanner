@@ -5,6 +5,7 @@ import Info from "@lucide/svelte/icons/info";
 import Printer from "@lucide/svelte/icons/printer";
 import KeyRound from "@lucide/svelte/icons/key-round";
 import MapIcon from "@lucide/svelte/icons/map";
+import Plug from "@lucide/svelte/icons/plug";
 import Store from "@lucide/svelte/icons/store";
 import Tablet from "@lucide/svelte/icons/tablet";
 import Tag from "@lucide/svelte/icons/tag";
@@ -20,6 +21,7 @@ export type SettingsPage =
   | "nursery"
   | "features"
   | "assistant"
+  | "apiAccess"
   | "map"
   | "sensors"
   | "printers"
@@ -71,6 +73,7 @@ const groups: SettingsGroup[] = [
         icon: Thermometer,
         feature: "Climate",
       },
+      { page: "apiAccess", label: "API access", icon: Plug },
     ],
   },
   {

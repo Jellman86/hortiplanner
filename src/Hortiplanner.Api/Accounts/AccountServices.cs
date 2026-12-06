@@ -19,6 +19,13 @@ internal static class AccountServices
     public const string OwnerPolicy = "Owner";
     public const string BenchPolicy = "BenchStation";
     public const string BenchScheme = "BenchStation";
+    public const string ApiTokenScheme = "ApiToken";
+    public const string ApiTokenPolicy = "ApiToken";
+    public const string ApiTokenIdClaim = "api_token_id";
+    public const string ApiTokenScopeClaim = "api_token_scope";
+    public const string ApiTokenReadScope = "read";
+    public const string ApiTokenWriteScope = "write";
+    private const string DefaultAuthScheme = "HortiplannerAuth";
 
     /// <summary>The station ID for a bench session, which never carries the owner's powers.</summary>
     public const string BenchSessionClaim = "hortiplanner:bench_session";
@@ -26,6 +33,14 @@ internal static class AccountServices
     /// <summary>Whether this is the owner signed in as themselves: at a bench, by PIN, they act as staff.</summary>
     public static bool IsOwner(System.Security.Claims.ClaimsPrincipal user) =>
         user.IsInRole(OwnerRole) && user.FindFirst(BenchSessionClaim) is null;
+
+    /// <summary>Whether this request authenticated using a permanent owner API token.</summary>
+    public static bool IsApiToken(ClaimsPrincipal user) =>
+        user.FindFirst(ApiTokenIdClaim) is not null;
+
+    /// <summary>Whether an API token principal is allowed to make write changes.</summary>
+    public static bool CanWriteWithToken(ClaimsPrincipal user) =>
+        string.Equals(user.FindFirstValue(ApiTokenScopeClaim), ApiTokenWriteScope, StringComparison.Ordinal);
     public const string SignInMethodClaim = "hortiplanner:sign_in_method";
     public const string CredentialCheckedAtClaim = "hortiplanner:credential_checked_at";
 
@@ -112,11 +127,25 @@ internal static class AccountServices
         }
     }
 
-    public static IServiceCollection AddHortiplannerAccounts(this IServiceCollection services, IConfiguration configuration)
+    private static AuthenticationBuilder AddAuthenticationSchemes(IServiceCollection services)
     {
-        ConfigureKeyRing(services, configuration);
-
-        var authentication = services.AddAuthentication(IdentityConstants.ApplicationScheme);
+        var authentication = services.AddAuthentication(options =>
+        {
+            options.DefaultScheme = DefaultAuthScheme;
+            options.DefaultAuthenticateScheme = DefaultAuthScheme;
+            options.DefaultChallengeScheme = DefaultAuthScheme;
+            options.DefaultForbidScheme = DefaultAuthScheme;
+            options.DefaultSignInScheme = IdentityConstants.ApplicationScheme;
+            options.DefaultSignOutScheme = IdentityConstants.ApplicationScheme;
+        });
+        authentication.AddPolicyScheme(DefaultAuthScheme, "Cookie or API token", options =>
+        {
+            options.ForwardDefaultSelector = context =>
+                ApiTokenFormat.TryReadBearerToken(context.Request, out _)
+                    ? ApiTokenScheme
+                    : IdentityConstants.ApplicationScheme;
+        });
+        authentication.AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(ApiTokenScheme, _ => { });
         authentication.AddIdentityCookies();
         authentication.AddCookie(BenchScheme, options =>
         {
@@ -127,7 +156,13 @@ internal static class AccountServices
             options.SlidingExpiration = true;
             AnswerWithStatusCodes(options);
         });
+        return authentication;
+    }
 
+    public static IServiceCollection AddHortiplannerAccounts(this IServiceCollection services, IConfiguration configuration)
+    {
+        ConfigureKeyRing(services, configuration);
+        var authentication = AddAuthenticationSchemes(services);
         AddExternalSignIn(authentication, services);
 
         services.Configure<SecurityStampValidatorOptions>(CheckSessionsOften);
@@ -148,6 +183,10 @@ internal static class AccountServices
             .AddPolicy(OwnerPolicy, policy => policy
                 .RequireRole(OwnerRole)
                 .RequireAssertion(context => context.User.FindFirst(BenchSessionClaim) is null))
+            .AddPolicy(ApiTokenPolicy, policy => policy
+                .AddAuthenticationSchemes(ApiTokenScheme)
+                .RequireRole(OwnerRole)
+                .RequireClaim(ApiTokenIdClaim))
             .AddPolicy(BenchPolicy, policy => policy.AddAuthenticationSchemes(BenchScheme).RequireAuthenticatedUser());
 
         services.AddIdentityCore<AppUser>(ConfigureIdentity)

@@ -51,7 +51,7 @@ internal static class PurchaseEndpoints
 
     internal static DateOnly LatestAllowedDate => DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
 
-    private static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, Guid? supplierId = null, CancellationToken cancellationToken = default)
+    internal static async Task<List<PurchaseResponse>> ListAsync(HortiplannerDbContext db, bool includeVoided = false, Guid? supplierId = null, CancellationToken cancellationToken = default)
     {
         var purchases = await db.Purchases
             .AsNoTracking()
@@ -64,7 +64,7 @@ internal static class PurchaseEndpoints
         return await ShapeAsync(purchases, db, cancellationToken);
     }
 
-    private static async Task<IResult> GetAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal static async Task<PurchaseResponse?> GetPurchaseAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var purchase = await db.Purchases
             .AsNoTracking()
@@ -73,12 +73,17 @@ internal static class PurchaseEndpoints
 
         if (purchase is null)
         {
-            return TypedResults.NotFound();
+            return null;
         }
 
         var shaped = await ShapeAsync([purchase], db, cancellationToken);
-        return TypedResults.Ok(shaped[0]);
+        return shaped[0];
     }
+
+    private static async Task<IResult> GetAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        await GetPurchaseAsync(id, db, cancellationToken) is { } purchase
+            ? TypedResults.Ok(purchase)
+            : TypedResults.NotFound();
 
     private static async Task<List<PurchaseResponse>> ShapeAsync(List<Purchase> purchases, HortiplannerDbContext db, CancellationToken cancellationToken)
     {

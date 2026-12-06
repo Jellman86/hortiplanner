@@ -12,6 +12,7 @@ using Hortiplanner.Api.Demo;
 using Hortiplanner.Api.Figures;
 using Hortiplanner.Api.Labels;
 using Hortiplanner.Api.Lookup;
+using Hortiplanner.Api.Mcp;
 using Hortiplanner.Api.Operations;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Printing;
@@ -99,12 +100,15 @@ app.UseHealthEndpoints();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
+app.UseMiddleware<ApiTokenGuardMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<ExpectedActorMiddleware>();
 
 app.MapOpenApi().AllowAnonymous();
 app.MapHealthEndpoints();
 app.MapAccountEndpoints();
+app.MapApiTokenEndpoints();
+app.MapMcpEndpoints();
 app.MapSignInEndpoints();
 app.MapExternalSignInEndpoints();
 app.MapExternalSignInSettingsEndpoints();
@@ -173,8 +177,8 @@ app.MapBackupStatusEndpoints();
 app.MapAboutEndpoints();
 app.MapDemoEndpoints();
 
-// Deep links load the web app. Unknown API paths must not.
-app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/).*$)}", "index.html").AllowAnonymous();
+// Deep links load the web app. Unknown API or MCP paths must not.
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|mcp(?:/|$)).*$)}", "index.html").AllowAnonymous();
 
 await app.RunAsync();
 

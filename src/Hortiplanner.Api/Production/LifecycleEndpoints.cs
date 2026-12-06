@@ -29,7 +29,7 @@ internal static class LifecycleEndpoints
     private static Guid? TryUserId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
-    private static async Task<List<LifecycleSummary>> ListAsync(
+    internal static async Task<List<LifecycleSummary>> ListAsync(
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
@@ -50,7 +50,7 @@ internal static class LifecycleEndpoints
             .ToList();
     }
 
-    private static async Task<IResult> GetAsync(
+    internal static async Task<(bool InvalidKind, LifecycleDetail? Detail)> GetDetailAsync(
         string kind,
         Guid id,
         ClaimsPrincipal user,
@@ -65,7 +65,7 @@ internal static class LifecycleEndpoints
         if (!string.Equals(normalizedKind, "seed-stock", StringComparison.Ordinal)
             && !string.Equals(normalizedKind, "batch", StringComparison.Ordinal))
         {
-            return TypedResults.BadRequest();
+            return (true, null);
         }
 
         Guid? seedStockId = null;
@@ -79,7 +79,7 @@ internal static class LifecycleEndpoints
             var batch = await db.Batches.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
             if (batch is null)
             {
-                return TypedResults.NotFound();
+                return (false, null);
             }
 
             focusedBatchId = batch.Id;
@@ -89,6 +89,24 @@ internal static class LifecycleEndpoints
         var detail = seedStockId is { } stockId
             ? await BuildSeedStockDetailAsync(stockId, focusedBatchId, showCosts, currentUserId, db, store, clock, cancellationToken)
             : await BuildBatchDetailAsync(id, showCosts, currentUserId, db, store, clock, cancellationToken);
+
+        return (false, detail);
+    }
+
+    private static async Task<IResult> GetAsync(
+        string kind,
+        Guid id,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var (invalidKind, detail) = await GetDetailAsync(kind, id, user, db, store, clock, cancellationToken);
+        if (invalidKind)
+        {
+            return TypedResults.BadRequest();
+        }
 
         return detail is null ? TypedResults.NotFound() : TypedResults.Ok(detail);
     }
