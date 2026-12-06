@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   filterSeedStock,
   formatSeedAmount,
+  formatSeedRemaining,
+  formatSeedRemainingCompact,
   needsCheckingReasons,
   sowingUsedAmount,
   type SeedStockItem,
@@ -51,6 +53,26 @@ describe("seedStock helpers", () => {
     expect(formatSeedAmount(1.5, "Packets")).toBe("1.5 packets");
     expect(formatSeedAmount(250, "Seeds")).toBe("250 seeds");
     expect(formatSeedAmount(2.5, "Grams", true)).toBe("2.5 g (check packet)");
+  });
+
+  it("formats honest remaining seed stock labels without appending left to check packet", () => {
+    expect(formatSeedRemaining(1, "Packets", false)).toBe("1 packet left");
+    expect(formatSeedRemaining(1, "Packets", true)).toBe(
+      "Check packet (up to 1 packet)",
+    );
+    expect(formatSeedRemaining(200, "Seeds", true)).toBe(
+      "Check balance (up to 200 seeds)",
+    );
+    expect(formatSeedRemaining(0, "Packets", false)).toBe("None left");
+
+    expect(formatSeedRemainingCompact(1, "Packets", true)).toBe("Check packet");
+    expect(formatSeedRemainingCompact(1.5, "Grams", true)).toBe(
+      "Check balance",
+    );
+    expect(formatSeedRemainingCompact(0, "Packets", false)).toBe("Finished");
+    expect(formatSeedRemainingCompact(2, "Packets", false)).toBe(
+      "2 packets left",
+    );
   });
 
   it("identifies items needing checking for missing plant, passport or sow-by", () => {

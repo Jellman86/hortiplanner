@@ -38,7 +38,11 @@
     type ResolveQueueItem,
   } from "../../lib/resolve";
   import { recordWork } from "../../lib/queue";
-  import { formatSeedAmount, seedUnitLabel } from "../../lib/seedStock";
+  import {
+    formatSeedAmount,
+    formatSeedRemaining,
+    seedUnitLabel,
+  } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { optional, unreachable, type Schemas } from "../../lib/types";
@@ -100,6 +104,63 @@
   const visibleItems = $derived(
     queue ? filterResolveItems(queue.items, filter) : [],
   );
+  const singlePacketUncertainItems = $derived(
+    queue
+      ? queue.items.filter(
+          (item) =>
+            item.category === "SeedBalanceUncertain" &&
+            item.unit === "Packets" &&
+            Number(item.initialAmount) === 1,
+        )
+      : [],
+  );
+
+  let bulkEmptyConfirm = $state(false);
+  let bulkBusy = $state(false);
+
+  async function confirmAllSinglePacketsEmpty() {
+    if (singlePacketUncertainItems.length === 0) return;
+    bulkBusy = true;
+    problem = "";
+    said = "";
+    let confirmedCount = 0;
+
+    try {
+      for (const item of singlePacketUncertainItems) {
+        if (!item.seedStockId) continue;
+        const { response } = await api.POST(
+          "/api/seed-stock/{id}/confirm-balance",
+          {
+            params: { path: { id: item.seedStockId } },
+            body: {
+              requestId: crypto.randomUUID(),
+              remainingAmount: 0,
+              seedsPerPacket: null,
+              note: "Bulk confirmed empty in Missing details",
+            },
+          },
+        );
+        if (response.ok || response.status === 409) {
+          confirmedCount += 1;
+        } else {
+          problem =
+            "One of the seed packets couldn't be updated just now. Refreshing the list.";
+          break;
+        }
+      }
+
+      bulkEmptyConfirm = false;
+      await load();
+      void loadNeeds();
+      if (confirmedCount > 0 && !problem) {
+        said = `Marked ${confirmedCount} single-packet ${confirmedCount === 1 ? "lot" : "lots"} as empty and finished.`;
+      }
+    } catch {
+      problem = unreachable;
+    } finally {
+      bulkBusy = false;
+    }
+  }
 
   async function load() {
     try {
@@ -685,6 +746,44 @@
       <p class="muted">{resolveCategoryMeta[filter].help}</p>
     {/if}
 
+    {#if (filter === "all" || filter === "SeedBalanceUncertain") && singlePacketUncertainItems.length >= 2}
+      <div class="card row resolve-bulk-bar">
+        <span>
+          {singlePacketUncertainItems.length} single-packet sowings need their empty
+          packet confirming.
+        </span>
+        {#if bulkEmptyConfirm}
+          <div class="row">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onclick={confirmAllSinglePacketsEmpty}
+            >
+              <CheckCircle2 size={16} aria-hidden="true" />
+              Confirm all {singlePacketUncertainItems.length} empty
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              disabled={bulkBusy}
+              onclick={() => (bulkEmptyConfirm = false)}
+            >
+              Cancel
+            </button>
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="secondary"
+            disabled={bulkBusy || !!busyId}
+            onclick={() => (bulkEmptyConfirm = true)}
+          >
+            Mark all single packets empty ({singlePacketUncertainItems.length})
+          </button>
+        {/if}
+      </div>
+    {/if}
+
     <ul class="plain-list resolve-list">
       {#each visibleItems as item (item.id)}
         {@const itemBusy = busyId === item.id}
@@ -733,10 +832,11 @@
                 {/if}
               {:else if item.category === "SeedPlantUnmatched"}
                 <p class="muted">
-                  {formatSeedAmount(
+                  {formatSeedRemaining(
                     Number(item.remainingAmount ?? 0),
                     asSeedUnit(item.unit),
-                  )} in stock{[
+                    Boolean(item.remainingUncertain),
+                  )}{[
                     item.supplierName,
                     item.sourceReference ? `Lot ${item.sourceReference}` : null,
                     item.sowBy ? `Sow by ${sowByWords(item.sowBy)}` : null,

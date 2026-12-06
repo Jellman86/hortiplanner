@@ -6,8 +6,13 @@
   import { aboutPlant, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import { isOn } from "../../lib/features.svelte";
   import { helpCopy } from "../../lib/helpCopy";
-  import { formatSeedAmount, type SeedStockItem } from "../../lib/seedStock";
+  import {
+    evaluateSeedPassport,
+    promptForSeedPassport,
+  } from "../../lib/seedPassport";
+  import { formatSeedRemaining, type SeedStockItem } from "../../lib/seedStock";
   import { plantName, type PickedPlant } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "./ArticleSection.svelte";
@@ -63,6 +68,29 @@
 
   onMount(() => void attempt(load, setProblem));
 
+  const seedPassportFact = $derived.by(() => {
+    if (!card || !isOn("Passports")) {
+      return null;
+    }
+
+    const requirement = evaluateSeedPassport(
+      card.botanicalName,
+      card.commonName,
+    );
+    if (requirement === "Required") {
+      return "Live plants and bought seed need a passport";
+    }
+
+    if (
+      promptForSeedPassport(card.botanicalName, card.commonName) ||
+      requirement === "NeedsReview"
+    ) {
+      return "Live plants need a passport; check whether bought seed needs one";
+    }
+
+    return "Live plants need a passport (seed exempt)";
+  });
+
   const facts = $derived(
     card
       ? (
@@ -81,6 +109,7 @@
                   ? "No"
                   : "Not checked yet",
             ],
+            ["UK Plant Passport", seedPassportFact],
             ["Protected variety", card.protectedVariety ? "Yes" : null],
           ] as [string, string | null | undefined][]
         ).filter(([, value]) => value)
@@ -210,6 +239,14 @@
                       text={helpCopy.terms.xylellaHost}
                     />
                   </dt>
+                {:else if name === "UK Plant Passport"}
+                  <dt class="fact-with-help">
+                    <span>{name}</span>
+                    <HelpTip
+                      topic="UK Plant Passport"
+                      text={helpCopy.terms.seedPassportRule}
+                    />
+                  </dt>
                 {:else if name === "Protected variety"}
                   <dt class="fact-with-help">
                     <span>{name}</span>
@@ -231,11 +268,11 @@
               <strong>Seed in stock</strong>
               {#each seedInStock as stock (stock.id)}
                 <p class="muted" style="margin: 0">
-                  {formatSeedAmount(
+                  {formatSeedRemaining(
                     stock.remainingAmount,
                     stock.unit,
                     stock.remainingUncertain,
-                  )} left{#if stock.locationName}
+                  )}{#if stock.locationName}
                     · {stock.locationName}{/if}{#if stock.supplierName}
                     · {stock.supplierName}{/if}
                 </p>

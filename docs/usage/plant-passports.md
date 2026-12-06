@@ -7,9 +7,11 @@ Hortiplanner helps small nurseries in England and Wales keep UK Plant Passport t
 
 ## Received plant passports
 
-When you buy in plants or regulated seed (such as *Capsicum* pepper/chilli or *Solanum lycopersicum* tomato seed):
+When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, sunflower *Helianthus*, onion, leek, runner/French/broad bean, garden pea, turnip, swede, oilseed, white mustard, sweet chestnut *Castanea*, flax, lucerne, soya or potato seed):
 
-- Hortiplanner prompts for the supplier's passport fields (botanical name, supplier registration number, traceability code, and ISO 3166-1 alpha-2 country of origin).
+- **New batch** prompts for the supplier's received UK Plant Passport fields (botanical name, supplier registration number, traceability code and ISO 3166-1 alpha-2 country of origin) across all GB regulated seeds.
+- Supplier invoice lines and seed stock descriptions carrying explicit plant passport blocks (such as `(PP A:...)` or `(PLANT PASSPORT ...)`) or regulated botanical names are flagged automatically as requiring a received passport, while non-regulated genera such as *Lathyrus* sweet peas avoid false alarms.
+- While Plant passports is on, **Plants** and each plant's card mark *Xylella* hosts and GB regulated seed species, and the plant form shows a live UK Plant Passport rule note as you enter the plant's names.
 - Structural checks catch malformed botanical names or invalid country codes before saving.
 - Received-passport records are stored permanently and linked to the originating batch or seed stock entry. Even if you later edit a batch's description, the received passport keeps what was printed on the supplier's passport.
 

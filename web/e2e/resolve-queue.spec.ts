@@ -569,3 +569,47 @@ test("staff see only bench categories in Missing details without cost or passpor
     ),
   ).toBe(true);
 });
+
+test("bulk confirms single-packet uncertain sowings as empty without overflowing on iPhone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state: ResolveMockState = {
+    isOwner: false,
+    items: buildInitialItems(false),
+    confirmBalanceCalls: [],
+    matchPlantCalls: [],
+    trayCountCalls: [],
+    batchCostCalls: [],
+  };
+  await mockServer(page, state);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /^Needs a look/ }).click();
+  await page
+    .getByRole("group", { name: "Needs a look view" })
+    .getByRole("button", { name: /Missing details/ })
+    .click();
+
+  await page
+    .getByRole("button", { name: "Mark all single packets empty (2)" })
+    .click();
+  await page.getByRole("button", { name: "Confirm all 2 empty" }).click();
+
+  await expect(page.getByRole("status")).toContainText(
+    "Marked 2 single-packet lots as empty and finished.",
+  );
+  expect(state.confirmBalanceCalls).toMatchObject([
+    { id: stockCosmosId, body: { remainingAmount: 0 } },
+    { id: stockBasilId, body: { remainingAmount: 0 } },
+  ]);
+  await expect(
+    page.getByRole("button", { name: /Packet balances/ }),
+  ).toHaveCount(0);
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

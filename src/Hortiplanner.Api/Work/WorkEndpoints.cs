@@ -302,8 +302,37 @@ internal static partial class WorkEndpoints
             SowBy = request.SowBy ?? stock.SowBy,
             OriginCountry = string.IsNullOrWhiteSpace(request.OriginCountry) ? stock.OriginCountry : request.OriginCountry,
             PacketSays = Clean(request.PacketSays) ?? stock.PacketSays,
+            SeedStockUsed = ResolveStartSeedUsed(request, stock, balance),
         };
         return (updated, fromPurchase, null);
+    }
+
+    private static decimal? ResolveStartSeedUsed(
+        StartBatchRequest request,
+        SeedStock stock,
+        SeedStockAccounting.DerivedSeedBalance balance)
+    {
+        if (request.SeedStockUsed is { } explicitUsed)
+        {
+            return decimal.Round(explicitUsed, 3);
+        }
+
+        if (request.LeaveSeedStockUnmeasured)
+        {
+            return null;
+        }
+
+        var startQty = request.SownAs is null or SownMeasure.Counted ? request.Quantity : (int?)null;
+        var derived = SeedStockAccounting.DeriveUsedAmount(
+            stock.Unit,
+            stock.SeedsPerPacket,
+            request.SownAs,
+            request.SownAmount,
+            request.PacketShare,
+            startQty);
+        return derived is >= 0.001m && (balance.RemainingUncertain || derived <= balance.RemainingAmount)
+            ? derived
+            : null;
     }
 
     /// <summary>
@@ -375,7 +404,9 @@ internal static partial class WorkEndpoints
         OriginCountry = request.OriginCountry.Trim().ToUpperInvariant(),
         SowBy = request.Source == BatchSource.SeedLot ? request.SowBy : null,
         SownAs = sownAs,
-        SownAmount = sownAs is SownMeasure.About or SownMeasure.Grams ? request.SownAmount : null,
+        SownAmount = sownAs == SownMeasure.Packet && request.PacketShare == PacketShare.Whole && request.SownAmount is > 1m
+            ? request.SownAmount
+            : (sownAs is SownMeasure.About or SownMeasure.Grams ? request.SownAmount : null),
         PacketShare = sownAs == SownMeasure.Packet ? request.PacketShare : null,
         PacketSays = sownAs == SownMeasure.Packet ? Clean(request.PacketSays) : null,
     };
@@ -388,7 +419,9 @@ internal static partial class WorkEndpoints
     {
         SownMeasure.About => amount is >= 1 and <= MaxQuantity && decimal.Truncate(amount.Value) == amount,
         SownMeasure.Grams => amount is > 0 and <= 10_000,
-        SownMeasure.Packet => share is not null && (says?.Length ?? 0) <= LongestShortText,
+        SownMeasure.Packet => share is not null
+            && (says?.Length ?? 0) <= LongestShortText
+            && (share != PacketShare.Whole || amount is null || (amount >= 1m && amount <= MaxQuantity && decimal.Truncate(amount.Value) == amount)),
         _ => true,
     };
 
@@ -920,7 +953,8 @@ internal static partial class WorkEndpoints
         bool CostNothing = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedPassportDetails? SeedPassport = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SeedStockId = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? SeedStockUsed = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? SeedStockUsed = null,
+        bool LeaveSeedStockUnmeasured = false);
 
     internal sealed record GerminatedRequest(
         Guid EventId,

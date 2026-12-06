@@ -21,6 +21,8 @@ export function seedUnitLabel(
       return amount === 1 ? "seed" : "seeds";
     case "Grams":
       return "g";
+    default:
+      return amount === 1 ? "packet" : "packets";
   }
 }
 
@@ -40,6 +42,38 @@ export function formatSeedAmount(
   const num = Number(amount);
   const base = `${formatNumber(num)} ${seedUnitLabel(unit, num)}`;
   return uncertain ? `${base} (check packet)` : base;
+}
+
+export function formatSeedRemaining(
+  amount: number | string,
+  unit: Schemas["SeedStockUnit"],
+  uncertain = false,
+): string {
+  const num = Number(amount);
+  if (uncertain) {
+    return unit === "Packets"
+      ? `Check packet (up to ${formatSeedAmount(num, unit)})`
+      : `Check balance (up to ${formatSeedAmount(num, unit)})`;
+  }
+  if (!Number.isFinite(num) || num <= 0) {
+    return "None left";
+  }
+  return `${formatSeedAmount(num, unit)} left`;
+}
+
+export function formatSeedRemainingCompact(
+  amount: number | string,
+  unit: Schemas["SeedStockUnit"],
+  uncertain = false,
+): string {
+  const num = Number(amount);
+  if (uncertain) {
+    return unit === "Packets" ? "Check packet" : "Check balance";
+  }
+  if (!Number.isFinite(num) || num <= 0) {
+    return "Finished";
+  }
+  return `${formatSeedAmount(num, unit)} left`;
 }
 
 export function seedStatusLabel(status: Schemas["SeedStockStatus"]): string {

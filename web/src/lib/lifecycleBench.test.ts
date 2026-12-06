@@ -376,7 +376,11 @@ describe("lifecycleBench helpers", () => {
 
     const seedStock = [
       makeSeedStock({ id: "s1", status: "Held" }),
-      makeSeedStock({ id: "s2", status: "PartlySown" }),
+      makeSeedStock({
+        id: "s2",
+        status: "PartlySown",
+        remainingUncertain: true,
+      }),
       makeSeedStock({ id: "s3", status: "UsedUp" }),
     ];
 
@@ -415,6 +419,7 @@ describe("lifecycleBench helpers", () => {
       buyingWaitingCount: 1,
       loggedInvoiceCount: 1,
       seedStoreCount: 2,
+      uncertainSeedCount: 1,
       growingTrayCount: 2,
       readyTrayCount: 1,
     });
@@ -431,6 +436,7 @@ describe("lifecycleBench helpers", () => {
       buyingWaitingCount: 0,
       loggedInvoiceCount: 0,
       seedStoreCount: 2,
+      uncertainSeedCount: 1,
       growingTrayCount: 2,
       readyTrayCount: 1,
     });
@@ -447,6 +453,7 @@ describe("lifecycleBench helpers", () => {
       buyingWaitingCount: 0,
       loggedInvoiceCount: 0,
       seedStoreCount: 0,
+      uncertainSeedCount: 0,
       growingTrayCount: 0,
       readyTrayCount: 0,
     });

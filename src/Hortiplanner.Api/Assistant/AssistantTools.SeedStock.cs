@@ -245,7 +245,7 @@ internal static partial class AssistantTools
     {
         var reasons = SeedCheckingReasons(item, today, context);
         var lot = RedactSeedSourceRef(item, purchaseRefs, context.ShareBusinessData);
-        var remainingDisplay = FormatSeedRemaining(item.RemainingAmount, item.Unit, item.RemainingUncertain);
+        var remainingDisplay = FormatSeedRemaining(item.Status, item.RemainingAmount, item.Unit, item.RemainingUncertain);
 
         return new
         {
@@ -278,8 +278,18 @@ internal static partial class AssistantTools
         };
     }
 
-    private static string FormatSeedRemaining(decimal amount, SeedStockUnit unit, bool uncertain)
+    internal static string FormatSeedRemaining(SeedStockStatus? status, decimal amount, SeedStockUnit unit, bool uncertain)
     {
+        if (status == SeedStockStatus.Discarded)
+        {
+            return "0 (discarded)";
+        }
+
+        if (status == SeedStockStatus.UsedUp || (!uncertain && amount <= 0m))
+        {
+            return "0 (finished)";
+        }
+
         var number = amount.ToString("0.###", CultureInfo.InvariantCulture);
         var unitWord = unit switch
         {
@@ -288,6 +298,8 @@ internal static partial class AssistantTools
             SeedStockUnit.Grams => "g",
             _ => unit.ToString().ToLowerInvariant(),
         };
-        return uncertain ? $"{number} {unitWord} (check packet)" : $"{number} {unitWord}";
+        return uncertain
+            ? $"balance not checked (up to {number} {unitWord} before unmeasured sowing)"
+            : $"{number} {unitWord} left";
     }
 }

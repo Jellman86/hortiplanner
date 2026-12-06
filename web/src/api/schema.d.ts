@@ -10540,6 +10540,13 @@ export interface components {
             purchaseLineId?: null | string;
             /** @default false */
             hasPurchaseLink: boolean;
+            seedStockUnit?: null | components["schemas"]["SeedStockUnit"];
+            /** Format: int32 */
+            seedStockSeedsPerPacket?: null | number | string;
+            /** Format: double */
+            seedStockRemainingAmount?: null | number | string;
+            /** @default false */
+            seedStockRemainingUncertain: boolean;
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -10995,6 +11002,10 @@ export interface components {
             sownAmount?: null | number | string;
             packetShare?: null | components["schemas"]["PacketShare"];
             packetSays?: null | string;
+            /** Format: double */
+            seedStockUsed?: null | number | string;
+            /** @default false */
+            updateSeedStockUsed: boolean;
         };
         EditRefused: {
             problem: string;
@@ -11591,6 +11602,10 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             latestActivityAt: string;
+            /** @default false */
+            seedRemainingUncertain: boolean;
+            /** @default false */
+            needsSeedPassport: boolean;
         };
         LifecycleTimelineItem: {
             id: string;
@@ -11665,6 +11680,8 @@ export interface components {
             fillMissingDetails: boolean;
             /** @default false */
             replaceSupplier: boolean;
+            /** @default false */
+            leaveUnmeasured: boolean;
         };
         LinkSeedStockPurchaseRequest: {
             /** Format: uuid */
@@ -12707,6 +12724,8 @@ export interface components {
             plantName: null | string;
             botanicalName: null | string;
             hasPhoto: boolean;
+            /** @default false */
+            remainingUncertain: boolean;
         };
         ResolveQueueResponse: {
             /** Format: int32 */
@@ -12809,7 +12828,7 @@ export interface components {
             recordedAt: string;
         };
         /** @enum {unknown} */
-        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust";
+        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm";
         SeedStockBalanceConfirmed: {
             /** Format: uuid */
             seedStockId: string;
@@ -12908,7 +12927,7 @@ export interface components {
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
         /** @enum {unknown} */
-        SeedStockUnit: "Packets" | "Seeds" | "Grams";
+        SeedStockUnit: "Packets" | "Seeds" | "Grams" | null;
         SendDigestRequest: {
             recipients?: null | string[];
         };
@@ -13129,6 +13148,8 @@ export interface components {
             seedStockId?: null | string;
             /** Format: double */
             seedStockUsed?: null | number | string;
+            /** @default false */
+            leaveSeedStockUnmeasured: boolean;
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";

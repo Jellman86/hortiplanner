@@ -55,7 +55,7 @@ Open **Settings** > **Features** to hide sections your nursery does not need (su
 Under **Settings** > **API access** (owner only), you can create permanent API tokens so external tools, scripts, and MCP-compatible AI clients can connect to Hortiplanner's REST API or its built-in Streamable HTTP MCP endpoint (`/mcp`) with an `Authorization: Bearer hp_live_...` header.
 
 - **Read only** tokens can call GET, HEAD, and OPTIONS routes and read-only MCP tools (write tools stay hidden from `tools/list`).
-- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock, provenance links, and upload original PDF/image purchase receipts (`upload_purchase_receipt`) through MCP and update nursery records under the owner account with full change audit history.
+- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock (including `confirm_seed_balance` to reconcile remaining balances cleanly), provenance links (`link_batch_source` with automatic sowing-share derivation or `leaveUnmeasured`), and upload original PDF/image purchase receipts (`upload_purchase_receipt`) through MCP and update nursery records under the owner account with full change audit history.
 - API tokens can never access account credentials, staff management, nursery settings, external sign-in settings, Ask Hortiplanner keys or spend, sensor keys, map keys, bench stations, or other API tokens. Revoking a token ends access straight away.
 
 ## Email & alerts

@@ -667,7 +667,7 @@ internal static class InspectionReadinessEndpoints
                 .Take(MaxItemsPerCheck)
                 .Select(item => new InspectionCheckItem(
                     item.PlantName ?? item.Description,
-                    $"Shows {item.RemainingAmount.ToString("0.###", CultureInfo.InvariantCulture)} {UnitWords(item.Unit)} left, but an earlier sowing did not record how much seed was used.",
+                    $"Sown without recording how much seed was used, so the remaining balance (up to {item.RemainingAmount.ToString("0.###", CultureInfo.InvariantCulture)} {UnitWords(item.Unit, item.RemainingAmount)}) needs confirming.",
                     item.SourceReference))
                 .ToList();
 
@@ -692,10 +692,10 @@ internal static class InspectionReadinessEndpoints
 
     private static string Plural(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
 
-    private static string UnitWords(SeedStockUnit unit) => unit switch
+    private static string UnitWords(SeedStockUnit unit, decimal amount) => unit switch
     {
-        SeedStockUnit.Packets => "packets",
-        SeedStockUnit.Seeds => "seeds",
+        SeedStockUnit.Packets => amount == 1m ? "packet" : "packets",
+        SeedStockUnit.Seeds => amount == 1m ? "seed" : "seeds",
         SeedStockUnit.Grams => "g",
         _ => unit.ToString().ToLowerInvariant(),
     };

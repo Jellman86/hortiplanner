@@ -17,8 +17,8 @@ Hortiplanner is open-source record keeping for small plant nurseries in England 
 
 ## Day-to-day guides
 
-- [Daily work and production](usage/daily-work.md): the Lifecycle Bench, starting batches from Seed store or a supplier invoice, recording work on phones and bench tablets, the Bell's **Alerts** and **Missing details** queues, offline queues, tray tabs, the 4-step edit batch wizard, unified plant lifecycles, own-seed provenance confirmation, linking batches, places, and repeating jobs.
-- [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local and optional AI invoice reading, the Seed store ledger, seed packet photo reading, and linking stock to invoices.
+- [Daily work and production](usage/daily-work.md): the Lifecycle Bench, starting batches from Seed store or a supplier invoice, recording work on phones and bench tablets, the Bell's **Alerts** and **Missing details** queues (including single-tap and bulk packet balance checks), offline queues, tray tabs, the 4-step edit batch wizard (with Seed store usage edits), unified plant lifecycles, own-seed provenance confirmation, linking batches with automatic drawdown, places, and repeating jobs.
+- [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local and optional AI invoice reading, the Seed store ledger with honest **Check packet** indicators and cost allocation, seed packet photo reading, and linking stock to invoices.
 - [UK Plant Passports and plant health](usage/plant-passports.md): received and issued passports, country-of-origin growth rules, tray examinations, pest holds, consignments, tracing, the plant health register, and **Inspection readiness** checklists.
 - [Printing, costing, selling, and backups](usage/printing-and-costs.md): PDF labels, bench cards, A4 sheets, ZPL/TSPL thermal printers, batch costing, trade invoices, the Money seasonal ledger, figures, optional AI finance access, and CSV import/export.
 

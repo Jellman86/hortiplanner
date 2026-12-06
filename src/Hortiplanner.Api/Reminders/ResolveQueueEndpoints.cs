@@ -68,7 +68,8 @@ internal static class ResolveQueueEndpoints
         Guid? PlantId,
         string? PlantName,
         string? BotanicalName,
-        bool HasPhoto);
+        bool HasPhoto,
+        bool RemainingUncertain = false);
 
     private static ResolveQueueItem CreateItem(
         string id,
@@ -102,7 +103,8 @@ internal static class ResolveQueueEndpoints
         Guid? plantId = null,
         string? plantName = null,
         string? botanicalName = null,
-        bool hasPhoto = false) =>
+        bool hasPhoto = false,
+        bool remainingUncertain = false) =>
         new(
             id,
             category,
@@ -135,7 +137,8 @@ internal static class ResolveQueueEndpoints
             plantId,
             plantName,
             botanicalName,
-            hasPhoto);
+            hasPhoto,
+            remainingUncertain);
 
     internal sealed record ResolveQueueResponse(
         int TotalCount,
@@ -345,7 +348,8 @@ internal static class ResolveQueueEndpoints
             plantId: item.PlantId,
             plantName: item.PlantName,
             botanicalName: item.BotanicalName,
-            hasPhoto: item.PlantId is { } pid && context.StockPhotos.Contains(pid));
+            hasPhoto: item.PlantId is { } pid && context.StockPhotos.Contains(pid),
+            remainingUncertain: item.RemainingUncertain);
 
     private static List<ResolveQueueItem> BuildUnmatchedSeedItems(QueueContext context) =>
         context.ActiveStock
@@ -369,7 +373,8 @@ internal static class ResolveQueueEndpoints
                 sowBy: item.SowBy,
                 originCountry: item.OriginCountry,
                 locationName: item.LocationName,
-                startedAt: item.CreatedAt))
+                startedAt: item.CreatedAt,
+                remainingUncertain: item.RemainingUncertain))
             .ToList();
 
     private static List<ResolveQueueItem> BuildMissingPassportItems(QueueContext context) =>

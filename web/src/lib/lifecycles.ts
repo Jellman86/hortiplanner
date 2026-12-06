@@ -126,7 +126,10 @@ export function stageCounts(
     sold: 0,
   };
   for (const item of items) {
-    if (item.stage === "SeedStore" || asNum(item.seedRemainingAmount) > 0) {
+    if (
+      item.stage === "SeedStore" ||
+      (asNum(item.seedRemainingAmount) > 0 && !item.seedRemainingUncertain)
+    ) {
       counts.seed += 1;
     }
     if (item.stage === "Sown") counts.sown += 1;
@@ -213,9 +216,13 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
             ? "Add origin"
             : isUnsownSeedStock
               ? "In seed store"
-              : summary.seedInitialAmount != null
-                ? `${seedRemaining}/${seedInitial}`
-                : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
+              : summary.seedRemainingUncertain
+                ? summary.seedUnit === "Packets"
+                  ? "Check packet"
+                  : "Check balance"
+                : summary.seedInitialAmount != null
+                  ? `${seedRemaining}/${seedInitial}`
+                  : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
       state: seedStoreGap
         ? "gap"
         : stopState(1, batchCount > 0 || seedInitial > 0),

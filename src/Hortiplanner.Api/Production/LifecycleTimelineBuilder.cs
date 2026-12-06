@@ -25,7 +25,7 @@ internal static class LifecycleTimelineBuilder
         var items = new List<LifecycleTimelineItem>();
         AddGapItem(items, summary, stockDetail, batches);
         AddPurchaseItem(items, summary, purchaseLineId, data, showCosts);
-        AddSeedStockItems(items, summary, stockDetail, showCosts);
+        AddSeedStockItems(items, summary, stockDetail, data, showCosts);
         await AddWorkEventItemsAsync(items, batches, containers, db, cancellationToken);
         AddCostItems(items, batches, data, showCosts);
         await AddPassportItemsAsync(items, batches, stockDetail, showCosts, currentUserId, db, cancellationToken);
@@ -41,9 +41,9 @@ internal static class LifecycleTimelineBuilder
     private static int TimelineGroupOrder(LifecycleTimelineKind kind) => kind switch
     {
         LifecycleTimelineKind.ProvenanceGap => 0,
-        LifecycleTimelineKind.Purchase => 1,
-        LifecycleTimelineKind.PassportReceived => 1,
-        _ => 2,
+        LifecycleTimelineKind.Purchase or LifecycleTimelineKind.PassportReceived => 1,
+        LifecycleTimelineKind.SeedStock => 2,
+        _ => 3,
     };
 
     private static int KindOrder(LifecycleTimelineKind kind) => kind switch
@@ -170,6 +170,7 @@ internal static class LifecycleTimelineBuilder
         List<LifecycleTimelineItem> items,
         LifecycleSummary summary,
         SeedStockReads.SeedStockDetailResponse? stockDetail,
+        OverviewData data,
         bool showCosts)
     {
         if (stockDetail is null) return;
@@ -184,26 +185,69 @@ internal static class LifecycleTimelineBuilder
             && (string.Equals(summary.ProvenanceGapReason, "MissingPlant", StringComparison.Ordinal)
                 || string.Equals(summary.ProvenanceGapReason, "MissingOrigin", StringComparison.Ordinal))
                 ? summary.ProvenanceGapReason
-                : null;
+                : s.RemainingUncertain && s.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown
+                    ? "UncertainBalance"
+                    : null;
 
+        var occurredAt = ResolveSeedStockOccurredAt(s, data);
         items.Add(new LifecycleTimelineItem(
-            $"seed-stock-{s.Id}", LifecycleTimelineKind.SeedStock, LifecycleSegment.Office, s.CreatedAt,
+            $"seed-stock-{s.Id}", LifecycleTimelineKind.SeedStock, LifecycleSegment.Office, occurredAt,
             "Seed store",
             $"Logged {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)} into seed stock",
-            $"{s.RemainingAmount:0.##} {FormatSeedUnit(s.Unit, s.RemainingAmount)} left",
+            FormatSeedStockDelta(s),
             parts.Count > 0 ? string.Join(" · ", parts) : s.Description,
             null, null, null, [], null, null, null, null, null, showCosts ? s.NetCost : null,
             "edit-seed-stock", inlineAction, []));
 
         foreach (var adj in stockDetail.Adjustments)
         {
+            var (title, adjDelta) = FormatSeedAdjustment(adj, s.Unit);
             items.Add(new LifecycleTimelineItem(
                 $"seed-adj-{adj.Id}", LifecycleTimelineKind.SeedAdjustment, LifecycleSegment.Office, adj.RecordedAt,
-                "Seed adjustment", adj.Kind.ToString(),
-                adj.Amount is { } amt ? $"{amt:0.##} {FormatSeedUnit(s.Unit, amt)}" : null,
+                "Seed adjustment", title, adjDelta,
                 adj.Note, adj.RecordedBy, null, null, [], null, null, null, null, null, null,
                 "edit-seed-stock", null, []));
         }
+    }
+
+    private static DateTimeOffset ResolveSeedStockOccurredAt(SeedStockReads.SeedStockResponse s, OverviewData data)
+    {
+        if (s.PurchaseLineId is { } lid && data.PurchaseLines.TryGetValue(lid, out var purchase) && !purchase.IsVoided)
+        {
+            var purchasedAt = new DateTimeOffset(purchase.PurchasedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            if (purchasedAt < s.CreatedAt)
+            {
+                return purchasedAt;
+            }
+        }
+
+        return s.CreatedAt;
+    }
+
+    private static string FormatSeedStockDelta(SeedStockReads.SeedStockResponse s) => s.Status switch
+    {
+        SeedStockAccounting.SeedStockStatus.Discarded => "Discarded",
+        SeedStockAccounting.SeedStockStatus.UsedUp => "Finished",
+        _ when !s.RemainingUncertain && s.RemainingAmount <= 0m => "Finished",
+        _ when s.RemainingUncertain => s.Unit == SeedStockUnit.Packets ? "Check packet" : "Check balance",
+        _ => $"{s.RemainingAmount:0.##} {FormatSeedUnit(s.Unit, s.RemainingAmount)} left",
+    };
+
+    private static (string Title, string? Delta) FormatSeedAdjustment(SeedStockReads.SeedStockAdjustmentItem adj, SeedStockUnit unit)
+    {
+        var title = adj.Kind switch
+        {
+            SeedStockAdjustmentKind.Finish => "Seed packet marked finished",
+            SeedStockAdjustmentKind.Discard => "Remaining seed discarded",
+            SeedStockAdjustmentKind.Confirm => "Confirmed remaining seed balance",
+            _ => "Seed stock balance adjusted",
+        };
+        var delta = adj.Kind == SeedStockAdjustmentKind.Confirm && adj.Amount is { } confirmedAmt
+            ? $"{confirmedAmt:0.##} {FormatSeedUnit(unit, confirmedAmt)} left"
+            : adj.Amount is { } amt
+                ? $"{amt:0.##} {FormatSeedUnit(unit, amt)}"
+                : null;
+        return (title, delta);
     }
 
     private sealed record StandingLine(Guid EventId, Guid BatchId, Guid ContainerId, int QuantityChange);

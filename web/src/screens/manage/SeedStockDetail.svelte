@@ -18,6 +18,7 @@
   import { originCountries } from "../../lib/countries";
   import {
     formatSeedAmount,
+    formatSeedRemaining,
     isActiveSeedStock,
     needsCheckingReasons,
     seedStatusLabel,
@@ -207,8 +208,21 @@
 
   // Confirm balance state (when remainingUncertain)
   let showBalanceForm = $state(false);
+  let balanceDismissedForId = $state<string | null>(null);
   let balanceRemaining = $state("");
   let balanceSeedsPerPacket = $state("");
+
+  $effect(() => {
+    if (
+      active &&
+      item.remainingUncertain &&
+      balanceDismissedForId !== item.id
+    ) {
+      showBalanceForm = true;
+    } else if (!active || !item.remainingUncertain) {
+      showBalanceForm = false;
+    }
+  });
 
   const submitBalance = (
     remainingAmount: number,
@@ -414,7 +428,7 @@
       <div class="detail-amount">
         <span class="muted">Remaining</span>
         <strong
-          >{formatSeedAmount(
+          >{formatSeedRemaining(
             item.remainingAmount,
             item.unit,
             item.remainingUncertain,
@@ -497,7 +511,13 @@
             class="secondary"
             disabled={busy}
             onclick={() => {
-              showBalanceForm = !showBalanceForm;
+              if (showBalanceForm) {
+                balanceDismissedForId = item.id;
+                showBalanceForm = false;
+              } else {
+                balanceDismissedForId = null;
+                showBalanceForm = true;
+              }
               balanceRemaining = "";
               balanceSeedsPerPacket =
                 item.seedsPerPacket != null ? String(item.seedsPerPacket) : "";
@@ -703,7 +723,10 @@
           type="button"
           class="secondary"
           disabled={busy}
-          onclick={() => (showBalanceForm = false)}
+          onclick={() => {
+            balanceDismissedForId = item.id;
+            showBalanceForm = false;
+          }}
         >
           Cancel
         </button>
@@ -1026,7 +1049,11 @@
                   ? "Marked finished"
                   : adj.kind === "Discard"
                     ? "Marked discarded"
-                    : `Adjusted by ${adj.amount}`}</strong
+                    : adj.kind === "Confirm"
+                      ? adj.amount != null
+                        ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
+                        : "Confirmed remaining balance"
+                      : `Adjusted by ${adj.amount}`}</strong
               >
               <p class="muted">
                 {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note

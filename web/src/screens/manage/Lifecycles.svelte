@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { crumbs } from "../../lib/crumbs.svelte";
+  import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
     formatLifecycleTitle,
@@ -24,7 +25,7 @@
     type LifecycleStageFilter,
     type LifecycleSummary,
   } from "../../lib/lifecycles";
-  import { formatSeedAmount } from "../../lib/seedStock";
+  import { formatSeedRemainingCompact } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
@@ -112,7 +113,7 @@
       if (
         stageFilter === "seed" &&
         item.stage !== "SeedStore" &&
-        asNum(item.seedRemainingAmount) <= 0
+        (asNum(item.seedRemainingAmount) <= 0 || item.seedRemainingUncertain)
       )
         return false;
       if (stageFilter === "sown" && item.stage !== "Sown") return false;
@@ -521,7 +522,8 @@
           {@const hasRemainingSeed =
             item.seedInitialAmount != null &&
             !!item.seedUnit &&
-            asNum(item.seedRemainingAmount) > 0}
+            (asNum(item.seedRemainingAmount) > 0 ||
+              item.seedRemainingUncertain)}
           <li>
             <article
               class="card lifecycle-row-card"
@@ -575,6 +577,10 @@
                   {:else if item.provenanceComplete}
                     <span class="lifecycle-badge ok">Provenance complete</span>
                   {/if}
+                  {#if isOn("Passports") && item.needsSeedPassport}
+                    <span class="lifecycle-badge warn">Needs seed passport</span
+                    >
+                  {/if}
                   <span
                     class="lifecycle-badge"
                     class:growing-badge={growingStage}
@@ -589,10 +595,15 @@
                     <dt>Seed store</dt>
                     <dd>
                       {#if item.seedInitialAmount != null && item.seedUnit}
-                        {formatSeedAmount(
-                          item.seedRemainingAmount ?? 0,
-                          item.seedUnit as Schemas["SeedStockUnit"],
-                        )}
+                        <span
+                          class:seed-check-text={item.seedRemainingUncertain}
+                        >
+                          {formatSeedRemainingCompact(
+                            item.seedRemainingAmount ?? 0,
+                            item.seedUnit as Schemas["SeedStockUnit"],
+                            item.seedRemainingUncertain,
+                          )}
+                        </span>
                       {:else if item.hasPurchaseLink}
                         Linked invoice
                       {:else}
@@ -704,10 +715,13 @@
                   {#if hasRemainingSeed}
                     <div class="mini-cell">
                       <span class="muted">Seed store</span>
-                      <strong>
-                        {formatSeedAmount(
+                      <strong
+                        class:seed-check-text={item.seedRemainingUncertain}
+                      >
+                        {formatSeedRemainingCompact(
                           item.seedRemainingAmount ?? 0,
                           item.seedUnit as Schemas["SeedStockUnit"],
+                          item.seedRemainingUncertain,
                         )}
                       </strong>
                     </div>
@@ -1049,6 +1063,10 @@
     border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
     background: var(--callout-warm);
     color: var(--text);
+  }
+
+  .seed-check-text {
+    color: var(--warning);
   }
 
   .seed-store-strip {

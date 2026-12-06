@@ -102,4 +102,12 @@ describe("seed measured another way", () => {
       after: "2.5 g",
     });
   });
+
+  it("lists changes to seed used from seed store", () => {
+    const unmeasured: BatchForm = { ...before, seedStockUsed: "" };
+    const measured: BatchForm = { ...before, seedStockUsed: "0.5" };
+    expect(batchChanges(unmeasured, measured, plants, suppliers)).toEqual([
+      { name: "Seed used", before: "", after: "0.5" },
+    ]);
+  });
 });

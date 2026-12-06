@@ -2716,7 +2716,7 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("seed_stock_adjustments", null, t =>
                         {
-                            t.HasCheckConstraint("ck_seed_stock_adjustments_kind", "kind IN ('Discard', 'Finish', 'Adjust')");
+                            t.HasCheckConstraint("ck_seed_stock_adjustments_kind", "kind IN ('Discard', 'Finish', 'Adjust', 'Confirm')");
                         });
                 });
 

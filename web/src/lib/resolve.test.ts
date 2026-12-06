@@ -48,6 +48,7 @@ const sampleItem = (
   plantName: null,
   botanicalName: null,
   hasPhoto: false,
+  remainingUncertain: false,
   ...overrides,
 });
 

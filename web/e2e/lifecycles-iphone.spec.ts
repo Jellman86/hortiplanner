@@ -412,7 +412,7 @@ test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1
     remainingAmount: 2,
     usedAmount: 0,
     remainingUncertain: false,
-    status: "InStock",
+    status: "Held",
     batchCount: 0,
     unitLocked: false,
     seedsPerPacket: null,
@@ -1312,4 +1312,272 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("Uncertain germinated seed lot shows Check packet before sowing and resolves inline on iPhone", async ({
+  page,
+}) => {
+  const stockId = "01940000-0000-7000-8000-000000000501";
+  const plantId = "01940000-0000-7000-8000-000000000502";
+  const batchId = "01940000-0000-7000-8000-000000000503";
+  const containerId = "01940000-0000-7000-8000-000000000504";
+  let confirmed = false;
+  const confirmCalls: Array<Record<string, unknown>> = [];
+
+  const makeSummary = () => ({
+    kind: "seed-stock",
+    id: stockId,
+    title: "Cornflower",
+    variety: "Blackball",
+    botanicalName: "Centaurea cyanus",
+    plantId,
+    hasPhoto: false,
+    stage: "Germinated",
+    source: "SeedLot",
+    supplierId: null,
+    supplierName: "Chiltern Seeds",
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: "2026-10-01",
+    sourceReference: "LOT-CB",
+    originCountry: "GB",
+    sowBy: "2028-12-31",
+    hasPurchaseLink: true,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: false,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: 1,
+    seedRemainingAmount: confirmed ? 0 : 1,
+    seedUnit: "Packets",
+    seedsPerPacket: null,
+    batchCount: 1,
+    containerCount: 1,
+    growingNow: 0,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: true,
+    totalCost: null,
+    unitCost: null,
+    traceabilityCodes: ["B000210"],
+    containerLabels: ["C000210"],
+    startedAt: "2026-10-01T00:00:00Z",
+    latestActivityAt: "2026-11-29T09:00:00Z",
+    seedRemainingUncertain: !confirmed,
+    needsSeedPassport: false,
+  });
+
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+
+    if (
+      req.method() === "POST" &&
+      path === `/api/seed-stock/${stockId}/confirm-balance`
+    ) {
+      confirmCalls.push(req.postDataJSON() as Record<string, unknown>);
+      confirmed = true;
+      await route.fulfill({
+        json: {
+          seedStockId: stockId,
+          remainingAmount: 0,
+          status: "UsedUp",
+          remainingUncertain: false,
+        },
+      });
+      return;
+    }
+
+    if (path === `/api/lifecycles/seed-stock/${stockId}`) {
+      await route.fulfill({
+        json: {
+          summary: makeSummary(),
+          focusedBatchId: null,
+          seedStock: {
+            id: stockId,
+            plantId,
+            plantName: "Cornflower 'Blackball'",
+            botanicalName: "Centaurea cyanus",
+            description: "Cornflower Blackball packet",
+            supplierId: null,
+            supplierName: "Chiltern Seeds",
+            locationId: null,
+            locationName: "Seed Fridge",
+            unit: "Packets",
+            initialAmount: 1,
+            remainingAmount: confirmed ? 0 : 1,
+            usedAmount: confirmed ? 1 : 0,
+            remainingUncertain: !confirmed,
+            status: confirmed ? "UsedUp" : "PartlySown",
+            batchCount: 1,
+            seedsPerPacket: null,
+            packetSays: null,
+            sourceReference: "LOT-CB",
+            sowBy: "2028-12-31",
+            originCountry: "GB",
+            supplierDocumentRef: null,
+            notes: null,
+            purchaseLineId: null,
+            purchaseId: null,
+            netCost: null,
+            vat: null,
+            costAnswer: null,
+            acquiredOn: "2026-10-01",
+            financialVoided: false,
+            passportRequirement: "NotRequired",
+            hasValidPassport: false,
+            createdAt: "2026-12-06T12:00:00Z",
+          },
+          batches: [
+            {
+              batchId,
+              traceabilityCode: "B000210",
+              plantId,
+              plantName: "Cornflower 'Blackball'",
+              source: "SeedLot",
+              startedAt: "2026-10-23T09:00:00Z",
+              seedStockUsed: confirmed ? 1 : null,
+              originCountry: "GB",
+              sourceReference: "LOT-CB",
+              sowBy: "2028-12-31",
+              supplierId: null,
+              supplierName: "Chiltern Seeds",
+              hasPurchaseLink: true,
+              growingNow: 0,
+              lostTotal: 0,
+              soldTotal: 0,
+            },
+          ],
+          containers: [
+            {
+              containerId,
+              labelCode: "C000210",
+              kind: "Tray",
+              batchId,
+              traceabilityCode: "B000210",
+              quantity: 0,
+              notCounted: true,
+              stage: "Germinated",
+              locationId: null,
+              locationName: null,
+              potSizeId: null,
+              potSizeName: null,
+            },
+          ],
+          timeline: [
+            {
+              id: `seed-stock-${stockId}`,
+              kind: "SeedStock",
+              segment: "Office",
+              occurredAt: "2026-10-01T00:00:00Z",
+              stageLabel: "Seed store",
+              headline: "Logged 1 packet into seed stock",
+              delta: confirmed ? "Finished" : "Check packet",
+              detail: "Cornflower Blackball packet",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: null,
+              editKind: "edit-seed-stock",
+              actionNeeded: confirmed ? null : "UncertainBalance",
+              branches: [],
+            },
+            {
+              id: "event-sown",
+              kind: "WorkEvent",
+              segment: "Growing",
+              occurredAt: "2026-10-23T09:00:00Z",
+              stageLabel: "Sown",
+              headline: "Sown into C000210",
+              delta: "Part packet",
+              detail: "Batch B000210 · Container C000210",
+              actor: "Sam",
+              batchId,
+              traceabilityCode: "B000210",
+              batchIds: [batchId],
+              containerId,
+              containerLabel: "C000210",
+              eventId: "01940000-0000-7000-8000-000000000510",
+              eventType: "Sown",
+              quantity: 0,
+              costAmount: null,
+              editKind: "edit-batch",
+              actionNeeded: null,
+              branches: [],
+            },
+          ],
+        },
+      });
+      return;
+    }
+
+    const routes: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/attention": { total: 0, groups: [] },
+      "/api/alerts": [],
+      "/api/features": ["Purchases", "Costs", "Passports"],
+      "/api/plants": [
+        {
+          id: plantId,
+          commonName: "Cornflower",
+          variety: "Blackball",
+          botanicalName: "Centaurea cyanus",
+          archived: false,
+          hasPhoto: false,
+        },
+      ],
+      "/api/locations": [],
+      "/api/suppliers": [],
+      "/api/lifecycles": [makeSummary()],
+    };
+    const body = routes[path];
+    await route.fulfill({ json: body !== undefined ? body : [] });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Production" })
+    .click();
+
+  await expect(page.getByText("Cornflower 'Blackball'")).toBeVisible();
+  await expect(page.getByText("Check packet", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 packet left")).toHaveCount(0);
+  await expect(page.getByText("1/1")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open timeline" }).click();
+
+  await expect(page.getByText("Packet balance needs checking")).toBeVisible();
+  const timelineTitles = await page
+    .locator(".lifecycle-event-title strong")
+    .allTextContents();
+  expect(timelineTitles[0]).toContain("Logged 1 packet into seed stock");
+  expect(timelineTitles[1]).toContain("Sown into C000210");
+
+  await expectAccessible(page, "Uncertain lifecycle timeline (phone)");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+
+  await page.getByRole("button", { name: "Empty, mark finished" }).click();
+  expect(confirmCalls).toMatchObject([{ remainingAmount: 0 }]);
+  await expect(page.getByText("Seed packet finished")).toBeVisible();
 });

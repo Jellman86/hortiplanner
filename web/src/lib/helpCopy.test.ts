@@ -66,6 +66,7 @@ describe("plain-English help copy", () => {
     expect(helpCopy.terms.survival).toBeTruthy();
     expect(helpCopy.terms.lostPlantsValue).toBeTruthy();
     expect(helpCopy.terms.xylellaHost).toBeTruthy();
+    expect(helpCopy.terms.seedPassportRule).toBeTruthy();
     expect(helpCopy.terms.protectedVariety).toBeTruthy();
     expect(
       Object.values(helpCopy.money).every((s) => s.trim().length > 0),

@@ -10,7 +10,12 @@
   import { stopUsing } from "../../lib/archive";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { isOn } from "../../lib/features.svelte";
   import { helpCopy } from "../../lib/helpCopy";
+  import {
+    evaluateSeedPassport,
+    promptForSeedPassport,
+  } from "../../lib/seedPassport";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { plantName, type PickedPlant } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
@@ -112,6 +117,44 @@
 
   const isSuggestion = (value: string, suggestion?: string | null) =>
     !!suggestion && value === suggestion;
+
+  const formPassportNote = $derived.by(() => {
+    if (!isOn("Passports")) {
+      return null;
+    }
+
+    const hasName =
+      form.botanicalName.trim().length > 0 || form.commonName.trim().length > 0;
+    if (!hasName) {
+      return null;
+    }
+
+    const requirement = evaluateSeedPassport(
+      form.botanicalName,
+      form.commonName,
+    );
+    if (requirement === "Required") {
+      return {
+        tone: "passport" as const,
+        text: "Regulated seed: bought seed of this plant needs a received UK Plant Passport from the supplier. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+      };
+    }
+
+    if (
+      promptForSeedPassport(form.botanicalName, form.commonName) ||
+      requirement === "NeedsReview"
+    ) {
+      return {
+        tone: "check" as const,
+        text: "Seed passport check: add the full botanical name to confirm whether bought seed needs a received UK Plant Passport. Live plants moved for trade or distance sales always need an outgoing UK Plant Passport.",
+      };
+    }
+
+    return {
+      tone: "exempt" as const,
+      text: "Bought seed of this plant is exempt from a received UK Plant Passport, though live plants moved for trade or distance sales still need an outgoing UK Plant Passport.",
+    };
+  });
 
   async function load() {
     plants = (await api.GET("/api/plants")).data ?? [];
@@ -515,6 +558,11 @@
               />
             </div>
           </div>
+          {#if formPassportNote}
+            <p class={`passport-rule-note ${formPassportNote.tone}`}>
+              {formPassportNote.text}
+            </p>
+          {/if}
         </fieldset>
 
         {#if canManage}
@@ -601,6 +649,14 @@
     {/if}
     <div class="card-grid">
       {#each plants as plant (plant.id)}
+        {@const passportsEnabled = isOn("Passports")}
+        {@const passportRequirement = passportsEnabled
+          ? evaluateSeedPassport(plant.botanicalName, plant.commonName)
+          : "NotRequired"}
+        {@const checkSeed =
+          passportsEnabled &&
+          passportRequirement !== "Required" &&
+          promptForSeedPassport(plant.botanicalName, plant.commonName)}
         <button class="plant-card" onclick={() => (cardId = plant.id)}>
           <PlantThumb
             url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
@@ -608,6 +664,18 @@
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>
             {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}
+            {#if passportsEnabled && (plant.xylellaHost === true || passportRequirement === "Required" || checkSeed)}
+              <span class="plant-rule-pills">
+                {#if plant.xylellaHost === true}
+                  <span class="rule-pill xylella">Xylella host</span>
+                {/if}
+                {#if passportRequirement === "Required"}
+                  <span class="rule-pill regulated">Regulated seed</span>
+                {:else if checkSeed}
+                  <span class="rule-pill check">Check seed passport</span>
+                {/if}
+              </span>
+            {/if}
           </span>
         </button>
       {/each}
@@ -635,5 +703,88 @@
 
   .tick-with-help {
     align-self: center;
+  }
+
+  .plant-rule-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.25rem;
+  }
+
+  .rule-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .rule-pill::before {
+    content: "";
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 999px;
+    flex: none;
+  }
+
+  .rule-pill.xylella {
+    border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
+    background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  }
+
+  .rule-pill.xylella::before {
+    background: var(--warning);
+  }
+
+  .rule-pill.regulated {
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+    background: var(--accent-surface);
+    color: var(--accent-text);
+  }
+
+  .rule-pill.regulated::before {
+    background: var(--accent);
+  }
+
+  .rule-pill.check {
+    border-color: var(--callout-warm-border);
+    background: var(--callout-warm);
+  }
+
+  .rule-pill.check::before {
+    background: var(--warning);
+  }
+
+  .passport-rule-note {
+    margin: 0.75rem 0 0;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .passport-rule-note.passport {
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+    background: var(--accent-surface);
+    color: var(--accent-text);
+  }
+
+  .passport-rule-note.check {
+    border-color: var(--callout-warm-border);
+    background: var(--callout-warm);
+  }
+
+  .passport-rule-note.exempt {
+    color: var(--muted);
   }
 </style>

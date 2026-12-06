@@ -62,7 +62,7 @@ export const helpCopy = {
     benchBuying:
       "Open Purchases to check supplier invoices and start batches from bought-in plants.",
     benchSeedStore:
-      "Open Seed store to check the seed packets you have on the shelf and start sowing.",
+      "Open Seed store to check the seed packets left on the shelf, confirm any packet balances that need checking and start sowing.",
     benchGrowing:
       "Open Production to follow every crop currently growing across your benches.",
     benchReady:
@@ -198,6 +198,8 @@ export const helpCopy = {
       "This shows how much money had already gone into seed, plugs, pots and other costs for plants that were later lost.",
     xylellaHost:
       "Xylella fastidiosa is a serious plant disease. Mark whether this plant can carry it so Hortiplanner reminds you about extra UK Plant Passport checks.",
+    seedPassportRule:
+      "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier.",
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
@@ -259,13 +261,13 @@ export const helpCopy = {
     plantInfo:
       "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
     openDetails:
-      "Open full seed packet details to edit amounts, update balances or record received plant passports.",
+      "Open full seed packet details to edit amounts, confirm remaining balances or record received plant passports.",
   },
 
   resolve: {
     tab: "Work through missing seed packet details, uncounted trays and missing batch costs here in one list.",
     confirmBalance:
-      "Check the physical packet and enter how much seed is still left so stock and batch costs stay accurate.",
+      "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",
     matchPlant:
       "Choose the plant from your nursery list so this seed packet links cleanly when sown.",
     recordPassport:

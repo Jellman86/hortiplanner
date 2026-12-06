@@ -7,7 +7,14 @@
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isOn } from "../../lib/features.svelte";
-  import { formatSeedAmount, type SeedStockItem } from "../../lib/seedStock";
+  import {
+    formatSeedAmount,
+    formatSeedRemaining,
+    seedUnitLabel,
+    sowingUsedAmount,
+    type SeedStockItem,
+  } from "../../lib/seedStock";
+  import { sowingWords } from "../../lib/sowing";
   import { attempt, type Schemas } from "../../lib/types";
   import { money } from "../../lib/work";
   import WizardSteps from "../WizardSteps.svelte";
@@ -52,12 +59,15 @@
   let seedStock = $state<SeedStockItem[]>([]);
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
   let batchSupplierId = $state<string | null>(null);
+  let batchDetails = $state<Schemas["BatchDetails"] | null>(null);
 
   let chosenKind = $state<SourceChoice>("SeedStock");
   let query = $state("");
   let selectedStockId = $state("");
   let selectedLineId = $state("");
   let seedUsed = $state("");
+  let leaveUnmeasured = $state(false);
+  let userEditedSeedUsed = $state(false);
   let fillMissingDetails = $state(true);
   let replaceSupplier = $state(false);
 
@@ -125,6 +135,120 @@
   const selectedStock = $derived(
     seedStock.find((item) => item.id === selectedStockId) ?? null,
   );
+  const derivedSeedUsed = $derived.by(() => {
+    if (!selectedStock || !batchDetails) return null;
+    const sownAs = batchDetails.sownAs ?? "Counted";
+    const packetCount =
+      sownAs === "Packet" &&
+      batchDetails.packetShare === "Whole" &&
+      Number(batchDetails.sownAmount ?? 1) > 1
+        ? Number(batchDetails.sownAmount)
+        : 1;
+    return sowingUsedAmount({
+      unit: selectedStock.unit,
+      sownAs,
+      packetShare: batchDetails.packetShare ?? "Part",
+      packetCount,
+      quantity: Number(batchDetails.quantity ?? 0),
+      aboutSeeds: Number(batchDetails.sownAmount ?? 0),
+      grams: String(batchDetails.sownAmount ?? ""),
+      seedsPerPacket:
+        selectedStock.seedsPerPacket != null
+          ? Number(selectedStock.seedsPerPacket)
+          : null,
+    });
+  });
+  const sowingSummary = $derived(
+    batchDetails?.sownAs
+      ? sowingWords({
+          sownAs: batchDetails.sownAs,
+          sownAmount: batchDetails.sownAmount,
+          packetShare: batchDetails.packetShare,
+          packetSays: batchDetails.packetSays,
+        })
+      : "",
+  );
+  const seedUsedPresets = $derived.by(() => {
+    if (!selectedStock) return [] as { value: number; label: string }[];
+    const remaining = Number(selectedStock.remainingAmount);
+    if (selectedStock.unit === "Packets") {
+      const shares =
+        remaining <= 1
+          ? [0.25, 0.5, 1]
+          : Array.from(
+              new Set([
+                0.5,
+                1,
+                ...Array.from(
+                  { length: Math.min(3, Math.floor(remaining)) },
+                  (_, idx) => idx + 2,
+                ).filter((v) => v <= remaining),
+              ]),
+            );
+      const list = shares.map((value) => ({
+        value,
+        label: `${value} ${seedUnitLabel(selectedStock.unit, value)}`,
+      }));
+      if (
+        !selectedStock.remainingUncertain &&
+        remaining > 0 &&
+        !shares.includes(remaining)
+      ) {
+        list.push({
+          value: remaining,
+          label: `All left (${formatSeedAmount(remaining, selectedStock.unit)})`,
+        });
+      }
+      return list;
+    }
+
+    if (!selectedStock.remainingUncertain && remaining > 0) {
+      const half = Math.round((remaining / 2) * 1000) / 1000;
+      const list: { value: number; label: string }[] = [];
+      if (half > 0 && half < remaining) {
+        list.push({
+          value: half,
+          label: `Half left (${formatSeedAmount(half, selectedStock.unit)})`,
+        });
+      }
+      list.push({
+        value: remaining,
+        label: `All left (${formatSeedAmount(remaining, selectedStock.unit)})`,
+      });
+      return list;
+    }
+
+    return [];
+  });
+
+  function selectSeedStock(item: SeedStockItem) {
+    selectedStockId = item.id;
+    userEditedSeedUsed = false;
+    leaveUnmeasured = false;
+    if (!batchDetails) {
+      seedUsed = "";
+      return;
+    }
+    const sownAs = batchDetails.sownAs ?? "Counted";
+    const packetCount =
+      sownAs === "Packet" &&
+      batchDetails.packetShare === "Whole" &&
+      Number(batchDetails.sownAmount ?? 1) > 1
+        ? Number(batchDetails.sownAmount)
+        : 1;
+    const derived = sowingUsedAmount({
+      unit: item.unit,
+      sownAs,
+      packetShare: batchDetails.packetShare ?? "Part",
+      packetCount,
+      quantity: Number(batchDetails.quantity ?? 0),
+      aboutSeeds: Number(batchDetails.sownAmount ?? 0),
+      grams: String(batchDetails.sownAmount ?? ""),
+      seedsPerPacket:
+        item.seedsPerPacket != null ? Number(item.seedsPerPacket) : null,
+    });
+    seedUsed = derived != null ? String(derived) : "";
+  }
   const selectedPurchaseEntry = $derived(
     eligibleLines.find((entry) => entry.line.id === selectedLineId) ?? null,
   );
@@ -164,6 +288,7 @@
                 }),
           ]);
           batchSupplierId = batchRes.data?.supplierId ?? null;
+          batchDetails = batchRes.data ?? null;
           seedStock = stockRes.data ?? [];
           purchases = purchaseRes.data ?? [];
         } finally {
@@ -299,7 +424,8 @@
                 chosenKind === "SeedStock"
                   ? {
                       seedStockId: selectedStockId,
-                      seedStockUsed: parsedUsed,
+                      seedStockUsed: leaveUnmeasured ? null : parsedUsed,
+                      leaveUnmeasured: leaveUnmeasured || parsedUsed === null,
                       purchaseLineId: null,
                       fillMissingDetails,
                       replaceSupplier: false,
@@ -307,6 +433,7 @@
                   : {
                       seedStockId: null,
                       seedStockUsed: null,
+                      leaveUnmeasured: false,
                       purchaseLineId: selectedLineId,
                       fillMissingDetails,
                       replaceSupplier,
@@ -448,13 +575,16 @@
                     class="pick-row"
                     class:selected={selectedStockId === item.id}
                     aria-pressed={selectedStockId === item.id}
-                    onclick={() => (selectedStockId = item.id)}
+                    onclick={() => selectSeedStock(item)}
                   >
                     <span class="pick-main">
                       <strong>{item.description}</strong>
                       <span class="muted">
-                        {formatSeedAmount(item.remainingAmount, item.unit)} left of
-                        {formatSeedAmount(item.initialAmount, item.unit)}
+                        {formatSeedRemaining(
+                          item.remainingAmount,
+                          item.unit,
+                          item.remainingUncertain,
+                        )} · {formatSeedAmount(item.initialAmount, item.unit)} bought
                         {item.supplierName ? ` · ${item.supplierName}` : ""}
                         {item.sourceReference
                           ? ` · Lot ${item.sourceReference}`
@@ -513,35 +643,54 @@
           </h3>
           {#if chosenKind === "SeedStock" && selectedStock}
             <label>
-              How much seed was used for this batch? (optional, in {selectedStock.unit.toLowerCase()})
+              How much seed was used for this batch? (optional, in {seedUnitLabel(
+                selectedStock.unit,
+                2,
+              )})
               <input
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
                 bind:value={seedUsed}
-                placeholder={`e.g. 0.5 or 1 (${formatSeedAmount(selectedStock.remainingAmount, selectedStock.unit)} left)`}
+                oninput={() => {
+                  userEditedSeedUsed = true;
+                  leaveUnmeasured = false;
+                }}
+                placeholder={`${formatSeedRemaining(selectedStock.remainingAmount, selectedStock.unit, selectedStock.remainingUncertain)}`}
               />
             </label>
+            {#if derivedSeedUsed !== null && !userEditedSeedUsed && !leaveUnmeasured}
+              <p class="muted" style="margin: 0">
+                Worked out from how this batch was sown ({sowingSummary ||
+                  `${batchDetails?.quantity ?? 0} seeds`}). Change it if needed.
+              </p>
+            {/if}
             <div class="row preset-row">
-              {#each [0.25, 0.5, 1] as share (share)}
+              {#each seedUsedPresets as preset (preset.value)}
                 <button
                   type="button"
                   class="secondary compact"
-                  onclick={() => (seedUsed = String(share))}
+                  onclick={() => {
+                    seedUsed = String(preset.value);
+                    leaveUnmeasured = false;
+                    userEditedSeedUsed = true;
+                  }}
                 >
-                  {share}
-                  {selectedStock.unit.toLowerCase()}
+                  {preset.label}
                 </button>
               {/each}
-              {#if seedUsed}
-                <button
-                  type="button"
-                  class="secondary compact"
-                  onclick={() => (seedUsed = "")}
-                >
-                  Not sure
-                </button>
-              {/if}
+              <button
+                type="button"
+                class="secondary compact"
+                aria-pressed={leaveUnmeasured}
+                onclick={() => {
+                  seedUsed = "";
+                  leaveUnmeasured = true;
+                  userEditedSeedUsed = true;
+                }}
+              >
+                Not sure
+              </button>
             </div>
           {/if}
 

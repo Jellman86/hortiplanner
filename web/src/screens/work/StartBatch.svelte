@@ -18,6 +18,7 @@
   } from "../../lib/lifecycleBench";
   import {
     formatSeedAmount,
+    formatSeedRemaining,
     isActiveSeedStock,
     sowingUsedAmount,
     type SeedStockItem,
@@ -200,7 +201,11 @@
     source === "SeedLot" &&
       isOn("Passports") &&
       !chosenStock?.hasValidPassport &&
-      promptForSeedPassport(seedBotanical, picked?.commonName),
+      promptForSeedPassport(
+        seedBotanical,
+        picked?.commonName,
+        chosenStock?.description,
+      ),
   );
   const passportIncomplete = $derived(
     showSeedPassport &&
@@ -550,13 +555,16 @@
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
     if (usedFromStock === null) {
-      return "Amount not measured — mark the packet finished in Seed stock once it runs out.";
+      return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
+    }
+    if (chosenStock.remainingUncertain) {
+      return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}. Check the packet afterwards to confirm what is left.`;
     }
     const left = Math.max(
       0,
       Math.round((chosenStock.remainingAmount - usedFromStock) * 1000) / 1000,
     );
-    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)} — ${formatSeedAmount(left, chosenStock.unit)} left.`;
+    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}, leaving ${formatSeedAmount(left, chosenStock.unit)} in Seed store.`;
   });
 
   const plantPhotoById = $derived(
@@ -1352,7 +1360,11 @@
                   ? aboutSeeds
                   : sownAs === "Grams"
                     ? Number(grams)
-                    : null,
+                    : sownAs === "Packet" &&
+                        packetShare === "Whole" &&
+                        packetCount > 1
+                      ? packetCount
+                      : null,
               packetShare: seed && sownAs === "Packet" ? packetShare : null,
               packetSays:
                 seed && sownAs === "Packet" ? packetSays.trim() || null : null,
@@ -1375,6 +1387,9 @@
                   null),
               seedStockId: chosenStock?.id ?? null,
               seedStockUsed: chosenStock ? usedFromStock : null,
+              leaveSeedStockUnmeasured: Boolean(
+                chosenStock && usedFromStock === null,
+              ),
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.
               costAmount: paid ? paid : null,
@@ -1425,11 +1440,11 @@
   {#if chosenStock}
     <div class="card origin-banner">
       <span>
-        From Seed store: <strong>{chosenStock.description}</strong> · {formatSeedAmount(
+        From Seed store: <strong>{chosenStock.description}</strong> · {formatSeedRemaining(
           chosenStock.remainingAmount,
           chosenStock.unit,
           chosenStock.remainingUncertain,
-        )} left
+        )}
       </span>
       {#if !prefill}
         <button type="button" class="link-button" onclick={clearChosenStock}
@@ -1544,11 +1559,11 @@
                           </span>
                         </span>
                         <span class="origin-row-meta">
-                          {formatSeedAmount(
+                          {formatSeedRemaining(
                             item.remainingAmount,
                             item.unit,
                             item.remainingUncertain,
-                          )} left
+                          )}
                         </span>
                       </button>
                     {/each}

@@ -169,12 +169,18 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         Assert.Equal(11, tools.GetArrayLength());
         Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upsert_supplier", StringComparison.Ordinal));
         Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upload_purchase_receipt", StringComparison.Ordinal));
+        Assert.DoesNotContain(tools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "confirm_seed_balance", StringComparison.Ordinal));
 
         var (listStatus, listBody) = await CallMcpToolAsync(reader, "list_suppliers");
         Assert.Equal(HttpStatusCode.OK, listStatus);
         var suppliers = ParseToolText(listBody).GetProperty("suppliers");
         Assert.Equal("Brookside Seeds", suppliers[0].GetProperty("name").GetString());
 
+        await AssertReadOnlyWriteRefusalsAsync(reader, supplierId);
+    }
+
+    private static async Task AssertReadOnlyWriteRefusalsAsync(HttpClient reader, Guid supplierId)
+    {
         var (writeStatus, writeBody) = await CallMcpToolAsync(reader, "upsert_supplier", new { supplierId, notes = "Blocked write" });
         Assert.Equal(HttpStatusCode.OK, writeStatus);
         Assert.Equal(-32003, writeBody.GetProperty("error").GetProperty("code").GetInt32());
@@ -182,6 +188,10 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var (receiptWriteStatus, receiptWriteBody) = await CallMcpToolAsync(reader, "upload_purchase_receipt", new { purchaseId = Guid.NewGuid(), base64Data = Convert.ToBase64String(MinimalPdf) });
         Assert.Equal(HttpStatusCode.OK, receiptWriteStatus);
         Assert.Equal(-32003, receiptWriteBody.GetProperty("error").GetProperty("code").GetInt32());
+
+        var (confirmStatus, confirmBody) = await CallMcpToolAsync(reader, "confirm_seed_balance", new { seedStockId = Guid.NewGuid(), remainingAmount = 0m });
+        Assert.Equal(HttpStatusCode.OK, confirmStatus);
+        Assert.Equal(-32003, confirmBody.GetProperty("error").GetProperty("code").GetInt32());
     }
 
     [Fact]
@@ -194,8 +204,9 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         using var listToolsRes = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 10, method = "tools/list" });
         Assert.Equal(HttpStatusCode.OK, listToolsRes.StatusCode);
         var writeTools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
-        Assert.Equal(18, writeTools.GetArrayLength());
+        Assert.Equal(19, writeTools.GetArrayLength());
         Assert.Contains(writeTools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upload_purchase_receipt", StringComparison.Ordinal));
+        Assert.Contains(writeTools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "confirm_seed_balance", StringComparison.Ordinal));
 
         var supplierId = Json(await PostForTextAsync(agent, "/api/suppliers", new { name = "Meadowbrook Seeds", phone = "01234 567890" }))
             .GetProperty("id").GetGuid();
@@ -330,6 +341,89 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         var supplierAuditCount = await db.CatalogueChanges
             .CountAsync(c => c.Entity == nameof(Supplier) && c.EntityKey == supplierId.ToString(), Cancellation);
         Assert.True(supplierAuditCount >= 2);
+
+        await VerifyAutoDeriveMcpAsync(nursery, agent, plantId);
+        await VerifyConfirmBalanceMcpAsync(nursery, agent, plantId);
+    }
+
+    private static async Task VerifyAutoDeriveMcpAsync(TwoPersonNursery nursery, HttpClient agent, Guid plantId)
+    {
+        var wholeStockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Lavender whole packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        var wholeBatchId = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddHours(-1),
+            plantId,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity = 0,
+            sownAs = "Packet",
+            packetShare = "Whole",
+            containerKind = "Tray",
+        })).GetProperty("batchId").GetGuid();
+
+        var (autoLinkStatus, autoLinkBody) = await CallMcpToolAsync(agent, "link_batch_source", new
+        {
+            batchId = wholeBatchId,
+            seedStockId = wholeStockId,
+        });
+        Assert.Equal(HttpStatusCode.OK, autoLinkStatus);
+        Assert.Equal(1m, ParseToolText(autoLinkBody).GetProperty("seedStockUsed").GetDecimal());
+    }
+
+    private static async Task VerifyConfirmBalanceMcpAsync(TwoPersonNursery nursery, HttpClient agent, Guid plantId)
+    {
+        var partStockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Lavender part packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddMinutes(-30),
+            plantId,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity = 0,
+            sownAs = "Packet",
+            packetShare = "Part",
+            seedStockId = partStockId,
+            containerKind = "Tray",
+        });
+
+        var reqId = Guid.CreateVersion7();
+        var (confirmStatus, confirmBody) = await CallMcpToolAsync(agent, "confirm_seed_balance", new
+        {
+            seedStockId = partStockId,
+            remainingAmount = 0.5m,
+            requestId = reqId,
+        });
+        Assert.Equal(HttpStatusCode.OK, confirmStatus);
+        var confirmed = ParseToolText(confirmBody);
+        Assert.True(confirmed.GetProperty("confirmed").GetBoolean());
+        Assert.Equal(0.5m, confirmed.GetProperty("remainingAmount").GetDecimal());
+        Assert.False(confirmed.GetProperty("remainingUncertain").GetBoolean());
+
+        var (replayStatus, _) = await CallMcpToolAsync(agent, "confirm_seed_balance", new
+        {
+            seedStockId = partStockId,
+            remainingAmount = 0.5m,
+            requestId = reqId,
+        });
+        Assert.Equal(HttpStatusCode.OK, replayStatus);
     }
 
     [Fact]

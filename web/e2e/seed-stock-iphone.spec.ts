@@ -225,7 +225,9 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Open details" }).click();
-  await expect(page.getByText("2 packets", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("2 packets left", { exact: true }).last(),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Record received passport" }).click();
   await page.getByRole("button", { name: "Save passport" }).click();
@@ -235,7 +237,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await expect(page.getByRole("heading", { name: "How many?" })).toBeVisible();
   await page.getByRole("button", { name: "Half", exact: true }).click();
   await expect(
-    page.getByText("Uses 0.5 packets — 1.5 packets left."),
+    page.getByText("Uses 0.5 packets, leaving 1.5 packets in Seed store."),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Next" }).click();

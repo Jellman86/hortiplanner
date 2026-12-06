@@ -467,6 +467,7 @@
     buyingWaitingCount: 0,
     loggedInvoiceCount: 0,
     seedStoreCount: 0,
+    uncertainSeedCount: 0,
     growingTrayCount: 0,
     readyTrayCount: 0,
   });

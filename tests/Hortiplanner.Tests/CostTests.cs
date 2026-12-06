@@ -1493,4 +1493,54 @@ public sealed class CostTests(PostgresFixture database)
         Assert.Equal(JsonValueKind.Null, totals.GetProperty("made").ValueKind);
         Assert.Equal(JsonValueKind.Null, totals.GetProperty("lost").ValueKind);
     }
+
+    [Fact]
+    public async Task Finishing_seed_stock_absorbs_full_cost_across_batches_while_discard_keeps_waste_unallocated()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner, "Cosmos");
+
+        async Task<(Guid StockId, Guid BatchId)> SetupHalfUsedLotAsync(string label)
+        {
+            var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+            {
+                description = label,
+                unit = "Packets",
+                initialAmount = 1m,
+                plantId = plant,
+                originCountry = "GB",
+                cost = new { eventId = Guid.CreateVersion7(), answer = "Amount", acquiredOn = DateOnly.FromDateTime(DateTime.UtcNow), amount = 4.00m, vatBand = "Zero", includesVat = true },
+            })).GetProperty("id").GetGuid();
+
+            var batchId = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+            {
+                eventId = Guid.CreateVersion7(),
+                occurredAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+                plantId = plant,
+                quantity = 20,
+                source = "SeedLot",
+                originCountry = "GB",
+                containerKind = "Tray",
+                sownAs = "Packet",
+                packetShare = "Half",
+                seedStockId = stockId,
+            })).GetProperty("batchId").GetGuid();
+            return (stockId, batchId);
+        }
+
+        var (finishStockId, finishBatchId) = await SetupHalfUsedLotAsync("Cosmos Finish Cost");
+        var (discardStockId, discardBatchId) = await SetupHalfUsedLotAsync("Cosmos Discard Cost");
+
+        var initialCost = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{finishBatchId}/costing"), Cancellation);
+        Assert.Equal(2.00m, initialCost.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{finishStockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Finish" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{discardStockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Discard" }));
+
+        var finishedCost = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{finishBatchId}/costing"), Cancellation);
+        Assert.Equal(4.00m, finishedCost.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+
+        var discardedCost = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{discardBatchId}/costing"), Cancellation);
+        Assert.Equal(2.00m, discardedCost.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+    }
 }

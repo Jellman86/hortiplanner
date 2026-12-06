@@ -14,7 +14,7 @@
   import { isOn } from "../../lib/features.svelte";
   import {
     filterSeedStock,
-    formatSeedAmount,
+    formatSeedRemaining,
     isActiveSeedStock,
     needsChecking,
     needsCheckingReasons,
@@ -931,11 +931,11 @@
                         {seedStatusLabel(item.status)}
                       </span>
                       <strong class="stock-qty"
-                        >{formatSeedAmount(
+                        >{formatSeedRemaining(
                           item.remainingAmount,
                           item.unit,
                           item.remainingUncertain,
-                        )} left</strong
+                        )}</strong
                       >
                       {@render seedProgress(row.showProgress, row.pct)}
                     </div>
@@ -994,11 +994,11 @@
               </div>
               <p class="muted stock-meta">
                 <strong class="stock-qty"
-                  >{formatSeedAmount(
+                  >{formatSeedRemaining(
                     item.remainingAmount,
                     item.unit,
                     item.remainingUncertain,
-                  )} left</strong
+                  )}</strong
                 >
                 {#if item.locationName}· {item.locationName}{/if}
                 {#if item.supplierName}· {item.supplierName}{/if}

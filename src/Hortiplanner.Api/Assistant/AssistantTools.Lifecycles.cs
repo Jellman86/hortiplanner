@@ -137,6 +137,11 @@ internal static partial class AssistantTools
     private static object ShapeLifecycleSummary(LifecycleSummary summary, ToolContext context)
     {
         var passportsOn = !context.FeaturesOff.Contains(NurseryFeature.Passports);
+        var remainingSummary = summary.SeedRemainingAmount is { } rem
+            && Enum.TryParse<Data.SeedStockUnit>(summary.SeedUnit, out var unit)
+            ? FormatSeedRemaining(status: null, rem, unit, summary.SeedRemainingUncertain)
+            : null;
+
         return new
         {
             kind = summary.Kind,
@@ -153,8 +158,11 @@ internal static partial class AssistantTools
             hasProvenanceGap = summary.HasProvenanceGap,
             provenanceGapReason = summary.ProvenanceGapReason,
             passportReady = passportsOn ? summary.PassportReady : (bool?)null,
+            needsSeedPassport = passportsOn ? summary.NeedsSeedPassport : (bool?)null,
             isFinished = summary.IsFinished,
             seedRemaining = summary.SeedRemainingAmount,
+            seedRemainingUncertain = summary.SeedRemainingUncertain,
+            seedRemainingSummary = remainingSummary,
             seedUnit = summary.SeedUnit,
             batchCount = summary.BatchCount,
             containerCount = summary.ContainerCount,

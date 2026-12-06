@@ -27,6 +27,7 @@ export interface BatchForm {
   sownAmount: string;
   packetShare: PacketShare | null;
   packetSays: string;
+  seedStockUsed?: string;
 }
 
 /** How many it started with, in words: seed measured another way than a count gives the measure instead of a number. */
@@ -115,6 +116,11 @@ export function batchChanges(
       name: "Country of origin",
       before: country(before.originCountry),
       after: country(after.originCountry),
+    },
+    {
+      name: "Seed used",
+      before: text(before.seedStockUsed ?? ""),
+      after: text(after.seedStockUsed ?? ""),
     },
   ].filter((change) => change.before !== change.after);
 }

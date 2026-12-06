@@ -78,7 +78,9 @@ internal static class LifecycleModels
         IReadOnlyList<string> TraceabilityCodes,
         IReadOnlyList<string> ContainerLabels,
         DateTimeOffset StartedAt,
-        DateTimeOffset LatestActivityAt);
+        DateTimeOffset LatestActivityAt,
+        bool SeedRemainingUncertain = false,
+        bool NeedsSeedPassport = false);
 
     internal sealed record LifecycleContainer(
         Guid ContainerId,
@@ -161,7 +163,8 @@ internal static class LifecycleModels
         HashSet<Guid> ActiveBatchIds,
         HashSet<Guid> AnsweredBatchIds,
         HashSet<Guid> AnsweredSeedStockIds,
-        HashSet<Guid> HeldBatchPassportIds);
+        HashSet<Guid> HeldBatchPassportIds,
+        Dictionary<Guid, DateTimeOffset> LatestSeedAdjustmentAt);
 
     internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 

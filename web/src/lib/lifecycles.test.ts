@@ -55,6 +55,8 @@ function sampleSummary(
     containerLabels: ["C000088", "C000089"],
     startedAt: "2026-10-25T00:00:00Z",
     latestActivityAt: "2026-12-04T10:00:00Z",
+    seedRemainingUncertain: false,
+    needsSeedPassport: false,
     ...overrides,
   };
 }
@@ -188,11 +190,28 @@ describe("lifecycles helpers", () => {
         soldTotal: 0,
       }),
       sampleSummary({ stage: "Sown", seedRemainingAmount: 0, soldTotal: 0 }),
+      sampleSummary({
+        stage: "Germinated",
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+        soldTotal: 0,
+      }),
     ]);
-    expect(counts.all).toBe(3);
+    expect(counts.all).toBe(4);
     expect(counts.seed).toBe(2);
     expect(counts.sown).toBe(1);
     expect(counts.growing).toBe(1);
+    expect(counts.germinated).toBe(1);
     expect(counts.sold).toBe(1);
+
+    const uncertainStops = milestoneStops(
+      sampleSummary({
+        stage: "Germinated",
+        seedInitialAmount: 1,
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+      }),
+    );
+    expect(uncertainStops[1].sub).toBe("Check packet");
   });
 });

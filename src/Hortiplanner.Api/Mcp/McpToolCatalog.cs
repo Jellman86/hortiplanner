@@ -55,6 +55,7 @@ internal static class McpToolCatalog
             "upload_purchase_receipt" => McpWriteTools.UploadPurchaseReceiptAsync(args, user, db, cancellationToken),
             "upsert_plant" => McpWriteTools.UpsertPlantAsync(args, user, db, cancellationToken),
             "update_seed_stock" => McpWriteTools.UpdateSeedStockAsync(args, user, db, cancellationToken),
+            "confirm_seed_balance" => McpWriteTools.ConfirmSeedBalanceAsync(args, user, db, store, cancellationToken),
             "link_seed_stock_purchase" => McpWriteTools.LinkSeedStockPurchaseAsync(args, user, db, cancellationToken),
             "link_batch_source" => McpWriteTools.LinkBatchSourceAsync(args, user, db, store, cancellationToken),
             _ => Task.FromResult(McpToolResult.Error($"Unknown tool '{name}'.")),
@@ -252,6 +253,38 @@ internal static class McpToolCatalog
 
     private static McpToolDefinition[] BuildProvenanceWriteTools() =>
     [
+        BuildUpdateSeedStockTool(),
+        BuildConfirmSeedBalanceTool(),
+        WriteTool(
+            "link_seed_stock_purchase",
+            "Retrospectively link an unlinked seed stock item to a non-voided seed purchase line.",
+            idempotent: false,
+            new
+            {
+                seedStockId = Prop("string", "Seed stock UUID."),
+                purchaseLineId = Prop("string", "Purchase line UUID (must be a Seed line on an active purchase)."),
+                fillMissingDetails = Prop("boolean", "Fill missing supplier and reference from the purchase. Defaults to true."),
+            },
+            "seedStockId",
+            "purchaseLineId"),
+        WriteTool(
+            "link_batch_source",
+            "Retrospectively link an unlinked batch to either a seed stock item or a purchase line. When linking to seed stock and seedStockUsed is omitted with leaveUnmeasured false, seed usage is derived automatically from sowing details when unambiguous.",
+            idempotent: false,
+            new
+            {
+                batchId = Prop("string", "Batch UUID."),
+                seedStockId = NullableProp("string", "Seed stock UUID to link to (for seed batches)."),
+                seedStockUsed = NullableProp("number", "Optional amount of seed stock drawn down by this batch."),
+                leaveUnmeasured = Prop("boolean", "Leave seedStockUsed unmeasured instead of deriving from sowing details. Defaults to false."),
+                purchaseLineId = NullableProp("string", "Purchase line UUID to link to directly."),
+                fillMissingDetails = Prop("boolean", "Fill missing supplier, lot and sow-by details. Defaults to true."),
+                replaceSupplier = Prop("boolean", "Allow replacing an already-recorded supplier when linking to a purchase line. Defaults to false."),
+            },
+            "batchId"),
+    ];
+
+    private static McpToolDefinition BuildUpdateSeedStockTool() =>
         WriteTool(
             "update_seed_stock",
             "Update an existing seed stock item's metadata (plant match, supplier, storage location, lot reference, sow-by date, origin or notes).",
@@ -273,32 +306,21 @@ internal static class McpToolCatalog
                 supplierDocumentRef = NullableProp("string", "Supplier invoice or document reference."),
                 notes = NullableProp("string", "Notes about this seed stock."),
             },
-            "seedStockId"),
+            "seedStockId");
+
+    private static McpToolDefinition BuildConfirmSeedBalanceTool() =>
         WriteTool(
-            "link_seed_stock_purchase",
-            "Retrospectively link an unlinked seed stock item to a non-voided seed purchase line.",
-            idempotent: false,
+            "confirm_seed_balance",
+            "Confirm the remaining seed stock balance for a packet or lot with unmeasured sowings. Set remainingAmount to 0 to mark the lot finished, or to a positive remaining amount to distribute seed used across unmeasured batches.",
+            idempotent: true,
             new
             {
-                seedStockId = Prop("string", "Seed stock UUID."),
-                purchaseLineId = Prop("string", "Purchase line UUID (must be a Seed line on an active purchase)."),
-                fillMissingDetails = Prop("boolean", "Fill missing supplier and reference from the purchase. Defaults to true."),
+                seedStockId = Prop("string", "Seed stock UUID to confirm."),
+                remainingAmount = Prop("number", "Confirmed remaining balance (0 marks the lot finished; positive allocates usage across unmeasured batches)."),
+                seedsPerPacket = NullableProp("integer", "Approximate seeds per packet to record alongside confirmation."),
+                note = NullableProp("string", "Optional note explaining the confirmed balance."),
+                requestId = NullableProp("string", "Optional UUID for idempotent retries."),
             },
             "seedStockId",
-            "purchaseLineId"),
-        WriteTool(
-            "link_batch_source",
-            "Retrospectively link an unlinked batch to either a seed stock item or a purchase line.",
-            idempotent: false,
-            new
-            {
-                batchId = Prop("string", "Batch UUID."),
-                seedStockId = NullableProp("string", "Seed stock UUID to link to (for seed batches)."),
-                seedStockUsed = NullableProp("number", "Optional amount of seed stock drawn down by this batch."),
-                purchaseLineId = NullableProp("string", "Purchase line UUID to link to directly."),
-                fillMissingDetails = Prop("boolean", "Fill missing supplier, lot and sow-by details. Defaults to true."),
-                replaceSupplier = Prop("boolean", "Allow replacing an already-recorded supplier when linking to a purchase line. Defaults to false."),
-            },
-            "batchId"),
-    ];
+            "remainingAmount");
 }

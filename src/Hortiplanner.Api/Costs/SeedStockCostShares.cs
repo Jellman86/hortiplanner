@@ -38,9 +38,48 @@ internal static class SeedStockCostShares
             .Distinct()
             .ToArray();
 
-        var lines = lineIds.Length == 0
-            ? []
-            : await db.PurchaseLines.AsNoTracking()
+        var lines = await LoadPurchaseLinesAsync(lineIds, db, cancellationToken);
+        var standalone = await SeedStockAccounting.StandingCosts(db.SeedStockCosts.AsNoTracking())
+            .Where(cost => stockIds.Contains(cost.SeedStockId) && cost.Answer != CostAnswer.Removed)
+            .ToDictionaryAsync(cost => cost.SeedStockId, cancellationToken);
+
+        var allUsage = (await SeedStockAccounting.LoadStandingUsageAsync(db, stockIds, cancellationToken))
+            .ToLookup(row => row.SeedStockId);
+        var allAdjustments = (await db.SeedStockAdjustments.AsNoTracking()
+            .Where(adjustment => stockIds.Contains(adjustment.SeedStockId))
+            .ToListAsync(cancellationToken))
+            .ToLookup(adjustment => adjustment.SeedStockId);
+
+        var shares = new Dictionary<Guid, StockMaterial>();
+        foreach (var item in items)
+        {
+            var consumers = allUsage[item.Id].OrderBy(row => row.BatchId).ToArray();
+            if (consumers.Length == 0)
+            {
+                continue;
+            }
+
+            var adjustments = allAdjustments[item.Id].ToArray();
+            if (item.FinancialVoidedAt == null && item.PurchaseLineId is { } lineId && lines.TryGetValue(lineId, out var line))
+            {
+                AllocateToBatches(shares, item, consumers, adjustments, line.NetCost, line.Vat, line);
+            }
+            else if (standalone.TryGetValue(item.Id, out var cost))
+            {
+                ApplyStandaloneCost(shares, item, consumers, adjustments, cost);
+            }
+        }
+
+        return shares;
+    }
+
+    private static Task<Dictionary<Guid, PurchaseLineInfo>> LoadPurchaseLinesAsync(
+        Guid[] lineIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken) =>
+        lineIds.Length == 0
+            ? Task.FromResult<Dictionary<Guid, PurchaseLineInfo>>([])
+            : db.PurchaseLines.AsNoTracking()
                 .Where(line => lineIds.Contains(line.Id))
                 .Join(db.Purchases.Where(purchase => purchase.VoidedAt == null), line => line.PurchaseId, purchase => purchase.Id, (line, purchase) =>
                     new PurchaseLineInfo(
@@ -52,44 +91,16 @@ internal static class SeedStockCostShares
                         db.Suppliers.Where(supplier => supplier.Id == purchase.SupplierId).Select(supplier => supplier.Name).First()))
                 .ToDictionaryAsync(row => row.LineId, cancellationToken);
 
-        var standalone = await SeedStockAccounting.StandingCosts(db.SeedStockCosts.AsNoTracking())
-            .Where(cost => stockIds.Contains(cost.SeedStockId) && cost.Answer != CostAnswer.Removed)
-            .ToDictionaryAsync(cost => cost.SeedStockId, cancellationToken);
-
-        var allUsage = (await SeedStockAccounting.LoadStandingUsageAsync(db, stockIds, cancellationToken))
-            .ToLookup(row => row.SeedStockId);
-
-        var shares = new Dictionary<Guid, StockMaterial>();
-        foreach (var item in items)
-        {
-            var consumers = allUsage[item.Id].OrderBy(row => row.BatchId).ToArray();
-            if (consumers.Length == 0)
-            {
-                continue;
-            }
-
-            if (item.FinancialVoidedAt == null && item.PurchaseLineId is { } lineId && lines.TryGetValue(lineId, out var line))
-            {
-                AllocateToBatches(shares, item, consumers, line.NetCost, line.Vat, line);
-            }
-            else if (standalone.TryGetValue(item.Id, out var cost))
-            {
-                ApplyStandaloneCost(shares, item, consumers, cost);
-            }
-        }
-
-        return shares;
-    }
-
     private static void ApplyStandaloneCost(
         Dictionary<Guid, StockMaterial> shares,
         SeedStock item,
         SeedStockAccounting.StandingSeedUsage[] consumers,
+        SeedStockAdjustment[] adjustments,
         SeedStockCost cost)
     {
         if (cost.Answer == CostAnswer.Amount && cost.NetCost is { } net && cost.Vat is { } vat)
         {
-            AllocateToBatches(shares, item, consumers, net, vat, purchase: null);
+            AllocateToBatches(shares, item, consumers, adjustments, net, vat, purchase: null);
             return;
         }
 
@@ -106,35 +117,12 @@ internal static class SeedStockCostShares
         Dictionary<Guid, StockMaterial> shares,
         SeedStock item,
         SeedStockAccounting.StandingSeedUsage[] consumers,
+        SeedStockAdjustment[] adjustments,
         decimal netCost,
         decimal vatCost,
         PurchaseLineInfo? purchase)
     {
-        var equally = consumers.Any(consumer => consumer.Used is null or <= 0m);
-        decimal[] netShares;
-        decimal[] vatShares;
-        bool hasRemainder;
-
-        if (equally)
-        {
-            var count = (decimal)consumers.Length;
-            netShares = PennyShares.Allocate(netCost, consumers.Select(_ => netCost * 100m / count));
-            vatShares = PennyShares.Allocate(vatCost, consumers.Select(_ => vatCost * 100m / count));
-            hasRemainder = false;
-        }
-        else
-        {
-            var sumUsed = consumers.Sum(consumer => consumer.Used!.Value);
-            var remainder = Math.Max(0m, item.InitialAmount - sumUsed);
-            hasRemainder = remainder > 0m;
-            var denominator = sumUsed + remainder;
-            var netExact = consumers.Select(c => netCost * 100m * c.Used!.Value / denominator)
-                .Concat(hasRemainder ? [netCost * 100m * remainder / denominator] : []);
-            var vatExact = consumers.Select(c => vatCost * 100m * c.Used!.Value / denominator)
-                .Concat(hasRemainder ? [vatCost * 100m * remainder / denominator] : []);
-            netShares = PennyShares.Allocate(netCost, netExact);
-            vatShares = PennyShares.Allocate(vatCost, vatExact);
-        }
+        var (netShares, vatShares, hasRemainder, equally) = ComputeCostShares(item, consumers, adjustments, netCost, vatCost);
 
         var shared = consumers.Length > 1 || hasRemainder;
         for (var i = 0; i < consumers.Length; i++)
@@ -144,5 +132,57 @@ internal static class SeedStockCostShares
                 ? new StockMaterial(MaterialState.Purchase, money, new PurchaseSource(purchase.PurchaseId, purchase.Supplier, purchase.PurchasedOn, shared, equally, money))
                 : new StockMaterial(MaterialState.Amount, money, null);
         }
+    }
+
+    private static (decimal[] NetShares, decimal[] VatShares, bool HasRemainder, bool Equally) ComputeCostShares(
+        SeedStock item,
+        SeedStockAccounting.StandingSeedUsage[] consumers,
+        SeedStockAdjustment[] adjustments,
+        decimal netCost,
+        decimal vatCost)
+    {
+        var adjustDelta = adjustments
+            .Where(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Adjust && adjustment.Amount != null)
+            .Sum(adjustment => adjustment.Amount!.Value);
+        var effectivePool = Math.Max(0m, item.InitialAmount + adjustDelta);
+        var isFinished = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Finish);
+        var anyUnmeasured = consumers.Any(consumer => consumer.Used is null or <= 0m);
+
+        if (!anyUnmeasured)
+        {
+            var sumUsed = consumers.Sum(consumer => consumer.Used!.Value);
+            var remainder = isFinished ? 0m : Math.Max(0m, effectivePool - sumUsed);
+            var denominator = sumUsed + remainder;
+            if (denominator > 0m)
+            {
+                var hasRemainder = remainder > 0m;
+                var netExact = consumers.Select(c => netCost * 100m * c.Used!.Value / denominator)
+                    .Concat(hasRemainder ? [netCost * 100m * remainder / denominator] : []);
+                var vatExact = consumers.Select(c => vatCost * 100m * c.Used!.Value / denominator)
+                    .Concat(hasRemainder ? [vatCost * 100m * remainder / denominator] : []);
+                return (PennyShares.Allocate(netCost, netExact), PennyShares.Allocate(vatCost, vatExact), hasRemainder, false);
+            }
+        }
+
+        if (isFinished)
+        {
+            var measuredUsed = consumers.Where(c => c.Used is > 0m).Sum(c => c.Used!.Value);
+            var unmeasuredCount = consumers.Count(c => c.Used is null or <= 0m);
+            if (measuredUsed > 0m && measuredUsed < effectivePool && unmeasuredCount > 0)
+            {
+                var unmeasuredWeight = (effectivePool - measuredUsed) / unmeasuredCount;
+                var weights = consumers.Select(c => c.Used is > 0m ? c.Used.Value : unmeasuredWeight).ToArray();
+                var netShares = PennyShares.Allocate(netCost, weights.Select(w => netCost * 100m * w / effectivePool));
+                var vatShares = PennyShares.Allocate(vatCost, weights.Select(w => vatCost * 100m * w / effectivePool));
+                return (netShares, vatShares, false, false);
+            }
+        }
+
+        var count = (decimal)consumers.Length;
+        return (
+            PennyShares.Allocate(netCost, consumers.Select(_ => netCost * 100m / count)),
+            PennyShares.Allocate(vatCost, consumers.Select(_ => vatCost * 100m / count)),
+            false,
+            true);
     }
 }

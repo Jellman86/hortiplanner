@@ -247,6 +247,60 @@ internal static class McpWriteTools
         return McpToolResult.Ok(detail!);
     }
 
+    public static async Task<McpToolResult> ConfirmSeedBalanceAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetRequiredGuid(args, "seedStockId", out var seedStockId, out var idError))
+        {
+            return McpToolResult.Error(idError!);
+        }
+
+        if (!TryGetOptionalDecimal(args, "remainingAmount", out var remainingAmount, out var amountError) || remainingAmount is null)
+        {
+            return McpToolResult.Error(amountError ?? "'remainingAmount' is required.");
+        }
+
+        if (!TryGetOptionalInt(args, "seedsPerPacket", out var seedsPerPacket, out var optError)
+            || !TryGetOptionalGuid(args, "requestId", out var requestId, out optError))
+        {
+            return McpToolResult.Error(optError!);
+        }
+
+        if (!TryGetOptionalNullableString(args, "note", out var note))
+        {
+            return McpToolResult.Error("'note' must be a string or null.");
+        }
+
+        var person = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await SeedStockEndpoints.ConfirmBalanceCoreAsync(
+            seedStockId,
+            new SeedStockEndpoints.ConfirmSeedBalanceRequest(requestId ?? Guid.CreateVersion7(), remainingAmount.Value, seedsPerPacket, note),
+            person,
+            db,
+            store,
+            device: null,
+            cancellationToken);
+
+        return result switch
+        {
+            Ok<SeedStockEndpoints.SeedStockBalanceConfirmed> ok => McpToolResult.Ok(new
+            {
+                confirmed = true,
+                seedStockId = ok.Value!.SeedStockId,
+                remainingAmount = ok.Value.RemainingAmount,
+                status = ok.Value.Status.ToString(),
+                remainingUncertain = ok.Value.RemainingUncertain,
+            }),
+            Conflict<SeedStockEndpoints.SeedStockRefused> conflict => McpToolResult.Error($"Cannot confirm seed balance: {conflict.Value?.Problem}."),
+            NotFound => McpToolResult.Error("Seed stock item not found."),
+            _ => McpToolResult.Error("Invalid seed balance confirmation parameters."),
+        };
+    }
+
     public static async Task<McpToolResult> LinkSeedStockPurchaseAsync(
         JsonElement args,
         ClaimsPrincipal user,
@@ -303,6 +357,7 @@ internal static class McpWriteTools
 
         if (!TryGetOptionalGuid(args, "seedStockId", out var seedStockId, out var stockError)
             || !TryGetOptionalDecimal(args, "seedStockUsed", out var seedStockUsed, out stockError)
+            || !TryGetOptionalBool(args, "leaveUnmeasured", out var leaveUnmeasured, out stockError)
             || !TryGetOptionalGuid(args, "purchaseLineId", out var purchaseLineId, out stockError)
             || !TryGetOptionalBool(args, "fillMissingDetails", out var fillMissing, out stockError)
             || !TryGetOptionalBool(args, "replaceSupplier", out var replaceSupplier, out stockError))
@@ -322,7 +377,8 @@ internal static class McpWriteTools
                 seedStockUsed,
                 purchaseLineId,
                 fillMissing ?? true,
-                replaceSupplier ?? false),
+                replaceSupplier ?? false,
+                leaveUnmeasured ?? false),
             user,
             db,
             store,

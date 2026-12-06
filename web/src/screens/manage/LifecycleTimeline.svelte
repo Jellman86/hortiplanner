@@ -1,17 +1,20 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
+  import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Link2 from "@lucide/svelte/icons/link-2";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import RouteIcon from "@lucide/svelte/icons/route";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import Sprout from "@lucide/svelte/icons/sprout";
   import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { originCountries } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
+  import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
@@ -22,7 +25,17 @@
     type LifecycleDetail,
     type LifecycleTimelineItem,
   } from "../../lib/lifecycles";
-  import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
+  import {
+    balancePresets,
+    parseRemainingAmount,
+    parseSeedsPerPacket,
+  } from "../../lib/resolve";
+  import {
+    formatSeedAmount,
+    formatSeedRemaining,
+    seedStockPrefill,
+    seedUnitLabel,
+  } from "../../lib/seedStock";
   import { loadNeeds } from "../../lib/needs.svelte";
   import { aboutLifecycle, type AskAbout } from "../../lib/assistant.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -73,6 +86,7 @@
   // Seed stock inline form state
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
+  let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let lookupsLoaded = $state(false);
   let seedPlantId = $state("");
   let seedPlantArchivedName = $state<string | null>(null);
@@ -81,6 +95,21 @@
   let seedPerPacket = $state("");
   let seedOrigin = $state("GB");
   let seedNotes = $state("");
+
+  // Uncertain seed balance inline form state
+  let customBalanceOpen = $state(false);
+  let customBalanceRemaining = $state("");
+  let customBalanceSeedsPerPacket = $state("");
+
+  // Received seed passport inline form state
+  let passportFormOpen = $state(false);
+  let ppSupplierId = $state("");
+  let ppReceivedOn = $state(isoDay(new Date()));
+  let ppPartA = $state("");
+  let ppPartB = $state("");
+  let ppPartC = $state("");
+  let ppPartD = $state("GB");
+  let ppPartE = $state("");
 
   // Container count / loss inline form state
   let countMode = $state<"count" | "loss">("count");
@@ -119,6 +148,13 @@
   );
   const needsSeedPlantMatch = $derived(
     !!detail.seedStock && !detail.seedStock.plantId,
+  );
+  const unmeasuredSeedBatchCount = $derived(
+    Math.max(
+      1,
+      detail.batches.filter((b) => b.seedStockUsed == null).length ||
+        detail.batches.length,
+    ),
   );
   const isCalmedSeedPlantStep = (item: LifecycleTimelineItem) =>
     item.kind === "SeedStock" &&
@@ -165,12 +201,16 @@
   );
 
   onMount(async () => {
-    const [plantsRes, placesRes] = await Promise.all([
+    const [plantsRes, placesRes, suppliersRes] = await Promise.all([
       api.GET("/api/plants"),
       api.GET("/api/locations"),
+      api.GET("/api/suppliers"),
     ]);
     if (placesRes.response.ok && placesRes.data) {
       locations = placesRes.data;
+    }
+    if (suppliersRes.response.ok && suppliersRes.data) {
+      suppliers = suppliersRes.data;
     }
     if (plantsRes.response.ok && plantsRes.data) {
       plants = plantsRes.data;
@@ -191,10 +231,163 @@
   function closeEditors() {
     openEditId = null;
     confirmingOwnSeedId = null;
+    customBalanceOpen = false;
+    passportFormOpen = false;
     linkingSeed = false;
     linkingBatchId = null;
     editingBatchId = null;
     problem = "";
+  }
+
+  function openSeedPassportForm() {
+    closeEditors();
+    ppSupplierId = summary.supplierId ?? "";
+    ppReceivedOn = summary.purchasedOn ?? isoDay(new Date());
+    ppPartA =
+      summary.botanicalName ?? detail.seedStock?.plantName ?? summary.title;
+    ppPartB = "";
+    ppPartC = summary.sourceReference ?? "";
+    ppPartD = summary.originCountry || "GB";
+    ppPartE = "";
+    passportFormOpen = true;
+  }
+
+  async function submitSeedPassport(event: SubmitEvent) {
+    event.preventDefault();
+    if (
+      !ppSupplierId ||
+      !ppPartA.trim() ||
+      !ppPartB.trim() ||
+      !ppPartD.trim()
+    ) {
+      problem =
+        "Please check the supplier, received date and passport parts A, B and D.";
+      return;
+    }
+
+    busy = true;
+    problem = "";
+    notice = "";
+    try {
+      await attempt(
+        async () => {
+          const { response } = await api.POST("/api/received-passports", {
+            body: {
+              batchId: detail.seedStock
+                ? null
+                : (detail.batches[0]?.batchId ?? null),
+              seedStockId: detail.seedStock?.id ?? null,
+              supplierId: ppSupplierId,
+              receivedOn: ppReceivedOn,
+              partA: ppPartA.trim(),
+              partB: ppPartB.trim(),
+              partC: optional(ppPartC),
+              partD: ppPartD.trim().toUpperCase(),
+              partE: optional(ppPartE),
+            },
+          });
+          if (response.ok) {
+            passportFormOpen = false;
+            void loadNeeds();
+            notice = "Recorded the received seed passport.";
+            await onRefresh(notice);
+          } else {
+            problem =
+              "Please check the supplier, received date and passport parts (A, B and D are required).";
+          }
+        },
+        (msg) => (problem = msg),
+      );
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function confirmSeedBalance(
+    remainingAmount: number,
+    seedsPerPacket: number | null,
+    note: string | null,
+    doneMessage: string,
+  ) {
+    const stock = detail.seedStock;
+    if (!stock) return;
+    busy = true;
+    problem = "";
+    notice = "";
+    try {
+      await attempt(
+        async () => {
+          const { response } = await api.POST(
+            "/api/seed-stock/{id}/confirm-balance",
+            {
+              params: { path: { id: stock.id } },
+              body: {
+                requestId: crypto.randomUUID(),
+                remainingAmount,
+                seedsPerPacket,
+                note,
+              },
+            },
+          );
+          if (response.status === 409) {
+            customBalanceOpen = false;
+            void loadNeeds();
+            notice = "This seed packet's balance has already been confirmed.";
+            await onRefresh(notice);
+          } else if (response.ok) {
+            customBalanceOpen = false;
+            void loadNeeds();
+            notice = doneMessage;
+            await onRefresh(notice);
+          } else {
+            problem =
+              response.status === 400
+                ? "Please check the remaining amount and seeds per packet."
+                : "That balance couldn't be saved just now. Please try again.";
+          }
+        },
+        (msg) => (problem = msg),
+      );
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveCustomBalance(event: SubmitEvent) {
+    event.preventDefault();
+    const stock = detail.seedStock;
+    if (!stock) return;
+    const maxRemaining = Math.max(
+      0,
+      Number(
+        stock.remainingAmount ??
+          Math.max(0, Number(stock.initialAmount) - Number(stock.usedAmount)),
+      ),
+    );
+    const parsedAmount = parseRemainingAmount(
+      customBalanceRemaining,
+      maxRemaining,
+      unmeasuredSeedBatchCount,
+    );
+    if ("error" in parsedAmount) {
+      problem = parsedAmount.error;
+      return;
+    }
+    const parsedSeeds = parseSeedsPerPacket(customBalanceSeedsPerPacket);
+    if ("error" in parsedSeeds) {
+      problem = parsedSeeds.error;
+      return;
+    }
+    const doneMessage =
+      parsedAmount.value === 0
+        ? "Seed packet marked empty and finished."
+        : `Remaining balance confirmed as ${formatSeedAmount(parsedAmount.value, stock.unit)}.`;
+    await confirmSeedBalance(
+      parsedAmount.value,
+      parsedSeeds.value,
+      parsedAmount.value === 0 ? "Confirmed empty on lifecycle" : null,
+      doneMessage,
+    );
   }
 
   function initSeedStockEditor() {
@@ -732,12 +925,20 @@
               </span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
-              <span class="lifecycle-pill accent">
-                {formatSeedAmount(
-                  summary.seedRemainingAmount,
-                  summary.seedUnit as Schemas["SeedStockUnit"],
-                )} left
-              </span>
+              {#if summary.seedRemainingUncertain}
+                <span class="lifecycle-pill warn"
+                  >Packet balance needs checking</span
+                >
+              {:else if asNum(summary.seedRemainingAmount) > 0}
+                <span class="lifecycle-pill accent">
+                  {formatSeedAmount(
+                    summary.seedRemainingAmount,
+                    summary.seedUnit as Schemas["SeedStockUnit"],
+                  )} left
+                </span>
+              {:else}
+                <span class="lifecycle-pill">Seed packet finished</span>
+              {/if}
             {/if}
           {:else}
             {#if summary.hasProvenanceGap}
@@ -753,13 +954,24 @@
               <span class="lifecycle-pill ok">Provenance complete</span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
-              <span class="lifecycle-pill accent">
-                {formatSeedAmount(
-                  summary.seedRemainingAmount,
-                  summary.seedUnit as Schemas["SeedStockUnit"],
-                )} left in seed store
-              </span>
+              {#if summary.seedRemainingUncertain}
+                <span class="lifecycle-pill warn"
+                  >Packet balance needs checking</span
+                >
+              {:else if asNum(summary.seedRemainingAmount) > 0}
+                <span class="lifecycle-pill accent">
+                  {formatSeedAmount(
+                    summary.seedRemainingAmount,
+                    summary.seedUnit as Schemas["SeedStockUnit"],
+                  )} left in seed store
+                </span>
+              {:else}
+                <span class="lifecycle-pill">Seed packet finished</span>
+              {/if}
             {/if}
+          {/if}
+          {#if isOn("Passports") && summary.needsSeedPassport}
+            <span class="lifecycle-pill warn">Needs seed passport</span>
           {/if}
         </div>
       </div>
@@ -781,9 +993,10 @@
             <div class="lifecycle-stat">
               <span class="muted">In seed store</span>
               <strong
-                >{formatSeedAmount(
+                >{formatSeedRemaining(
                   summary.seedRemainingAmount,
                   summary.seedUnit as Schemas["SeedStockUnit"],
+                  summary.seedRemainingUncertain,
                 )}</strong
               >
             </div>
@@ -948,7 +1161,7 @@
                 </p>
               {/if}
 
-              {#if item.actionNeeded && !isCalmedSeedPlantStep(item) && openEditId !== item.id && confirmingOwnSeedId !== item.id}
+              {#if item.actionNeeded && item.actionNeeded !== "UncertainBalance" && !isCalmedSeedPlantStep(item) && openEditId !== item.id && confirmingOwnSeedId !== item.id}
                 <div class="lifecycle-inline-callout">
                   <span>
                     <strong>Action needed on this step:</strong>
@@ -985,6 +1198,122 @@
                       {/if}
                     </div>
                   {/if}
+                </div>
+              {/if}
+
+              {#if item.kind === "SeedStock" && detail.seedStock?.remainingUncertain && (detail.seedStock.status === "Held" || detail.seedStock.status === "PartlySown")}
+                {@const uncertainStock = detail.seedStock}
+                {@const presets = balancePresets(
+                  uncertainStock,
+                  unmeasuredSeedBatchCount,
+                )}
+                <div class="lifecycle-inline-callout">
+                  <div class="stack tight" style="flex: 1 1 100%">
+                    <span>
+                      <strong
+                        >This seed was sown without recording how much was used.</strong
+                      >
+                      How much is left?
+                    </span>
+                    <div class="row lifecycle-callout-actions">
+                      <button
+                        type="button"
+                        class="compact-btn"
+                        disabled={busy}
+                        onclick={() =>
+                          confirmSeedBalance(
+                            0,
+                            null,
+                            "Confirmed empty on lifecycle",
+                            "Seed packet marked empty and finished.",
+                          )}
+                      >
+                        <CheckCircle2 size={15} aria-hidden="true" />
+                        Empty, mark finished
+                      </button>
+                      {#each presets as preset (preset.value)}
+                        <button
+                          type="button"
+                          class="secondary compact-btn"
+                          disabled={busy}
+                          onclick={() =>
+                            confirmSeedBalance(
+                              preset.value,
+                              null,
+                              null,
+                              `Remaining balance confirmed as ${formatSeedAmount(preset.value, uncertainStock.unit)}.`,
+                            )}
+                        >
+                          {preset.label}
+                        </button>
+                      {/each}
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        aria-expanded={customBalanceOpen}
+                        onclick={() => {
+                          customBalanceOpen = !customBalanceOpen;
+                          customBalanceRemaining = "";
+                          customBalanceSeedsPerPacket =
+                            uncertainStock.seedsPerPacket != null
+                              ? String(uncertainStock.seedsPerPacket)
+                              : "";
+                        }}
+                      >
+                        Other amount
+                      </button>
+                    </div>
+                    {#if customBalanceOpen}
+                      <form
+                        class="stack lifecycle-inline-edit"
+                        onsubmit={saveCustomBalance}
+                      >
+                        <div class="lifecycle-edit-grid">
+                          <label>
+                            Amount left ({seedUnitLabel(
+                              uncertainStock.unit,
+                              2,
+                            )})
+                            <input
+                              type="text"
+                              inputmode="decimal"
+                              autocomplete="off"
+                              bind:value={customBalanceRemaining}
+                              placeholder="e.g. 0.5"
+                            />
+                          </label>
+                          <label>
+                            Approx. seeds per packet (optional)
+                            <input
+                              type="text"
+                              inputmode="numeric"
+                              autocomplete="off"
+                              bind:value={customBalanceSeedsPerPacket}
+                            />
+                          </label>
+                        </div>
+                        <div class="row lifecycle-edit-foot">
+                          <span></span>
+                          <div class="row">
+                            <button
+                              type="button"
+                              class="secondary compact-btn"
+                              onclick={() => (customBalanceOpen = false)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              class="compact-btn"
+                              disabled={busy}
+                            >
+                              Save balance
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    {/if}
+                  </div>
                 </div>
               {/if}
 
@@ -1301,14 +1630,25 @@
         <div class="lifecycle-t-slot">
           <div class="card lifecycle-event-card next-card">
             <div class="row lifecycle-next-actions">
-              {#if detail.seedStock && asNum(detail.seedStock.remainingAmount) > 0}
+              {#if detail.seedStock && detail.seedStock.status !== "UsedUp" && detail.seedStock.status !== "Discarded" && asNum(detail.seedStock.remainingAmount) > 0}
                 <button
                   type="button"
+                  class:secondary={detail.seedStock.remainingUncertain}
                   use:tooltip={helpCopy.terms.sowFromSeed}
                   onclick={sowFromSeed}
                 >
                   <Sprout size={16} aria-hidden="true" />
                   Sow from this seed
+                </button>
+              {/if}
+              {#if isOn("Passports") && summary.needsSeedPassport && !passportFormOpen}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={openSeedPassportForm}
+                >
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  Record received seed passport
                 </button>
               {/if}
               {#if needsSeedPlantMatch}
@@ -1402,6 +1742,72 @@
                   it.
                 {/if}
               </p>
+            {/if}
+
+            {#if passportFormOpen}
+              <form
+                class="stack lifecycle-inline-edit"
+                onsubmit={submitSeedPassport}
+              >
+                <p class="muted" style="margin: 0">
+                  This regulated seed needs a supplier plant passport on file.
+                </p>
+                <div class="lifecycle-edit-grid">
+                  <label>
+                    Supplier
+                    <select bind:value={ppSupplierId} required>
+                      <option value="">Choose supplier</option>
+                      {#each suppliers as supplier (supplier.id)}
+                        <option value={supplier.id}>{supplier.name}</option>
+                      {/each}
+                    </select>
+                  </label>
+                  <label>
+                    Date received
+                    <input type="date" bind:value={ppReceivedOn} required />
+                  </label>
+                  <label>
+                    Botanical name (Part A)
+                    <input type="text" bind:value={ppPartA} required />
+                  </label>
+                  <label>
+                    Operator registration (Part B)
+                    <input type="text" bind:value={ppPartB} required />
+                  </label>
+                  <label>
+                    Traceability code / lot (Part C, optional)
+                    <input type="text" bind:value={ppPartC} />
+                  </label>
+                  <label>
+                    Country of origin (Part D)
+                    <input
+                      type="text"
+                      maxlength="2"
+                      bind:value={ppPartD}
+                      required
+                    />
+                  </label>
+                  <label class="lifecycle-edit-full">
+                    Protected zone code (Part E, optional)
+                    <input type="text" bind:value={ppPartE} />
+                  </label>
+                </div>
+                <div class="row lifecycle-edit-foot">
+                  <span></span>
+                  <div class="row">
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      onclick={closeEditors}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" class="compact-btn" disabled={busy}>
+                      Save passport
+                    </button>
+                  </div>
+                </div>
+              </form>
             {/if}
 
             {#if openEditId === "quick-match-plant" && detail.seedStock}

@@ -396,7 +396,7 @@ internal static partial class AssistantTools
     {
         var share = sown.PacketShare switch
         {
-            PacketShare.Whole => sown.SownAmount is > 1m ? $"{sown.SownAmount:0.##} packets" : "whole packet",
+            PacketShare.Whole => sown.SownAmount is > 1m ? $"{sown.SownAmount:0.###} whole packets" : "whole packet",
             PacketShare.Half => "half packet",
             PacketShare.Part => "part packet",
             _ => "packet",

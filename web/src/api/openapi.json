@@ -9457,6 +9457,38 @@
           "hasPurchaseLink": {
             "type": "boolean",
             "default": false
+          },
+          "seedStockUnit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockUnit"
+              }
+            ]
+          },
+          "seedStockSeedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seedStockRemainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedStockRemainingUncertain": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11378,6 +11410,19 @@
               "null",
               "string"
             ]
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "updateSeedStockUsed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -13917,6 +13962,14 @@
           "latestActivityAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "seedRemainingUncertain": {
+            "type": "boolean",
+            "default": false
+          },
+          "needsSeedPassport": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14242,6 +14295,10 @@
             "default": true
           },
           "replaceSupplier": {
+            "type": "boolean",
+            "default": false
+          },
+          "leaveUnmeasured": {
             "type": "boolean",
             "default": false
           }
@@ -18757,6 +18814,10 @@
           },
           "hasPhoto": {
             "type": "boolean"
+          },
+          "remainingUncertain": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19202,7 +19263,8 @@
         "enum": [
           "Discard",
           "Finish",
-          "Adjust"
+          "Adjust",
+          "Confirm"
         ]
       },
       "SeedStockBalanceConfirmed": {
@@ -19628,7 +19690,8 @@
         "enum": [
           "Packets",
           "Seeds",
-          "Grams"
+          "Grams",
+          null
         ]
       },
       "SendDigestRequest": {
@@ -20520,6 +20583,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "leaveSeedStockUnmeasured": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

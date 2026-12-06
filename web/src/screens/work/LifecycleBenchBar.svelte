@@ -73,9 +73,16 @@
       </span>
       <strong class="bench-stage-count">{counts.seedStoreCount}</strong>
       <span class="bench-stage-sub">
-        {counts.seedStoreCount === 1
-          ? "packet ready to sow"
-          : "packets ready to sow"}
+        {#if counts.uncertainSeedCount > 0}
+          {counts.seedStoreCount === 1
+            ? "1 packet"
+            : `${counts.seedStoreCount} packets`} · {counts.uncertainSeedCount} to
+          check
+        {:else}
+          {counts.seedStoreCount === 1
+            ? "packet ready to sow"
+            : "packets ready to sow"}
+        {/if}
       </span>
     </button>
 

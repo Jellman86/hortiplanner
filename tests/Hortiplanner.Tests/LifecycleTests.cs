@@ -584,4 +584,61 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal(expectedComplete, summary.GetProperty("provenanceComplete").GetBoolean());
         Assert.Equal(expectedReady, summary.GetProperty("passportReady").GetBoolean());
     }
+
+    [Fact]
+    public async Task Retrospective_seed_stock_sits_before_germination_keeps_latest_activity_honest_and_flags_uncertain_balance()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var tomato = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new
+        {
+            commonName = "Tomato",
+            variety = "Sungold",
+            botanicalName = "Solanum lycopersicum",
+            vatBand = "Zero",
+        })).GetProperty("id").GetGuid();
+
+        var sownAt = DateTimeOffset.UtcNow.AddDays(-35);
+        var germAt = DateTimeOffset.UtcNow.AddDays(-20);
+        var batchRes = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = sownAt,
+            plantId = tomato,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+        }));
+        var batchId = batchRes.GetProperty("batchId").GetGuid();
+        var trayId = batchRes.GetProperty("containerId").GetGuid();
+        await PostForTextAsync(nursery.Staff, $"/api/containers/{trayId}/germinated", new { eventId = Guid.CreateVersion7(), occurredAt = germAt, countEventId = Guid.CreateVersion7(), batchId, counted = 12 });
+
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Tomato Sungold packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId = tomato,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/batches/{batchId}/link-source", new { seedStockId = stockId, leaveUnmeasured = true }));
+
+        var seedFiltered = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles?stage=seed"), Cancellation);
+        Assert.DoesNotContain(seedFiltered.EnumerateArray(), row => row.GetProperty("id").GetGuid() == stockId);
+
+        var detail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        var summary = detail.GetProperty("summary");
+        Assert.True(summary.GetProperty("seedRemainingUncertain").GetBoolean());
+        Assert.True(summary.GetProperty("needsSeedPassport").GetBoolean());
+        Assert.True(summary.GetProperty("latestActivityAt").GetDateTimeOffset() <= germAt.AddSeconds(1));
+
+        var timeline = detail.GetProperty("timeline").EnumerateArray().ToList();
+        var stockIdx = timeline.FindIndex(item => string.Equals(item.GetProperty("kind").GetString(), "SeedStock", StringComparison.Ordinal));
+        var sownIdx = timeline.FindIndex(item => string.Equals(item.GetProperty("kind").GetString(), "WorkEvent", StringComparison.Ordinal));
+        Assert.True(stockIdx >= 0 && sownIdx > stockIdx);
+        Assert.Equal("Check packet", timeline[stockIdx].GetProperty("delta").GetString());
+        Assert.Equal("UncertainBalance", timeline[stockIdx].GetProperty("actionNeeded").GetString());
+    }
 }

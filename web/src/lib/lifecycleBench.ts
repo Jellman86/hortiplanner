@@ -29,6 +29,7 @@ export interface LifecycleBenchCounts {
   buyingWaitingCount: number;
   loggedInvoiceCount: number;
   seedStoreCount: number;
+  uncertainSeedCount: number;
   growingTrayCount: number;
   readyTrayCount: number;
 }
@@ -268,9 +269,13 @@ export function computeLifecycleBenchCounts(options: {
       extractStartableInvoiceLines(activePurchases).unstartedPlantLines.length;
   }
 
-  const seedStoreCount = Array.isArray(options.seedStock)
-    ? options.seedStock.filter((item) => isActiveSeedStock(item)).length
-    : 0;
+  const activeSeeds = Array.isArray(options.seedStock)
+    ? options.seedStock.filter((item) => isActiveSeedStock(item))
+    : [];
+  const seedStoreCount = activeSeeds.length;
+  const uncertainSeedCount = activeSeeds.filter(
+    (item) => item.remainingUncertain,
+  ).length;
 
   const productionRows = Array.isArray(options.productionRows)
     ? options.productionRows
@@ -291,6 +296,7 @@ export function computeLifecycleBenchCounts(options: {
     buyingWaitingCount,
     loggedInvoiceCount,
     seedStoreCount,
+    uncertainSeedCount,
     growingTrayCount,
     readyTrayCount,
   };
