@@ -7,6 +7,7 @@
   import type { Theme } from "../lib/theme";
   import About from "./settings/About.svelte";
   import Account from "./settings/Account.svelte";
+  import ApiAccess from "./settings/ApiAccess.svelte";
   import DataAndBackups from "./settings/DataAndBackups.svelte";
   import Features from "./settings/Features.svelte";
   import Labels from "./settings/Labels.svelte";
@@ -122,6 +123,8 @@
       <Features onBack={toList} />
     {:else if shown === "assistant"}
       <AssistantSettings onBack={toList} />
+    {:else if shown === "apiAccess"}
+      <ApiAccess onBack={toList} />
     {:else if shown === "map"}
       <MapSettings onBack={toList} />
     {:else if shown === "printers"}

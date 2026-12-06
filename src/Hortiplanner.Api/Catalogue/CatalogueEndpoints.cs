@@ -117,9 +117,15 @@ internal static class CatalogueEndpoints
 
     private static Created<EntryCreated> CreatedEntry(string path, Guid id) => TypedResults.Created($"{path}/{id}", new EntryCreated(id));
 
-    private static async Task<List<PlantResponse>> ListPlantsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+    internal static Task<List<PlantResponse>> ListPlantsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        QueryPlantsAsync(db, includeArchived, plantId: null, cancellationToken);
+
+    internal static async Task<PlantResponse?> GetPlantAsync(HortiplannerDbContext db, Guid plantId, CancellationToken cancellationToken = default) =>
+        (await QueryPlantsAsync(db, includeArchived: true, plantId, cancellationToken)).FirstOrDefault();
+
+    private static async Task<List<PlantResponse>> QueryPlantsAsync(HortiplannerDbContext db, bool includeArchived, Guid? plantId, CancellationToken cancellationToken) =>
         await db.Plants
-            .Where(plant => includeArchived || plant.ArchivedAt == null)
+            .Where(plant => (plantId == null || plant.Id == plantId.Value) && (includeArchived || plant.ArchivedAt == null))
             .Select(plant => new
             {
                 Plant = plant,
@@ -277,7 +283,7 @@ internal static class CatalogueEndpoints
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
-    private const int LargestSupplierLogo = 2 * 1024 * 1024;
+    internal const int LargestSupplierLogo = 2 * 1024 * 1024;
 
     /// <summary>Contact details and spend totals belong to the owner; staff need just names, logos and registrations.</summary>
     private static async Task<List<SupplierResponse>> ListSuppliersAsync(ClaimsPrincipal user, HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
@@ -300,11 +306,11 @@ internal static class CatalogueEndpoints
             });
     }
 
-    private static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken)
+    internal static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken, Guid? supplierId = null)
     {
         var rows = await db.Suppliers
             .AsNoTracking()
-            .Where(supplier => includeArchived || supplier.ArchivedAt == null)
+            .Where(supplier => (supplierId == null || supplier.Id == supplierId.Value) && (includeArchived || supplier.ArchivedAt == null))
             .Select(supplier => new
             {
                 Supplier = supplier,
@@ -315,28 +321,13 @@ internal static class CatalogueEndpoints
             .ThenBy(row => row.Supplier.Name)
             .ToListAsync(cancellationToken);
 
-        var logos = (await db.SupplierLogos.AsNoTracking().Select(logo => logo.SupplierId).ToListAsync(cancellationToken)).ToHashSet();
+        var logos = (await db.SupplierLogos
+            .AsNoTracking()
+            .Where(logo => supplierId == null || logo.SupplierId == supplierId.Value)
+            .Select(logo => logo.SupplierId)
+            .ToListAsync(cancellationToken)).ToHashSet();
 
-        Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)> stats = [];
-        if (includeSpend)
-        {
-            var purchaseRows = await db.Purchases
-                .AsNoTracking()
-                .Where(purchase => purchase.VoidedAt == null)
-                .Select(purchase => new
-                {
-                    purchase.SupplierId,
-                    purchase.PurchasedOn,
-                    Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
-                })
-                .ToListAsync(cancellationToken);
-
-            stats = purchaseRows
-                .GroupBy(row => row.SupplierId)
-                .ToDictionary(
-                    group => group.Key,
-                    group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
-        }
+        var stats = includeSpend ? await LoadSupplierSpendStatsAsync(db, supplierId, cancellationToken) : [];
 
         return rows.ConvertAll(row =>
         {
@@ -362,7 +353,30 @@ internal static class CatalogueEndpoints
         });
     }
 
-    private static string? DetectLogoContentType(ReadOnlySpan<byte> content)
+    private static async Task<Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)>> LoadSupplierSpendStatsAsync(
+        HortiplannerDbContext db,
+        Guid? supplierId,
+        CancellationToken cancellationToken)
+    {
+        var purchaseRows = await db.Purchases
+            .AsNoTracking()
+            .Where(purchase => purchase.VoidedAt == null && (supplierId == null || purchase.SupplierId == supplierId.Value))
+            .Select(purchase => new
+            {
+                purchase.SupplierId,
+                purchase.PurchasedOn,
+                Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
+            })
+            .ToListAsync(cancellationToken);
+
+        return purchaseRows
+            .GroupBy(row => row.SupplierId)
+            .ToDictionary(
+                group => group.Key,
+                group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
+    }
+
+    internal static string? DetectLogoContentType(ReadOnlySpan<byte> content)
     {
         if (content.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
         {
@@ -394,34 +408,27 @@ internal static class CatalogueEndpoints
         return TypedResults.File(logo.Content, logo.ContentType);
     }
 
-    private static async Task<IResult> SaveSupplierLogoAsync(Guid id, HttpRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal readonly record struct LogoSaveOutcome(int StatusCode, string? DetectedContentType);
+
+    internal static async Task<LogoSaveOutcome> SaveSupplierLogoBytesAsync(
+        Guid id,
+        byte[] content,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
     {
-        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        if (content.Length == 0)
         {
-            return TypedResults.NotFound();
+            return new LogoSaveOutcome(StatusCodes.Status400BadRequest, null);
         }
 
-        using var body = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        if (content.Length > LargestSupplierLogo)
         {
-            body.Write(buffer, 0, read);
-            if (body.Length > LargestSupplierLogo)
-            {
-                return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
-            }
+            return new LogoSaveOutcome(StatusCodes.Status413PayloadTooLarge, null);
         }
 
-        if (body.Length == 0)
-        {
-            return TypedResults.BadRequest();
-        }
-
-        var content = body.ToArray();
         if (DetectLogoContentType(content) is not { } contentType)
         {
-            return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+            return new LogoSaveOutcome(StatusCodes.Status415UnsupportedMediaType, null);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -430,7 +437,7 @@ internal static class CatalogueEndpoints
             .ToListAsync(cancellationToken);
         if (locked.Count == 0)
         {
-            return TypedResults.NotFound();
+            return new LogoSaveOutcome(StatusCodes.Status404NotFound, null);
         }
 
         var existing = await db.SupplierLogos.FindAsync([id], cancellationToken);
@@ -453,7 +460,36 @@ internal static class CatalogueEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.NoContent();
+        return new LogoSaveOutcome(StatusCodes.Status204NoContent, contentType);
+    }
+
+    private static async Task<IResult> SaveSupplierLogoAsync(Guid id, HttpRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        using var body = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            body.Write(buffer, 0, read);
+            if (body.Length > LargestSupplierLogo)
+            {
+                return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+        }
+
+        var outcome = await SaveSupplierLogoBytesAsync(id, body.ToArray(), db, cancellationToken);
+        return outcome.StatusCode switch
+        {
+            StatusCodes.Status204NoContent => TypedResults.NoContent(),
+            StatusCodes.Status404NotFound => TypedResults.NotFound(),
+            StatusCodes.Status400BadRequest => TypedResults.BadRequest(),
+            var status => TypedResults.StatusCode(status),
+        };
     }
 
     private static async Task<IResult> RemoveSupplierLogoAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -543,7 +579,7 @@ internal static class CatalogueEndpoints
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
-    private static async Task<List<LocationResponse>> ListLocationsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
+    internal static async Task<List<LocationResponse>> ListLocationsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
     {
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
 
