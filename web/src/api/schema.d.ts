@@ -1328,6 +1328,304 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inspection-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InspectionReadinessReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSettingsResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveEmailSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendTestEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-readiness/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendInspectionEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/send-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SendDigestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/export": {
         parameters: {
             query?: never;
@@ -10684,6 +10982,50 @@ export interface components {
         EditRefused: {
             problem: string;
         };
+        EmailActionProblem: {
+            problem: string;
+        };
+        EmailDeliveryItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            recipients: string;
+            subject: string;
+            status: string;
+            errorSummary: null | string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        EmailSentResponse: {
+            /** Format: uuid */
+            deliveryId: string;
+            /** Format: date-time */
+            sentAt: string;
+            recipients: string[];
+            subject: string;
+            /** Format: int32 */
+            actionCount: number | string;
+        };
+        EmailSettingsResponse: {
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: number | string;
+            smtpSecurity: string;
+            smtpUsername: null | string;
+            hasPassword: boolean;
+            fromAddress: null | string;
+            fromName: null | string;
+            configured: boolean;
+            usingEnvironmentFallback: boolean;
+            disabledByEnvironment: boolean;
+            digestEnabled: boolean;
+            digestFrequency: string;
+            digestRecipients: null | string;
+            /** Format: date-time */
+            lastDigestSentAt: null | string;
+            recentDeliveries: components["schemas"]["EmailDeliveryItem"][];
+            knownRecipients: components["schemas"]["KnownEmailRecipient"][];
+        };
         EntryCreated: {
             /** Format: uuid */
             id: string;
@@ -10819,6 +11161,38 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        InspectionCheck: {
+            key: string;
+            title: string;
+            status: string;
+            priority: string;
+            summary: string;
+            /** Format: int32 */
+            count: number | string;
+            where: string;
+            items: components["schemas"]["InspectionCheckItem"][];
+        };
+        InspectionCheckItem: {
+            label: string;
+            detail: string;
+            code: null | string;
+        };
+        InspectionReadinessReport: {
+            overallStatus: string;
+            /** Format: int32 */
+            readyCount: number | string;
+            /** Format: int32 */
+            attentionCount: number | string;
+            /** Format: int32 */
+            actionNeededCount: number | string;
+            /** Format: date-time */
+            generatedAt: string;
+            nurseryName: null | string;
+            registrationNumber: null | string;
+            /** Format: date */
+            authorisationRenewsOn: null | string;
+            checks: components["schemas"]["InspectionCheck"][];
         };
         InviteCreated: {
             token: string;
@@ -11016,6 +11390,12 @@ export interface components {
             plants: number | string;
             /** Format: double */
             sundries: number | string;
+        };
+        KnownEmailRecipient: {
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string;
         };
         /** @enum {unknown} */
         LabelKind: "ContainerLabel" | "PlantLabel" | "BenchCard" | "PlaceLabel" | "PlantPassport" | "PackagePassport" | "Invoice";
@@ -12349,6 +12729,20 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        SaveEmailSettingsRequest: {
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: null | number | string;
+            smtpSecurity: null | string;
+            smtpUsername: null | string;
+            smtpPassword: null | string;
+            clearPassword: boolean;
+            fromAddress: null | string;
+            fromName: null | string;
+            digestEnabled: boolean;
+            digestFrequency: null | string;
+            digestRecipients: null | string;
+        };
         SaveExternalSignIn: {
             enabled: boolean;
             authority: null | string;
@@ -12498,6 +12892,19 @@ export interface components {
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
         /** @enum {unknown} */
         SeedStockUnit: "Packets" | "Seeds" | "Grams";
+        SendDigestRequest: {
+            recipients?: null | string[];
+        };
+        SendInspectionEmailRequest: {
+            recipients: null | string[];
+            recipientName: null | string;
+            note: null | string;
+            /** @default true */
+            includeOptionalTidying: boolean;
+        };
+        SendTestEmailRequest: {
+            to: null | string;
+        };
         SensorKey: {
             /** Format: uuid */
             id: string;

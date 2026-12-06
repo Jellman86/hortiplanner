@@ -95,13 +95,18 @@ internal static class SeedPassportRules
         }
 
         // No reliable botanical binomial: check common name / description hints and never silently assume exempt.
-        var combined = Normalise($"{commonName} {description}");
-        if (combined is not null && CommonReviewHints.Any(hint => ContainsWord(combined, hint)))
+        if (HasRegulatedHint(commonName, description))
         {
             return SeedPassportRequirement.NeedsReview;
         }
 
         return botanical is null ? SeedPassportRequirement.NeedsReview : SeedPassportRequirement.NotRequired;
+    }
+
+    internal static bool HasRegulatedHint(string? commonName, string? description)
+    {
+        var combined = Normalise($"{commonName} {description}");
+        return combined is not null && CommonReviewHints.Any(hint => ContainsWord(combined, hint));
     }
 
     private static string? Normalise(string? value)

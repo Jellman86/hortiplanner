@@ -1027,6 +1027,7 @@
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
       onOpenNurseryDetails={() =>
         (view = { name: "settings", page: "nursery" })}
+      onOpenEmailSettings={() => (view = { name: "settings", page: "email" })}
       onAsk={askAbout}
     />
   {:else if view.name === "start"}

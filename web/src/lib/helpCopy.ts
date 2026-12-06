@@ -186,6 +186,8 @@ export const helpCopy = {
       "These are the UK Plant Passports your nursery has printed for trade orders, kept here for at least three years for APHA checks.",
     plantHealthHolds:
       "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
+    inspectionReadiness:
+      "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:
@@ -285,6 +287,17 @@ export const helpCopy = {
       "Mark this batch as cuttings taken on the nursery so you can choose its mother plant.",
     logInvoice:
       "Go to Purchases to upload or enter a new supplier invoice before starting this batch.",
+  },
+
+  email: {
+    smtpServer:
+      "Enter the outgoing mail server host name, port and login details from your email provider so Hortiplanner can send checklists and alert summaries.",
+    smtpSecurity:
+      "StartTLS upgrades a standard port such as 587 to an encrypted connection, while SSL on connect encrypts straight away on port 465.",
+    digestSchedule:
+      "Choose whether Hortiplanner sends an automatic weekly or daily summary of urgent reminders and inspection checks to your team.",
+    sendChecklist:
+      "Send the live inspection checklist by email to yourself or a colleague so they know which trays, seeds or invoices need sorting.",
   },
 } as const;
 

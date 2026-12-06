@@ -9,6 +9,7 @@
   import Account from "./settings/Account.svelte";
   import ApiAccess from "./settings/ApiAccess.svelte";
   import DataAndBackups from "./settings/DataAndBackups.svelte";
+  import EmailSettings from "./settings/EmailSettings.svelte";
   import Features from "./settings/Features.svelte";
   import Labels from "./settings/Labels.svelte";
   import MapSettings from "./settings/MapSettings.svelte";
@@ -119,6 +120,8 @@
       <Account {me} {theme} {onTheme} {onPictureChanged} onBack={toList} />
     {:else if shown === "nursery"}
       <NurseryDetails onBack={toList} />
+    {:else if shown === "email"}
+      <EmailSettings onBack={toList} />
     {:else if shown === "features"}
       <Features onBack={toList} />
     {:else if shown === "assistant"}

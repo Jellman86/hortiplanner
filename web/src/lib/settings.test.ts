@@ -19,9 +19,12 @@ describe("settings", () => {
     expect(new Set(pages).size).toBe(pages.length);
     expect(pages).toContain("signingIn");
     expect(pages).toContain("apiAccess");
+    expect(pages).toContain("email");
     expect(canOpen("data", true)).toBe(true);
     expect(canOpen("apiAccess", true)).toBe(true);
     expect(canOpen("apiAccess", false)).toBe(false);
+    expect(canOpen("email", true)).toBe(true);
+    expect(canOpen("email", false)).toBe(false);
   });
 
   it("finds the screens that used to be under Manage", () => {

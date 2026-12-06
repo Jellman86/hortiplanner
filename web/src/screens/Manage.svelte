@@ -44,6 +44,7 @@
     onOpenTray,
     onMoveTraysHere,
     onOpenNurseryDetails,
+    onOpenEmailSettings,
     onAsk,
   }: {
     section: ManageSection | null;
@@ -67,6 +68,8 @@
     onMoveTraysHere: (id: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
+    /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
+    onOpenEmailSettings?: () => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
   } = $props();
@@ -215,6 +218,18 @@
     onTrace={(id) => onTrace(id)}
     {onOpenNurseryDetails}
     onOpenConsignments={() => onSection("consignments")}
+    onNavigate={(where) => {
+      if (
+        (where === "plants" ||
+          where === "seed-stock" ||
+          where === "lifecycles" ||
+          where === "purchases") &&
+        isManageSectionOn(where)
+      ) {
+        onSection(where);
+      }
+    }}
+    {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
   <Invoices onBack={back} />
