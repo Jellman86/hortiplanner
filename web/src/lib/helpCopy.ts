@@ -243,6 +243,22 @@ export const helpCopy = {
     openDetails:
       "Open full seed packet details to edit amounts, update balances or record received plant passports.",
   },
+
+  resolve: {
+    tab: "Work through missing seed packet details, uncounted trays and missing batch costs here in one list.",
+    confirmBalance:
+      "Check the physical packet and enter how much seed is still left so stock and batch costs stay accurate.",
+    matchPlant:
+      "Choose the plant from your nursery list so this seed packet links cleanly when sown.",
+    recordPassport:
+      "Enter the UK Plant Passport details from the seed packet or delivery note so sown batches inherit them.",
+    countTray:
+      "Enter how many plants are growing in this tray so stock figures and costs stay accurate.",
+    linkSource:
+      "Connect this batch to its seed stock or supplier invoice so records and plant passports stay joined up.",
+    batchCost:
+      "Enter what the seed or bought-in plants cost with any VAT included, or mark it free or unknown.",
+  },
 } as const;
 
 export function pathwayStep(id: 1 | 2 | 3 | 4): PathwayStepCopy {

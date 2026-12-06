@@ -171,7 +171,7 @@
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
     | { name: "production"; stage?: Stage | null }
-    | { name: "needs" }
+    | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string }
     | { name: "moveMany"; destination?: string | null }
     | { name: "labelSheets"; trays?: string[] }
@@ -182,6 +182,7 @@
         section: ManageSection | null;
         batchId?: string | null;
         plantId?: string | null;
+        seedStockId?: string | null;
         lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
       };
@@ -203,6 +204,8 @@
         return { name: "manage", section: "invoices" };
       case "costs":
         return { name: "manage", section: "costs" };
+      case "resolve":
+        return { name: "needs", tab: "resolve" };
       default:
         return { name: "home" };
     }
@@ -949,6 +952,7 @@
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
+      seedStockId={view.seedStockId ?? null}
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
@@ -1009,8 +1013,23 @@
   {:else if view.name === "needs"}
     <NeedsALook
       alerts={allNeeds}
+      isOwner={me.isOwner && !atBench}
+      initialTab={view.tab ?? "alerts"}
       onGo={(where) =>
         where === "record" ? void goHome() : (view = needsView(where))}
+      onOpenTray={(code) => open(code)}
+      onOpenLifecycle={(ref) =>
+        (view = {
+          name: "manage",
+          section: "lifecycles",
+          lifecycleRef: ref,
+        })}
+      onOpenSeedStock={(id) =>
+        (view = {
+          name: "manage",
+          section: "seed-stock",
+          seedStockId: id,
+        })}
     />
   {:else if view.name === "production"}
     <Production

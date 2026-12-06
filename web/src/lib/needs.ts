@@ -12,6 +12,7 @@ export const placeNames: Record<string, string> = {
   "seed-stock": "Seed store",
   jobs: "Jobs",
   costs: "Costs to fill in",
+  resolve: "Missing details",
 };
 
 /** The card's coloured edge: red for a problem, amber for something with a date, blue for the rest. */

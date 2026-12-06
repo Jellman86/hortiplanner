@@ -227,7 +227,7 @@ internal static class LifecycleEndpoints
                     p.ArchivedAt != null))
                 .ToDictionaryAsync(info => info.Id, cancellationToken);
 
-    private static async Task<Dictionary<Guid, PurchaseInfo>> LoadPurchaseLinesAsync(Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    internal static async Task<Dictionary<Guid, PurchaseInfo>> LoadPurchaseLinesAsync(Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (lineIds.Length == 0)
         {

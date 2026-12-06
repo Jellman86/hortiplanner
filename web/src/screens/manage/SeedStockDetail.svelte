@@ -22,8 +22,15 @@
     needsCheckingReasons,
     seedStatusLabel,
     seedStockPrefill,
+    seedUnitLabel,
     type SeedStockDetail,
   } from "../../lib/seedStock";
+  import { loadNeeds } from "../../lib/needs.svelte";
+  import {
+    balancePresets,
+    parseRemainingAmount,
+    parseSeedsPerPacket,
+  } from "../../lib/resolve";
   import { sowByWords } from "../../lib/sowBy";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
@@ -68,6 +75,19 @@
   const item = $derived(detail.item);
   const active = $derived(isActiveSeedStock(item));
   const reasons = $derived(needsCheckingReasons(item, todayIso));
+  const unmeasuredBatchCount = $derived(
+    Math.max(1, detail.batches.filter((batch) => batch.used == null).length),
+  );
+  const maxRemainingForConfirm = $derived(
+    Math.max(
+      0,
+      Number(
+        item.remainingAmount ??
+          Math.max(0, Number(item.initialAmount) - Number(item.usedAmount)),
+      ),
+    ),
+  );
+  const confirmPresets = $derived(balancePresets(item, unmeasuredBatchCount));
 
   let busy = $state(false);
   let problem = $state("");
@@ -180,6 +200,79 @@
         busy = false;
       }
     }, setProblem);
+
+  // Confirm balance state (when remainingUncertain)
+  let showBalanceForm = $state(false);
+  let balanceRemaining = $state("");
+  let balanceSeedsPerPacket = $state("");
+
+  const submitBalance = (
+    remainingAmount: number,
+    seedsPerPacket: number | null,
+    doneMessage: string,
+  ) =>
+    attempt(async () => {
+      busy = true;
+      problem = "";
+      try {
+        const { response } = await api.POST(
+          "/api/seed-stock/{id}/confirm-balance",
+          {
+            params: { path: { id: item.id } },
+            body: {
+              requestId: crypto.randomUUID(),
+              remainingAmount,
+              seedsPerPacket,
+              note:
+                remainingAmount === 0
+                  ? "Confirmed empty from seed stock"
+                  : null,
+            },
+          },
+        );
+        if (response.status === 409) {
+          showBalanceForm = false;
+          notice = "This seed packet's balance has already been confirmed.";
+          void loadNeeds();
+          await onRefresh();
+        } else if (response.ok) {
+          showBalanceForm = false;
+          notice = doneMessage;
+          void loadNeeds();
+          await onRefresh();
+        } else {
+          problem =
+            response.status === 400
+              ? "Please check the remaining amount and seeds per packet."
+              : "That balance couldn't be saved just now. Please try again.";
+        }
+      } finally {
+        busy = false;
+      }
+    }, setProblem);
+
+  const saveCustomBalance = (event: SubmitEvent) => {
+    event.preventDefault();
+    const parsedAmount = parseRemainingAmount(
+      balanceRemaining,
+      maxRemainingForConfirm,
+      unmeasuredBatchCount,
+    );
+    if ("error" in parsedAmount) {
+      problem = parsedAmount.error;
+      return;
+    }
+    const parsedSeeds = parseSeedsPerPacket(balanceSeedsPerPacket);
+    if ("error" in parsedSeeds) {
+      problem = parsedSeeds.error;
+      return;
+    }
+    const doneMessage =
+      parsedAmount.value === 0
+        ? "Marked empty and finished."
+        : `Remaining balance confirmed as ${formatSeedAmount(parsedAmount.value, item.unit)}.`;
+    void submitBalance(parsedAmount.value, parsedSeeds.value, doneMessage);
+  };
 
   // Standalone cost state (owner only, when not backed by live purchase)
   let showCostForm = $state(false);
@@ -390,6 +483,26 @@
         Edit details
       </button>
       {#if active}
+        {#if item.remainingUncertain}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => {
+              showBalanceForm = !showBalanceForm;
+              balanceRemaining = "";
+              balanceSeedsPerPacket =
+                item.seedsPerPacket != null ? String(item.seedsPerPacket) : "";
+              editing = false;
+              linkingInvoice = false;
+              problem = "";
+              notice = "";
+            }}
+          >
+            <Check size={16} aria-hidden="true" />
+            Confirm how much is left
+          </button>
+        {/if}
         <button
           type="button"
           class="secondary"
@@ -521,6 +634,74 @@
       </div>
     {/if}
   </header>
+
+  {#if showBalanceForm && active && item.remainingUncertain}
+    <form class="card stack" onsubmit={saveCustomBalance}>
+      <h2>Confirm how much is left</h2>
+      <p class="muted">
+        {helpCopy.resolve.confirmBalance}
+      </p>
+      <div class="row">
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => submitBalance(0, null, "Marked empty and finished.")}
+        >
+          <CheckCircle2 size={16} aria-hidden="true" />
+          Empty, mark finished
+        </button>
+        {#each confirmPresets as preset (preset.value)}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() =>
+              submitBalance(
+                preset.value,
+                null,
+                `Remaining balance confirmed as ${formatSeedAmount(preset.value, item.unit)}.`,
+              )}
+          >
+            {preset.label}
+          </button>
+        {/each}
+      </div>
+      <div class="field-row">
+        <label>
+          Amount left ({seedUnitLabel(item.unit, 2)})
+          <input
+            bind:value={balanceRemaining}
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="e.g. 0.5"
+          />
+        </label>
+        <label>
+          Approx. seeds per packet (optional)
+          <input
+            bind:value={balanceSeedsPerPacket}
+            inputmode="numeric"
+            autocomplete="off"
+          />
+        </label>
+      </div>
+      <div class="row">
+        <button type="submit" disabled={busy}>
+          <Check size={16} aria-hidden="true" />
+          Save balance
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => (showBalanceForm = false)}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  {/if}
 
   {#if showCostForm && isOwner}
     <form class="card stack" onsubmit={saveCost}>

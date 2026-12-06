@@ -55,6 +55,13 @@ internal static class SeedStockEndpoints
             .RequireAuthorization(AccountServices.OwnerPolicy)
             .Produces<SeedStockLinking.LinkSeedStockResult>()
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+        stock.MapPost("/{id:guid}/confirm-balance", ConfirmBalanceAsync)
+            .AddEndpointFilter(RequestFingerprint.Capture)
+            .Produces<SeedStockBalanceConfirmed>()
+            .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+        stock.MapPost("/{id:guid}/match-plant", MatchPlantAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
     }
 
     private static bool CanSeeCosts(ClaimsPrincipal user) =>
@@ -346,6 +353,191 @@ internal static class SeedStockEndpoints
         return TypedResults.Created($"/api/seed-stock/{id}", new SeedStockCreated(request.AdjustmentId));
     }
 
+    private static async Task<IResult> ConfirmBalanceAsync(
+        Guid id,
+        ConfirmSeedBalanceRequest request,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        DeviceClock device,
+        CancellationToken cancellationToken)
+    {
+        var roundedRemaining = decimal.Round(request.RemainingAmount, 3);
+        if (!IsValidConfirmBalanceRequest(request, roundedRemaining))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await store.LockRequestAsync(request.RequestId, cancellationToken);
+        var person = UserId(user);
+        var fingerprint = device.RequestFingerprint ?? RequestFingerprint.For(request);
+
+        if (await db.SeedStockAdjustments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == request.RequestId, cancellationToken) is { } stored)
+        {
+            return stored.RecordedBy == person
+                && stored.SeedStockId == id
+                && stored.Kind == SeedStockAdjustmentKind.Finish
+                && string.Equals(stored.RequestFingerprint, fingerprint, StringComparison.Ordinal)
+                ? TypedResults.Ok(new SeedStockBalanceConfirmed(id, 0m, SeedStockStatus.UsedUp, false))
+                : TypedResults.Conflict(new SeedStockRefused("IdInUse"));
+        }
+
+        await LockStockAsync(db, [id], cancellationToken);
+        var stock = await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (stock is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == id).ToListAsync(cancellationToken);
+        var balance = Compute(stock, usage, adjustments);
+
+        if (balance.Status is SeedStockStatus.UsedUp or SeedStockStatus.Discarded || !balance.RemainingUncertain)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("AlreadyResolved"));
+        }
+
+        if (roundedRemaining == 0m)
+        {
+            return await ConfirmEmptyBalanceAsync(id, stock, request, person, fingerprint, db, transaction, cancellationToken);
+        }
+
+        return await ConfirmPartialBalanceAsync(id, stock, request, roundedRemaining, usage, adjustments, balance, db, transaction, cancellationToken);
+    }
+
+    private static async Task<IResult> ConfirmEmptyBalanceAsync(
+        Guid id,
+        SeedStock stock,
+        ConfirmSeedBalanceRequest request,
+        Guid person,
+        string fingerprint,
+        HortiplannerDbContext db,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        db.SeedStockAdjustments.Add(new SeedStockAdjustment
+        {
+            Id = request.RequestId,
+            SeedStockId = id,
+            Kind = SeedStockAdjustmentKind.Finish,
+            Amount = null,
+            Note = Clean(request.Note) ?? "Confirmed empty",
+            RecordedBy = person,
+            RequestFingerprint = fingerprint,
+        });
+        if (request.SeedsPerPacket is { } spp)
+        {
+            stock.SeedsPerPacket = spp;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(new SeedStockBalanceConfirmed(id, 0m, SeedStockStatus.UsedUp, false));
+    }
+
+    private static async Task<IResult> ConfirmPartialBalanceAsync(
+        Guid id,
+        SeedStock stock,
+        ConfirmSeedBalanceRequest request,
+        decimal roundedRemaining,
+        List<StandingSeedUsage> usage,
+        List<SeedStockAdjustment> adjustments,
+        DerivedSeedBalance balance,
+        HortiplannerDbContext db,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var adjustDelta = adjustments
+            .Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null)
+            .Sum(a => a.Amount!.Value);
+        var rawRemaining = stock.InitialAmount - balance.UsedAmount + adjustDelta;
+        var unmeasuredIds = usage.Where(u => u.Used is null).Select(u => u.BatchId).OrderBy(batchId => batchId).ToArray();
+        if (unmeasuredIds.Length == 0)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("AlreadyResolved"));
+        }
+
+        var totalUsed = decimal.Round(rawRemaining - roundedRemaining, 3);
+        if (roundedRemaining >= rawRemaining || totalUsed < unmeasuredIds.Length * 0.001m)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM batches WHERE id = ANY({unmeasuredIds}) ORDER BY id FOR UPDATE", cancellationToken);
+        var batchesToUpdate = await db.Batches.Where(b => unmeasuredIds.Contains(b.Id)).OrderBy(b => b.Id).ToListAsync(cancellationToken);
+        if (batchesToUpdate.Count != unmeasuredIds.Length || batchesToUpdate.Any(b => b.SeedStockUsed is not null))
+        {
+            return TypedResults.Conflict(new SeedStockRefused("AlreadyResolved"));
+        }
+
+        DistributeUsedSeed(batchesToUpdate, totalUsed);
+        if (request.SeedsPerPacket is { } seedsPerPacket)
+        {
+            stock.SeedsPerPacket = seedsPerPacket;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(new SeedStockBalanceConfirmed(id, roundedRemaining, SeedStockStatus.PartlySown, false));
+    }
+
+    private static Task<IResult> MatchPlantAsync(
+        Guid id,
+        MatchSeedPlantRequest request,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (request.PlantId == Guid.Empty)
+        {
+            return Task.FromResult<IResult>(TypedResults.BadRequest());
+        }
+
+        return UpdatePatchAsync(
+            id,
+            existing => (new UpdateSeedStockRequest(
+                existing.Description,
+                existing.Unit,
+                existing.InitialAmount,
+                request.PlantId,
+                existing.SupplierId,
+                existing.LocationId,
+                existing.SeedsPerPacket,
+                existing.PacketSays,
+                existing.SourceReference,
+                existing.SowBy,
+                existing.OriginCountry,
+                existing.SupplierDocumentRef,
+                existing.Notes), null),
+            user,
+            db,
+            cancellationToken);
+    }
+
+    private static bool IsValidConfirmBalanceRequest(ConfirmSeedBalanceRequest request, decimal roundedRemaining) =>
+        request.RequestId != Guid.Empty
+        && request.RemainingAmount is >= 0m and <= MaxAmount
+        && !(request.RemainingAmount > 0m && roundedRemaining == 0m)
+        && (request.SeedsPerPacket is null or (> 0 and <= 1_000_000))
+        && (request.Note is null || request.Note.Trim().Length <= LongestShortText);
+
+    private static void DistributeUsedSeed(List<Batch> batches, decimal totalUsed)
+    {
+        var totalMillis = (long)decimal.Round(totalUsed * 1000m, 0);
+        var perBatchMillis = totalMillis / batches.Count;
+        var allocatedMillis = 0L;
+        for (var i = 0; i < batches.Count; i++)
+        {
+            var shareMillis = i == batches.Count - 1
+                ? totalMillis - allocatedMillis
+                : perBatchMillis;
+            allocatedMillis += shareMillis;
+            batches[i].SeedStockUsed = shareMillis / 1000m;
+        }
+    }
+
     private static async Task<IResult> SetCostAsync(
         Guid id,
         SetSeedStockCostRequest request,
@@ -620,4 +812,10 @@ internal static class SeedStockEndpoints
     internal sealed record SeedStockCreated(Guid Id);
 
     internal sealed record SeedStockRefused(string Problem);
+
+    internal sealed record ConfirmSeedBalanceRequest(Guid RequestId, decimal RemainingAmount, int? SeedsPerPacket = null, string? Note = null);
+
+    internal sealed record SeedStockBalanceConfirmed(Guid SeedStockId, decimal RemainingAmount, SeedStockStatus Status, bool RemainingUncertain);
+
+    internal sealed record MatchSeedPlantRequest(Guid PlantId);
 }

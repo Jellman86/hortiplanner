@@ -34,6 +34,7 @@
     isOwner = true,
     batchId = null,
     plantId = null,
+    seedStockId = null,
     lifecycleRef = null,
     lifecycleStage = null,
     onSection,
@@ -50,6 +51,7 @@
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
+    seedStockId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
@@ -160,7 +162,7 @@
 {:else if open === "seed-stock"}
   <SeedStock
     {isOwner}
-    seedStockId={linkedSeedStockId}
+    seedStockId={linkedSeedStockId ?? seedStockId}
     onBack={back}
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}

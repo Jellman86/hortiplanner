@@ -1507,6 +1507,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResolveQueueResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/status": {
         parameters: {
             query?: never;
@@ -7266,6 +7301,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/{id}/confirm-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmSeedBalanceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockBalanceConfirmed"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/match-plant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MatchSeedPlantRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labels/containers/{label}": {
         parameters: {
             query?: never;
@@ -10217,6 +10350,15 @@ export interface components {
             token: string;
             password: string;
         };
+        ConfirmSeedBalanceRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: double */
+            remainingAmount: number | string;
+            /** Format: int32 */
+            seedsPerPacket?: null | number | string;
+            note?: null | string;
+        };
         ConsignmentAdded: {
             /** Format: uuid */
             id: string;
@@ -11204,6 +11346,10 @@ export interface components {
             variety: null | string;
             botanicalName: null | string;
         };
+        MatchSeedPlantRequest: {
+            /** Format: uuid */
+            plantId: string;
+        };
         MaterialCost: {
             state: components["schemas"]["MaterialState"];
             cost: null | components["schemas"]["MoneyPair"];
@@ -12103,6 +12249,81 @@ export interface components {
             genus: null | components["schemas"]["TaxonName"];
             species: null | components["schemas"]["TaxonName"];
         };
+        /** @enum {unknown} */
+        ResolveCategory: "SeedBalanceUncertain" | "SeedPlantUnmatched" | "SeedPassportMissing" | "TrayUncounted" | "BatchProvenanceGap" | "BatchCostMissing";
+        ResolveQueueCounts: {
+            /** Format: int32 */
+            seedBalanceUncertain: number | string;
+            /** Format: int32 */
+            seedPlantUnmatched: number | string;
+            /** Format: int32 */
+            seedPassportMissing: number | string;
+            /** Format: int32 */
+            trayUncounted: number | string;
+            /** Format: int32 */
+            batchProvenanceGap: number | string;
+            /** Format: int32 */
+            batchCostMissing: number | string;
+        };
+        ResolveQueueItem: {
+            id: string;
+            category: components["schemas"]["ResolveCategory"];
+            /** Format: uuid */
+            seedStockId: null | string;
+            description: null | string;
+            unit: null | string;
+            /** Format: double */
+            initialAmount: null | number | string;
+            /** Format: double */
+            remainingAmount: null | number | string;
+            /** Format: double */
+            usedAmount: null | number | string;
+            /** Format: int32 */
+            seedsPerPacket: null | number | string;
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: null | string;
+            sourceReference: null | string;
+            /** Format: date */
+            sowBy: null | string;
+            originCountry: null | string;
+            unmeasuredBatches: components["schemas"]["ResolveUnmeasuredBatch"][];
+            /** Format: uuid */
+            containerId: null | string;
+            containerLabel: null | string;
+            locationName: null | string;
+            stage: null | components["schemas"]["ProductionStage"];
+            /** Format: date-time */
+            stageSince: null | string;
+            sownSummary: null | string;
+            /** Format: uuid */
+            batchId: null | string;
+            traceabilityCode: null | string;
+            source: null | components["schemas"]["BatchSource"];
+            gapReason: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            trays: string[];
+            canLinkSource: boolean;
+            /** Format: uuid */
+            plantId: null | string;
+            plantName: null | string;
+            botanicalName: null | string;
+            hasPhoto: boolean;
+        };
+        ResolveQueueResponse: {
+            /** Format: int32 */
+            totalCount: number | string;
+            counts: components["schemas"]["ResolveQueueCounts"];
+            items: components["schemas"]["ResolveQueueItem"][];
+        };
+        ResolveUnmeasuredBatch: {
+            /** Format: uuid */
+            batchId: string;
+            traceabilityCode: string;
+            /** Format: date-time */
+            sownAt: null | string;
+        };
         SaleRequest: {
             /** Format: uuid */
             eventId: string;
@@ -12178,6 +12399,14 @@ export interface components {
         };
         /** @enum {unknown} */
         SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust";
+        SeedStockBalanceConfirmed: {
+            /** Format: uuid */
+            seedStockId: string;
+            /** Format: double */
+            remainingAmount: number | string;
+            status: components["schemas"]["SeedStockStatus"];
+            remainingUncertain: boolean;
+        };
         SeedStockBatchItem: {
             /** Format: uuid */
             batchId: string;

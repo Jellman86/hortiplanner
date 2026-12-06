@@ -169,6 +169,7 @@ app.MapClimateEndpoints();
 app.MapJobEndpoints();
 app.MapMotherPlantEndpoints();
 app.MapAlertEndpoints();
+app.MapResolveQueueEndpoints();
 app.MapPurchaseEndpoints();
 app.MapMoneyEndpoints();
 app.MapCustomerEndpoints();
