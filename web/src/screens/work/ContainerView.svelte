@@ -525,7 +525,7 @@
         onclick={activeTab !== "overview" ? back : onCancel}
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Back
+        {activeTab !== "overview" ? "Back to tray" : "Back"}
       </button>
     </div>
     <header class="tray-header">
