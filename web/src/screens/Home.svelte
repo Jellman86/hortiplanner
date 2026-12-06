@@ -99,15 +99,25 @@
   import { findPlaceByCode, isPlaceCode, type Place } from "../lib/places";
   import { rememberedPlaces } from "../lib/offline";
   import StartBatch from "./work/StartBatch.svelte";
+  import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
   import Ask from "./Ask.svelte";
   import Search from "./Search.svelte";
   import type { SearchTarget } from "../lib/search";
+  import {
+    computeLifecycleBenchCounts,
+    type BatchOrigin,
+    type LifecycleBenchCounts,
+  } from "../lib/lifecycleBench";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import CameraIcon from "@lucide/svelte/icons/camera";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import FileUp from "@lucide/svelte/icons/file-up";
   import Move from "@lucide/svelte/icons/move";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
   import Plus from "@lucide/svelte/icons/plus";
   import Printer from "@lucide/svelte/icons/printer";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import Scissors from "@lucide/svelte/icons/scissors";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import {
     assistant,
@@ -167,7 +177,11 @@
         label: string;
         fromProduction?: TrayOrigin;
       }
-    | { name: "start"; prefill?: BatchPrefill }
+    | {
+        name: "start";
+        prefill?: BatchPrefill;
+        initialOrigin?: BatchOrigin | null;
+      }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
     | { name: "production"; stage?: Stage | null }
@@ -447,8 +461,43 @@
   let backupStopped = $state(false);
   let collapsed = $state(savedCollapsed());
   let theme = $state<Theme>(savedTheme());
+  let benchCounts = $state<LifecycleBenchCounts>({
+    buyingWaitingCount: 0,
+    loggedInvoiceCount: 0,
+    seedStoreCount: 0,
+    growingTrayCount: 0,
+    readyTrayCount: 0,
+  });
   let sending = false;
   let fromHistory = false;
+
+  async function refreshBenchCounts() {
+    if (atBench) {
+      return;
+    }
+
+    const canSeePurchases = me.isOwner && !atBench && isOn("Purchases");
+    const [purchasesRes, stockRes, productionRes] = await Promise.all([
+      canSeePurchases
+        ? api.GET("/api/purchases").catch(() => ({
+            data: [] as Schemas["PurchaseResponse"][],
+          }))
+        : Promise.resolve({ data: [] as Schemas["PurchaseResponse"][] }),
+      api.GET("/api/seed-stock").catch(() => ({
+        data: [] as Schemas["SeedStockResponse"][],
+      })),
+      api.GET("/api/production").catch(() => ({
+        data: [] as Schemas["ProductionRow"][],
+      })),
+    ]);
+
+    benchCounts = computeLifecycleBenchCounts({
+      purchases: canSeePurchases ? purchasesRes.data : [],
+      seedStock: stockRes.data,
+      productionRows: productionRes.data,
+      isOwner: canSeePurchases,
+    });
+  }
 
   // Each screen is a step in the browser's history, so the phone's Back button goes back a screen.
   $effect(() => {
@@ -527,6 +576,7 @@
       }
 
       offline = false;
+      void refreshBenchCounts();
     } catch {
       offline = true;
     }
@@ -878,7 +928,10 @@
   });
 
   onMount(() => {
-    void loadFeatures().then(loadAssistant);
+    void loadFeatures().then(() => {
+      void loadAssistant();
+      void refreshBenchCounts();
+    });
 
     if (location.search.includes("sso=")) {
       problem = externalSignInProblem(location.search);
@@ -977,7 +1030,18 @@
       onAsk={askAbout}
     />
   {:else if view.name === "start"}
-    <StartBatch prefill={view.prefill} onDone={finishWork} onCancel={goHome} />
+    {#key `${view.initialOrigin ?? ""}:${view.prefill?.purchaseLineId ?? view.prefill?.seedStockId ?? ""}`}
+      <StartBatch
+        prefill={view.prefill}
+        isOwner={me.isOwner && !atBench}
+        initialOrigin={view.initialOrigin ?? null}
+        onLogInvoice={me.isOwner && !atBench && isOn("Purchases")
+          ? () => (view = { name: "manage", section: "purchases" })
+          : undefined}
+        onDone={finishWork}
+        onCancel={goHome}
+      />
+    {/key}
   {:else if view.name === "camera"}
     <Camera onScan={open} onCancel={goHome} />
   {:else if view.name === "place"}
@@ -1103,89 +1167,114 @@
     {/key}
   {:else}
     <main class="page-wide">
-      <div class="split home">
-        <section class="fill">
-          <!-- The greeting and any messages head the first column, so both columns start level on a desk. -->
-          <h1>Hello, {me.name}</h1>
+      <div class="home-header stack tight">
+        <h1>Hello, {me.name}</h1>
 
-          {#if offline}
-            <p class="card notice" data-testid="offline">
-              There's no connection, so the work you record is being saved on
-              this device.
-            </p>
-          {/if}
+        {#if offline}
+          <p class="card notice" data-testid="offline">
+            There's no connection, so the work you record is being saved on this
+            device.
+          </p>
+        {/if}
 
-          {#if backupStopped}
-            <div class="card problem" role="alert">
-              <span
-                >{backupNeverReported
-                  ? "Hortiplanner has never heard from the backups. Please check that the nursery's records are being backed up."
-                  : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}</span
-              >
-              <button
-                class="secondary"
-                onclick={() => (view = { name: "settings", page: "data" })}
-                >See backups</button
-              >
-            </div>
-          {/if}
+        {#if backupStopped}
+          <div class="card problem" role="alert">
+            <span
+              >{backupNeverReported
+                ? "Hortiplanner has never heard from the backups. Please check that the nursery's records are being backed up."
+                : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}</span
+            >
+            <button
+              class="secondary"
+              onclick={() => (view = { name: "settings", page: "data" })}
+              >See backups</button
+            >
+          </div>
+        {/if}
 
-          {#if waiting > 0}
-            <p class="card notice" data-testid="waiting">
-              {waiting}
-              {waiting === 1 ? "thing is" : "things are"} waiting to send. Keep Hortiplanner
-              open once you're back in signal and {waiting === 1
-                ? "it"
-                : "they"}'ll go.
-            </p>
-          {/if}
+        {#if waiting > 0}
+          <p class="card notice" data-testid="waiting">
+            {waiting}
+            {waiting === 1 ? "thing is" : "things are"} waiting to send. Keep Hortiplanner
+            open once you're back in signal and {waiting === 1
+              ? "it"
+              : "they"}'ll go.
+          </p>
+        {/if}
 
-          {#each failed as item (item.eventId)}
-            <div class="card problem" role="alert">
-              <strong>This couldn't be saved: {item.description}</strong>
-              <span>{item.reason}</span>
-              <div class="row">
-                {#if item.request}
-                  <button onclick={() => retry(item.eventId)}>Try again</button>
-                {/if}
-                <button class="secondary" onclick={() => dismiss(item.eventId)}
-                  >Forget it</button
-                >
-              </div>
-            </div>
-          {/each}
-
-          {#if done}
-            <div class="card done" role="status">
-              <strong class="done-heading"
-                ><CircleCheck size={22} />{done.message}</strong
-              >
-              {#if done.newLabel}
-                <PrintButton
-                  href="/api/labels/containers/{encodeURIComponent(
-                    done.newLabel,
-                  )}"
-                  label="Print label"
-                  onPrinted={() => scanBox?.focus()}
-                />
+        {#each failed as item (item.eventId)}
+          <div class="card problem" role="alert">
+            <strong>This couldn't be saved: {item.description}</strong>
+            <span>{item.reason}</span>
+            <div class="row">
+              {#if item.request}
+                <button onclick={() => retry(item.eventId)}>Try again</button>
               {/if}
-              <button
-                class="secondary"
-                onclick={() => undo(done!.eventId, done!.message)}>Undo</button
+              <button class="secondary" onclick={() => dismiss(item.eventId)}
+                >Forget it</button
               >
             </div>
-          {/if}
-          {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
-          {#each othersWaiting as other (other.owner)}
-            <p class="card notice">
-              {other.count}
-              {other.count === 1 ? "thing" : "things"} recorded by {other.name}
-              {other.count === 1 ? "is" : "are"} waiting on this device. They'll send
-              when {other.name} signs in here.
-            </p>
-          {/each}
-          {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+          </div>
+        {/each}
 
+        {#if done}
+          <div class="card done" role="status">
+            <strong class="done-heading"
+              ><CircleCheck
+                size={22}
+                aria-hidden="true"
+              />{done.message}</strong
+            >
+            {#if done.newLabel}
+              <PrintButton
+                href="/api/labels/containers/{encodeURIComponent(
+                  done.newLabel,
+                )}"
+                label="Print label"
+                onPrinted={() => scanBox?.focus()}
+              />
+            {/if}
+            <button
+              class="secondary"
+              onclick={() => undo(done!.eventId, done!.message)}>Undo</button
+            >
+          </div>
+        {/if}
+        {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
+        {#each othersWaiting as other (other.owner)}
+          <p class="card notice">
+            {other.count}
+            {other.count === 1 ? "thing" : "things"} recorded by {other.name}
+            {other.count === 1 ? "is" : "are"} waiting on this device. They'll send
+            when {other.name} signs in here.
+          </p>
+        {/each}
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+        {#if !atBench}
+          <LifecycleBenchBar
+            counts={benchCounts}
+            showBuying={me.isOwner && isOn("Purchases")}
+            onOpenPurchases={me.isOwner && isOn("Purchases")
+              ? () => (view = { name: "manage", section: "purchases" })
+              : undefined}
+            onOpenSeedStock={() =>
+              (view = { name: "manage", section: "seed-stock" })}
+            onOpenGrowing={() =>
+              (view = { name: "manage", section: "lifecycles" })}
+            onOpenReady={() =>
+              (view = {
+                name: "manage",
+                section: "lifecycles",
+                lifecycleStage: "ready",
+              })}
+          />
+        {/if}
+      </div>
+
+      <div class="split home">
+        <section class="fill home-existing-col">
+          <h2 class="home-col-heading">Work on an existing tray or place</h2>
           <div class="card home-lookup">
             <form class="stack tight" onsubmit={scan}>
               <label for="scan-label-input">Scan a label</label>
@@ -1217,12 +1306,6 @@
           </div>
 
           <div class="home-actions">
-            <button
-              class="secondary home-action-lead"
-              use:tooltip={helpCopy.home.startBatch}
-              onclick={() => (view = { name: "start" })}
-              ><Plus size={18} aria-hidden="true" /> Start a new batch</button
-            >
             <button
               class="secondary"
               use:tooltip={helpCopy.home.moveMany}
@@ -1259,7 +1342,90 @@
           </div>
         </section>
 
-        <section>
+        <section class="home-start-col">
+          <div class="card stack tight home-launchers">
+            <h2 class="home-col-heading">Start something new</h2>
+            <p class="muted home-launchers-intro">
+              Begin from a seed packet, supplier invoice, cuttings or a blank
+              batch.
+            </p>
+            <div class="home-launcher-list">
+              <button
+                type="button"
+                class="secondary home-launcher-btn"
+                use:tooltip={helpCopy.home.sowFromSeedStore}
+                onclick={() =>
+                  (view = { name: "start", initialOrigin: "seed-stock" })}
+              >
+                <span class="home-launcher-label">
+                  <PackageOpen size={18} aria-hidden="true" />
+                  <span>Sow from Seed store</span>
+                </span>
+                {#if !atBench && benchCounts.seedStoreCount > 0}
+                  <span class="home-launcher-badge"
+                    >{benchCounts.seedStoreCount}</span
+                  >
+                {/if}
+              </button>
+
+              {#if me.isOwner && !atBench && isOn("Purchases")}
+                <button
+                  type="button"
+                  class="secondary home-launcher-btn"
+                  use:tooltip={helpCopy.home.startFromInvoice}
+                  onclick={() =>
+                    (view = { name: "start", initialOrigin: "invoice" })}
+                >
+                  <span class="home-launcher-label">
+                    <FileText size={18} aria-hidden="true" />
+                    <span>Start from a supplier invoice</span>
+                  </span>
+                  {#if benchCounts.buyingWaitingCount > 0}
+                    <span class="home-launcher-badge"
+                      >{benchCounts.buyingWaitingCount} waiting</span
+                    >
+                  {/if}
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                class="secondary home-launcher-btn"
+                use:tooltip={helpCopy.home.takeCuttings}
+                onclick={() =>
+                  (view = { name: "start", initialOrigin: "cuttings" })}
+              >
+                <span class="home-launcher-label">
+                  <Scissors size={18} aria-hidden="true" />
+                  <span>Take cuttings</span>
+                </span>
+              </button>
+
+              {#if me.isOwner && !atBench && isOn("Purchases")}
+                <button
+                  type="button"
+                  class="secondary home-launcher-btn"
+                  use:tooltip={helpCopy.home.logSupplierInvoice}
+                  onclick={() =>
+                    (view = { name: "manage", section: "purchases" })}
+                >
+                  <span class="home-launcher-label">
+                    <FileUp size={18} aria-hidden="true" />
+                    <span>Log a supplier invoice</span>
+                  </span>
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                class="secondary home-launcher-btn home-launcher-lead"
+                use:tooltip={helpCopy.home.startBatch}
+                onclick={() => (view = { name: "start" })}
+                ><Plus size={18} aria-hidden="true" /> Start a new batch</button
+              >
+            </div>
+          </div>
+
           {#if !atBench}
             <JobsDue
               onGo={(where) => (view = needsView(where))}
@@ -1366,7 +1532,7 @@
             aria-label="New batch"
             use:tooltip={helpCopy.topbar.newBatch}
             aria-current={view.name === "start" ? "page" : undefined}
-            onclick={() => (view = { name: "start" })}
+            onclick={() => again({ name: "start" })}
           >
             <Plus size={17} aria-hidden="true" /><span class="topbar-words"
               >New batch</span
@@ -1433,7 +1599,7 @@
           ? view.name
           : null}
       onHome={goHome}
-      onNewBatch={() => (view = { name: "start" })}
+      onNewBatch={() => again({ name: "start" })}
       onManage={() => (view = { name: "manage", section: null })}
       onProduction={() => again({ name: "manage", section: "lifecycles" })}
       onPlants={() => again({ name: "plants" })}

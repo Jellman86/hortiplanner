@@ -59,6 +59,22 @@ export const helpCopy = {
     moveMany: "Move a group of trays to a new bench, tunnel or bed in one go.",
     printSheets:
       "Print a full A4 sheet of blank tray or place labels ready for the potting bench.",
+    benchBuying:
+      "Open Purchases to check supplier invoices and start batches from bought-in plants.",
+    benchSeedStore:
+      "Open Seed store to check the seed packets you have on the shelf and start sowing.",
+    benchGrowing:
+      "Open Production to follow every crop currently growing across your benches.",
+    benchReady:
+      "Open Production filtered to trays that are marked ready to sell.",
+    sowFromSeedStore:
+      "Pick a packet from Seed store so the plant, supplier, lot number and seed cost fill in automatically.",
+    startFromInvoice:
+      "Choose a bought-in plant or seed line from a supplier invoice so its supplier, date and cost stay linked.",
+    takeCuttings:
+      "Start a new tray of cuttings and record which mother plant they came from.",
+    logSupplierInvoice:
+      "Open Purchases to upload a supplier invoice PDF or photo and log its items.",
   },
 
   overview: {
@@ -258,6 +274,17 @@ export const helpCopy = {
       "Connect this batch to its seed stock or supplier invoice so records and plant passports stay joined up.",
     batchCost:
       "Enter what the seed or bought-in plants cost with any VAT included, or mark it free or unknown.",
+  },
+
+  startBatch: {
+    fromSeedStore:
+      "Search your active seed packets and fill in the plant, supplier, lot number and sow-by date automatically.",
+    fromInvoice:
+      "Pick a bought-in plant or seed line from a logged supplier invoice so the batch links back to it.",
+    takeCuttings:
+      "Mark this batch as cuttings taken on the nursery so you can choose its mother plant.",
+    logInvoice:
+      "Go to Purchases to upload or enter a new supplier invoice before starting this batch.",
   },
 } as const;
 

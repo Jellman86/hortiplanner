@@ -67,7 +67,7 @@
         signal,
       });
 
-      if (id === latest && data) {
+      if (id === latest && data && !Array.isArray(data)) {
         own = Array.isArray(data.plants) ? (data.plants as Own[]) : [];
         species = Array.isArray(data.species)
           ? (data.species as Schemas["SpeciesResult"][])

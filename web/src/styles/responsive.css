@@ -1348,9 +1348,18 @@ button.link-button.ftree-leaf:focus-visible {
   color: var(--muted);
 }
 
-/* Record work on a desk: scanning and actions beside Recent, with the owner's view of the nursery beneath as a row of
-   cards, or in a third column when there's room. */
+/* Record work on a desk: existing trays and places beside starting new batches and Recent, with the owner's view of
+   the nursery beneath as a row of cards, or in a third column when there's room. */
+.with-sidebar .split.home > :first-child {
+  max-width: none;
+}
+
 @container page (min-width: 56rem) {
+  .with-sidebar .split.home {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
   .with-sidebar .split.home > .home-glance {
     grid-column: 1 / -1;
   }
@@ -1367,10 +1376,10 @@ button.link-button.ftree-leaf:focus-visible {
 }
 
 @container page (min-width: 64rem) {
-  /* Only with the owner's view in it: anyone else keeps two columns, with Recent across the rest. */
+  /* Only with the owner's view in it: anyone else keeps two equal columns. */
   .with-sidebar .split.home:has(> .home-glance) {
-    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.25fr) minmax(
-        16rem,
+    grid-template-columns: minmax(18rem, 1fr) minmax(20rem, 1.15fr) minmax(
+        17rem,
         1fr
       );
   }

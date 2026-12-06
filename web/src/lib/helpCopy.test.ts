@@ -72,6 +72,9 @@ describe("plain-English help copy", () => {
     expect(
       Object.values(helpCopy.seedStock).every((s) => s.trim().length > 0),
     ).toBe(true);
+    expect(
+      Object.values(helpCopy.startBatch).every((s) => s.trim().length > 0),
+    ).toBe(true);
   });
 
   it("uses plain UK English sentences without em dashes or system jargon", () => {
