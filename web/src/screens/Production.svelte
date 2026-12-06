@@ -1,5 +1,6 @@
 <script lang="ts">
   import HubNav from "./HubNav.svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Plus from "@lucide/svelte/icons/plus";
   import { lineAmount, seedOnly } from "../lib/sowing";
   import { onMount } from "svelte";
@@ -168,6 +169,12 @@
 </script>
 
 <main class="page-wide">
+  <div class="detail-top">
+    <button type="button" class="secondary detail-back" onclick={onBack}>
+      <ArrowLeft size={16} aria-hidden="true" />
+      Back to Production
+    </button>
+  </div>
   <div class="title-row">
     <h1>Production</h1>
     <div class="row">
@@ -324,6 +331,4 @@
       }}
     />
   {/if}
-
-  <button class="back mobile-only" onclick={onBack}>Back</button>
 </main>

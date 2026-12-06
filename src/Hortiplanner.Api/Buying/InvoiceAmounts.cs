@@ -12,12 +12,12 @@ internal static partial class InvoiceAmounts
     private const decimal Largest = 10_000_000m;
 
     /// <summary>
-    /// An amount of money in a cell, such as "£1,234.56", "1.07", "-£12.50", "(12.50)" or "12.50 CR". Whole numbers
-    /// count only when <paramref name="wholeAllowed"/>, so a registration number in the totals isn't taken as money.
-    /// Amounts have pence; a price for one can have up to four decimal places, such as "0.625", when
-    /// <paramref name="places"/> allows. Amounts of ten million pounds or more are refused.
+    /// An amount of money in a cell, such as "£1,234.56", "1.07", "-£12.50", "(12.50)", "12.50 CR" or "68.6000". Whole
+    /// numbers count only when <paramref name="wholeAllowed"/>, so a registration number in the totals isn't taken as
+    /// money. Up to four decimal places are accepted; when <paramref name="round"/> is true, amounts beyond pence are
+    /// rounded cleanly to two decimal places. Amounts of ten million pounds or more are refused.
     /// </summary>
-    public static decimal? Money(string? text, bool wholeAllowed = true, int places = 2)
+    public static decimal? Money(string? text, bool wholeAllowed = true, int places = 4, bool round = true)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -47,7 +47,9 @@ internal static partial class InvoiceAmounts
         }
 
         var negative = match.Groups["minus"].Success || match.Groups["bracket"].Success || match.Groups["credit"].Success;
-        return negative ? -value : value;
+        var signed = negative ? -value : value;
+        var rounded = Penny(signed);
+        return round || rounded == signed ? rounded : signed;
     }
 
     /// <summary>The last amount of money in a row of words, with pence, and where it is.</summary>
@@ -75,7 +77,7 @@ internal static partial class InvoiceAmounts
     }
 
     /// <summary>A price for one, which can be in fractions of a penny, such as "0.625".</summary>
-    public static decimal? Price(string? text) => Money(text, places: 4);
+    public static decimal? Price(string? text) => Money(text, places: 4, round: false);
 
     /// <summary>A quantity, such as "24", "20.00" or "1,000".</summary>
     public static decimal? Quantity(string? text)
@@ -110,7 +112,7 @@ internal static partial class InvoiceAmounts
     [GeneratedRegex(@"^(?<bracket>\()?(?<minus>-)?£?(?:(?<minus>-)£?)?(?<number>\d{1,3}(?:,\d{3}){1,7}(?:\.\d{1,4})?|\d{1,24}(?:\.\d{1,4})?)\)?(?:(?<credit>-|CR))?$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex MoneyPattern();
 
-    [GeneratedRegex(@"^\s*(?<number>\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,4})?|\d{1,12}(?:\.\d{1,4})?)\s*(?:x|off|ea|each)?\s*$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^\s*(?<number>\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,4})?|\d{1,12}(?:\.\d{1,4})?)(?:\s+\d+(?:\.\d+)?\s*(?:lt|ltr|l|kg|g|ml|pk|pkt|pks|pkts|pack|packs)|\s*(?:x|off|ea|each|lt|ltr|l|kg|g|ml|pk|pkt|pks|pkts|pack|packs))?\s*$", RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex QuantityPattern();
 
     [GeneratedRegex(@"(?<number>\d{1,3}(?:\.\d+)?)\s*%", RegexOptions.ExplicitCapture, MatchTimeout)]

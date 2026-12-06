@@ -487,7 +487,9 @@ internal static class InvoiceReadEndpoint
 
     private static DraftLine EnrichLine(DraftLine line, bool supplierSuppliesSeed, PlantMatcher matcher)
     {
-        if (line.Kind == PurchaseLineKind.Sundries || SeedLineParser.IsSundryCue(line.Description))
+        if (line.Kind == PurchaseLineKind.Sundries
+            || SeedLineParser.IsSundryCue(line.Description)
+            || SeedLineParser.IsVegetativeStockCue(line.Description))
         {
             return line;
         }

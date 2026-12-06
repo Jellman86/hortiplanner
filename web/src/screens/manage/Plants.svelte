@@ -1,8 +1,10 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
   import PrintButton from "../PrintButton.svelte";
   import type { AskAbout } from "../../lib/assistant.svelte";
+  import { crumbs, type Crumb } from "../../lib/crumbs.svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
@@ -68,6 +70,37 @@
   // The plants opened one from another through their family trees, to go back through.
   let trail = $state<string[]>([]);
   const selected = $derived(plants.find((plant) => plant.id === cardId));
+
+  const labelForPlant = (id: string) => {
+    const match = plants.find((plant) => plant.id === id);
+    return match ? plantName(match.commonName, match.variety) : "Plant";
+  };
+
+  const cardBackLabel = $derived(
+    trail.length > 0
+      ? `Back to ${labelForPlant(trail.at(-1)!)}`
+      : "Back to plants",
+  );
+
+  crumbs((): Crumb[] => {
+    if (cardId) {
+      const ancestors: Crumb[] = trail.map((ancestorId, index) => ({
+        label: labelForPlant(ancestorId),
+        go: () => {
+          cardId = ancestorId;
+          trail = trail.slice(0, index);
+          window.scrollTo(0, 0);
+        },
+      }));
+      return [...ancestors, { label: labelForPlant(cardId) }];
+    }
+
+    if (showForm) {
+      return [{ label: editing ? "Change plant" : "Add a plant" }];
+    }
+
+    return [];
+  });
   const suggested = $derived(
     !!details?.suggestedPosition ||
       !!details?.suggestedWatering ||
@@ -118,6 +151,7 @@
     details = null;
     gathering = false;
     showForm = false;
+    trail = [];
     problem = "";
   }
 
@@ -125,6 +159,7 @@
     problem = "";
 
     if (choice.kind === "plant") {
+      trail = [];
       cardId = choice.id;
       return;
     }
@@ -191,6 +226,7 @@
       plant.prices.map((price) => [price.potSizeId, String(price.price)]),
     );
     cardId = null;
+    trail = [];
     showForm = true;
   }
 
@@ -250,6 +286,7 @@
       );
       problem = refused ?? "";
       cardId = null;
+      trail = [];
       await load();
     }, setProblem);
 </script>
@@ -260,6 +297,7 @@
       plantId={cardId}
       {canManage}
       {onAsk}
+      backLabel={cardBackLabel}
       onOpenPlant={(id) => {
         // Back returns to the plant this one was opened from, not straight to the list.
         if (cardId) trail = [...trail, cardId];
@@ -318,6 +356,12 @@
   {/key}
 {:else if showForm}
   <main class:page-form={!species}>
+    <div class="detail-top">
+      <button type="button" class="secondary detail-back" onclick={reset}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to plants
+      </button>
+    </div>
     <h1>{editing ? "Change this plant's details" : "Add a plant"}</h1>
 
     <div class="plant-layout" class:single={!species}>

@@ -75,11 +75,11 @@ internal static class InvoiceReconciler
 
         if (totals.Discount is { } printed && discounts.Count == 0)
         {
-            if (lineDiscounts == 0)
+            if (lineDiscounts == 0 && !IsDiscountAlreadyApplied(lines, totals))
             {
                 discounts.Add(printed);
             }
-            else if (printed.Amount is { } amount && !InvoiceAmounts.Near(amount, lineDiscounts))
+            else if (lineDiscounts > 0 && printed.Amount is { } amount && !InvoiceAmounts.Near(amount, lineDiscounts))
             {
                 warnings.Add(new InvoiceWarning(DiscountsDontAddUp, lineDiscounts, amount));
             }
@@ -122,6 +122,22 @@ internal static class InvoiceReconciler
         }
 
         return spread;
+    }
+
+    /// <summary>True when parsed line amounts already add up to the printed total/net without deducting the footer discount again.</summary>
+    private static bool IsDiscountAlreadyApplied(List<WorkLine> lines, PrintedTotals totals)
+    {
+        var loyalty = totals.LoyaltyCredit ?? 0m;
+        var all = lines.Sum(line => line.Net) - loyalty;
+        var goods = lines.Where(line => !line.IsCarriage).Sum(line => line.Net) - loyalty;
+
+        if (totals.Total is { } total)
+        {
+            var vat = totals.Vat ?? 0m;
+            return InvoiceAmounts.Near(all + vat, total) || (totals.Vat is > 0 && InvoiceAmounts.Near(all, total));
+        }
+
+        return totals.Net is { } net && (InvoiceAmounts.Near(goods, net) || InvoiceAmounts.Near(all, net));
     }
 
     /// <summary>Takes an amount off some lines in proportion, and the VAT on it off their printed VAT, if they have some.</summary>

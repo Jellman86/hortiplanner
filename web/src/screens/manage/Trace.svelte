@@ -4,6 +4,7 @@
   import type { AskAbout } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Printer from "@lucide/svelte/icons/printer";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
@@ -175,6 +176,16 @@
 
 {#if batchId}
   <main>
+    <div class="detail-top no-print">
+      <button
+        type="button"
+        class="secondary detail-back"
+        onclick={() => onChoose(null)}
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to trace a batch
+      </button>
+    </div>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if trace}
       <header class="plant-title">
@@ -408,7 +419,6 @@
         </section>
       </div>
     {/if}
-    <button class="back no-print" onclick={() => onChoose(null)}>Back</button>
   </main>
 {:else}
   <main>

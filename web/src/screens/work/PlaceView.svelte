@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -34,6 +35,7 @@
   let {
     placeId,
     canManage = false,
+    backLabel = "Back",
     onBack,
     onOpenTray,
     onOpenPlace,
@@ -45,6 +47,7 @@
     /** Asks Ask Hortiplanner about this place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     canManage?: boolean;
+    backLabel?: string;
     /** Opens the map to draw a place, when the places map is on. */
     onDrawOnMap?: (place: AddedPlace) => void;
     onBack: () => void;
@@ -338,6 +341,12 @@
 </script>
 
 <main>
+  <div class="detail-top">
+    <button type="button" class="secondary detail-back" onclick={onBack}>
+      <ArrowLeft size={16} aria-hidden="true" />
+      {backLabel}
+    </button>
+  </div>
   {#if !loaded}
     <Loading text="Opening this place…" />
   {:else if !place}
@@ -643,6 +652,4 @@
       </div>
     </div>
   {/if}
-
-  <button class="back" onclick={onBack}>Back</button>
 </main>

@@ -14,13 +14,19 @@ internal static partial class InvoiceHeaderReader
     private const int NoLabel = 4;
 
     private static readonly string[] DateFormats =
-        ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd", "dd/MM/yy", "d/M/yy", "d MMMM yyyy", "d MMM yyyy", "dd MMMM yyyy", "dd MMM yyyy"];
+        ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd", "dd/MM/yy", "d/M/yy", "d MMMM yyyy", "d MMM yyyy", "dd MMMM yyyy", "dd MMM yyyy", "d MMM yy", "dd MMM yy", "d MMMM yy", "dd MMMM yy", "yyyy MMM dd", "yyyy MMM d", "yyyy MMMM dd", "yyyy MMMM d"];
 
     public static string? Reference(IReadOnlyList<TextRow> rows)
     {
-        foreach (var label in new[] { InvoiceNumberPattern(), InvoiceTitlePattern(), OrderNumberPattern() })
+        foreach (var (label, allowBeside) in new[]
         {
-            if (Labelled(rows, label, ReferenceValuePattern()) is { } value)
+            (InvoiceNumberPattern(), true),
+            (NumberColumnPattern(), false),
+            (InvoiceTitlePattern(), false),
+            (OrderNumberPattern(), true),
+        })
+        {
+            if (Labelled(rows, label, ReferenceValuePattern(), allowBeside) is { } value)
             {
                 return value.TrimEnd('.', ',', ':', ';');
             }
@@ -87,7 +93,7 @@ internal static partial class InvoiceHeaderReader
     private static int Rank(string label) =>
         DueLabelPattern().IsMatch(label) ? int.MaxValue
         : InvoiceDateLabelPattern().IsMatch(label) ? 1
-        : PlainDateLabelPattern().IsMatch(label) ? 2
+        : OrderDateLabelPattern().IsMatch(label) || PlainDateLabelPattern().IsMatch(label) ? 2
         : OtherDateLabelPattern().IsMatch(label) ? 3
         : NoLabel;
 
@@ -102,8 +108,8 @@ internal static partial class InvoiceHeaderReader
         return TextRow.TextOf(rows[index - 1].Words.Where(word => word.Right >= segment[0].Left - 5 && word.Left <= segment[^1].Right + 5));
     }
 
-    /// <summary>The value for a label: after it on the same line, or in the next few lines just below it.</summary>
-    internal static string? Labelled(IReadOnlyList<TextRow> rows, Regex label, Regex value)
+    /// <summary>The value for a label: after it on the same line, beside it (even with slight Y-offset), or just below it.</summary>
+    internal static string? Labelled(IReadOnlyList<TextRow> rows, Regex label, Regex value, bool allowBeside = true)
     {
         for (var index = 0; index < rows.Count; index++)
         {
@@ -121,10 +127,50 @@ internal static partial class InvoiceHeaderReader
                     return after.Value;
                 }
 
+                if (allowBeside && Beside(rows, index, segment, value) is { } beside)
+                {
+                    return beside;
+                }
+
                 if (Below(rows, index, segment, value) is { } below)
                 {
                     return below;
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A value sitting to the right of a label on the same row or slightly offset vertically.</summary>
+    private static string? Beside(IReadOnlyList<TextRow> rows, int index, IReadOnlyList<TextWord> segment, Regex value)
+    {
+        var row = rows[index];
+        var labelRight = segment[^1].Right;
+        var candidates = new List<TextRow> { row };
+
+        if (index > 0 && rows[index - 1].Page == row.Page && Math.Abs(rows[index - 1].Y - row.Y) <= 0.6 * Math.Max(row.Size, rows[index - 1].Size))
+        {
+            candidates.Add(rows[index - 1]);
+        }
+
+        if (index + 1 < rows.Count && rows[index + 1].Page == row.Page && Math.Abs(rows[index + 1].Y - row.Y) <= 0.6 * Math.Max(row.Size, rows[index + 1].Size))
+        {
+            candidates.Add(rows[index + 1]);
+        }
+
+        foreach (var candidate in candidates)
+        {
+            var words = candidate.Words.Where(word => word.Left >= labelRight - 2 && word.Left - labelRight <= 160).ToList();
+            if (words.Count == 0)
+            {
+                continue;
+            }
+
+            var piece = TextRow.TextOf(words);
+            if (!StreetAddressPattern().IsMatch(piece) && value.Match(WithoutDates(piece)) is { Success: true } found)
+            {
+                return found.Value;
             }
         }
 
@@ -137,9 +183,22 @@ internal static partial class InvoiceHeaderReader
 
         foreach (var next in rows.Skip(index + 1).Take(RowsBelow).Where(next => next.Page == row.Page && row.Y - next.Y <= 4 * row.Size))
         {
-            var words = next.Words.Where(word => word.Right >= segment[0].Left - 5 && word.Left <= segment[^1].Right + 5);
+            var words = next.Words.Where(word => word.Right >= segment[0].Left - 5 && word.Left <= segment[^1].Right + 5).ToList();
+            if (words.Count == 0)
+            {
+                continue;
+            }
 
-            if (value.Match(WithoutDates(TextRow.TextOf(words))) is { Success: true } found)
+            var lineText = TextRow.TextOf(words);
+            var fullSegment = next.Segments().FirstOrDefault(seg => seg.Any(words.Contains));
+            var fullText = fullSegment is null ? lineText : TextRow.TextOf(fullSegment);
+
+            if (StreetAddressPattern().IsMatch(fullText))
+            {
+                continue;
+            }
+
+            if (value.Match(WithoutDates(lineText)) is { Success: true } found)
             {
                 return found.Value;
             }
@@ -151,13 +210,16 @@ internal static partial class InvoiceHeaderReader
     /// <summary>The text with its dates blanked out, so no part of a date is taken as a reference.</summary>
     private static string WithoutDates(string text) => DatePattern().Replace(text, " ");
 
-    [GeneratedRegex(@"^(?:(?:tax|sales|vat)\s+)?invoice\s*(?:no\.?|number|num\.?|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:(?:tax|sales|vat)\s+)?invoice\s*(?:no\.?|number|num\.?|id|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex InvoiceNumberPattern();
+
+    [GeneratedRegex(@"^number\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex NumberColumnPattern();
 
     [GeneratedRegex(@"^(?:(?:tax|sales|vat)\s+)?invoice\s*:?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex InvoiceTitlePattern();
 
-    [GeneratedRegex(@"^(?:(?:sales|your|our)\s+)?order\s*(?:no\.?|number|num\.?|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"^(?:(?:sales|your|our)\s+)?order\s*(?:no\.?|number|num\.?|id|#|ref(?:erence)?)\s*[:#.]?", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex OrderNumberPattern();
 
     [GeneratedRegex(@"(?<![\w#/.\-])(?!\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b)(?=[A-Z0-9/#\-.]{3,})[A-Z0-9][A-Z0-9/#\-.]*\d[A-Z0-9/#\-.]*", RegexOptions.IgnoreCase, MatchTimeout)]
@@ -166,20 +228,26 @@ internal static partial class InvoiceHeaderReader
     [GeneratedRegex(@"(?:invoice|inv)\s*(?:no\.?|number|#|ref)?\s*[:#]?\s*(?<reference>[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, MatchTimeout)]
     private static partial Regex OldReferencePattern();
 
-    [GeneratedRegex(@"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2}(?!\d)|\d{1,2} [A-Za-z]{3,9} \d{4})\b", RegexOptions.None, MatchTimeout)]
+    [GeneratedRegex(@"\b(?:\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2}(?!\d)|\d{1,2} (?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) \d{2}(?:\d{2})?(?!\d)|\d{4} (?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) \d{1,2})\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex DatePattern();
 
     [GeneratedRegex(@"\b(?:due|by|until|expires?|payable|pay)\b", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex DueLabelPattern();
 
-    [GeneratedRegex(@"(?:invoice|tax\s*point|supply|invoice\s*/\s*tax|order)\s*(?:date)?\s*[:.]?$|^date\s+ordered\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    [GeneratedRegex(@"(?:invoice|tax\s*point|supply|invoice\s*/\s*tax|issue)\s*(?:date)?\s*[:.]?$|^date\s+(?:of\s+issue|issued)\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex InvoiceDateLabelPattern();
+
+    [GeneratedRegex(@"order\s*date\s*[:.]?$|^date\s+(?:ordered|of\s+order)\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex OrderDateLabelPattern();
 
     [GeneratedRegex(@"^date\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex PlainDateLabelPattern();
 
     [GeneratedRegex(@"\bdate\s*[:.]?$", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex OtherDateLabelPattern();
+
+    [GeneratedRegex(@"^\d{1,4}\s+[A-Za-z][\w'\- ]*\b(?:street|st|road|rd|lane|ln|drive|dr|avenue|ave|close|way|court|place|park|row|gardens|terrace)\b", RegexOptions.IgnoreCase, MatchTimeout)]
+    private static partial Regex StreetAddressPattern();
 
     [GeneratedRegex(@"^sent\s*:", RegexOptions.IgnoreCase, MatchTimeout)]
     private static partial Regex EmailSentLabelPattern();

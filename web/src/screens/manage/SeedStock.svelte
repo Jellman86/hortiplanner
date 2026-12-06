@@ -6,6 +6,7 @@
   import Sprout from "@lucide/svelte/icons/sprout";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { crumbs } from "../../lib/crumbs.svelte";
   import { originCountries } from "../../lib/countries";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
@@ -147,15 +148,28 @@
     attempt(async () => {
       await loadAll();
       if (seedStockId) {
+        lastLinkedSeedStockId = seedStockId;
         await openDetail(seedStockId);
       }
     }, setProblem),
   );
 
+  let lastLinkedSeedStockId = "";
   $effect(() => {
-    if (seedStockId && detail?.item.id !== seedStockId) {
+    if (seedStockId && seedStockId !== lastLinkedSeedStockId) {
+      lastLinkedSeedStockId = seedStockId;
       void attempt(() => openDetail(seedStockId), setProblem);
     }
+  });
+
+  crumbs(() => {
+    if (mode === "detail" && detail) {
+      return [{ label: detail.item.plantName ?? detail.item.description }];
+    }
+    if (mode === "add") {
+      return [{ label: "Add seed stock" }];
+    }
+    return [];
   });
 
   function startAdd() {
