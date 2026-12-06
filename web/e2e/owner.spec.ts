@@ -929,7 +929,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
     `Moved ${label} to Greenhouse 2, Bench 1`,
   );
   // Back to the tray, then back to Record.
-  await button(page, "Back").click();
+  await button(page, "Back to tray").click();
   await button(page, "Back").click();
 
   // Scan, Lost, how many, why. Then undo it.
