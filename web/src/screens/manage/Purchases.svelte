@@ -1738,11 +1738,23 @@
                           required
                         />
                       </label>
-                      <div class="kind-row">
+                      <div class="kind-field">
+                        <div class="kind-head">
+                          <span
+                            class="kind-label"
+                            id={`kind-label-${line.key}`}
+                          >
+                            What it is
+                          </span>
+                          <HelpTip
+                            topic="line categories"
+                            text={helpCopy.terms.lineKindSummary}
+                          />
+                        </div>
                         <div
                           class="segmented purchase-kind"
                           role="group"
-                          aria-label="What it is"
+                          aria-labelledby={`kind-label-${line.key}`}
                         >
                           {#each purchaseLineKinds as kind (kind)}
                             <button
@@ -1758,10 +1770,6 @@
                             >
                           {/each}
                         </div>
-                        <HelpTip
-                          topic="line categories"
-                          text={helpCopy.terms.lineKindSummary}
-                        />
                       </div>
                       {#if groupedWarning}
                         <div class="grouped-line-warning" role="status">
@@ -2778,15 +2786,20 @@
     margin: 0;
   }
 
-  .kind-row {
+  .kind-field {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.25rem;
   }
 
-  .kind-row .segmented.purchase-kind {
-    flex: 1 1 auto;
-    min-width: 0;
+  .kind-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .kind-label {
+    font-weight: 600;
   }
 
   .invoice-step-head p {
