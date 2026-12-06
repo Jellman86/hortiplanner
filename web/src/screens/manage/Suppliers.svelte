@@ -194,7 +194,7 @@
           <input
             type="search"
             bind:value={query}
-            placeholder="Search by supplier name, what they supply or passport number…"
+            placeholder="Search suppliers, what they supply or passport number..."
           />
         </label>
       {/if}
@@ -222,39 +222,48 @@
                   size="md"
                 />
                 <div class="supplier-card-title">
-                  <strong>{supplier.name}</strong>
+                  <strong class="supplier-card-name">{supplier.name}</strong>
                   {#if supplier.supplies}
-                    <span class="muted">{supplier.supplies}</span>
+                    <span class="muted supplier-card-supplies"
+                      >{supplier.supplies}</span
+                    >
                   {/if}
                 </div>
               </div>
 
-              <div class="supplier-card-meta">
-                {#if supplier.passportRegistrationNumber}
-                  <span class="reg-pill">
-                    Passport {supplier.passportRegistrationNumber}
-                  </span>
-                {/if}
-                {#if supplier.otherRegistrations}
-                  <span class="muted">{supplier.otherRegistrations}</span>
-                {/if}
-              </div>
+              {#if supplier.passportRegistrationNumber || supplier.otherRegistrations}
+                <div class="supplier-card-meta">
+                  {#if supplier.passportRegistrationNumber}
+                    <span class="reg-pill">
+                      Passport {supplier.passportRegistrationNumber}
+                    </span>
+                  {/if}
+                  {#if supplier.otherRegistrations}
+                    <span class="reg-other" title={supplier.otherRegistrations}>
+                      {supplier.otherRegistrations}
+                    </span>
+                  {/if}
+                </div>
+              {/if}
 
               {#if supplier.totalSpend !== null && supplier.totalSpend !== undefined}
-                <div class="supplier-card-stats">
-                  <span class="muted">
-                    {supplier.lastPurchaseOn
-                      ? `Last bought ${dayLabel(supplier.lastPurchaseOn)}`
-                      : "No purchases yet"}
-                  </span>
-                  <strong>
-                    {money(Number(supplier.totalSpend))}
-                    {#if Number(supplier.purchaseCount ?? 0) > 0}
-                      <span class="muted stat-count"
-                        >({supplier.purchaseCount})</span
-                      >
-                    {/if}
-                  </strong>
+                {@const count = Number(supplier.purchaseCount ?? 0)}
+                <div class="supplier-card-foot">
+                  {#if count > 0}
+                    <span class="muted supplier-card-last">
+                      {supplier.lastPurchaseOn
+                        ? `Last bought ${dayLabel(supplier.lastPurchaseOn)}`
+                        : "Purchased"}
+                    </span>
+                    <span class="supplier-card-spend">
+                      <strong>{money(Number(supplier.totalSpend))}</strong>
+                      <span class="muted supplier-card-count">
+                        {count === 1 ? "1 purchase" : `${count} purchases`}
+                      </span>
+                    </span>
+                  {:else}
+                    <span class="muted">No purchases yet</span>
+                  {/if}
                 </div>
               {/if}
             </button>
@@ -293,58 +302,123 @@
   }
 
   .search-field {
-    position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
-    max-width: 30rem;
+    gap: 0.55rem;
+    width: 100%;
+    max-width: 34rem;
+    padding: 0 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
+    border-radius: var(--radius);
+    background: var(--surface);
+    transition:
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
   }
 
   .search-field :global(svg) {
-    position: absolute;
-    top: 50%;
-    left: 0.75rem;
-    transform: translateY(-50%);
+    flex: none;
     color: var(--muted);
     pointer-events: none;
   }
 
+  .search-field:focus-within {
+    border-color: var(--accent);
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   .search-field input {
-    width: 100%;
-    padding-left: 2.25rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding: 0.45rem 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .search-field input:focus,
+  .search-field input:focus-visible {
+    outline: none;
   }
 
   .supplier-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 0.9rem;
+    align-items: stretch;
   }
 
   .supplier-card {
-    display: grid;
-    gap: 0.65rem;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.7rem;
     width: 100%;
-    text-align: left;
-    color: inherit;
+    height: 100%;
+    padding: 1rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--surface);
+    color: var(--text);
     font-weight: 400;
+    text-align: left;
+    box-shadow: var(--shadow);
     cursor: pointer;
+    transition:
+      border-color 0.14s ease,
+      box-shadow 0.14s ease,
+      transform 0.14s ease;
   }
 
-  .supplier-card:hover {
-    border-color: var(--primary);
+  .supplier-card:hover:not(:disabled) {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lift);
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .supplier-card {
+      transition: none;
+    }
+
+    .supplier-card:hover:not(:disabled) {
+      transform: none;
+    }
   }
 
   .supplier-card-head {
     display: flex;
-    gap: 0.75rem;
+    gap: 0.8rem;
     align-items: center;
+    min-width: 0;
   }
 
   .supplier-card-title {
     display: grid;
+    flex: 1 1 auto;
     gap: 0.15rem;
     min-width: 0;
+  }
+
+  .supplier-card-name {
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .supplier-card-supplies {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.88rem;
+    line-height: 1.35;
   }
 
   .supplier-card-meta {
@@ -352,30 +426,73 @@
     flex-wrap: wrap;
     gap: 0.4rem;
     align-items: center;
+    min-width: 0;
   }
 
   .reg-pill {
     display: inline-flex;
-    padding: 0.15rem 0.5rem;
-    border: 1px solid var(--line);
+    align-items: center;
+    max-width: 100%;
+    padding: 0.16rem 0.55rem;
+    border: 1px solid var(--growing-border);
     border-radius: 999px;
+    background: var(--growing-tag-bg);
+    color: var(--growing-tag-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .reg-other {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 100%;
+    padding: 0.14rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
     background: var(--surface-subtle);
     color: var(--muted);
     font-size: 0.78rem;
-    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-word;
   }
 
-  .supplier-card-stats {
+  .supplier-card-foot {
     display: flex;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
     align-items: baseline;
     justify-content: space-between;
-    padding-top: 0.55rem;
+    margin-top: auto;
+    padding-top: 0.7rem;
     border-top: 1px solid var(--line);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
   }
 
-  .stat-count {
+  .supplier-card-last {
+    min-width: 0;
+  }
+
+  .supplier-card-spend {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: baseline;
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .supplier-card-spend strong {
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  .supplier-card-count {
+    font-size: 0.8rem;
     font-weight: 400;
   }
 </style>
