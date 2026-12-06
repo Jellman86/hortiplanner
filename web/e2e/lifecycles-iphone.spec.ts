@@ -221,6 +221,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
           {
             id: "purchase-1",
             kind: "Purchase",
+            segment: "Office",
             occurredAt: "2026-10-25T00:00:00Z",
             stageLabel: "Purchase invoice",
             headline: "Bought from Yorkshire Seeds",
@@ -237,11 +238,13 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             quantity: null,
             costAmount: 3.18,
             editKind: "open-purchase",
+            actionNeeded: null,
             branches: [],
           },
           {
             id: "seed-stock-1",
             kind: "SeedStock",
+            segment: "Office",
             occurredAt: "2026-10-25T10:00:00Z",
             stageLabel: "Seed store",
             headline: "Logged 2 packets into seed stock",
@@ -258,11 +261,13 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             quantity: null,
             costAmount: 3.18,
             editKind: "edit-seed-stock",
+            actionNeeded: null,
             branches: [],
           },
           {
             id: "event-1",
             kind: "WorkEvent",
+            segment: "Growing",
             occurredAt: "2026-11-28T11:00:00Z",
             stageLabel: "Potted on",
             headline: "Potted on into 9cm",
@@ -279,6 +284,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             quantity: 64,
             costAmount: null,
             editKind: "count-container",
+            actionNeeded: null,
             branches: [],
           },
         ],
@@ -295,13 +301,28 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     .locator(".bottom-nav")
     .getByRole("button", { name: "Production" })
     .click();
-  await page.getByRole("button", { name: "Lifecycles" }).click();
 
-  await expect(
-    page.getByRole("heading", { name: "Plant lifecycles" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
+  // No 5-tab bar under Production.
+  await expect(page.locator(".hub-nav")).toHaveCount(0);
   await expect(page.getByText("Salvia splendens 'Piccolo'")).toBeVisible();
   await expect(page.getByText("Courgette 'Romanesco'")).toBeVisible();
+
+  // Open the 4-step New plant lifecycle wizard and check accessibility + no overflow.
+  await page.getByRole("button", { name: "New plant lifecycle" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New plant lifecycle" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "New plant lifecycle steps" }),
+  ).toBeVisible();
+  await expectAccessible(page, "New plant lifecycle wizard (phone)");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   // Filter down to provenance gaps and then look up by invoice reference.
   await page.getByRole("button", { name: "Provenance gaps (1)" }).click();

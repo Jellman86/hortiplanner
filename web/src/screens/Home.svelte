@@ -67,6 +67,10 @@
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
   import type { Stage } from "../lib/production";
+  import {
+    mapProductionStageToLifecycleFilter,
+    type LifecycleStageFilter,
+  } from "../lib/lifecycles";
   import Plants from "./manage/Plants.svelte";
   import Overview from "./Overview.svelte";
   import PrintButton from "./PrintButton.svelte";
@@ -161,6 +165,7 @@
         section: ManageSection | null;
         batchId?: string | null;
         plantId?: string | null;
+        lifecycleStage?: LifecycleStageFilter | null;
       };
 
   /** Where an item that needs a look is dealt with. */
@@ -171,7 +176,7 @@
       case "nursery":
         return { name: "settings", page: "nursery" };
       case "production":
-        return { name: "production" };
+        return { name: "manage", section: "lifecycles" };
       case "seed-stock":
         return { name: "manage", section: "seed-stock" };
       case "jobs":
@@ -232,14 +237,15 @@
             label: hub.label,
             go: () => again(pageView(firstPage(hub, me.isOwner))),
           };
-    const between: Crumb[] = item?.parent
-      ? [
-          {
-            label: sectionLabel(item.parent),
-            go: () => again({ name: "manage", section: item.parent! }),
-          },
-        ]
-      : [];
+    const between: Crumb[] =
+      item?.parent && sectionLabel(item.parent) !== hub.label
+        ? [
+            {
+              label: sectionLabel(item.parent),
+              go: () => again({ name: "manage", section: item.parent! }),
+            },
+          ]
+        : [];
     const own: Crumb = {
       label: sectionLabel(section),
       go: () => again({ name: "manage", section }),
@@ -295,7 +301,14 @@
         return [recordWorkCrumb, { label: "Scan" }];
       case "production":
         return [
-          { label: "Production", go: () => again({ name: "production" }) },
+          {
+            label: "Production",
+            go: () => again({ name: "manage", section: "lifecycles" }),
+          },
+          {
+            label: "Trays & bulk work",
+            go: () => again({ name: "production" }),
+          },
         ];
       case "manage":
         return manageCrumbs(current.section);
@@ -885,6 +898,7 @@
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
+      lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
@@ -937,7 +951,7 @@
     <Production
       initialStage={view.stage ?? null}
       onOpen={(code) => open(code, true)}
-      onBack={goHome}
+      onBack={() => (view = { name: "manage", section: "lifecycles" })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
     />
@@ -1112,7 +1126,8 @@
             {#if atBench}
               <button
                 class="secondary"
-                onclick={() => (view = { name: "production" })}
+                onclick={() =>
+                  (view = { name: "manage", section: "lifecycles" })}
                 >Production</button
               >
               <button
@@ -1172,7 +1187,11 @@
             <Overview
               onOpen={(code) => open(code)}
               onProduction={(stage) =>
-                (view = { name: "production", stage: stage ?? null })}
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: mapProductionStageToLifecycleFilter(stage),
+                })}
               onMoney={() => (view = { name: "manage", section: "money" })}
             />
           </div>
@@ -1288,18 +1307,19 @@
     </div>
     <BottomNav
       {me}
-      current={view.name === "home" ||
-      view.name === "start" ||
-      view.name === "manage" ||
-      view.name === "settings" ||
-      view.name === "plants" ||
-      view.name === "production"
-        ? view.name
-        : null}
+      current={currentHub === "production"
+        ? "production"
+        : view.name === "home" ||
+            view.name === "start" ||
+            view.name === "manage" ||
+            view.name === "settings" ||
+            view.name === "plants"
+          ? view.name
+          : null}
       onHome={goHome}
       onNewBatch={() => (view = { name: "start" })}
       onManage={() => (view = { name: "manage", section: null })}
-      onProduction={() => (view = { name: "production" })}
+      onProduction={() => (view = { name: "manage", section: "lifecycles" })}
       onPlants={() => (view = { name: "plants" })}
       onSettings={() => (view = { name: "settings", page: null })}
     />

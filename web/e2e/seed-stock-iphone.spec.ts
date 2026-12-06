@@ -216,6 +216,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
 
   await page.goto("/");
   await page.getByRole("button", { name: "Production" }).click();
+  await page.getByRole("button", { name: "Tools" }).click();
   await page.getByRole("button", { name: "Seed stock" }).click();
 
   await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();

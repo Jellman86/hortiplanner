@@ -27,7 +27,7 @@ describe("places in the sidebar", () => {
     expect(names(false)).toEqual(["Production", "Plants"]);
   });
 
-  it("gives staff no owner-only pages, so no rows", () => {
+  it("gives staff no owner-only pages, and keeps Production as one unified view without a tab bar", () => {
     for (const hub of hubs) {
       expect(listedPages(hub, false).every((item) => !item.ownerOnly)).toBe(
         true,
@@ -35,7 +35,11 @@ describe("places in the sidebar", () => {
     }
     expect(
       listedPages(hubOf("production"), false).map((item) => item.page),
-    ).toEqual(["production", "lifecycles", "seed-stock"]);
+    ).toEqual(["lifecycles"]);
+    expect(
+      listedPages(hubOf("production"), true).map((item) => item.page),
+    ).toEqual(["lifecycles"]);
+    expect(firstPage(hubOf("production"), true)).toBe("lifecycles");
   });
 
   it("hides a place with no page left on, and opens one on its first page that's on", () => {

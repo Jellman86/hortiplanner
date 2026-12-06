@@ -181,10 +181,7 @@ test("on a desk the register is three tables, and a batch opens its trace", asyn
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Production" })
     .click();
-  await page
-    .getByRole("navigation", { name: "Production" })
-    .getByRole("button", { name: "Plant health register" })
-    .click();
+  await page.getByRole("button", { name: "Plant health register" }).click();
 
   await expect(
     page.getByRole("table", { name: "Passports issued" }),

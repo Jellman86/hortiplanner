@@ -10847,6 +10847,8 @@ export interface components {
             timeline: components["schemas"]["LifecycleTimelineItem"][];
         };
         /** @enum {unknown} */
+        LifecycleSegment: "Office" | "Growing";
+        /** @enum {unknown} */
         LifecycleStage: "SeedStore" | "Sown" | "Germinated" | "Growing" | "Ready" | "Sold" | "Finished";
         LifecycleSummary: {
             kind: string;
@@ -10912,6 +10914,7 @@ export interface components {
         LifecycleTimelineItem: {
             id: string;
             kind: components["schemas"]["LifecycleTimelineKind"];
+            segment: components["schemas"]["LifecycleSegment"];
             /** Format: date-time */
             occurredAt: string;
             stageLabel: string;
@@ -10934,6 +10937,7 @@ export interface components {
             /** Format: double */
             costAmount: null | number | string;
             editKind: null | string;
+            actionNeeded: null | string;
             branches: components["schemas"]["LifecycleBranchChip"][];
         };
         /** @enum {unknown} */

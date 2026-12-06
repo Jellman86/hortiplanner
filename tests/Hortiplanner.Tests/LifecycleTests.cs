@@ -132,7 +132,12 @@ public sealed class LifecycleTests(PostgresFixture database)
 
         var pricked = timeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "PrickedOut", StringComparison.Ordinal));
         Assert.Equal("Pricked out 20 seedlings", pricked.GetProperty("headline").GetString());
+        Assert.Equal("Growing", pricked.GetProperty("segment").GetString());
         Assert.NotEmpty(pricked.GetProperty("branches").EnumerateArray());
+
+        var purchaseEvent = timeline.First();
+        Assert.Equal("Purchase", purchaseEvent.GetProperty("kind").GetString());
+        Assert.Equal("Office", purchaseEvent.GetProperty("segment").GetString());
     }
 
     private static async Task AssertRedactedForAsync(HttpClient client, Guid stockId, Guid purchaseId)
@@ -234,5 +239,30 @@ public sealed class LifecycleTests(PostgresFixture database)
         var first = detail.GetProperty("timeline").EnumerateArray().First();
         Assert.Equal("ProvenanceGap", first.GetProperty("kind").GetString());
         Assert.Equal("link-source", first.GetProperty("editKind").GetString());
+    }
+
+    [Fact]
+    public async Task Unmatched_purchased_seed_keeps_invoice_first_and_attaches_plant_match_inline_on_seed_store()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Simply Seed", supplies = "Seeds" })).GetProperty("id").GetGuid();
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = Today.AddDays(-20),
+            reference = "SS299422",
+            lines = new object[] { new { description = "Garlic Provence Wight", quantity = 2, netCost = 6.07m, vat = 0m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+
+        var stockId = Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={purchaseId}"), Cancellation)).EnumerateArray())
+            .GetProperty("id").GetGuid();
+
+        var detail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+        var timeline = detail.GetProperty("timeline").EnumerateArray().ToList();
+        Assert.Equal("Purchase", timeline[0].GetProperty("kind").GetString());
+        Assert.Equal("Office", timeline[0].GetProperty("segment").GetString());
+        Assert.Equal("SeedStock", timeline[1].GetProperty("kind").GetString());
+        Assert.Equal("MissingPlant", timeline[1].GetProperty("actionNeeded").GetString());
+        Assert.DoesNotContain(timeline, item => string.Equals(item.GetProperty("kind").GetString(), "ProvenanceGap", StringComparison.Ordinal));
     }
 }

@@ -23,9 +23,9 @@ internal static class LifecycleTimelineBuilder
         CancellationToken cancellationToken)
     {
         var items = new List<LifecycleTimelineItem>();
-        AddGapItem(items, summary, batches);
+        AddGapItem(items, summary, stockDetail, batches);
         AddPurchaseItem(items, summary, purchaseLineId, data, showCosts);
-        AddSeedStockItems(items, stockDetail, showCosts);
+        AddSeedStockItems(items, summary, stockDetail, showCosts);
         await AddWorkEventItemsAsync(items, batches, containers, db, cancellationToken);
         AddCostItems(items, batches, data, showCosts);
         await AddPassportItemsAsync(items, batches, stockDetail, showCosts, currentUserId, db, cancellationToken);
@@ -33,13 +33,40 @@ internal static class LifecycleTimelineBuilder
         return items
             .OrderBy(item => item.Kind == LifecycleTimelineKind.ProvenanceGap ? 0 : 1)
             .ThenBy(item => item.OccurredAt)
+            .ThenBy(item => KindOrder(item.Kind))
             .ThenBy(item => item.Id, StringComparer.Ordinal)
             .ToList();
     }
 
-    private static void AddGapItem(List<LifecycleTimelineItem> items, LifecycleSummary summary, List<Batch> batches)
+    private static int KindOrder(LifecycleTimelineKind kind) => kind switch
+    {
+        LifecycleTimelineKind.ProvenanceGap => 0,
+        LifecycleTimelineKind.Purchase => 1,
+        LifecycleTimelineKind.PassportReceived => 2,
+        LifecycleTimelineKind.SeedStock => 3,
+        LifecycleTimelineKind.SeedAdjustment => 4,
+        LifecycleTimelineKind.WorkEvent => 5,
+        LifecycleTimelineKind.BatchCost => 6,
+        LifecycleTimelineKind.Sale => 7,
+        LifecycleTimelineKind.PassportIssued => 8,
+        _ => 9,
+    };
+
+    private static void AddGapItem(
+        List<LifecycleTimelineItem> items,
+        LifecycleSummary summary,
+        SeedStockReads.SeedStockDetailResponse? stockDetail,
+        List<Batch> batches)
     {
         if (!summary.HasProvenanceGap)
+        {
+            return;
+        }
+
+        // Plant-match and origin gaps on seed stock belong inline on the Seed store card, never above the Purchase invoice.
+        if (stockDetail is not null
+            && (string.Equals(summary.ProvenanceGapReason, "MissingPlant", StringComparison.Ordinal)
+                || string.Equals(summary.ProvenanceGapReason, "MissingOrigin", StringComparison.Ordinal)))
         {
             return;
         }
@@ -58,6 +85,7 @@ internal static class LifecycleTimelineBuilder
         items.Add(new LifecycleTimelineItem(
             "gap-origin",
             LifecycleTimelineKind.ProvenanceGap,
+            LifecycleSegment.Office,
             summary.StartedAt,
             "Provenance gap",
             headline,
@@ -74,6 +102,7 @@ internal static class LifecycleTimelineBuilder
             null,
             null,
             editKind,
+            summary.ProvenanceGapReason,
             []));
     }
 
@@ -102,6 +131,7 @@ internal static class LifecycleTimelineBuilder
         items.Add(new LifecycleTimelineItem(
             showCosts ? $"purchase-{purchase.PurchaseId}" : "purchase-origin",
             LifecycleTimelineKind.Purchase,
+            LifecycleSegment.Office,
             purchasedAt,
             "Purchase invoice",
             headline,
@@ -118,18 +148,17 @@ internal static class LifecycleTimelineBuilder
             null,
             showCosts ? displayCost : null,
             showCosts ? "open-purchase" : null,
+            null,
             []));
     }
 
     private static void AddSeedStockItems(
         List<LifecycleTimelineItem> items,
+        LifecycleSummary summary,
         SeedStockReads.SeedStockDetailResponse? stockDetail,
         bool showCosts)
     {
-        if (stockDetail is null)
-        {
-            return;
-        }
+        if (stockDetail is null) return;
 
         var s = stockDetail.Item;
         var parts = new List<string>();
@@ -137,50 +166,29 @@ internal static class LifecycleTimelineBuilder
         if (!string.IsNullOrWhiteSpace(s.SourceReference)) parts.Add($"Lot {s.SourceReference}");
         if (s.SowBy is { } sowBy) parts.Add($"Sow by {sowBy:MMM yyyy}");
         if (s.SeedsPerPacket is { } perPkt) parts.Add($"{perPkt} seeds/packet");
+        var inlineAction = summary.HasProvenanceGap
+            && (string.Equals(summary.ProvenanceGapReason, "MissingPlant", StringComparison.Ordinal)
+                || string.Equals(summary.ProvenanceGapReason, "MissingOrigin", StringComparison.Ordinal))
+                ? summary.ProvenanceGapReason
+                : null;
 
         items.Add(new LifecycleTimelineItem(
-            $"seed-stock-{s.Id}",
-            LifecycleTimelineKind.SeedStock,
-            s.CreatedAt,
+            $"seed-stock-{s.Id}", LifecycleTimelineKind.SeedStock, LifecycleSegment.Office, s.CreatedAt,
             "Seed store",
             $"Logged {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)} into seed stock",
             $"{s.RemainingAmount:0.##} {FormatSeedUnit(s.Unit, s.RemainingAmount)} left",
             parts.Count > 0 ? string.Join(" · ", parts) : s.Description,
-            null,
-            null,
-            null,
-            [],
-            null,
-            null,
-            null,
-            null,
-            null,
-            showCosts ? s.NetCost : null,
-            "edit-seed-stock",
-            []));
+            null, null, null, [], null, null, null, null, null, showCosts ? s.NetCost : null,
+            "edit-seed-stock", inlineAction, []));
 
         foreach (var adj in stockDetail.Adjustments)
         {
             items.Add(new LifecycleTimelineItem(
-                $"seed-adj-{adj.Id}",
-                LifecycleTimelineKind.SeedAdjustment,
-                adj.RecordedAt,
-                "Seed adjustment",
-                adj.Kind.ToString(),
+                $"seed-adj-{adj.Id}", LifecycleTimelineKind.SeedAdjustment, LifecycleSegment.Office, adj.RecordedAt,
+                "Seed adjustment", adj.Kind.ToString(),
                 adj.Amount is { } amt ? $"{amt:0.##} {FormatSeedUnit(s.Unit, amt)}" : null,
-                adj.Note,
-                adj.RecordedBy,
-                null,
-                null,
-                [],
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                "edit-seed-stock",
-                []));
+                adj.Note, adj.RecordedBy, null, null, [], null, null, null, null, null, null,
+                "edit-seed-stock", null, []));
         }
     }
 
@@ -330,6 +338,7 @@ internal static class LifecycleTimelineBuilder
         return new LifecycleTimelineItem(
             $"event-{ev.Id}",
             LifecycleTimelineKind.WorkEvent,
+            effectiveType == EventType.Sold ? LifecycleSegment.Office : LifecycleSegment.Growing,
             effectiveAt,
             stageLabel,
             headline,
@@ -346,6 +355,7 @@ internal static class LifecycleTimelineBuilder
             displayQty == 0 ? null : displayQty,
             null,
             editKind,
+            null,
             BuildBranchChips(effectiveType, evLines, lookups, potSizeName, locationName));
     }
 
@@ -495,6 +505,7 @@ internal static class LifecycleTimelineBuilder
                 items.Add(new LifecycleTimelineItem(
                     $"cost-{cost.Id}",
                     LifecycleTimelineKind.BatchCost,
+                    LifecycleSegment.Office,
                     cost.OccurredAt,
                     "Cost",
                     string.IsNullOrWhiteSpace(cost.Note) ? $"{cost.Kind} cost recorded" : cost.Note,
@@ -511,6 +522,7 @@ internal static class LifecycleTimelineBuilder
                     null,
                     amount,
                     "add-cost",
+                    null,
                     []));
             }
         }
@@ -547,6 +559,7 @@ internal static class LifecycleTimelineBuilder
                 items.Add(new LifecycleTimelineItem(
                     $"passport-issued-{passport.Id}",
                     LifecycleTimelineKind.PassportIssued,
+                    LifecycleSegment.Office,
                     new DateTimeOffset(passport.IssuedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
                     "UK Plant Passport",
                     headline,
@@ -561,6 +574,7 @@ internal static class LifecycleTimelineBuilder
                     null,
                     null,
                     passport.Quantity,
+                    null,
                     null,
                     null,
                     []));
@@ -619,6 +633,7 @@ internal static class LifecycleTimelineBuilder
         string? batchCode) => new(
             $"passport-received-{id}",
             LifecycleTimelineKind.PassportReceived,
+            LifecycleSegment.Office,
             new DateTimeOffset(receivedOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
             "Supplier passport",
             $"Received passport for {partA}",
@@ -628,6 +643,7 @@ internal static class LifecycleTimelineBuilder
             batchId,
             batchCode,
             batchId is { } bid ? [bid] : [],
+            null,
             null,
             null,
             null,

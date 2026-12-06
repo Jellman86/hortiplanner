@@ -1,17 +1,21 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import FileUp from "@lucide/svelte/icons/file-up";
+  import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+  import Layers from "@lucide/svelte/icons/layers";
   import Link2 from "@lucide/svelte/icons/link-2";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Plus from "@lucide/svelte/icons/plus";
+  import RouteIcon from "@lucide/svelte/icons/route";
   import Search from "@lucide/svelte/icons/search";
-  import Sprout from "@lucide/svelte/icons/sprout";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { crumbs } from "../../lib/crumbs.svelte";
   import {
     asNum,
     formatLifecycleTitle,
+    isGrowingLifecycleStage,
     lifecycleStageLabel,
     provenanceGapMessage,
     stageCounts,
@@ -26,26 +30,34 @@
   import HubNav from "../HubNav.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
   import LifecycleTimeline from "./LifecycleTimeline.svelte";
+  import NewLifecycleWizard from "./NewLifecycleWizard.svelte";
 
   let {
     isOwner = false,
     initialLifecycle = null,
+    initialStage = null,
     onBack,
     onStartBatch,
     onOpenTray,
+    onOpenTrays,
     onOpenPurchase,
-    onOpenPurchases,
     onOpenSeedStockList,
+    onOpenTrace,
+    onOpenRegister,
     onTrace,
   }: {
     isOwner?: boolean;
     initialLifecycle?: LifecycleRef | null;
+    initialStage?: LifecycleStageFilter | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenTray: (label: string) => void;
+    onOpenTrays?: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenPurchases?: () => void;
     onOpenSeedStockList?: () => void;
+    onOpenTrace?: () => void;
+    onOpenRegister?: () => void;
     onTrace?: (batchId: string) => void;
   } = $props();
 
@@ -53,12 +65,15 @@
   let loading = $state(true);
   let loadingDetail = $state(false);
   let problem = $state("");
+  let notice = $state("");
 
-  let stageFilter = $state<LifecycleStageFilter>("all");
+  // svelte-ignore state_referenced_locally
+  let stageFilter = $state<LifecycleStageFilter>(initialStage ?? "all");
   let gapsOnly = $state(false);
   let includeFinished = $state(false);
   let query = $state("");
-  let newPanelOpen = $state(false);
+  let wizardOpen = $state(false);
+  let mobileToolsOpen = $state(false);
 
   let selected = $state<LifecycleRef | null>(null);
   let detail = $state<LifecycleDetail | null>(null);
@@ -66,11 +81,18 @@
   let detailRequestSeq = 0;
 
   crumbs(() =>
-    detail ? [{ label: formatLifecycleTitle(detail.summary) }] : [],
+    wizardOpen
+      ? [{ label: "New plant lifecycle" }]
+      : detail
+        ? [{ label: formatLifecycleTitle(detail.summary) }]
+        : [],
   );
 
   const counts = $derived(stageCounts(items));
   const gapCount = $derived(items.filter((i) => i.hasProvenanceGap).length);
+  const hasTools = $derived(
+    !!onOpenTrays || !!onOpenSeedStockList || !!onOpenTrace || !!onOpenRegister,
+  );
 
   const visibleItems = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -152,6 +174,7 @@
 
   async function openLifecycle(ref: LifecycleRef) {
     const seq = ++detailRequestSeq;
+    wizardOpen = false;
     selected = ref;
     loadingDetail = true;
     problem = "";
@@ -200,9 +223,27 @@
     void loadList();
   }
 
+  async function handleWizardComplete(ref: LifecycleRef | null, msg: string) {
+    wizardOpen = false;
+    notice = msg;
+    await loadList();
+    if (ref) {
+      await openLifecycle(ref);
+    }
+  }
+
   let lastInitialKey = "";
+  // svelte-ignore state_referenced_locally
+  let lastInitialStage: LifecycleStageFilter | null = initialStage ?? null;
   onMount(() => {
     void loadList();
+  });
+
+  $effect(() => {
+    if (initialStage && initialStage !== lastInitialStage) {
+      lastInitialStage = initialStage;
+      void selectStage(initialStage);
+    }
   });
 
   $effect(() => {
@@ -218,22 +259,28 @@
   const stageButtons: Array<{
     key: LifecycleStageFilter;
     label: string;
-    sub: string;
+    growing: boolean;
   }> = [
-    { key: "all", label: "All active", sub: "Full provenance" },
-    { key: "seed", label: "1. Seed store", sub: "Ready to sow" },
-    { key: "sown", label: "2. Sown", sub: "Waiting to emerge" },
-    { key: "germinated", label: "3. Emerged", sub: "Seedlings" },
-    { key: "growing", label: "4. Growing", sub: "In pots and trays" },
-    { key: "ready", label: "5. Ready", sub: "Passport ready" },
-    { key: "sold", label: "6. Sold", sub: "Passports issued" },
+    { key: "all", label: "All", growing: false },
+    { key: "seed", label: "Seed store", growing: false },
+    { key: "sown", label: "Sown", growing: true },
+    { key: "germinated", label: "Emerged", growing: true },
+    { key: "growing", label: "Growing", growing: true },
+    { key: "ready", label: "Ready", growing: true },
+    { key: "sold", label: "Sold", growing: false },
   ];
 </script>
 
 <main class="stack lifecycles-screen">
   <HubNav page="lifecycles" />
 
-  {#if detail && selected}
+  {#if wizardOpen}
+    <NewLifecycleWizard
+      {isOwner}
+      onCancel={() => (wizardOpen = false)}
+      onComplete={handleWizardComplete}
+    />
+  {:else if detail && selected}
     <LifecycleTimeline
       {detail}
       {isOwner}
@@ -248,104 +295,113 @@
     <p class="muted">Loading lifecycle timeline…</p>
   {:else}
     <div class="lifecycles-head">
-      <div>
-        <h1>Plant lifecycles</h1>
-        <p class="muted">
-          Follow every seed lot and batch from supplier invoice through growing
-          to UK Plant Passport and sale.
-        </p>
+      <div class="lifecycles-head-title">
+        <div>
+          <h1>Production</h1>
+          <p class="muted">
+            Every crop from supplier invoice through growing to UK Plant
+            Passport.
+          </p>
+        </div>
+        {#if hasTools}
+          <button
+            type="button"
+            class="secondary compact-btn mobile-tools-toggle"
+            aria-expanded={mobileToolsOpen}
+            onclick={() => (mobileToolsOpen = !mobileToolsOpen)}
+          >
+            Tools
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        {/if}
       </div>
+
       <div class="row lifecycles-head-actions">
-        <button type="button" onclick={() => (newPanelOpen = !newPanelOpen)}>
+        {#if hasTools}
+          <div
+            class="row production-tools"
+            class:open={mobileToolsOpen}
+            role="group"
+            aria-label="Production tools"
+          >
+            {#if onOpenTrays}
+              <button
+                type="button"
+                class="secondary compact-btn"
+                onclick={() => {
+                  mobileToolsOpen = false;
+                  onOpenTrays?.();
+                }}
+              >
+                <Layers size={14} aria-hidden="true" />
+                Trays &amp; bulk work
+              </button>
+            {/if}
+            {#if onOpenSeedStockList}
+              <button
+                type="button"
+                class="secondary compact-btn"
+                onclick={() => {
+                  mobileToolsOpen = false;
+                  onOpenSeedStockList?.();
+                }}
+              >
+                <PackageOpen size={14} aria-hidden="true" />
+                Seed stock
+              </button>
+            {/if}
+            {#if onOpenTrace}
+              <button
+                type="button"
+                class="secondary compact-btn"
+                onclick={() => {
+                  mobileToolsOpen = false;
+                  onOpenTrace?.();
+                }}
+              >
+                <RouteIcon size={14} aria-hidden="true" />
+                Trace a batch
+              </button>
+            {/if}
+            {#if onOpenRegister}
+              <button
+                type="button"
+                class="secondary compact-btn"
+                onclick={() => {
+                  mobileToolsOpen = false;
+                  onOpenRegister?.();
+                }}
+              >
+                <ClipboardCheck size={14} aria-hidden="true" />
+                Plant health register
+              </button>
+            {/if}
+          </div>
+        {/if}
+        <button
+          type="button"
+          class="new-lifecycle-cta"
+          onclick={() => {
+            notice = "";
+            wizardOpen = true;
+          }}
+        >
           <Plus size={16} aria-hidden="true" />
-          New lifecycle
+          New plant lifecycle
         </button>
       </div>
     </div>
 
-    {#if newPanelOpen}
-      <section
-        class="card stack lifecycles-new-panel"
-        aria-label="Start a new lifecycle"
-      >
-        <div class="row lifecycles-new-head">
-          <h2>Start a new lifecycle</h2>
-          <button
-            type="button"
-            class="secondary compact-btn"
-            onclick={() => (newPanelOpen = false)}
-          >
-            Close
-          </button>
-        </div>
-        <div class="lifecycles-start-grid">
-          {#if isOwner && onOpenPurchases}
-            <button
-              type="button"
-              class="secondary lifecycles-start-card"
-              onclick={() => onOpenPurchases?.()}
-            >
-              <FileUp size={18} aria-hidden="true" />
-              <strong>Upload a supplier invoice</strong>
-              <span class="muted"
-                >Read a PDF or photo with standard or AI reading to create seed
-                lots automatically.</span
-              >
-            </button>
-          {/if}
-          <button
-            type="button"
-            class="secondary lifecycles-start-card"
-            onclick={() =>
-              onStartBatch({ supplierId: "", quantity: 0, description: "" })}
-          >
-            <Sprout size={18} aria-hidden="true" />
-            <strong>Start a new sowing or batch</strong>
-            <span class="muted"
-              >Sow from seed stock, receive bought-in plugs, or start cuttings
-              from a mother plant.</span
-            >
-          </button>
-          {#if onOpenSeedStockList}
-            <button
-              type="button"
-              class="secondary lifecycles-start-card"
-              onclick={() => onOpenSeedStockList?.()}
-            >
-              <PackageOpen size={18} aria-hidden="true" />
-              <strong>Add seed to the seed store</strong>
-              <span class="muted"
-                >Record packets or grams held in stock so every future sowing
-                links back to them.</span
-              >
-            </button>
-          {/if}
-        </div>
-      </section>
+    {#if notice}
+      <p class="status-banner" role="status">
+        <Check size={16} aria-hidden="true" />
+        <span>{notice}</span>
+      </p>
     {/if}
 
     {#if problem}
       <p class="error-banner" role="alert">{problem}</p>
     {/if}
-
-    <div
-      class="lifecycles-stages"
-      role="group"
-      aria-label="Filter by lifecycle stage"
-    >
-      {#each stageButtons as btn (btn.key)}
-        <button
-          type="button"
-          class="secondary lifecycles-stage-btn"
-          aria-pressed={stageFilter === btn.key}
-          onclick={() => void selectStage(btn.key)}
-        >
-          <span class="stage-name">{btn.label}</span>
-          <strong class="stage-count">{counts[btn.key]}</strong>
-          <span class="muted stage-sub">{btn.sub}</span>
-        </button>
-      {/each}
-    </div>
 
     <div class="lifecycles-filter-bar">
       <label class="lifecycles-search">
@@ -356,7 +412,7 @@
         <input
           type="search"
           bind:value={query}
-          placeholder="Look up by plant, supplier, invoice ref, batch B000…, or tray C000…"
+          placeholder="Search plant, supplier, invoice ref, batch B000…, or tray C000…"
         />
       </label>
       <div class="row lifecycles-toggles">
@@ -383,6 +439,25 @@
       </div>
     </div>
 
+    <div
+      class="lifecycles-stage-pills"
+      role="group"
+      aria-label="Filter by lifecycle stage"
+    >
+      {#each stageButtons as btn (btn.key)}
+        <button
+          type="button"
+          class="secondary stage-pill"
+          class:growing-pill={btn.growing}
+          aria-pressed={stageFilter === btn.key}
+          onclick={() => void selectStage(btn.key)}
+        >
+          <span>{btn.label}</span>
+          <strong>{counts[btn.key]}</strong>
+        </button>
+      {/each}
+    </div>
+
     {#if loading}
       <p class="muted">Loading lifecycles…</p>
     {:else if visibleItems.length === 0}
@@ -391,8 +466,8 @@
           {#if query.trim() || gapsOnly || stageFilter !== "all"}
             No plant lifecycles match those filters.
           {:else}
-            No plant lifecycles have been started yet. Upload a supplier invoice
-            or start a batch to begin your first timeline.
+            No plant lifecycles have been started yet. Start a new plant
+            lifecycle from a supplier invoice, seed packet, or cuttings.
           {/if}
         </p>
         {#if query.trim() || gapsOnly || stageFilter !== "all"}
@@ -412,10 +487,12 @@
     {:else}
       <ul class="lifecycles-list">
         {#each visibleItems as item (`${item.kind}:${item.id}`)}
+          {@const growingStage = isGrowingLifecycleStage(item.stage)}
           <li>
             <article
               class="card lifecycle-row-card"
-              class:gap={item.hasProvenanceGap}
+              class:growing-card={growingStage}
+              class:gap={item.hasProvenanceGap && !growingStage}
             >
               <div class="lifecycle-row-top">
                 <div class="lifecycle-row-id">
@@ -424,7 +501,7 @@
                       ? `/api/plants/${item.plantId}/photo`
                       : null}
                   />
-                  <div>
+                  <div class="lifecycle-row-text">
                     <strong>{formatLifecycleTitle(item)}</strong>
                     <p class="muted lifecycle-row-sub">
                       {#if item.supplierName}{item.supplierName}{/if}
@@ -447,7 +524,9 @@
                   {:else if item.provenanceComplete}
                     <span class="lifecycle-badge ok">Provenance complete</span>
                   {/if}
-                  <span class="lifecycle-badge"
+                  <span
+                    class="lifecycle-badge"
+                    class:growing-badge={growingStage}
                     >{lifecycleStageLabel(item.stage)}</span
                   >
                 </div>
@@ -455,11 +534,11 @@
 
               <div class="lifecycle-mini-funnel">
                 <div class="mini-cell">
-                  <span class="muted">Origin</span>
+                  <span class="muted">Seed store</span>
                   <strong>
                     {#if item.seedInitialAmount != null && item.seedUnit}
                       {formatSeedAmount(
-                        item.seedInitialAmount,
+                        item.seedRemainingAmount ?? 0,
                         item.seedUnit as Schemas["SeedStockUnit"],
                       )}
                     {:else if item.hasPurchaseLink}
@@ -469,11 +548,11 @@
                     {/if}
                   </strong>
                 </div>
-                <div class="mini-cell">
+                <div class="mini-cell desktop-cell">
                   <span class="muted">Batches</span>
                   <strong>{item.batchCount}</strong>
                 </div>
-                <div class="mini-cell">
+                <div class="mini-cell desktop-cell">
                   <span class="muted">Emerged</span>
                   <strong
                     >{asNum(item.germinatedTotal) > 0
@@ -490,25 +569,40 @@
                   >
                 </div>
                 <div class="mini-cell">
-                  <span class="muted">Sold / Lost</span>
-                  <strong>{item.soldTotal} / {item.lostTotal}</strong>
+                  <span class="muted">
+                    {#if isOwner && (item.unitCost != null || item.totalCost != null)}
+                      {item.unitCost != null ? "Unit cost" : "Cost"}
+                    {:else}
+                      Sold / Lost
+                    {/if}
+                  </span>
+                  <strong>
+                    {#if isOwner && item.unitCost != null}
+                      {money(asNum(item.unitCost))}
+                    {:else if isOwner && item.totalCost != null}
+                      {money(asNum(item.totalCost))}
+                    {:else}
+                      {item.soldTotal} / {item.lostTotal}
+                    {/if}
+                  </strong>
                 </div>
               </div>
 
               <div class="row lifecycle-row-foot">
                 <span class="muted lifecycle-row-meta">
-                  {#if item.seedRemainingAmount != null && item.seedUnit && asNum(item.seedRemainingAmount) > 0}
-                    {formatSeedAmount(
-                      item.seedRemainingAmount,
+                  {#if item.containerLabels.length > 0}
+                    Trays: {item.containerLabels.slice(0, 4).join(", ")}
+                  {:else if item.seedInitialAmount != null && item.seedUnit}
+                    Bought {formatSeedAmount(
+                      item.seedInitialAmount,
                       item.seedUnit as Schemas["SeedStockUnit"],
-                    )} left in store
-                  {:else if item.containerLabels.length > 0}
-                    Containers: {item.containerLabels.slice(0, 4).join(", ")}
+                    )}
                   {:else}
                     Origin {item.originCountry || "GB"}
                   {/if}
-                  {#if isOwner && item.unitCost != null}
-                    · {money(asNum(item.unitCost))}/plant{/if}
+                  {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
+                    · {item.soldTotal} sold, {item.lostTotal} lost
+                  {/if}
                 </span>
                 <div class="row lifecycle-row-actions">
                   <button
@@ -538,7 +632,7 @@
 
 <style>
   .lifecycles-screen {
-    gap: 1rem;
+    gap: 0.9rem;
   }
 
   .lifecycles-head {
@@ -549,115 +643,67 @@
     justify-content: space-between;
   }
 
+  .lifecycles-head-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex: 1 1 16rem;
+  }
+
   .lifecycles-head h1 {
     margin: 0;
   }
 
   .lifecycles-head p {
-    margin: 0.25rem 0 0;
+    margin: 0.2rem 0 0;
   }
 
-  .lifecycles-head-actions button {
-    width: auto;
-  }
-
-  .lifecycles-new-panel {
-    border-color: var(--accent);
-    gap: 0.85rem;
-  }
-
-  .lifecycles-new-head {
-    justify-content: space-between;
+  .lifecycles-head-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
     align-items: center;
   }
 
-  .lifecycles-new-head h2 {
-    margin: 0;
-    font-size: 1.05rem;
+  .production-tools {
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
-  .lifecycles-start-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    gap: 0.75rem;
+  .mobile-tools-toggle {
+    display: none;
   }
 
-  .lifecycles-start-card {
-    display: grid;
-    justify-items: start;
-    gap: 0.35rem;
-    padding: 0.9rem;
-    text-align: left;
-    height: 100%;
-  }
-
-  .lifecycles-start-card span {
-    font-size: 0.85rem;
-    font-weight: 400;
-  }
-
-  .lifecycles-stages {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-    gap: 0.5rem;
-  }
-
-  .lifecycles-stage-btn {
-    display: grid;
-    justify-items: start;
-    gap: 0.15rem;
-    padding: 0.65rem 0.75rem;
-    text-align: left;
-  }
-
-  .lifecycles-stage-btn[aria-pressed="true"] {
-    border-color: var(--accent);
-    background: var(--accent-surface);
-    color: var(--accent-text);
-  }
-
-  .stage-name {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  .stage-count {
-    font-size: 1.15rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .stage-sub {
-    font-size: 0.72rem;
-    font-weight: 400;
+  .new-lifecycle-cta {
+    width: auto;
   }
 
   .lifecycles-filter-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.65rem;
+    gap: 0.55rem;
     align-items: center;
     justify-content: space-between;
   }
 
   .lifecycles-search {
-    position: relative;
-    flex: 1 1 16rem;
     display: flex;
     align-items: center;
-  }
-
-  .lifecycles-search :global(svg) {
-    position: absolute;
-    left: 0.75rem;
-    color: var(--muted);
-    pointer-events: none;
+    gap: 0.5rem;
+    flex: 1 1 16rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
   }
 
   .lifecycles-search input {
+    border: 0;
+    background: transparent;
+    padding: 0.55rem 0;
+    min-height: 2.35rem;
     width: 100%;
-    padding-left: 2.25rem;
+    box-shadow: none;
   }
 
   .lifecycles-toggles {
@@ -665,26 +711,63 @@
     gap: 0.45rem;
   }
 
-  .compact-btn {
+  .lifecycles-toggles button[aria-pressed="true"] {
+    background: var(--accent-surface);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+
+  .lifecycles-stage-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .stage-pill {
     width: auto;
     min-height: 2.1rem;
     padding: 0.3rem 0.75rem;
-    font-size: 0.86rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .stage-pill.growing-pill {
+    background: var(--growing-surface);
+    border-color: var(--growing-border);
+  }
+
+  .stage-pill[aria-pressed="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .stage-pill strong {
+    font-size: 0.82rem;
+    opacity: 0.85;
   }
 
   .lifecycles-list {
-    display: grid;
-    gap: 0.75rem;
+    list-style: none;
     margin: 0;
     padding: 0;
-    list-style: none;
+    display: grid;
+    gap: 0.75rem;
   }
 
   .lifecycle-row-card {
     display: grid;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: 0.7rem;
+    padding: 0.95rem 1.05rem;
     border: 1px solid var(--line);
+  }
+
+  .lifecycle-row-card.growing-card {
+    background: var(--growing-surface);
+    border-color: var(--growing-border);
   }
 
   .lifecycle-row-card.gap {
@@ -696,20 +779,30 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
   }
 
   .lifecycle-row-id {
     display: flex;
-    gap: 0.7rem;
+    gap: 0.65rem;
     align-items: center;
     min-width: 0;
   }
 
+  .lifecycle-row-text {
+    min-width: 0;
+  }
+
+  .lifecycle-row-text strong,
   .lifecycle-row-sub {
-    margin: 0.1rem 0 0;
-    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .lifecycle-row-sub {
+    margin: 0.15rem 0 0;
+    font-size: 0.84rem;
   }
 
   .lifecycle-row-badges {
@@ -720,76 +813,143 @@
   .lifecycle-badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.16rem 0.55rem;
+    padding: 0.18rem 0.6rem;
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--surface-subtle);
-    color: var(--text);
     font-size: 0.78rem;
     font-weight: 600;
   }
 
+  .lifecycle-badge.growing-badge {
+    background: var(--growing-tag-bg);
+    border-color: var(--growing-border);
+    color: var(--growing-tag-text);
+  }
+
   .lifecycle-badge.ok {
-    border-color: var(--accent);
     background: var(--accent-surface);
     color: var(--accent-text);
+    border-color: transparent;
   }
 
   .lifecycle-badge.warn {
     border-color: var(--warning);
+    background: var(--callout-warm);
+    color: var(--text);
   }
 
   .lifecycle-mini-funnel {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  @media (max-width: 40rem) {
-    .lifecycle-mini-funnel {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.55rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .mini-cell {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.35rem;
-    padding: 0.4rem 0.6rem;
-    border-radius: calc(var(--radius) - 2px);
-    background: var(--surface-subtle);
-    font-size: 0.82rem;
-    font-variant-numeric: tabular-nums;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
   }
 
-  .mini-cell.now {
-    border: 1px solid var(--accent);
-    background: var(--accent-surface);
-    color: var(--accent-text);
+  .mini-cell .muted {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .mini-cell strong {
+    font-size: 0.92rem;
+  }
+
+  .mini-cell.now strong {
+    color: var(--primary);
   }
 
   .lifecycle-row-foot {
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.55rem;
   }
 
   .lifecycle-row-meta {
+    font-size: 0.84rem;
+    overflow-wrap: anywhere;
+  }
+
+  .compact-btn {
+    width: auto;
+    min-height: 2rem;
+    padding: 0.28rem 0.7rem;
     font-size: 0.85rem;
   }
 
-  .lifecycle-row-actions {
-    gap: 0.45rem;
+  .status-banner,
+  .error-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+  }
+
+  .status-banner {
+    background: var(--accent-surface);
+    color: var(--accent-text);
   }
 
   .error-banner {
-    padding: 0.65rem 0.85rem;
-    border: 1px solid var(--danger, var(--warning));
-    border-radius: var(--radius);
+    border: 1px solid var(--problem);
+    color: var(--problem);
     background: var(--surface);
-    color: var(--danger, var(--text));
-    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .lifecycles-head-title {
+      width: 100%;
+    }
+
+    .mobile-tools-toggle {
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    .lifecycles-head-actions {
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .production-tools {
+      display: none;
+      width: 100%;
+      padding: 0.6rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .production-tools.open {
+      display: flex;
+    }
+
+    .new-lifecycle-cta {
+      width: 100%;
+    }
+
+    .lifecycle-mini-funnel {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .desktop-cell {
+      display: none;
+    }
   }
 </style>

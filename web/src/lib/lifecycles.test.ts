@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   elapsedDayLabel,
   formatLifecycleTitle,
+  isGrowingLifecycleStage,
   lifecycleStageLabel,
+  mapProductionStageToLifecycleFilter,
   milestoneStops,
   provenanceGapMessage,
   stageCounts,
@@ -94,6 +96,29 @@ describe("lifecycles helpers", () => {
     );
     expect(gapped[0].state).toBe("gap");
     expect(gapped[2].state).toBe("now");
+
+    // When an invoice IS linked and only the plant match is missing, Bought stays done and Seed store flags the gap.
+    const unmatchedSeed = milestoneStops(
+      sampleSummary({
+        stage: "SeedStore",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingPlant",
+        purchaseReference: "SS299422",
+        batchCount: 0,
+        germinatedTotal: 0,
+        growingNow: 0,
+        soldTotal: 0,
+      }),
+    );
+    expect(unmatchedSeed[0].state).toBe("done");
+    expect(unmatchedSeed[0].sub).toBe("SS299422");
+    expect(unmatchedSeed[1].state).toBe("gap");
+    expect(unmatchedSeed[1].sub).toBe("Match plant");
+    expect(mapProductionStageToLifecycleFilter("Ready")).toBe("ready");
+    expect(mapProductionStageToLifecycleFilter("PottedOn")).toBe("growing");
+    expect(isGrowingLifecycleStage("Growing")).toBe(true);
+    expect(isGrowingLifecycleStage("SeedStore")).toBe(false);
   });
 
   it("counts pipeline stages across mixed seed-stock and batch lifecycles", () => {

@@ -1113,6 +1113,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("status")).toContainText(`${label} marked ready`);
   await button(page, "Production").click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
+  await page.getByRole("button", { name: "Tools" }).click();
+  await page.getByRole("button", { name: "Trays & bulk work" }).click();
   const trayRow = page.locator(".production-row", { hasText: label });
   await expect(trayRow).toContainText("Ready");
   await expectAccessible(page, "Production");
@@ -1123,6 +1125,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("heading", { name: label })).toBeVisible();
   await button(page, "Back").click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
+  await button(page, "Back").click();
   await button(page, "Back").click();
 
   // A plant not on any list can be added by hand, in the same steps.
