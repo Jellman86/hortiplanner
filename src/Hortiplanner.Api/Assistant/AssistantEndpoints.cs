@@ -361,21 +361,10 @@ internal static partial class AssistantEndpoints
             && await context.Db.BatchPhotos.AsNoTracking()
                 .Where(photo => photo.Id == photoId && photo.Content.Length <= LargestImage)
                 .Select(photo => new { photo.BatchId, photo.ContentType, photo.Content })
-                .FirstOrDefaultAsync(context.Cancellation) is { } photo)
+                .FirstOrDefaultAsync(context.Cancellation) is { } photo
+            && await BatchPhotoMatchesContextAsync(photo.BatchId, request.About, context.Db, context.Cancellation))
         {
-            var trayCode = request.About.TrayLabel is { Length: > 0 } label ? label.Trim().ToUpperInvariant() : null;
-            var matchesParent = (request.About.BatchId is not { } batchId || photo.BatchId == batchId)
-                && (trayCode is null || await context.Db.Events.AsNoTracking()
-                    .AnyAsync(ev => ev.ContainerId != null
-                        && context.Db.Containers.Any(container => container.Id == ev.ContainerId && container.LabelCode == trayCode)
-                        && ev.Lines.Any(line => line.BatchId == photo.BatchId), context.Cancellation))
-                && (request.About.PlantId is not { } plantId || await context.Db.Batches.AsNoTracking()
-                    .AnyAsync(batch => batch.Id == photo.BatchId && batch.PlantId == plantId, context.Cancellation));
-
-            if (matchesParent)
-            {
-                images.Add($"data:{photo.ContentType};base64,{Convert.ToBase64String(photo.Content)}");
-            }
+            images.Add($"data:{photo.ContentType};base64,{Convert.ToBase64String(photo.Content)}");
         }
 
         // A place's photo, only of a place and only of the one asked about, if one is.
@@ -406,6 +395,41 @@ internal static partial class AssistantEndpoints
         }
 
         return images;
+    }
+
+    private static async Task<bool> BatchPhotoMatchesContextAsync(
+        Guid photoBatchId,
+        AskAbout about,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (about.BatchId is { } batchId && photoBatchId != batchId)
+        {
+            return false;
+        }
+
+        var trayCode = about.TrayLabel is { Length: > 0 } label ? label.Trim().ToUpperInvariant() : null;
+        if (trayCode is not null)
+        {
+            var matchesTray = await db.Events.AsNoTracking().AnyAsync(
+                ev => ev.ContainerId != null
+                    && db.Containers.Any(container => container.Id == ev.ContainerId && container.LabelCode == trayCode)
+                    && ev.Lines.Any(line => line.BatchId == photoBatchId),
+                cancellationToken);
+            if (!matchesTray)
+            {
+                return false;
+            }
+        }
+
+        if (about.PlantId is { } plantId)
+        {
+            return await db.Batches.AsNoTracking().AnyAsync(
+                batch => batch.Id == photoBatchId && batch.PlantId == plantId,
+                cancellationToken);
+        }
+
+        return true;
     }
 
     internal static int AnswerMaxTokens(OpenRouter.ModelChoice? choice)

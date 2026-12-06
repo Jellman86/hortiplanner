@@ -329,18 +329,8 @@ internal static partial class AssistantHelpDocs
         text = text.Replace("\u2014", "-", StringComparison.Ordinal);
 
         var cleanedLines = new List<string>();
-        foreach (var line in text.Split('\n'))
+        foreach (var tidy in text.Split('\n').Select(CleanBodyLine))
         {
-            var tidy = line.TrimEnd();
-            if (tidy.StartsWith("> ", StringComparison.Ordinal))
-            {
-                tidy = tidy[2..].TrimStart();
-            }
-            else if (string.Equals(tidy, ">", StringComparison.Ordinal))
-            {
-                tidy = string.Empty;
-            }
-
             // Skip Markdown table separator rows while keeping table content readable.
             if (TableSeparatorPattern().IsMatch(tidy))
             {
@@ -356,6 +346,17 @@ internal static partial class AssistantHelpDocs
         }
 
         return string.Join('\n', cleanedLines).Trim();
+    }
+
+    private static string CleanBodyLine(string line)
+    {
+        var tidy = line.TrimEnd();
+        if (tidy.StartsWith("> ", StringComparison.Ordinal))
+        {
+            return tidy[2..].TrimStart();
+        }
+
+        return string.Equals(tidy, ">", StringComparison.Ordinal) ? string.Empty : tidy;
     }
 
     private static string CleanInline(string heading)

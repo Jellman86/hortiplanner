@@ -11,6 +11,9 @@ namespace Hortiplanner.Api.Assistant;
 /// <summary>Seed store tools: held packets, seeds and grams, uncertain balances, checking alerts and sown batches.</summary>
 internal static partial class AssistantTools
 {
+    private static string SeedDisplayName(SeedStockResponse item) =>
+        string.IsNullOrEmpty(item.PlantName) ? item.Description : item.PlantName;
+
     private static async Task<object> SeedStockAsync(JsonNode? arguments, ToolContext context)
     {
         if (Id(arguments, "seed_stock_id") is { } seedStockId)
@@ -61,7 +64,7 @@ internal static partial class AssistantTools
 
         var rows = filtered.Take(MostRows).Select(item =>
         {
-            context.Saw("seed-stock", item.Id.ToString(), item.PlantName ?? item.Description);
+            context.Saw("seed-stock", item.Id.ToString(), SeedDisplayName(item));
             return ShapeSeedSummary(item, refs, today, context);
         }).ToList();
 

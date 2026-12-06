@@ -97,7 +97,8 @@ internal static partial class AssistantTools
             rows.Add((month, income, spending, diff, runningNet));
         }
 
-        var trough = rows.Where(r => r.RunningNet < 0m).OrderBy(r => r.RunningNet).Select(r => ((string, decimal)?)(r.Month, r.RunningNet)).FirstOrDefault();
+        var troughRow = rows.Where(r => r.RunningNet < 0m).OrderBy(r => r.RunningNet).FirstOrDefault();
+        (string, decimal)? trough = troughRow.Month is null ? null : (troughRow.Month, troughRow.RunningNet);
         (string, decimal)? breakEven = null;
         for (var i = 1; i < rows.Count; i++)
         {
