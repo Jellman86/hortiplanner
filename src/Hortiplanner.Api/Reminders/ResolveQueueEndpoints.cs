@@ -151,7 +151,9 @@ internal static class ResolveQueueEndpoints
         List<ContainerStock> LiveStock,
         List<Batch> ActiveBatches,
         Dictionary<Guid, LifecycleModels.PurchaseInfo> PurchaseLines,
-        HashSet<Guid> StockPhotos);
+        HashSet<Guid> StockPhotos,
+        HashSet<Guid> AnsweredBatchIds,
+        HashSet<Guid> AnsweredSeedStockIds);
 
     private sealed record UnmeasuredBatchInfo(string Code, DateTimeOffset SownAt);
 
@@ -226,6 +228,9 @@ internal static class ResolveQueueEndpoints
             .ToArray();
         var purchaseLines = await LifecycleEndpoints.LoadPurchaseLinesAsync(purchaseLineIds, db, cancellationToken);
         var stockPhotos = await LoadPlantPhotoSetAsync(activeStock.Select(s => s.PlantId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
+        var (answeredBatchIds, answeredSeedStockIds, _) = isOwner
+            ? await LifecycleEndpoints.LoadProvenanceSetsAsync(stockRows.Select(s => s.Id).ToArray(), activeBatchIds, db, cancellationToken)
+            : (new HashSet<Guid>(), new HashSet<Guid>(), new HashSet<Guid>());
 
         return new QueueContext(
             isOwner,
@@ -236,7 +241,9 @@ internal static class ResolveQueueEndpoints
             liveStock,
             activeBatches,
             purchaseLines,
-            stockPhotos);
+            stockPhotos,
+            answeredBatchIds,
+            answeredSeedStockIds);
     }
 
     private static async Task<HashSet<Guid>> LoadPlantPhotoSetAsync(
@@ -548,7 +555,7 @@ internal static class ResolveQueueEndpoints
                 continue;
             }
 
-            if (ResolveBatchGapReason(batch, context.StockById, context.PurchaseLines) is { } reason)
+            if (ResolveBatchGapReason(batch, context.StockById, context.PurchaseLines, context.AnsweredBatchIds, context.AnsweredSeedStockIds) is { } reason)
             {
                 gapped.Add((batch, reason));
             }
@@ -594,7 +601,9 @@ internal static class ResolveQueueEndpoints
     private static string? ResolveBatchGapReason(
         Batch batch,
         Dictionary<Guid, SeedStock> stockById,
-        Dictionary<Guid, LifecycleModels.PurchaseInfo> purchaseLines)
+        Dictionary<Guid, LifecycleModels.PurchaseInfo> purchaseLines,
+        HashSet<Guid> answeredBatchIds,
+        HashSet<Guid> answeredSeedStockIds)
     {
         if (batch.Source == BatchSource.Cuttings)
         {
@@ -606,7 +615,10 @@ internal static class ResolveQueueEndpoints
             var stockPurchase = stock.PurchaseLineId is { } stockLineId
                 ? purchaseLines.GetValueOrDefault(stockLineId)
                 : null;
-            if (stockPurchase is not { IsVoided: false } && stock.SupplierId is not null)
+            if (stockPurchase is not { IsVoided: false }
+                && stock.SupplierId is not null
+                && !answeredSeedStockIds.Contains(stock.Id)
+                && !answeredBatchIds.Contains(batch.Id))
             {
                 return "MissingInvoice";
             }
@@ -617,6 +629,11 @@ internal static class ResolveQueueEndpoints
         var purchase = batch.PurchaseLineId is { } lineId ? purchaseLines.GetValueOrDefault(lineId) : null;
         if (purchase is not { IsVoided: false })
         {
+            if (batch.Source == BatchSource.SeedLot && answeredBatchIds.Contains(batch.Id))
+            {
+                return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
+            }
+
             return batch.SupplierId is not null
                 ? "MissingInvoice"
                 : batch.Source == BatchSource.SeedLot ? "MissingSeedStock" : "MissingSupplier";

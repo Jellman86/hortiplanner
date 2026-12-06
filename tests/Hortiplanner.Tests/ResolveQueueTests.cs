@@ -414,4 +414,103 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         Assert.Equal("2027-12-31", ownerItem.GetProperty("sowBy").GetString());
         Assert.Equal(supplier, ownerItem.GetProperty("supplierId").GetGuid());
     }
+
+    [Fact]
+    public async Task Confirming_own_or_leftover_seed_cost_clears_batch_provenance_gap_and_cost_missing()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (noSupplierBatchId, withSupplierBatchId, unlinkedStockId, linkedBatchId) = await SeedUnlinkedScabiosaLotsAsync(nursery.Owner);
+
+        var before = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        Assert.Equal(3, before.GetProperty("counts").GetProperty("batchProvenanceGap").GetInt32());
+        Assert.Equal(3, before.GetProperty("counts").GetProperty("batchCostMissing").GetInt32());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{noSupplierBatchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "Free",
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{withSupplierBatchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "NotKnown",
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{unlinkedStockId}/cost", new
+        {
+            eventId = Guid.CreateVersion7(),
+            answer = "NotKnown",
+        }));
+
+        var after = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        Assert.Equal(0, after.GetProperty("counts").GetProperty("batchProvenanceGap").GetInt32());
+        Assert.Equal(0, after.GetProperty("counts").GetProperty("batchCostMissing").GetInt32());
+
+        var remainingGapIds = after.GetProperty("items").EnumerateArray()
+            .Where(item => string.Equals(item.GetProperty("category").GetString(), "BatchProvenanceGap", StringComparison.Ordinal))
+            .Select(item => item.GetProperty("batchId").GetGuid())
+            .ToList();
+        Assert.Empty(remainingGapIds);
+        Assert.DoesNotContain(linkedBatchId, remainingGapIds);
+    }
+
+    private static async Task<(Guid NoSupplierBatchId, Guid WithSupplierBatchId, Guid UnlinkedStockId, Guid LinkedBatchId)> SeedUnlinkedScabiosaLotsAsync(HttpClient owner)
+    {
+        var scabiosa = await AddPlantAsync(owner, "Scabiosa", "Blue Note", "Scabiosa columbaria");
+        var supplier = await AddSupplierAsync(owner, "Dobies");
+
+        var noSupplierBatchId = Json(await PostForTextAsync(owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-5),
+            plantId = scabiosa,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity = 20,
+            containerKind = "Tray",
+        })).GetProperty("batchId").GetGuid();
+
+        var withSupplierBatchId = Json(await PostForTextAsync(owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-4),
+            plantId = scabiosa,
+            supplierId = supplier,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity = 20,
+            containerKind = "Tray",
+        })).GetProperty("batchId").GetGuid();
+
+        var unlinkedStockId = Json(await PostForTextAsync(owner, "/api/seed-stock", new
+        {
+            id = Guid.CreateVersion7(),
+            plantId = scabiosa,
+            supplierId = supplier,
+            description = "Scabiosa leftover seeds",
+            unit = "Packets",
+            initialAmount = 1m,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        var linkedBatchId = Json(await PostForTextAsync(owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-3),
+            plantId = scabiosa,
+            source = "SeedLot",
+            seedStockId = unlinkedStockId,
+            seedStockUsed = 0.5m,
+            originCountry = "GB",
+            quantity = 15,
+            containerKind = "Tray",
+        })).GetProperty("batchId").GetGuid();
+
+        return (noSupplierBatchId, withSupplierBatchId, unlinkedStockId, linkedBatchId);
+    }
 }

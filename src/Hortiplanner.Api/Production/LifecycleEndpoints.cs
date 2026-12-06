@@ -157,7 +157,7 @@ internal static class LifecycleEndpoints
             answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds);
     }
 
-    private static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
+    internal static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
         Guid[] stockIds,
         Guid[] batchIds,
         HortiplannerDbContext db,
