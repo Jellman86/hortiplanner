@@ -75,7 +75,9 @@
       !details.purchaseLineId &&
       !details.hasPurchaseLink &&
       (details.source === "SeedLot" ||
-        (details.source === "BoughtIn" && canLinkPurchase)),
+        (details.source === "BoughtIn" &&
+          canLinkPurchase &&
+          isOn("Purchases"))),
   );
   // Photos save as soon as they're taken; counted so the check page can say so.
   // Only photos added on this visit that are still there.

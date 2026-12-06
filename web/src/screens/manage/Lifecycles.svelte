@@ -55,6 +55,7 @@
       label: string,
       lifecycleRef?: LifecycleRef | null,
       lifecycleStage?: LifecycleStageFilter | null,
+      lifecycleLabel?: string | null,
     ) => void;
     onOpenTrays?: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
@@ -291,7 +292,13 @@
       onBack={closeDetail}
       onRefresh={refreshCurrent}
       {onStartBatch}
-      onOpenTray={(label) => onOpenTray(label, selected, stageFilter)}
+      onOpenTray={(label) =>
+        onOpenTray(
+          label,
+          selected,
+          stageFilter,
+          detail ? formatLifecycleTitle(detail.summary) : null,
+        )}
       {onOpenPurchase}
       {onTrace}
     />

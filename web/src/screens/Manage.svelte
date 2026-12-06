@@ -59,6 +59,7 @@
       label: string,
       lifecycleRef?: LifecycleRef | null,
       lifecycleStage?: LifecycleStageFilter | null,
+      lifecycleLabel?: string | null,
     ) => void;
     onMoveTraysHere: (id: string) => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */

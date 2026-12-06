@@ -911,7 +911,7 @@
                   <EditBatch
                     batchId={editingBatchId}
                     embedded={true}
-                    canLinkPurchase={isOwner}
+                    canLinkPurchase={canUsePurchases}
                     onSaved={async (msg) => {
                       closeEditors();
                       notice = msg;

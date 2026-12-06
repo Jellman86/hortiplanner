@@ -211,7 +211,7 @@ internal static class SeedStockEndpoints
             return TypedResults.Conflict(new SeedStockRefused("UnitLocked"));
         }
 
-        if (!await ReferencesExistAsync(request.PlantId, request.SupplierId, request.LocationId, db, cancellationToken))
+        if (!await ReferencesExistAsync(request.PlantId, request.SupplierId, request.LocationId, db, cancellationToken, stock.PlantId, stock.SupplierId, stock.LocationId))
         {
             return TypedResults.BadRequest();
         }
@@ -454,21 +454,36 @@ internal static class SeedStockEndpoints
         Guid? supplierId,
         Guid? locationId,
         HortiplannerDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? existingPlantId = null,
+        Guid? existingSupplierId = null,
+        Guid? existingLocationId = null)
     {
-        if (plantId is { } pid && !await db.Plants.AnyAsync(p => p.Id == pid && p.ArchivedAt == null, cancellationToken))
+        if (plantId is { } pid)
         {
-            return false;
+            var allowArchived = existingPlantId == pid;
+            if (!await db.Plants.AnyAsync(p => p.Id == pid && (allowArchived || p.ArchivedAt == null), cancellationToken))
+            {
+                return false;
+            }
         }
 
-        if (supplierId is { } sid && !await db.Suppliers.AnyAsync(s => s.Id == sid && s.ArchivedAt == null, cancellationToken))
+        if (supplierId is { } sid)
         {
-            return false;
+            var allowArchived = existingSupplierId == sid;
+            if (!await db.Suppliers.AnyAsync(s => s.Id == sid && (allowArchived || s.ArchivedAt == null), cancellationToken))
+            {
+                return false;
+            }
         }
 
-        if (locationId is { } lid && !await db.Locations.AnyAsync(l => l.Id == lid && l.ArchivedAt == null, cancellationToken))
+        if (locationId is { } lid)
         {
-            return false;
+            var allowArchived = existingLocationId == lid;
+            if (!await db.Locations.AnyAsync(l => l.Id == lid && (allowArchived || l.ArchivedAt == null), cancellationToken))
+            {
+                return false;
+            }
         }
 
         return true;

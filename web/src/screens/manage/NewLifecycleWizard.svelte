@@ -428,7 +428,10 @@
         matchedSupplier ? matchedSupplier.name : null,
       );
       showInvoiceForm = true;
-      notice = readOutcome.tone === "done" ? readOutcome.summary : "";
+      notice =
+        readOutcome.tone === "done" && readOutcome.details.length === 0
+          ? readOutcome.summary
+          : "";
     } catch {
       if (stale() || controller.signal.aborted) return;
       if (!showInvoiceForm) {
@@ -485,25 +488,29 @@
     });
   }
 
+  async function retryLoadCreatedPurchase() {
+    if (!createdPurchaseId || busy) return;
+    problem = "";
+    busy = true;
+    try {
+      await attempt(
+        () => loadPurchaseIntoStep2(createdPurchaseId!, supplierId),
+        (msg) => (problem = msg),
+      );
+    } finally {
+      busy = false;
+    }
+  }
+
   async function saveInvoiceAndAdvance(event: SubmitEvent) {
     event.preventDefault();
     if (reading || busy) return;
-    problem = "";
-    notice = "";
-
-    // If this wizard already saved a purchase, resume it without creating a duplicate.
     if (createdPurchaseId) {
-      busy = true;
-      try {
-        await attempt(
-          () => loadPurchaseIntoStep2(createdPurchaseId!, supplierId),
-          (msg) => (problem = msg),
-        );
-      } finally {
-        busy = false;
-      }
+      await retryLoadCreatedPurchase();
       return;
     }
+    problem = "";
+    notice = "";
 
     const indexedLines = draftLines
       .map((line, index) => ({ line, vatText: lineVats[index] ?? "" }))
@@ -1026,444 +1033,488 @@
   {/if}
 
   {#if step === 1}
-    <div
-      class="origin-options"
-      role="group"
-      aria-label="Choose how to start this lifecycle"
-    >
-      {#if canUsePurchases}
-        <button
-          type="button"
-          class="secondary origin-option"
-          aria-pressed={originMode === "upload"}
-          onclick={() => (originMode = "upload")}
-        >
-          <FileUp size={18} aria-hidden="true" />
-          <strong>1. Upload supplier invoice</strong>
-          <span class="muted">
-            Upload a PDF or photo to read with AI or OCR, or type the invoice in
-            yourself.
-          </span>
-        </button>
-        <button
-          type="button"
-          class="secondary origin-option"
-          aria-pressed={originMode === "existing"}
-          onclick={() => (originMode = "existing")}
-        >
-          <PackageOpen size={18} aria-hidden="true" />
-          <strong>2. Pick an existing invoice</strong>
-          <span class="muted">
-            Choose a supplier invoice already saved under Buying and continue
-            its lifecycle.
-          </span>
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="secondary origin-option"
-        aria-pressed={originMode === "no-invoice"}
-        onclick={() => (originMode = "no-invoice")}
-      >
-        <Sprout size={18} aria-hidden="true" />
-        <strong>
-          {canUsePurchases
-            ? "3. Start without an invoice"
-            : "Start a crop or seed lot"}
-        </strong>
-        <span class="muted">
-          Log own cuttings, saved seed or an older packet. You can link an
-          invoice later.
-        </span>
-      </button>
-    </div>
-
-    {#if originMode === "upload" && canUsePurchases}
-      <div class="upload-dropzone stack">
-        <div>
-          <strong>Upload a supplier invoice PDF or photo</strong>
-          <p class="muted">
-            Reads the supplier, invoice reference, date, amounts, packet counts
-            and lot details for you to check.
-          </p>
+    {#if createdPurchaseId}
+      <div class="card stack saved-retry-card">
+        <strong>Supplier invoice saved</strong>
+        <p class="muted">
+          Your supplier invoice is already saved, so its details are locked to
+          avoid creating a duplicate. Try loading its seed stock and lines again
+          to continue to Step 2.
+        </p>
+        <div class="row">
+          <button
+            type="button"
+            disabled={busy}
+            onclick={() => void retryLoadCreatedPurchase()}
+          >
+            Retry loading Step 2
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={onCancel}
+          >
+            Close wizard
+          </button>
         </div>
-        <div class="row upload-actions">
-          {#if canReadWithAi}
-            <label class="button-like primary-like">
-              <Sparkles size={16} aria-hidden="true" />
-              <span>Upload &amp; read with AI</span>
+      </div>
+    {:else}
+      <div
+        class="origin-options"
+        role="group"
+        aria-label="Choose how to start this lifecycle"
+      >
+        {#if canUsePurchases}
+          <button
+            type="button"
+            class="secondary origin-option"
+            aria-pressed={originMode === "upload"}
+            onclick={() => (originMode = "upload")}
+          >
+            <FileUp size={18} aria-hidden="true" />
+            <strong>1. Upload supplier invoice</strong>
+            <span class="muted">
+              Upload a PDF or photo to read with AI or OCR, or type the invoice
+              in yourself.
+            </span>
+          </button>
+          <button
+            type="button"
+            class="secondary origin-option"
+            aria-pressed={originMode === "existing"}
+            onclick={() => (originMode = "existing")}
+          >
+            <PackageOpen size={18} aria-hidden="true" />
+            <strong>2. Pick an existing invoice</strong>
+            <span class="muted">
+              Choose a supplier invoice already saved under Buying and continue
+              its lifecycle.
+            </span>
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="secondary origin-option"
+          aria-pressed={originMode === "no-invoice"}
+          onclick={() => (originMode = "no-invoice")}
+        >
+          <Sprout size={18} aria-hidden="true" />
+          <strong>
+            {canUsePurchases
+              ? "3. Start without an invoice"
+              : "Start a crop or seed lot"}
+          </strong>
+          <span class="muted">
+            Log own cuttings, saved seed or an older packet. You can link an
+            invoice later.
+          </span>
+        </button>
+      </div>
+
+      {#if originMode === "upload" && canUsePurchases}
+        <div class="upload-dropzone stack">
+          <div>
+            <strong>Upload a supplier invoice PDF or photo</strong>
+            <p class="muted">
+              Reads the supplier, invoice reference, date, amounts, packet
+              counts and lot details for you to check.
+            </p>
+          </div>
+          <div class="row upload-actions">
+            {#if canReadWithAi}
+              <label class="button-like primary-like">
+                <Sparkles size={16} aria-hidden="true" />
+                <span>Upload &amp; read with AI</span>
+                <input
+                  type="file"
+                  accept="application/pdf,image/*"
+                  class="visually-hidden"
+                  disabled={reading || busy}
+                  onchange={(e) => void handleFileChosen(e, "ai")}
+                />
+              </label>
+            {/if}
+            <label class="button-like">
+              <ScanText size={16} aria-hidden="true" />
+              <span
+                >{canReadWithAi
+                  ? "Read with OCR"
+                  : "Upload & read invoice"}</span
+              >
               <input
                 type="file"
                 accept="application/pdf,image/*"
                 class="visually-hidden"
                 disabled={reading || busy}
-                onchange={(e) => void handleFileChosen(e, "ai")}
+                onchange={(e) => void handleFileChosen(e, "local")}
               />
             </label>
-          {/if}
-          <label class="button-like">
-            <ScanText size={16} aria-hidden="true" />
-            <span
-              >{canReadWithAi ? "Read with OCR" : "Upload & read invoice"}</span
+            <button
+              type="button"
+              class="secondary compact-btn"
+              onclick={() => (showInvoiceForm = true)}
             >
-            <input
-              type="file"
-              accept="application/pdf,image/*"
-              class="visually-hidden"
-              disabled={reading || busy}
-              onchange={(e) => void handleFileChosen(e, "local")}
+              Enter invoice manually
+            </button>
+          </div>
+
+          {#if reading && readingState}
+            <ReadingProgress
+              stage={readingState.stage}
+              percent={readingState.percent}
+              page={readingState.page}
+              pages={readingState.pages}
+              onCancel={cancelRead}
             />
-          </label>
-          <button
-            type="button"
-            class="secondary compact-btn"
-            onclick={() => (showInvoiceForm = true)}
-          >
-            Enter invoice manually
-          </button>
+          {/if}
         </div>
 
-        {#if reading && readingState}
-          <ReadingProgress
-            stage={readingState.stage}
-            percent={readingState.percent}
-            page={readingState.page}
-            pages={readingState.pages}
-            onCancel={cancelRead}
-          />
-        {/if}
-      </div>
+        {#if showInvoiceForm}
+          {#if readOutcome && (readOutcome.toCheck.length > 0 || readOutcome.details.length > 0 || readOutcome.tone === "caution")}
+            <div
+              class="card stack"
+              class:read-caution={readOutcome.toCheck.length > 0 ||
+                readOutcome.tone === "caution"}
+              class:read-details={readOutcome.toCheck.length === 0 &&
+                readOutcome.tone !== "caution"}
+              role="status"
+            >
+              <strong>{readOutcome.summary}</strong>
+              {#if readOutcome.toCheck.length > 0}
+                <ul class="read-check-list">
+                  {#each readOutcome.toCheck as item (item)}
+                    <li>{item}</li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if readOutcome.details.length > 0}
+                <ul class="read-check-list muted">
+                  {#each readOutcome.details as item (item)}
+                    <li>{item}</li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {/if}
 
-      {#if showInvoiceForm}
-        {#if readOutcome && (readOutcome.toCheck.length > 0 || readOutcome.tone === "caution")}
-          <div class="card stack read-caution" role="status">
-            <strong>{readOutcome.summary}</strong>
-            {#if readOutcome.toCheck.length > 0}
-              <ul class="read-check-list">
-                {#each readOutcome.toCheck as item (item)}
-                  <li>{item}</li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-        {/if}
-
-        <form class="stack wizard-form" onsubmit={saveInvoiceAndAdvance}>
-          <div class="wizard-field-grid">
-            <label>
-              Supplier
-              <select bind:value={supplierId}>
-                <option value="">New supplier…</option>
-                {#each suppliers as sup (sup.id)}
-                  <option value={sup.id}>{sup.name}</option>
-                {/each}
-              </select>
-            </label>
-            {#if !supplierId}
+          <form class="stack wizard-form" onsubmit={saveInvoiceAndAdvance}>
+            <div class="wizard-field-grid">
               <label>
-                New supplier name
+                Supplier
+                <select bind:value={supplierId}>
+                  <option value="">New supplier…</option>
+                  {#each suppliers as sup (sup.id)}
+                    <option value={sup.id}>{sup.name}</option>
+                  {/each}
+                </select>
+              </label>
+              {#if !supplierId}
+                <label>
+                  New supplier name
+                  <input
+                    type="text"
+                    bind:value={newSupplierName}
+                    placeholder="e.g. Simply Seed"
+                    required
+                  />
+                </label>
+              {/if}
+              <div>
+                <DayPicker bind:value={purchasedOn} label="Invoice date" />
+              </div>
+              <label>
+                Invoice reference
                 <input
                   type="text"
-                  bind:value={newSupplierName}
-                  placeholder="e.g. Simply Seed"
-                  required
+                  bind:value={reference}
+                  placeholder="e.g. SS299422"
                 />
               </label>
-            {/if}
-            <div>
-              <DayPicker bind:value={purchasedOn} label="Invoice date" />
             </div>
-            <label>
-              Invoice reference
-              <input
-                type="text"
-                bind:value={reference}
-                placeholder="e.g. SS299422"
-              />
-            </label>
-          </div>
 
-          <div class="stack">
-            <div class="row wizard-top">
-              <strong>Invoice lines</strong>
-              <button
-                type="button"
-                class="secondary compact-btn"
-                onclick={addDraftLine}
-              >
-                <Plus size={14} aria-hidden="true" />
-                Add line
-              </button>
-            </div>
-            {#each draftLines as line, index (line.key)}
-              <div class="card wizard-line-card">
-                <div class="wizard-line-grid">
-                  <label class="span-wide">
-                    Description
-                    <input
-                      type="text"
-                      bind:value={line.description}
-                      placeholder="e.g. Salvia Piccolo 100 seeds"
-                      required
-                    />
-                  </label>
-                  <label>
-                    Kind
-                    <select bind:value={line.kind}>
-                      {#each purchaseLineKinds as kind (kind)}
-                        <option value={kind}>{kind}</option>
-                      {/each}
-                    </select>
-                  </label>
-                  <label>
-                    Qty
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      bind:value={line.quantity}
-                    />
-                  </label>
-                  <label>
-                    Net (£)
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      bind:value={line.net}
-                      placeholder="0.00"
-                    />
-                  </label>
-                  {#if ratesKnown !== false}
+            <div class="stack">
+              <div class="row wizard-top">
+                <strong>Invoice lines</strong>
+                <button
+                  type="button"
+                  class="secondary compact-btn"
+                  onclick={addDraftLine}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  Add line
+                </button>
+              </div>
+              {#each draftLines as line, index (line.key)}
+                <div class="card wizard-line-card">
+                  <div class="wizard-line-grid">
+                    <label class="span-wide">
+                      Description
+                      <input
+                        type="text"
+                        bind:value={line.description}
+                        placeholder="e.g. Salvia Piccolo 100 seeds"
+                        required
+                      />
+                    </label>
                     <label>
-                      VAT rate
-                      <select
-                        value={line.vatRate}
-                        onchange={(event) => {
-                          line.vatRate = Number(event.currentTarget.value);
-                          line.vatTyped = false;
-                        }}
-                      >
-                        {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
-                          <option value={rate}>{rate}%</option>
+                      Kind
+                      <select bind:value={line.kind}>
+                        {#each purchaseLineKinds as kind (kind)}
+                          <option value={kind}>{kind}</option>
                         {/each}
                       </select>
                     </label>
-                  {/if}
-                  <label>
-                    VAT (£)
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      value={lineVats[index]}
-                      oninput={(event) => {
-                        line.vat = event.currentTarget.value;
-                        line.vatTyped = true;
-                      }}
-                      onblur={() => {
-                        if (ratesKnown !== false && line.vat.trim() === "") {
-                          line.vatTyped = false;
-                        }
-                      }}
-                      placeholder="0.00"
-                    />
-                  </label>
-                </div>
-                {#if line.unsureReason}
-                  <p class="muted">{unsureSentence(line.unsureReason)}</p>
-                {/if}
-                {#if draftLines.length > 1}
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      onclick={() => removeDraftLine(line.key)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                      Remove line
-                    </button>
+                    <label>
+                      Qty
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        bind:value={line.quantity}
+                      />
+                    </label>
+                    <label>
+                      Net (£)
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        bind:value={line.net}
+                        placeholder="0.00"
+                      />
+                    </label>
+                    {#if ratesKnown !== false}
+                      <label>
+                        VAT rate
+                        <select
+                          value={line.vatRate}
+                          onchange={(event) => {
+                            line.vatRate = Number(event.currentTarget.value);
+                            line.vatTyped = false;
+                          }}
+                        >
+                          {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
+                            <option value={rate}>{rate}%</option>
+                          {/each}
+                        </select>
+                      </label>
+                    {/if}
+                    <label>
+                      VAT (£)
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        value={lineVats[index]}
+                        oninput={(event) => {
+                          line.vat = event.currentTarget.value;
+                          line.vatTyped = true;
+                        }}
+                        onblur={() => {
+                          if (ratesKnown !== false && line.vat.trim() === "") {
+                            line.vatTyped = false;
+                          }
+                        }}
+                        placeholder="0.00"
+                      />
+                    </label>
                   </div>
+                  {#if line.unsureReason}
+                    <p class="muted">{unsureSentence(line.unsureReason)}</p>
+                  {/if}
+                  {#if draftLines.length > 1}
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        onclick={() => removeDraftLine(line.key)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        Remove line
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+
+            <div class="row wizard-footer">
+              <div class="stack tight">
+                <span class="muted">
+                  Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} +
+                  VAT
+                  {money(vatTotalPreview)})
+                </span>
+                {#if totalsCheckSentence}
+                  <span class="muted">{totalsCheckSentence}</span>
                 {/if}
               </div>
-            {/each}
-          </div>
-
-          <div class="row wizard-footer">
-            <div class="stack tight">
-              <span class="muted">
-                Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} + VAT
-                {money(vatTotalPreview)})
-              </span>
-              {#if totalsCheckSentence}
-                <span class="muted">{totalsCheckSentence}</span>
-              {/if}
-            </div>
-            <button type="submit" disabled={busy || reading}>
-              {createdPurchaseId
-                ? "Continue to Step 2"
-                : "Save invoice & continue to Step 2"}
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </form>
-      {/if}
-    {:else if originMode === "existing" && canUsePurchases}
-      <div class="stack">
-        <label>
-          Find an existing supplier invoice
-          <input
-            type="search"
-            bind:value={existingQuery}
-            placeholder="Search supplier, invoice ref, or item…"
-          />
-        </label>
-        {#if filteredExisting.length === 0}
-          <p class="muted">No matching supplier invoices were found.</p>
-        {:else}
-          <div class="stack existing-list">
-            {#each filteredExisting as purchase (purchase.id)}
-              <button
-                type="button"
-                class="secondary existing-row"
-                disabled={busy}
-                onclick={() => void pickExistingPurchase(purchase)}
-              >
-                <div>
-                  <strong>{purchase.supplierName}</strong>
-                  <span class="muted">
-                    {dayLabel(purchase.purchasedOn)}
-                    {#if purchase.reference}
-                      · {purchase.reference}{/if}
-                    · {purchase.lines.length}
-                    {purchase.lines.length === 1 ? "line" : "lines"}
-                  </span>
-                </div>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {:else}
-      <div class="stack">
-        <div class="row">
-          <button
-            type="button"
-            class="secondary compact-btn"
-            aria-pressed={noInvoiceKind === "seed"}
-            onclick={() => (noInvoiceKind = "seed")}
-          >
-            Add seed to seed store
-          </button>
-          <button
-            type="button"
-            class="secondary compact-btn"
-            aria-pressed={noInvoiceKind === "batch"}
-            onclick={() => (noInvoiceKind = "batch")}
-          >
-            Start cuttings or a batch directly
-          </button>
-        </div>
-
-        {#if noInvoiceKind === "seed"}
-          <form class="stack wizard-form" onsubmit={createNoInvoiceSeedStock}>
-            <div class="wizard-field-grid">
-              <label>
-                Seed description
-                <input
-                  type="text"
-                  bind:value={quickDesc}
-                  placeholder="e.g. Sweet Pea 'Matucana' saved seed"
-                  required
-                />
-              </label>
-              <label>
-                Plant (optional)
-                <select bind:value={quickPlantId}>
-                  <option value="">Match in Step 2</option>
-                  {#each plants as plant (plant.id)}
-                    <option value={plant.id}
-                      >{plantName(plant.commonName, plant.variety)}</option
-                    >
-                  {/each}
-                </select>
-              </label>
-              <label>
-                Unit
-                <select bind:value={quickUnit}>
-                  <option value="Packets">Packets</option>
-                  <option value="Grams">Grams</option>
-                  <option value="Seeds">Seeds</option>
-                </select>
-              </label>
-              <label>
-                Amount
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  bind:value={quickAmount}
-                  required
-                />
-              </label>
-              <label>
-                Lot reference
-                <input type="text" bind:value={quickLot} />
-              </label>
-              <label>
-                Origin country
-                <select bind:value={quickOrigin}>
-                  {#each originCountries as country (country.code)}
-                    <option value={country.code}
-                      >{country.code} · {country.name}</option
-                    >
-                  {/each}
-                </select>
-              </label>
-            </div>
-            <div class="row wizard-footer">
-              <span class="muted">
-                You can link a supplier invoice to this seed lot later at any
-                time.
-              </span>
-              <button type="submit" disabled={busy}>
-                Continue to Step 2
+              <button type="submit" disabled={busy || reading}>
+                Save invoice &amp; continue to Step 2
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           </form>
-        {:else}
-          <div class="origin-options">
+        {/if}
+      {:else if originMode === "existing" && canUsePurchases}
+        <div class="stack">
+          <label>
+            Find an existing supplier invoice
+            <input
+              type="search"
+              bind:value={existingQuery}
+              placeholder="Search supplier, invoice ref, or item…"
+            />
+          </label>
+          {#if filteredExisting.length === 0}
+            <p class="muted">No matching supplier invoices were found.</p>
+          {:else}
+            <div class="stack existing-list">
+              {#each filteredExisting as purchase (purchase.id)}
+                <button
+                  type="button"
+                  class="secondary existing-row"
+                  disabled={busy}
+                  onclick={() => void pickExistingPurchase(purchase)}
+                >
+                  <div>
+                    <strong>{purchase.supplierName}</strong>
+                    <span class="muted">
+                      {dayLabel(purchase.purchasedOn)}
+                      {#if purchase.reference}
+                        · {purchase.reference}{/if}
+                      · {purchase.lines.length}
+                      {purchase.lines.length === 1 ? "line" : "lines"}
+                    </span>
+                  </div>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <div class="stack">
+          <div class="row">
             <button
               type="button"
-              class="secondary origin-option"
-              onclick={() => startNoInvoiceBatch("Cuttings")}
+              class="secondary compact-btn"
+              aria-pressed={noInvoiceKind === "seed"}
+              onclick={() => (noInvoiceKind = "seed")}
             >
-              <strong>Own cuttings from a mother plant</strong>
-              <span class="muted">
-                Propagated on site. No purchase invoice is needed.
-              </span>
+              Add seed to seed store
             </button>
             <button
               type="button"
-              class="secondary origin-option"
-              onclick={() => startNoInvoiceBatch("SeedLot")}
+              class="secondary compact-btn"
+              aria-pressed={noInvoiceKind === "batch"}
+              onclick={() => (noInvoiceKind = "batch")}
             >
-              <strong>Sow from seed straight away</strong>
-              <span class="muted">
-                Start a batch now and link an invoice later if you have one.
-              </span>
-            </button>
-            <button
-              type="button"
-              class="secondary origin-option"
-              onclick={() => startNoInvoiceBatch("BoughtIn")}
-            >
-              <strong>Bought-in plugs or plants</strong>
-              <span class="muted">
-                Log bought-in plants now and link the invoice later.
-              </span>
+              Start cuttings or a batch directly
             </button>
           </div>
-        {/if}
-      </div>
+
+          {#if noInvoiceKind === "seed"}
+            <form class="stack wizard-form" onsubmit={createNoInvoiceSeedStock}>
+              <div class="wizard-field-grid">
+                <label>
+                  Seed description
+                  <input
+                    type="text"
+                    bind:value={quickDesc}
+                    placeholder="e.g. Sweet Pea 'Matucana' saved seed"
+                    required
+                  />
+                </label>
+                <label>
+                  Plant (optional)
+                  <select bind:value={quickPlantId}>
+                    <option value="">Match in Step 2</option>
+                    {#each plants as plant (plant.id)}
+                      <option value={plant.id}
+                        >{plantName(plant.commonName, plant.variety)}</option
+                      >
+                    {/each}
+                  </select>
+                </label>
+                <label>
+                  Unit
+                  <select bind:value={quickUnit}>
+                    <option value="Packets">Packets</option>
+                    <option value="Grams">Grams</option>
+                    <option value="Seeds">Seeds</option>
+                  </select>
+                </label>
+                <label>
+                  Amount
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    bind:value={quickAmount}
+                    required
+                  />
+                </label>
+                <label>
+                  Lot reference
+                  <input type="text" bind:value={quickLot} />
+                </label>
+                <label>
+                  Origin country
+                  <select bind:value={quickOrigin}>
+                    {#each originCountries as country (country.code)}
+                      <option value={country.code}
+                        >{country.code} · {country.name}</option
+                      >
+                    {/each}
+                  </select>
+                </label>
+              </div>
+              <div class="row wizard-footer">
+                <span class="muted">
+                  You can link a supplier invoice to this seed lot later at any
+                  time.
+                </span>
+                <button type="submit" disabled={busy}>
+                  Continue to Step 2
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </form>
+          {:else}
+            <div class="origin-options">
+              <button
+                type="button"
+                class="secondary origin-option"
+                onclick={() => startNoInvoiceBatch("Cuttings")}
+              >
+                <strong>Own cuttings from a mother plant</strong>
+                <span class="muted">
+                  Propagated on site. No purchase invoice is needed.
+                </span>
+              </button>
+              <button
+                type="button"
+                class="secondary origin-option"
+                onclick={() => startNoInvoiceBatch("SeedLot")}
+              >
+                <strong>Sow from seed straight away</strong>
+                <span class="muted">
+                  Start a batch now and link an invoice later if you have one.
+                </span>
+              </button>
+              <button
+                type="button"
+                class="secondary origin-option"
+                onclick={() => startNoInvoiceBatch("BoughtIn")}
+              >
+                <strong>Bought-in plugs or plants</strong>
+                <span class="muted">
+                  Log bought-in plants now and link the invoice later.
+                </span>
+              </button>
+            </div>
+          {/if}
+        </div>
+      {/if}
     {/if}
   {:else if step === 2}
     <form class="stack" onsubmit={saveMatchesAndAdvance}>
@@ -2006,6 +2057,14 @@
     background: var(--callout-warm);
     padding: 0.75rem 0.9rem;
     gap: 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .read-details,
+  .saved-retry-card {
+    background: var(--surface-subtle);
+    padding: 0.85rem 1rem;
+    gap: 0.55rem;
     font-size: 0.9rem;
   }
 

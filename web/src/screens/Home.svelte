@@ -152,6 +152,7 @@
     | {
         kind: "lifecycles";
         ref: LifecycleRef | null;
+        label: string | null;
         stage: LifecycleStageFilter | null;
       }
     | { kind: "trays"; stage: Stage | null }
@@ -316,9 +317,20 @@
           ];
         }
         if (origin && origin.kind === "lifecycles") {
-          return [
+          const trail: Crumb[] = [
             {
               label: "Production",
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: origin.stage,
+                }),
+            },
+          ];
+          if (origin.ref && origin.label) {
+            trail.push({
+              label: origin.label,
               go: () =>
                 again({
                   name: "manage",
@@ -326,8 +338,9 @@
                   lifecycleRef: origin.ref,
                   lifecycleStage: origin.stage,
                 }),
-            },
-          ];
+            });
+          }
+          return trail;
         }
         return [recordWorkCrumb];
       }
@@ -940,13 +953,14 @@
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code, lifecycleRef, lifecycleStage) =>
+      onOpenTray={(code, lifecycleRef, lifecycleStage, lifecycleLabel) =>
         open(
           code,
           view.name === "manage" && view.section === "lifecycles"
             ? {
                 kind: "lifecycles",
                 ref: lifecycleRef ?? null,
+                label: lifecycleLabel ?? null,
                 stage: lifecycleStage ?? null,
               }
             : false,
