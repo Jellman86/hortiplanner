@@ -1017,7 +1017,7 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   await page.getByRole("button", { name: "Close" }).click();
 
   // Match plant sits in the Next row beside Sow from this seed.
-  const nextCard = page.locator(".lifecycle-timeline > li").nth(2);
+  const nextCard = page.locator(".next-card");
   await expect(
     nextCard.getByRole("button", { name: "Sow from this seed" }),
   ).toBeVisible();

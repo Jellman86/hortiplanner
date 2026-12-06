@@ -104,7 +104,7 @@ describe("lifecycles helpers", () => {
         hasPurchaseLink: true,
         hasProvenanceGap: true,
         provenanceGapReason: "MissingPlant",
-        purchaseReference: "SS299422",
+        purchaseReference: "EX-4012",
         batchCount: 0,
         germinatedTotal: 0,
         growingNow: 0,
@@ -112,7 +112,7 @@ describe("lifecycles helpers", () => {
       }),
     );
     expect(unmatchedSeed[0].state).toBe("done");
-    expect(unmatchedSeed[0].sub).toBe("SS299422");
+    expect(unmatchedSeed[0].sub).toBe("EX-4012");
     expect(unmatchedSeed[1].state).toBe("now");
     expect(unmatchedSeed[1].sub).toBe("In seed store");
 
@@ -123,7 +123,7 @@ describe("lifecycles helpers", () => {
         hasPurchaseLink: true,
         hasProvenanceGap: true,
         provenanceGapReason: "MissingPlant",
-        purchaseReference: "SS299422",
+        purchaseReference: "EX-4012",
         batchCount: 1,
       }),
     );
