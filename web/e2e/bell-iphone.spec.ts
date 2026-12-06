@@ -210,8 +210,53 @@ async function longProduction(page: Page) {
     notCounted: false,
     rough: false,
   }));
+  const lifecycles = Array.from({ length: 30 }, (_, i) => ({
+    kind: "batch",
+    id: `0193a6f0-0000-7000-8001-${String(i).padStart(12, "0")}`,
+    title: "Lavender",
+    variety: null,
+    botanicalName: "Lavandula angustifolia",
+    plantId: "0193a6f0-0000-7000-8000-0000000000a1",
+    hasPhoto: false,
+    stage: "Sown",
+    source: "SeedLot",
+    supplierId: null,
+    supplierName: null,
+    purchaseId: null,
+    purchaseReference: null,
+    purchasedOn: null,
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: false,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: false,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: null,
+    seedRemainingAmount: null,
+    seedUnit: null,
+    seedsPerPacket: null,
+    batchCount: 1,
+    containerCount: 1,
+    growingNow: 24,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: null,
+    unitCost: null,
+    traceabilityCodes: [`B0001${String(i).padStart(2, "0")}`],
+    containerLabels: [`C0001${String(i).padStart(2, "0")}`],
+    startedAt: "2026-11-01T09:00:00Z",
+    latestActivityAt: "2026-11-10T09:00:00Z",
+  }));
   await page.route("**/api/production", (route) =>
     route.fulfill({ json: rows }),
+  );
+  await page.route("**/api/lifecycles*", (route) =>
+    route.fulfill({ json: lifecycles }),
   );
 }
 
@@ -237,9 +282,11 @@ for (const width of [390, 1280]) {
 
     // Scrolled so that a tray sits half under the bar, where the bell is.
     const bar = (await page.locator(".topbar").boundingBox())!;
-    // A card for each tray on a phone, a table row on a desk.
+    // A card for each lifecycle or tray on a phone, a card or table row on a desk.
     const tray = page
-      .locator(".production-row:visible, .data-table tbody tr:visible")
+      .locator(
+        ".lifecycle-card:visible, .production-row:visible, .data-table tbody tr:visible",
+      )
       .nth(6);
     const top = (await tray.boundingBox())!.y;
     await page.evaluate((by) => window.scrollBy(0, by), top - bar.height + 10);

@@ -380,3 +380,290 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     ),
   ).toBe(true);
 });
+
+test("New plant lifecycle wizard creates an invoice with exact VAT, locks Step 1 against duplicates, and opens the live timeline", async ({
+  page,
+}) => {
+  const supplierId = "01940000-0000-7000-8000-000000000031";
+  const plantId = "01940000-0000-7000-8000-000000000011";
+  const purchaseId = "01940000-0000-7000-8000-000000000041";
+  const stockId = "01940000-0000-7000-8000-000000000051";
+
+  let postedPurchase: {
+    id: string;
+    lines: { netCost: number; vat: number; description: string }[];
+  } | null = null;
+  let matchedPlantId: string | null = null;
+
+  const makeStock = () => ({
+    id: stockId,
+    plantId: matchedPlantId,
+    plantName: matchedPlantId ? "Garlic 'Provence Wight'" : null,
+    botanicalName: matchedPlantId ? "Allium sativum" : null,
+    description: "Garlic Provence Wight",
+    purchaseId,
+    purchaseLineId: "01940000-0000-7000-8000-000000000042",
+    supplierId,
+    supplierName: "Simply Seed",
+    locationId: null,
+    locationName: null,
+    unit: "Packets",
+    initialAmount: 2,
+    remainingAmount: 2,
+    usedAmount: 0,
+    remainingUncertain: false,
+    status: "InStock",
+    batchCount: 0,
+    unitLocked: false,
+    seedsPerPacket: null,
+    packetSays: null,
+    sourceReference: null,
+    sowBy: null,
+    originCountry: "GB",
+    supplierDocumentRef: "SS299422",
+    notes: null,
+    financialVoided: false,
+    passportRequirement: "None",
+    hasValidPassport: false,
+    netCost: 6.5,
+    vat: 1.3,
+    costAnswer: "Amount",
+    acquiredOn: "2026-10-14",
+    createdAt: "2026-12-05T10:00:00Z",
+  });
+
+  const makeSummary = () => ({
+    kind: "seed-stock",
+    id: stockId,
+    title: matchedPlantId ? "Garlic" : "Garlic Provence Wight",
+    variety: matchedPlantId ? "Provence Wight" : null,
+    botanicalName: matchedPlantId ? "Allium sativum" : null,
+    plantId: matchedPlantId,
+    hasPhoto: false,
+    stage: "SeedStore",
+    source: "SeedLot",
+    supplierId,
+    supplierName: "Simply Seed",
+    purchaseId,
+    purchaseReference: "SS299422",
+    purchasedOn: "2026-10-14",
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: true,
+    hasProvenanceGap: matchedPlantId === null,
+    provenanceGapReason: matchedPlantId === null ? "MissingPlant" : null,
+    passportReady: false,
+    provenanceComplete: matchedPlantId !== null,
+    isFinished: false,
+    seedInitialAmount: 2,
+    seedRemainingAmount: 2,
+    seedUnit: "Packets",
+    seedsPerPacket: null,
+    batchCount: 0,
+    containerCount: 0,
+    growingNow: 0,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: 6.5,
+    unitCost: null,
+    traceabilityCodes: [],
+    containerLabels: [],
+    startedAt: "2026-10-14T00:00:00Z",
+    latestActivityAt: "2026-12-05T10:00:00Z",
+  });
+
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+
+    if (req.method() === "POST" && path === "/api/purchases") {
+      postedPurchase = req.postDataJSON() as typeof postedPurchase;
+      await route.fulfill({ status: 201, json: { id: purchaseId } });
+      return;
+    }
+
+    if (req.method() === "PUT" && path === `/api/seed-stock/${stockId}`) {
+      const body = req.postDataJSON() as { plantId?: string | null };
+      matchedPlantId = body.plantId ?? null;
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (path === "/api/seed-stock") {
+      await route.fulfill({ json: postedPurchase ? [makeStock()] : [] });
+      return;
+    }
+
+    if (path === `/api/seed-stock/${stockId}`) {
+      await route.fulfill({ json: { item: makeStock(), adjustments: [] } });
+      return;
+    }
+
+    if (path === `/api/purchases/${purchaseId}`) {
+      await route.fulfill({
+        json: {
+          id: purchaseId,
+          supplierId,
+          supplierName: "Simply Seed",
+          purchasedOn: "2026-10-14",
+          reference: "SS299422",
+          voided: false,
+          lines: [
+            {
+              id: "01940000-0000-7000-8000-000000000042",
+              description: "Garlic Provence Wight",
+              quantity: 2,
+              netCost: 6.5,
+              vat: 1.3,
+              kind: "Seed",
+              batchCount: 0,
+              seedStockId: stockId,
+            },
+          ],
+        },
+      });
+      return;
+    }
+
+    if (path === `/api/lifecycles/seed-stock/${stockId}`) {
+      await route.fulfill({
+        json: {
+          summary: makeSummary(),
+          focusedBatchId: null,
+          seedStock: makeStock(),
+          batches: [],
+          containers: [],
+          timeline: [
+            {
+              id: "purchase-1",
+              kind: "Purchase",
+              segment: "Office",
+              occurredAt: "2026-10-14T00:00:00Z",
+              stageLabel: "Purchase invoice",
+              headline: "Bought from Simply Seed",
+              delta: "£6.50",
+              detail: "Invoice SS299422 · Net £6.50 + VAT £1.30",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: 6.5,
+              editKind: "open-purchase",
+              actionNeeded: null,
+              branches: [],
+            },
+            {
+              id: `seed-stock-${stockId}`,
+              kind: "SeedStock",
+              segment: "Office",
+              occurredAt: "2026-12-05T10:00:00Z",
+              stageLabel: "Seed store",
+              headline: "Logged 2 packets into seed stock",
+              delta: "2 packets left",
+              detail: "Garlic Provence Wight",
+              actor: null,
+              batchId: null,
+              traceabilityCode: null,
+              batchIds: [],
+              containerId: null,
+              containerLabel: null,
+              eventId: null,
+              eventType: null,
+              quantity: null,
+              costAmount: 6.5,
+              editKind: "edit-seed-stock",
+              actionNeeded: matchedPlantId ? null : "MissingPlant",
+              branches: [],
+            },
+          ],
+        },
+      });
+      return;
+    }
+
+    const routes: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/settings/features": [],
+      "/api/settings/vat-rates": { standard: 20, reduced: 5, changes: [] },
+      "/api/suppliers": [
+        { id: supplierId, name: "Simply Seed", archived: false },
+      ],
+      "/api/plants": [
+        {
+          id: plantId,
+          commonName: "Garlic",
+          variety: "Provence Wight",
+          botanicalName: "Allium sativum",
+          archived: false,
+          hasPhoto: false,
+        },
+      ],
+      "/api/locations": [],
+      "/api/purchases": [],
+      "/api/lifecycles": postedPurchase ? [makeSummary()] : [],
+    };
+    const body = routes[path];
+    await route.fulfill({ json: body !== undefined ? body : [] });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Production" })
+    .click();
+  await page.getByRole("button", { name: "New plant lifecycle" }).click();
+
+  // Check contrast & accessibility on Step 1 with the default selected origin card.
+  await expectAccessible(page, "New plant lifecycle wizard Step 1");
+  await page.getByRole("button", { name: "Enter invoice manually" }).click();
+
+  await page.getByLabel("Supplier").selectOption(supplierId);
+  await page.getByLabel("Invoice reference").fill("SS299422");
+  await page.getByLabel("Description").fill("Garlic Provence Wight");
+  await page.getByLabel("Qty").fill("2");
+  await page.getByLabel("Net (£)").fill("£6.50");
+  await page.getByLabel("VAT rate").selectOption("20");
+  await expect(
+    page.getByText("Total: £7.80 (Net £6.50 + VAT £1.30)"),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: /Save invoice & continue to Step 2/ })
+    .click();
+
+  // Exact £ amount and VAT saved, and Back to Step 1 is locked so retries cannot duplicate.
+  expect(postedPurchase?.lines[0]?.netCost).toBe(6.5);
+  expect(postedPurchase?.lines[0]?.vat).toBe(1.3);
+  await expect(
+    page.getByRole("button", { name: "Back to Step 1" }),
+  ).toHaveCount(0);
+
+  // Leave unmatched in Step 2 first so we also verify the inline Match plant callout on Seed store.
+  await page.getByRole("button", { name: /Save & continue to Step 3/ }).click();
+  await page.getByRole("button", { name: /Keep in seed store/ }).click();
+
+  // Live timeline opens with Purchase invoice strictly first and inline Match plant callout on Seed store.
+  const cards = page.locator(".lifecycle-timeline > li");
+  await expect(cards.nth(0)).toContainText("Bought from Simply Seed");
+  await expect(cards.nth(1)).toContainText("Logged 2 packets into seed stock");
+  await expect(
+    cards.nth(1).getByRole("button", { name: "Match plant" }),
+  ).toBeVisible();
+});

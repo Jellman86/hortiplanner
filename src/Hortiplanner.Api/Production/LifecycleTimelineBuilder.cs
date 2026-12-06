@@ -31,12 +31,20 @@ internal static class LifecycleTimelineBuilder
         await AddPassportItemsAsync(items, batches, stockDetail, showCosts, currentUserId, db, cancellationToken);
 
         return items
-            .OrderBy(item => item.Kind == LifecycleTimelineKind.ProvenanceGap ? 0 : 1)
+            .OrderBy(item => TimelineGroupOrder(item.Kind))
             .ThenBy(item => item.OccurredAt)
             .ThenBy(item => KindOrder(item.Kind))
             .ThenBy(item => item.Id, StringComparer.Ordinal)
             .ToList();
     }
+
+    private static int TimelineGroupOrder(LifecycleTimelineKind kind) => kind switch
+    {
+        LifecycleTimelineKind.ProvenanceGap => 0,
+        LifecycleTimelineKind.Purchase => 1,
+        LifecycleTimelineKind.PassportReceived => 1,
+        _ => 2,
+    };
 
     private static int KindOrder(LifecycleTimelineKind kind) => kind switch
     {

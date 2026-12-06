@@ -131,8 +131,12 @@
     {onStartBatch}
     {onOpenTray}
     onOpenTrays={() => nav?.open("production")}
-    onOpenPurchase={isOwner ? openPurchase : undefined}
-    onOpenPurchases={isOwner ? () => onSection("purchases") : undefined}
+    onOpenPurchase={isOwner && isManageSectionOn("purchases")
+      ? openPurchase
+      : undefined}
+    onOpenPurchases={isOwner && isManageSectionOn("purchases")
+      ? () => onSection("purchases")
+      : undefined}
     onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenTrace={isOwner ? () => onSection("trace") : undefined}
     onOpenRegister={isOwner && isManageSectionOn("register")

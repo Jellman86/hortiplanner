@@ -255,7 +255,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
   const row = (hub: string, name: string) =>
     page.getByRole("navigation", { name: hub }).getByRole("button", { name });
   for (const [hub, pages] of [
-    ["Production", ["Production", "Trace a batch"]],
+    ["Production", ["Production"]],
     ["Plants", ["Plants", "Mother plants"]],
     ["Places", ["Places", "Climate"]],
     ["Selling", ["Invoices", "Customers", "Consignments"]],
@@ -272,8 +272,23 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     }
   }
 
-  // New batch from the top of Production, and the jobs from Record work.
+  // Specialist Production tools, the New plant lifecycle wizard, and Jobs from Record work.
   await sidebar(page, "Production").click();
+  await page.getByRole("button", { name: "Trace a batch" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Trace a batch", exact: true }),
+  ).toBeVisible();
+  await check("trace-a-batch");
+
+  await sidebar(page, "Production").click();
+  await page.getByRole("button", { name: "New plant lifecycle" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New plant lifecycle" }),
+  ).toBeVisible();
+  await check("new-lifecycle");
+
+  await sidebar(page, "Production").click();
+  await page.getByRole("button", { name: "Trays & bulk work" }).click();
   await page.getByRole("button", { name: "Start a new batch" }).click();
   await expect(page.locator("main h1").first()).toBeVisible();
   await check("new-batch");
@@ -316,7 +331,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
   await check("place");
 
   await sidebar(page, "Production").click();
-  await row("Production", "Trace a batch").click();
+  await page.getByRole("button", { name: "Trace a batch" }).click();
   await page.locator(".place-row").first().click();
   await expect(page.locator("h1")).toContainText("Batch");
   await expect(

@@ -61,7 +61,12 @@
     onCancel,
   }: {
     prefill?: BatchPrefill;
-    onDone: (message: string, eventId: string, newLabel?: string) => void;
+    onDone: (
+      message: string,
+      eventId: string,
+      newLabel?: string,
+      batchId?: string,
+    ) => void;
     onCancel: () => void;
   } = $props();
 
@@ -1111,6 +1116,7 @@
           `Started ${counting ? `${quantity} ${chosenName}` : `${chosenName} from ${sownAs !== "Unknown" && sowing ? sowing : "seed"}`}. Label: ${outcome.labelCode}${failed > 0 ? `. ${failed} photo${failed === 1 ? "" : "s"} didn't save.` : ""}`,
           outcome.eventId,
           outcome.labelCode,
+          outcome.batchId ?? undefined,
         );
       } finally {
         busy = false;

@@ -265,4 +265,50 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal("MissingPlant", timeline[1].GetProperty("actionNeeded").GetString());
         Assert.DoesNotContain(timeline, item => string.Equals(item.GetProperty("kind").GetString(), "ProvenanceGap", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task Retrospectively_linked_later_dated_invoice_stays_at_top_of_timeline()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Plug Growers Ltd", supplies = "Plants" })).GetProperty("id").GetGuid();
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Heuchera", variety = "Obsidian", botanicalName = "Heuchera", vatBand = "Standard" })).GetProperty("id").GetGuid();
+
+        var startedAt = DateTimeOffset.UtcNow.AddDays(-10);
+        var started = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = startedAt,
+            plantId,
+            source = "BoughtIn",
+            originCountry = "GB",
+            quantity = 40,
+            containerKind = "Tray",
+        }));
+        var batchId = started.GetProperty("batchId").GetGuid();
+
+        // Invoice dated 5 days AFTER the plugs were already potted/recorded.
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = Today.AddDays(-5),
+            reference = "PG-9001",
+            lines = new object[] { new { description = "Heuchera Obsidian 40 plugs", quantity = 40, netCost = 24.00m, vat = 4.80m, kind = "Plants" } },
+        })).GetProperty("id").GetGuid();
+
+        var purchase = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
+        var lineId = Assert.Single(purchase.GetProperty("lines").EnumerateArray()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/batches/{batchId}/link-source", new
+        {
+            purchaseLineId = lineId,
+        }));
+
+        var detail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        var timeline = detail.GetProperty("timeline").EnumerateArray().ToList();
+        Assert.True(timeline.Count >= 2);
+        Assert.Equal("Purchase", timeline[0].GetProperty("kind").GetString());
+        Assert.Equal("Office", timeline[0].GetProperty("segment").GetString());
+        Assert.Equal("WorkEvent", timeline[1].GetProperty("kind").GetString());
+        Assert.Equal("Growing", timeline[1].GetProperty("segment").GetString());
+    }
 }

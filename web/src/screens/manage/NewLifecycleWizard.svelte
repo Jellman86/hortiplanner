@@ -15,10 +15,17 @@
   import { originCountries } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
+  import { isOn } from "../../lib/features.svelte";
   import { draftFormLines } from "../../lib/invoiceDraft";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { purchaseLineKinds } from "../../lib/purchaseLines";
-  import { lineVat, purchaseTotals } from "../../lib/purchaseVat";
+  import {
+    lineVat,
+    pence,
+    purchaseRates,
+    purchaseTotals,
+    remapLineVatRates,
+  } from "../../lib/purchaseVat";
   import type { ReadingState } from "../../lib/readingProgress";
   import { formatSeedAmount, seedStockPrefill } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -27,6 +34,11 @@
     readInvoice as sendInvoice,
     type ReadEngine,
   } from "../../lib/upload";
+  import {
+    ratesOn,
+    type RateChange,
+    type VatRatePair,
+  } from "../../lib/vatRates";
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import DayPicker from "../DayPicker.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
@@ -78,35 +90,64 @@
     "Live timeline",
   ];
 
+  const canUsePurchases = $derived(isOwner && isOn("Purchases"));
+
   let step = $state<1 | 2 | 3>(1);
   // svelte-ignore state_referenced_locally
-  let originMode = $state<OriginMode>(isOwner ? "upload" : "no-invoice");
+  let originMode = $state<OriginMode>(
+    isOwner && isOn("Purchases") ? "upload" : "no-invoice",
+  );
   let problem = $state("");
   let notice = $state("");
   let busy = $state(false);
 
-  // Reference lists
+  $effect(() => {
+    if (!canUsePurchases && originMode !== "no-invoice") {
+      originMode = "no-invoice";
+    }
+  });
+
+  // Stable request IDs prevent duplicate records on network retry or accidental double-submit.
+  const purchaseRequestId = crypto.randomUUID();
+  const seedStockRequestId = crypto.randomUUID();
+  let createdPurchaseId = $state<string | null>(null);
+  let createdNoInvoiceStockId = $state<string | null>(null);
+  const canReturnToStep1 = $derived(
+    createdPurchaseId === null && createdNoInvoiceStockId === null,
+  );
+
+  // Reference lists & VAT rates
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
   let existingPurchases = $state<Schemas["PurchaseResponse"][]>([]);
   let existingQuery = $state("");
 
-  // Step 1: Upload / manual invoice state
   const today = () => isoDay(new Date());
+  let fallbackRates = $state<VatRatePair>({ standard: 20, reduced: 5 });
+  let rateChanges = $state<RateChange[]>([]);
+  let draftRates = $state<VatRatePair | null>(null);
+  let ratesKnown = $state<boolean | null>(null);
+
+  // Step 1: Upload / manual invoice state
   let pendingFile = $state<File | null>(null);
   let reading = $state(false);
   let readingState = $state<ReadingState | null>(null);
   let readAbort: AbortController | null = null;
+  let readToken = 0;
   let showInvoiceForm = $state(false);
 
   let supplierId = $state("");
   let newSupplierName = $state("");
-  let purchasedOn = $state(today());
+  const initialDay = today();
+  let purchasedOn = $state(initialDay);
+  let lastPurchasedOn = initialDay;
+  let skipNextDateRemap = false;
   let reference = $state("");
-  let draftLines = $state<DraftLine[]>([makeEmptyLine("Seed")]);
+  let draftLines = $state<DraftLine[]>([makeEmptyLine("Seed", 0)]);
   let savedPurchaseId = $state<string | null>(null);
   let savedPlantPrefills = $state<BatchPrefill[]>([]);
+  let selectedPlantIndex = $state(0);
 
   // Step 1: No-invoice seed stock quick form
   let noInvoiceKind = $state<"seed" | "batch">("seed");
@@ -126,6 +167,44 @@
   let selectedStockIndex = $state(0);
 
   const canReadWithAi = $derived(assistant.canAsk);
+  const formRates = $derived(
+    draftRates ?? ratesOn(rateChanges, purchasedOn, fallbackRates),
+  );
+  const lineVats = $derived(
+    ratesKnown === false
+      ? draftLines.map((line) => line.vat)
+      : lineVat(draftLines),
+  );
+  const vatPreview = $derived(
+    purchaseTotals(
+      draftLines.map((line, index) => ({
+        net: line.net,
+        vatRate: line.vatRate,
+        vat: lineVats[index],
+        vatTyped: true,
+      })),
+    ),
+  );
+
+  // Remap untyped VAT rates when the invoice date changes manually.
+  $effect(() => {
+    const current = purchasedOn;
+    if (current === lastPurchasedOn) return;
+    const prevDate = lastPurchasedOn;
+    lastPurchasedOn = current;
+    if (skipNextDateRemap) {
+      skipNextDateRemap = false;
+      return;
+    }
+    const previousRates =
+      draftRates ?? ratesOn(rateChanges, prevDate, fallbackRates);
+    draftRates = null;
+    const nextRates = ratesOn(rateChanges, current, fallbackRates);
+    if (ratesKnown !== false) {
+      draftLines = remapLineVatRates(draftLines, previousRates, nextRates);
+    }
+  });
+
   const filteredExisting = $derived.by(() => {
     const q = existingQuery.trim().toLowerCase();
     const active = existingPurchases.filter((p) => !p.voided);
@@ -146,26 +225,16 @@
       .slice(0, 12);
   });
 
-  const vatPreview = $derived(
-    purchaseTotals(
-      draftLines.map((l) => ({
-        net: l.net,
-        vatRate: l.vatRate,
-        vat: l.vat,
-        vatTyped: l.vatTyped,
-      })),
-    ),
-  );
-
   function makeEmptyLine(
     kind: Schemas["PurchaseLineKind"] = "Seed",
+    vatRate = 0,
   ): DraftLine {
     return {
       key: crypto.randomUUID(),
       description: "",
       quantity: "1",
       net: "",
-      vatRate: 0,
+      vatRate,
       vat: "",
       vatTyped: false,
       kind,
@@ -173,12 +242,48 @@
     };
   }
 
+  function cancelRead() {
+    readToken += 1;
+    const controller = readAbort;
+    readAbort = null;
+    reading = false;
+    readingState = null;
+    controller?.abort();
+  }
+
+  async function loadVatRates() {
+    if (!canUsePurchases) return;
+    try {
+      const { data } = await api.GET("/api/settings/vat-rates");
+      if (!data) {
+        ratesKnown = false;
+        return;
+      }
+      const previousRates = formRates;
+      fallbackRates = {
+        standard: Number(data.standard),
+        reduced: Number(data.reduced),
+      };
+      rateChanges = data.changes ?? [];
+      ratesKnown = true;
+      const untouched = draftLines.every((line) => line.net.trim() === "");
+      if (untouched) {
+        draftLines = remapLineVatRates(draftLines, previousRates, formRates);
+      }
+    } catch {
+      ratesKnown = false;
+    }
+  }
+
   onMount(async () => {
     const [supRes, plantRes, locRes, purRes] = await Promise.all([
       api.GET("/api/suppliers"),
       api.GET("/api/plants"),
       api.GET("/api/locations"),
-      isOwner ? api.GET("/api/purchases") : Promise.resolve({ data: [] }),
+      canUsePurchases
+        ? api.GET("/api/purchases")
+        : Promise.resolve({ data: [] }),
+      loadVatRates(),
     ]);
     suppliers = (supRes.data ?? []).filter((s) => !s.archived);
     plants = (plantRes.data ?? []).filter((p) => !p.archived);
@@ -187,7 +292,7 @@
   });
 
   onDestroy(() => {
-    readAbort?.abort();
+    cancelRead();
   });
 
   async function handleFileChosen(event: Event, engine: ReadEngine) {
@@ -196,33 +301,65 @@
     input.value = "";
     if (!raw) return;
 
+    cancelRead();
+    const token = readToken;
+    const stale = () => token !== readToken;
+    const controller = new AbortController();
+    readAbort = controller;
+
     problem = "";
     notice = "";
     reading = true;
-    readAbort?.abort();
-    readAbort = new AbortController();
     readingState = { stage: "Sending", percent: null };
 
     try {
       const prepared = await prepareReceiptFile(raw);
-      pendingFile = prepared;
+      if (stale() || controller.signal.aborted) return;
+
       const result = await sendInvoice(
         prepared,
-        (state) => (readingState = state),
-        readAbort.signal,
+        (state) => {
+          if (!stale()) readingState = state;
+        },
+        controller.signal,
         engine,
       );
+      if (stale() || controller.signal.aborted) return;
+
       if (result.kind === "cancelled") return;
       if (result.kind === "failed") {
-        problem =
-          result.reason ||
-          "Could not read that invoice. You can still enter the details below.";
-        showInvoiceForm = true;
+        if (!showInvoiceForm) {
+          pendingFile = prepared;
+          showInvoiceForm = true;
+          problem =
+            result.reason ||
+            "That invoice could not be read automatically. Enter the details below and the file will still be attached.";
+        } else {
+          problem =
+            result.reason ||
+            "That replacement file could not be read. Your previous invoice details have been kept.";
+        }
         return;
       }
 
       const draft = result.draft;
-      if (draft.date) purchasedOn = draft.date;
+      pendingFile = prepared;
+      const nextDate = draft.date ?? purchasedOn;
+      const nextDraftRates =
+        draft.vatRates != null
+          ? {
+              standard: Number(draft.vatRates.standard),
+              reduced: Number(draft.vatRates.reduced),
+            }
+          : null;
+      const effectiveRates =
+        nextDraftRates ?? ratesOn(rateChanges, nextDate, fallbackRates);
+
+      if (draft.date && draft.date !== purchasedOn) {
+        skipNextDateRemap = true;
+        purchasedOn = draft.date;
+      }
+      draftRates = nextDraftRates;
       if (draft.reference) reference = draft.reference;
       if (draft.supplierId) {
         supplierId = draft.supplierId;
@@ -233,9 +370,9 @@
       }
 
       const mapped = draftFormLines(draft, {
-        standard: 20,
-        reduced: 5,
-        known: true,
+        standard: effectiveRates.standard,
+        reduced: effectiveRates.reduced,
+        known: ratesKnown !== false,
       });
       if (mapped.length > 0) {
         draftLines = mapped.map((line) => ({
@@ -253,16 +390,26 @@
       showInvoiceForm = true;
       notice = `Read ${draftLines.length} ${draftLines.length === 1 ? "line" : "lines"} from the invoice. Check the details below and continue.`;
     } catch {
-      problem =
-        "Could not read that invoice file. You can still enter the invoice details below.";
-      showInvoiceForm = true;
+      if (stale() || controller.signal.aborted) return;
+      if (!showInvoiceForm) {
+        showInvoiceForm = true;
+        problem =
+          "That invoice file could not be read. You can enter the invoice details below instead.";
+      } else {
+        problem =
+          "That replacement file could not be read. Your previous invoice details have been kept.";
+      }
     } finally {
-      reading = false;
+      if (!stale()) {
+        reading = false;
+        readingState = null;
+        readAbort = null;
+      }
     }
   }
 
   function addDraftLine() {
-    draftLines = [...draftLines, makeEmptyLine("Seed")];
+    draftLines = [...draftLines, makeEmptyLine("Seed", 0)];
   }
 
   function removeDraftLine(key: string) {
@@ -294,13 +441,74 @@
 
   async function saveInvoiceAndAdvance(event: SubmitEvent) {
     event.preventDefault();
+    if (reading || busy) return;
     problem = "";
     notice = "";
 
-    const validLines = draftLines.filter((l) => l.description.trim() !== "");
-    if (validLines.length === 0) {
-      problem = "Add at least one invoice line with a description.";
+    // If this wizard already saved a purchase, resume it without creating a duplicate.
+    if (createdPurchaseId) {
+      busy = true;
+      try {
+        await attempt(
+          () => loadPurchaseIntoStep2(createdPurchaseId!, supplierId),
+          (msg) => (problem = msg),
+        );
+      } finally {
+        busy = false;
+      }
       return;
+    }
+
+    const indexedLines = draftLines
+      .map((line, index) => ({ line, vatText: lineVats[index] ?? "" }))
+      .filter(({ line }) => line.description.trim() !== "");
+
+    if (indexedLines.length === 0) {
+      problem = "Please add at least one invoice line with a description.";
+      return;
+    }
+
+    const payloadLines: {
+      description: string;
+      quantity: number | null;
+      netCost: number;
+      vat: number;
+      kind: Schemas["PurchaseLineKind"];
+    }[] = [];
+
+    for (const { line, vatText } of indexedLines) {
+      const rawQty = line.quantity.trim();
+      let qty: number | null = null;
+      if (rawQty !== "") {
+        const parsedQty = Number(rawQty);
+        if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+          problem = `Please enter a quantity greater than zero for "${line.description.trim()}", or leave it blank.`;
+          return;
+        }
+        qty = parsedQty;
+      }
+
+      const rawNet = line.net.trim();
+      const netInPence = rawNet === "" ? 0 : pence(rawNet);
+      if (netInPence === null || netInPence < 0) {
+        problem = `Please enter a valid cost before VAT for "${line.description.trim()}".`;
+        return;
+      }
+
+      const rawVat = vatText.trim();
+      const vatInPence = rawVat === "" ? 0 : pence(rawVat);
+      if (vatInPence === null || vatInPence < 0) {
+        problem = `Please enter a valid VAT amount for "${line.description.trim()}".`;
+        return;
+      }
+
+      payloadLines.push({
+        description: line.description.trim(),
+        quantity: qty,
+        netCost: netInPence / 100,
+        vat: vatInPence / 100,
+        kind: line.kind,
+      });
     }
 
     busy = true;
@@ -311,7 +519,8 @@
           if (!resolvedSupplierId) {
             const name = newSupplierName.trim();
             if (!name) {
-              problem = "Choose a supplier or enter a new supplier name.";
+              problem =
+                "Please choose a supplier or enter a new supplier name.";
               return;
             }
             const createdSup = await api.POST("/api/suppliers", {
@@ -322,7 +531,7 @@
                 email: null,
                 address: null,
                 accountReference: null,
-                supplies: validLines.some((l) => l.kind === "Seed")
+                supplies: payloadLines.some((l) => l.kind === "Seed")
                   ? "Seeds"
                   : "Plants",
                 typicalLeadTimeDays: null,
@@ -331,7 +540,8 @@
               },
             });
             if (!createdSup.response.ok || !createdSup.data?.id) {
-              problem = "Could not create that supplier. Check the name.";
+              problem =
+                "That supplier could not be added. Check the name and try again.";
               return;
             }
             resolvedSupplierId = createdSup.data.id;
@@ -340,27 +550,9 @@
             suppliers = (supRefresh.data ?? []).filter((s) => !s.archived);
           }
 
-          const vats = lineVat(validLines);
-          const payloadLines = validLines.map((line, index) => {
-            const net = Number.parseFloat(line.net.trim() || "0");
-            const computedVat = Number.parseFloat(vats[index] || "0");
-            const qty = line.quantity.trim()
-              ? Number.parseFloat(line.quantity.trim())
-              : null;
-            return {
-              description: line.description.trim(),
-              quantity: qty !== null && Number.isFinite(qty) ? qty : null,
-              netCost: Number.isFinite(net) ? Number(net.toFixed(2)) : 0,
-              vat: Number.isFinite(computedVat)
-                ? Number(computedVat.toFixed(2))
-                : 0,
-              kind: line.kind,
-            };
-          });
-
           const created = await api.POST("/api/purchases", {
             body: {
-              id: crypto.randomUUID(),
+              id: purchaseRequestId,
               supplierId: resolvedSupplierId,
               purchasedOn,
               reference: optional(reference),
@@ -370,25 +562,39 @@
           });
           if (!created.response.ok || !created.data?.id) {
             problem =
-              "Could not save that supplier invoice. Check the date, amounts, and lines.";
+              "That supplier invoice could not be saved. Please check the date, amounts and lines.";
             return;
           }
 
           const purchaseId = created.data.id;
           savedPurchaseId = purchaseId;
+          createdPurchaseId = purchaseId;
 
+          let receiptWarning = "";
           if (pendingFile) {
             try {
-              await fetch(`/api/purchases/${purchaseId}/receipts`, {
-                method: "POST",
-                body: pendingFile,
-              });
+              const upload = await fetch(
+                `/api/purchases/${purchaseId}/receipts`,
+                {
+                  method: "POST",
+                  body: pendingFile,
+                },
+              );
+              if (!upload.ok) {
+                receiptWarning =
+                  "The invoice was saved, but the receipt file could not be attached. You can upload it from Buying later.";
+              }
             } catch {
-              // Receipt upload is best-effort once the purchase is saved.
+              receiptWarning =
+                "The invoice was saved, but the receipt file could not be attached. You can upload it from Buying later.";
             }
           }
 
-          await loadPurchaseIntoStep2(purchaseId, resolvedSupplierId);
+          await loadPurchaseIntoStep2(
+            purchaseId,
+            resolvedSupplierId,
+            receiptWarning,
+          );
         },
         (msg) => (problem = msg),
       );
@@ -414,24 +620,37 @@
     }
   }
 
-  async function loadPurchaseIntoStep2(purchaseId: string, supId: string) {
+  async function loadPurchaseIntoStep2(
+    purchaseId: string,
+    supId: string,
+    receiptWarning = "",
+  ) {
     const [stocksRes, purchaseRes] = await Promise.all([
       api.GET("/api/seed-stock", { params: { query: { purchaseId } } }),
       api.GET("/api/purchases/{id}", { params: { path: { id: purchaseId } } }),
     ]);
     const stocks = stocksRes.data ?? [];
     const purchase = purchaseRes.data;
-    const plantLines = (purchase?.lines ?? []).filter(
+    const allPlantLines = (purchase?.lines ?? []).filter(
       (l) => l.kind === "Plants",
     );
-    savedPlantPrefills = plantLines.map((line) => ({
+    const unstartedPlantLines = allPlantLines.filter(
+      (l) => Number(l.batchCount ?? 0) === 0,
+    );
+    savedPlantPrefills = unstartedPlantLines.map((line) => ({
       supplierId: supId,
       purchaseLineId: line.id,
       quantity: Math.max(0, Math.round(Number(line.quantity ?? 0))),
       description: line.description,
+      receivedOn: purchase?.purchasedOn,
       source: "BoughtIn",
       sourceReference: purchase?.reference ?? undefined,
     }));
+    selectedPlantIndex = 0;
+
+    if (receiptWarning) {
+      problem = receiptWarning;
+    }
 
     if (stocks.length > 0) {
       stockDrafts = buildStockDrafts(stocks);
@@ -440,29 +659,69 @@
       return;
     }
 
-    if (savedPlantPrefills.length > 0) {
+    if (savedPlantPrefills.length === 1) {
+      stockDrafts = [];
       sowingTarget = savedPlantPrefills[0];
       sowingLifecycleRef = null;
       step = 3;
       return;
     }
 
-    await onComplete(
-      null,
-      "Invoice saved. Add a Seed or Plants line to track it in Production.",
-    );
+    if (savedPlantPrefills.length > 1) {
+      stockDrafts = [];
+      sowingTarget = null;
+      sowingLifecycleRef = null;
+      step = 3;
+      return;
+    }
+
+    if (allPlantLines.length > 0) {
+      problem =
+        receiptWarning ||
+        "All plant lines on that invoice already have batches started.";
+      return;
+    }
+
+    const doneMessage = receiptWarning
+      ? `${receiptWarning} Add a Seed or Plants line to track it in Production.`
+      : "Invoice saved. Add a Seed or Plants line to track it in Production.";
+    await onComplete(null, doneMessage);
   }
 
   async function createNoInvoiceSeedStock(event: SubmitEvent) {
     event.preventDefault();
     problem = "";
+
+    // If this wizard already created the seed stock lot, reopen Step 2 without duplicating it.
+    if (createdNoInvoiceStockId) {
+      busy = true;
+      try {
+        await attempt(
+          async () => {
+            const detailRes = await api.GET("/api/seed-stock/{id}", {
+              params: { path: { id: createdNoInvoiceStockId! } },
+            });
+            if (detailRes.data?.item) {
+              stockDrafts = buildStockDrafts([detailRes.data.item]);
+              selectedStockIndex = 0;
+              step = 2;
+            }
+          },
+          (msg) => (problem = msg),
+        );
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+
     const amount = Number.parseFloat(quickAmount.trim());
     if (!quickDesc.trim()) {
-      problem = "Describe the seed packet or variety.";
+      problem = "Please describe the seed packet or variety.";
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      problem = "Enter an initial amount greater than zero.";
+      problem = "Please enter an amount greater than zero.";
       return;
     }
 
@@ -472,7 +731,7 @@
         async () => {
           const created = await api.POST("/api/seed-stock", {
             body: {
-              id: crypto.randomUUID(),
+              id: seedStockRequestId,
               description: quickDesc.trim(),
               unit: quickUnit,
               initialAmount: amount,
@@ -489,9 +748,10 @@
             },
           });
           if (!created.response.ok || !created.data?.id) {
-            problem = "Could not save that seed stock item.";
+            problem = "That seed stock item could not be saved.";
             return;
           }
+          createdNoInvoiceStockId = created.data.id;
           const detailRes = await api.GET("/api/seed-stock/{id}", {
             params: { path: { id: created.data.id } },
           });
@@ -515,6 +775,8 @@
 
   function startNoInvoiceBatch(source: Schemas["BatchSource"]) {
     problem = "";
+    stockDrafts = [];
+    savedPlantPrefills = [];
     sowingTarget = {
       supplierId: "",
       quantity: 0,
@@ -528,7 +790,7 @@
   async function createInlinePlant(index: number) {
     const draft = stockDrafts[index];
     if (!draft.newCommonName.trim()) {
-      problem = "Enter a common name for the new plant.";
+      problem = "Please enter a common name for the new plant.";
       return;
     }
     busy = true;
@@ -551,7 +813,7 @@
             },
           });
           if (!res.response.ok || !res.data?.id) {
-            problem = "Could not add that plant (it may already exist).";
+            problem = "That plant could not be added (it may already exist).";
             return;
           }
           const refreshed = await api.GET("/api/plants");
@@ -633,6 +895,14 @@
     sowingTarget = seedStockPrefill(draft.stock);
   }
 
+  function startSelectedPlantLine() {
+    const target =
+      savedPlantPrefills[selectedPlantIndex] ?? savedPlantPrefills[0];
+    if (!target) return;
+    sowingLifecycleRef = null;
+    sowingTarget = target;
+  }
+
   async function finishInSeedStore() {
     const target = stockDrafts[selectedStockIndex] ?? stockDrafts[0];
     const ref: LifecycleRef | null = target
@@ -646,8 +916,10 @@
     );
   }
 
-  async function handleStartBatchDone(message: string) {
-    await onComplete(sowingLifecycleRef, message);
+  async function handleStartBatchDone(message: string, batchId?: string) {
+    const ref: LifecycleRef | null =
+      sowingLifecycleRef ?? (batchId ? { kind: "batch", id: batchId } : null);
+    await onComplete(ref, message);
   }
 </script>
 
@@ -659,8 +931,8 @@
     <div>
       <h2>New plant lifecycle</h2>
       <p class="muted">
-        Start from a supplier invoice for unbroken UK Plant Passport provenance,
-        or record cuttings and existing seed seamlessly.
+        Start from a supplier invoice to keep your UK Plant Passport records
+        complete, or log cuttings and saved seed directly.
       </p>
     </div>
     <button type="button" class="secondary compact-btn" onclick={onCancel}>
@@ -673,9 +945,10 @@
     current={step}
     label="New plant lifecycle steps"
     {busy}
-    canVisit={(n) => n < step && !sowingTarget}
+    canVisit={(n) => n < step && !sowingTarget && (n > 1 || canReturnToStep1)}
     onSelect={(n) => {
-      if (n === 1 || n === 2) step = n;
+      if (n === 1 && canReturnToStep1) step = 1;
+      if (n === 2 && stockDrafts.length > 0) step = 2;
     }}
   />
 
@@ -695,7 +968,7 @@
       role="group"
       aria-label="Choose how to start this lifecycle"
     >
-      {#if isOwner}
+      {#if canUsePurchases}
         <button
           type="button"
           class="secondary origin-option"
@@ -706,7 +979,7 @@
           <strong>1. Upload supplier invoice</strong>
           <span class="muted">
             Upload a PDF or photo to read with AI or OCR, or type the invoice in
-            manually.
+            yourself.
           </span>
         </button>
         <button
@@ -718,7 +991,7 @@
           <PackageOpen size={18} aria-hidden="true" />
           <strong>2. Pick an existing invoice</strong>
           <span class="muted">
-            Select a supplier invoice already saved under Buying and continue
+            Choose a supplier invoice already saved under Buying and continue
             its lifecycle.
           </span>
         </button>
@@ -731,22 +1004,24 @@
       >
         <Sprout size={18} aria-hidden="true" />
         <strong>
-          {isOwner ? "3. Start without an invoice" : "Start a crop or seed lot"}
+          {canUsePurchases
+            ? "3. Start without an invoice"
+            : "Start a crop or seed lot"}
         </strong>
         <span class="muted">
-          Own cuttings, saved seed, or an older packet. You can link an invoice
-          later.
+          Log own cuttings, saved seed or an older packet. You can link an
+          invoice later.
         </span>
       </button>
     </div>
 
-    {#if originMode === "upload" && isOwner}
+    {#if originMode === "upload" && canUsePurchases}
       <div class="upload-dropzone stack">
         <div>
           <strong>Upload a supplier invoice PDF or photo</strong>
           <p class="muted">
-            Extracts the supplier, invoice reference, date, net and VAT, packet
-            counts, and lot details.
+            Reads the supplier, invoice reference, date, amounts, packet counts
+            and lot details for you to check.
           </p>
         </div>
         <div class="row upload-actions">
@@ -791,10 +1066,7 @@
             percent={readingState.percent}
             page={readingState.page}
             pages={readingState.pages}
-            onCancel={() => {
-              readAbort?.abort();
-              reading = false;
-            }}
+            onCancel={cancelRead}
           />
         {/if}
       </div>
@@ -847,7 +1119,7 @@
                 Add line
               </button>
             </div>
-            {#each draftLines as line (line.key)}
+            {#each draftLines as line, index (line.key)}
               <div class="card wizard-line-card">
                 <div class="wizard-line-grid">
                   <label class="span-wide">
@@ -884,16 +1156,39 @@
                       placeholder="0.00"
                     />
                   </label>
+                  {#if ratesKnown !== false}
+                    <label>
+                      VAT rate
+                      <select
+                        value={line.vatRate}
+                        onchange={(event) => {
+                          line.vatRate = Number(event.currentTarget.value);
+                          line.vatTyped = false;
+                        }}
+                      >
+                        {#each purchaseRates(formRates.standard, formRates.reduced, line.vatRate) as rate (rate)}
+                          <option value={rate}>{rate}%</option>
+                        {/each}
+                      </select>
+                    </label>
+                  {/if}
                   <label>
-                    VAT %
-                    <select
-                      bind:value={line.vatRate}
-                      onchange={() => (line.vatTyped = false)}
-                    >
-                      <option value={0}>0%</option>
-                      <option value={5}>5%</option>
-                      <option value={20}>20%</option>
-                    </select>
+                    VAT (£)
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      value={lineVats[index]}
+                      oninput={(event) => {
+                        line.vat = event.currentTarget.value;
+                        line.vatTyped = true;
+                      }}
+                      onblur={() => {
+                        if (ratesKnown !== false && line.vat.trim() === "") {
+                          line.vatTyped = false;
+                        }
+                      }}
+                      placeholder="0.00"
+                    />
                   </label>
                 </div>
                 {#if line.unsureReason}
@@ -920,14 +1215,14 @@
               Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} + VAT
               {money(vatPreview.vat.reduce((sum, item) => sum + item.vat, 0))})
             </span>
-            <button type="submit" disabled={busy}>
+            <button type="submit" disabled={busy || reading}>
               Save invoice &amp; continue to Step 2
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
         </form>
       {/if}
-    {:else if originMode === "existing" && isOwner}
+    {:else if originMode === "existing" && canUsePurchases}
       <div class="stack">
         <label>
           Find an existing supplier invoice
@@ -938,7 +1233,7 @@
           />
         </label>
         {#if filteredExisting.length === 0}
-          <p class="muted">No matching supplier invoices found.</p>
+          <p class="muted">No matching supplier invoices were found.</p>
         {:else}
           <div class="stack existing-list">
             {#each filteredExisting as purchase (purchase.id)}
@@ -1060,7 +1355,7 @@
             >
               <strong>Own cuttings from a mother plant</strong>
               <span class="muted">
-                Propagated on site. No purchase invoice required.
+                Propagated on site. No purchase invoice is needed.
               </span>
             </button>
             <button
@@ -1070,7 +1365,7 @@
             >
               <strong>Sow from seed straight away</strong>
               <span class="muted">
-                Create a batch directly (you can link an invoice later).
+                Start a batch now and link an invoice later if you have one.
               </span>
             </button>
             <button
@@ -1090,8 +1385,8 @@
   {:else if step === 2}
     <form class="stack" onsubmit={saveMatchesAndAdvance}>
       <p class="muted">
-        Match each seed lot to a plant in your catalogue and confirm its storage
-        place, lot code, and origin country for UK Plant Passports.
+        Match each seed lot to a plant in your catalogue and check its storage
+        place, lot reference and origin country.
       </p>
 
       {#each stockDrafts as draft, i (draft.stock.id)}
@@ -1103,7 +1398,7 @@
                 {formatSeedAmount(draft.stock.initialAmount, draft.stock.unit)}
                 {#if draft.stock.supplierName}
                   · {draft.stock.supplierName}{/if}
-                {#if isOwner && draft.stock.netCost != null}
+                {#if canUsePurchases && draft.stock.netCost != null}
                   · {money(Number(draft.stock.netCost))}{/if}
               </p>
             </div>
@@ -1219,15 +1514,22 @@
       {/each}
 
       <div class="row wizard-footer">
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (step = 1)}
-          disabled={busy}
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to Step 1
-        </button>
+        {#if canReturnToStep1}
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => (step = 1)}
+            disabled={busy}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back to Step 1
+          </button>
+        {:else}
+          <span class="muted">
+            Your invoice and seed stock are saved. Continue to store or sow
+            them.
+          </span>
+        {/if}
         <button type="submit" disabled={busy}>
           Save &amp; continue to Step 3
           <ArrowRight size={16} aria-hidden="true" />
@@ -1239,32 +1541,37 @@
       <div class="stack">
         <div class="row wizard-top">
           <p class="muted">
-            Start growing straight away. Saving drops you directly onto the live
-            lifecycle timeline.
+            Start a batch straight away. When you save, its live timeline opens
+            automatically.
           </p>
-          {#if stockDrafts.length > 0}
+          {#if stockDrafts.length > 0 || savedPlantPrefills.length > 1}
             <button
               type="button"
               class="secondary compact-btn"
               onclick={() => (sowingTarget = null)}
             >
-              Choose store instead
+              {stockDrafts.length > 0
+                ? "Choose another option"
+                : "Choose a different plant line"}
             </button>
           {/if}
         </div>
         <StartBatch
           prefill={sowingTarget}
-          onDone={(msg) => void handleStartBatchDone(msg)}
+          onDone={(msg, _eventId, _label, batchId) =>
+            void handleStartBatchDone(msg, batchId)}
           onCancel={() => {
-            if (stockDrafts.length > 0) {
+            if (stockDrafts.length > 0 || savedPlantPrefills.length > 1) {
               sowingTarget = null;
-            } else {
+            } else if (canReturnToStep1) {
               step = 1;
+            } else {
+              onCancel();
             }
           }}
         />
       </div>
-    {:else}
+    {:else if stockDrafts.length > 0}
       <div class="card stack growing-choice-card">
         <div>
           <h3>Store or start growing now?</h3>
@@ -1299,8 +1606,8 @@
             <PackageOpen size={18} aria-hidden="true" />
             <strong>Keep in seed store</strong>
             <span class="muted">
-              Finish here and open the lifecycle timeline at the Seed store
-              stage, ready to sow later.
+              Save this lot in your seed store and open its timeline so you can
+              sow from it later.
             </span>
           </button>
           <button
@@ -1311,18 +1618,74 @@
             <Sprout size={18} aria-hidden="true" />
             <strong>Sow a tray now</strong>
             <span class="muted">
-              Pick packets used, tray, location and count, then open the live
-              growing timeline.
+              Record how much seed you sow, the tray and where it is going, then
+              open the live timeline.
             </span>
           </button>
         </div>
 
+        {#if savedPlantPrefills.length > 0}
+          <div class="card stack mixed-plant-box">
+            <strong>This invoice also includes bought-in plants</strong>
+            {#if savedPlantPrefills.length > 1}
+              <label>
+                Plant line to start
+                <select bind:value={selectedPlantIndex}>
+                  {#each savedPlantPrefills as plantLine, i (plantLine.purchaseLineId ?? i)}
+                    <option value={i}>
+                      {plantLine.description} ({plantLine.quantity})
+                    </option>
+                  {/each}
+                </select>
+              </label>
+            {/if}
+            <div class="row">
+              <button
+                type="button"
+                class="secondary compact-btn"
+                onclick={startSelectedPlantLine}
+              >
+                <Sprout size={16} aria-hidden="true" />
+                Start batch for {savedPlantPrefills[selectedPlantIndex]
+                  ?.description}
+              </button>
+            </div>
+          </div>
+        {/if}
+
         {#if savedPurchaseId}
           <p class="muted">
             Linked automatically to your saved supplier invoice for UK Plant
-            Passport provenance.
+            Passport records.
           </p>
         {/if}
+      </div>
+    {:else if savedPlantPrefills.length > 0}
+      <div class="card stack growing-choice-card">
+        <div>
+          <h3>Choose a plant line from this invoice</h3>
+          <p class="muted">
+            Pick which unstarted plant line you want to log as a new batch now.
+          </p>
+        </div>
+        <div class="stack existing-list">
+          {#each savedPlantPrefills as plantLine, i (plantLine.purchaseLineId ?? i)}
+            <button
+              type="button"
+              class="secondary existing-row"
+              onclick={() => {
+                selectedPlantIndex = i;
+                startSelectedPlantLine();
+              }}
+            >
+              <div>
+                <strong>{plantLine.description}</strong>
+                <span class="muted">Quantity {plantLine.quantity}</span>
+              </div>
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          {/each}
+        </div>
       </div>
     {/if}
   {/if}
@@ -1371,6 +1734,11 @@
     border-color: var(--primary);
     box-shadow: 0 0 0 1px var(--primary);
     background: var(--surface);
+    color: var(--text);
+  }
+
+  .origin-option[aria-pressed="true"] .muted {
+    color: var(--muted);
   }
 
   .origin-option.primary-option {
@@ -1410,6 +1778,11 @@
     font-weight: 600;
     cursor: pointer;
     width: auto;
+  }
+
+  .button-like:focus-within {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
   }
 
   .button-like.primary-like {
@@ -1497,8 +1870,9 @@
     color: var(--growing-tag-text);
   }
 
-  .inline-plant-box {
-    background: var(--surface-subtle);
+  .inline-plant-box,
+  .mixed-plant-box {
+    background: var(--surface);
     padding: 0.8rem;
     gap: 0.6rem;
   }

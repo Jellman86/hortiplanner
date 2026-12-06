@@ -149,7 +149,11 @@
 
   type View =
     | { name: "home" }
-    | { name: "container"; label: string; fromProduction?: boolean }
+    | {
+        name: "container";
+        label: string;
+        fromProduction?: "lifecycles" | "trays" | false;
+      }
     | { name: "start"; prefill?: BatchPrefill }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
@@ -287,14 +291,25 @@
       case "home":
         return [{ label: "Record work" }];
       case "container":
-        return current.fromProduction
+        return current.fromProduction === "trays"
           ? [
               {
                 label: "Production",
+                go: () => again({ name: "manage", section: "lifecycles" }),
+              },
+              {
+                label: "Trays & bulk work",
                 go: () => again({ name: "production" }),
               },
             ]
-          : [recordWorkCrumb];
+          : current.fromProduction === "lifecycles"
+            ? [
+                {
+                  label: "Production",
+                  go: () => again({ name: "manage", section: "lifecycles" }),
+                },
+              ]
+            : [recordWorkCrumb];
       case "start":
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
@@ -610,7 +625,10 @@
     }
   }
 
-  function open(code: string, fromProduction = false) {
+  function open(
+    code: string,
+    fromProduction: "lifecycles" | "trays" | false = false,
+  ) {
     const scanned = code.trim();
 
     if (isPlaceCode(scanned)) {
@@ -903,7 +921,13 @@
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code) => open(code)}
+      onOpenTray={(code) =>
+        open(
+          code,
+          view.name === "manage" && view.section === "lifecycles"
+            ? "lifecycles"
+            : false,
+        )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
       onAsk={askAbout}
     />
@@ -950,7 +974,7 @@
   {:else if view.name === "production"}
     <Production
       initialStage={view.stage ?? null}
-      onOpen={(code) => open(code, true)}
+      onOpen={(code) => open(code, "trays")}
       onBack={() => (view = { name: "manage", section: "lifecycles" })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
@@ -980,9 +1004,11 @@
           ? () => (view = { name: "settings", page: "potSizes" })
           : undefined}
         onDone={finishWork}
-        onCancel={view.fromProduction
+        onCancel={view.fromProduction === "trays"
           ? () => (view = { name: "production" })
-          : goHome}
+          : view.fromProduction === "lifecycles"
+            ? () => (view = { name: "manage", section: "lifecycles" })
+            : goHome}
         onNotFound={(message) => {
           problem = message;
           void goHome();
@@ -1192,6 +1218,7 @@
                   section: "lifecycles",
                   lifecycleStage: mapProductionStageToLifecycleFilter(stage),
                 })}
+              onTrays={(stage) => (view = { name: "production", stage })}
               onMoney={() => (view = { name: "manage", section: "money" })}
             />
           </div>

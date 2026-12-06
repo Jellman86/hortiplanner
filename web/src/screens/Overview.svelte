@@ -22,10 +22,12 @@
   let {
     onOpen,
     onProduction,
+    onTrays,
     onMoney,
   }: {
     onOpen: (label: string) => void;
     onProduction?: (stage?: Stage | null) => void;
+    onTrays?: (stage?: Stage | null) => void;
     onMoney?: () => void;
   } = $props();
 
@@ -120,7 +122,7 @@
       <button
         type="button"
         class="stat-tile stat-tile-button"
-        onclick={() => onProduction?.(null)}
+        onclick={() => (onTrays ?? onProduction)?.(null)}
       >
         <strong>{trays.length}</strong><span
           >{trays.length === 1
@@ -190,10 +192,10 @@
                   {ready.length}
                   {ready.length === 1 ? "tray is" : "trays are"} ready to sell.
                 </p>
-                {#if onProduction}
+                {#if onTrays || onProduction}
                   <button
                     class="link-button"
-                    onclick={() => onProduction("Ready")}
+                    onclick={() => (onTrays ?? onProduction)?.("Ready")}
                     >See ready trays <ArrowRight
                       size={16}
                       aria-hidden="true"
