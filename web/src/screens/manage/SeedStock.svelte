@@ -25,6 +25,8 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { BatchPrefill } from "../../lib/work";
@@ -730,6 +732,7 @@
           class={filter === "needs-checking" ? "" : "secondary"}
           aria-pressed={filter === "needs-checking"}
           onclick={() => (filter = "needs-checking")}
+          use:tooltip={helpCopy.seedStock.needsChecking}
         >
           Needs checking ({checkingCount})
         </button>
@@ -784,6 +787,9 @@
             onOpenLifecycle
               ? onOpenLifecycle({ kind: "seed-stock", id: item.id })
               : openDetail(item.id)}
+          use:tooltip={onOpenLifecycle
+            ? helpCopy.seedStock.openLifecycle
+            : helpCopy.seedStock.openDetails}
         >
           {item.plantName ?? item.description}
         </button>
@@ -844,6 +850,7 @@
             type="button"
             class={`inline-btn ${btnClass}`}
             onclick={() => onStartBatch(seedStockPrefill(item))}
+            use:tooltip={helpCopy.seedStock.sowFromThis}
           >
             <Sprout size={16} aria-hidden="true" />
             Sow from this
@@ -854,6 +861,7 @@
             type="button"
             class={`secondary inline-btn ${btnClass}`}
             onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+            use:tooltip={helpCopy.seedStock.openLifecycle}
           >
             <GitCommitVertical size={16} aria-hidden="true" />
             Open lifecycle
@@ -864,6 +872,7 @@
             type="button"
             class={`secondary inline-btn ${btnClass}`}
             onclick={() => onOpenPlant(item.plantId!)}
+            use:tooltip={helpCopy.seedStock.plantInfo}
           >
             <Flower2 size={16} aria-hidden="true" />
             Plant info
@@ -873,6 +882,7 @@
           type="button"
           class={`secondary inline-btn ${btnClass}`}
           onclick={() => openDetail(item.id)}
+          use:tooltip={helpCopy.seedStock.openDetails}
         >
           Open details
           <ArrowRight size={16} aria-hidden="true" />

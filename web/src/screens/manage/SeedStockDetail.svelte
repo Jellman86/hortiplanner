@@ -25,6 +25,8 @@
     type SeedStockDetail,
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { money, type BatchPrefill } from "../../lib/work";
@@ -348,6 +350,7 @@
           type="button"
           disabled={busy}
           onclick={() => onStartBatch(seedStockPrefill(item))}
+          use:tooltip={helpCopy.seedStock.sowFromThis}
         >
           <Sprout size={16} aria-hidden="true" />
           Sow from this
@@ -359,6 +362,7 @@
           class="secondary"
           disabled={busy}
           onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+          use:tooltip={helpCopy.seedStock.openLifecycle}
         >
           <GitCommitVertical size={16} aria-hidden="true" />
           Open lifecycle
@@ -370,6 +374,7 @@
           class="secondary"
           disabled={busy}
           onclick={() => onOpenPlant(item.plantId!)}
+          use:tooltip={helpCopy.seedStock.plantInfo}
         >
           <Flower2 size={16} aria-hidden="true" />
           Plant info

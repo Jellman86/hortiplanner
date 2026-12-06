@@ -208,10 +208,6 @@ export const helpCopy = {
     } satisfies Record<LifecycleStageFilter, string>,
     milestoneStops: {
       Bought:
-        "This shows whether this seed lot is linked back to the supplier invoice it was bought on.",
-      Origin:
-        "This shows where this batch came from, including the supplier invoice or country of origin.",
-      "Seed store":
         "This shows how much of the bought seed is still waiting in store and whether it is matched to a plant.",
       Started: "This shows how many batches have been started from this crop.",
       Sown: "This shows how many sowing batches have been started from this seed lot.",
@@ -220,6 +216,32 @@ export const helpCopy = {
         "This shows how many live plants are currently growing across active trays and pots.",
       Sold: "This shows how many plants from this crop have been sold to customers.",
     } satisfies Record<string, string>,
+  },
+
+  money: {
+    addTakings:
+      "Record a single total for what the shop or market till took on a day.",
+    exportCsv:
+      "Download a spreadsheet with net, VAT and total columns for every taking, bill and trade invoice.",
+    vatToggle:
+      "Switch between amounts before VAT and full totals with VAT. Hortiplanner starts on whichever fits your VAT registration.",
+    cashCurve:
+      "Bars show monthly income and spending, while the dark line tracks your running net total across winter stock buying and spring sales.",
+    spendingMix:
+      "See how much of your spending in this period went on compost and pots compared with seeds and bought-in young plants.",
+  },
+
+  seedStock: {
+    needsChecking:
+      "Filter to packets that still need a plant match, storage place, sow-by date, passport or balance check.",
+    sowFromThis:
+      "Start sowing a new batch from this seed lot with the plant, supplier, lot and seed cost already filled in.",
+    openLifecycle:
+      "Open the full crop story for this seed lot, from supplier invoice through seed store to sown trays and sales.",
+    plantInfo:
+      "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
+    openDetails:
+      "Open full seed packet details to edit amounts, update balances or record received plant passports.",
   },
 } as const;
 

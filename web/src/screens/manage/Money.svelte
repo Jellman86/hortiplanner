@@ -27,11 +27,14 @@
     type VatMode,
   } from "../../lib/money";
   import type { Column } from "../../lib/table";
+  import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { money } from "../../lib/work";
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
   import DayPicker from "../DayPicker.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
   import SeasonalCashChart from "./SeasonalCashChart.svelte";
 
@@ -230,11 +233,16 @@
         type="button"
         aria-expanded={takingFormOpen}
         onclick={toggleTakingForm}
+        use:tooltip={helpCopy.money.addTakings}
       >
         <Plus size={16} aria-hidden="true" />
         Add a day's takings
       </button>
-      <a class="button secondary" href="/api/money/export.csv" download
+      <a
+        class="button secondary"
+        href="/api/money/export.csv"
+        download
+        use:tooltip={helpCopy.money.exportCsv}
         ><FileDown size={16} aria-hidden="true" /> Download the takings and spending
         for the accountant (CSV)</a
       >
@@ -299,7 +307,10 @@
         </div>
 
         <div class="control-group">
-          <p class="control-label" id="ledger-vat-label">VAT on figures</p>
+          <div class="label-with-help">
+            <p class="control-label" id="ledger-vat-label">VAT on figures</p>
+            <HelpTip topic="VAT on figures" text={helpCopy.money.vatToggle} />
+          </div>
           <div
             class="segmented two"
             role="group"
@@ -367,7 +378,13 @@
       <div class="money-analytics">
         {#if showSpendingMix}
           <section class="card stack spending-mix">
-            <h2>Where the money went</h2>
+            <div class="heading-with-help">
+              <h2>Where the money went</h2>
+              <HelpTip
+                topic="spending categories"
+                text={helpCopy.money.spendingMix}
+              />
+            </div>
             <p class="muted">
               How spending in this period was split across what you bought.
             </p>
@@ -512,6 +529,19 @@
     color: var(--muted);
     font-size: 0.85rem;
     font-weight: 600;
+    margin: 0;
+  }
+
+  .label-with-help,
+  .heading-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .heading-with-help h2 {
+    margin: 0;
   }
 
   .ledger-vat-note {

@@ -11,7 +11,9 @@
     type LedgerSeries,
     type MilestonePillRequest,
   } from "../../lib/money";
+  import { helpCopy } from "../../lib/helpCopy";
   import { money } from "../../lib/work";
+  import HelpTip from "../HelpTip.svelte";
 
   let {
     series,
@@ -213,7 +215,10 @@
 >
   <div class="cash-head">
     <div class="stack tight">
-      <h2 id="cash-flow-heading">Seasonal cash flow</h2>
+      <div class="heading-with-help">
+        <h2 id="cash-flow-heading">Seasonal cash flow</h2>
+        <HelpTip topic="seasonal cash flow" text={helpCopy.money.cashCurve} />
+      </div>
       <p class="muted">{periodLabel} ({vatLabel.toLowerCase()}).</p>
     </div>
     {#if series.rows.length > 0}
@@ -710,6 +715,17 @@
 
   .inspector-metrics dd.negative {
     color: var(--problem);
+  }
+
+  .heading-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .heading-with-help h2 {
+    margin: 0;
   }
 
   @container page (min-width: 44rem) {

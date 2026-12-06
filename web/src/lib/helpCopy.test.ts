@@ -66,6 +66,12 @@ describe("plain-English help copy", () => {
     expect(helpCopy.terms.lostPlantsValue).toBeTruthy();
     expect(helpCopy.terms.xylellaHost).toBeTruthy();
     expect(helpCopy.terms.protectedVariety).toBeTruthy();
+    expect(
+      Object.values(helpCopy.money).every((s) => s.trim().length > 0),
+    ).toBe(true);
+    expect(
+      Object.values(helpCopy.seedStock).every((s) => s.trim().length > 0),
+    ).toBe(true);
   });
 
   it("uses plain UK English sentences without em dashes or system jargon", () => {
