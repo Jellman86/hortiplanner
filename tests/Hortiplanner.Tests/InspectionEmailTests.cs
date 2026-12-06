@@ -558,4 +558,63 @@ public sealed class InspectionEmailTests(PostgresFixture database)
 
     private static void AssertCheckStatus(JsonElement report, string key, string expected) =>
         Assert.Equal(expected, FindCheck(report, key).GetProperty("status").GetString());
+
+    [Fact]
+    public async Task Confirmed_own_or_leftover_seed_batch_passes_inspection_batch_provenance()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plantId = await CreatePlantAsync(nursery.Owner, "Scabiosa", "Blue Note", "Scabiosa columbaria", false);
+
+        var startedFree = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-3),
+            plantId,
+            quantity = 20,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+        }));
+        var freeBatchId = startedFree.GetProperty("batchId").GetGuid();
+
+        var startedUnanswered = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-2),
+            plantId,
+            quantity = 15,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+        }));
+        var unansweredBatchId = startedUnanswered.GetProperty("batchId").GetGuid();
+
+        var initialReport = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(initialReport, "batch-provenance", "Fail");
+        Assert.Equal(2, FindCheck(initialReport, "batch-provenance").GetProperty("count").GetInt32());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{freeBatchId}/costs", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "Free",
+        }));
+
+        var middleReport = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(middleReport, "batch-provenance", "Fail");
+        Assert.Equal(1, FindCheck(middleReport, "batch-provenance").GetProperty("count").GetInt32());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/batches/{unansweredBatchId}/costs", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "NotKnown",
+        }));
+
+        var finalReport = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(finalReport, "batch-provenance", "Pass");
+        Assert.Equal(0, FindCheck(finalReport, "batch-provenance").GetProperty("count").GetInt32());
+    }
 }

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hortiplanner.Api.Data.Migrations
 {
     [DbContext(typeof(HortiplannerDbContext))]
-    [Migration("20261206202238_AssistantShareBusinessData")]
+    [Migration("20261206212255_AssistantShareBusinessData")]
     partial class AssistantShareBusinessData
     {
         /// <inheritdoc />
@@ -943,6 +943,68 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("customers", (string)null);
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.EmailDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ErrorSummary")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error_summary");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Recipients")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("recipients");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("SentBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sent_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_deliveries");
+
+                    b.HasIndex("SentAt")
+                        .HasDatabaseName("ix_email_deliveries_sent_at");
+
+                    b.HasIndex("SentBy")
+                        .HasDatabaseName("ix_email_deliveries_sent_by");
+
+                    b.ToTable("email_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest')");
+
+                            t.HasCheckConstraint("ck_email_deliveries_status", "status IN ('Sent', 'Failed')");
+                        });
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1717,6 +1779,57 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("email");
 
+                    b.Property<bool>("EmailDigestEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_digest_enabled");
+
+                    b.Property<string>("EmailDigestFrequency")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("email_digest_frequency");
+
+                    b.Property<string>("EmailDigestRecipients")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("email_digest_recipients");
+
+                    b.Property<string>("EmailFromAddress")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("email_from_address");
+
+                    b.Property<string>("EmailFromName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("email_from_name");
+
+                    b.Property<DateTimeOffset?>("EmailLastDigestSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_last_digest_sent_at");
+
+                    b.Property<string>("EmailSmtpHost")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("email_smtp_host");
+
+                    b.Property<string>("EmailSmtpPassword")
+                        .HasColumnType("text")
+                        .HasColumnName("email_smtp_password");
+
+                    b.Property<int?>("EmailSmtpPort")
+                        .HasColumnType("integer")
+                        .HasColumnName("email_smtp_port");
+
+                    b.Property<string>("EmailSmtpSecurity")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("email_smtp_security");
+
+                    b.Property<string>("EmailSmtpUsername")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("email_smtp_username");
+
                     b.PrimitiveCollection<string[]>("FeaturesOff")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -1781,6 +1894,12 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("nursery_settings", null, t =>
                         {
+                            t.HasCheckConstraint("ck_nursery_settings_email_digest_frequency", "email_digest_frequency IS NULL OR email_digest_frequency IN ('Daily', 'Weekly')");
+
+                            t.HasCheckConstraint("ck_nursery_settings_email_smtp_port", "email_smtp_port IS NULL OR (email_smtp_port BETWEEN 1 AND 65535)");
+
+                            t.HasCheckConstraint("ck_nursery_settings_email_smtp_security", "email_smtp_security IS NULL OR email_smtp_security IN ('StartTls', 'SslOnConnect', 'None')");
+
                             t.HasCheckConstraint("ck_nursery_settings_single", "id = 1");
                         });
                 });
@@ -3698,6 +3817,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_count_adjustments_events_event_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.EmailDelivery", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("SentBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_email_deliveries_asp_net_users_sent_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Event", b =>

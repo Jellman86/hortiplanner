@@ -646,13 +646,13 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
-            "Record work (trays, Needs a look, New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "Record work (Lifecycle Bench, trays, Needs a look with Alerts and Missing details, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))
         {
             parts.Add(context.IsOwner
-                ? "Plant passports (Plant health register, Received passports, Issued passports, Consignments)"
+                ? "Plant passports (Plant health register with Inspection readiness, Received passports, Issued passports, Consignments)"
                 : "Plant passports (Plant health register, Received passports)");
         }
 
@@ -703,7 +703,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details, Features, Team, Ask Hortiplanner, Data and backups, API access)");
+        parts.Add("Settings (Nursery details, Email & alerts, Features, Team, Ask Hortiplanner, Data and backups, API access)");
     }
 
     /// <summary>

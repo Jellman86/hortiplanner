@@ -3,7 +3,7 @@
 Hortiplanner splits configuration into two layers:
 
 - **Deployment settings** passed as container environment variables (database connection, hostname, timezone, optional OCR sidecar, optional OIDC defaults, Data Protection certificate, and evaluation mode).
-- **Nursery settings** changed inside the app under **Settings** (nursery details, enabled features, sign-in level, staff accounts, printers, label sizes, sensors, maps, and AI assistant).
+- **Nursery settings** changed inside the app under **Settings** (nursery details, email and alerts, enabled features, sign-in level, staff accounts, printers, label sizes, sensors, maps, and AI assistant).
 
 ## Environment variables
 
@@ -23,6 +23,15 @@ Hortiplanner splits configuration into two layers:
 | `Oidc__DisplayName` | No | Default sign-in label | Button label shown on the sign-in screen (for example your nursery name). |
 | `Oidc__OwnerGroup` | No | None | Optional OIDC group name whose members automatically receive owner permissions. |
 | `Demo__Enabled` | No | `false` | Set to `true` only on evaluation deployments to enable loading example data and clearing records in **Settings** > **Data and backups**. Keep `false` for real records. |
+| `Email__Disabled` | No | `false` | Set to `true` (for example on staging or backup-restore drills) to block all outgoing SMTP emails, tests, checklists, and scheduled digests cleanly without changing saved settings. |
+| `Email__SmtpHost` | No | None | Optional deployment-level SMTP server hostname used when in-app **Settings** > **Email & alerts** has no saved host. |
+| `Email__SmtpPort` | No | `587` | Optional deployment-level SMTP port (`587` for StartTLS, `465` for SSL on connect). |
+| `Email__SmtpSecurity` | No | `StartTls` | Optional SMTP transport security mode: `StartTls`, `SslOnConnect`, or `None`. |
+| `Email__SmtpUsername` | No | None | Optional deployment-level SMTP login username. |
+| `Email__SmtpPassword` | No | None | Optional deployment-level SMTP login password (never exposed to browsers). |
+| `Email__FromAddress` | No | None | Optional default sender email address when using environment SMTP fallback. |
+| `Email__FromName` | No | Nursery name | Optional sender display name for outgoing emails. |
+| `Email__DigestWorker` | No | `true` | Set to `false` to disable the background scheduled email digest worker in this container while keeping manual test emails and inspection checklists active. |
 | `Typst__Path` | No | `typst` | Path to the Typst binary used for PDF labels and bench cards. Already on `PATH` in the published container image. |
 
 ## Sign-in levels and staff access
@@ -46,8 +55,17 @@ Open **Settings** > **Features** to hide sections your nursery does not need (su
 Under **Settings** > **API access** (owner only), you can create permanent API tokens so external tools, scripts, and MCP-compatible AI clients can connect to Hortiplanner's REST API or its built-in Streamable HTTP MCP endpoint (`/mcp`) with an `Authorization: Bearer hp_live_...` header.
 
 - **Read only** tokens can call GET, HEAD, and OPTIONS routes and read-only MCP tools (write tools stay hidden from `tools/list`).
-- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock, and provenance links through MCP and update nursery records under the owner account with full change audit history.
+- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock, provenance links, and upload original PDF/image purchase receipts (`upload_purchase_receipt`) through MCP and update nursery records under the owner account with full change audit history.
 - API tokens can never access account credentials, staff management, nursery settings, external sign-in settings, Ask Hortiplanner keys or spend, sensor keys, map keys, bench stations, or other API tokens. Revoking a token ends access straight away.
+
+## Email & alerts
+
+Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP mail so Hortiplanner can email pre-inspection checklists and automated alert digests:
+
+- **SMTP configuration and security:** enter your SMTP server hostname, port, security mode (`StartTls`, `SslOnConnect`, or `None`), username, optional password (encrypted at rest using ASP.NET Core Data Protection keys and never sent back to browsers), sender address, and sender display name, or supply deployment defaults through `Email__*` environment variables.
+- **Test emails and inspection checklists:** send a test email from **Settings** > **Email & alerts**, or send a formatted pre-inspection readiness checklist directly from **Plant passports** > **Plant health register** > **Inspection readiness** to one or more recipients.
+- **Scheduled daily or weekly digests:** turn on scheduled digests, choose `Daily` or `Weekly`, enter recipient addresses, or trigger an immediate digest with **Send summary now**. An email delivery history log tracks every manual, checklist, and digest send.
+- **Safety switch for test/restore environments:** setting `Email__Disabled=true` blocks all outgoing mail across test sends, checklists, and background digests.
 
 ## Printing and labels
 

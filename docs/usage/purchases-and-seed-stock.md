@@ -71,8 +71,9 @@ Open **Seed store** (the **Seed stock** screen) to see packets, seeds, and grams
 ### Balances, drawdown, and cost sharing
 
 - Filter the list by **In stock**, **Needs checking**, or **Finished**, and open **Open lifecycle**, **Plant info**, **Sow from this**, or **Details** directly from the table or cards.
-- **Needs checking** highlights packets missing a linked plant, needing a received UK Plant Passport, approaching or past their sow-by date, or needing a balance check.
+- **Needs checking** highlights packets missing a linked plant, needing a received UK Plant Passport, approaching or past their sow-by date, or needing a balance check. Both **Seed stock details** and the **Needs a look** > **Missing details** queue let you confirm exact remaining packets (`0`, presets, or a custom count and seeds per packet), automatically sharing the adjusted seed cost across earlier unmeasured sowings.
 - When you start a batch from **Seed stock**, Hortiplanner draws down the amount sown (whole packets, half or part packets, exact seed counts, or grams) and allocates a proportional share of the seed cost to the new batch. Unmeasured sowings (such as part of a packet or an unknown amount) keep the remaining amount marked with `(check packet)` until someone counts or reconciles the packet.
 - Remaining balances are derived from the starting quantity, sowing events, and any manual adjustments. Purchase costs stay hidden from staff and bench sessions.
+- **Own or leftover seed without an invoice:** if you sow saved or leftover seed with no supplier invoice, confirming its cost under **Costs to fill in**, on the tray, or with **Own or leftover seed** in the crop lifecycle clears the missing-invoice provenance warning while keeping genuine invoice gaps flagged. Non-regulated ornamental seed shows ready for passports once counted, while regulated crops (such as tomato or pepper) still require a held received passport first.
 
 ![Seed stock ledger showing search, In stock / Needs checking / Finished filters, remaining packet and gram balances, and Sow from this actions](../images/seed-stock-desktop-light.png)

@@ -24,14 +24,18 @@ public sealed class AssistantHelpDocsTests
         Assert.NotEmpty(AssistantHelpDocs.Search("production lifecycle timeline", "daily-work", isOwner: true, []));
         Assert.NotEmpty(AssistantHelpDocs.Search("money ledger profit", "money", isOwner: true, []));
         Assert.NotEmpty(AssistantHelpDocs.Search("MCP token API access", "configuration", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("inspection readiness", "passports", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("email alerts smtp", "email", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("missing details bell", "daily-work", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("lifecycle bench", "daily-work", isOwner: true, []));
     }
 
     [Fact]
     public void Help_doc_search_filters_by_role_and_enabled_features()
     {
-        var staffMatches = AssistantHelpDocs.Search("money invoices purchases api token", topic: null, isOwner: false, []);
+        var staffMatches = AssistantHelpDocs.Search("money invoices purchases api token email alerts", topic: null, isOwner: false, []);
         Assert.DoesNotContain(staffMatches, match =>
-            match.Topic is "configuration" || match.Heading.Contains("Money", StringComparison.OrdinalIgnoreCase));
+            match.Topic is "configuration" || match.Heading.Contains("Money", StringComparison.OrdinalIgnoreCase) || match.Heading.Contains("Email", StringComparison.OrdinalIgnoreCase));
 
         var withoutPassports = AssistantHelpDocs.Search("plant passport consignments", topic: null, isOwner: true, [NurseryFeature.Passports]);
         Assert.DoesNotContain(withoutPassports, match => string.Equals(match.Topic, "passports", StringComparison.Ordinal));

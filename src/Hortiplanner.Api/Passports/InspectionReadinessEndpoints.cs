@@ -466,14 +466,14 @@ internal static class InspectionReadinessEndpoints
             return new InspectionCheck("batch-provenance", "Batch supplier and invoice links", "Pass", "Required", "There are no active growing batches missing supplier or invoice details.", 0, "lifecycles", []);
         }
 
-        var (suppliers, activePurchaseLines) = await LoadProvenanceLookupsAsync(db, activeBatches, seedStockById, cancellationToken);
+        var lookups = await LoadProvenanceLookupsAsync(db, activeBatches, seedStockById, cancellationToken);
         var gapItems = new List<InspectionCheckItem>();
         var totalGaps = 0;
 
         foreach (var batch in activeBatches)
         {
             var stock = batch.SeedStockId is { } sid ? seedStockById.GetValueOrDefault(sid) : null;
-            var item = EvaluateBatchProvenance(batch, stock, plants, suppliers, activePurchaseLines);
+            var item = EvaluateBatchProvenance(batch, stock, plants, lookups);
             if (item is null)
             {
                 continue;
@@ -499,7 +499,13 @@ internal static class InspectionReadinessEndpoints
             : new InspectionCheck("batch-provenance", "Batch supplier and invoice links", "Pass", "Required", "Every active growing batch has complete supplier, origin and invoice links.", 0, "lifecycles", []);
     }
 
-    private static async Task<(Dictionary<Guid, string> Suppliers, HashSet<Guid> ActivePurchaseLines)> LoadProvenanceLookupsAsync(
+    private sealed record ProvenanceLookups(
+        Dictionary<Guid, string> Suppliers,
+        HashSet<Guid> ActivePurchaseLines,
+        HashSet<Guid> AnsweredBatchIds,
+        HashSet<Guid> AnsweredSeedStockIds);
+
+    private static async Task<ProvenanceLookups> LoadProvenanceLookupsAsync(
         HortiplannerDbContext db,
         List<Batch> activeBatches,
         Dictionary<Guid, SeedStockReads.SeedStockResponse> seedStockById,
@@ -528,22 +534,29 @@ internal static class InspectionReadinessEndpoints
                 .Select(row => row.Id)
                 .ToListAsync(cancellationToken)).ToHashSet();
 
-        return (suppliers, activePurchaseLines);
+        var (answeredBatches, answeredStocks, _) = await LifecycleEndpoints.LoadProvenanceSetsAsync(
+            seedStockById.Keys.ToArray(),
+            activeBatches.Select(b => b.Id).ToArray(),
+            db,
+            cancellationToken);
+
+        return new ProvenanceLookups(suppliers, activePurchaseLines, answeredBatches, answeredStocks);
     }
 
     private static InspectionCheckItem? EvaluateBatchProvenance(
         Batch batch,
         SeedStockReads.SeedStockResponse? stock,
         Dictionary<Guid, Data.Plant> plants,
-        Dictionary<Guid, string> suppliers,
-        HashSet<Guid> activePurchaseLines)
+        ProvenanceLookups lookups)
     {
         var reasons = new List<string>();
         var effectiveSupplierId = stock?.SupplierId ?? batch.SupplierId;
         var effectiveLineId = stock?.PurchaseLineId ?? batch.PurchaseLineId;
-        var hasActivePurchase = effectiveLineId is { } lid && activePurchaseLines.Contains(lid);
+        var hasActivePurchase = effectiveLineId is { } lid && lookups.ActivePurchaseLines.Contains(lid);
+        var confirmedWithoutInvoice = batch.Source == BatchSource.SeedLot
+            && ((stock is not null && lookups.AnsweredSeedStockIds.Contains(stock.Id)) || lookups.AnsweredBatchIds.Contains(batch.Id));
 
-        if (batch.Source is BatchSource.SeedLot or BatchSource.BoughtIn)
+        if (batch.Source is BatchSource.SeedLot or BatchSource.BoughtIn && !confirmedWithoutInvoice)
         {
             if (effectiveSupplierId is null)
             {
@@ -563,11 +576,17 @@ internal static class InspectionReadinessEndpoints
             reasons.Add("missing country of origin");
         }
 
-        if (reasons.Count == 0)
-        {
-            return null;
-        }
+        return reasons.Count == 0 ? null : FormatProvenanceItem(batch, stock, effectiveSupplierId, plants, lookups.Suppliers, reasons);
+    }
 
+    private static InspectionCheckItem FormatProvenanceItem(
+        Batch batch,
+        SeedStockReads.SeedStockResponse? stock,
+        Guid? effectiveSupplierId,
+        Dictionary<Guid, Data.Plant> plants,
+        Dictionary<Guid, string> suppliers,
+        List<string> reasons)
+    {
         var plantName = plants.TryGetValue(batch.PlantId, out var plant) ? FormatPlantName(plant) : batch.TraceabilityCode;
         var supplierName = effectiveSupplierId is { } supId ? suppliers.GetValueOrDefault(supId) : null;
         var lotRef = !string.IsNullOrWhiteSpace(batch.SourceReference) ? batch.SourceReference.Trim()

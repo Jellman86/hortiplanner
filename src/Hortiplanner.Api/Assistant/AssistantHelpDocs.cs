@@ -41,6 +41,7 @@ internal static partial class AssistantHelpDocs
         ["passports"] = "passports",
         ["plant-passports"] = "passports",
         ["plant-health"] = "passports",
+        ["inspection"] = "passports",
         ["consignments"] = "passports",
         ["printing-and-costs"] = "printing-and-costs",
         ["printing"] = "printing-and-costs",
@@ -54,8 +55,12 @@ internal static partial class AssistantHelpDocs
         ["configuration"] = "configuration",
         ["settings"] = "configuration",
         ["setup"] = "configuration",
+        ["email"] = "configuration",
         ["api"] = "configuration",
         ["mcp"] = "configuration",
+        ["alerts"] = "daily-work",
+        ["resolve"] = "daily-work",
+        ["needs"] = "daily-work",
     };
 
     internal static IReadOnlyList<HelpSection> AllSections => CachedSections.Value;
@@ -297,7 +302,7 @@ internal static partial class AssistantHelpDocs
             },
             "passports" => heading switch
             {
-                "Consignments and packages" or "Tracing and the Plant health register" => (true, [NurseryFeature.Passports]),
+                "Consignments and packages" or "Tracing and the Plant health register" or "Inspection readiness" => (true, [NurseryFeature.Passports]),
                 _ => (false, [NurseryFeature.Passports]),
             },
             "printing-and-costs" => heading switch
