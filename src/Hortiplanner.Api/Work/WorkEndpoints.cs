@@ -719,11 +719,25 @@ internal static partial class WorkEndpoints
         return result;
     }
 
-    private static bool IsValidTransferRequest(TransferRequest request) =>
-        IsValidQuantity(request.Quantity)
-        && request.Type is EventType.PottedOn or EventType.PrickedOut
-        && (!request.KeepUncounted || (request.LeftInTray is null && !request.LeftRough))
-        && (!request.LeftRough || request.LeftInTray is > 0);
+    private static bool IsValidTransferRequest(TransferRequest request)
+    {
+        if (!IsValidQuantity(request.Quantity))
+        {
+            return false;
+        }
+
+        if (request.Type is not (EventType.PottedOn or EventType.PrickedOut))
+        {
+            return false;
+        }
+
+        if (request.KeepUncounted)
+        {
+            return request.LeftInTray is null && !request.LeftRough;
+        }
+
+        return !request.LeftRough || request.LeftInTray is > 0;
+    }
 
     private static Conflict<WorkRefused>? ValidateTransferCounting(TransferRequest request, bool isNotCounted, bool isRough)
     {

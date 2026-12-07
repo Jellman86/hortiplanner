@@ -766,22 +766,34 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
                     || e.Type == EventType.Corrected),
                 line => line.EventId,
                 e => e.Id,
-                (line, e) => new { line, e })
-            .Where(row => row.line.QuantityChange == 0
-                || (row.e.ContainerId != null
-                    && row.line.ContainerId != row.e.ContainerId
-                    && row.line.QuantityChange < 0))
+                (line, e) => new
+                {
+                    LineContainerId = line.ContainerId,
+                    line.BatchId,
+                    line.QuantityChange,
+                    EventId = e.Id,
+                    e.Type,
+                    e.CorrectsEventId,
+                    EventContainerId = e.ContainerId,
+                    e.OccurredAt,
+                    e.RecordedAt,
+                    e.Payload,
+                })
+            .Where(row => row.QuantityChange == 0
+                || (row.EventContainerId != null
+                    && row.EventContainerId.Value != row.LineContainerId
+                    && row.QuantityChange < 0))
             .Select(row => new UncountedCandidate(
-                row.line.ContainerId,
-                row.line.BatchId,
-                row.line.QuantityChange,
-                row.e.Id,
-                row.e.Type,
-                row.e.CorrectsEventId,
-                row.e.ContainerId,
-                row.e.OccurredAt,
-                row.e.RecordedAt,
-                row.e.Payload))
+                row.LineContainerId,
+                row.BatchId,
+                row.QuantityChange,
+                row.EventId,
+                row.Type,
+                row.CorrectsEventId,
+                row.EventContainerId,
+                row.OccurredAt,
+                row.RecordedAt,
+                row.Payload))
             .ToListAsync(cancellationToken);
 
     private Task<List<SettledCandidate>> LoadSettledStateEventsAsync(List<Guid> containers, CancellationToken cancellationToken) =>
