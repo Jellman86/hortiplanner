@@ -11491,6 +11491,12 @@
               "null",
               "string"
             ]
+          },
+          "botanicalHint": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

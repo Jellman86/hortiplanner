@@ -26,7 +26,9 @@ internal static partial class SeedLineParser
         string? DisplayName = null,
         string? SupplierCode = null,
         InlinePassportDetails? InlinePassport = null,
-        string? ExtraNotes = null);
+        string? ExtraNotes = null,
+        string? BotanicalHint = null);
+
     private static readonly string[] SundryPhrases =
     [
         "seed compost",
@@ -68,28 +70,6 @@ internal static partial class SeedLineParser
         "fertilizer",
     ];
 
-    public static bool IsSundryCue(string description)
-    {
-        var scrubbed = BenignSundryMentionRegex().Replace(description.Trim(), " ").ToLowerInvariant();
-        return SundryPhrases.Any(phrase => scrubbed.Contains(phrase, StringComparison.Ordinal))
-            || SundryWordRegex().IsMatch(scrubbed);
-    }
-
-    public static bool IsVegetativeStockCue(string description) =>
-        !string.IsNullOrWhiteSpace(description) && VegetativeStockRegex().IsMatch(description);
-
-    public static bool IsSeedCue(string description)
-    {
-        if (string.IsNullOrWhiteSpace(description) || IsSundryCue(description) || IsVegetativeStockCue(description))
-        {
-            return false;
-        }
-
-        return MatchSeedCount(description) is not null
-            || PacketCueRegex().IsMatch(description)
-            || MatchGrams(description) is not null;
-    }
-
     private static readonly HashSet<string> LotStopwords = new(StringComparer.OrdinalIgnoreCase)
     {
         "below",
@@ -118,6 +98,133 @@ internal static partial class SeedLineParser
         "UK",
     };
 
+    private static readonly HashSet<string> SeoSegmentStopwords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "perennial",
+        "annual",
+        "biennial",
+        "hardy",
+        "half",
+        "flower",
+        "flowers",
+        "vegetable",
+        "vegetables",
+        "veg",
+        "herb",
+        "herbs",
+        "variety",
+        "varieties",
+        "free",
+        "delivery",
+        "finest",
+        "stunning",
+        "elegant",
+        "fragrant",
+        "aromatic",
+        "rare",
+        "tall",
+        "compact",
+        "dwarf",
+        "fast",
+        "growing",
+        "early",
+        "bloom",
+        "blooms",
+        "flowering",
+        "simple",
+        "to",
+        "grow",
+        "sweet",
+        "fresh",
+        "large",
+        "cutting",
+        "bedding",
+        "for",
+        "pots",
+        "and",
+        "&",
+        "garden",
+        "gardens",
+        "seed",
+        "seeds",
+        "red",
+        "white",
+        "blue",
+        "yellow",
+        "pink",
+        "orange",
+        "purple",
+        "green",
+        "black",
+        "high",
+        "yield",
+    };
+
+    private static readonly HashSet<string> NonBotanicalWords = new(SeoSegmentStopwords, StringComparer.OrdinalIgnoreCase)
+    {
+        "hybrid",
+        "mix",
+        "mixed",
+        "plant",
+        "plants",
+        "scotch",
+        "english",
+        "italian",
+        "french",
+        "chinese",
+        "swiss",
+        "giant",
+        "golden",
+        "gold",
+        "ruby",
+        "crimson",
+        "silver",
+        "scarlet",
+        "wholesale",
+        "organic",
+        "bulk",
+        "pack",
+        "packet",
+        "hot",
+        "mild",
+        "chilli",
+        "pepper",
+        "tomato",
+        "pansy",
+        "lettuce",
+        "cosmos",
+        "phlox",
+        "lavender",
+        "sage",
+        "cabbage",
+        "marigold",
+        "doubles",
+        "single",
+        "super",
+    };
+
+    public static bool IsSundryCue(string description)
+    {
+        var scrubbed = BenignSundryMentionRegex().Replace(description.Trim(), " ").ToLowerInvariant();
+        return SundryPhrases.Any(phrase => scrubbed.Contains(phrase, StringComparison.Ordinal))
+            || SundryWordRegex().IsMatch(scrubbed);
+    }
+
+    public static bool IsVegetativeStockCue(string description) =>
+        !string.IsNullOrWhiteSpace(description) && VegetativeStockRegex().IsMatch(description);
+
+    public static bool IsSeedCue(string description)
+    {
+        if (string.IsNullOrWhiteSpace(description) || IsSundryCue(description) || IsVegetativeStockCue(description))
+        {
+            return false;
+        }
+
+        return MatchSeedCount(description) is not null
+            || PacketCueRegex().IsMatch(description)
+            || MatchGrams(description) is not null;
+    }
+
     public static DraftSeedDetails Parse(string description)
     {
         var original = description.Trim();
@@ -125,8 +232,6 @@ internal static partial class SeedLineParser
         var supplierCode = ExtractSupplierCode(working);
         var (cleanedForDisplay, extraNotes) = ExtractExtraNotes(working);
         var unsure = new List<string>();
-        int? seedsPerPacket = null;
-        string? packetSays = null;
         DateOnly? sowBy = null;
 
         var (afterLot, sourceRef) = ExtractLotReference(working);
@@ -141,10 +246,134 @@ internal static partial class SeedLineParser
             cleanedForDisplay = SowByRegex().Replace(cleanedForDisplay, " ");
         }
 
-        (working, cleanedForDisplay, seedsPerPacket, packetSays) = ExtractQuantityAndWeight(working, cleanedForDisplay, unsure);
-        var query = CleanQuery(working, original);
-        var displayName = BuildDisplayName(cleanedForDisplay, query);
-        return new DraftSeedDetails(query, seedsPerPacket, packetSays, sourceRef, sowBy, unsure, displayName, supplierCode, inlinePassport, extraNotes);
+        (working, cleanedForDisplay, var seedsPerPacket, var packetSays) = ExtractQuantityAndWeight(working, cleanedForDisplay, unsure);
+        var qualifiers = new List<string>();
+        var workingResult = StripEcommerceNoise(working, qualifiers: null);
+        var displayResult = StripEcommerceNoise(cleanedForDisplay, qualifiers);
+        var mergedNotes = MergeNotes(extraNotes, qualifiers);
+        var botanicalHint = inlinePassport?.BotanicalName is null ? (displayResult.BotanicalHint ?? workingResult.BotanicalHint) : null;
+
+        var query = CleanQuery(workingResult.Cleaned, original);
+        var displayName = BuildDisplayName(displayResult.Cleaned, query);
+        return new DraftSeedDetails(query, seedsPerPacket, packetSays, sourceRef, sowBy, unsure, displayName, supplierCode, inlinePassport, mergedNotes, botanicalHint);
+    }
+
+    private static string? MergeNotes(string? extraNotes, List<string> qualifiers)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(extraNotes))
+        {
+            parts.Add(extraNotes);
+        }
+
+        foreach (var qualifier in qualifiers)
+        {
+            if (!parts.Contains(qualifier, StringComparer.OrdinalIgnoreCase))
+            {
+                parts.Add(qualifier);
+            }
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts);
+    }
+
+    private static (string Cleaned, string? BotanicalHint) StripEcommerceNoise(string text, List<string>? qualifiers)
+    {
+        var stripped = HybridRegex().Replace(text, "F1");
+        stripped = LeadingSupplierCodeRegex().Replace(stripped.TrimStart(), string.Empty);
+        stripped = ExtractQualifierFlags(stripped, qualifiers);
+        stripped = EcommercePhraseRegex().Replace(stripped, " ");
+
+        var segments = DashSegmentSplitRegex().Split(stripped);
+        var kept = new List<string>(segments.Length);
+        string? botanicalHint = null;
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var seg = CleanSegmentText(segments[i]);
+            if (string.IsNullOrWhiteSpace(seg))
+            {
+                continue;
+            }
+
+            if (i > 0 && botanicalHint is null && TryExtractBinomialHint(seg, out var binomial))
+            {
+                botanicalHint = binomial;
+                continue;
+            }
+
+            if (i > 0 && IsSeoNoiseSegment(seg))
+            {
+                continue;
+            }
+
+            kept.Add(seg);
+        }
+
+        var joined = kept.Count > 0 ? string.Join(" - ", kept) : CleanSegmentText(stripped);
+        return (joined, botanicalHint);
+    }
+
+    private static string ExtractQualifierFlags(string text, List<string>? qualifiers)
+    {
+        return QualifierWordRegex().Replace(text, match =>
+        {
+            if (qualifiers is not null)
+            {
+                var label = match.Groups["tag"].Value.Trim().ToLowerInvariant() switch
+                {
+                    "organic" => "Organic",
+                    "wholesale" => "Wholesale",
+                    _ => "Bulk pack",
+                };
+                qualifiers.Add(label);
+            }
+
+            return " ";
+        });
+    }
+
+    private static string CleanSegmentText(string segment)
+    {
+        var cleaned = EcommercePhraseRegex().Replace(segment, " ");
+        cleaned = PacketNoiseRegex().Replace(cleaned, " ");
+        cleaned = TrailingSeedWordRegex().Replace(cleaned, " ");
+        cleaned = SeparatorCleanupRegex().Replace(cleaned, " ").Trim(' ', '-', '–', '—', ',', ';', ':', '/');
+        return cleaned;
+    }
+
+    private static bool TryExtractBinomialHint(string segment, out string botanical)
+    {
+        var parts = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2)
+        {
+            botanical = string.Empty;
+            return false;
+        }
+
+        if (!IsBotanicalCandidateWord(parts[0]) || !IsBotanicalCandidateWord(parts[1]))
+        {
+            botanical = string.Empty;
+            return false;
+        }
+
+        if (NonBotanicalWords.Contains(parts[0]) || NonBotanicalWords.Contains(parts[1]))
+        {
+            botanical = string.Empty;
+            return false;
+        }
+
+        botanical = $"{char.ToUpperInvariant(parts[0][0])}{parts[0][1..].ToLowerInvariant()} {parts[1].ToLowerInvariant()}";
+        return true;
+    }
+
+    private static bool IsBotanicalCandidateWord(string word) =>
+        word.Length >= 3 && char.IsUpper(word[0]) && word.All(char.IsLetter);
+
+    private static bool IsSeoNoiseSegment(string segment)
+    {
+        var words = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length > 0 && words.All(word => SeoSegmentStopwords.Contains(word.Trim(',', '.', ';', ':')));
     }
 
     private static (string Working, string Display, int? SeedsPerPacket, string? PacketSays) ExtractQuantityAndWeight(
@@ -154,10 +383,11 @@ internal static partial class SeedLineParser
     {
         if (MatchSeedCount(working) is { } seedMatch)
         {
+            var nextWorking = ReplaceCountMatch(working, seedMatch.Index, seedMatch.Length, seedMatch.KeepWord);
             var nextDisplay = MatchSeedCount(display) is { } displayMatch
-                ? display.Remove(displayMatch.Index, displayMatch.Length)
+                ? ReplaceCountMatch(display, displayMatch.Index, displayMatch.Length, displayMatch.KeepWord)
                 : display;
-            return (working.Remove(seedMatch.Index, seedMatch.Length), nextDisplay, seedMatch.Count, $"{seedMatch.Count} seeds");
+            return (nextWorking, nextDisplay, seedMatch.Count, $"{seedMatch.Count} seeds");
         }
 
         if (MatchGrams(working) is { } gramMatch)
@@ -174,6 +404,16 @@ internal static partial class SeedLineParser
         }
 
         return (working, display, null, null);
+    }
+
+    private static string ReplaceCountMatch(string source, int index, int length, string keepWord)
+    {
+        var replacement = string.IsNullOrEmpty(keepWord)
+            ? string.Empty
+            : index == 0
+                ? keepWord
+                : $" {keepWord}";
+        return string.Concat(source.AsSpan(0, index), replacement, source.AsSpan(index + length));
     }
 
     private static (string Working, string? SourceRef) ExtractLotReference(string working)
@@ -263,21 +503,30 @@ internal static partial class SeedLineParser
         return (stripped, notes.Count == 0 ? null : string.Join("; ", notes));
     }
 
-    private static (int Count, int Index, int Length)? MatchSeedCount(string text)
+    private static (int Count, int Index, int Length, string KeepWord)? MatchSeedCount(string text)
     {
-        // Prefer explicit "1100x ..." leading counts when "seeds" appears, so cultivar numbers like "Great Lakes 118 Seeds" stay intact.
-        if (SeedsWordRegex().IsMatch(text)
-            && LeadingMultiplySeedRegex().Match(text) is { Success: true } leading
-            && TryParseSeedCount(leading.Groups["count"].Value, out var leadingCount))
+        // Prefer explicit "1100x ..." or leading bare "700 ... Seeds" counts when "seeds" appears, keeping cultivar numbers like "Great Lakes 118 Seeds" intact.
+        if (SeedsWordRegex().IsMatch(text))
         {
-            return (leadingCount, leading.Index, leading.Length);
+            if (LeadingMultiplySeedRegex().Match(text) is { Success: true } leading
+                && TryParseSeedCount(leading.Groups["count"].Value, out var leadingCount))
+            {
+                return (leadingCount, leading.Index, leading.Length, string.Empty);
+            }
+
+            if (LeadingBareSeedRegex().Match(text) is { Success: true } bareLeading
+                && !LeadingSupplierCodeRegex().IsMatch(text.TrimStart())
+                && TryParseSeedCount(bareLeading.Groups["count"].Value, out var bareLeadingCount))
+            {
+                return (bareLeadingCount, bareLeading.Index, bareLeading.Length, string.Empty);
+            }
         }
 
         foreach (var pattern in new[] { ExplicitXSeedsRegex(), SeedsAfterCountRegex(), ExplicitSeedsRegex() })
         {
             if (pattern.Match(text) is { Success: true } match && TryParseSeedCount(match.Groups["count"].Value, out var count))
             {
-                return (count, match.Index, match.Length);
+                return (count, match.Index, match.Length, match.Groups["keep"].Value.Trim());
             }
         }
 
@@ -400,13 +649,16 @@ internal static partial class SeedLineParser
     [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s*[x×]\s*(?:seeds?\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex LeadingMultiplySeedRegex();
 
-    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*[x×]\s*(?:(?:chilli|chili|pepper|herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s+(?=\p{L})", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex LeadingBareSeedRegex();
+
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*[x×]\s*(?:(?<keep>chilli|chili|pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex ExplicitXSeedsRegex();
 
     [GeneratedRegex(@"\bseeds?\s*(?:[x×]\s*)?(?<count>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SeedsAfterCountRegex();
 
-    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*(?:(?:chilli|chili|pepper|herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*(?:(?<keep>chilli|chili|pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex ExplicitSeedsRegex();
 
     [GeneratedRegex(@"\b(?<count>\d{1,4})\s*(?:pkt|pkts|packet|packets)\b|\bseed\s+packet\b|\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
@@ -436,8 +688,23 @@ internal static partial class SeedLineParser
     [GeneratedRegex(@"\b(?:sow\s*by|use\s*by|best\s*before)\s*:?\s*(?<month>\d{1,2}|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*[/\-\s]\s*(?<year>\d{2,4})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SowByRegex();
 
-    [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets|f1\s+hybrid)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bf1\s+hybrid\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HybridRegex();
+
+    [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex PacketNoiseRegex();
+
+    [GeneratedRegex(@"(?:^|[-\u2013\u2014,\s])\b(?<tag>organic|wholesale|bulk\s+pack)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex QualifierWordRegex();
+
+    [GeneratedRegex(@"\b(?:for\s+(?:pots\s*(?:&|and)\s*gardens?|gardens?)|free\s+(?:uk\s+)?(?:delivery|postage|shipping)|stunning\s+tall\s+white\s+flowers)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex EcommercePhraseRegex();
+
+    [GeneratedRegex(@"\b(?:(?:flower|herb|vegetable|veg)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex TrailingSeedWordRegex();
+
+    [GeneratedRegex(@"\s+[-\u2013\u2014]\s+", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex DashSegmentSplitRegex();
 
     [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[\s.:,-]*(?<inner>[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex InlinePassportBlockRegex();
