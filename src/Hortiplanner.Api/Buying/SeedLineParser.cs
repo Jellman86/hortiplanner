@@ -315,7 +315,7 @@ internal static partial class SeedLineParser
             parts.Add(extraNotes);
         }
 
-        parts.AddRange(qualifiers.Where(qualifier => !parts.Contains(qualifier, StringComparer.OrdinalIgnoreCase)));
+        parts.AddRange(qualifiers.Distinct(StringComparer.OrdinalIgnoreCase).Where(qualifier => !parts.Contains(qualifier, StringComparer.OrdinalIgnoreCase)));
 
         return parts.Count == 0 ? null : string.Join("; ", parts);
     }
@@ -409,14 +409,7 @@ internal static partial class SeedLineParser
             return false;
         }
 
-        var knownGenus = KnownBotanicalGenera.Contains(genus);
-        var knownEpithet = KnownBotanicalEpithets.Contains(epithet) || HasLatinEpithetSuffix(epithet);
-        var isBinomial = epithetIsLowercase
-            ? (knownGenus && !NonBotanicalEpithetWords.Contains(epithet))
-                || (!NonBotanicalEpithetWords.Contains(genus) && knownEpithet)
-            : knownGenus && knownEpithet;
-
-        if (!isBinomial)
+        if (!IsRecognisedBinomial(genus, epithet, epithetIsLowercase))
         {
             botanical = string.Empty;
             return false;
@@ -424,6 +417,23 @@ internal static partial class SeedLineParser
 
         botanical = $"{char.ToUpperInvariant(genus[0])}{genus[1..].ToLowerInvariant()} {epithet.ToLowerInvariant()}";
         return true;
+    }
+
+    private static bool IsRecognisedBinomial(string genus, string epithet, bool epithetIsLowercase)
+    {
+        var knownGenus = KnownBotanicalGenera.Contains(genus);
+        var knownEpithet = KnownBotanicalEpithets.Contains(epithet) || HasLatinEpithetSuffix(epithet);
+        if (!epithetIsLowercase)
+        {
+            return knownGenus && knownEpithet;
+        }
+
+        if (knownGenus)
+        {
+            return !NonBotanicalEpithetWords.Contains(epithet);
+        }
+
+        return knownEpithet && !NonBotanicalEpithetWords.Contains(genus);
     }
 
     private static bool IsTitleCaseWord(string word) =>
@@ -434,27 +444,12 @@ internal static partial class SeedLineParser
 
     private static bool IsSeoNoiseSegment(string segment)
     {
-        var words = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0)
-        {
-            return false;
-        }
-
-        var hasCoreKeyword = false;
-        foreach (var raw in words)
-        {
-            var word = raw.Trim(',', '.', ';', ':');
-            if (SeoCoreKeywords.Contains(word))
-            {
-                hasCoreKeyword = true;
-            }
-            else if (!SeoModifierWords.Contains(word))
-            {
-                return false;
-            }
-        }
-
-        return hasCoreKeyword;
+        var words = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(raw => raw.Trim(',', '.', ';', ':'))
+            .ToArray();
+        return words.Length > 0
+            && words.Any(SeoCoreKeywords.Contains)
+            && words.All(word => SeoCoreKeywords.Contains(word) || SeoModifierWords.Contains(word));
     }
 
     private static (string Working, string Display, int? SeedsPerPacket, string? PacketSays) ExtractQuantityAndWeight(
