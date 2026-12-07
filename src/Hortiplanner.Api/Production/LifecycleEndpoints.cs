@@ -507,10 +507,10 @@ internal static class LifecycleEndpoints
         var startedAt = ResolveStartedAt(activePurchase, earliestKnownAt);
         var latestAt = ResolveSeedStockLatestAt(stock, batches, metrics, data, startedAt);
         var hasValidSeedPassport = stock.HasValidPassport || batches.Any(b => data.HeldBatchPassportIds.Contains(b.Id));
-        var needsSeedPassport = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description) == SeedPassportRequirement.Required
+        var needsSeedPassport = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description, stock.Notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var (provenanceComplete, passportReady) = EvaluateProvenance(
-            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data);
+            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, stock.Notes);
 
         return new LifecycleSummary(
             "seed-stock", stock.Id, plant?.CommonName ?? stock.Description, plant?.Variety, plant?.BotanicalName,
@@ -642,15 +642,16 @@ internal static class LifecycleEndpoints
         string? gapReason,
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
-        OverviewData data)
+        OverviewData data,
+        string? notes = null)
     {
         var missingRegulatedSeedPassport = source == BatchSource.SeedLot
-            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description) == SeedPassportRequirement.Required
+            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var provenanceComplete = gapReason is null
             && !string.IsNullOrWhiteSpace(originCountry)
             && !missingRegulatedSeedPassport;
-        var passportReady = IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data);
+        var passportReady = IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes);
         return (provenanceComplete, passportReady);
     }
 
@@ -661,7 +662,8 @@ internal static class LifecycleEndpoints
         string? originCountry,
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
-        OverviewData data)
+        OverviewData data,
+        string? notes = null)
     {
         if (!data.HasRegistrationNumber
             || !PassportParts.Botanical(plant?.BotanicalName)
@@ -676,7 +678,7 @@ internal static class LifecycleEndpoints
 
         if (source == BatchSource.SeedLot)
         {
-            var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description);
+            var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description, notes);
             if (requirement != SeedPassportRequirement.NotRequired && !hasValidSeedPassport)
             {
                 return false;

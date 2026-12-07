@@ -279,15 +279,20 @@ a {
   background: var(--callout-warm);
 }
 
-/* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem. */
+/* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem, clean parchment for housekeeping. */
 .alert-card.level-soon {
   border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
   background: var(--callout-warm);
 }
 
 .alert-card.level-problem {
-  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
-  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: var(--callout-problem);
+}
+
+.alert-card.level-tidy {
+  border-color: var(--line);
+  background: var(--surface);
 }
 
 .alert-card-head {
@@ -309,9 +314,15 @@ a {
 }
 
 .alert-card.level-problem .alert-card-icon {
-  border-color: color-mix(in srgb, var(--problem) 32%, var(--line));
-  background: color-mix(in srgb, var(--problem) 12%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: color-mix(in srgb, var(--problem) 14%, var(--callout-problem));
   color: var(--problem);
+}
+
+.alert-card.level-tidy .alert-card-icon {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--accent-surface);
+  color: var(--accent-text);
 }
 
 .alert-card-copy {
@@ -334,6 +345,10 @@ a {
   color: var(--problem);
 }
 
+.alert-card.level-tidy .alert-card-kicker {
+  color: var(--accent-text);
+}
+
 .done-heading {
   display: flex;
   align-items: center;
@@ -342,8 +357,8 @@ a {
 }
 
 .card.problem {
-  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
-  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: var(--callout-problem);
 }
 
 /* A notice's one action is as wide as its words, beside the text when there's room. */

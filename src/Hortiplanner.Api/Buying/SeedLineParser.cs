@@ -9,13 +9,24 @@ namespace Hortiplanner.Api.Buying;
 /// </summary>
 internal static partial class SeedLineParser
 {
+    internal sealed record InlinePassportDetails(
+        string RawText,
+        string? BotanicalName,
+        string? RegistrationNumber,
+        string? TraceabilityCode,
+        string? OriginCountry);
+
     internal sealed record DraftSeedDetails(
         string PlantQuery,
         int? SeedsPerPacket,
         string? PacketSays,
         string? SourceReference,
         DateOnly? SowBy,
-        IReadOnlyList<string> UnsureFields);
+        IReadOnlyList<string> UnsureFields,
+        string? DisplayName = null,
+        string? SupplierCode = null,
+        InlinePassportDetails? InlinePassport = null,
+        string? ExtraNotes = null);
     private static readonly string[] SundryPhrases =
     [
         "seed compost",
@@ -99,16 +110,74 @@ internal static partial class SeedLineParser
         "reference",
     };
 
+    private static readonly HashSet<string> PreserveUppercaseTokens = new(StringComparer.Ordinal)
+    {
+        "AGM",
+        "RHS",
+        "USA",
+        "UK",
+    };
+
     public static DraftSeedDetails Parse(string description)
     {
         var original = description.Trim();
-        var working = InlinePassportBlockRegex().Replace(original, " ");
+        var (working, inlinePassport) = ExtractInlinePassport(original);
+        var supplierCode = ExtractSupplierCode(working);
+        var (cleanedForDisplay, extraNotes) = ExtractExtraNotes(working);
         var unsure = new List<string>();
         int? seedsPerPacket = null;
         string? packetSays = null;
-        string? sourceRef = null;
         DateOnly? sowBy = null;
 
+        var (afterLot, sourceRef) = ExtractLotReference(working);
+        cleanedForDisplay = RemoveLotReference(cleanedForDisplay);
+        working = afterLot;
+        sourceRef ??= inlinePassport?.TraceabilityCode;
+
+        if (SowByRegex().Match(working) is { Success: true } sowByMatch)
+        {
+            sowBy = ParseMonthEnd(sowByMatch.Groups["month"].Value, sowByMatch.Groups["year"].Value);
+            working = working.Remove(sowByMatch.Index, sowByMatch.Length);
+            cleanedForDisplay = SowByRegex().Replace(cleanedForDisplay, " ");
+        }
+
+        (working, cleanedForDisplay, seedsPerPacket, packetSays) = ExtractQuantityAndWeight(working, cleanedForDisplay, unsure);
+        var query = CleanQuery(working, original);
+        var displayName = BuildDisplayName(cleanedForDisplay, query);
+        return new DraftSeedDetails(query, seedsPerPacket, packetSays, sourceRef, sowBy, unsure, displayName, supplierCode, inlinePassport, extraNotes);
+    }
+
+    private static (string Working, string Display, int? SeedsPerPacket, string? PacketSays) ExtractQuantityAndWeight(
+        string working,
+        string display,
+        List<string> unsure)
+    {
+        if (MatchSeedCount(working) is { } seedMatch)
+        {
+            var nextDisplay = MatchSeedCount(display) is { } displayMatch
+                ? display.Remove(displayMatch.Index, displayMatch.Length)
+                : display;
+            return (working.Remove(seedMatch.Index, seedMatch.Length), nextDisplay, seedMatch.Count, $"{seedMatch.Count} seeds");
+        }
+
+        if (MatchGrams(working) is { } gramMatch)
+        {
+            return (working.Remove(gramMatch.Index, gramMatch.Length), GramsCueRegex().Replace(display, " "), null, $"{gramMatch.Groups["grams"].Value} g");
+        }
+
+        if (BareTrailingNumberRegex().Match(working) is { Success: true } bareMatch
+            && int.TryParse(bareMatch.Groups["count"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var bare)
+            && bare is >= 5 and <= 100_000)
+        {
+            unsure.Add("seedsPerPacket");
+            return (working.Remove(bareMatch.Index, bareMatch.Length), BareTrailingNumberRegex().Replace(display, " "), bare, $"{bare} seeds");
+        }
+
+        return (working, display, null, null);
+    }
+
+    private static (string Working, string? SourceRef) ExtractLotReference(string working)
+    {
         foreach (Match lotMatch in LotRegex().Matches(working))
         {
             var candidate = lotMatch.Groups["lot"].Value.Trim();
@@ -117,40 +186,81 @@ internal static partial class SeedLineParser
                 continue;
             }
 
-            sourceRef = candidate;
-            working = working.Remove(lotMatch.Index, lotMatch.Length);
-            break;
+            return (working.Remove(lotMatch.Index, lotMatch.Length), candidate);
         }
 
-        if (SowByRegex().Match(working) is { Success: true } sowByMatch)
+        return (working, null);
+    }
+
+    private static string RemoveLotReference(string text)
+    {
+        foreach (Match lotMatch in LotRegex().Matches(text))
         {
-            sowBy = ParseMonthEnd(sowByMatch.Groups["month"].Value, sowByMatch.Groups["year"].Value);
-            working = working.Remove(sowByMatch.Index, sowByMatch.Length);
+            if (!LotStopwords.Contains(lotMatch.Groups["lot"].Value.Trim()))
+            {
+                return text.Remove(lotMatch.Index, lotMatch.Length);
+            }
         }
 
-        if (MatchSeedCount(working) is { } seedMatch)
+        return text;
+    }
+
+    private static (string Working, InlinePassportDetails? Passport) ExtractInlinePassport(string text)
+    {
+        var matches = InlinePassportBlockRegex().Matches(text);
+        if (matches.Count == 0)
         {
-            seedsPerPacket = seedMatch.Count;
-            packetSays = $"{seedMatch.Count} seeds";
-            working = working.Remove(seedMatch.Index, seedMatch.Length);
-        }
-        else if (MatchGrams(working) is { } gramMatch)
-        {
-            packetSays = $"{gramMatch.Groups["grams"].Value} g";
-            working = working.Remove(gramMatch.Index, gramMatch.Length);
-        }
-        else if (BareTrailingNumberRegex().Match(working) is { Success: true } bareMatch
-            && int.TryParse(bareMatch.Groups["count"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var bare)
-            && bare is >= 5 and <= 100_000)
-        {
-            seedsPerPacket = bare;
-            packetSays = $"{bare} seeds";
-            unsure.Add("seedsPerPacket");
-            working = working.Remove(bareMatch.Index, bareMatch.Length);
+            return (text, null);
         }
 
-        var query = CleanQuery(working, original);
-        return new DraftSeedDetails(query, seedsPerPacket, packetSays, sourceRef, sowBy, unsure);
+        var firstInner = matches[0].Groups["inner"].Value.Trim();
+        var cleaned = InlinePassportBlockRegex().Replace(text, " ");
+        return (cleaned, ParseInlinePassport(firstInner));
+    }
+
+    private static InlinePassportDetails ParseInlinePassport(string inner)
+    {
+        var partA = MatchGroup(PassportPartARegex(), inner);
+        var partB = MatchGroup(PassportPartBRegex(), inner) ?? MatchGroup(UnlabelledGbRegRegex(), inner);
+        var rawC = MatchGroup(PassportPartCRegex(), inner);
+        var cleanedC = rawC is null ? null : PassportLotPrefixRegex().Replace(rawC, string.Empty).Trim(' ', '.', ':', '-');
+        var partC = !string.IsNullOrWhiteSpace(cleanedC) && !LotStopwords.Contains(cleanedC) ? cleanedC : null;
+        var rawD = MatchGroup(PassportPartDRegex(), inner)?.ToUpperInvariant();
+        var partD = rawD is { Length: 2 } && char.IsAsciiLetterUpper(rawD[0]) && char.IsAsciiLetterUpper(rawD[1]) ? rawD : null;
+        return new InlinePassportDetails(inner, partA, partB, partC, partD);
+    }
+
+    private static string? MatchGroup(Regex pattern, string text)
+    {
+        var match = pattern.Match(text);
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        var value = match.Groups["val"].Value.Trim(' ', '.', ':', ';', '-');
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    private static string? ExtractSupplierCode(string working)
+    {
+        var match = LeadingSupplierCodeRegex().Match(working.TrimStart());
+        return match.Success ? SeparatorCleanupRegex().Replace(match.Groups["code"].Value.Trim(), " ") : null;
+    }
+
+    private static (string Cleaned, string? ExtraNotes) ExtractExtraNotes(string working)
+    {
+        var notes = new List<string>();
+        var stripped = PromoNoteRegex().Replace(working, match =>
+        {
+            var inner = match.Groups["inner"].Value.Trim();
+            if (!string.IsNullOrWhiteSpace(inner))
+            {
+                notes.Add(inner);
+            }
+            return " ";
+        });
+        return (stripped, notes.Count == 0 ? null : string.Join("; ", notes));
     }
 
     private static (int Count, int Index, int Length)? MatchSeedCount(string text)
@@ -234,11 +344,54 @@ internal static partial class SeedLineParser
 
     private static string CleanQuery(string working, string fallback)
     {
-        var cleaned = InlinePassportBlockRegex().Replace(working, " ");
+        var cleaned = InlinePassportBlockRegex().Replace(working, " ").TrimStart();
         cleaned = LeadingSupplierCodeRegex().Replace(cleaned, string.Empty);
         cleaned = PacketNoiseRegex().Replace(cleaned, " ");
         cleaned = SeparatorCleanupRegex().Replace(cleaned, " ").Trim(' ', '-', '–', '—', ',', ';', ':', '/');
         return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
+    }
+
+    private static string BuildDisplayName(string cleanedForDisplay, string fallbackQuery)
+    {
+        var baseText = CleanQuery(cleanedForDisplay, fallbackQuery);
+        var parts = baseText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            parts[i] = NormaliseShoutingToken(parts[i]);
+        }
+
+        var joined = string.Join(' ', parts);
+        return string.IsNullOrWhiteSpace(joined) ? fallbackQuery : joined;
+    }
+
+    private static string NormaliseShoutingToken(string token)
+    {
+        var letters = token.Where(char.IsLetter).ToArray();
+        if (letters.Length < 3 || !letters.All(char.IsUpper))
+        {
+            return token;
+        }
+
+        var coreUpper = new string(letters);
+        if (PreserveUppercaseTokens.Contains(coreUpper))
+        {
+            return token;
+        }
+
+        var seenFirst = false;
+        var chars = token.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (!char.IsLetter(chars[i]))
+            {
+                continue;
+            }
+
+            chars[i] = seenFirst ? char.ToLowerInvariant(chars[i]) : char.ToUpperInvariant(chars[i]);
+            seenFirst = true;
+        }
+
+        return new string(chars);
     }
 
     [GeneratedRegex(@"\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
@@ -286,10 +439,31 @@ internal static partial class SeedLineParser
     [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets|f1\s+hybrid)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex PacketNoiseRegex();
 
-    [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[^)]*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[\s.:,-]*(?<inner>[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex InlinePassportBlockRegex();
 
-    [GeneratedRegex(@"^(?:[A-Z]{2,6}[\s\-]+\d{1,5}[A-Z]?|\d{1,5}[A-Z]{1,3})\s+", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\(\s*(?<inner>[^)]*\b(?:free\s+of\s+charge|lower\s+germ(?:ination)?|o/p|foc|substitute(?:d)?)\b[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PromoNoteRegex();
+
+    [GeneratedRegex(@"(?:^|[\s.;,])A\s*[.:]\s*(?<val>.*?)(?=\s*\b[BCD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PassportPartARegex();
+
+    [GeneratedRegex(@"(?:^|[\s.;,])B\s*[.:]\s*(?<val>[A-Za-z0-9][A-Za-z0-9\s\-/]{2,28}?)(?=\s*\b[CD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PassportPartBRegex();
+
+    [GeneratedRegex(@"(?<val>\bGB\s*\d{4,8}\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex UnlabelledGbRegRegex();
+
+    [GeneratedRegex(@"(?:^|[\s.;,])C\s*[.:]\s*(?<val>.*?)(?=\s*\bD\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PassportPartCRegex();
+
+    [GeneratedRegex(@"^(?:lot|batch)\b\s*(?:no\.?|#|:)?\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PassportLotPrefixRegex();
+
+    [GeneratedRegex(@"(?:^|[\s.;,])D\s*[.:]\s*(?<val>[A-Za-z]{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex PassportPartDRegex();
+
+    [GeneratedRegex(@"^(?<code>[A-Z]{2,6}[\s\-]+\d{1,5}[A-Z]?(?:\s+SP)?|\d{1,5}[A-Z]{1,3})\s+", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex LeadingSupplierCodeRegex();
 
     [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant, 1000)]

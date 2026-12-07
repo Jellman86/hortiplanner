@@ -40,7 +40,8 @@ internal static class PurchaseCorrections
             return TypedResults.NotFound();
         }
 
-        if (!IsValid(request, old, newId))
+        if (!IsValid(request, old, newId)
+            || !await PurchaseEndpoints.ExplicitPlantsActiveAsync(request.Lines.Select(line => line.PlantId), db, cancellationToken))
         {
             return TypedResults.BadRequest();
         }
@@ -58,12 +59,12 @@ internal static class PurchaseCorrections
         }
 
         var now = DateTimeOffset.UtcNow;
-        var (corrected, moved) = Corrected(request, old, newId, person, fingerprint);
+        var (corrected, moved, requestsByLine) = Corrected(request, old, newId, person, fingerprint);
         old.VoidedAt = now;
         db.Purchases.Add(corrected);
         MoveBatches(batches, moved, person, db);
         var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
-        await MoveSeedStockAsync(corrected, linkedStock, moved, directBatchLines, now, person, db, cancellationToken);
+        await MoveSeedStockAsync(corrected, linkedStock, moved, requestsByLine, directBatchLines, now, person, db, cancellationToken);
 
         try
         {
@@ -171,6 +172,7 @@ internal static class PurchaseCorrections
         Purchase corrected,
         List<SeedStock> linkedStock,
         Dictionary<Guid, Guid> moved,
+        Dictionary<Guid, CorrectionLine> requestsByLine,
         HashSet<Guid> directBatchLines,
         DateTimeOffset now,
         Guid person,
@@ -207,12 +209,13 @@ internal static class PurchaseCorrections
             var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
             foreach (var line in newSeedLines)
             {
-                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(corrected, line, matcher, person));
+                requestsByLine.TryGetValue(line.Id, out var req);
+                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(corrected, line, matcher, person, req?.PlantId, req?.SeedStockDescription));
             }
         }
     }
 
-    private static (Purchase Corrected, Dictionary<Guid, Guid> Moved) Corrected(CorrectionRequest request, Purchase old, Guid newId, Guid person, string fingerprint)
+    private static (Purchase Corrected, Dictionary<Guid, Guid> Moved, Dictionary<Guid, CorrectionLine> RequestsByLine) Corrected(CorrectionRequest request, Purchase old, Guid newId, Guid person, string fingerprint)
     {
         var corrected = new Purchase
         {
@@ -228,17 +231,19 @@ internal static class PurchaseCorrections
         };
 
         var moved = new Dictionary<Guid, Guid>();
+        var requestsByLine = new Dictionary<Guid, CorrectionLine>();
         foreach (var line in request.Lines)
         {
             var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind() };
             corrected.Lines.Add(added);
+            requestsByLine[added.Id] = line;
             if (line.ReplacesLineId is { } lineId)
             {
                 moved[lineId] = added.Id;
             }
         }
 
-        return (corrected, moved);
+        return (corrected, moved, requestsByLine);
     }
 
     /// <summary>Each batch moves to the corrected line, and the move is kept in the batch's history.</summary>

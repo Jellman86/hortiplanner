@@ -10774,6 +10774,19 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11450,6 +11463,34 @@
             "items": {
               "type": "string"
             }
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inlinePassport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InlinePassportDetails"
+              }
+            ]
+          },
+          "extraNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12430,6 +12471,45 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "InlinePassportDetails": {
+        "required": [
+          "rawText",
+          "botanicalName",
+          "registrationNumber",
+          "traceabilityCode",
+          "originCountry"
+        ],
+        "type": "object",
+        "properties": {
+          "rawText": {
+            "type": "string"
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "traceabilityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14466,6 +14546,19 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

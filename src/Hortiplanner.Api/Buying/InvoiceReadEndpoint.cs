@@ -505,7 +505,7 @@ internal static class InvoiceReadEndpoint
         }
 
         var details = SeedLineParser.Parse(line.Description);
-        var match = matcher.Match(details.PlantQuery);
+        var match = matcher.Match(details.PlantQuery, details.InlinePassport?.BotanicalName);
         return line with
         {
             Kind = PurchaseLineKind.Seed,

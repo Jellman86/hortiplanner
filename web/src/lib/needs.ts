@@ -2,7 +2,29 @@ import type { Schemas } from "./types";
 
 export type Alert = Schemas["Alert"];
 
-/** Where each item is dealt with, as its button says: "Go to …". */
+export type AlertIconKey =
+  | "triangle-alert"
+  | "database-backup"
+  | "stamp"
+  | "calendar-clock"
+  | "clipboard-check"
+  | "scroll-text"
+  | "sprout"
+  | "bug"
+  | "link-2"
+  | "pound-sterling"
+  | "receipt"
+  | "package"
+  | "bell";
+
+export interface AlertVisualMeta {
+  icon: AlertIconKey;
+  kicker: string;
+  actionLabel: string;
+  urgent: boolean;
+}
+
+/** Human-readable screen names used on Record work banners and fallback alert buttons. */
 export const placeNames: Record<string, string> = {
   record: "Record work",
   data: "Data and backups",
@@ -17,13 +39,153 @@ export const placeNames: Record<string, string> = {
   resolve: "Missing details",
 };
 
-/** The card's coloured edge: red for a problem, amber for something with a date, blue for the rest. */
+/** The card's visual level: rose for a problem, warm amber when a date is coming or gone, calm linen for tidying up. */
 export function levelClass(alert: Alert): string {
   return alert.level === "Problem"
     ? "level-problem"
     : alert.level === "Soon"
       ? "level-soon"
-      : "";
+      : "level-tidy";
+}
+
+/** Semantic icon, domain kicker, task-specific button text and urgency grouping for one alert. */
+export function alertMeta(alert: Alert): AlertVisualMeta {
+  const urgent = alert.level === "Problem" || alert.level === "Soon";
+  switch (alert.kind) {
+    case "Refused":
+      return {
+        icon: "triangle-alert",
+        kicker: "Sync issue",
+        actionLabel: "Review unsaved work",
+        urgent,
+      };
+    case "BackupsStopped":
+      return {
+        icon: "database-backup",
+        kicker: "Backups",
+        actionLabel: "Check backups",
+        urgent,
+      };
+    case "PlantHealthHold":
+      return {
+        icon: "triangle-alert",
+        kicker: "Plant health",
+        actionLabel: "View held trays",
+        urgent,
+      };
+    case "OperatorRegistrationMissing":
+      return {
+        icon: alert.level === "Problem" ? "stamp" : "calendar-clock",
+        kicker: "Plant health",
+        actionLabel: "Update nursery details",
+        urgent,
+      };
+    case "Authorisation":
+      return {
+        icon: "calendar-clock",
+        kicker: "Plant health",
+        actionLabel: "Update renewal date",
+        urgent,
+      };
+    case "CropHealthCheckDue":
+      return {
+        icon: "clipboard-check",
+        kicker: "Plant health",
+        actionLabel: "Open plant health register",
+        urgent,
+      };
+    case "SeedPassportMissing":
+      return {
+        icon: "scroll-text",
+        kicker: "Passports",
+        actionLabel: "Record passports",
+        urgent,
+      };
+    case "BotanicalNamesMissing":
+      return {
+        icon: "sprout",
+        kicker: "Passports",
+        actionLabel: "Add botanical names",
+        urgent,
+      };
+    case "XylellaChecksMissing":
+      return {
+        icon: "bug",
+        kicker: "Plant health",
+        actionLabel: "Check Xylella hosts",
+        urgent,
+      };
+    case "SeedSowBy":
+      return {
+        icon: "calendar-clock",
+        kicker: "Seed store",
+        actionLabel: "Check seed store",
+        urgent,
+      };
+    case "JobsLate":
+      return {
+        icon: "calendar-clock",
+        kicker: "Jobs",
+        actionLabel: "View late jobs",
+        urgent,
+      };
+    case "JobsDue":
+      return {
+        icon: "clipboard-check",
+        kicker: "Jobs",
+        actionLabel: "Open Record work",
+        urgent,
+      };
+    case "BatchProvenanceGap":
+      return {
+        icon: "link-2",
+        kicker: "Traceability",
+        actionLabel: "Link seed lots and invoices",
+        urgent,
+      };
+    case "BatchesNoCost":
+      return {
+        icon: "pound-sterling",
+        kicker: "Costs",
+        actionLabel: "Fill in costs",
+        urgent,
+      };
+    case "InvoicesOverdue":
+      return {
+        icon: "receipt",
+        kicker: "Invoices",
+        actionLabel: "View overdue invoices",
+        urgent,
+      };
+    case "NotCountedLong":
+      return {
+        icon: "sprout",
+        kicker: "Production",
+        actionLabel: "Count seedlings",
+        urgent,
+      };
+    case "ReadyTooLong":
+      return {
+        icon: "package",
+        kicker: "Production",
+        actionLabel: "Review ready trays",
+        urgent,
+      };
+    case "SeedDetailsMissing":
+      return {
+        icon: "package",
+        kicker: "Seed store",
+        actionLabel: "Check seed packets",
+        urgent,
+      };
+    default:
+      return {
+        icon: "bell",
+        kicker: "Other",
+        actionLabel: `Go to ${placeNames[alert.where] ?? alert.where}`,
+        urgent,
+      };
+  }
 }
 
 /**

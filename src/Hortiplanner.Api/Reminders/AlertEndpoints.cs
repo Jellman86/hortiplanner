@@ -504,6 +504,6 @@ internal static class AlertEndpoints
     /// <param name="Why">Why it appeared, in words.</param>
     /// <param name="Where">Where to deal with it: "record", "data", "nursery", "register", "plants", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
     /// <param name="Count">How many are behind the title, such as three overdue invoices.</param>
-    /// <param name="Level">"Problem" (red), "Soon" (amber) or "Tidy" (blue), for the card's coloured edge.</param>
+    /// <param name="Level">"Problem" (rose), "Soon" (amber) or "Tidy" (linen), for the card's visual level.</param>
     internal sealed record Alert(string Kind, string Title, string Why, string Where, int Count, string Level);
 }

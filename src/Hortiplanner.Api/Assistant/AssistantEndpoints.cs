@@ -670,7 +670,7 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
-            "Record work (Lifecycle Bench, trays, Needs a look with Alerts and Missing details filter guides, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "Record work (Lifecycle Bench, trays, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))
@@ -709,7 +709,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            money.Add("Purchases");
+            money.Add("Purchases (with automatic Seed store name cleaning and plant matching)");
         }
 
         if (!off.Contains(NurseryFeature.Invoices))

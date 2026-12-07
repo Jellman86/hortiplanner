@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  alertMeta,
   announcement,
   badgeText,
   bellName,
   forRecordWork,
+  levelClass,
   withRefused,
   type Alert,
 } from "./needs";
@@ -79,5 +81,196 @@ describe("what is said when the list changes", () => {
   it("says nothing when the list stays the same or shrinks", () => {
     expect(announcement([alert("A")], [alert("A")])).toBeNull();
     expect(announcement([alert("A"), alert("B")], [alert("A")])).toBeNull();
+  });
+});
+
+describe("alert presentation helpers", () => {
+  it("maps every level to its card class", () => {
+    expect(levelClass({ ...alert("Refused"), level: "Problem" })).toBe(
+      "level-problem",
+    );
+    expect(levelClass({ ...alert("JobsLate"), level: "Soon" })).toBe(
+      "level-soon",
+    );
+    expect(levelClass({ ...alert("BatchesNoCost"), level: "Tidy" })).toBe(
+      "level-tidy",
+    );
+  });
+
+  it("maps all 18 alert kinds and unknown fallback with icons, kickers, urgency and action labels", () => {
+    const cases: Array<[string, string, string, string, string, boolean]> = [
+      [
+        "Refused",
+        "Problem",
+        "record",
+        "triangle-alert",
+        "Review unsaved work",
+        true,
+      ],
+      [
+        "BackupsStopped",
+        "Problem",
+        "data",
+        "database-backup",
+        "Check backups",
+        true,
+      ],
+      [
+        "PlantHealthHold",
+        "Problem",
+        "register",
+        "triangle-alert",
+        "View held trays",
+        true,
+      ],
+      [
+        "OperatorRegistrationMissing",
+        "Problem",
+        "nursery",
+        "stamp",
+        "Update nursery details",
+        true,
+      ],
+      [
+        "OperatorRegistrationMissing",
+        "Soon",
+        "nursery",
+        "calendar-clock",
+        "Update nursery details",
+        true,
+      ],
+      [
+        "Authorisation",
+        "Soon",
+        "nursery",
+        "calendar-clock",
+        "Update renewal date",
+        true,
+      ],
+      [
+        "CropHealthCheckDue",
+        "Soon",
+        "register",
+        "clipboard-check",
+        "Open plant health register",
+        true,
+      ],
+      [
+        "SeedPassportMissing",
+        "Soon",
+        "resolve",
+        "scroll-text",
+        "Record passports",
+        true,
+      ],
+      [
+        "BotanicalNamesMissing",
+        "Soon",
+        "resolve",
+        "sprout",
+        "Add botanical names",
+        true,
+      ],
+      [
+        "XylellaChecksMissing",
+        "Soon",
+        "resolve",
+        "bug",
+        "Check Xylella hosts",
+        true,
+      ],
+      [
+        "SeedSowBy",
+        "Tidy",
+        "seed-stock",
+        "calendar-clock",
+        "Check seed store",
+        false,
+      ],
+      ["JobsLate", "Soon", "jobs", "calendar-clock", "View late jobs", true],
+      [
+        "JobsDue",
+        "Tidy",
+        "record",
+        "clipboard-check",
+        "Open Record work",
+        false,
+      ],
+      [
+        "BatchProvenanceGap",
+        "Soon",
+        "resolve",
+        "link-2",
+        "Link seed lots and invoices",
+        true,
+      ],
+      [
+        "BatchesNoCost",
+        "Tidy",
+        "costs",
+        "pound-sterling",
+        "Fill in costs",
+        false,
+      ],
+      [
+        "InvoicesOverdue",
+        "Soon",
+        "invoices",
+        "receipt",
+        "View overdue invoices",
+        true,
+      ],
+      [
+        "NotCountedLong",
+        "Tidy",
+        "production",
+        "sprout",
+        "Count seedlings",
+        false,
+      ],
+      [
+        "ReadyTooLong",
+        "Tidy",
+        "production",
+        "package",
+        "Review ready trays",
+        false,
+      ],
+      [
+        "SeedDetailsMissing",
+        "Tidy",
+        "resolve",
+        "package",
+        "Check seed packets",
+        false,
+      ],
+    ];
+
+    for (const [
+      kind,
+      level,
+      where,
+      expectedIcon,
+      expectedAction,
+      expectedUrgent,
+    ] of cases) {
+      const meta = alertMeta({ ...alert(kind), level, where });
+      expect(meta.icon).toBe(expectedIcon);
+      expect(meta.actionLabel).toBe(expectedAction);
+      expect(meta.urgent).toBe(expectedUrgent);
+      expect(meta.kicker.length).toBeGreaterThan(0);
+    }
+
+    const fallback = alertMeta({
+      ...alert("SomethingNew"),
+      level: "Tidy",
+      where: "plants",
+    });
+    expect(fallback).toEqual({
+      icon: "bell",
+      kicker: "Other",
+      actionLabel: "Go to Plants",
+      urgent: false,
+    });
   });
 });

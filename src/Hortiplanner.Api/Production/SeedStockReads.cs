@@ -238,7 +238,7 @@ internal static class SeedStockReads
             commonName = plantInfo.CommonName;
             botanicalName = plantInfo.BotanicalName;
         }
-        var requirement = SeedPassportRules.Evaluate(botanicalName, commonName, item.Description);
+        var requirement = SeedPassportRules.Evaluate(botanicalName, commonName, item.Description, item.Notes);
 
         var line = item.PurchaseLineId is { } lineId ? lookups.PurchaseLines.GetValueOrDefault(lineId) : null;
         var cost = showCosts ? ResolveCost(item, line, lookups.StandaloneCosts) : null;

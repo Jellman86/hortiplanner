@@ -19,6 +19,9 @@ export interface DraftFormLine {
   unsureReason: string | null;
   kindSuggested?: boolean;
   seedDetails?: Schemas["DraftSeedDetails"] | null;
+  seedStockDescription?: string;
+  plantId?: string;
+  plantMatches?: readonly Schemas["MatchedPlant"][];
 }
 
 export interface Rates {
@@ -66,6 +69,9 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
       unsureReason: line.unsure ? (line.unsureReason ?? "Unsure") : null,
       kindSuggested: line.kindSuggested ?? false,
       seedDetails: line.seedDetails ?? null,
+      seedStockDescription: line.seedDetails?.displayName ?? "",
+      plantId: line.suggestedPlantId ?? "",
+      plantMatches: line.plantMatches ?? [],
     };
   });
 }

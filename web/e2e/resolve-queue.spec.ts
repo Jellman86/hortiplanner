@@ -531,7 +531,7 @@ for (const viewport of [
       page.getByText("3 seed packets need details checked"),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Go to Missing details" }).click();
+    await page.getByRole("button", { name: "Check seed packets" }).click();
     await expect(
       page.getByRole("heading", { name: "Resolve missing details" }),
     ).toBeVisible();
@@ -794,7 +794,7 @@ test("owner auto-fills botanical names and bulk-confirms non-high-risk Xylella c
   await page.getByRole("button", { name: /^Needs a look/ }).click();
   await page
     .locator(".alert-card", { hasText: "growing plants need" })
-    .getByRole("button", { name: "Go to Missing details" })
+    .getByRole("button", { name: "Add botanical names" })
     .click();
 
   await expect(

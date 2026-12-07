@@ -370,14 +370,48 @@ public sealed class InvoiceParserImprovementsTests
         var tomato = SeedLineParser.Parse(
             "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)");
         Assert.Equal("TOMATO Sweet Aperitif", tomato.PlantQuery);
+        Assert.Equal("Tomato Sweet Aperitif", tomato.DisplayName);
+        Assert.Equal("GGTOM 107", tomato.SupplierCode);
         Assert.Null(tomato.SourceReference);
+        Assert.NotNull(tomato.InlinePassport);
+        Assert.Equal("Solanum lycopersicum", tomato.InlinePassport!.BotanicalName);
+        Assert.Equal("GB40557", tomato.InlinePassport.RegistrationNumber);
+        Assert.Null(tomato.InlinePassport.TraceabilityCode);
+        Assert.Equal("GB", tomato.InlinePassport.OriginCountry);
 
         var pepper = SeedLineParser.Parse(
             "CAP 09 Pepper California Wonder Batch: LOT99 (PP A:Capsicum annuum B:GB12345 C:LOT99 D:NL)");
         Assert.Equal("Pepper California Wonder", pepper.PlantQuery);
+        Assert.Equal("Pepper California Wonder", pepper.DisplayName);
+        Assert.Equal("CAP 09", pepper.SupplierCode);
         Assert.Equal("LOT99", pepper.SourceReference);
+        Assert.NotNull(pepper.InlinePassport);
+        Assert.Equal("Capsicum annuum", pepper.InlinePassport!.BotanicalName);
+        Assert.Equal("GB12345", pepper.InlinePassport.RegistrationNumber);
+        Assert.Equal("LOT99", pepper.InlinePassport.TraceabilityCode);
+        Assert.Equal("NL", pepper.InlinePassport.OriginCountry);
 
         var stopwordOnly = SeedLineParser.Parse("Calendula Officinalis Lot no: below");
         Assert.Null(stopwordOnly.SourceReference);
+    }
+
+    [Fact]
+    public void Extracts_sp_sku_prefixes_promo_notes_and_title_cases_shouty_names_cleanly()
+    {
+        var rudbeckia = SeedLineParser.Parse(
+            "RUD 001 SP RUDBECKIA HIRTA GOLDILOCKS RHS AGM F1 100 SEEDS (FREE OF CHARGE)");
+        Assert.Equal("RUD 001 SP", rudbeckia.SupplierCode);
+        Assert.Equal(100, rudbeckia.SeedsPerPacket);
+        Assert.Equal("100 seeds", rudbeckia.PacketSays);
+        Assert.Equal("FREE OF CHARGE", rudbeckia.ExtraNotes);
+        Assert.Equal("Rudbeckia Hirta Goldilocks RHS AGM F1", rudbeckia.DisplayName);
+
+        var cosmos = SeedLineParser.Parse(
+            "COS 012 COSMOS BIPINNATUS PURITY (LOWER GERM) 250 SEEDS (PP A.Cosmos bipinnatus D. NL)");
+        Assert.Equal("COS 012", cosmos.SupplierCode);
+        Assert.Equal("LOWER GERM", cosmos.ExtraNotes);
+        Assert.Equal("Cosmos Bipinnatus Purity", cosmos.DisplayName);
+        Assert.Equal("Cosmos bipinnatus", cosmos.InlinePassport?.BotanicalName);
+        Assert.Equal("NL", cosmos.InlinePassport?.OriginCountry);
     }
 }

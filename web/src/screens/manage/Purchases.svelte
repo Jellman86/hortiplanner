@@ -73,7 +73,7 @@
     type RateChange,
     type VatRatePair,
   } from "../../lib/vatRates";
-  import { money, type BatchPrefill } from "../../lib/work";
+  import { money, plantName, type BatchPrefill } from "../../lib/work";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import DayPicker from "../DayPicker.svelte";
@@ -119,6 +119,10 @@
     unsureReason: string | null;
     kindSuggested?: boolean;
     seedDetails?: Schemas["DraftSeedDetails"] | null;
+    seedStockDescription?: string;
+    plantId?: string;
+    plantMatches?: readonly Schemas["MatchedPlant"][];
+    seedEdited?: boolean;
   }
 
   const today = () => isoDay(new Date());
@@ -129,6 +133,7 @@
 
   let purchases = $state<Purchase[]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
+  let plants = $state<Schemas["PlantResponse"][]>([]);
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
   let view = $state<"list" | "form" | "detail">("list");
@@ -176,6 +181,10 @@
     vatTyped: false,
     kind: "Plants",
     unsureReason: null,
+    seedStockDescription: "",
+    plantId: "",
+    plantMatches: [],
+    seedEdited: false,
   });
 
   let lines = $state<FormLine[]>([emptyLine(20)]);
@@ -1047,9 +1056,41 @@
   onMount(() =>
     attempt(async () => {
       await Promise.all([load(), loadRates()]);
-      suppliers = (await api.GET("/api/suppliers")).data ?? [];
+      const [supplierRes, plantRes] = await Promise.all([
+        api.GET("/api/suppliers"),
+        api.GET("/api/plants"),
+      ]);
+      suppliers = supplierRes.data ?? [];
+      plants = (plantRes.data ?? []).filter((plant) => !plant.archived);
     }, setProblem),
   );
+
+  async function enrichSeedLine(key: string) {
+    const line = lines.find((item) => item.key === key);
+    if (!line || line.kind !== "Seed" || !line.description.trim()) return;
+    try {
+      const { response, data } = await api.POST(
+        "/api/purchases/parse-seed-lines",
+        {
+          body: { descriptions: [line.description] },
+        },
+      );
+      if (!response.ok || !data || data.length === 0) return;
+      const parsed = data[0];
+      const target = lines.find((item) => item.key === key);
+      if (!target || target.kind !== "Seed") return;
+      target.seedDetails = parsed.seedDetails;
+      target.plantMatches = parsed.plantMatches;
+      if (!target.seedEdited) {
+        target.seedStockDescription = parsed.seedDetails.displayName ?? "";
+      }
+      if (!target.plantId && parsed.suggestedPlantId) {
+        target.plantId = parsed.suggestedPlantId;
+      }
+    } catch {
+      // Ignore parse-seed-lines lookup failures so manual entry stays unblocked.
+    }
+  }
 
   function reset() {
     cancelRead();
@@ -1108,6 +1149,10 @@
       vatTyped: matchedVat[index].vatTyped,
       kind: line.kind,
       unsureReason: null,
+      seedStockDescription: "",
+      plantId: "",
+      plantMatches: [],
+      seedEdited: false,
     }));
     view = "form";
   }
@@ -1150,6 +1195,12 @@
                       : (parseStrictMoney(vats[index]) ?? 0),
                   kind: line.kind,
                   replacesLineId: line.replacesLineId,
+                  plantId:
+                    line.kind === "Seed" && line.plantId ? line.plantId : null,
+                  seedStockDescription:
+                    line.kind === "Seed" && line.seedStockDescription?.trim()
+                      ? line.seedStockDescription.trim()
+                      : null,
                 })),
               },
             },
@@ -1210,6 +1261,12 @@
                 netCost: Number(line.net),
                 vat: Number(vats[index] || 0),
                 kind: line.kind,
+                plantId:
+                  line.kind === "Seed" && line.plantId ? line.plantId : null,
+                seedStockDescription:
+                  line.kind === "Seed" && line.seedStockDescription?.trim()
+                    ? line.seedStockDescription.trim()
+                    : null,
               })),
             },
           });
@@ -1738,6 +1795,11 @@
                               line.unsureReason = null;
                             }
                           }}
+                          onblur={() => {
+                            if (line.kind === "Seed") {
+                              void enrichSeedLine(line.key);
+                            }
+                          }}
                           required
                         />
                       </label>
@@ -1769,6 +1831,9 @@
                               onclick={() => {
                                 line.kind = kind;
                                 line.kindSuggested = false;
+                                if (kind === "Seed" && !line.seedDetails) {
+                                  void enrichSeedLine(line.key);
+                                }
                               }}>{kind}</button
                             >
                           {/each}
@@ -1788,6 +1853,71 @@
                               .sowBy}{/if}{#if line.seedDetails?.sourceReference}
                             · Lot {line.seedDetails.sourceReference}{/if}.
                         </p>
+                      {/if}
+                      {#if line.kind === "Seed" && !line.replacesLineId}
+                        {@const matches = line.plantMatches ?? []}
+                        {@const matchIds = new Set(matches.map((m) => m.id))}
+                        {@const otherPlants = plants.filter(
+                          (p) => !matchIds.has(p.id),
+                        )}
+                        <div class="seed-ingestion-panel stack tight">
+                          <label>
+                            Seed store name
+                            <input
+                              bind:value={line.seedStockDescription}
+                              oninput={() => (line.seedEdited = true)}
+                              placeholder={line.seedDetails?.displayName ??
+                                (line.description ||
+                                  "Clean name for Seed store")}
+                            />
+                          </label>
+                          <label>
+                            Match to plant (optional)
+                            <select bind:value={line.plantId}>
+                              <option value="">Match later in Seed store</option
+                              >
+                              {#if matches.length > 0}
+                                <optgroup label="Suggested matches">
+                                  {#each matches as candidate (candidate.id)}
+                                    <option value={candidate.id}
+                                      >{plantName(
+                                        candidate.commonName,
+                                        candidate.variety,
+                                      )}{candidate.botanicalName
+                                        ? ` (${candidate.botanicalName})`
+                                        : ""}</option
+                                    >
+                                  {/each}
+                                </optgroup>
+                              {/if}
+                              {#if otherPlants.length > 0}
+                                <optgroup label="All nursery plants">
+                                  {#each otherPlants as plant (plant.id)}
+                                    <option value={plant.id}
+                                      >{plantName(
+                                        plant.commonName,
+                                        plant.variety,
+                                      )}{plant.botanicalName
+                                        ? ` (${plant.botanicalName})`
+                                        : ""}</option
+                                    >
+                                  {/each}
+                                </optgroup>
+                              {/if}
+                            </select>
+                          </label>
+                          {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
+                            <p class="muted kind-hint">
+                              Saved to Seed store{#if line.seedDetails?.supplierCode}
+                                · Code {line.seedDetails
+                                  .supplierCode}{/if}{#if line.seedDetails?.inlinePassport?.botanicalName}
+                                · {line.seedDetails.inlinePassport
+                                  .botanicalName}{/if}{#if line.seedDetails?.inlinePassport?.originCountry}
+                                · Origin {line.seedDetails.inlinePassport
+                                  .originCountry}{/if}.
+                            </p>
+                          {/if}
+                        </div>
                       {/if}
                       {#if line.kind === "Sundries"}
                         <p class="muted kind-hint">
@@ -1962,6 +2092,19 @@
                             <span>
                               {line.description || "Untitled item"}
                               <span class="muted">({line.kind})</span>
+                              {#if line.kind === "Seed" && !line.replacesLineId && (line.seedStockDescription?.trim() || line.plantId)}
+                                {@const matchedPlant = plants.find(
+                                  (p) => p.id === line.plantId,
+                                )}
+                                <span class="muted review-seed-note">
+                                  Seed store: {line.seedStockDescription?.trim() ||
+                                    line.description}{#if matchedPlant}
+                                    · {plantName(
+                                      matchedPlant.commonName,
+                                      matchedPlant.variety,
+                                    )}{/if}
+                                </span>
+                              {/if}
                             </span>
                             <span>
                               {money(Number(line.net) || 0)} + {money(
@@ -2879,6 +3022,18 @@
 
   .kind-hint {
     margin: 0;
+  }
+
+  .seed-ingestion-panel {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .review-seed-note {
+    display: block;
+    font-size: 0.85rem;
   }
 
   .segmented.purchase-kind button {
