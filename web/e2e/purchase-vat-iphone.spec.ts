@@ -449,6 +449,8 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         vat: 2.4,
         kind: "Plants",
         replacesLineId: batchLineId,
+        plantId: null,
+        seedStockDescription: null,
       },
       {
         description: "Pots",
@@ -457,6 +459,8 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         vat: 0,
         kind: "Sundries",
         replacesLineId: null,
+        plantId: null,
+        seedStockDescription: null,
       },
     ],
   });
