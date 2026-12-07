@@ -317,8 +317,9 @@ internal static class SpeciesEndpoints
             .ToListAsync(cancellationToken);
 
     /// <summary>Specific species, hybrids and varieties come before broad genus groups, then best match and popularity.</summary>
-    private static async Task<List<SpeciesResult>> FindSavedSpeciesAsync(string contains, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await db.Species
+    private static async Task<List<SpeciesResult>> FindSavedSpeciesAsync(string contains, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var rows = await db.Species
             .AsNoTracking()
             .Where(species => EF.Functions.ILike(species.SearchText, contains, Escape))
             .OrderBy(species => species.Rank == "genus")
@@ -326,8 +327,26 @@ internal static class SpeciesEndpoints
             .ThenByDescending(species => species.Popularity)
             .ThenBy(species => species.ScientificName)
             .Take(MostResults)
-            .Select(species => new SpeciesResult(species.Id, species.CommonName, species.AcceptedName ?? species.ScientificName, species.Rank, species.PhotoUrl != null, species.PhotoCredit))
+            .Select(species => new
+            {
+                species.Id,
+                species.CommonName,
+                species.AcceptedName,
+                species.ScientificName,
+                species.Rank,
+                HasPhoto = species.PhotoUrl != null,
+                species.PhotoCredit,
+            })
             .ToListAsync(cancellationToken);
+
+        return rows.ConvertAll(species => new SpeciesResult(
+            species.Id,
+            species.CommonName,
+            string.IsNullOrWhiteSpace(species.AcceptedName) ? species.ScientificName : species.AcceptedName,
+            species.Rank,
+            species.HasPhoto,
+            species.PhotoCredit));
+    }
 
     private static async Task<IResult> GetPhotoAsync(Guid id, HttpContext context, HortiplannerDbContext db, SpeciesSources sources, CancellationToken cancellationToken) =>
         await FindOrFetchPhotoAsync(id, db, sources, cancellationToken) is { } photo
@@ -356,7 +375,7 @@ internal static class SpeciesEndpoints
 
         await SpeciesEnricher.FindOrFetchAsync(species, db, sources, configuration, clock, cancellationToken);
 
-        var commonName = species.CommonName ?? species.ScientificName;
+        var commonName = string.IsNullOrWhiteSpace(species.CommonName) ? species.ScientificName : species.CommonName;
         var variety = string.IsNullOrWhiteSpace(request.Variety) ? null : request.Variety.Trim();
         var botanicalName = Clean(request.BotanicalName) ?? BotanicalNameFor(species);
 
