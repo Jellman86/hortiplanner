@@ -18,6 +18,16 @@
     value = Math.min(max, Math.max(min, value + by));
   }
 
+  function typingInput(event: Event) {
+    const raw = (event.currentTarget as HTMLInputElement).value.trim();
+    if (!raw) return;
+    const entered = Math.round(Number(raw));
+
+    if (Number.isFinite(entered) && entered >= min && entered <= max) {
+      value = entered;
+    }
+  }
+
   function typed(event: Event) {
     const entered = Number((event.currentTarget as HTMLInputElement).value);
 
@@ -51,6 +61,7 @@
         {min}
         {max}
         {value}
+        oninput={typingInput}
         onchange={typed}
       />
     </label>

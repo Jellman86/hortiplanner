@@ -10894,6 +10894,7 @@ export interface components {
             sown?: null | components["schemas"]["SeedSown"];
             /** @default false */
             costMissing: boolean;
+            sownOriginally?: null | components["schemas"]["SeedSown"];
         };
         ContainerResponse: {
             /** Format: uuid */
@@ -11291,6 +11292,7 @@ export interface components {
             potSizeName: null | string;
             details: components["schemas"]["JsonElement"];
             undone: boolean;
+            sown?: null | components["schemas"]["SeedSown"];
         };
         ImportField: {
             key: string;
@@ -11643,6 +11645,13 @@ export interface components {
             lostTotal: number | string;
             /** Format: int32 */
             soldTotal: number | string;
+            sownAs?: null | components["schemas"]["SownMeasure"];
+            /** Format: double */
+            sownAmount?: null | number | string;
+            packetShare?: null | components["schemas"]["PacketShare"];
+            packetSays?: null | string;
+            /** Format: int32 */
+            sownQuantity?: null | number | string;
         };
         LifecycleBranchChip: {
             /** Format: uuid */
@@ -11671,6 +11680,8 @@ export interface components {
             /** Format: uuid */
             potSizeId: null | string;
             potSizeName: null | string;
+            /** @default false */
+            rough: boolean;
         };
         LifecycleDetail: {
             summary: components["schemas"]["LifecycleSummary"];
@@ -13570,6 +13581,10 @@ export interface components {
             leftInTray?: null | number | string;
             /** Format: uuid */
             countEventId?: null | string;
+            /** @default false */
+            leftRough: boolean;
+            /** @default false */
+            keepUncounted: boolean;
         };
         TreatmentChoices: {
             products: string[];

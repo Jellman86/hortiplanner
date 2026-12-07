@@ -350,6 +350,14 @@ describe("lifecycleBench helpers", () => {
     expect(cleanInvoiceDescriptionForPlantSearch("x 24 Rosemary 2L")).toBe(
       "Rosemary",
     );
+    expect(
+      cleanInvoiceDescriptionForPlantSearch(
+        "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)",
+      ),
+    ).toBe("TOMATO Sweet Aperitif");
+    expect(cleanInvoiceDescriptionForPlantSearch("CAP 09 Pepper Sweet")).toBe(
+      "Pepper Sweet",
+    );
     expect(cleanInvoiceDescriptionForPlantSearch("   ")).toBe("");
   });
 

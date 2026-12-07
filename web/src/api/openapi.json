@@ -10535,6 +10535,16 @@
           "costMissing": {
             "type": "boolean",
             "default": false
+          },
+          "sownOriginally": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedSown"
+              }
+            ]
           }
         }
       },
@@ -12246,6 +12256,16 @@
           },
           "undone": {
             "type": "boolean"
+          },
+          "sown": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedSown"
+              }
+            ]
           }
         }
       },
@@ -13695,6 +13715,50 @@
               "string"
             ],
             "format": "int32"
+          },
+          "sownAs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SownMeasure"
+              }
+            ]
+          },
+          "sownAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "packetShare": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PacketShare"
+              }
+            ]
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sownQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -13817,6 +13881,10 @@
               "null",
               "string"
             ]
+          },
+          "rough": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21894,6 +21962,14 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "leftRough": {
+            "type": "boolean",
+            "default": false
+          },
+          "keepUncounted": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

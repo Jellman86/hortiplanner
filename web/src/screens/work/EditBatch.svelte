@@ -32,12 +32,14 @@
     batchId,
     embedded = false,
     canLinkPurchase = false,
+    initialStep = 1,
     onSaved,
     onCancel,
   }: {
     batchId: string;
     embedded?: boolean;
     canLinkPurchase?: boolean;
+    initialStep?: EditStep;
     onSaved: (message: string) => void;
     onCancel: () => void;
   } = $props();
@@ -312,8 +314,9 @@
     };
   }
 
-  onMount(() =>
-    attempt(async () => {
+  onMount(() => {
+    editStep = initialStep;
+    return attempt(async () => {
       const [loaded, plantList, supplierList] = await Promise.all([
         api.GET("/api/batches/{id}", { params: { path: { id: batchId } } }),
         api.GET("/api/plants"),
@@ -355,8 +358,8 @@
       form = { ...before };
       trackedQuantity = form.quantity;
       userEditedSeedUsed = false;
-    }, setProblem),
-  );
+    }, setProblem);
+  });
 
   const chosenSupplier = $derived(
     suppliers.find((item) => item.id === form?.supplierId),
@@ -416,7 +419,11 @@
           ? Number(details.seedStockSeedsPerPacket)
           : null,
     });
-    form.seedStockUsed = derived != null ? String(derived) : "";
+    if (derived != null) {
+      form.seedStockUsed = String(derived);
+    } else if (!(before?.seedStockUsed ?? "").trim()) {
+      form.seedStockUsed = "";
+    }
   }
 
   // How the seed went in can move between counted and not while nothing has been recorded since.
@@ -913,12 +920,20 @@
               label={whenAsked[form.source]}
               max={before?.startedOn}
             />
-            <p class="muted">
-              This batch started with {details.quantity}. Other work has been
-              recorded on these plants since, so the day can only move earlier,
-              and how they started and the number stay as they are. Use Count to
-              correct the number.
-            </p>
+            {#if uncounted}
+              <p class="muted">
+                Other work has been recorded on these plants since sowing, so
+                the sowing day can only move earlier. You can still adjust how
+                much seed went in and how much was used from Seed store.
+              </p>
+            {:else}
+              <p class="muted">
+                This batch started with {details.quantity}. Other work has been
+                recorded on these plants since, so the day can only move
+                earlier, and how they started and the number stay as they are.
+                Use Count to correct the number.
+              </p>
+            {/if}
           {:else}
             <p class="muted">
               This batch didn't start with a sowing, an arrival or cuttings, so

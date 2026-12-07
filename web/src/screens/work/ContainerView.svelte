@@ -39,7 +39,7 @@
   import { rememberedContainer } from "../../lib/offline";
   import { recordWork, waitingFor } from "../../lib/queue";
   import { stageLabel, timeAtStage } from "../../lib/production";
-  import { seedAmount } from "../../lib/sowing";
+  import { seedAmount, seedOnly } from "../../lib/sowing";
   import {
     actionLabels,
     describeHistory,
@@ -701,6 +701,11 @@
                   </p>
                   <span class="muted credit">Batch {line.traceabilityCode}</span
                   >
+                  {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
+                    <span class="muted credit"
+                      >Originally sown: {seedOnly(line.sownOriginally)}</span
+                    >
+                  {/if}
                   {#if asksCost(line)}
                     <div class="card caution stack tight">
                       <p>

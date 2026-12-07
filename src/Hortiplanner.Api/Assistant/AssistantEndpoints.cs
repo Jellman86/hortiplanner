@@ -670,7 +670,7 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
-            "Record work (Lifecycle Bench, trays, Needs a look with Alerts and Missing details, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "Record work (Lifecycle Bench, trays, Needs a look with Alerts and Missing details filter guides, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))

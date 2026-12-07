@@ -249,11 +249,13 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
       segment: "Growing",
       label: "Growing",
       sub:
-        growing > 0
-          ? `${growing} live`
-          : summary.notCounted
-            ? "Unmeasured"
-            : "-",
+        growing > 0 && summary.notCounted
+          ? `${growing}+ live`
+          : growing > 0
+            ? `${growing} live`
+            : summary.notCounted
+              ? "Unmeasured"
+              : "-",
       state:
         summary.stage === "Ready"
           ? "done"

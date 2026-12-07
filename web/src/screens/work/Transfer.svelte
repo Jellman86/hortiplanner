@@ -48,12 +48,15 @@
   const counting = $derived(line.notCounted || !!line.rough);
   // Usually the whole lot moves on, into the next size up. From a rough guess, start from the guess.
   let quantity = $derived(line.notCounted ? 1 : Number(line.quantity));
-  // For a tray nobody counted: how many are left in it, which with those taken makes its first count.
-  let answer = $state<"none" | "some" | null>(null);
+  // For a tray nobody counted: none left, leave the rest uncounted, or estimate roughly how many are left.
+  let answer = $state<"none" | "some-uncounted" | "some-rough" | null>(null);
   let leftCount = $state(10);
+  const keepUncounted = $derived(counting && answer === "some-uncounted");
+  const leftRough = $derived(counting && answer === "some-rough");
   const left = $derived(
-    answer === "none" ? 0 : answer === "some" ? leftCount : null,
+    answer === "none" ? 0 : answer === "some-rough" ? leftCount : null,
   );
+  const missingTrayAnswer = $derived(counting && answer === null);
   const countEventId = crypto.randomUUID();
 
   let potSizesUnavailable = $state(false);
@@ -85,6 +88,8 @@
           potSizeId: potSizeId || null,
           locationId: null,
           leftInTray: counting ? left : null,
+          leftRough,
+          keepUncounted,
           countEventId: counting ? countEventId : null,
         },
         when,
@@ -117,24 +122,30 @@
       <BatchChoice lines={container.contents} bind:selected={chosen} />
       {#if counting}
         <p>
-          How many did you {type === "PottedOn" ? "pot on" : "prick out"}? Count
-          as you go: {line.rough
-            ? `there were about ${line.quantity}, and this count replaces that guess.`
-            : "this is the first count of these."}
+          How many did you {type === "PottedOn" ? "pot on" : "prick out"}? {line.rough
+            ? `There were about ${line.quantity} here, and those taken are now counted.`
+            : "Count those you moved as you go."}
         </p>
         <Stepper bind:value={quantity} presets={[24, 40, 60, 84]} />
         <p>Any left in the tray?</p>
-        <div class="segmented two">
+        <div class="segmented" role="group" aria-label="Any left in the tray">
           <button
+            type="button"
             aria-pressed={answer === "none"}
-            onclick={() => (answer = "none")}>None</button
+            onclick={() => (answer = "none")}>None left</button
           >
           <button
-            aria-pressed={answer === "some"}
-            onclick={() => (answer = "some")}>Some left</button
+            type="button"
+            aria-pressed={answer === "some-uncounted"}
+            onclick={() => (answer = "some-uncounted")}>Leave uncounted</button
+          >
+          <button
+            type="button"
+            aria-pressed={answer === "some-rough"}
+            onclick={() => (answer = "some-rough")}>Roughly how many</button
           >
         </div>
-        {#if answer === "some"}
+        {#if answer === "some-rough"}
           <p class="muted">Roughly how many are left?</p>
           <Stepper bind:value={leftCount} min={1} presets={[5, 10, 20]} />
         {/if}
@@ -170,11 +181,11 @@
           <option value="BenchLot">Bench lot</option>
         </select>
       </label>
-      {#if counting && left === null}
+      {#if missingTrayAnswer}
         <p class="muted">Say whether any are left in the tray.</p>
       {/if}
       <button
-        disabled={busy || potSizesUnavailable || (counting && left === null)}
+        disabled={busy || potSizesUnavailable || missingTrayAnswer}
         onclick={record}>Done</button
       >
     </div>

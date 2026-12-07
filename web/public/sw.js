@@ -18,8 +18,14 @@ async function isComplete(name) {
   return (await cache.match(completeUrl)) !== undefined;
 }
 
+const staticAssets = [
+  "/guides/xylella/oleander-leaf-scorch.jpg",
+  "/guides/xylella/olive-dieback.jpg",
+  "/guides/xylella/meadow-froghopper.jpg",
+];
+
 function extractAssets(html) {
-  const assets = new Set();
+  const assets = new Set(staticAssets);
   for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
     assets.add(match[1]);
   }

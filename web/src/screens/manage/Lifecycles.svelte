@@ -711,7 +711,9 @@
                     <strong>
                       {item.notCounted && asNum(item.growingNow) === 0
                         ? "Not counted"
-                        : item.growingNow}
+                        : item.notCounted && asNum(item.growingNow) > 0
+                          ? `${item.growingNow}+`
+                          : item.growingNow}
                     </strong>
                   </div>
                   {#if hasRemainingSeed}

@@ -95,7 +95,8 @@ internal static class LifecycleModels
         Guid? LocationId,
         string? LocationName,
         Guid? PotSizeId,
-        string? PotSizeName);
+        string? PotSizeName,
+        bool Rough = false);
 
     internal sealed record LifecycleBatch(
         Guid BatchId,
@@ -113,7 +114,12 @@ internal static class LifecycleModels
         bool HasPurchaseLink,
         int GrowingNow,
         int LostTotal,
-        int SoldTotal);
+        int SoldTotal,
+        SownMeasure? SownAs = null,
+        decimal? SownAmount = null,
+        PacketShare? PacketShare = null,
+        string? PacketSays = null,
+        int? SownQuantity = null);
 
     internal sealed record LifecycleTimelineItem(
         string Id,
@@ -171,5 +177,5 @@ internal static class LifecycleModels
 
     internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat, bool IsVoided, IReadOnlyList<string> AllReferences);
 
-    internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt);
+    internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt, int SownQuantity = 0);
 }

@@ -363,4 +363,21 @@ public sealed class InvoiceParserImprovementsTests
         Assert.True(draft.Lines[0].Unsure);
         Assert.Equal("NoAmount", draft.Lines[0].UnsureReason);
     }
+
+    [Fact]
+    public void Parses_inline_passport_seed_line_without_code_noise_or_bogus_below_lot()
+    {
+        var tomato = SeedLineParser.Parse(
+            "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)");
+        Assert.Equal("TOMATO Sweet Aperitif", tomato.PlantQuery);
+        Assert.Null(tomato.SourceReference);
+
+        var pepper = SeedLineParser.Parse(
+            "CAP 09 Pepper California Wonder Batch: LOT99 (PP A:Capsicum annuum B:GB12345 C:LOT99 D:NL)");
+        Assert.Equal("Pepper California Wonder", pepper.PlantQuery);
+        Assert.Equal("LOT99", pepper.SourceReference);
+
+        var stopwordOnly = SeedLineParser.Parse("Calendula Officinalis Lot no: below");
+        Assert.Null(stopwordOnly.SourceReference);
+    }
 }

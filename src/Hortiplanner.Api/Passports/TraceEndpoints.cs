@@ -389,7 +389,10 @@ internal static class TraceEndpoints
     {
         var own = lines.Where(line => line.EventId == work.Id).ToList();
         var into = own.Where(line => line.QuantityChange > 0).ToList();
-        var outOf = own.Where(line => line.QuantityChange < 0).ToList();
+        var outOf = own.Where(line => line.QuantityChange < 0
+            || (line.QuantityChange == 0
+                && work.Type is EventType.PrickedOut or EventType.PottedOn
+                && line.ContainerId != work.ContainerId)).ToList();
 
         // Moving plants into a new container shows how many went in; anything else shows the change.
         var moved = into.Count > 0 && outOf.Count > 0;

@@ -265,7 +265,7 @@ export const helpCopy = {
   },
 
   resolve: {
-    tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays, missing batch links or costs, botanical names and Xylella checks here in one list.",
+    tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays, missing batch links or costs, botanical names and Xylella checks here in one list. Filtering to a category also shows an expandable plain-English guide at the top.",
     confirmBalance:
       "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",
     matchPlant:
@@ -273,7 +273,7 @@ export const helpCopy = {
     recordPassport:
       "Enter the UK Plant Passport details from the seed packet or delivery note so sown batches inherit them.",
     countTray:
-      "Enter how many plants are growing in this tray so stock figures and costs stay accurate.",
+      "Enter how many plants are growing in this tray so stock figures and costs stay accurate, or leave a partially pricked-out tray uncounted or rough in Record work until the rest are counted.",
     linkSource:
       "Connect this batch to its seed stock or supplier invoice so records and plant passports stay joined up.",
     batchCost:
@@ -281,7 +281,7 @@ export const helpCopy = {
     botanicalName:
       "Auto-fill botanical names from your seed stock descriptions, iNaturalist and GBIF, or match each plant to its species for Part A of a UK Plant Passport.",
     xylellaCheck:
-      "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports. Bulk confirmation excludes GB high-risk host plants.",
+      "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports. Open the guide at the top for symptom photos, insect vector notes and official GOV.UK and Defra guidance; bulk confirmation excludes GB high-risk host plants.",
   },
 
   startBatch: {
