@@ -283,21 +283,36 @@ internal static class AlertEndpoints
             }
         }
 
-        var detailsMissing = active.Count(item => item.RemainingUncertain || item.PlantId is null);
-        if (detailsMissing > 0)
-        {
-            alerts.Add(new Alert(
-                "SeedDetailsMissing",
-                $"{Plural(detailsMissing, "seed packet needs", "seed packets need")} details checked",
-                detailsMissing == 1
-                    ? "A seed packet needs its remaining amount checked or a plant matched. Open Missing details to update it in one go."
-                    : "Some seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go.",
-                "resolve",
-                detailsMissing,
-                "Tidy"));
-        }
+        alerts.AddIfAny(SeedDetailsAlert(active));
 
         return alerts;
+    }
+
+    private static Alert? SeedDetailsAlert(List<SeedStockReads.SeedStockResponse> active)
+    {
+        var sownDetailsMissing = active
+            .Where(item => item.RemainingUncertain || (item.PlantId is null && item.BatchCount > 0))
+            .ToList();
+        if (sownDetailsMissing.Count == 0)
+        {
+            return null;
+        }
+
+        var anyUnmatchedSown = sownDetailsMissing.Any(item => item.PlantId is null && item.BatchCount > 0);
+        var title = anyUnmatchedSown
+            ? $"{Plural(sownDetailsMissing.Count, "sown seed packet needs", "sown seed packets need")} details checked"
+            : sownDetailsMissing.Count == 1
+                ? "1 seed packet needs its remaining amount checked"
+                : $"{sownDetailsMissing.Count} seed packets need their remaining amounts checked";
+        var why = anyUnmatchedSown
+            ? sownDetailsMissing.Count == 1
+                ? "A sown seed packet needs its remaining amount checked or a plant matched. Open Missing details to update it in one go."
+                : "Some sown seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go."
+            : sownDetailsMissing.Count == 1
+                ? "Part of this packet was sown without measuring how much was used. Open Missing details to confirm what is left."
+                : "Part of these packets was sown without measuring how much was used. Open Missing details to confirm what is left.";
+
+        return new Alert("SeedDetailsMissing", title, why, "resolve", sownDetailsMissing.Count, "Tidy");
     }
 
     /// <param name="Kind">What sort of thing it is, so a screen can choose an icon.</param>

@@ -91,18 +91,7 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         });
         await SowPartAsync(staff, cosmos, uncertainStockId, clock.GetUtcNow().AddDays(-2));
 
-        var (unmatchedStockId, _) = await AddSeedPurchaseStockAsync(
-            owner, supplier, "INV-SECRET-88", "Unmatched Mystery Seed 50 seeds", 1m, 6.00m);
-        await UpdateSeedStockAsync(owner, unmatchedStockId, new
-        {
-            description = "Unmatched Mystery Seed 50 seeds",
-            unit = "Packets",
-            initialAmount = 1m,
-            supplierId = supplier,
-            sourceReference = "INV-SECRET-88",
-            originCountry = "GB",
-            supplierDocumentRef = "INV-SECRET-88",
-        });
+        await SeedUnmatchedAndUnsownStockAsync(owner, staff, supplier, cosmos, clock);
 
         await PostForTextAsync(owner, "/api/seed-stock", new
         {
@@ -116,6 +105,43 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         });
 
         await SeedUncountedTrayAndStandaloneBatchAsync(staff, cosmos, clock);
+    }
+
+    private static async Task SeedUnmatchedAndUnsownStockAsync(
+        HttpClient owner,
+        HttpClient staff,
+        Guid supplier,
+        Guid cosmos,
+        TimeProvider clock)
+    {
+        var (unmatchedStockId, _) = await AddSeedPurchaseStockAsync(
+            owner, supplier, "INV-SECRET-88", "Unmatched Mystery Seed 50 seeds", 1m, 6.00m);
+        await UpdateSeedStockAsync(owner, unmatchedStockId, new
+        {
+            description = "Unmatched Mystery Seed 50 seeds",
+            unit = "Packets",
+            initialAmount = 1m,
+            supplierId = supplier,
+            sourceReference = "INV-SECRET-88",
+            originCountry = "GB",
+            supplierDocumentRef = "INV-SECRET-88",
+        });
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = clock.GetUtcNow().AddDays(-2),
+            plantId = cosmos,
+            quantity = 20,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Half",
+            seedStockId = unmatchedStockId,
+        }));
+
+        await AddSeedPurchaseStockAsync(
+            owner, supplier, "INV-SECRET-77", "Unsown Shelf Seed 50 seeds", 1m, 3.00m);
     }
 
     private static async Task SeedUncountedTrayAndStandaloneBatchAsync(HttpClient staff, Guid plantId, TimeProvider clock)
@@ -155,6 +181,7 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         var raw = await client.GetStringAsync(Route("/api/resolve"), Cancellation);
         Assert.DoesNotContain("INV-SECRET-99", raw, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("INV-SECRET-88", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Unsown Shelf Seed", raw, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("netCost", raw, StringComparison.OrdinalIgnoreCase);
 
         var body = Json(raw);
@@ -181,7 +208,9 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
         await SeedAllSixCategoriesAsync(nursery.Owner, nursery.Staff, clock);
 
-        var ownerBody = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        var ownerRaw = await nursery.Owner.GetStringAsync(Route("/api/resolve"), Cancellation);
+        Assert.DoesNotContain("Unsown Shelf Seed", ownerRaw, StringComparison.OrdinalIgnoreCase);
+        var ownerBody = Json(ownerRaw);
         var ownerCounts = ownerBody.GetProperty("counts");
         Assert.Equal(1, ownerCounts.GetProperty("seedBalanceUncertain").GetInt32());
         Assert.Equal(1, ownerCounts.GetProperty("seedPlantUnmatched").GetInt32());
@@ -396,6 +425,11 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         {
             setDetails.EnsureSuccessStatusCode();
         }
+
+        var resolveBefore = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        Assert.Equal(0, resolveBefore.GetProperty("counts").GetProperty("seedPlantUnmatched").GetInt32());
+        var alertsBefore = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/alerts"), Cancellation);
+        Assert.DoesNotContain(alertsBefore.EnumerateArray(), a => string.Equals(a.GetProperty("kind").GetString(), "SeedDetailsMissing", StringComparison.Ordinal));
 
         Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, $"/api/seed-stock/{stockId}/match-plant", new { plantId = Guid.Empty }));
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Staff, $"/api/seed-stock/{stockId}/match-plant", new { plantId = sweetPea }));

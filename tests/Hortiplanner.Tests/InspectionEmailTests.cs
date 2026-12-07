@@ -617,4 +617,52 @@ public sealed class InspectionEmailTests(PostgresFixture database)
         AssertCheckStatus(finalReport, "batch-provenance", "Pass");
         Assert.Equal(0, FindCheck(finalReport, "batch-provenance").GetProperty("count").GetInt32());
     }
+
+    [Fact]
+    public async Task Unmatched_unsown_shelf_seeds_do_not_warn_on_inspection_readiness()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = await AddIdAsync(nursery.Owner, "/api/suppliers", new { name = "Chiltern Seeds", supplies = "Seeds" });
+
+        await AddIdAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Cosmos Purity 100 seeds",
+            supplierId,
+            unit = "Packets",
+            initialAmount = 1,
+            originCountry = "GB",
+        });
+
+        var withUnsownOnly = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(withUnsownOnly, "received-passports", "Pass");
+        Assert.Equal(0, FindCheck(withUnsownOnly, "received-passports").GetProperty("count").GetInt32());
+
+        var broadBeanId = await CreatePlantAsync(nursery.Owner, "Broad bean", "Aquadulce", "Vicia faba", false);
+        await AddIdAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            plantId = broadBeanId,
+            description = "Broad bean Aquadulce",
+            supplierId,
+            unit = "Packets",
+            initialAmount = 1,
+            originCountry = "GB",
+        });
+
+        var withMatchedReview = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(withMatchedReview, "received-passports", "Warn");
+        Assert.Equal(1, FindCheck(withMatchedReview, "received-passports").GetProperty("count").GetInt32());
+
+        await AddIdAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "1849E Tomato Cherry (PP A:Solanum lycopersicum)",
+            supplierId,
+            unit = "Packets",
+            initialAmount = 1,
+            originCountry = "GB",
+        });
+
+        var withRegulated = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(withRegulated, "received-passports", "Fail");
+        Assert.Equal(2, FindCheck(withRegulated, "received-passports").GetProperty("count").GetInt32());
+    }
 }
