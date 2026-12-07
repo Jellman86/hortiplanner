@@ -9,10 +9,15 @@ interface ResolveMockState {
   matchPlantCalls: Array<{ id: string; body: Record<string, unknown> }>;
   trayCountCalls: Array<{ id: string; body: Record<string, unknown> }>;
   batchCostCalls: Array<{ id: string; body: Record<string, unknown> }>;
+  complianceCalls: Array<{ id: string; body: Record<string, unknown> }>;
+  bulkXylellaCalls: Array<Record<string, unknown>>;
+  enrichCalls: number;
 }
 
 const plantLavenderId = "0193a6f0-0000-7000-8000-000000000101";
 const plantSweetPeaId = "0193a6f0-0000-7000-8000-000000000102";
+const plantRudbeckiaId = "0193a6f0-0000-7000-8000-000000000103";
+const plantPrimulaId = "0193a6f0-0000-7000-8000-000000000104";
 const stockCosmosId = "0193a6f0-0000-7000-8000-000000000201";
 const stockBasilId = "0193a6f0-0000-7000-8000-000000000202";
 const stockUnmatchedId = "0193a6f0-0000-7000-8000-000000000203";
@@ -227,6 +232,8 @@ function buildQueueResponse(items: Record<string, unknown>[]) {
       trayUncounted: count("TrayUncounted"),
       batchProvenanceGap: count("BatchProvenanceGap"),
       batchCostMissing: count("BatchCostMissing"),
+      plantBotanicalMissing: count("PlantBotanicalMissing"),
+      plantXylellaUnchecked: count("PlantXylellaUnchecked"),
     },
     items,
   };
@@ -266,21 +273,44 @@ async function mockServer(page: Page, state: ResolveMockState) {
           item.category === "SeedBalanceUncertain" ||
           item.category === "SeedPlantUnmatched",
       ).length;
-      return route.fulfill({
-        json:
-          seedIssues > 0
-            ? [
-                {
-                  kind: "SeedDetailsMissing",
-                  title: `${seedIssues} seed packets need details checked`,
-                  why: "Some seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go.",
-                  where: "resolve",
-                  count: seedIssues,
-                  level: "Tidy",
-                },
-              ]
-            : [],
-      });
+      const botanicalIssues = state.items.filter(
+        (item) => item.category === "PlantBotanicalMissing",
+      ).length;
+      const xylellaIssues = state.items.filter(
+        (item) => item.category === "PlantXylellaUnchecked",
+      ).length;
+      const alerts: Record<string, unknown>[] = [];
+      if (seedIssues > 0) {
+        alerts.push({
+          kind: "SeedDetailsMissing",
+          title: `${seedIssues} seed packets need details checked`,
+          why: "Some seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go.",
+          where: "resolve",
+          count: seedIssues,
+          level: "Tidy",
+        });
+      }
+      if (botanicalIssues > 0) {
+        alerts.push({
+          kind: "BotanicalNamesMissing",
+          title: `${botanicalIssues} growing plants need a full botanical name`,
+          why: "Open Missing details to fill these in automatically.",
+          where: "resolve",
+          count: botanicalIssues,
+          level: "Soon",
+        });
+      }
+      if (xylellaIssues > 0) {
+        alerts.push({
+          kind: "XylellaChecksMissing",
+          title: `${xylellaIssues} plants need a Xylella host check`,
+          why: "Confirm whether each plant can carry Xylella fastidiosa.",
+          where: "resolve",
+          count: xylellaIssues,
+          level: "Soon",
+        });
+      }
+      return route.fulfill({ json: alerts });
     }
     if (path === "/api/resolve" && method === "GET") {
       return route.fulfill({ json: buildQueueResponse(state.items) });
@@ -384,6 +414,75 @@ async function mockServer(page: Page, state: ResolveMockState) {
         json: { eventId: body.eventId },
       });
     }
+    if (path === "/api/plants/enrich-botanical" && method === "POST") {
+      state.enrichCalls += 1;
+      const target = state.items.filter(
+        (item) =>
+          item.category === "PlantBotanicalMissing" &&
+          item.plantId === plantRudbeckiaId,
+      );
+      state.items = state.items.filter(
+        (item) =>
+          !(
+            item.category === "PlantBotanicalMissing" &&
+            item.plantId === plantRudbeckiaId
+          ),
+      );
+      const remaining = state.items.filter(
+        (item) => item.category === "PlantBotanicalMissing",
+      ).length;
+      return route.fulfill({
+        status: 200,
+        json: {
+          updatedCount: target.length,
+          remainingCount: remaining,
+          updated: target.map((item) => ({
+            plantId: item.plantId,
+            plantName: item.plantName,
+            previousBotanicalName: item.botanicalName,
+            botanicalName: "Rudbeckia hirta",
+            method: "description",
+          })),
+        },
+      });
+    }
+    const complianceMatch = path.match(/^\/api\/plants\/([^/]+)\/compliance$/);
+    if (complianceMatch && method === "PATCH") {
+      const id = complianceMatch[1];
+      const body = req.postDataJSON() as Record<string, unknown>;
+      state.complianceCalls.push({ id, body });
+      state.items = state.items.filter(
+        (item) =>
+          !(
+            item.plantId === id &&
+            ((body.setBotanicalName &&
+              item.category === "PlantBotanicalMissing") ||
+              (body.setXylellaHost &&
+                item.category === "PlantXylellaUnchecked"))
+          ),
+      );
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (path === "/api/plants/confirm-xylella" && method === "POST") {
+      const body = req.postDataJSON() as {
+        plantIds: string[];
+        xylellaHost: boolean;
+      };
+      state.bulkXylellaCalls.push(body);
+      const idSet = new Set(body.plantIds);
+      const before = state.items.length;
+      state.items = state.items.filter(
+        (item) =>
+          !(
+            item.category === "PlantXylellaUnchecked" &&
+            idSet.has(String(item.plantId))
+          ),
+      );
+      return route.fulfill({
+        status: 200,
+        json: { updatedCount: before - state.items.length },
+      });
+    }
 
     return route.fulfill({ json: [] });
   });
@@ -417,6 +516,9 @@ for (const viewport of [
       matchPlantCalls: [],
       trayCountCalls: [],
       batchCostCalls: [],
+      complianceCalls: [],
+      bulkXylellaCalls: [],
+      enrichCalls: 0,
     };
     await mockServer(page, state);
     await page.goto("/");
@@ -539,6 +641,9 @@ test("staff see only bench categories in Missing details without cost or passpor
     matchPlantCalls: [],
     trayCountCalls: [],
     batchCostCalls: [],
+    complianceCalls: [],
+    bulkXylellaCalls: [],
+    enrichCalls: 0,
   };
   await mockServer(page, state);
   await page.goto("/");
@@ -581,6 +686,9 @@ test("bulk confirms single-packet uncertain sowings as empty without overflowing
     matchPlantCalls: [],
     trayCountCalls: [],
     batchCostCalls: [],
+    complianceCalls: [],
+    bulkXylellaCalls: [],
+    enrichCalls: 0,
   };
   await mockServer(page, state);
   await page.goto("/");
@@ -606,6 +714,126 @@ test("bulk confirms single-packet uncertain sowings as empty without overflowing
   await expect(
     page.getByRole("button", { name: /Packet balances/ }),
   ).toHaveCount(0);
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("owner auto-fills botanical names and bulk-confirms non-high-risk Xylella checks inside the Bell", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state: ResolveMockState = {
+    isOwner: true,
+    items: [
+      {
+        id: `PlantBotanicalMissing:${plantRudbeckiaId}`,
+        category: "PlantBotanicalMissing",
+        plantId: plantRudbeckiaId,
+        plantName: "Black-eyed Susan",
+        botanicalName: "Rudbeckia",
+        trays: ["C000023"],
+        hasPhoto: false,
+        suggestedBotanicalName: "Rudbeckia hirta",
+      },
+      {
+        id: `PlantBotanicalMissing:${plantPrimulaId}`,
+        category: "PlantBotanicalMissing",
+        plantId: plantPrimulaId,
+        plantName: "Primroses 'Candelabra'",
+        botanicalName: "Primula",
+        trays: ["C000027"],
+        hasPhoto: false,
+        suggestedBotanicalName: "Primula sp.",
+      },
+      {
+        id: `PlantXylellaUnchecked:${plantLavenderId}`,
+        category: "PlantXylellaUnchecked",
+        plantId: plantLavenderId,
+        plantName: "Lavender 'Hidcote'",
+        botanicalName: "Lavandula angustifolia",
+        trays: ["C000001"],
+        hasPhoto: false,
+        xylellaHighRisk: true,
+      },
+      {
+        id: `PlantXylellaUnchecked:${plantRudbeckiaId}`,
+        category: "PlantXylellaUnchecked",
+        plantId: plantRudbeckiaId,
+        plantName: "Black-eyed Susan",
+        botanicalName: "Rudbeckia",
+        trays: ["C000023"],
+        hasPhoto: false,
+        xylellaHighRisk: false,
+      },
+      {
+        id: `PlantXylellaUnchecked:${plantPrimulaId}`,
+        category: "PlantXylellaUnchecked",
+        plantId: plantPrimulaId,
+        plantName: "Primroses 'Candelabra'",
+        botanicalName: "Primula sp.",
+        trays: ["C000027"],
+        hasPhoto: false,
+        xylellaHighRisk: false,
+      },
+    ],
+    confirmBalanceCalls: [],
+    matchPlantCalls: [],
+    trayCountCalls: [],
+    batchCostCalls: [],
+    complianceCalls: [],
+    bulkXylellaCalls: [],
+    enrichCalls: 0,
+  };
+  await mockServer(page, state);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /^Needs a look/ }).click();
+  await page
+    .locator(".alert-card", { hasText: "growing plants need" })
+    .getByRole("button", { name: "Go to Missing details" })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Botanical names (2)" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Auto-fill botanical names" }).click();
+  await expect(page.getByRole("status")).toContainText("Updated 1 plant");
+  expect(state.enrichCalls).toBe(1);
+
+  await page.getByRole("button", { name: 'Use "Primula sp."' }).click();
+  await expect(page.getByRole("status")).toContainText("Primula sp.");
+
+  await page.getByRole("button", { name: "Xylella checks (3)" }).click();
+  await expect(
+    page.getByText(/GB high-risk Xylella fastidiosa host/),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Mark 2 non-high-risk plants as not hosts" })
+    .click();
+  await page
+    .getByRole("button", { name: "Confirm all 2 not Xylella hosts" })
+    .click();
+  await expect(page.getByRole("status")).toContainText(
+    "Confirmed 2 non-high-risk plants as not Xylella hosts.",
+  );
+
+  expect(state.bulkXylellaCalls).toEqual([
+    {
+      plantIds: [plantRudbeckiaId, plantPrimulaId],
+      xylellaHost: false,
+    },
+  ]);
+
+  await page.getByRole("button", { name: "Yes, Xylella host" }).click();
+  await expect(
+    page.getByText(
+      "Everything is filled in. There are no missing details to resolve just now.",
+    ),
+  ).toBeVisible();
 
   expect(
     await page.evaluate(

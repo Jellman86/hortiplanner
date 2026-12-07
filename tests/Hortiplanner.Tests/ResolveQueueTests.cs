@@ -18,12 +18,14 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         HttpClient owner,
         string commonName,
         string? variety = null,
-        string? botanicalName = null) =>
+        string? botanicalName = null,
+        bool? xylellaHost = false) =>
         Json(await PostForTextAsync(owner, "/api/plants", new
         {
             commonName,
             variety,
             botanicalName,
+            xylellaHost,
             vatBand = "Standard",
         })).GetProperty("id").GetGuid();
 
@@ -546,5 +548,54 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         })).GetProperty("batchId").GetGuid();
 
         return (noSupplierBatchId, withSupplierBatchId, unlinkedStockId, linkedBatchId);
+    }
+
+    [Fact]
+    public async Task Resolve_queue_includes_botanical_and_xylella_compliance_for_owner_only_and_clears_inline()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Yorkshire Seeds");
+        var rudbeckia = await AddPlantAsync(nursery.Owner, "Black-eyed Susan", null, "Rudbeckia", xylellaHost: null);
+        var lavender = await AddPlantAsync(nursery.Owner, "Lavender", "Hidcote", "Lavandula angustifolia", xylellaHost: null);
+        var (stockId, _) = await AddSeedPurchaseStockAsync(nursery.Owner, supplier, "YS-1", "500x Rudbeckia Hirta Black Eyed Susan Flower Seeds", 1m, 1.50m);
+        await UpdateSeedStockAsync(nursery.Owner, stockId, new { description = "500x Rudbeckia Hirta Black Eyed Susan Flower Seeds", unit = "Packets", initialAmount = 1m, plantId = rudbeckia, supplierId = supplier, originCountry = "GB" });
+        await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId = rudbeckia, quantity = 20, source = "SeedLot", originCountry = "GB", containerKind = "Tray", seedStockId = stockId, seedStockUsed = 1m });
+
+        var ownerQueue = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        var counts = ownerQueue.GetProperty("counts");
+        Assert.Equal(1, counts.GetProperty("plantBotanicalMissing").GetInt32());
+        Assert.Equal(2, counts.GetProperty("plantXylellaUnchecked").GetInt32());
+
+        var items = ownerQueue.GetProperty("items").EnumerateArray().ToList();
+        var botanicalItem = Assert.Single(items, i => string.Equals(i.GetProperty("category").GetString(), "PlantBotanicalMissing", StringComparison.Ordinal));
+        Assert.Equal("Rudbeckia hirta", botanicalItem.GetProperty("suggestedBotanicalName").GetString());
+        Assert.True(items.Single(i => string.Equals(i.GetProperty("category").GetString(), "PlantXylellaUnchecked", StringComparison.Ordinal) && i.GetProperty("plantId").GetGuid() == lavender).GetProperty("xylellaHighRisk").GetBoolean());
+        Assert.False(items.Single(i => string.Equals(i.GetProperty("category").GetString(), "PlantXylellaUnchecked", StringComparison.Ordinal) && i.GetProperty("plantId").GetGuid() == rudbeckia).GetProperty("xylellaHighRisk").GetBoolean());
+
+        // Staff never see compliance items.
+        var staffCounts = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation)).GetProperty("counts");
+        Assert.Equal(0, staffCounts.GetProperty("plantBotanicalMissing").GetInt32());
+        Assert.Equal(0, staffCounts.GetProperty("plantXylellaUnchecked").GetInt32());
+
+        await VerifyComplianceMutationsAsync(nursery.Owner, rudbeckia, lavender);
+    }
+
+    private static async Task VerifyComplianceMutationsAsync(HttpClient owner, Guid rudbeckia, Guid lavender)
+    {
+        using var badPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{rudbeckia}/compliance"), new { setBotanicalName = true, botanicalName = "Rudbeckia" }, Cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, badPatch.StatusCode);
+
+        using var goodPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{rudbeckia}/compliance"), new { setBotanicalName = true, botanicalName = "Rudbeckia hirta" }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, goodPatch.StatusCode);
+
+        var bulkConfirm = Json(await PostForTextAsync(owner, "/api/plants/confirm-xylella", new { plantIds = new[] { rudbeckia }, xylellaHost = false }));
+        Assert.Equal(1, bulkConfirm.GetProperty("updatedCount").GetInt32());
+
+        using var lavenderPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{lavender}/compliance"), new { setXylellaHost = true, xylellaHost = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, lavenderPatch.StatusCode);
+
+        var finalCounts = (await owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation)).GetProperty("counts");
+        Assert.Equal(0, finalCounts.GetProperty("plantBotanicalMissing").GetInt32());
+        Assert.Equal(0, finalCounts.GetProperty("plantXylellaUnchecked").GetInt32());
     }
 }

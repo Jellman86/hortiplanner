@@ -3,7 +3,11 @@
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
   import { attempt, type Schemas } from "../../lib/types";
-  import { plantName, type PickedPlant } from "../../lib/work";
+  import {
+    formatSpeciesBotanical,
+    plantName,
+    type PickedPlant,
+  } from "../../lib/work";
   import Loading from "./Loading.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
@@ -201,11 +205,15 @@
               return;
             }
 
+            const formattedBotanical = formatSpeciesBotanical(
+              picked.scientificName,
+              picked.rank,
+            );
             const fallback = fallbackPlantResponse(
               data.id,
               picked.commonName ?? picked.scientificName,
               null,
-              picked.scientificName,
+              formattedBotanical,
               Boolean(picked.photoUrl),
             );
             const created = await refreshCreatedPlant(data.id, fallback);
@@ -216,7 +224,7 @@
             pickedDisplay = {
               id: created.id,
               title: plantName(created.commonName, created.variety),
-              botanicalName: created.botanicalName ?? picked.scientificName,
+              botanicalName: created.botanicalName ?? formattedBotanical,
               photoUrl: created.hasPhoto
                 ? `/api/plants/${created.id}/photo`
                 : picked.photoUrl,

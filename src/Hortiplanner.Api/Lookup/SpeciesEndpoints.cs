@@ -1,8 +1,10 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -13,9 +15,15 @@ internal static class SpeciesEndpoints
 {
     private const int MinimumQueryLength = 3;
     private const int MostResults = 8;
-    private const string Escape = "\\";
+    private const int MaxFallbackOnlineFetches = 2;
+    internal const string Escape = "\\";
 
     private static readonly TimeSpan SearchKeptFor = TimeSpan.FromDays(90);
+
+    private static readonly FrozenSet<string> FallbackNoiseWords = FrozenSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        "mixed", "hybrid", "seeds", "seed", "flower", "flowers", "plant", "plants",
+        "giant", "dwarf", "organic", "double", "single", "series", "strain", "f1", "pack", "packet");
 
     public static void MapSpeciesEndpoints(this IEndpointRouteBuilder app)
     {
@@ -59,15 +67,35 @@ internal static class SpeciesEndpoints
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static string CleanQuery(string query) => string.Join(' ', query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToLowerInvariant();
+    internal static string CleanQuery(string query) => string.Join(' ', query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToLowerInvariant();
 
-    private static string EscapeLike(string value) =>
+    internal static string EscapeLike(string value) =>
         value.Replace(Escape, Escape + Escape, StringComparison.Ordinal)
             .Replace("%", Escape + "%", StringComparison.Ordinal)
             .Replace("_", Escape + "_", StringComparison.Ordinal);
 
-    private static string Capitalise(string name) =>
+    internal static string Capitalise(string name) =>
         name.Length == 0 ? name : string.Concat(char.ToUpper(name[0], CultureInfo.InvariantCulture).ToString(), name.AsSpan(1));
+
+    internal static string BotanicalNameFor(Species species)
+    {
+        var raw = (species.AcceptedName ?? species.ScientificName).Trim();
+        return string.Equals(species.Rank, "genus", StringComparison.OrdinalIgnoreCase) && !PassportParts.Botanical(raw)
+            ? $"{raw} sp."
+            : raw;
+    }
+
+    internal static bool IsGenusPlaceholder(string? botanicalName)
+    {
+        if (string.IsNullOrWhiteSpace(botanicalName))
+        {
+            return false;
+        }
+
+        var words = botanicalName.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return words.Length == 1
+            || (words.Length == 2 && words[1].ToLowerInvariant() is "sp" or "sp." or "spp" or "spp." or "spec" or "spec." or "species");
+    }
 
     /// <summary>A second search finding the same plants at the same moment is harmless, so that clash is ignored.</summary>
     private static async Task TrySaveAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -97,28 +125,90 @@ internal static class SpeciesEndpoints
             return TypedResults.Ok(new SpeciesSearchResponse([], [], OnlineUnavailable: false));
         }
 
+        var onlineEnabled = configuration.GetValue("Species:Online", defaultValue: true);
         var unavailable = false;
 
-        if (configuration.GetValue("Species:Online", defaultValue: true) && !await WasSearchedRecentlyAsync(query, db, clock, cancellationToken))
+        if (onlineEnabled && !await WasSearchedRecentlyAsync(query, db, clock, cancellationToken))
         {
             unavailable = !await SearchOnlineAsync(query, db, sources, clock, cancellationToken);
         }
 
         var contains = $"%{EscapeLike(query)}%";
+        var ownPlants = await FindOwnPlantsAsync(contains, db, cancellationToken);
+        var savedSpecies = await FindSavedSpeciesAsync(contains, db, cancellationToken);
 
-        return TypedResults.Ok(new SpeciesSearchResponse(
-            await FindOwnPlantsAsync(contains, db, cancellationToken),
-            await FindSavedSpeciesAsync(contains, db, cancellationToken),
-            unavailable));
+        if (savedSpecies.Count == 0 && query.Contains(' ', StringComparison.Ordinal))
+        {
+            (savedSpecies, unavailable) = await SearchWithFallbacksAsync(query, onlineEnabled, unavailable, db, sources, clock, cancellationToken);
+        }
+
+        return TypedResults.Ok(new SpeciesSearchResponse(ownPlants, savedSpecies, unavailable));
     }
 
-    private static async Task<bool> WasSearchedRecentlyAsync(string query, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<(List<SpeciesResult> Species, bool Unavailable)> SearchWithFallbacksAsync(
+        string query,
+        bool onlineEnabled,
+        bool unavailable,
+        HortiplannerDbContext db,
+        SpeciesSources sources,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var canFetchOnline = onlineEnabled && !unavailable;
+        var fetches = 0;
+
+        foreach (var candidate in FallbackQueries(query))
+        {
+            if (canFetchOnline && fetches < MaxFallbackOnlineFetches && !await WasSearchedRecentlyAsync(candidate, db, clock, cancellationToken))
+            {
+                fetches += 1;
+                if (!await SearchOnlineAsync(candidate, db, sources, clock, cancellationToken))
+                {
+                    unavailable = true;
+                    canFetchOnline = false;
+                }
+            }
+
+            var results = await FindSavedSpeciesAsync($"%{EscapeLike(candidate)}%", db, cancellationToken);
+            if (results.Count > 0)
+            {
+                return (results, unavailable);
+            }
+        }
+
+        return ([], unavailable);
+    }
+
+    internal static IReadOnlyList<string> FallbackQueries(string query)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var candidates = new List<string>();
+
+        if (words.Length >= 3)
+        {
+            candidates.Add($"{words[0]} {words[1]}");
+        }
+
+        if (words.Length > 0 && words[0].Length >= MinimumQueryLength && !FallbackNoiseWords.Contains(words[0]))
+        {
+            candidates.Add(words[0]);
+        }
+
+        if (words.Length >= 2 && words[^1].Length >= 4 && !FallbackNoiseWords.Contains(words[^1]))
+        {
+            candidates.Add(words[^1]);
+        }
+
+        return [.. candidates.Distinct(StringComparer.Ordinal)];
+    }
+
+    internal static async Task<bool> WasSearchedRecentlyAsync(string query, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var cutoff = clock.GetUtcNow() - SearchKeptFor;
         return await db.SpeciesSearches.AnyAsync(search => search.Query == query && search.SearchedAt > cutoff, cancellationToken);
     }
 
-    private static async Task<bool> SearchOnlineAsync(string query, HortiplannerDbContext db, SpeciesSources sources, TimeProvider clock, CancellationToken cancellationToken)
+    internal static async Task<bool> SearchOnlineAsync(string query, HortiplannerDbContext db, SpeciesSources sources, TimeProvider clock, CancellationToken cancellationToken)
     {
         IReadOnlyList<FoundSpecies> found;
 
@@ -226,12 +316,13 @@ internal static class SpeciesEndpoints
                 db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
             .ToListAsync(cancellationToken);
 
-    /// <summary>Plants actually called this come first, most recorded first. Alternative names follow.</summary>
+    /// <summary>Specific species, hybrids and varieties come before broad genus groups, then best match and popularity.</summary>
     private static async Task<List<SpeciesResult>> FindSavedSpeciesAsync(string contains, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         await db.Species
             .AsNoTracking()
             .Where(species => EF.Functions.ILike(species.SearchText, contains, Escape))
-            .OrderByDescending(species => (species.CommonName != null && EF.Functions.ILike(species.CommonName, contains, Escape)) || EF.Functions.ILike(species.ScientificName, contains, Escape))
+            .OrderBy(species => species.Rank == "genus")
+            .ThenByDescending(species => (species.CommonName != null && EF.Functions.ILike(species.CommonName, contains, Escape)) || EF.Functions.ILike(species.ScientificName, contains, Escape))
             .ThenByDescending(species => species.Popularity)
             .ThenBy(species => species.ScientificName)
             .Take(MostResults)
@@ -267,7 +358,7 @@ internal static class SpeciesEndpoints
 
         var commonName = species.CommonName ?? species.ScientificName;
         var variety = string.IsNullOrWhiteSpace(request.Variety) ? null : request.Variety.Trim();
-        var botanicalName = species.AcceptedName ?? species.ScientificName;
+        var botanicalName = Clean(request.BotanicalName) ?? BotanicalNameFor(species);
 
         var plant = await db.Plants.FirstOrDefaultAsync(entry => entry.CommonName == commonName && entry.Variety == variety, cancellationToken);
 
@@ -278,29 +369,15 @@ internal static class SpeciesEndpoints
 
         if (plant is null)
         {
-            plant = new Plant
-            {
-                CommonName = commonName,
-                Variety = variety,
-                Category = Clean(request.Category),
-                Position = Clean(request.Position),
-                Watering = Clean(request.Watering),
-                Hardiness = Clean(request.Hardiness),
-                XylellaHost = request.XylellaHost,
-                ProtectedVariety = request.ProtectedVariety,
-                VatBand = ChosenVatBand(request.VatBand, user),
-            };
-
-            foreach (var price in request.Prices ?? [])
-            {
-                plant.Prices.Add(new PlantPrice { PotSizeId = price.PotSizeId, Price = price.Price });
-            }
-
+            plant = CreatePlant(request, commonName, variety, user);
             db.Plants.Add(plant);
         }
 
         plant.SpeciesId ??= species.Id;
-        plant.BotanicalName ??= botanicalName;
+        if (string.IsNullOrWhiteSpace(plant.BotanicalName) || !PassportParts.Botanical(plant.BotanicalName))
+        {
+            plant.BotanicalName = botanicalName;
+        }
 
         try
         {
@@ -312,6 +389,29 @@ internal static class SpeciesEndpoints
         }
 
         return TypedResults.Ok(new PlantFromSpecies(plant.Id));
+    }
+
+    private static Plant CreatePlant(PlantFromSpeciesRequest request, string commonName, string? variety, ClaimsPrincipal user)
+    {
+        var plant = new Plant
+        {
+            CommonName = commonName,
+            Variety = variety,
+            Category = Clean(request.Category),
+            Position = Clean(request.Position),
+            Watering = Clean(request.Watering),
+            Hardiness = Clean(request.Hardiness),
+            XylellaHost = request.XylellaHost,
+            ProtectedVariety = request.ProtectedVariety,
+            VatBand = ChosenVatBand(request.VatBand, user),
+        };
+
+        foreach (var price in request.Prices ?? [])
+        {
+            plant.Prices.Add(new PlantPrice { PotSizeId = price.PotSizeId, Price = price.Price });
+        }
+
+        return plant;
     }
 
     internal sealed record SpeciesSearchResponse(IReadOnlyList<OwnPlantResult> Plants, IReadOnlyList<SpeciesResult> Species, bool OnlineUnavailable);
@@ -330,7 +430,8 @@ internal static class SpeciesEndpoints
         bool? XylellaHost,
         bool ProtectedVariety,
         IReadOnlyList<CatalogueEndpoints.PlantPriceDto>? Prices,
-        VatBand VatBand = VatBand.Standard);
+        VatBand VatBand = VatBand.Standard,
+        string? BotanicalName = null);
 
     internal sealed record PlantFromSpecies(Guid Id);
 

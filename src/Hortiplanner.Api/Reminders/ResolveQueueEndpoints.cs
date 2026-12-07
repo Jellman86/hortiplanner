@@ -4,6 +4,7 @@ using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Lookup;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,8 @@ internal static class ResolveQueueEndpoints
         TrayUncounted,
         BatchProvenanceGap,
         BatchCostMissing,
+        PlantBotanicalMissing,
+        PlantXylellaUnchecked,
     }
 
     internal sealed record ResolveUnmeasuredBatch(Guid BatchId, string TraceabilityCode, DateTimeOffset? SownAt);
@@ -34,7 +37,9 @@ internal static class ResolveQueueEndpoints
         int SeedPassportMissing,
         int TrayUncounted,
         int BatchProvenanceGap,
-        int BatchCostMissing);
+        int BatchCostMissing,
+        int PlantBotanicalMissing = 0,
+        int PlantXylellaUnchecked = 0);
 
     internal sealed record ResolveQueueItem(
         string Id,
@@ -69,7 +74,9 @@ internal static class ResolveQueueEndpoints
         string? PlantName,
         string? BotanicalName,
         bool HasPhoto,
-        bool RemainingUncertain = false);
+        bool RemainingUncertain = false,
+        string? SuggestedBotanicalName = null,
+        bool XylellaHighRisk = false);
 
     private static ResolveQueueItem CreateItem(
         string id,
@@ -104,7 +111,9 @@ internal static class ResolveQueueEndpoints
         string? plantName = null,
         string? botanicalName = null,
         bool hasPhoto = false,
-        bool remainingUncertain = false) =>
+        bool remainingUncertain = false,
+        string? suggestedBotanicalName = null,
+        bool xylellaHighRisk = false) =>
         new(
             id,
             category,
@@ -138,7 +147,9 @@ internal static class ResolveQueueEndpoints
             plantName,
             botanicalName,
             hasPhoto,
-            remainingUncertain);
+            remainingUncertain,
+            suggestedBotanicalName,
+            xylellaHighRisk);
 
     internal sealed record ResolveQueueResponse(
         int TotalCount,
@@ -179,6 +190,9 @@ internal static class ResolveQueueEndpoints
         var trayItems = await BuildUncountedTrayItemsAsync(context.LiveStock, db, store, clock, cancellationToken);
         var provenanceItems = context.IsOwner ? await BuildBatchProvenanceGapItemsAsync(context, db, cancellationToken) : [];
         var costItems = context.IsOwner && context.CostsOn ? await BuildMissingCostItemsAsync(context.LiveStock, db, cancellationToken) : [];
+        var (botanicalItems, xylellaItems) = context.IsOwner && context.PassportsOn
+            ? await BuildPlantComplianceItemsAsync(context, db, cancellationToken)
+            : ([], []);
 
         List<ResolveQueueItem> allItems =
         [
@@ -188,6 +202,8 @@ internal static class ResolveQueueEndpoints
             .. trayItems,
             .. provenanceItems,
             .. costItems,
+            .. botanicalItems,
+            .. xylellaItems,
         ];
 
         var counts = new ResolveQueueCounts(
@@ -196,9 +212,36 @@ internal static class ResolveQueueEndpoints
             passportItems.Count,
             trayItems.Count,
             provenanceItems.Count,
-            costItems.Count);
+            costItems.Count,
+            botanicalItems.Count,
+            xylellaItems.Count);
 
         return new ResolveQueueResponse(allItems.Count, counts, allItems);
+    }
+
+    internal static async Task<int> CountBatchProvenanceGapsAsync(
+        List<ContainerStock> liveStock,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var activeBatchIds = liveStock.Select(row => row.BatchId).Distinct().ToArray();
+        if (activeBatchIds.Length == 0)
+        {
+            return 0;
+        }
+
+        var activeBatches = await db.Batches.AsNoTracking()
+            .Where(batch => activeBatchIds.Contains(batch.Id))
+            .ToListAsync(cancellationToken);
+        var stockIds = activeBatches.Select(b => b.SeedStockId).OfType<Guid>().Distinct().ToArray();
+        var stockById = stockIds.Length == 0
+            ? []
+            : await db.SeedStock.AsNoTracking().Where(s => stockIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, cancellationToken);
+        var lineIds = activeBatches.Select(b => b.PurchaseLineId).Concat(stockById.Values.Select(s => s.PurchaseLineId)).OfType<Guid>().Distinct().ToArray();
+        var purchaseLines = await LifecycleEndpoints.LoadPurchaseLinesAsync(lineIds, db, cancellationToken);
+        var (answeredBatchIds, answeredSeedStockIds, _) = await LifecycleEndpoints.LoadProvenanceSetsAsync(stockIds, activeBatchIds, db, cancellationToken);
+
+        return FindBatchesWithProvenanceGaps(activeBatches, stockById, purchaseLines, answeredBatchIds, answeredSeedStockIds).Count;
     }
 
     private static async Task<QueueContext> LoadContextAsync(
@@ -549,19 +592,32 @@ internal static class ResolveQueueEndpoints
             .ToList();
     }
 
-    private static List<(Batch Batch, string GapReason)> FindBatchesWithProvenanceGaps(QueueContext context)
+    private static List<(Batch Batch, string GapReason)> FindBatchesWithProvenanceGaps(QueueContext context) =>
+        FindBatchesWithProvenanceGaps(
+            context.ActiveBatches,
+            context.StockById,
+            context.PurchaseLines,
+            context.AnsweredBatchIds,
+            context.AnsweredSeedStockIds);
+
+    private static List<(Batch Batch, string GapReason)> FindBatchesWithProvenanceGaps(
+        List<Batch> activeBatches,
+        Dictionary<Guid, SeedStock> stockById,
+        Dictionary<Guid, LifecycleModels.PurchaseInfo> purchaseLines,
+        HashSet<Guid> answeredBatchIds,
+        HashSet<Guid> answeredSeedStockIds)
     {
         var gapped = new List<(Batch Batch, string GapReason)>();
-        foreach (var batch in context.ActiveBatches)
+        foreach (var batch in activeBatches)
         {
             if (batch.SeedStockId is { } stockId
-                && context.StockById.TryGetValue(stockId, out var linkedStock)
+                && stockById.TryGetValue(stockId, out var linkedStock)
                 && linkedStock.PlantId is null)
             {
                 continue;
             }
 
-            if (ResolveBatchGapReason(batch, context.StockById, context.PurchaseLines, context.AnsweredBatchIds, context.AnsweredSeedStockIds) is { } reason)
+            if (ResolveBatchGapReason(batch, stockById, purchaseLines, answeredBatchIds, answeredSeedStockIds) is { } reason)
             {
                 gapped.Add((batch, reason));
             }
@@ -700,6 +756,107 @@ internal static class ResolveQueueEndpoints
                 botanicalName: batch.BotanicalName,
                 hasPhoto: batch.HasPhoto))
             .ToList();
+    }
+
+    private static async Task<(List<ResolveQueueItem> Botanical, List<ResolveQueueItem> Xylella)> BuildPlantComplianceItemsAsync(
+        QueueContext context,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var activePlants = await db.Plants.AsNoTracking()
+            .Where(plant => plant.ArchivedAt == null)
+            .OrderBy(plant => plant.CommonName)
+            .ThenBy(plant => plant.Variety)
+            .ToListAsync(cancellationToken);
+
+        var growingByPlant = context.ActiveBatches.ToLookup(batch => batch.PlantId, batch => batch.Id);
+        var botanicalPlants = activePlants.Where(p => growingByPlant.Contains(p.Id) && !PassportParts.Botanical(p.BotanicalName)).ToList();
+        var xylellaPlants = activePlants.Where(p => p.XylellaHost is null).ToList();
+        if (botanicalPlants.Count == 0 && xylellaPlants.Count == 0)
+        {
+            return ([], []);
+        }
+
+        var plantIds = botanicalPlants.Select(p => p.Id).Concat(xylellaPlants.Select(p => p.Id)).Distinct().ToArray();
+        var photoSet = await LoadPlantPhotoSetAsync(plantIds, db, cancellationToken);
+        var traysByPlant = await LoadTraysByPlantAsync(plantIds, context, growingByPlant, db, cancellationToken);
+        var botanicalItems = await MapBotanicalItemsAsync(botanicalPlants, traysByPlant, photoSet, db, cancellationToken);
+        var xylellaItems = MapXylellaItems(xylellaPlants, growingByPlant, traysByPlant, photoSet);
+        return (botanicalItems, xylellaItems);
+    }
+
+    private static async Task<List<ResolveQueueItem>> MapBotanicalItemsAsync(
+        List<Plant> botanicalPlants,
+        Dictionary<Guid, List<string>> traysByPlant,
+        HashSet<Guid> photoSet,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (botanicalPlants.Count == 0)
+        {
+            return [];
+        }
+
+        var descriptionsByPlant = await BotanicalNameEnricher.LoadLinkedDescriptionsAsync(
+            [.. botanicalPlants.Select(p => p.Id)], db, cancellationToken);
+
+        return botanicalPlants.ConvertAll(plant => CreateItem(
+            id: $"PlantBotanicalMissing:{plant.Id}",
+            category: ResolveCategory.PlantBotanicalMissing,
+            trays: traysByPlant.GetValueOrDefault(plant.Id, []),
+            plantId: plant.Id,
+            plantName: FormatPlantName(plant.CommonName, plant.Variety),
+            botanicalName: plant.BotanicalName,
+            hasPhoto: photoSet.Contains(plant.Id),
+            suggestedBotanicalName: BotanicalNameEnricher.SuggestFromText(plant, descriptionsByPlant.GetValueOrDefault(plant.Id, []))));
+    }
+
+    private static List<ResolveQueueItem> MapXylellaItems(
+        List<Plant> xylellaPlants,
+        ILookup<Guid, Guid> growingByPlant,
+        Dictionary<Guid, List<string>> traysByPlant,
+        HashSet<Guid> photoSet) =>
+        [.. xylellaPlants
+            .Select(plant => (
+                Plant: plant,
+                Growing: growingByPlant.Contains(plant.Id),
+                HighRisk: XylellaHostRules.IsHighRiskHost(plant.BotanicalName, plant.CommonName)))
+            .OrderByDescending(row => row.Growing)
+            .ThenByDescending(row => row.HighRisk)
+            .ThenBy(row => row.Plant.CommonName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Plant.Variety, StringComparer.OrdinalIgnoreCase)
+            .Select(row => CreateItem(
+                id: $"PlantXylellaUnchecked:{row.Plant.Id}",
+                category: ResolveCategory.PlantXylellaUnchecked,
+                trays: traysByPlant.GetValueOrDefault(row.Plant.Id, []),
+                plantId: row.Plant.Id,
+                plantName: FormatPlantName(row.Plant.CommonName, row.Plant.Variety),
+                botanicalName: row.Plant.BotanicalName,
+                hasPhoto: photoSet.Contains(row.Plant.Id),
+                xylellaHighRisk: row.HighRisk))];
+
+    private static async Task<Dictionary<Guid, List<string>>> LoadTraysByPlantAsync(
+        Guid[] plantIds,
+        QueueContext context,
+        ILookup<Guid, Guid> growingByPlant,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var relevantBatchIds = plantIds.SelectMany(id => growingByPlant[id]).ToHashSet();
+        var containerIds = context.LiveStock
+            .Where(row => relevantBatchIds.Contains(row.BatchId))
+            .Select(row => row.ContainerId)
+            .Distinct()
+            .ToList();
+        var labels = await LoadContainerLabelsAsync(containerIds, db, cancellationToken);
+
+        return plantIds.ToDictionary(
+            id => id,
+            id => growingByPlant[id]
+                .SelectMany(batchId => BatchTrays(batchId, context.LiveStock, labels))
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToList());
     }
 
     private static Task<Dictionary<Guid, string>> LoadContainerLabelsAsync(

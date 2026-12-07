@@ -4163,6 +4163,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plants/{id}/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlantComplianceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/plants/confirm-xylella": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmXylellaRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConfirmXylellaResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plants/enrich-botanical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["EnrichBotanicalRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EnrichBotanicalResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plants/{id}/archive": {
         parameters: {
             query?: never;
@@ -10681,6 +10798,14 @@ export interface components {
             seedsPerPacket?: null | number | string;
             note?: null | string;
         };
+        ConfirmXylellaRequest: {
+            plantIds: string[];
+            xylellaHost: boolean;
+        };
+        ConfirmXylellaResponse: {
+            /** Format: int32 */
+            updatedCount: number | string;
+        };
         ConsignmentAdded: {
             /** Format: uuid */
             id: string;
@@ -11053,6 +11178,24 @@ export interface components {
             lastDigestSentAt: null | string;
             recentDeliveries: components["schemas"]["EmailDeliveryItem"][];
             knownRecipients: components["schemas"]["KnownEmailRecipient"][];
+        };
+        EnrichBotanicalRequest: {
+            plantIds?: null | string[];
+        };
+        EnrichBotanicalResponse: {
+            /** Format: int32 */
+            updatedCount: number | string;
+            /** Format: int32 */
+            remainingCount: number | string;
+            updated: components["schemas"]["EnrichedBotanicalItem"][];
+        };
+        EnrichedBotanicalItem: {
+            /** Format: uuid */
+            plantId: string;
+            plantName: string;
+            previousBotanicalName: null | string;
+            botanicalName: string;
+            method: string;
         };
         EntryCreated: {
             /** Format: uuid */
@@ -12215,6 +12358,15 @@ export interface components {
             growing: null | components["schemas"]["Credited"];
             notes: components["schemas"]["PlantNoteResponse"][];
             lookupUnavailable: boolean;
+            speciesRank?: null | string;
+        };
+        PlantComplianceRequest: {
+            botanicalName?: null | string;
+            /** @default false */
+            setBotanicalName: boolean;
+            xylellaHost?: null | boolean;
+            /** @default false */
+            setXylellaHost: boolean;
         };
         PlantFigures: {
             /** Format: uuid */
@@ -12252,6 +12404,7 @@ export interface components {
             protectedVariety: boolean;
             prices: null | components["schemas"]["PlantPriceDto"][];
             vatBand?: components["schemas"]["VatBand"];
+            botanicalName?: null | string;
         };
         /** @enum {unknown} */
         PlantHealthOutcome: "Clear" | "Suspected" | "Released" | null;
@@ -12665,7 +12818,7 @@ export interface components {
             species: null | components["schemas"]["TaxonName"];
         };
         /** @enum {unknown} */
-        ResolveCategory: "SeedBalanceUncertain" | "SeedPlantUnmatched" | "SeedPassportMissing" | "TrayUncounted" | "BatchProvenanceGap" | "BatchCostMissing";
+        ResolveCategory: "SeedBalanceUncertain" | "SeedPlantUnmatched" | "SeedPassportMissing" | "TrayUncounted" | "BatchProvenanceGap" | "BatchCostMissing" | "PlantBotanicalMissing" | "PlantXylellaUnchecked";
         ResolveQueueCounts: {
             /** Format: int32 */
             seedBalanceUncertain: number | string;
@@ -12679,6 +12832,16 @@ export interface components {
             batchProvenanceGap: number | string;
             /** Format: int32 */
             batchCostMissing: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            plantBotanicalMissing: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            plantXylellaUnchecked: number | string;
         };
         ResolveQueueItem: {
             id: string;
@@ -12727,6 +12890,9 @@ export interface components {
             hasPhoto: boolean;
             /** @default false */
             remainingUncertain: boolean;
+            suggestedBotanicalName?: null | string;
+            /** @default false */
+            xylellaHighRisk: boolean;
         };
         ResolveQueueResponse: {
             /** Format: int32 */
@@ -13073,6 +13239,8 @@ export interface components {
             suggestedWatering: null | string;
             suggestedHardiness: null | string;
             unavailable: boolean;
+            /** @default false */
+            highRiskXylellaHost: boolean;
         };
         SpeciesResult: {
             /** Format: uuid */

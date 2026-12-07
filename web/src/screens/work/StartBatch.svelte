@@ -35,6 +35,7 @@
   import { shrinkPhoto } from "../../lib/photo";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import {
+    formatSpeciesBotanical,
     money,
     outcomeProblem,
     plantName,
@@ -195,7 +196,9 @@
   let startedOn = $state(isoDay(new Date()));
   let seedPassport = $state<Schemas["SeedPassportDetails"] | null>(null);
   const seedBotanical = $derived(
-    picked?.kind === "species" ? picked.scientificName : picked?.botanicalName,
+    picked?.kind === "species"
+      ? formatSpeciesBotanical(picked.scientificName, picked.rank)
+      : picked?.botanicalName,
   );
   const showSeedPassport = $derived(
     source === "SeedLot" &&
@@ -1271,6 +1274,8 @@
         body: {
           speciesId: picked.id,
           variety: optional(variety),
+          botanicalName:
+            formatSpeciesBotanical(picked.scientificName, picked.rank) || null,
           category: null,
           position: details?.suggestedPosition ?? null,
           watering: details?.suggestedWatering ?? null,
@@ -1707,7 +1712,12 @@
             <PlantThumb url={picked.photoUrl} />
             <span class="plant-names">
               <strong>{picked.commonName ?? picked.scientificName}</strong>
-              {#if picked.commonName}<em>{picked.scientificName}</em>{/if}
+              {#if picked.commonName}<em
+                  >{formatSpeciesBotanical(
+                    picked.scientificName,
+                    picked.rank,
+                  )}</em
+                >{/if}
             </span>
           </div>
           {#if picked.credit}<p class="muted credit">{picked.credit}</p>{/if}

@@ -13,7 +13,11 @@
     promptForSeedPassport,
   } from "../../lib/seedPassport";
   import { formatSeedRemaining, type SeedStockItem } from "../../lib/seedStock";
-  import { plantName, type PickedPlant } from "../../lib/work";
+  import {
+    hasFullBotanicalName,
+    plantName,
+    type PickedPlant,
+  } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "./ArticleSection.svelte";
   import Loading from "./Loading.svelte";
@@ -355,13 +359,29 @@
             />
           {/key}
 
-          {#if !card.linkedToSpecies && canManage}
+          {#if canManage && (!card.linkedToSpecies || card.speciesRank?.toLowerCase() === "genus" || !hasFullBotanicalName(card.botanicalName))}
+            {@const needsSpeciesUpgrade = card.linkedToSpecies}
             <section class="stack plant-find">
-              <h2>Find this plant's details</h2>
+              <h2>
+                {needsSpeciesUpgrade
+                  ? "Match to a specific species"
+                  : "Find this plant's details"}
+              </h2>
+              {#if needsSpeciesUpgrade}
+                <p class="muted">
+                  This plant is linked to a genus or incomplete botanical name.
+                  Pick the exact species below to keep UK Plant Passports
+                  accurate.
+                </p>
+              {/if}
               <PlantSearch
                 recent={[]}
                 onPick={link}
                 speciesOnly
+                initialQuery={needsSpeciesUpgrade
+                  ? (card.botanicalName?.replace(/\s+sp\.?$/i, "") ??
+                    card.commonName)
+                  : ""}
                 label="Search for this plant"
               />
             </section>

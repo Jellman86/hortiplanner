@@ -137,6 +137,7 @@
       id: item.id,
       commonName: item.commonName ?? null,
       scientificName: item.scientificName,
+      rank: item.rank,
       photoUrl: item.hasPhoto ? `/api/species/${item.id}/photo` : null,
       credit: item.photoCredit ?? null,
     });
@@ -304,6 +305,9 @@
           <span class="plant-names">
             <strong>{item.commonName ?? item.scientificName}</strong>
             {#if item.commonName}<em>{item.scientificName}</em>{/if}
+            {#if item.rank?.toLowerCase() === "genus"}
+              <span class="species-rank-pill">Genus only</span>
+            {/if}
           </span>
         </button>
       {/each}
@@ -330,5 +334,21 @@
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+  }
+
+  .species-rank-pill {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: 0.2rem;
+    padding: 0.08rem 0.45rem;
+    border: 1px solid var(--callout-warm-border);
+    border-radius: 999px;
+    background: var(--callout-warm);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
   }
 </style>

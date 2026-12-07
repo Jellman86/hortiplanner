@@ -3,6 +3,8 @@ import type { Schemas } from "./types";
 import {
   canUndo,
   describeRecent,
+  formatSpeciesBotanical,
+  hasFullBotanicalName,
   money,
   outcomeProblem,
   percent,
@@ -87,6 +89,17 @@ describe("plantName", () => {
       "Lavandula 'Bowles's Mauve'",
     );
     expect(plantName("Rosemary", null)).toBe("Rosemary");
+  });
+
+  it("formats genus-only species with sp. and validates full botanical names", () => {
+    expect(formatSpeciesBotanical("Lavandula", "genus")).toBe("Lavandula sp.");
+    expect(formatSpeciesBotanical("Lavandula angustifolia", "species")).toBe(
+      "Lavandula angustifolia",
+    );
+    expect(hasFullBotanicalName("Rudbeckia hirta")).toBe(true);
+    expect(hasFullBotanicalName("Primula sp.")).toBe(true);
+    expect(hasFullBotanicalName("Rudbeckia")).toBe(false);
+    expect(hasFullBotanicalName(null)).toBe(false);
   });
 });
 
