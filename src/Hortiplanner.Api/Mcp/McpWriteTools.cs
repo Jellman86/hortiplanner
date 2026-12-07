@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Lookup;
@@ -16,10 +17,13 @@ namespace Hortiplanner.Api.Mcp;
 internal static class McpWriteTools
 {
     private const int MaxShortFieldLength = 200;
+    private const int MaxDescriptionLength = 300;
     private const int MaxLongFieldLength = 2000;
     private const int MaxPassportNumberLength = 100;
     private const int MaxOtherRegistrationsLength = 500;
     private const int MaxLogoBase64Chars = (CatalogueEndpoints.LargestSupplierLogo * 4 / 3) + 4;
+    private const int MaxReceiptBase64Chars = (PurchaseEndpoints.MaxReceiptBytes * 4 / 3) + 4;
+    private const string PurchasesTurnedOff = "Purchases is turned off in Settings, Features.";
 
     public static async Task<McpToolResult> UpsertSupplierAsync(
         JsonElement args,
@@ -82,7 +86,7 @@ internal static class McpWriteTools
             return McpToolResult.Error("'base64Data' is required.");
         }
 
-        if (!TryDecodeBase64Image(rawBase64, out var content, out var decodeError))
+        if (!TryDecodeBase64Payload(rawBase64, CatalogueEndpoints.LargestSupplierLogo, MaxLogoBase64Chars, "Logo exceeds the 2 MB size limit.", out var content, out var decodeError))
         {
             return McpToolResult.Error(decodeError!);
         }
@@ -107,6 +111,58 @@ internal static class McpWriteTools
             StatusCodes.Status413PayloadTooLarge => McpToolResult.Error("Logo exceeds the 2 MB size limit."),
             StatusCodes.Status415UnsupportedMediaType => McpToolResult.Error("Unsupported logo format. Use PNG, JPEG or WebP."),
             _ => McpToolResult.Error("Could not save the supplier logo."),
+        };
+    }
+
+    public static async Task<McpToolResult> UploadPurchaseReceiptAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
+        {
+            return McpToolResult.Error(PurchasesTurnedOff);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseId", out var purchaseId, out var idError))
+        {
+            return McpToolResult.Error(idError!);
+        }
+
+        var rawBase64 = GetOptionalString(args, "base64Data")?.Trim();
+        if (string.IsNullOrEmpty(rawBase64))
+        {
+            return McpToolResult.Error("'base64Data' is required.");
+        }
+
+        if (!TryDecodeBase64Payload(rawBase64, PurchaseEndpoints.MaxReceiptBytes, MaxReceiptBase64Chars, "Receipt exceeds the 10 MB size limit.", out var content, out var decodeError))
+        {
+            return McpToolResult.Error(decodeError!);
+        }
+
+        var declaredType = NormalizeContentType(GetOptionalString(args, "contentType"));
+        var detectedType = InvoiceText.DetectContentType(content);
+        if (declaredType is not null && detectedType is not null && !string.Equals(declaredType, detectedType, StringComparison.OrdinalIgnoreCase))
+        {
+            return McpToolResult.Error($"Declared contentType '{declaredType}' does not match detected receipt format '{detectedType}'.");
+        }
+
+        var uploadedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var outcome = await PurchaseEndpoints.SaveReceiptBytesAsync(purchaseId, content, uploadedBy, db, cancellationToken);
+        return outcome.StatusCode switch
+        {
+            StatusCodes.Status201Created => McpToolResult.Ok(new
+            {
+                purchaseId,
+                receiptId = outcome.ReceiptId!.Value,
+                contentType = outcome.DetectedContentType,
+                sizeBytes = outcome.SizeBytes,
+            }),
+            StatusCodes.Status404NotFound => McpToolResult.Error("Purchase not found."),
+            StatusCodes.Status413PayloadTooLarge => McpToolResult.Error("Receipt exceeds the 10 MB size limit."),
+            StatusCodes.Status415UnsupportedMediaType => McpToolResult.Error("Unsupported receipt format. Use PDF, JPEG, PNG or WebP."),
+            _ => McpToolResult.Error("Could not save the purchase receipt."),
         };
     }
 
@@ -192,6 +248,60 @@ internal static class McpWriteTools
         return McpToolResult.Ok(detail!);
     }
 
+    public static async Task<McpToolResult> ConfirmSeedBalanceAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetRequiredGuid(args, "seedStockId", out var seedStockId, out var idError))
+        {
+            return McpToolResult.Error(idError!);
+        }
+
+        if (!TryGetOptionalDecimal(args, "remainingAmount", out var remainingAmount, out var amountError) || remainingAmount is null)
+        {
+            return McpToolResult.Error(amountError ?? "'remainingAmount' is required.");
+        }
+
+        if (!TryGetOptionalInt(args, "seedsPerPacket", out var seedsPerPacket, out var optError)
+            || !TryGetOptionalGuid(args, "requestId", out var requestId, out optError))
+        {
+            return McpToolResult.Error(optError!);
+        }
+
+        if (!TryGetOptionalNullableString(args, "note", out var note))
+        {
+            return McpToolResult.Error("'note' must be a string or null.");
+        }
+
+        var person = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var result = await SeedStockEndpoints.ConfirmBalanceCoreAsync(
+            seedStockId,
+            new SeedStockEndpoints.ConfirmSeedBalanceRequest(requestId ?? Guid.CreateVersion7(), remainingAmount.Value, seedsPerPacket, note),
+            person,
+            db,
+            store,
+            device: null,
+            cancellationToken);
+
+        return result switch
+        {
+            Ok<SeedStockEndpoints.SeedStockBalanceConfirmed> ok => McpToolResult.Ok(new
+            {
+                confirmed = true,
+                seedStockId = ok.Value!.SeedStockId,
+                remainingAmount = ok.Value.RemainingAmount,
+                status = ok.Value.Status.ToString(),
+                remainingUncertain = ok.Value.RemainingUncertain,
+            }),
+            Conflict<SeedStockEndpoints.SeedStockRefused> conflict => McpToolResult.Error($"Cannot confirm seed balance: {conflict.Value?.Problem}."),
+            NotFound => McpToolResult.Error("Seed stock item not found."),
+            _ => McpToolResult.Error("Invalid seed balance confirmation parameters."),
+        };
+    }
+
     public static async Task<McpToolResult> LinkSeedStockPurchaseAsync(
         JsonElement args,
         ClaimsPrincipal user,
@@ -200,7 +310,7 @@ internal static class McpWriteTools
     {
         if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
         {
-            return McpToolResult.Error("Purchases is turned off in Settings, Features.");
+            return McpToolResult.Error(PurchasesTurnedOff);
         }
 
         if (!TryGetRequiredGuid(args, "seedStockId", out var seedStockId, out var stockError))
@@ -248,6 +358,7 @@ internal static class McpWriteTools
 
         if (!TryGetOptionalGuid(args, "seedStockId", out var seedStockId, out var stockError)
             || !TryGetOptionalDecimal(args, "seedStockUsed", out var seedStockUsed, out stockError)
+            || !TryGetOptionalBool(args, "leaveUnmeasured", out var leaveUnmeasured, out stockError)
             || !TryGetOptionalGuid(args, "purchaseLineId", out var purchaseLineId, out stockError)
             || !TryGetOptionalBool(args, "fillMissingDetails", out var fillMissing, out stockError)
             || !TryGetOptionalBool(args, "replaceSupplier", out var replaceSupplier, out stockError))
@@ -257,7 +368,7 @@ internal static class McpWriteTools
 
         if (purchaseLineId is not null && !await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
         {
-            return McpToolResult.Error("Purchases is turned off in Settings, Features.");
+            return McpToolResult.Error(PurchasesTurnedOff);
         }
 
         var result = await BatchSourceLinking.LinkAsync(
@@ -267,7 +378,8 @@ internal static class McpWriteTools
                 seedStockUsed,
                 purchaseLineId,
                 fillMissing ?? true,
-                replaceSupplier ?? false),
+                replaceSupplier ?? false,
+                leaveUnmeasured ?? false),
             user,
             db,
             store,
@@ -481,7 +593,7 @@ internal static class McpWriteTools
             nextInitialAmount = amt;
         }
 
-        if (HasProperty(args, "description") && !TryGetRequiredText(args, "description", MaxShortFieldLength, out description, out error))
+        if (HasProperty(args, "description") && !TryGetRequiredText(args, "description", MaxDescriptionLength, out description, out error))
         {
             return false;
         }
@@ -565,7 +677,13 @@ internal static class McpWriteTools
         return raw;
     }
 
-    private static bool TryDecodeBase64Image(string input, out byte[] bytes, out string? error)
+    private static bool TryDecodeBase64Payload(
+        string input,
+        int maxDecodedBytes,
+        int maxBase64Chars,
+        string tooLargeError,
+        out byte[] bytes,
+        out string? error)
     {
         bytes = [];
         error = null;
@@ -583,9 +701,9 @@ internal static class McpWriteTools
         }
 
         payload = payload.Trim();
-        if (payload.Length > MaxLogoBase64Chars)
+        if (payload.Length > maxBase64Chars)
         {
-            error = "Logo exceeds the 2 MB size limit.";
+            error = tooLargeError;
             return false;
         }
 
@@ -595,6 +713,13 @@ internal static class McpWriteTools
             if (bytes.Length == 0)
             {
                 error = "'base64Data' is not valid base64 data.";
+                return false;
+            }
+
+            if (bytes.Length > maxDecodedBytes)
+            {
+                bytes = [];
+                error = tooLargeError;
                 return false;
             }
 

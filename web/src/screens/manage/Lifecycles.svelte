@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { crumbs } from "../../lib/crumbs.svelte";
+  import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
     formatLifecycleTitle,
@@ -24,7 +25,7 @@
     type LifecycleStageFilter,
     type LifecycleSummary,
   } from "../../lib/lifecycles";
-  import { formatSeedAmount } from "../../lib/seedStock";
+  import { formatSeedRemainingCompact } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
@@ -49,6 +50,7 @@
     onOpenTrace,
     onOpenRegister,
     onTrace,
+    onAsk,
   }: {
     isOwner?: boolean;
     initialLifecycle?: LifecycleRef | null;
@@ -68,6 +70,7 @@
     onOpenTrace?: () => void;
     onOpenRegister?: () => void;
     onTrace?: (batchId: string) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   let items = $state<LifecycleSummary[]>([]);
@@ -110,7 +113,7 @@
       if (
         stageFilter === "seed" &&
         item.stage !== "SeedStore" &&
-        asNum(item.seedRemainingAmount) <= 0
+        (asNum(item.seedRemainingAmount) <= 0 || item.seedRemainingUncertain)
       )
         return false;
       if (stageFilter === "sown" && item.stage !== "Sown") return false;
@@ -305,6 +308,7 @@
         )}
       {onOpenPurchase}
       {onTrace}
+      {onAsk}
     />
   {:else if loadingDetail}
     <p class="muted">Loading lifecycle timeline…</p>
@@ -518,7 +522,8 @@
           {@const hasRemainingSeed =
             item.seedInitialAmount != null &&
             !!item.seedUnit &&
-            asNum(item.seedRemainingAmount) > 0}
+            (asNum(item.seedRemainingAmount) > 0 ||
+              item.seedRemainingUncertain)}
           <li>
             <article
               class="card lifecycle-row-card"
@@ -562,12 +567,19 @@
                 <div class="row lifecycle-row-badges">
                   {#if item.hasProvenanceGap && (hasBatches || item.provenanceGapReason !== "MissingPlant")}
                     <span class="lifecycle-badge warn">
-                      {provenanceGapMessage(item.provenanceGapReason)}
+                      {provenanceGapMessage(
+                        item.provenanceGapReason,
+                        item.source,
+                      )}
                     </span>
                   {:else if item.passportReady}
                     <span class="lifecycle-badge ok">Passport ready</span>
                   {:else if item.provenanceComplete}
                     <span class="lifecycle-badge ok">Provenance complete</span>
+                  {/if}
+                  {#if isOn("Passports") && item.needsSeedPassport}
+                    <span class="lifecycle-badge warn">Needs seed passport</span
+                    >
                   {/if}
                   <span
                     class="lifecycle-badge"
@@ -583,10 +595,17 @@
                     <dt>Seed store</dt>
                     <dd>
                       {#if item.seedInitialAmount != null && item.seedUnit}
-                        {formatSeedAmount(
-                          item.seedRemainingAmount ?? 0,
-                          item.seedUnit as Schemas["SeedStockUnit"],
-                        )}
+                        <span
+                          class:seed-check-text={item.seedRemainingUncertain}
+                        >
+                          {formatSeedRemainingCompact(
+                            item.seedRemainingAmount ?? 0,
+                            item.seedUnit as Schemas["SeedStockUnit"],
+                            item.seedRemainingUncertain,
+                            item.seedStatus as
+                              Schemas["SeedStockStatus"] | null | undefined,
+                          )}
+                        </span>
                       {:else if item.hasPurchaseLink}
                         Linked invoice
                       {:else}
@@ -638,7 +657,10 @@
                     {:else if item.hasProvenanceGap}
                       <span class="seed-inline-prompt">
                         <Link2 size={14} aria-hidden="true" />
-                        {provenanceGapMessage(item.provenanceGapReason)}
+                        {provenanceGapMessage(
+                          item.provenanceGapReason,
+                          item.source,
+                        )}
                       </span>
                     {:else if item.sowBy}
                       <span class="muted lifecycle-row-meta">
@@ -695,10 +717,13 @@
                   {#if hasRemainingSeed}
                     <div class="mini-cell">
                       <span class="muted">Seed store</span>
-                      <strong>
-                        {formatSeedAmount(
+                      <strong
+                        class:seed-check-text={item.seedRemainingUncertain}
+                      >
+                        {formatSeedRemainingCompact(
                           item.seedRemainingAmount ?? 0,
                           item.seedUnit as Schemas["SeedStockUnit"],
+                          item.seedRemainingUncertain,
                         )}
                       </strong>
                     </div>
@@ -1040,6 +1065,10 @@
     border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
     background: var(--callout-warm);
     color: var(--text);
+  }
+
+  .seed-check-text {
+    color: var(--warning);
   }
 
   .seed-store-strip {

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hortiplanner.Tests;
@@ -19,6 +20,7 @@ internal static class AccountHarness
         TimeProvider? clock = null,
         bool demo = false,
         HttpMessageHandler? outsideWorld = null,
+        Action<IServiceCollection>? configureServices = null,
         params (string Key, string? Value)[] settings)
     {
         var connectionString = await database.CreateDatabaseAsync();
@@ -30,13 +32,15 @@ internal static class AccountHarness
                 ("Setup:Token", setupToken),
                 ("Demo:Enabled", demo ? "true" : "false"),
 
-                // Filling in family trees in the background would make outside calls tests don't expect.
+                // Filling in family trees and sending background email digests are turned off in tests.
                 ("Species:LineageBackfill", "false"),
+                ("Email:DigestWorker", "false"),
                 .. settings,
             ])
         {
             Clock = clock,
             OutsideWorld = outsideWorld,
+            ConfigureServices = configureServices,
         };
     }
 

@@ -59,6 +59,22 @@ export const helpCopy = {
     moveMany: "Move a group of trays to a new bench, tunnel or bed in one go.",
     printSheets:
       "Print a full A4 sheet of blank tray or place labels ready for the potting bench.",
+    benchBuying:
+      "Open Purchases to check supplier invoices and start batches from bought-in plants.",
+    benchSeedStore:
+      "Open Seed store to check the seed packets left on the shelf, confirm any packet balances that need checking and start sowing.",
+    benchGrowing:
+      "Open Production to follow every crop currently growing across your benches.",
+    benchReady:
+      "Open Production filtered to trays that are marked ready to sell.",
+    sowFromSeedStore:
+      "Pick a packet from Seed store so the plant, supplier, lot number and seed cost fill in automatically.",
+    startFromInvoice:
+      "Choose a bought-in plant or seed line from a supplier invoice so its supplier, date and cost stay linked.",
+    takeCuttings:
+      "Start a new tray of cuttings and record which mother plant they came from.",
+    logSupplierInvoice:
+      "Open Purchases to upload a supplier invoice PDF or photo and log its items.",
   },
 
   overview: {
@@ -170,6 +186,8 @@ export const helpCopy = {
       "These are the UK Plant Passports your nursery has printed for trade orders, kept here for at least three years for APHA checks.",
     plantHealthHolds:
       "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
+    inspectionReadiness:
+      "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:
@@ -180,6 +198,8 @@ export const helpCopy = {
       "This shows how much money had already gone into seed, plugs, pots and other costs for plants that were later lost.",
     xylellaHost:
       "Xylella fastidiosa is a serious plant disease. Mark whether this plant can carry it so Hortiplanner reminds you about extra UK Plant Passport checks.",
+    seedPassportRule:
+      "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier.",
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
@@ -241,7 +261,45 @@ export const helpCopy = {
     plantInfo:
       "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
     openDetails:
-      "Open full seed packet details to edit amounts, update balances or record received plant passports.",
+      "Open full seed packet details to edit amounts, confirm remaining balances or record received plant passports.",
+  },
+
+  resolve: {
+    tab: "Work through missing seed packet details, uncounted trays and missing batch costs here in one list.",
+    confirmBalance:
+      "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",
+    matchPlant:
+      "Choose the plant from your nursery list so this seed packet links cleanly when sown.",
+    recordPassport:
+      "Enter the UK Plant Passport details from the seed packet or delivery note so sown batches inherit them.",
+    countTray:
+      "Enter how many plants are growing in this tray so stock figures and costs stay accurate.",
+    linkSource:
+      "Connect this batch to its seed stock or supplier invoice so records and plant passports stay joined up.",
+    batchCost:
+      "Enter what the seed or bought-in plants cost with any VAT included, or mark it free or unknown.",
+  },
+
+  startBatch: {
+    fromSeedStore:
+      "Search your active seed packets and fill in the plant, supplier, lot number and sow-by date automatically.",
+    fromInvoice:
+      "Pick a bought-in plant or seed line from a logged supplier invoice so the batch links back to it.",
+    takeCuttings:
+      "Mark this batch as cuttings taken on the nursery so you can choose its mother plant.",
+    logInvoice:
+      "Go to Purchases to upload or enter a new supplier invoice before starting this batch.",
+  },
+
+  email: {
+    smtpServer:
+      "Enter the outgoing mail server host name, port and login details from your email provider so Hortiplanner can send checklists and alert summaries.",
+    smtpSecurity:
+      "StartTLS upgrades a standard port such as 587 to an encrypted connection, while SSL on connect encrypts straight away on port 465.",
+    digestSchedule:
+      "Choose whether Hortiplanner sends an automatic weekly or daily summary of urgent reminders and inspection checks to your team.",
+    sendChecklist:
+      "Send the live inspection checklist by email to yourself or a colleague so they know which trays, seeds or invoices need sorting.",
   },
 } as const;
 

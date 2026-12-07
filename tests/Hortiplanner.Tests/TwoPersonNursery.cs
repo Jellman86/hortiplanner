@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -27,9 +28,9 @@ internal sealed class TwoPersonNursery : IAsyncDisposable
 
     public Guid StaffId { get; private set; }
 
-    public static async Task<TwoPersonNursery> CreateAsync(PostgresFixture database, bool demo = false, TimeProvider? clock = null, HttpMessageHandler? outsideWorld = null, params (string Key, string? Value)[] settings)
+    public static async Task<TwoPersonNursery> CreateAsync(PostgresFixture database, bool demo = false, TimeProvider? clock = null, HttpMessageHandler? outsideWorld = null, Action<IServiceCollection>? configureServices = null, params (string Key, string? Value)[] settings)
     {
-        var nursery = new TwoPersonNursery(await CreateAppAsync(database, demo: demo, clock: clock, outsideWorld: outsideWorld, settings: settings));
+        var nursery = new TwoPersonNursery(await CreateAppAsync(database, demo: demo, clock: clock, outsideWorld: outsideWorld, configureServices: configureServices, settings: settings));
         await SetUpOwnerAsync(nursery.Owner, nursery.ownerKey);
 
         var userId = Json(await PostForTextAsync(nursery.Owner, "/api/staff", new { name = "Alex Moss", pin = "4821" })).GetProperty("id").GetGuid();

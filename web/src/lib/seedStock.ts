@@ -21,6 +21,8 @@ export function seedUnitLabel(
       return amount === 1 ? "seed" : "seeds";
     case "Grams":
       return "g";
+    default:
+      return amount === 1 ? "packet" : "packets";
   }
 }
 
@@ -40,6 +42,42 @@ export function formatSeedAmount(
   const num = Number(amount);
   const base = `${formatNumber(num)} ${seedUnitLabel(unit, num)}`;
   return uncertain ? `${base} (check packet)` : base;
+}
+
+export function formatSeedRemaining(
+  amount: number | string,
+  unit: Schemas["SeedStockUnit"],
+  uncertain = false,
+): string {
+  const num = Number(amount);
+  if (uncertain) {
+    return unit === "Packets"
+      ? `Check packet (up to ${formatSeedAmount(num, unit)})`
+      : `Check balance (up to ${formatSeedAmount(num, unit)})`;
+  }
+  if (!Number.isFinite(num) || num <= 0) {
+    return "None left";
+  }
+  return `${formatSeedAmount(num, unit)} left`;
+}
+
+export function formatSeedRemainingCompact(
+  amount: number | string,
+  unit: Schemas["SeedStockUnit"],
+  uncertain = false,
+  status?: Schemas["SeedStockStatus"] | null,
+): string {
+  if (status === "Discarded") {
+    return "Discarded";
+  }
+  const num = Number(amount);
+  if (uncertain) {
+    return unit === "Packets" ? "Check packet" : "Check balance";
+  }
+  if (!Number.isFinite(num) || num <= 0) {
+    return "Finished";
+  }
+  return `${formatSeedAmount(num, unit)} left`;
 }
 
 export function seedStatusLabel(status: Schemas["SeedStockStatus"]): string {
@@ -145,6 +183,11 @@ export function filterSeedStock(
  * Derives how much seed stock is consumed by a sowing choice.
  * Returns null for unmeasured sowings ("Part" of a packet or "Unknown"), which marks remaining as uncertain.
  */
+function roundPositiveSeedUsed(value: number): number | null {
+  const rounded = Math.round(value * 1000) / 1000;
+  return rounded >= 0.001 ? rounded : null;
+}
+
 export function sowingUsedAmount(options: {
   unit: Schemas["SeedStockUnit"];
   sownAs: SownMeasure;
@@ -180,7 +223,7 @@ export function sowingUsedAmount(options: {
       const seeds =
         sownAs === "Counted" ? quantity : sownAs === "About" ? aboutSeeds : 0;
       if (seeds > 0) {
-        return Math.round((seeds / seedsPerPacket) * 1000) / 1000;
+        return roundPositiveSeedUsed(seeds / seedsPerPacket);
       }
     }
     return null;
@@ -192,7 +235,8 @@ export function sowingUsedAmount(options: {
     if (sownAs === "Packet" && seedsPerPacket && seedsPerPacket > 0) {
       if (packetShare === "Whole")
         return Math.max(1, packetCount) * seedsPerPacket;
-      if (packetShare === "Half") return Math.round(seedsPerPacket / 2);
+      if (packetShare === "Half")
+        return Math.max(1, Math.round(seedsPerPacket / 2));
     }
     return null;
   }
@@ -201,7 +245,7 @@ export function sowingUsedAmount(options: {
     if (sownAs === "Grams") {
       const value = Number(grams);
       return Number.isFinite(value) && value > 0
-        ? Math.round(value * 1000) / 1000
+        ? roundPositiveSeedUsed(value)
         : null;
     }
     return null;

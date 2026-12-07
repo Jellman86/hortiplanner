@@ -285,6 +285,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "That examination belongs to a plant passport, so it can't be undone.";
         case "SeedStockUnavailable":
           return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
+        case "ExceedsRemainingSeed":
+          return "That seed lot doesn't have enough remaining seed recorded for that sowing. Confirm the balance or record it as unmeasured.";
         default:
           return "That has already been corrected.";
       }
@@ -483,6 +485,7 @@ export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
       purchaseLineId: null,
       // Each batch's cost is its own, so doing it again doesn't copy one.
       costNothing: false,
+      leaveSeedStockUnmeasured: false,
     });
   }
 

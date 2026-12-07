@@ -78,6 +78,7 @@ export function lifecycleStageLabel(stage: LifecycleStage): string {
 
 export function provenanceGapMessage(
   reason: string | null | undefined,
+  source?: Schemas["BatchSource"] | null,
 ): string {
   switch (reason) {
     case "MissingPlant":
@@ -85,7 +86,9 @@ export function provenanceGapMessage(
     case "MissingOrigin":
       return "Add country of origin for passports";
     case "MissingInvoice":
-      return "Link supplier invoice for provenance";
+      return source === "SeedLot"
+        ? "Link invoice or confirm own seed"
+        : "Link supplier invoice for provenance";
     default:
       return "Complete provenance details";
   }
@@ -123,7 +126,10 @@ export function stageCounts(
     sold: 0,
   };
   for (const item of items) {
-    if (item.stage === "SeedStore" || asNum(item.seedRemainingAmount) > 0) {
+    if (
+      item.stage === "SeedStore" ||
+      (asNum(item.seedRemainingAmount) > 0 && !item.seedRemainingUncertain)
+    ) {
       counts.seed += 1;
     }
     if (item.stage === "Sown") counts.sown += 1;
@@ -163,7 +169,8 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
       : summary.hasPurchaseLink ||
           summary.purchasedOn ||
           summary.supplierName ||
-          summary.source === "Cuttings"
+          summary.source === "Cuttings" ||
+          summary.provenanceComplete
         ? "done"
         : "idle";
 
@@ -209,9 +216,13 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
             ? "Add origin"
             : isUnsownSeedStock
               ? "In seed store"
-              : summary.seedInitialAmount != null
-                ? `${seedRemaining}/${seedInitial}`
-                : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
+              : summary.seedRemainingUncertain
+                ? summary.seedUnit === "Packets"
+                  ? "Check packet"
+                  : "Check balance"
+                : summary.seedInitialAmount != null
+                  ? `${seedRemaining}/${seedInitial}`
+                  : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
       state: seedStoreGap
         ? "gap"
         : stopState(1, batchCount > 0 || seedInitial > 0),

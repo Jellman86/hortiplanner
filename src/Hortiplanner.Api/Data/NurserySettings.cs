@@ -57,6 +57,42 @@ internal sealed class NurserySettings
     /// <summary>Whether staff can ask too, or only the owner.</summary>
     public bool AssistantForStaff { get; set; }
 
+    /// <summary>Whether Ask Hortiplanner may read nursery finances and buying records for the owner alone. Off by default.</summary>
+    public bool AssistantShareBusinessData { get; set; }
+
     /// <summary>The parts of Hortiplanner the owner has turned off. Everything else is on.</summary>
     public List<NurseryFeature> FeaturesOff { get; set; } = [];
+
+    /// <summary>Outgoing SMTP mail server host name.</summary>
+    public string? EmailSmtpHost { get; set; }
+
+    /// <summary>Outgoing SMTP mail server port.</summary>
+    public int? EmailSmtpPort { get; set; }
+
+    /// <summary>SMTP transport security: StartTls, SslOnConnect or None.</summary>
+    public string? EmailSmtpSecurity { get; set; }
+
+    /// <summary>Optional username for SMTP authentication.</summary>
+    public string? EmailSmtpUsername { get; set; }
+
+    /// <summary>Encrypted SMTP password, protected at rest with data protection keys.</summary>
+    public string? EmailSmtpPassword { get; set; }
+
+    /// <summary>Sender email address used on outgoing mail.</summary>
+    public string? EmailFromAddress { get; set; }
+
+    /// <summary>Optional sender display name used on outgoing mail.</summary>
+    public string? EmailFromName { get; set; }
+
+    /// <summary>Whether scheduled alert and inspection digests are sent automatically.</summary>
+    public bool EmailDigestEnabled { get; set; }
+
+    /// <summary>Digest schedule frequency: Daily or Weekly.</summary>
+    public string? EmailDigestFrequency { get; set; }
+
+    /// <summary>Comma-separated recipient email addresses for scheduled digests.</summary>
+    public string? EmailDigestRecipients { get; set; }
+
+    /// <summary>When the last alert and inspection digest was sent.</summary>
+    public DateTimeOffset? EmailLastDigestSentAt { get; set; }
 }

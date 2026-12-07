@@ -34,6 +34,9 @@
     isOwner = true,
     batchId = null,
     plantId = null,
+    seedStockId = null,
+    purchaseId = null,
+    supplierId = null,
     lifecycleRef = null,
     lifecycleStage = null,
     onSection,
@@ -43,6 +46,7 @@
     onOpenTray,
     onMoveTraysHere,
     onOpenNurseryDetails,
+    onOpenEmailSettings,
     onAsk,
   }: {
     section: ManageSection | null;
@@ -50,6 +54,9 @@
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
     plantId?: string | null;
+    seedStockId?: string | null;
+    purchaseId?: string | null;
+    supplierId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
@@ -65,6 +72,8 @@
     onMoveTraysHere: (id: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
+    /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
+    onOpenEmailSettings?: () => void;
     /** Asks Ask Hortiplanner about something, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
   } = $props();
@@ -156,11 +165,12 @@
       : undefined}
     onOpenTrace={isOwner ? () => onSection("trace") : undefined}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
+    {onAsk}
   />
 {:else if open === "seed-stock"}
   <SeedStock
     {isOwner}
-    seedStockId={linkedSeedStockId}
+    seedStockId={linkedSeedStockId ?? seedStockId}
     onBack={back}
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
@@ -172,30 +182,33 @@
       : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
+    {onAsk}
   />
 {:else if open === "figures"}
-  <Figures onBack={back} onCosts={() => onSection("costs")} />
+  <Figures onBack={back} onCosts={() => onSection("costs")} {onAsk} />
 {:else if open === "costs"}
   <CostsToFillIn onBack={() => onSection("figures")} />
 {:else if open === "money"}
-  <Money onBack={back} onFigures={() => onSection("figures")} />
+  <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
-    purchaseId={linkedPurchaseId}
+    purchaseId={linkedPurchaseId ?? purchaseId}
     onBack={back}
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
     onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenLifecycle={openLifecycle}
+    {onAsk}
   />
 {:else if open === "plants"}
   <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
 {:else if open === "suppliers"}
   <Suppliers
-    supplierId={linkedSupplierId}
+    supplierId={linkedSupplierId ?? supplierId}
     onBack={back}
     onOpenPurchase={openPurchase}
+    {onAsk}
   />
 {:else if open === "places"}
   <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />
@@ -213,6 +226,18 @@
     onTrace={(id) => onTrace(id)}
     {onOpenNurseryDetails}
     onOpenConsignments={() => onSection("consignments")}
+    onNavigate={(where) => {
+      if (
+        (where === "plants" ||
+          where === "seed-stock" ||
+          where === "lifecycles" ||
+          where === "purchases") &&
+        isManageSectionOn(where)
+      ) {
+        onSection(where);
+      }
+    }}
+    {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
   <Invoices onBack={back} />

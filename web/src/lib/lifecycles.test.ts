@@ -55,6 +55,8 @@ function sampleSummary(
     containerLabels: ["C000088", "C000089"],
     startedAt: "2026-10-25T00:00:00Z",
     latestActivityAt: "2026-12-04T10:00:00Z",
+    seedRemainingUncertain: false,
+    needsSeedPassport: false,
     ...overrides,
   };
 }
@@ -66,10 +68,42 @@ describe("lifecycles helpers", () => {
     expect(lifecycleStageLabel("SeedStore")).toBe("Seed store");
     expect(lifecycleStageLabel("Ready")).toBe("Ready to sell");
     expect(provenanceGapMessage("MissingInvoice")).toContain("invoice");
+    expect(provenanceGapMessage("MissingInvoice", "SeedLot")).toBe(
+      "Link invoice or confirm own seed",
+    );
+    expect(provenanceGapMessage("MissingInvoice", "BoughtIn")).toBe(
+      "Link supplier invoice for provenance",
+    );
     expect(provenanceGapMessage("MissingPlant")).toContain("plant");
     expect(
       elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
     ).toBe("Day 8");
+  });
+
+  it("marks Origin done for confirmed own or leftover seed without a supplier", () => {
+    const stops = milestoneStops(
+      sampleSummary({
+        kind: "batch",
+        stage: "Sown",
+        source: "SeedLot",
+        supplierId: null,
+        supplierName: null,
+        purchaseId: null,
+        purchaseReference: null,
+        purchasedOn: null,
+        hasPurchaseLink: false,
+        hasProvenanceGap: false,
+        provenanceGapReason: null,
+        provenanceComplete: true,
+        originCountry: "GB",
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+        seedUnit: null,
+      }),
+    );
+    expect(stops[0].label).toBe("Origin");
+    expect(stops[0].state).toBe("done");
+    expect(stops[0].sub).toBe("GB");
   });
 
   it("builds six milestone stops and marks provenance gaps clearly", () => {
@@ -156,11 +190,28 @@ describe("lifecycles helpers", () => {
         soldTotal: 0,
       }),
       sampleSummary({ stage: "Sown", seedRemainingAmount: 0, soldTotal: 0 }),
+      sampleSummary({
+        stage: "Germinated",
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+        soldTotal: 0,
+      }),
     ]);
-    expect(counts.all).toBe(3);
+    expect(counts.all).toBe(4);
     expect(counts.seed).toBe(2);
     expect(counts.sown).toBe(1);
     expect(counts.growing).toBe(1);
+    expect(counts.germinated).toBe(1);
     expect(counts.sold).toBe(1);
+
+    const uncertainStops = milestoneStops(
+      sampleSummary({
+        stage: "Germinated",
+        seedInitialAmount: 1,
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+      }),
+    );
+    expect(uncertainStops[1].sub).toBe("Check packet");
   });
 });

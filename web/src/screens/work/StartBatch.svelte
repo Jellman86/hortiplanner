@@ -1,13 +1,29 @@
 <script lang="ts">
   import { isOn } from "../../lib/features.svelte";
   import Camera from "@lucide/svelte/icons/camera";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import FileUp from "@lucide/svelte/icons/file-up";
   import PackageOpen from "@lucide/svelte/icons/package-open";
+  import Scissors from "@lucide/svelte/icons/scissors";
   import { onDestroy, onMount, tick } from "svelte";
+  import { dayLabel } from "../../lib/dates";
+  import { helpCopy } from "../../lib/helpCopy";
+  import {
+    cleanInvoiceDescriptionForPlantSearch,
+    extractStartableInvoiceLines,
+    filterActiveSeedStock,
+    filterInvoiceLines,
+    type BatchOrigin,
+    type StartableInvoiceLine,
+  } from "../../lib/lifecycleBench";
   import {
     formatSeedAmount,
+    formatSeedRemaining,
+    isActiveSeedStock,
     sowingUsedAmount,
     type SeedStockItem,
   } from "../../lib/seedStock";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import {
     focusHeading,
     onStepChange,
@@ -58,11 +74,17 @@
   let {
     prefill,
     embedded = false,
+    isOwner = false,
+    initialOrigin = null,
+    onLogInvoice,
     onDone,
     onCancel,
   }: {
     prefill?: BatchPrefill;
     embedded?: boolean;
+    isOwner?: boolean;
+    initialOrigin?: BatchOrigin | null;
+    onLogInvoice?: () => void;
     onDone: (
       message: string,
       eventId: string,
@@ -100,12 +122,40 @@
     { source: "Cuttings", label: "Cuttings" },
   ];
 
+  type OriginTab = "seed-stock" | "invoice" | null;
+
+  const canUsePurchases = $derived(isOwner && isOn("Purchases"));
+
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let places = $state<{ id: string; label: string }[]>([]);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let activeSeedStock = $state<SeedStockItem[]>([]);
-  let showStockPicker = $state(false);
+  let purchases = $state<Schemas["PurchaseResponse"][]>([]);
+  let originsLoaded = $state(false);
+  let purchasesLoaded = $state(false);
+  let seedStockQuery = $state("");
+  let invoiceQuery = $state("");
+  let showStartedInvoiceLines = $state(false);
+  // svelte-ignore state_referenced_locally
+  let originTab = $state<OriginTab>(
+    !prefill && initialOrigin === "seed-stock"
+      ? "seed-stock"
+      : !prefill && initialOrigin === "invoice" && isOwner && isOn("Purchases")
+        ? "invoice"
+        : null,
+  );
+  // svelte-ignore state_referenced_locally
+  let cuttingsMode = $state(!prefill && initialOrigin === "cuttings");
+  let chosenInvoiceLine = $state<{
+    purchaseLineId: string;
+    supplierId: string;
+    supplierName: string;
+    receivedOn: string;
+    description: string;
+    quantity: number;
+    reference: string | null;
+  } | null>(null);
   let chosenStock = $state<{
     id: string;
     description: string;
@@ -133,7 +183,10 @@
   // Set while the browser moves back to a step, so a second tap can't move it twice.
   let moving = false;
   let quantity = $state(1);
-  let source = $state<Schemas["BatchSource"]>("SeedLot");
+  // svelte-ignore state_referenced_locally
+  let source = $state<Schemas["BatchSource"]>(
+    !prefill && initialOrigin === "cuttings" ? "Cuttings" : "SeedLot",
+  );
   let sourceReference = $state("");
   let supplierId = $state("");
   let newSupplier = $state("");
@@ -148,7 +201,11 @@
     source === "SeedLot" &&
       isOn("Passports") &&
       !chosenStock?.hasValidPassport &&
-      promptForSeedPassport(seedBotanical, picked?.commonName),
+      promptForSeedPassport(
+        seedBotanical,
+        picked?.commonName,
+        chosenStock?.description,
+      ),
   );
   const passportIncomplete = $derived(
     showSeedPassport &&
@@ -354,6 +411,8 @@
     }
 
     madeSeed = source !== "SeedLot";
+    cuttingsMode = false;
+    originTab = null;
     packet = read;
     chooseSource("SeedLot");
 
@@ -493,17 +552,72 @@
         })
       : null,
   );
+  const usedExceedsRemaining = $derived(
+    Boolean(
+      chosenStock &&
+      seed &&
+      usedFromStock !== null &&
+      usedFromStock > Number(chosenStock.remainingAmount),
+    ),
+  );
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
+    if (usedExceedsRemaining) {
+      return "The remaining balance recorded in Seed store is lower than this sowing, so usage will be left unmeasured to confirm after sowing.";
+    }
     if (usedFromStock === null) {
-      return "Amount not measured — mark the packet finished in Seed stock once it runs out.";
+      return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
+    }
+    if (chosenStock.remainingUncertain) {
+      return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}. Check the packet afterwards to confirm what is left.`;
     }
     const left = Math.max(
       0,
       Math.round((chosenStock.remainingAmount - usedFromStock) * 1000) / 1000,
     );
-    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)} — ${formatSeedAmount(left, chosenStock.unit)} left.`;
+    return `Uses ${formatSeedAmount(usedFromStock, chosenStock.unit)}, leaving ${formatSeedAmount(left, chosenStock.unit)} in Seed store.`;
   });
+
+  const plantPhotoById = $derived(
+    new Map(
+      plants.map((plant) => [
+        plant.id,
+        plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null,
+      ]),
+    ),
+  );
+  const filteredSeedStock = $derived(
+    filterActiveSeedStock(activeSeedStock, seedStockQuery),
+  );
+  const extractedInvoiceLines = $derived(
+    extractStartableInvoiceLines(purchases, activeSeedStock),
+  );
+  const invoiceStartableCount = $derived(
+    extractedInvoiceLines.unstartedPlantLines.length +
+      extractedInvoiceLines.seedLines.length,
+  );
+  const visiblePlantLines = $derived(
+    filterInvoiceLines(
+      showStartedInvoiceLines
+        ? [
+            ...extractedInvoiceLines.unstartedPlantLines,
+            ...extractedInvoiceLines.startedPlantLines,
+          ]
+        : extractedInvoiceLines.unstartedPlantLines,
+      invoiceQuery,
+    ),
+  );
+  const visibleSeedLines = $derived(
+    filterInvoiceLines(extractedInvoiceLines.seedLines, invoiceQuery),
+  );
+  const linkedPurchaseLineId = $derived(
+    chosenStock
+      ? null
+      : (chosenInvoiceLine?.purchaseLineId ?? prefill?.purchaseLineId ?? null),
+  );
+  const linkedReceivedOn = $derived(
+    chosenInvoiceLine?.receivedOn ?? prefill?.receivedOn ?? null,
+  );
 
   function applyStock(
     stock: {
@@ -523,8 +637,16 @@
     },
     autoAdvance = true,
   ) {
+    chosenInvoiceLine = null;
+    cuttingsMode = false;
+    originTab = null;
+    packet = null;
+    fromPhoto = {};
+    madeSeed = false;
+    cost = "";
+    costNothing = false;
+    costChecked = false;
     chosenStock = stock;
-    showStockPicker = false;
     source = "SeedLot";
     supplierId = stock.supplierId ?? "";
     sourceReference = stock.sourceReference ?? "";
@@ -556,25 +678,189 @@
         if (autoAdvance) {
           goTo(2);
         }
+        return;
       }
+    }
+
+    const hint = cleanInvoiceDescriptionForPlantSearch(stock.description);
+    if (hint) {
+      searchFor = hint;
+      searchSeed += 1;
+    }
+  }
+
+  function selectSeedStockItem(item: SeedStockItem) {
+    applyStock({
+      id: item.id,
+      description: item.description,
+      plantId: item.plantId ?? null,
+      unit: item.unit,
+      remainingAmount: Number(item.remainingAmount),
+      remainingUncertain: item.remainingUncertain,
+      seedsPerPacket:
+        item.seedsPerPacket != null ? Number(item.seedsPerPacket) : null,
+      packetSays: item.packetSays ?? null,
+      supplierId: item.supplierId ?? null,
+      sourceReference: item.sourceReference ?? null,
+      sowBy: item.sowBy ?? null,
+      originCountry: item.originCountry,
+      hasValidPassport: item.hasValidPassport,
+    });
+  }
+
+  function clearChosenStock() {
+    chosenStock = null;
+    supplierId = "";
+    sourceReference = "";
+    sowBy = "";
+    packetSays = "";
+    originCountry = "GB";
+    picked = null;
+    plantId = "";
+    searchFor = "";
+    searchSeed += 1;
+    originTab = "seed-stock";
+    if (stage > 1) {
+      jumpBackTo(1);
+    }
+  }
+
+  async function selectInvoiceLine(line: StartableInvoiceLine) {
+    // Seed invoice lines with a Seed store packet must link via seedStockId rather than purchaseLineId.
+    if (line.kind === "Seed" && line.seedStockId) {
+      const matched = activeSeedStock.find((s) => s.id === line.seedStockId);
+      if (matched) {
+        selectSeedStockItem(matched);
+        return;
+      }
+      const { data } = await api
+        .GET("/api/seed-stock/{id}", {
+          params: { path: { id: line.seedStockId } },
+        })
+        .catch(() => ({ data: undefined }));
+      if (data?.item && isActiveSeedStock(data.item)) {
+        selectSeedStockItem(data.item);
+        return;
+      }
+      problem =
+        "That seed packet is no longer active in Seed store. Choose another line or check Seed store.";
+      return;
+    }
+
+    const today = isoDay(new Date());
+    chosenStock = null;
+    cuttingsMode = false;
+    originTab = null;
+    packet = null;
+    fromPhoto = {};
+    madeSeed = false;
+    chosenInvoiceLine = {
+      purchaseLineId: line.purchaseLineId,
+      supplierId: line.supplierId,
+      supplierName: line.supplierName,
+      receivedOn: line.purchasedOn,
+      description: line.description,
+      quantity: line.quantity,
+      reference: line.reference,
+    };
+    source = "BoughtIn";
+    supplierId = line.supplierId;
+    startedOn =
+      line.purchasedOn && line.purchasedOn <= today ? line.purchasedOn : today;
+    quantity = Math.max(1, line.quantity);
+    sownAs = "Counted";
+    originCountry = "";
+    cost = "";
+    costNothing = false;
+    costChecked = false;
+    picked = null;
+    plantId = "";
+    searchFor = cleanInvoiceDescriptionForPlantSearch(line.description);
+    searchSeed += 1;
+  }
+
+  function clearChosenInvoiceLine() {
+    chosenInvoiceLine = null;
+    source = "SeedLot";
+    supplierId = "";
+    originCountry = "GB";
+    quantity = 1;
+    startedOn = isoDay(new Date());
+    picked = null;
+    plantId = "";
+    searchFor = "";
+    searchSeed += 1;
+    originTab = canUsePurchases ? "invoice" : null;
+    if (stage > 1) {
+      jumpBackTo(1);
+    }
+  }
+
+  function toggleOriginTab(tab: Exclude<OriginTab, null>) {
+    cuttingsMode = false;
+    if (originTab === tab) {
+      originTab = null;
+      return;
+    }
+    originTab = tab;
+    if (tab === "invoice" && !purchasesLoaded && canUsePurchases) {
+      void api
+        .GET("/api/purchases")
+        .then(({ data }) => {
+          purchases = Array.isArray(data) ? data : [];
+          purchasesLoaded = true;
+        })
+        .catch(() => {
+          purchases = [];
+        });
+    }
+  }
+
+  function toggleCuttingsOrigin() {
+    originTab = null;
+    if (cuttingsMode) {
+      cuttingsMode = false;
+      chooseSource("SeedLot");
+    } else {
+      cuttingsMode = true;
+      chooseSource("Cuttings");
     }
   }
 
   onMount(() =>
     attempt(async () => {
-      const [plantsRes, suppliersRes, locationsRes, potRes, stockRes] =
-        await Promise.all([
-          api.GET("/api/plants"),
-          api.GET("/api/suppliers"),
-          api.GET("/api/locations"),
-          api.GET("/api/pot-sizes"),
-          api.GET("/api/seed-stock"),
-        ]);
+      const fetchPurchases = isOwner && isOn("Purchases");
+      const [
+        plantsRes,
+        suppliersRes,
+        locationsRes,
+        potRes,
+        stockRes,
+        purchasesRes,
+      ] = await Promise.all([
+        api.GET("/api/plants"),
+        api.GET("/api/suppliers"),
+        api.GET("/api/locations"),
+        api.GET("/api/pot-sizes"),
+        api.GET("/api/seed-stock"),
+        fetchPurchases
+          ? api.GET("/api/purchases").catch(() => ({
+              data: [] as Schemas["PurchaseResponse"][],
+            }))
+          : Promise.resolve({
+              data: [] as Schemas["PurchaseResponse"][],
+            }),
+      ]);
       plants = plantsRes.data ?? [];
       suppliers = suppliersRes.data ?? [];
       places = workPlaces(locationsRes.data ?? []);
       potSizes = potRes.data ?? [];
-      activeSeedStock = stockRes.data ?? [];
+      activeSeedStock = Array.isArray(stockRes.data)
+        ? stockRes.data.filter(isActiveSeedStock)
+        : [];
+      purchases = Array.isArray(purchasesRes.data) ? purchasesRes.data : [];
+      purchasesLoaded = fetchPurchases;
+      originsLoaded = true;
       locationId = places[0]?.id ?? "";
       potSizeId = potSizes[0]?.id ?? "";
 
@@ -772,7 +1058,7 @@
   const asksCost = $derived(
     isOn("Costs") &&
       source !== "Cuttings" &&
-      !prefill?.purchaseLineId &&
+      !linkedPurchaseLineId &&
       !chosenStock,
   );
   const paid = $derived(
@@ -793,7 +1079,11 @@
 
   /** Everything about to be recorded, each with the step that changes it. */
   const summary = $derived.by(() => {
-    const supplier = suppliers.find((item) => item.id === supplierId)?.name;
+    const supplier =
+      suppliers.find((item) => item.id === supplierId)?.name ??
+      (chosenInvoiceLine?.supplierId === supplierId
+        ? chosenInvoiceLine.supplierName
+        : undefined);
     const country =
       originCountries.find((item) => item.code === originCountry)?.name ??
       originCountry;
@@ -832,6 +1122,15 @@
         stage: 3,
         field: "supplier",
       });
+      if (chosenInvoiceLine) {
+        rows.push({
+          name: "Invoice",
+          value: chosenInvoiceLine.reference
+            ? `${chosenInvoiceLine.reference} · ${chosenInvoiceLine.description}`
+            : chosenInvoiceLine.description,
+          stage: 1,
+        });
+      }
       if (sourceReference.trim()) {
         rows.push({
           name: "Lot or reference",
@@ -1072,7 +1371,11 @@
                   ? aboutSeeds
                   : sownAs === "Grams"
                     ? Number(grams)
-                    : null,
+                    : sownAs === "Packet" &&
+                        packetShare === "Whole" &&
+                        packetCount > 1
+                      ? packetCount
+                      : null,
               packetShare: seed && sownAs === "Packet" ? packetShare : null,
               packetSays:
                 seed && sownAs === "Packet" ? packetSays.trim() || null : null,
@@ -1090,9 +1393,15 @@
               potSizeId: potSizeId || null,
               purchaseLineId: chosenStock
                 ? null
-                : (prefill?.purchaseLineId ?? null),
+                : (chosenInvoiceLine?.purchaseLineId ??
+                  prefill?.purchaseLineId ??
+                  null),
               seedStockId: chosenStock?.id ?? null,
-              seedStockUsed: chosenStock ? usedFromStock : null,
+              seedStockUsed:
+                chosenStock && !usedExceedsRemaining ? usedFromStock : null,
+              leaveSeedStockUnmeasured: Boolean(
+                chosenStock && (usedFromStock === null || usedExceedsRemaining),
+              ),
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.
               costAmount: paid ? paid : null,
@@ -1141,70 +1450,242 @@
     onSelect={jumpBackTo}
   />
   {#if chosenStock}
-    <p class="muted">
-      From seed stock: {chosenStock.description} · {formatSeedAmount(
-        chosenStock.remainingAmount,
-        chosenStock.unit,
-        chosenStock.remainingUncertain,
-      )} left
-    </p>
+    <div class="card origin-banner">
+      <span>
+        From Seed store: <strong>{chosenStock.description}</strong> · {formatSeedRemaining(
+          chosenStock.remainingAmount,
+          chosenStock.unit,
+          chosenStock.remainingUncertain,
+        )}
+      </span>
+      {#if !prefill}
+        <button type="button" class="link-button" onclick={clearChosenStock}
+          >Change</button
+        >
+      {/if}
+    </div>
+  {:else if chosenInvoiceLine}
+    <div class="card origin-banner">
+      <span>
+        From invoice: <strong>{chosenInvoiceLine.supplierName}</strong
+        >{chosenInvoiceLine.reference ? ` ${chosenInvoiceLine.reference}` : ""} ·
+        {chosenInvoiceLine.description}
+      </span>
+      <button type="button" class="link-button" onclick={clearChosenInvoiceLine}
+        >Change</button
+      >
+    </div>
   {:else if prefill}
-    <p class="muted">From purchase: {prefill.description}</p>
+    <div class="card origin-banner">
+      <span>From purchase: <strong>{prefill.description}</strong></span>
+    </div>
   {/if}
 
   {#key `${stage}:${confirming ? 1 : 0}`}
     <div class="stack wizard-step">
       {#if stage === 1 && !confirming}
-        {#if !prefill && activeSeedStock.length > 0}
-          <div class="card stack tight">
-            <button
-              type="button"
-              class="secondary"
-              onclick={() => (showStockPicker = !showStockPicker)}
-            >
-              <PackageOpen size={18} aria-hidden="true" />
-              {showStockPicker
-                ? "Hide seed stock"
-                : `Pick from seed stock (${activeSeedStock.length})`}
-            </button>
-            {#if showStockPicker}
-              <div class="stack tight">
-                {#each activeSeedStock as item (item.id)}
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() =>
-                      applyStock({
-                        id: item.id,
-                        description: item.description,
-                        plantId: item.plantId ?? null,
-                        unit: item.unit,
-                        remainingAmount: Number(item.remainingAmount),
-                        remainingUncertain: item.remainingUncertain,
-                        seedsPerPacket:
-                          item.seedsPerPacket != null
-                            ? Number(item.seedsPerPacket)
-                            : null,
-                        packetSays: item.packetSays ?? null,
-                        supplierId: item.supplierId ?? null,
-                        sourceReference: item.sourceReference ?? null,
-                        sowBy: item.sowBy ?? null,
-                        originCountry: item.originCountry,
-                        hasValidPassport: item.hasValidPassport,
-                      })}
+        {#if !prefill && !chosenStock && !chosenInvoiceLine}
+          <div class="card stack tight origin-card">
+            <h2 class="origin-heading">Where is this batch from?</h2>
+            <div class="origin-buttons">
+              {#if activeSeedStock.length > 0 || originTab === "seed-stock"}
+                <button
+                  type="button"
+                  class="secondary"
+                  aria-pressed={originTab === "seed-stock"}
+                  use:tooltip={helpCopy.startBatch.fromSeedStore}
+                  onclick={() => toggleOriginTab("seed-stock")}
+                >
+                  <PackageOpen size={17} aria-hidden="true" />
+                  Sow from Seed store ({activeSeedStock.length})
+                </button>
+              {/if}
+              {#if canUsePurchases}
+                <button
+                  type="button"
+                  class="secondary"
+                  aria-pressed={originTab === "invoice"}
+                  use:tooltip={helpCopy.startBatch.fromInvoice}
+                  onclick={() => toggleOriginTab("invoice")}
+                >
+                  <FileText size={17} aria-hidden="true" />
+                  From a supplier invoice ({invoiceStartableCount})
+                </button>
+              {/if}
+              <button
+                type="button"
+                class="secondary"
+                aria-pressed={cuttingsMode}
+                use:tooltip={helpCopy.startBatch.takeCuttings}
+                onclick={toggleCuttingsOrigin}
+              >
+                <Scissors size={17} aria-hidden="true" />
+                Take cuttings
+              </button>
+            </div>
+
+            {#if originTab === "seed-stock"}
+              <div class="stack tight origin-panel">
+                <label>
+                  <span class="visually-hidden">Search seed packets</span>
+                  <input
+                    type="search"
+                    bind:value={seedStockQuery}
+                    autocomplete="off"
+                    placeholder="Search seed packets by plant, supplier or lot..."
+                  />
+                </label>
+                {#if !originsLoaded}
+                  <p class="muted">Loading seed store...</p>
+                {:else if activeSeedStock.length === 0}
+                  <p class="muted">
+                    There are no active seed packets in Seed store yet.
+                  </p>
+                {:else if filteredSeedStock.length === 0}
+                  <p class="muted">No active seed packets match that search.</p>
+                {:else}
+                  <div class="origin-list" aria-label="Seed store packets">
+                    {#each filteredSeedStock as item (item.id)}
+                      <button
+                        type="button"
+                        class="secondary origin-row"
+                        onclick={() => selectSeedStockItem(item)}
+                      >
+                        <PlantThumb
+                          url={plantPhotoById.get(item.plantId ?? "") ?? null}
+                        />
+                        <span class="origin-row-body">
+                          <strong>{item.plantName ?? item.description}</strong>
+                          <span class="origin-row-sub">
+                            {[
+                              item.supplierName,
+                              item.sourceReference
+                                ? `Lot ${item.sourceReference}`
+                                : null,
+                              item.sowBy
+                                ? `Sow by ${sowByWords(item.sowBy)}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || item.description}
+                          </span>
+                        </span>
+                        <span class="origin-row-meta">
+                          {formatSeedRemaining(
+                            item.remainingAmount,
+                            item.unit,
+                            item.remainingUncertain,
+                          )}
+                        </span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {:else if originTab === "invoice" && canUsePurchases}
+              <div class="stack tight origin-panel">
+                <label>
+                  <span class="visually-hidden"
+                    >Search supplier invoice items</span
                   >
-                    {item.plantName ?? item.description} · {formatSeedAmount(
-                      item.remainingAmount,
-                      item.unit,
-                      item.remainingUncertain,
-                    )} left
-                  </button>
-                {/each}
+                  <input
+                    type="search"
+                    bind:value={invoiceQuery}
+                    autocomplete="off"
+                    placeholder="Search by supplier, invoice reference, plant or date..."
+                  />
+                </label>
+                {#if extractedInvoiceLines.startedPlantLines.length > 0}
+                  <label class="tick">
+                    <input
+                      type="checkbox"
+                      bind:checked={showStartedInvoiceLines}
+                    />
+                    Show plant lines that already have a batch ({extractedInvoiceLines
+                      .startedPlantLines.length})
+                  </label>
+                {/if}
+                {#if !originsLoaded || !purchasesLoaded}
+                  <p class="muted">Loading supplier invoices...</p>
+                {:else if visiblePlantLines.length === 0 && visibleSeedLines.length === 0}
+                  <p class="muted">
+                    {invoiceQuery.trim()
+                      ? "No invoice items match that search."
+                      : "There are no unstarted plant or seed lines on logged invoices yet."}
+                  </p>
+                {:else}
+                  <div class="origin-list" aria-label="Supplier invoice items">
+                    {#each visiblePlantLines as line (line.purchaseLineId)}
+                      <button
+                        type="button"
+                        class="secondary origin-row"
+                        onclick={() => void selectInvoiceLine(line)}
+                      >
+                        <span class="origin-row-body">
+                          <strong>{line.description}</strong>
+                          <span class="origin-row-sub">
+                            {line.supplierName}{line.reference
+                              ? ` · ${line.reference}`
+                              : ""} · {dayLabel(line.purchasedOn)}
+                          </span>
+                        </span>
+                        <span class="origin-row-meta">
+                          {line.quantity}
+                          {line.quantity === 1
+                            ? "plant"
+                            : "plants"}{line.batchCount > 0 ? " · started" : ""}
+                        </span>
+                      </button>
+                    {/each}
+                    {#each visibleSeedLines as line (line.purchaseLineId)}
+                      <button
+                        type="button"
+                        class="secondary origin-row"
+                        onclick={() => void selectInvoiceLine(line)}
+                      >
+                        <span class="origin-row-body">
+                          <strong>{line.description}</strong>
+                          <span class="origin-row-sub">
+                            {line.supplierName}{line.reference
+                              ? ` · ${line.reference}`
+                              : ""} · {dayLabel(line.purchasedOn)}
+                          </span>
+                        </span>
+                        <span class="origin-row-meta">Seed store</span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+                {#if onLogInvoice}
+                  <div class="origin-panel-foot">
+                    <button
+                      type="button"
+                      class="secondary"
+                      use:tooltip={helpCopy.startBatch.logInvoice}
+                      onclick={onLogInvoice}
+                    >
+                      <FileUp size={16} aria-hidden="true" />
+                      Log a new invoice PDF
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {:else if cuttingsMode}
+              <div class="origin-cuttings-banner">
+                <span>
+                  Taking cuttings. Choose the plant below to pick its mother
+                  plant.
+                </span>
+                <button
+                  type="button"
+                  class="link-button"
+                  onclick={toggleCuttingsOrigin}>Change</button
+                >
               </div>
             {/if}
           </div>
         {/if}
-        {#if !prefill && !chosenStock}
+        {#if !prefill && !chosenStock && !chosenInvoiceLine}
           <ReadLabel onUse={usePacket} />
         {/if}
         {#if packetName}
@@ -1355,6 +1836,7 @@
             <button
               class={source === item.source ? "" : "secondary"}
               aria-pressed={source === item.source}
+              disabled={!!chosenInvoiceLine}
               onclick={() => {
                 madeSeed = false;
                 chooseSource(item.source);
@@ -1362,6 +1844,12 @@
             >
           {/each}
         </div>
+        {#if chosenInvoiceLine}
+          <p class="muted">
+            The supplier, arrival date and cost come from the selected invoice
+            line. Choose the country of origin below.
+          </p>
+        {/if}
         {#if madeSeed && source === "SeedLot"}
           <p class="muted">
             This is now set to Seed, because you read a seed packet.
@@ -1370,8 +1858,9 @@
         <DayPicker
           bind:value={startedOn}
           label={whenAsked[source]}
-          min={prefill?.receivedOn && source === "SeedLot"
-            ? prefill.receivedOn
+          disabled={!!chosenInvoiceLine}
+          min={linkedReceivedOn && source === "SeedLot"
+            ? linkedReceivedOn
             : null}
         />
         {#if source === "Cuttings" && plantId && isOn("MotherPlants")}
@@ -1407,8 +1896,17 @@
         {#if source !== "Cuttings"}
           <label>
             Supplier {@render tag("supplier")}
-            <select bind:value={supplierId} onchange={() => forget("supplier")}>
+            <select
+              bind:value={supplierId}
+              disabled={!!chosenInvoiceLine}
+              onchange={() => forget("supplier")}
+            >
               <option value="">Not listed</option>
+              {#if chosenInvoiceLine && !suppliers.some((s) => s.id === chosenInvoiceLine?.supplierId)}
+                <option value={chosenInvoiceLine.supplierId}
+                  >{chosenInvoiceLine.supplierName}</option
+                >
+              {/if}
               {#each suppliers as supplier (supplier.id)}
                 <option value={supplier.id}>{supplier.name}</option>
               {/each}
@@ -1509,7 +2007,7 @@
                 ? "It cost nothing, because it was a gift."
                 : "They cost nothing, because they were a gift."}</label
           >
-        {:else if isOn("Costs") && prefill?.purchaseLineId}
+        {:else if isOn("Costs") && linkedPurchaseLineId}
           <p class="muted">
             The cost comes from the purchase, so there's nothing to add here.
           </p>
@@ -1630,7 +2128,7 @@
             registration={suppliers.find(
               (supplier) => supplier.id === supplierId,
             )?.passportRegistrationNumber ?? ""}
-            receivedOn={prefill?.receivedOn ?? startedOn}
+            receivedOn={linkedReceivedOn ?? startedOn}
             sownOn={startedOn}
             hasSupplier={!!supplierId}
             disabled={busy}
@@ -1649,3 +2147,124 @@
     </div>
   {/key}
 </ActionFrame>
+
+<style>
+  .origin-banner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+    background: var(--surface-subtle);
+    font-size: 0.92rem;
+  }
+
+  .origin-heading {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .origin-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .origin-buttons > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .origin-panel {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .origin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    max-height: 19rem;
+    overflow-y: auto;
+  }
+
+  .origin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+  }
+
+  .origin-row :global(.plant-thumb) {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.45rem;
+  }
+
+  .origin-row :global(.plant-thumb svg) {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .origin-row-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .origin-row-body strong,
+  .origin-row-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .origin-row-sub {
+    color: var(--muted);
+    font-size: 0.84rem;
+    font-weight: 400;
+  }
+
+  .origin-row-meta {
+    flex: none;
+    padding: 0.16rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .origin-panel-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+  }
+
+  .origin-cuttings-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--growing-border);
+    border-radius: 0.65rem;
+    background: var(--growing-surface);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+</style>

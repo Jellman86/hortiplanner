@@ -245,6 +245,15 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
                       "context_length": 128000,
                       "top_provider": { "max_completion_tokens": 32768 },
                       "supported_parameters": ["max_tokens", "reasoning", "tools", "tool_choice"]
+                    },
+                    {
+                      "id": "test/reasoning",
+                      "name": "Test reasoning",
+                      "architecture": { "input_modalities": ["text", "image"] },
+                      "pricing": { "prompt": "0.000002", "completion": "0.000004" },
+                      "context_length": 100000,
+                      "top_provider": { "max_completion_tokens": 8192 },
+                      "supported_parameters": ["tools", "reasoning"]
                     }
                   ]
                 }
@@ -545,5 +554,77 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
 
         var costing = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}/costing"), Cancellation);
         Assert.Equal(3.00m, costing.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Retrospective_seed_stock_linking_derives_unambiguous_usage_unless_left_unmeasured()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var cornflower = await AddPlantAsync(nursery.Owner, "Cornflower", "Blackball");
+
+        var (wholeStockId, wholeBatch) = await CreatePacketStockAndBatchAsync(nursery, cornflower, "Cornflower Blackball packet", "Whole");
+        using var autoLink = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{wholeBatch}/link-source"), new { seedStockId = wholeStockId }, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, autoLink.StatusCode);
+        Assert.Equal(1m, Json(await autoLink.Content.ReadAsStringAsync(Cancellation)).GetProperty("seedStockUsed").GetDecimal());
+
+        var stockItem = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{wholeStockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal("UsedUp", stockItem.GetProperty("status").GetString());
+        Assert.Equal(0m, stockItem.GetProperty("remainingAmount").GetDecimal());
+        Assert.False(stockItem.GetProperty("remainingUncertain").GetBoolean());
+
+        var (halfStockId, unmeasuredBatch) = await CreatePacketStockAndBatchAsync(nursery, cornflower, "Cornflower half packet", "Half");
+        using var manualSkip = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{unmeasuredBatch}/link-source"), new { seedStockId = halfStockId, leaveUnmeasured = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, manualSkip.StatusCode);
+        Assert.Equal(JsonValueKind.Null, Json(await manualSkip.Content.ReadAsStringAsync(Cancellation)).GetProperty("seedStockUsed").ValueKind);
+        var uncertainStock = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{halfStockId}"), Cancellation)).GetProperty("item");
+        Assert.True(uncertainStock.GetProperty("remainingUncertain").GetBoolean());
+
+        var overBatch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-6),
+            plantId = cornflower,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+        })).GetProperty("batchId").GetGuid();
+
+        using var overLink = await nursery.Staff.PostAsJsonAsync(Route($"/api/batches/{overBatch}/link-source"), new { seedStockId = wholeStockId, seedStockUsed = 0.5m }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, overLink.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await overLink.Content.ReadAsStringAsync(Cancellation)).GetProperty("reason").GetString());
+    }
+
+    private static async Task<(Guid StockId, Guid BatchId)> CreatePacketStockAndBatchAsync(
+        TwoPersonNursery nursery,
+        Guid plantId,
+        string description,
+        string packetShare)
+    {
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description,
+            unit = "Packets",
+            initialAmount = 1m,
+            plantId,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        var batchId = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-7),
+            plantId,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare,
+        })).GetProperty("batchId").GetGuid();
+
+        return (stockId, batchId);
     }
 }

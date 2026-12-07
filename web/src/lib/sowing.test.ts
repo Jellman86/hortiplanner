@@ -67,5 +67,15 @@ describe("sowing", () => {
     expect(seedNote({ sownAs: "Unknown" })).toBe("amount not known");
     expect(lineAmount({ quantity: 40 })).toBe("40");
     expect(lineAmount({ quantity: 200, rough: true })).toBe("About 200");
+    expect(
+      sowingWords({ sownAs: "Packet", packetShare: "Whole", sownAmount: 3 }),
+    ).toBe("3 whole packets");
+    expect(
+      lineAmount({
+        quantity: 0,
+        notCounted: true,
+        sown: { sownAs: "Packet", packetShare: "Whole", sownAmount: 3 },
+      }),
+    ).toBe("3 packets of");
   });
 });

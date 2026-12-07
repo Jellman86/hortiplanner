@@ -10,11 +10,20 @@
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
   import HelpTip from "../HelpTip.svelte";
+  import { aboutFigures, type AskAbout } from "../../lib/assistant.svelte";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import { isOn } from "../../lib/features.svelte";
   import MoneyFigures from "./MoneyFigures.svelte";
 
-  let { onBack, onCosts }: { onBack: () => void; onCosts: () => void } =
-    $props();
+  let {
+    onBack,
+    onCosts,
+    onAsk,
+  }: {
+    onBack: () => void;
+    onCosts: () => void;
+    onAsk?: (about: AskAbout) => void;
+  } = $props();
 
   // Beneath "How the plants are growing" while the money figures sit above it, so headings stay in order.
   const sub = $derived(isOn("Costs") ? "h3" : "h2");
@@ -150,6 +159,9 @@
 <main class="page-wide">
   <h1>Figures</h1>
   <HubNav page="figures" />
+  <div class="row">
+    <AskAboutButton about={aboutFigures()} {onAsk} />
+  </div>
 
   {#if isOn("Costs")}
     <MoneyFigures {onCosts} />

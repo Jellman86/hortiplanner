@@ -207,6 +207,17 @@ public sealed class ReceivedPassportTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Part_a_must_be_botanical_and_part_d_a_known_country_code()
+    {
+        await using var scene = await CreateSceneAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(scene.Staff, "/api/received-passports", Passport(scene, partA: "Tomato")));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(scene.Staff, "/api/received-passports", Passport(scene, partD: "ZZ")));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(scene.Staff, "/api/received-passports", Passport(scene, partD: "nl")));
+        Assert.Equal("NL", (await ListAsync(scene))[0].GetProperty("partD").GetString());
+    }
+
+    [Fact]
     public async Task Someone_not_signed_in_cannot_see_or_add_passports()
     {
         await using var scene = await CreateSceneAsync();

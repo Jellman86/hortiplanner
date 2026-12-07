@@ -9,6 +9,9 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ src/
+COPY docs/index.md docs/index.md
+COPY docs/usage/ docs/usage/
+COPY docs/setup/configuration.md docs/setup/configuration.md
 RUN dotnet publish src/Hortiplanner.Api/Hortiplanner.Api.csproj --configuration Release --output /app
 
 # Makes label PDFs. Update the version and checksum together.

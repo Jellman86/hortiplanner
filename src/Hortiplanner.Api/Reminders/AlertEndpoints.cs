@@ -19,7 +19,7 @@ internal static class AlertEndpoints
 {
     private const int RenewalWarningDays = 42;
     private const int ReadyTooLongDays = 28;
-    private const int UncountedTooLongDays = 21;
+    internal const int UncountedTooLongDays = 21;
     private const int JobLateDays = 2;
 
     /// <summary>A batch is given a week from its start before its missing cost is raised, in case it's on its way.</summary>
@@ -283,12 +283,26 @@ internal static class AlertEndpoints
             }
         }
 
+        var detailsMissing = active.Count(item => item.RemainingUncertain || item.PlantId is null);
+        if (detailsMissing > 0)
+        {
+            alerts.Add(new Alert(
+                "SeedDetailsMissing",
+                $"{Plural(detailsMissing, "seed packet needs", "seed packets need")} details checked",
+                detailsMissing == 1
+                    ? "A seed packet needs its remaining amount checked or a plant matched. Open Missing details to update it in one go."
+                    : "Some seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go.",
+                "resolve",
+                detailsMissing,
+                "Tidy"));
+        }
+
         return alerts;
     }
 
     /// <param name="Kind">What sort of thing it is, so a screen can choose an icon.</param>
     /// <param name="Why">Why it appeared, in words.</param>
-    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "invoices", "production" or "jobs".</param>
+    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
     /// <param name="Count">How many are behind the title, such as three overdue invoices.</param>
     /// <param name="Level">"Problem" (red), "Soon" (amber) or "Tidy" (blue), for the card's coloured edge.</param>
     internal sealed record Alert(string Kind, string Title, string Why, string Where, int Count, string Level);

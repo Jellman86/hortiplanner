@@ -29,6 +29,7 @@
   import { tooltip } from "../../lib/tooltip.svelte";
   import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
+  import InspectionReadiness from "./InspectionReadiness.svelte";
 
   // The plant health register an inspector asks to see: the nursery's registration, then every passport issued,
   // every passport received and every examination, for a span of days. Owner only, as it names customers.
@@ -37,11 +38,15 @@
     onTrace,
     onOpenNurseryDetails,
     onOpenConsignments,
+    onNavigate,
+    onOpenEmailSettings,
   }: {
     onBack: () => void;
     onTrace: (batchId: string) => void;
     onOpenNurseryDetails?: () => void;
     onOpenConsignments?: () => void;
+    onNavigate?: (where: string) => void;
+    onOpenEmailSettings?: () => void;
   } = $props();
 
   const today = new Date();
@@ -191,6 +196,19 @@
       </div>
     </section>
   {/if}
+
+  <InspectionReadiness
+    onGo={(where) => {
+      if (where === "nursery") {
+        onOpenNurseryDetails?.();
+      } else if (where === "register") {
+        jumpTo("register-section-examinations");
+      } else {
+        onNavigate?.(where);
+      }
+    }}
+    {onOpenEmailSettings}
+  />
 
   {#if register}
     <div class="register-summary" role="region" aria-label="Register summary">

@@ -1328,6 +1328,304 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inspection-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InspectionReadinessReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSettingsResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveEmailSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendTestEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspection-readiness/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendInspectionEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/send-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SendDigestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailSentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/export": {
         parameters: {
             query?: never;
@@ -1495,6 +1793,41 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Alert"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResolveQueueResponse"];
                     };
                 };
             };
@@ -7266,6 +7599,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/{id}/confirm-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmSeedBalanceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockBalanceConfirmed"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/match-plant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MatchSeedPlantRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labels/containers/{label}": {
         parameters: {
             query?: never;
@@ -9965,6 +10396,18 @@ export interface components {
             placeId?: null | string;
             /** Format: uuid */
             placePhotoId?: null | string;
+            /** Format: uuid */
+            seedStockId?: null | string;
+            lifecycleKind?: null | string;
+            /** Format: uuid */
+            lifecycleId?: null | string;
+            /** Format: uuid */
+            batchId?: null | string;
+            topic?: null | string;
+            /** Format: uuid */
+            purchaseId?: null | string;
+            /** Format: uuid */
+            supplierId?: null | string;
         };
         AskAnswer: {
             answer: string;
@@ -10007,6 +10450,8 @@ export interface components {
             /** Format: double */
             limit: null | number | string;
             people: components["schemas"]["PersonSpending"][];
+            /** @default false */
+            shareBusinessData: boolean;
         };
         AssistantSettingsRequest: {
             key: null | string;
@@ -10014,6 +10459,8 @@ export interface components {
             forStaff: boolean;
             /** @default false */
             removeKey: boolean;
+            /** @default false */
+            shareBusinessData: boolean;
         };
         AssistantStatus: {
             canAsk: boolean;
@@ -10021,6 +10468,7 @@ export interface components {
             readsImages: boolean;
             spent: null | components["schemas"]["YourSpend"];
             savesConversations?: boolean;
+            canAskBusinessData?: boolean;
         };
         BackupHealth: {
             known: boolean;
@@ -10092,6 +10540,13 @@ export interface components {
             purchaseLineId?: null | string;
             /** @default false */
             hasPurchaseLink: boolean;
+            seedStockUnit?: null | components["schemas"]["SeedStockUnit"];
+            /** Format: int32 */
+            seedStockSeedsPerPacket?: null | number | string;
+            /** Format: double */
+            seedStockRemainingAmount?: null | number | string;
+            /** @default false */
+            seedStockRemainingUncertain: boolean;
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -10216,6 +10671,15 @@ export interface components {
             userId: string;
             token: string;
             password: string;
+        };
+        ConfirmSeedBalanceRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: double */
+            remainingAmount: number | string;
+            /** Format: int32 */
+            seedsPerPacket?: null | number | string;
+            note?: null | string;
         };
         ConsignmentAdded: {
             /** Format: uuid */
@@ -10538,9 +11002,57 @@ export interface components {
             sownAmount?: null | number | string;
             packetShare?: null | components["schemas"]["PacketShare"];
             packetSays?: null | string;
+            /** Format: double */
+            seedStockUsed?: null | number | string;
+            /** @default false */
+            updateSeedStockUsed: boolean;
         };
         EditRefused: {
             problem: string;
+        };
+        EmailActionProblem: {
+            problem: string;
+        };
+        EmailDeliveryItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            recipients: string;
+            subject: string;
+            status: string;
+            errorSummary: null | string;
+            /** Format: date-time */
+            sentAt: string;
+        };
+        EmailSentResponse: {
+            /** Format: uuid */
+            deliveryId: string;
+            /** Format: date-time */
+            sentAt: string;
+            recipients: string[];
+            subject: string;
+            /** Format: int32 */
+            actionCount: number | string;
+        };
+        EmailSettingsResponse: {
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: number | string;
+            smtpSecurity: string;
+            smtpUsername: null | string;
+            hasPassword: boolean;
+            fromAddress: null | string;
+            fromName: null | string;
+            configured: boolean;
+            usingEnvironmentFallback: boolean;
+            disabledByEnvironment: boolean;
+            digestEnabled: boolean;
+            digestFrequency: string;
+            digestRecipients: null | string;
+            /** Format: date-time */
+            lastDigestSentAt: null | string;
+            recentDeliveries: components["schemas"]["EmailDeliveryItem"][];
+            knownRecipients: components["schemas"]["KnownEmailRecipient"][];
         };
         EntryCreated: {
             /** Format: uuid */
@@ -10677,6 +11189,38 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        InspectionCheck: {
+            key: string;
+            title: string;
+            status: string;
+            priority: string;
+            summary: string;
+            /** Format: int32 */
+            count: number | string;
+            where: string;
+            items: components["schemas"]["InspectionCheckItem"][];
+        };
+        InspectionCheckItem: {
+            label: string;
+            detail: string;
+            code: null | string;
+        };
+        InspectionReadinessReport: {
+            overallStatus: string;
+            /** Format: int32 */
+            readyCount: number | string;
+            /** Format: int32 */
+            attentionCount: number | string;
+            /** Format: int32 */
+            actionNeededCount: number | string;
+            /** Format: date-time */
+            generatedAt: string;
+            nurseryName: null | string;
+            registrationNumber: null | string;
+            /** Format: date */
+            authorisationRenewsOn: null | string;
+            checks: components["schemas"]["InspectionCheck"][];
         };
         InviteCreated: {
             token: string;
@@ -10875,6 +11419,12 @@ export interface components {
             /** Format: double */
             sundries: number | string;
         };
+        KnownEmailRecipient: {
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string;
+        };
         /** @enum {unknown} */
         LabelKind: "ContainerLabel" | "PlantLabel" | "BenchCard" | "PlaceLabel" | "PlantPassport" | "PackagePassport" | "Invoice";
         /** @enum {unknown} */
@@ -11052,6 +11602,11 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             latestActivityAt: string;
+            /** @default false */
+            seedRemainingUncertain: boolean;
+            /** @default false */
+            needsSeedPassport: boolean;
+            seedStatus?: null | string;
         };
         LifecycleTimelineItem: {
             id: string;
@@ -11126,6 +11681,8 @@ export interface components {
             fillMissingDetails: boolean;
             /** @default false */
             replaceSupplier: boolean;
+            /** @default false */
+            leaveUnmeasured: boolean;
         };
         LinkSeedStockPurchaseRequest: {
             /** Format: uuid */
@@ -11203,6 +11760,10 @@ export interface components {
             commonName: string;
             variety: null | string;
             botanicalName: null | string;
+        };
+        MatchSeedPlantRequest: {
+            /** Format: uuid */
+            plantId: string;
         };
         MaterialCost: {
             state: components["schemas"]["MaterialState"];
@@ -12103,6 +12664,83 @@ export interface components {
             genus: null | components["schemas"]["TaxonName"];
             species: null | components["schemas"]["TaxonName"];
         };
+        /** @enum {unknown} */
+        ResolveCategory: "SeedBalanceUncertain" | "SeedPlantUnmatched" | "SeedPassportMissing" | "TrayUncounted" | "BatchProvenanceGap" | "BatchCostMissing";
+        ResolveQueueCounts: {
+            /** Format: int32 */
+            seedBalanceUncertain: number | string;
+            /** Format: int32 */
+            seedPlantUnmatched: number | string;
+            /** Format: int32 */
+            seedPassportMissing: number | string;
+            /** Format: int32 */
+            trayUncounted: number | string;
+            /** Format: int32 */
+            batchProvenanceGap: number | string;
+            /** Format: int32 */
+            batchCostMissing: number | string;
+        };
+        ResolveQueueItem: {
+            id: string;
+            category: components["schemas"]["ResolveCategory"];
+            /** Format: uuid */
+            seedStockId: null | string;
+            description: null | string;
+            unit: null | string;
+            /** Format: double */
+            initialAmount: null | number | string;
+            /** Format: double */
+            remainingAmount: null | number | string;
+            /** Format: double */
+            usedAmount: null | number | string;
+            /** Format: int32 */
+            seedsPerPacket: null | number | string;
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: null | string;
+            sourceReference: null | string;
+            /** Format: date */
+            sowBy: null | string;
+            originCountry: null | string;
+            unmeasuredBatches: components["schemas"]["ResolveUnmeasuredBatch"][];
+            /** Format: uuid */
+            containerId: null | string;
+            containerLabel: null | string;
+            locationName: null | string;
+            stage: null | components["schemas"]["ProductionStage"];
+            /** Format: date-time */
+            stageSince: null | string;
+            sownSummary: null | string;
+            /** Format: uuid */
+            batchId: null | string;
+            traceabilityCode: null | string;
+            source: null | components["schemas"]["BatchSource"];
+            gapReason: null | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            trays: string[];
+            canLinkSource: boolean;
+            /** Format: uuid */
+            plantId: null | string;
+            plantName: null | string;
+            botanicalName: null | string;
+            hasPhoto: boolean;
+            /** @default false */
+            remainingUncertain: boolean;
+        };
+        ResolveQueueResponse: {
+            /** Format: int32 */
+            totalCount: number | string;
+            counts: components["schemas"]["ResolveQueueCounts"];
+            items: components["schemas"]["ResolveQueueItem"][];
+        };
+        ResolveUnmeasuredBatch: {
+            /** Format: uuid */
+            batchId: string;
+            traceabilityCode: string;
+            /** Format: date-time */
+            sownAt: null | string;
+        };
         SaleRequest: {
             /** Format: uuid */
             eventId: string;
@@ -12127,6 +12765,20 @@ export interface components {
             cost: null | number | string;
             /** Format: date-time */
             at: string;
+        };
+        SaveEmailSettingsRequest: {
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: null | number | string;
+            smtpSecurity: null | string;
+            smtpUsername: null | string;
+            smtpPassword: null | string;
+            clearPassword: boolean;
+            fromAddress: null | string;
+            fromName: null | string;
+            digestEnabled: boolean;
+            digestFrequency: null | string;
+            digestRecipients: null | string;
         };
         SaveExternalSignIn: {
             enabled: boolean;
@@ -12177,7 +12829,15 @@ export interface components {
             recordedAt: string;
         };
         /** @enum {unknown} */
-        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust";
+        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm";
+        SeedStockBalanceConfirmed: {
+            /** Format: uuid */
+            seedStockId: string;
+            /** Format: double */
+            remainingAmount: number | string;
+            status: components["schemas"]["SeedStockStatus"];
+            remainingUncertain: boolean;
+        };
         SeedStockBatchItem: {
             /** Format: uuid */
             batchId: string;
@@ -12268,7 +12928,20 @@ export interface components {
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
         /** @enum {unknown} */
-        SeedStockUnit: "Packets" | "Seeds" | "Grams";
+        SeedStockUnit: "Packets" | "Seeds" | "Grams" | null;
+        SendDigestRequest: {
+            recipients?: null | string[];
+        };
+        SendInspectionEmailRequest: {
+            recipients: null | string[];
+            recipientName: null | string;
+            note: null | string;
+            /** @default true */
+            includeOptionalTidying: boolean;
+        };
+        SendTestEmailRequest: {
+            to: null | string;
+        };
         SensorKey: {
             /** Format: uuid */
             id: string;
@@ -12476,6 +13149,8 @@ export interface components {
             seedStockId?: null | string;
             /** Format: double */
             seedStockUsed?: null | number | string;
+            /** @default false */
+            leaveSeedStockUnmeasured: boolean;
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";

@@ -1,10 +1,12 @@
+using System.Text.RegularExpressions;
+
 namespace Hortiplanner.Api.Passports;
 
 /// <summary>
 /// Versioned GB internal movement plant passport rules for seeds (GOV.UK list, updated 9 Sep 2024).
 /// Never treats missing botanical identity or uncertain common-name matches as exempt.
 /// </summary>
-internal static class SeedPassportRules
+internal static partial class SeedPassportRules
 {
     internal const string RulesVersion = "gb-seed-2024-09-09";
 
@@ -40,6 +42,22 @@ internal static class SeedPassportRules
         "vicia faba",
     ];
 
+    // Genera containing at least one regulated or review species; a genus-only name stays NeedsReview.
+    private static readonly string[] PartiallyRegulatedGenera =
+    [
+        "allium",
+        "brassica",
+        "glycine",
+        "linum",
+        "medicago",
+        "phaseolus",
+        "pisum",
+        "sinapis",
+        "solanum",
+        "lycopersicon",
+        "vicia",
+    ];
+
     private static readonly string[] CommonReviewHints =
     [
         "pepper",
@@ -73,6 +91,11 @@ internal static class SeedPassportRules
 
     internal static SeedPassportRequirement Evaluate(string? botanicalName, string? commonName, string? description = null)
     {
+        if (HasRegulatedDescription(description))
+        {
+            return SeedPassportRequirement.Required;
+        }
+
         var botanical = Normalise(botanicalName);
         if (botanical is not null)
         {
@@ -82,26 +105,64 @@ internal static class SeedPassportRules
                 return SeedPassportRequirement.Required;
             }
 
-            if (ReviewSpecies.Any(species => MatchesPrefix(botanical, species)))
+            if (IsReviewSpecies(botanical)
+                || IsUnresolvedPartiallyRegulatedGenus(botanical))
             {
                 return SeedPassportRequirement.NeedsReview;
             }
 
-            // A known binomial outside the regulated list does not require a GB seed passport.
-            if (botanical.Contains(' ', StringComparison.Ordinal))
-            {
-                return SeedPassportRequirement.NotRequired;
-            }
+            return SeedPassportRequirement.NotRequired;
         }
 
-        // No reliable botanical binomial: check common name / description hints and never silently assume exempt.
-        var combined = Normalise($"{commonName} {description}");
-        if (combined is not null && CommonReviewHints.Any(hint => ContainsWord(combined, hint)))
+        // Missing botanical identity is never assumed exempt; check common-name hints as well.
+        _ = HasRegulatedHint(commonName, description);
+        return SeedPassportRequirement.NeedsReview;
+    }
+
+    internal static bool IsReviewSpecies(string? botanicalName) =>
+        Normalise(botanicalName) is { } botanical && ReviewSpecies.Any(species => MatchesPrefix(botanical, species));
+
+    internal static bool HasRegulatedDescription(string? description)
+    {
+        var normalised = Normalise(description);
+        if (normalised is null)
         {
-            return SeedPassportRequirement.NeedsReview;
+            return false;
         }
 
-        return botanical is null ? SeedPassportRequirement.NeedsReview : SeedPassportRequirement.NotRequired;
+        return ExplicitPassportMarkerPattern().IsMatch(normalised)
+            || RegulatedSpecies.Any(species => ContainsWord(normalised, species))
+            || RegulatedGenera.Any(genus => ContainsWord(normalised, genus));
+    }
+
+    internal static bool HasRegulatedHint(string? commonName, string? description)
+    {
+        var combined = Normalise($"{commonName} {description}");
+        if (combined is null)
+        {
+            return false;
+        }
+
+        var cleaned = NonRegulatedPeaPattern().Replace(combined, " ");
+        return CommonReviewHints.Any(hint => ContainsHintWord(cleaned, hint));
+    }
+
+    private static bool IsUnresolvedPartiallyRegulatedGenus(string botanical)
+    {
+        var words = botanical.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return false;
+        }
+
+        var genus = words[0].TrimEnd('.');
+        if (!PartiallyRegulatedGenera.Contains(genus, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        return words.Length == 1
+            || words[1] is "sp" or "sp." or "spp" or "spp." or "spec" or "spec." or "species";
     }
 
     private static string? Normalise(string? value)
@@ -113,9 +174,10 @@ internal static class SeedPassportRules
 
         var parts = value.Trim().ToLowerInvariant()
             .Replace('\'', ' ')
+            .Replace('\u2019', ' ')
             .Replace('"', ' ')
             .Replace('×', ' ')
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return parts.Length == 0 ? null : string.Join(' ', parts);
     }
 
@@ -145,4 +207,50 @@ internal static class SeedPassportRules
 
         return false;
     }
+
+    private static bool ContainsHintWord(string text, string phrase)
+    {
+        var index = text.IndexOf(phrase, StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            var beforeOk = index == 0 || !char.IsLetter(text[index - 1]);
+            var end = index + phrase.Length;
+            if (beforeOk && MatchesHintEnd(text, end))
+            {
+                return true;
+            }
+
+            index = text.IndexOf(phrase, index + 1, StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    private static bool MatchesHintEnd(string text, int end)
+    {
+        if (end == text.Length || !char.IsLetter(text[end]))
+        {
+            return true;
+        }
+
+        if (text[end] == 's')
+        {
+            return end + 1 == text.Length || !char.IsLetter(text[end + 1]);
+        }
+
+        return text.AsSpan(end).StartsWith("es", StringComparison.Ordinal)
+            && (end + 2 == text.Length || !char.IsLetter(text[end + 2]));
+    }
+
+    [GeneratedRegex(
+        @"(?:^|[^a-z0-9])(?:plant\s+passport|ppport|ppp)(?=$|[^a-z])|(?:^|[^a-z0-9])pp[\s.:/-]+(?:a[:.]|gb(?![a-z]))",
+        RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 100)]
+    private static partial Regex ExplicitPassportMarkerPattern();
+
+    [GeneratedRegex(
+        @"\b(?:sweet[\s-]+peas?|chick[\s-]*peas?)\b",
+        RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 100)]
+    private static partial Regex NonRegulatedPeaPattern();
 }

@@ -5,4 +5,5 @@ internal enum SeedStockAdjustmentKind
     Discard,
     Finish,
     Adjust,
+    Confirm,
 }

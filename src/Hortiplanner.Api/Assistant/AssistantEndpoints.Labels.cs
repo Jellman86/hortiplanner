@@ -51,7 +51,8 @@ internal static partial class AssistantEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var client = clients.CreateClient(OpenRouter.ClientName);
 
-        if (await LabelRefusalAsync(request, user, settings, keys, limiter, client, clock, cancellationToken) is { } refused)
+        var (refused, choice) = await LabelRefusalAsync(request, user, settings, keys, limiter, client, clock, cancellationToken);
+        if (refused is not null)
         {
             return refused;
         }
@@ -66,7 +67,7 @@ internal static partial class AssistantEndpoints
             // A label is quick to read: past half a minute, the person is better off typing it in.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            var reply = await OpenRouter.AskAsync(client, keys.Read(settings.AssistantKey)!, SeedPacketQuestion(OpenRouter.Instant(settings.AssistantModel!), request.Image), timeout.Token);
+            var reply = await OpenRouter.AskAsync(client, keys.Read(settings.AssistantKey)!, SeedPacketQuestion(OpenRouter.Instant(settings.AssistantModel!), request.Image, choice), timeout.Token);
             cost = reply?["usage"]?["cost"] is JsonValue paid && paid.TryGetValue<double>(out var amount) ? (decimal)amount : 0;
             read = await MatchAsync(SeedPacketOf(reply, clock), db, cancellationToken);
         }
@@ -96,37 +97,40 @@ internal static partial class AssistantEndpoints
     }
 
     /// <summary>Why a photo can't be read, if it can't: not allowed, not set up, not a photo, a model without sight, or too many.</summary>
-    private static async Task<IResult?> LabelRefusalAsync(LabelRequest request, ClaimsPrincipal user, NurserySettings settings, AssistantKeys keys, AskLimiter limiter, HttpClient client, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<(IResult? Refusal, OpenRouter.ModelChoice? Choice)> LabelRefusalAsync(LabelRequest request, ClaimsPrincipal user, NurserySettings settings, AssistantKeys keys, AskLimiter limiter, HttpClient client, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (!MayAsk(user, settings))
         {
-            return TypedResults.Forbid();
+            return (TypedResults.Forbid(), null);
         }
 
         if (keys.Read(settings.AssistantKey) is null || settings.AssistantModel is null)
         {
-            return TypedResults.Conflict(new AskRefused("NotSetUp"));
+            return (TypedResults.Conflict(new AskRefused("NotSetUp")), null);
         }
 
         if (request.Image is not { Length: > 0 and <= LargestImage * 4 / 3 } image || !PhotoDataUrl.IsMatch(image))
         {
-            return TypedResults.BadRequest();
+            return (TypedResults.BadRequest(), null);
         }
 
         // Without the list of models, the photo is sent and the model says if it can't read it.
         var chosen = OpenRouter.Instant(settings.AssistantModel);
         var models = await OpenRouter.TryModelsAsync(client, clock, cancellationToken);
+        var choice = models?.Find(model => string.Equals(model.Id, chosen, StringComparison.Ordinal));
 
-        if (models?.Find(model => string.Equals(model.Id, chosen, StringComparison.Ordinal)) is { ReadsImages: false })
+        if (choice is { ReadsImages: false })
         {
-            return TypedResults.Conflict(new AskRefused("CantReadPhotos"));
+            return (TypedResults.Conflict(new AskRefused("CantReadPhotos")), choice);
         }
 
-        return limiter.TryTake(UserId(user)) ? null : TypedResults.Conflict(new AskRefused("TooMany"));
+        return limiter.TryTake(UserId(user))
+            ? (null, choice)
+            : (TypedResults.Conflict(new AskRefused("TooMany")), choice);
     }
 
     /// <summary>One question with the photo alone, and a tool the model must answer with, so the reply has a known shape.</summary>
-    private static JsonObject SeedPacketQuestion(string model, string image)
+    private static JsonObject SeedPacketQuestion(string model, string image, OpenRouter.ModelChoice? choice)
     {
         var text = new JsonObject { ["type"] = "string" };
         var properties = new JsonObject
@@ -145,11 +149,15 @@ internal static partial class AssistantEndpoints
             properties[field] = text.DeepClone();
         }
 
-        return new JsonObject
+        var desiredMaxTokens = choice?.SupportsReasoning == true ? 2500 : 600;
+        var maxTokens = choice?.MaxCompletionTokens is >= 256 and var cap
+            ? Math.Min(desiredMaxTokens, cap)
+            : desiredMaxTokens;
+
+        var body = new JsonObject
         {
             ["model"] = model,
-            ["temperature"] = 0,
-            ["max_tokens"] = 600,
+            ["max_tokens"] = maxTokens,
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = SeedPacketInstructions },
                 new JsonObject
@@ -171,6 +179,13 @@ internal static partial class AssistantEndpoints
             }),
             ["tool_choice"] = new JsonObject { ["type"] = "function", ["function"] = new JsonObject { ["name"] = ReadSeedPacket } },
         };
+
+        if (choice?.SupportsTemperature != false)
+        {
+            body["temperature"] = 0;
+        }
+
+        return body;
     }
 
     private const string SeedPacketInstructions = """

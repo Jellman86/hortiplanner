@@ -1119,6 +1119,257 @@
         }
       }
     },
+    "/api/inspection-readiness": {
+      "get": {
+        "tags": [
+          "InspectionReadinessEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionReadinessReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/email": {
+      "get": {
+        "tags": [
+          "EmailEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EmailEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEmailSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/email/test": {
+      "post": {
+        "tags": [
+          "EmailEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTestEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inspection-readiness/email": {
+      "post": {
+        "tags": [
+          "EmailEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendInspectionEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/email/send-digest": {
+      "post": {
+        "tags": [
+          "EmailEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SendDigestRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/export": {
       "get": {
         "tags": [
@@ -1233,6 +1484,25 @@
                   "items": {
                     "$ref": "#/components/schemas/Alert"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/resolve": {
+      "get": {
+        "tags": [
+          "ResolveQueueEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveQueueResponse"
                 }
               }
             }
@@ -5743,6 +6013,99 @@
         }
       }
     },
+    "/api/seed-stock/{id}/confirm-balance": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSeedBalanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockBalanceConfirmed"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/match-plant": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchSeedPlantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/labels/containers/{label}": {
       "get": {
         "tags": [
@@ -8466,6 +8829,53 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lifecycleKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "topic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -8658,6 +9068,10 @@
             "items": {
               "$ref": "#/components/schemas/PersonSpending"
             }
+          },
+          "shareBusinessData": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -8685,6 +9099,10 @@
             "type": "boolean"
           },
           "removeKey": {
+            "type": "boolean",
+            "default": false
+          },
+          "shareBusinessData": {
             "type": "boolean",
             "default": false
           }
@@ -8719,6 +9137,9 @@
             ]
           },
           "savesConversations": {
+            "type": "boolean"
+          },
+          "canAskBusinessData": {
             "type": "boolean"
           }
         }
@@ -9034,6 +9455,38 @@
             "format": "uuid"
           },
           "hasPurchaseLink": {
+            "type": "boolean",
+            "default": false
+          },
+          "seedStockUnit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockUnit"
+              }
+            ]
+          },
+          "seedStockSeedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seedStockRemainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedStockRemainingUncertain": {
             "type": "boolean",
             "default": false
           }
@@ -9586,6 +10039,42 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "ConfirmSeedBalanceRequest": {
+        "required": [
+          "requestId",
+          "remainingAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10921,6 +11410,19 @@
               "null",
               "string"
             ]
+          },
+          "seedStockUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "updateSeedStockUsed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -10932,6 +11434,195 @@
         "properties": {
           "problem": {
             "type": "string"
+          }
+        }
+      },
+      "EmailActionProblem": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
+      "EmailDeliveryItem": {
+        "required": [
+          "id",
+          "kind",
+          "recipients",
+          "subject",
+          "status",
+          "errorSummary",
+          "sentAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "errorSummary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EmailSentResponse": {
+        "required": [
+          "deliveryId",
+          "sentAt",
+          "recipients",
+          "subject",
+          "actionCount"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "actionCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "EmailSettingsResponse": {
+        "required": [
+          "smtpHost",
+          "smtpPort",
+          "smtpSecurity",
+          "smtpUsername",
+          "hasPassword",
+          "fromAddress",
+          "fromName",
+          "configured",
+          "usingEnvironmentFallback",
+          "disabledByEnvironment",
+          "digestEnabled",
+          "digestFrequency",
+          "digestRecipients",
+          "lastDigestSentAt",
+          "recentDeliveries",
+          "knownRecipients"
+        ],
+        "type": "object",
+        "properties": {
+          "smtpHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "smtpSecurity": {
+            "type": "string"
+          },
+          "smtpUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "usingEnvironmentFallback": {
+            "type": "boolean"
+          },
+          "disabledByEnvironment": {
+            "type": "boolean"
+          },
+          "digestEnabled": {
+            "type": "boolean"
+          },
+          "digestFrequency": {
+            "type": "string"
+          },
+          "digestRecipients": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastDigestSentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recentDeliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailDeliveryItem"
+            }
+          },
+          "knownRecipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownEmailRecipient"
+            }
           }
         }
       },
@@ -11508,6 +12199,147 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "InspectionCheck": {
+        "required": [
+          "key",
+          "title",
+          "status",
+          "priority",
+          "summary",
+          "count",
+          "where",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "where": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionCheckItem"
+            }
+          }
+        }
+      },
+      "InspectionCheckItem": {
+        "required": [
+          "label",
+          "detail",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "InspectionReadinessReport": {
+        "required": [
+          "overallStatus",
+          "readyCount",
+          "attentionCount",
+          "actionNeededCount",
+          "generatedAt",
+          "nurseryName",
+          "registrationNumber",
+          "authorisationRenewsOn",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "overallStatus": {
+            "type": "string"
+          },
+          "readyCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attentionCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "actionNeededCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nurseryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorisationRenewsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionCheck"
             }
           }
         }
@@ -12296,6 +13128,26 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "KnownEmailRecipient": {
+        "required": [
+          "userId",
+          "name",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
           }
         }
       },
@@ -13110,6 +13962,20 @@
           "latestActivityAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "seedRemainingUncertain": {
+            "type": "boolean",
+            "default": false
+          },
+          "needsSeedPassport": {
+            "type": "boolean",
+            "default": false
+          },
+          "seedStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13437,6 +14303,10 @@
           "replaceSupplier": {
             "type": "boolean",
             "default": false
+          },
+          "leaveUnmeasured": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -13730,6 +14600,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "MatchSeedPlantRequest": {
+        "required": [
+          "plantId"
+        ],
+        "type": "object",
+        "properties": {
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -17623,6 +18505,379 @@
           }
         }
       },
+      "ResolveCategory": {
+        "enum": [
+          "SeedBalanceUncertain",
+          "SeedPlantUnmatched",
+          "SeedPassportMissing",
+          "TrayUncounted",
+          "BatchProvenanceGap",
+          "BatchCostMissing"
+        ]
+      },
+      "ResolveQueueCounts": {
+        "required": [
+          "seedBalanceUncertain",
+          "seedPlantUnmatched",
+          "seedPassportMissing",
+          "trayUncounted",
+          "batchProvenanceGap",
+          "batchCostMissing"
+        ],
+        "type": "object",
+        "properties": {
+          "seedBalanceUncertain": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seedPlantUnmatched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seedPassportMissing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "trayUncounted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "batchProvenanceGap": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "batchCostMissing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ResolveQueueItem": {
+        "required": [
+          "id",
+          "category",
+          "seedStockId",
+          "description",
+          "unit",
+          "initialAmount",
+          "remainingAmount",
+          "usedAmount",
+          "seedsPerPacket",
+          "supplierId",
+          "supplierName",
+          "sourceReference",
+          "sowBy",
+          "originCountry",
+          "unmeasuredBatches",
+          "containerId",
+          "containerLabel",
+          "locationName",
+          "stage",
+          "stageSince",
+          "sownSummary",
+          "batchId",
+          "traceabilityCode",
+          "source",
+          "gapReason",
+          "startedAt",
+          "trays",
+          "canLinkSource",
+          "plantId",
+          "plantName",
+          "botanicalName",
+          "hasPhoto"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ResolveCategory"
+          },
+          "seedStockId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "initialAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "remainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "usedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "originCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmeasuredBatches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolveUnmeasuredBatch"
+            }
+          },
+          "containerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "containerLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProductionStage"
+              }
+            ]
+          },
+          "stageSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sownSummary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "batchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchSource"
+              }
+            ]
+          },
+          "gapReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "trays": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canLinkSource": {
+            "type": "boolean"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasPhoto": {
+            "type": "boolean"
+          },
+          "remainingUncertain": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ResolveQueueResponse": {
+        "required": [
+          "totalCount",
+          "counts",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ResolveQueueCounts"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolveQueueItem"
+            }
+          }
+        }
+      },
+      "ResolveUnmeasuredBatch": {
+        "required": [
+          "batchId",
+          "traceabilityCode",
+          "sownAt"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "sownAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SaleRequest": {
         "required": [
           "eventId",
@@ -17711,6 +18966,87 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "SaveEmailSettingsRequest": {
+        "required": [
+          "smtpHost",
+          "smtpPort",
+          "smtpSecurity",
+          "smtpUsername",
+          "smtpPassword",
+          "clearPassword",
+          "fromAddress",
+          "fromName",
+          "digestEnabled",
+          "digestFrequency",
+          "digestRecipients"
+        ],
+        "type": "object",
+        "properties": {
+          "smtpHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "smtpSecurity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPassword": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clearPassword": {
+            "type": "boolean"
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "digestEnabled": {
+            "type": "boolean"
+          },
+          "digestFrequency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "digestRecipients": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17933,8 +19269,38 @@
         "enum": [
           "Discard",
           "Finish",
-          "Adjust"
+          "Adjust",
+          "Confirm"
         ]
+      },
+      "SeedStockBalanceConfirmed": {
+        "required": [
+          "seedStockId",
+          "remainingAmount",
+          "status",
+          "remainingUncertain"
+        ],
+        "type": "object",
+        "properties": {
+          "seedStockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remainingAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SeedStockStatus"
+          },
+          "remainingUncertain": {
+            "type": "boolean"
+          }
+        }
       },
       "SeedStockBatchItem": {
         "required": [
@@ -18330,8 +19696,72 @@
         "enum": [
           "Packets",
           "Seeds",
-          "Grams"
+          "Grams",
+          null
         ]
+      },
+      "SendDigestRequest": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SendInspectionEmailRequest": {
+        "required": [
+          "recipients",
+          "recipientName",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "includeOptionalTidying": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "SendTestEmailRequest": {
+        "required": [
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "SensorKey": {
         "required": [
@@ -19159,6 +20589,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "leaveSeedStockUnmeasured": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -20593,6 +22027,12 @@
       "name": "PassportEndpoints"
     },
     {
+      "name": "InspectionReadinessEndpoints"
+    },
+    {
+      "name": "EmailEndpoints"
+    },
+    {
       "name": "ExportEndpoints"
     },
     {
@@ -20603,6 +22043,9 @@
     },
     {
       "name": "AlertEndpoints"
+    },
+    {
+      "name": "ResolveQueueEndpoints"
     },
     {
       "name": "BackupStatusEndpoints"

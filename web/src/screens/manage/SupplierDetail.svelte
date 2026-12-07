@@ -11,9 +11,11 @@
     purchaseTotal,
     type Purchase,
   } from "../../lib/purchases";
+  import { aboutSupplier, type AskAbout } from "../../lib/assistant.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
   import { money } from "../../lib/work";
+  import AskAboutButton from "../AskAboutButton.svelte";
   import HelpTip from "../HelpTip.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
@@ -26,6 +28,7 @@
     onEdit,
     onArchive,
     onOpenPurchase,
+    onAsk,
   }: {
     supplier: Supplier;
     logoCacheKey?: number;
@@ -33,6 +36,7 @@
     onEdit: (supplier: Supplier) => void;
     onArchive: (supplier: Supplier) => void;
     onOpenPurchase?: (purchaseId: string) => void;
+    onAsk?: (about: AskAbout) => void;
   } = $props();
 
   let purchases = $state<Purchase[]>([]);
@@ -98,6 +102,10 @@
         </div>
       </div>
       <div class="supplier-actions">
+        <AskAboutButton
+          about={aboutSupplier(supplier.id, supplier.name)}
+          {onAsk}
+        />
         <button
           type="button"
           class="secondary"
@@ -307,14 +315,17 @@
 
   .supplier-actions {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+    max-width: 100%;
+    min-width: 0;
   }
 
-  .supplier-actions button {
+  .supplier-actions :global(button) {
     width: auto;
+    max-width: 100%;
   }
 
   .supplier-facts {

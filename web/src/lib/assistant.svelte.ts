@@ -3,7 +3,7 @@ import { isOn } from "./features.svelte";
 import type { Schemas } from "./types";
 
 // Whether this person can use Ask Hortiplanner, and whether its model reads photos, for screens to offer it.
-/** What a question is asked from: a tray, a plant, a place, or a photo of a batch, a plant or a place, with words to show for it. */
+/** What a question is asked from, with words to show for it. */
 export type AskAbout = {
   title: string;
   kind?: AskKind;
@@ -20,8 +20,26 @@ export type AskAbout = {
   photoUrl?: string | null;
   /** For a photo, what it's of, such as the plant or place. */
   subject?: string | null;
+  seedStockId?: string | null;
+  lifecycleKind?: "seed-stock" | "batch" | null;
+  lifecycleId?: string | null;
+  batchId?: string | null;
+  topic?: "money" | "figures" | null;
+  purchaseId?: string | null;
+  supplierId?: string | null;
 };
-export type AskKind = "tray" | "plant" | "place" | "photo";
+export type AskKind =
+  | "tray"
+  | "plant"
+  | "place"
+  | "photo"
+  | "seed-stock"
+  | "lifecycle"
+  | "batch"
+  | "money"
+  | "figures"
+  | "purchase"
+  | "supplier";
 
 /** Asking about a tray, by its label code. */
 export const aboutTray = (label: string): AskAbout => ({
@@ -44,6 +62,63 @@ export const aboutPlace = (placeId: string, name: string): AskAbout => ({
   placeId,
 });
 
+/** Asking about a seed stock packet or lot. */
+export const aboutSeedStock = (
+  seedStockId: string,
+  name: string,
+): AskAbout => ({
+  kind: "seed-stock",
+  title: name,
+  seedStockId,
+});
+
+/** Asking about a unified plant lifecycle timeline. */
+export const aboutLifecycle = (
+  lifecycleKind: "seed-stock" | "batch",
+  lifecycleId: string,
+  name: string,
+): AskAbout => ({
+  kind: "lifecycle",
+  title: name,
+  lifecycleKind,
+  lifecycleId,
+});
+
+/** Asking about a traced batch by its code. */
+export const aboutBatch = (batchId: string, code: string): AskAbout => ({
+  kind: "batch",
+  title: `batch ${code}`,
+  batchId,
+});
+
+/** Asking about the Money ledger. */
+export const aboutMoney = (): AskAbout => ({
+  kind: "money",
+  title: "Money ledger",
+  topic: "money",
+});
+
+/** Asking about growing and costing Figures. */
+export const aboutFigures = (): AskAbout => ({
+  kind: "figures",
+  title: "Figures",
+  topic: "figures",
+});
+
+/** Asking about one supplier purchase. */
+export const aboutPurchase = (purchaseId: string, label: string): AskAbout => ({
+  kind: "purchase",
+  title: label,
+  purchaseId,
+});
+
+/** Asking about a nursery supplier. */
+export const aboutSupplier = (supplierId: string, name: string): AskAbout => ({
+  kind: "supplier",
+  title: name,
+  supplierId,
+});
+
 /** Asking about a photo of a plant or a place, which goes with the question. */
 export const aboutPhoto = (
   of: string,
@@ -62,6 +137,8 @@ export const assistant = $state({
   readsImages: false,
   // Whether this person's conversations are kept for them: only when signed in as themselves.
   savesConversations: false,
+  // Whether Ask Hortiplanner can read owner financial and buying records in this session.
+  canAskBusinessData: false,
   // What this person's questions have cost the nursery, in US dollars as OpenRouter charges.
   spentThisMonth: null as number | null,
   spentInAll: null as number | null,
@@ -113,9 +190,18 @@ export function clearTemporaryAskState(
   }
 }
 
+export function clearAssistant() {
+  assistant.canAsk = false;
+  assistant.readsImages = false;
+  assistant.savesConversations = false;
+  assistant.canAskBusinessData = false;
+  assistant.spentThisMonth = null;
+  assistant.spentInAll = null;
+}
+
 export async function loadAssistant() {
   if (!isOn("Assistant")) {
-    assistant.canAsk = false;
+    clearAssistant();
     return;
   }
 
@@ -124,13 +210,14 @@ export async function loadAssistant() {
     assistant.canAsk = !!data?.canAsk;
     assistant.readsImages = !!data?.readsImages;
     assistant.savesConversations = !!data?.savesConversations;
+    assistant.canAskBusinessData = !!data?.canAskBusinessData;
     assistant.spentThisMonth =
       data?.spent != null ? Number(data.spent.thisMonth) : null;
     assistant.spentInAll =
       data?.spent != null ? Number(data.spent.inAll) : null;
   } catch {
     // Offline: it can't be asked anyway.
-    assistant.canAsk = false;
+    clearAssistant();
   }
 }
 

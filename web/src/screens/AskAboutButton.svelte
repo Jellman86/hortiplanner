@@ -28,7 +28,21 @@
         ? "Ask about this place"
         : about.kind === "tray"
           ? "Ask about this tray"
-          : "Ask about this plant",
+          : about.kind === "money"
+            ? "Ask Hortiplanner about finances"
+            : about.kind === "figures"
+              ? "Ask Hortiplanner about figures"
+              : about.kind === "seed-stock"
+                ? "Ask Hortiplanner about this seed"
+                : about.kind === "lifecycle"
+                  ? "Ask Hortiplanner about this lifecycle"
+                  : about.kind === "batch"
+                    ? "Ask Hortiplanner about this batch"
+                    : about.kind === "purchase"
+                      ? "Ask Hortiplanner about this purchase"
+                      : about.kind === "supplier"
+                        ? "Ask Hortiplanner about this supplier"
+                        : "Ask about this plant",
   );
   const shown = $derived(
     !!onAsk &&

@@ -14,7 +14,7 @@
   import { isOn } from "../../lib/features.svelte";
   import {
     filterSeedStock,
-    formatSeedAmount,
+    formatSeedRemaining,
     isActiveSeedStock,
     needsChecking,
     needsCheckingReasons,
@@ -49,6 +49,7 @@
     onOpenPurchases,
     onOpenLifecycle,
     onOpenPlant,
+    onAsk,
   }: {
     isOwner?: boolean;
     seedStockId?: string | null;
@@ -59,6 +60,7 @@
     onOpenPurchases?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onOpenPlant?: (plantId: string) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   const todayIso = isoDay(new Date());
@@ -484,6 +486,7 @@
       {locations}
       {onOpenLifecycle}
       {onOpenPlant}
+      {onAsk}
       onBack={() => {
         detail = null;
         mode = "list";
@@ -928,11 +931,11 @@
                         {seedStatusLabel(item.status)}
                       </span>
                       <strong class="stock-qty"
-                        >{formatSeedAmount(
+                        >{formatSeedRemaining(
                           item.remainingAmount,
                           item.unit,
                           item.remainingUncertain,
-                        )} left</strong
+                        )}</strong
                       >
                       {@render seedProgress(row.showProgress, row.pct)}
                     </div>
@@ -991,11 +994,11 @@
               </div>
               <p class="muted stock-meta">
                 <strong class="stock-qty"
-                  >{formatSeedAmount(
+                  >{formatSeedRemaining(
                     item.remainingAmount,
                     item.unit,
                     item.remainingUncertain,
-                  )} left</strong
+                  )}</strong
                 >
                 {#if item.locationName}· {item.locationName}{/if}
                 {#if item.supplierName}· {item.supplierName}{/if}

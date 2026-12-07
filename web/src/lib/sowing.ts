@@ -39,7 +39,9 @@ export function sowingWords(sowing: {
     case "Packet": {
       const share =
         sowing.packetShare === "Whole"
-          ? "a whole packet"
+          ? amount > 1
+            ? `${amount} whole packets`
+            : "a whole packet"
           : sowing.packetShare === "Half"
             ? "half a packet"
             : "part of a packet";
@@ -63,12 +65,16 @@ export function seedAmount(sown: Sowing | null | undefined): string {
       return `About ${Number(sown.sownAmount ?? 0)} seeds of`;
     case "Grams":
       return `${Number(sown.sownAmount ?? 0)} g of`;
-    case "Packet":
+    case "Packet": {
+      const count = Number(sown.sownAmount ?? 0);
       return sown.packetShare === "Whole"
-        ? "A packet of"
+        ? count > 1
+          ? `${count} packets of`
+          : "A packet of"
         : sown.packetShare === "Half"
           ? "Half a packet of"
           : "Part of a packet of";
+    }
     default:
       return "Some";
   }

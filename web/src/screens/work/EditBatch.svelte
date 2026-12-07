@@ -9,6 +9,12 @@
   import { originCountries } from "../../lib/countries";
   import { isoDay, momentOn } from "../../lib/days";
   import { batchChanges, type BatchForm } from "../../lib/batchEdit";
+  import {
+    formatSeedAmount,
+    formatSeedRemaining,
+    seedUnitLabel,
+    sowingUsedAmount,
+  } from "../../lib/seedStock";
   import { packetShares, sowingChoices } from "../../lib/sowing";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { plantName } from "../../lib/work";
@@ -62,6 +68,21 @@
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let form = $state<BatchForm | null>(null);
   let before = $state<BatchForm | null>(null);
+  let userEditedSeedUsed = $state(false);
+  let trackedQuantity = $state<number | null>(null);
+
+  $effect(() => {
+    if (!form) return;
+    const qty = form.quantity;
+    if (trackedQuantity === null) {
+      trackedQuantity = qty;
+      return;
+    }
+    if (qty !== trackedQuantity) {
+      trackedQuantity = qty;
+      syncDerivedSeedUsed();
+    }
+  });
 
   const currentPlantLabel = $derived.by(() => {
     const chosen = plants.find(
@@ -106,6 +127,24 @@
         return "Please enter the weight of seed in grams, greater than 0 and up to 10,000.";
       }
       return "Keep what the packet says to 200 characters or fewer.";
+    }
+    if (
+      form.source === "SeedLot" &&
+      form.sownAs === "Packet" &&
+      form.packetShare === "Whole" &&
+      form.sownAmount.trim() !== ""
+    ) {
+      const count = Number(form.sownAmount);
+      if (!Number.isInteger(count) || count < 1 || count > 1_000_000) {
+        return "Please enter a whole number of packets between 1 and 1,000,000 before continuing.";
+      }
+    }
+    if (details?.seedStockId && (form.seedStockUsed ?? "").trim() !== "") {
+      const used = Number(form.seedStockUsed);
+      const rounded = Math.round(used * 1000) / 1000;
+      if (!Number.isFinite(used) || rounded <= 0 || rounded > 1_000_000) {
+        return "Enter a positive seed amount used (at least 0.001), or choose Not sure.";
+      }
     }
     if (
       form.source === "SeedLot" &&
@@ -215,6 +254,8 @@
           sownAmount: freshSownAmount,
           packetShare: freshPacketShare,
           packetSays: freshPacketSays,
+          seedStockUsed:
+            data.seedStockUsed == null ? "" : String(data.seedStockUsed),
         };
         form = {
           ...form,
@@ -225,7 +266,10 @@
           sownAmount: freshSownAmount,
           packetShare: freshPacketShare,
           packetSays: freshPacketSays,
+          seedStockUsed:
+            data.seedStockUsed == null ? "" : String(data.seedStockUsed),
         };
+        trackedQuantity = freshQuantity;
         return;
       }
     } catch {
@@ -305,8 +349,12 @@
           details.sownAmount == null ? "" : String(details.sownAmount),
         packetShare: details.packetShare ?? null,
         packetSays: details.packetSays ?? "",
+        seedStockUsed:
+          details.seedStockUsed == null ? "" : String(details.seedStockUsed),
       };
       form = { ...before };
+      trackedQuantity = form.quantity;
+      userEditedSeedUsed = false;
     }, setProblem),
   );
 
@@ -334,6 +382,43 @@
       !!form.sownAs &&
       form.sownAs !== "Counted",
   );
+  function syncDerivedSeedUsed() {
+    if (
+      !form ||
+      !details?.seedStockId ||
+      !details.seedStockUnit ||
+      !sowingCanChange ||
+      userEditedSeedUsed
+    ) {
+      return;
+    }
+
+    const sownAs = form.sownAs ?? "Counted";
+    if (sownAs === "Counted" && form.quantity <= 0) {
+      return;
+    }
+    const packetCount =
+      sownAs === "Packet" &&
+      form.packetShare === "Whole" &&
+      Number(form.sownAmount || 1) > 1
+        ? Number(form.sownAmount)
+        : 1;
+    const derived = sowingUsedAmount({
+      unit: details.seedStockUnit,
+      sownAs,
+      packetShare: form.packetShare ?? "Part",
+      packetCount,
+      quantity: form.quantity,
+      aboutSeeds: Number(form.sownAmount || 0),
+      grams: form.sownAmount,
+      seedsPerPacket:
+        details.seedStockSeedsPerPacket != null
+          ? Number(details.seedStockSeedsPerPacket)
+          : null,
+    });
+    form.seedStockUsed = derived != null ? String(derived) : "";
+  }
+
   // How the seed went in can move between counted and not while nothing has been recorded since.
   const sowingCanChange = $derived(
     !!details &&
@@ -444,6 +529,18 @@
           (form.startedOn !== before.startedOn ||
             form.quantity !== before.quantity);
         const cuttings = form.source === "Cuttings";
+        const seedUsedChanged =
+          !!details.seedStockId &&
+          (form.seedStockUsed ?? "").trim() !==
+            (before.seedStockUsed ?? "").trim();
+        const trimmedSeedUsed = (form.seedStockUsed ?? "").trim();
+        const wholePacketCount =
+          form.source === "SeedLot" &&
+          form.sownAs === "Packet" &&
+          form.packetShare === "Whole" &&
+          Number(form.sownAmount || 1) > 1
+            ? Number(form.sownAmount)
+            : null;
         const { response, error } = await api.PUT("/api/batches/{id}", {
           params: { path: { id: batchId } },
           body: {
@@ -458,7 +555,7 @@
               form.source === "SeedLot" &&
               (form.sownAs === "About" || form.sownAs === "Grams")
                 ? Number(form.sownAmount)
-                : null,
+                : wholePacketCount,
             packetShare:
               form.source === "SeedLot" && form.sownAs === "Packet"
                 ? (form.packetShare ?? "Part")
@@ -478,6 +575,12 @@
               form.quantity !== before.quantity
                 ? form.quantity
                 : null,
+            seedStockUsed: seedUsedChanged
+              ? trimmedSeedUsed
+                ? Math.round(Number(trimmedSeedUsed) * 1000) / 1000
+                : null
+              : null,
+            updateSeedStockUsed: seedUsedChanged,
           },
         });
 
@@ -513,6 +616,15 @@
           editStep = 1;
           problem =
             "That would leave the tray on a site, and trays can't stand on a site. Move it to a greenhouse, bench or bed first.";
+          void focusStepHeading();
+        } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+          "ExceedsRemainingSeed"
+        ) {
+          checking = false;
+          editStep = 2;
+          problem =
+            "That amount is more than the seed left in Seed store. Check the packet balance or enter a smaller amount.";
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "StartLocked"
@@ -707,8 +819,17 @@
                   <button
                     type="button"
                     aria-pressed={form.sownAs === choice.measure}
-                    onclick={() => (form!.sownAs = choice.measure)}
-                    >{choice.label}</button
+                    onclick={() => {
+                      if (form!.sownAs !== choice.measure) {
+                        form!.sownAs = choice.measure;
+                        form!.sownAmount = "";
+                        form!.packetShare =
+                          choice.measure === "Packet"
+                            ? (form!.packetShare ?? "Part")
+                            : null;
+                      }
+                      syncDerivedSeedUsed();
+                    }}>{choice.label}</button
                   >
                 {/each}
               </div>
@@ -720,6 +841,7 @@
                   : "Grams of seed"}
                 <input
                   bind:value={form.sownAmount}
+                  oninput={syncDerivedSeedUsed}
                   inputmode="decimal"
                 /></label
               >
@@ -729,11 +851,27 @@
                   <button
                     type="button"
                     aria-pressed={form.packetShare === item.share}
-                    onclick={() => (form!.packetShare = item.share)}
-                    >{item.label}</button
+                    onclick={() => {
+                      if (form!.packetShare !== item.share) {
+                        form!.packetShare = item.share;
+                        form!.sownAmount = "";
+                      }
+                      syncDerivedSeedUsed();
+                    }}>{item.label}</button
                   >
                 {/each}
               </div>
+              {#if form.packetShare === "Whole"}
+                <label>
+                  How many whole packets? (optional)
+                  <input
+                    bind:value={form.sownAmount}
+                    oninput={syncDerivedSeedUsed}
+                    inputmode="numeric"
+                    placeholder="1"
+                  />
+                </label>
+              {/if}
               <label
                 >What does the packet say? (optional) <input
                   bind:value={form.packetSays}
@@ -786,6 +924,66 @@
               This batch didn't start with a sowing, an arrival or cuttings, so
               how it started, the day and the number can't be changed here.
             </p>
+          {/if}
+
+          {#if details.seedStockId && details.seedStockUnit}
+            <div class="card stack tight">
+              <label>
+                Used from Seed store ({seedUnitLabel(details.seedStockUnit, 2)})
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  bind:value={form.seedStockUsed}
+                  oninput={() => (userEditedSeedUsed = true)}
+                  placeholder="Leave blank if not sure"
+                />
+              </label>
+              <p class="muted" style="margin: 0">
+                Current balance in Seed store: {formatSeedRemaining(
+                  details.seedStockRemainingAmount ?? 0,
+                  details.seedStockUnit,
+                  details.seedStockRemainingUncertain,
+                )}.
+              </p>
+              <div class="row">
+                {#if details.seedStockUnit === "Packets"}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      form!.seedStockUsed = "1";
+                      userEditedSeedUsed = true;
+                    }}
+                  >
+                    Whole packet (1 {formatSeedAmount(1, "Packets").split(
+                      " ",
+                    )[1]})
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      form!.seedStockUsed = "0.5";
+                      userEditedSeedUsed = true;
+                    }}
+                  >
+                    Half packet (0.5)
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  class="secondary"
+                  aria-pressed={(form.seedStockUsed ?? "").trim() === ""}
+                  onclick={() => {
+                    form!.seedStockUsed = "";
+                    userEditedSeedUsed = true;
+                  }}
+                >
+                  Not sure
+                </button>
+              </div>
+            </div>
           {/if}
         {:else}
           <p class="muted">

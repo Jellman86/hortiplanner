@@ -513,6 +513,7 @@ const pageWords: Partial<Record<HubPage | SettingsPage, string>> = {
   account:
     "profile password passkey picture tune me sign out appearance dark light theme",
   nursery: "name address logo vat registration authorisation",
+  email: "smtp mail alerts digest checklist inspection",
   features: "switches turn on off",
   map: "satellite picture key esri",
   potSizes: "pots containers sizes",

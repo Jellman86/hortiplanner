@@ -4,6 +4,7 @@ import DatabaseBackup from "@lucide/svelte/icons/database-backup";
 import Info from "@lucide/svelte/icons/info";
 import Printer from "@lucide/svelte/icons/printer";
 import KeyRound from "@lucide/svelte/icons/key-round";
+import Mail from "@lucide/svelte/icons/mail";
 import MapIcon from "@lucide/svelte/icons/map";
 import Plug from "@lucide/svelte/icons/plug";
 import Store from "@lucide/svelte/icons/store";
@@ -19,6 +20,7 @@ import { isOn, type Feature } from "./features.svelte";
 export type SettingsPage =
   | "account"
   | "nursery"
+  | "email"
   | "features"
   | "assistant"
   | "apiAccess"
@@ -58,6 +60,7 @@ const groups: SettingsGroup[] = [
     ownerOnly: true,
     items: [
       { page: "nursery", label: "Nursery details", icon: Store },
+      { page: "email", label: "Email & alerts", icon: Mail },
       { page: "features", label: "Features", icon: ToggleRight },
       { page: "map", label: "Map", icon: MapIcon, feature: "PlacesMap" },
       { page: "potSizes", label: "Pot sizes", icon: Cylinder },

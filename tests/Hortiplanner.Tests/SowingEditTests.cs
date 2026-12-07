@@ -171,4 +171,88 @@ public sealed class SowingEditTests(PostgresFixture database)
         Assert.DoesNotContain("Sown", fields, StringComparer.Ordinal);
         Assert.Contains("Lot or reference", fields, StringComparer.Ordinal);
     }
+
+    [Fact]
+    public async Task Multi_packet_whole_sowing_and_post_germination_seed_used_edits_enforce_pool_and_audit()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Primrose", variety = "Novena deep blue", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Buttonhead primrose 4 packets",
+            unit = "Packets",
+            initialAmount = 4m,
+            plantId = plant,
+            originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = Sown,
+            plantId = plant,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Whole",
+            sownAmount = 2m,
+            seedStockId = stockId,
+        }));
+        var batch = started.GetProperty("batchId").GetGuid();
+        var tray = started.GetProperty("containerId").GetGuid();
+
+        Assert.Equal(2m, (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}"), Cancellation)).GetProperty("sownAmount").GetDecimal());
+        Assert.Equal(2m, (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item").GetProperty("remainingAmount").GetDecimal());
+
+        await PostForTextAsync(nursery.Staff, $"/api/containers/{tray}/germinated", new { eventId = Guid.NewGuid(), occurredAt = Sown.AddHours(1), onlyIfSown = true });
+
+        using var tooMuch = await PutSeedUsedAsync(nursery.Staff, batch, plant, 5m);
+        Assert.Equal(HttpStatusCode.Conflict, tooMuch.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await tooMuch.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        using var edited = await PutSeedUsedAsync(nursery.Staff, batch, plant, 3m);
+        Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+
+        var stockAfter = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(1m, stockAfter.GetProperty("remainingAmount").GetDecimal());
+        var trace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}/trace"), Cancellation);
+        Assert.Contains(trace.GetProperty("corrections").EnumerateArray(), c => string.Equals(c.GetProperty("field").GetString(), "Seed used", StringComparison.Ordinal));
+
+        // Even when a sibling sowing is unmeasured, explicit edits cannot exceed remaining pool.
+        await AssertSiblingPoolEnforcementAsync(nursery, plant, stockId, batch);
+    }
+
+    private static async Task AssertSiblingPoolEnforcementAsync(TwoPersonNursery nursery, Guid plant, Guid stockId, Guid batch)
+    {
+        await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = Sown.AddHours(2),
+            plantId = plant,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Part",
+            seedStockId = stockId,
+        });
+        using var overWithSibling = await PutSeedUsedAsync(nursery.Staff, batch, plant, 4.5m);
+        Assert.Equal(HttpStatusCode.Conflict, overWithSibling.StatusCode);
+        Assert.Equal("ExceedsRemainingSeed", Json(await overWithSibling.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+    }
+
+    private static Task<HttpResponseMessage> PutSeedUsedAsync(HttpClient client, Guid batch, Guid plant, decimal used) =>
+        client.PutAsJsonAsync(Route($"/api/batches/{batch}"), new
+        {
+            plantId = plant,
+            source = "SeedLot",
+            originCountry = "GB",
+            sownAs = "Packet",
+            packetShare = "Whole",
+            seedStockUsed = used,
+            updateSeedStockUsed = true,
+        }, Cancellation);
 }

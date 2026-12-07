@@ -99,6 +99,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<NurserySettings> NurserySettings => Set<NurserySettings>();
 
+    public DbSet<EmailDelivery> EmailDeliveries => Set<EmailDelivery>();
+
     public DbSet<MapPicture> MapPictures => Set<MapPicture>();
 
     public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
@@ -174,6 +176,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigurePurchases(modelBuilder);
         ConfigureSeedStock(modelBuilder);
         ConfigureApiTokens(modelBuilder);
+        ConfigureEmailDeliveries(modelBuilder);
     }
 
     private static void ConfigureReceivedPassports(ModelBuilder modelBuilder)
@@ -544,8 +547,22 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.SignInLevel).HasConversion<string>();
             entity.Property(e => e.LabelStyles).HasColumnType("jsonb");
+            entity.Property(e => e.AssistantShareBusinessData).HasDefaultValue(false);
             entity.PrimitiveCollection(e => e.FeaturesOff).ElementType().HasConversion<string>();
-            entity.ToTable(table => table.HasCheckConstraint("ck_nursery_settings_single", "id = 1"));
+            entity.Property(e => e.EmailSmtpHost).HasMaxLength(255);
+            entity.Property(e => e.EmailSmtpSecurity).HasMaxLength(20);
+            entity.Property(e => e.EmailSmtpUsername).HasMaxLength(255);
+            entity.Property(e => e.EmailFromAddress).HasMaxLength(255);
+            entity.Property(e => e.EmailFromName).HasMaxLength(120);
+            entity.Property(e => e.EmailDigestFrequency).HasMaxLength(16);
+            entity.Property(e => e.EmailDigestRecipients).HasMaxLength(1000);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("ck_nursery_settings_single", "id = 1");
+                table.HasCheckConstraint("ck_nursery_settings_email_smtp_port", "email_smtp_port IS NULL OR (email_smtp_port BETWEEN 1 AND 65535)");
+                table.HasCheckConstraint("ck_nursery_settings_email_smtp_security", "email_smtp_security IS NULL OR email_smtp_security IN ('StartTls', 'SslOnConnect', 'None')");
+                table.HasCheckConstraint("ck_nursery_settings_email_digest_frequency", "email_digest_frequency IS NULL OR email_digest_frequency IN ('Daily', 'Weekly')");
+            });
         });
     }
 
@@ -840,6 +857,25 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasIndex(e => e.TokenHash).IsUnique();
             entity.HasIndex(e => e.UserId);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+    private static void ConfigureEmailDeliveries(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<EmailDelivery>(entity =>
+        {
+            entity.ToTable("email_deliveries", table =>
+            {
+                table.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest')");
+                table.HasCheckConstraint("ck_email_deliveries_status", "status IN ('Sent', 'Failed')");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasMaxLength(32);
+            entity.Property(e => e.Recipients).HasMaxLength(1000);
+            entity.Property(e => e.Subject).HasMaxLength(300);
+            entity.Property(e => e.Status).HasMaxLength(16);
+            entity.Property(e => e.ErrorSummary).HasMaxLength(500);
+            entity.Property(e => e.SentAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.SentAt);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.SentBy).OnDelete(DeleteBehavior.SetNull);
         });
 
     private static void ConfigureSupplierLogo(ModelBuilder modelBuilder) =>

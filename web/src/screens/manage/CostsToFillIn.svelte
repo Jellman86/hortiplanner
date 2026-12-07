@@ -237,8 +237,10 @@
     <p class="muted page-intro">
       These batches have no cost yet. For each one, put in what the seed or
       plants cost with any VAT included, or say it cost nothing, or say you
-      don't know. A batch you don't know the cost of is left out of the cost and
-      profit figures.
+      don't know. On a seed batch, saying it cost nothing or that you don't know
+      also confirms it was own or leftover seed with no supplier invoice. A
+      batch you don't know the cost of is left out of the cost and profit
+      figures.
     </p>
     <p>
       <strong

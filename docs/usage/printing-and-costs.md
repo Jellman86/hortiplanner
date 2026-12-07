@@ -27,8 +27,9 @@ While **Costs** is enabled under **Settings** > **Features**, Hortiplanner track
 
 Under **Money and figures** (owner only):
 
-- **Money:** shows unpaid balances, monthly income and spending summaries, and recent daily takings.
-- **Figures:** breaks down per-plant and per-batch takings, growing costs, profit, germination performance, and the cost of lost plants, with charts and CSV export.
+- **Money (Seasonal Ledger):** shows cash flow across **Last 12 months**, **This calendar year**, or **All time**, with a **VAT mode** switch (**Excluding VAT** or **Including VAT**, defaulting to match whether the nursery is VAT registered), a seasonal cash chart with cumulative running net line, deepest trough and break-even milestones, a **Spending mix** breakdown (**Compost, pots and sundries**, **Seeds**, **Bought-in plants**), unpaid supplier bills and unpaid customer invoice counts and totals, recent daily till takings, and CSV export.
+- **Figures:** breaks down per-plant and per-batch takings, growing costs, profit, germination performance, survival, and the cost of lost plants, with charts and CSV export.
+- **Optional Ask Hortiplanner finance access:** when the owner opts in under **Settings** > **AI assistant**, **Ask about finances** inside **Money** and **Ask about figures** inside **Figures** can query seasonal cash flow, spending mix, unpaid bills and invoices, purchases, and batch costing. This opt-in access stays strictly owner-only and is never available to staff or bench stations.
 
 ![Figures screen showing takings, growing costs, lost-plant cost, Costs to fill in link, and per-plant breakdown table](../images/figures-desktop-light.png)
 

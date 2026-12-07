@@ -61,16 +61,27 @@ describe("plain-English help copy", () => {
     expect(helpCopy.terms.provenanceGaps).toBeTruthy();
     expect(helpCopy.terms.openAphaTrace).toBeTruthy();
     expect(helpCopy.terms.plantHealthHolds).toBeTruthy();
+    expect(helpCopy.terms.inspectionReadiness).toBeTruthy();
     expect(helpCopy.terms.germination).toBeTruthy();
     expect(helpCopy.terms.survival).toBeTruthy();
     expect(helpCopy.terms.lostPlantsValue).toBeTruthy();
     expect(helpCopy.terms.xylellaHost).toBeTruthy();
+    expect(helpCopy.terms.seedPassportRule).toBeTruthy();
     expect(helpCopy.terms.protectedVariety).toBeTruthy();
     expect(
       Object.values(helpCopy.money).every((s) => s.trim().length > 0),
     ).toBe(true);
     expect(
       Object.values(helpCopy.seedStock).every((s) => s.trim().length > 0),
+    ).toBe(true);
+    expect(
+      Object.values(helpCopy.resolve).every((s) => s.trim().length > 0),
+    ).toBe(true);
+    expect(
+      Object.values(helpCopy.startBatch).every((s) => s.trim().length > 0),
+    ).toBe(true);
+    expect(
+      Object.values(helpCopy.email).every((s) => s.trim().length > 0),
     ).toBe(true);
   });
 

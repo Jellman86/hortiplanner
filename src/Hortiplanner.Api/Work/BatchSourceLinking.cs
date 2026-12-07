@@ -22,7 +22,8 @@ internal static class BatchSourceLinking
         decimal? SeedStockUsed = null,
         Guid? PurchaseLineId = null,
         bool FillMissingDetails = true,
-        bool ReplaceSupplier = false);
+        bool ReplaceSupplier = false,
+        bool LeaveUnmeasured = false);
 
     internal sealed record LinkBatchRefused(string Reason);
 
@@ -57,7 +58,7 @@ internal static class BatchSourceLinking
 
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var result = request.SeedStockId is { } stockId
-            ? await LinkToSeedStockAsync(id, stockId, request.SeedStockUsed, request.FillMissingDetails, userId, db, cancellationToken)
+            ? await LinkToSeedStockAsync(id, stockId, request.SeedStockUsed, request.FillMissingDetails, request.LeaveUnmeasured, userId, db, cancellationToken)
             : await LinkToPurchaseLineAsync(id, request.PurchaseLineId!.Value, request.FillMissingDetails, request.ReplaceSupplier, userId, db, cancellationToken);
 
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
@@ -82,8 +83,8 @@ internal static class BatchSourceLinking
             return true;
         }
 
-        var rounded = decimal.Round(used, 3);
-        return hasStock && rounded > 0m && rounded <= MaxSeedUsed;
+        var rounded = decimal.Round(used, 3, MidpointRounding.AwayFromZero);
+        return hasStock && rounded >= 0.001m && rounded <= MaxSeedUsed;
     }
 
     private static async Task<IResult> LinkToSeedStockAsync(
@@ -91,6 +92,7 @@ internal static class BatchSourceLinking
         Guid stockId,
         decimal? seedStockUsed,
         bool fillMissingDetails,
+        bool leaveUnmeasured,
         Guid userId,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
@@ -137,17 +139,51 @@ internal static class BatchSourceLinking
 
         var usage = await SeedStockAccounting.LoadStandingUsageAsync(db, [stockId], cancellationToken);
         var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stockId).ToListAsync(cancellationToken);
-        if (SeedStockAccounting.Compute(stock, usage, adjustments).Status == SeedStockAccounting.SeedStockStatus.Discarded)
+        var balance = SeedStockAccounting.Compute(stock, usage, adjustments);
+        if (balance.Status == SeedStockAccounting.SeedStockStatus.Discarded)
         {
             return TypedResults.Conflict(new LinkBatchRefused("SeedStockDiscarded"));
         }
 
-        var roundedUsed = seedStockUsed is { } used ? decimal.Round(used, 3) : (decimal?)null;
+        var (roundedUsed, usedError) = await ResolveDerivedSeedUsedAsync(batch, stock, balance, seedStockUsed, leaveUnmeasured, db, cancellationToken);
+        if (usedError is not null)
+        {
+            return usedError;
+        }
+
         var changes = await ApplySeedStockDetailsAsync(batch, stock, roundedUsed, fillMissingDetails, db, cancellationToken);
         RecordAudit(batch.Id, userId, changes, db);
         await db.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok(new BatchLinkResult(batch.Id, batch.SeedStockId, batch.SeedStockUsed, null));
+    }
+
+    private static async Task<(decimal? Used, IResult? Error)> ResolveDerivedSeedUsedAsync(
+        Batch batch,
+        SeedStock stock,
+        SeedStockAccounting.DerivedSeedBalance balance,
+        decimal? seedStockUsed,
+        bool leaveUnmeasured,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (seedStockUsed is { } used)
+        {
+            var rounded = decimal.Round(used, 3, MidpointRounding.AwayFromZero);
+            return rounded > balance.RemainingAmount
+                ? (null, TypedResults.Conflict(new LinkBatchRefused("ExceedsRemainingSeed")))
+                : (rounded, null);
+        }
+
+        if (leaveUnmeasured)
+        {
+            return (null, null);
+        }
+
+        var startQuantities = await SeedStockAccounting.LoadStandingStartQuantitiesAsync(db, [batch.Id], cancellationToken);
+        var startQty = startQuantities.TryGetValue(batch.Id, out var qty) ? qty : (int?)null;
+        var derived = SeedStockAccounting.DeriveUsedAmount(stock.Unit, stock.SeedsPerPacket, batch.SownAs, batch.SownAmount, batch.PacketShare, startQty);
+        return (derived is >= 0.001m && derived <= balance.RemainingAmount ? derived : null, null);
     }
 
     private static Microsoft.AspNetCore.Http.HttpResults.Conflict<LinkBatchRefused>? RejectUnlinkableBatch(Batch batch)

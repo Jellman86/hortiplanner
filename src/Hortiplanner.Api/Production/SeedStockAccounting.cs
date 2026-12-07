@@ -92,6 +92,105 @@ internal static class SeedStockAccounting
             batches.Count > 0 || adjustments.Count > 0);
     }
 
+    internal static async Task<Dictionary<Guid, int>> LoadStandingStartQuantitiesAsync(
+        HortiplannerDbContext db,
+        Guid[] batchIds,
+        CancellationToken cancellationToken)
+    {
+        if (batchIds.Length == 0)
+        {
+            return [];
+        }
+
+        var standingSown = db.Events.AsNoTracking()
+            .Where(e => !db.Events.Any(undo => undo.CorrectsEventId == e.Id)
+                && (e.Type == EventType.Sown
+                    || (e.Type == EventType.Corrected
+                        && db.Events.Any(orig => orig.Id == e.CorrectsEventId && orig.Type == EventType.Sown))));
+
+        return await db.EventLines.AsNoTracking()
+            .Where(line => batchIds.Contains(line.BatchId) && standingSown.Any(e => e.Id == line.EventId))
+            .GroupBy(line => line.BatchId)
+            .Select(group => new { BatchId = group.Key, StartQty = group.Sum(line => line.QuantityChange) })
+            .ToDictionaryAsync(row => row.BatchId, row => row.StartQty, cancellationToken);
+    }
+
+    /// <summary>
+    /// Derives seed consumed from a sowing's recorded measure when an explicit <c>seedStockUsed</c> was not supplied.
+    /// Returns null for part-packet or unmeasured sowings so the packet stays marked uncertain until checked.
+    /// </summary>
+    internal static decimal? DeriveUsedAmount(
+        SeedStockUnit unit,
+        int? seedsPerPacket,
+        SownMeasure? sownAs,
+        decimal? sownAmount,
+        PacketShare? packetShare,
+        int? standingStartQuantity)
+    {
+        var effectiveMeasure = sownAs ?? SownMeasure.Counted;
+        if (effectiveMeasure == SownMeasure.Unknown)
+        {
+            return null;
+        }
+
+        return unit switch
+        {
+            SeedStockUnit.Packets => DerivePacketsUsed(seedsPerPacket, effectiveMeasure, sownAmount, packetShare, standingStartQuantity),
+            SeedStockUnit.Seeds => DeriveSeedsUsed(seedsPerPacket, effectiveMeasure, sownAmount, packetShare, standingStartQuantity),
+            SeedStockUnit.Grams => effectiveMeasure == SownMeasure.Grams ? RoundPositiveOrNull(sownAmount) : null,
+            _ => null,
+        };
+    }
+
+    private static decimal? DerivePacketsUsed(
+        int? seedsPerPacket,
+        SownMeasure measure,
+        decimal? sownAmount,
+        PacketShare? packetShare,
+        int? standingStartQuantity) => measure switch
+        {
+            SownMeasure.Packet => packetShare switch
+            {
+                PacketShare.Whole => sownAmount is > 1m ? decimal.Round(sownAmount.Value, 3) : 1m,
+                PacketShare.Half => 0.5m,
+                _ => null,
+            },
+            SownMeasure.Counted when standingStartQuantity is > 0 && seedsPerPacket is > 0 =>
+                RoundPositiveOrNull((decimal)standingStartQuantity.Value / seedsPerPacket.Value),
+            SownMeasure.About when sownAmount is > 0m && seedsPerPacket is > 0 =>
+                RoundPositiveOrNull(sownAmount.Value / seedsPerPacket.Value),
+            _ => null,
+        };
+
+    private static decimal? DeriveSeedsUsed(
+        int? seedsPerPacket,
+        SownMeasure measure,
+        decimal? sownAmount,
+        PacketShare? packetShare,
+        int? standingStartQuantity) => measure switch
+        {
+            SownMeasure.Counted when standingStartQuantity is > 0 => standingStartQuantity.Value,
+            SownMeasure.About => RoundPositiveOrNull(sownAmount),
+            SownMeasure.Packet when seedsPerPacket is > 0 => packetShare switch
+            {
+                PacketShare.Whole => decimal.Round((sownAmount is > 1m ? sownAmount.Value : 1m) * seedsPerPacket.Value, 3),
+                PacketShare.Half => Math.Max(1m, decimal.Round(seedsPerPacket.Value / 2m, 0, MidpointRounding.AwayFromZero)),
+                _ => null,
+            },
+            _ => null,
+        };
+
+    private static decimal? RoundPositiveOrNull(decimal? value)
+    {
+        if (value is not > 0m)
+        {
+            return null;
+        }
+
+        var rounded = decimal.Round(value.Value, 3, MidpointRounding.AwayFromZero);
+        return rounded >= 0.001m ? rounded : null;
+    }
+
     internal static IQueryable<SeedStockCost> StandingCosts(IQueryable<SeedStockCost> costs) =>
         costs.Where(cost => !costs.Any(other => other.ReplacesId == cost.Id));
 

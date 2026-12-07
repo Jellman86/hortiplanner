@@ -35,9 +35,10 @@
 
 <section class="card notice stack" aria-label="Seed plant passport">
   <p>
-    Check the seed packet or supplier’s paperwork for its UK plant passport.
-    Pepper, chilli and tomato seed normally needs one when a supplier sends it
-    for planting in Great Britain.
+    Check the seed packet or supplier's paperwork for its UK Plant Passport.
+    Regulated seeds (such as tomato, pepper, chilli, sunflower, onion, leek, pea
+    and bean seed) need a supplier passport when moved for planting in Great
+    Britain.
   </p>
   {#if !hasSupplier}
     <p>

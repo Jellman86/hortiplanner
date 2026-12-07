@@ -219,14 +219,117 @@ internal static class AssistantConversations
             : null;
         var tray = about.TrayLabel?.ToUpperInvariant();
 
-        var (kind, label) = (about.PhotoId ?? about.PlantPhotoId ?? about.PlacePhotoId) is not null
-            ? ("photo", $"a photo of {plantName ?? place ?? (tray is null ? "a plant" : $"tray {tray}")}")
-            : tray is not null ? ("tray", $"tray {tray}")
-            : place is not null ? ("place", place)
-            : plantName is not null ? ("plant", plantName)
-            : ((string?)null, (string?)null);
+        if ((about.PhotoId ?? about.PlantPhotoId ?? about.PlacePhotoId) is not null)
+        {
+            return ("photo", Cut($"a photo of {plantName ?? place ?? (tray is null ? "a plant" : $"tray {tray}")}", AssistantConversation.AboutLabelLength));
+        }
 
-        return (kind, label is null ? null : Cut(label, AssistantConversation.AboutLabelLength));
+        if (tray is not null)
+        {
+            return ("tray", Cut($"tray {tray}", AssistantConversation.AboutLabelLength));
+        }
+
+        if (place is not null)
+        {
+            return ("place", Cut(place, AssistantConversation.AboutLabelLength));
+        }
+
+        if (plantName is not null)
+        {
+            return ("plant", Cut(plantName, AssistantConversation.AboutLabelLength));
+        }
+
+        return await AboutExtraAsync(db, about, cancellationToken);
+    }
+
+    private static async Task<(string? Kind, string? Label)> AboutExtraAsync(HortiplannerDbContext db, AssistantEndpoints.AskAbout about, CancellationToken cancellationToken)
+    {
+        if (about.SeedStockId is { } seedStockId)
+        {
+            var label = await SeedLabelAsync(db, seedStockId, cancellationToken);
+            return label is null ? (null, null) : ("seed-stock", Cut(label, AssistantConversation.AboutLabelLength));
+        }
+
+        if (about.LifecycleId is { } lifecycleId)
+        {
+            var label = string.Equals(about.LifecycleKind, "batch", StringComparison.OrdinalIgnoreCase)
+                ? await BatchLabelAsync(db, lifecycleId, cancellationToken)
+                : await SeedLabelAsync(db, lifecycleId, cancellationToken);
+            return label is null ? (null, null) : ("lifecycle", Cut(label, AssistantConversation.AboutLabelLength));
+        }
+
+        if (about.BatchId is { } batchId)
+        {
+            var code = await db.Batches.AsNoTracking()
+                .Where(item => item.Id == batchId)
+                .Select(item => item.TraceabilityCode)
+                .FirstOrDefaultAsync(cancellationToken);
+            return code is null ? (null, null) : ("batch", Cut($"batch {code}", AssistantConversation.AboutLabelLength));
+        }
+
+        if (about.PurchaseId is { } purchaseId)
+        {
+            var purchase = await db.Purchases.AsNoTracking()
+                .Where(item => item.Id == purchaseId)
+                .Select(item => new { item.PurchasedOn, Supplier = db.Suppliers.Where(s => s.Id == item.SupplierId).Select(s => s.Name).FirstOrDefault() })
+                .FirstOrDefaultAsync(cancellationToken);
+            return purchase is null
+                ? (null, null)
+                : ("purchase", Cut($"{purchase.Supplier ?? "Purchase"} ({purchase.PurchasedOn:d MMM yyyy})", AssistantConversation.AboutLabelLength));
+        }
+
+        if (about.SupplierId is { } supplierId)
+        {
+            var supplier = await db.Suppliers.AsNoTracking()
+                .Where(item => item.Id == supplierId)
+                .Select(item => item.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+            return supplier is null ? (null, null) : ("supplier", Cut(supplier, AssistantConversation.AboutLabelLength));
+        }
+
+        return string.Equals(about.Topic, "money", StringComparison.Ordinal) ? ("money", "Money")
+            : string.Equals(about.Topic, "figures", StringComparison.Ordinal) ? ("figures", "Figures")
+            : (null, null);
+    }
+
+    private static async Task<string?> BatchLabelAsync(HortiplannerDbContext db, Guid batchId, CancellationToken cancellationToken)
+    {
+        var batch = await db.Batches.AsNoTracking()
+            .Where(item => item.Id == batchId)
+            .Select(item => new
+            {
+                item.TraceabilityCode,
+                Plant = db.Plants.Where(p => p.Id == item.PlantId).Select(p => new { p.CommonName, p.Variety }).FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (batch is null)
+        {
+            return null;
+        }
+
+        var name = batch.Plant is null
+            ? null
+            : batch.Plant.Variety is null ? batch.Plant.CommonName : $"{batch.Plant.CommonName} '{batch.Plant.Variety}'";
+        return name is null ? $"batch {batch.TraceabilityCode}" : $"{name} ({batch.TraceabilityCode})";
+    }
+
+    private static async Task<string?> SeedLabelAsync(HortiplannerDbContext db, Guid seedStockId, CancellationToken cancellationToken)
+    {
+        var seed = await db.SeedStock.AsNoTracking()
+            .Where(item => item.Id == seedStockId)
+            .Select(item => new
+            {
+                item.Description,
+                Plant = item.PlantId == null
+                    ? null
+                    : db.Plants.Where(p => p.Id == item.PlantId).Select(p => new { p.CommonName, p.Variety }).FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        return seed is null
+            ? null
+            : seed.Plant is not null
+                ? (seed.Plant.Variety is null ? seed.Plant.CommonName : $"{seed.Plant.CommonName} '{seed.Plant.Variety}'")
+                : seed.Description;
     }
 
     /// <summary>Text cut to a length, never through the middle of a character made of two, such as an emoji.</summary>

@@ -23,10 +23,12 @@
     supplierId = null,
     onBack,
     onOpenPurchase,
+    onAsk,
   }: {
     supplierId?: string | null;
     onBack: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
+    onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
 
   let suppliers = $state<Supplier[]>([]);
@@ -164,6 +166,7 @@
       onEdit={openEdit}
       onArchive={archive}
       {onOpenPurchase}
+      {onAsk}
     />
   {:else}
     <div class="heading-with-help">

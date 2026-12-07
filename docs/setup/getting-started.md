@@ -92,6 +92,8 @@ Once signed in, work through these quick initial settings under **Settings**:
 3. **Pot sizes:** Review or add the pot sizes you pot on into, along with optional pot, compost, and label allowances for costing.
 4. **Places:** Create your site, greenhouses, polytunnels, benches, or bays under **Places**.
 
+Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.
+
 ## 4. Optional: try Hortiplanner with example data
 
 If you are evaluating Hortiplanner on a test instance, set `Demo__Enabled: "true"` in the `app` environment and restart the container.
