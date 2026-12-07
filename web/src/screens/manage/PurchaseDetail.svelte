@@ -490,6 +490,9 @@
                     {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
                     {#if item.sourceReference}· Lot {item.sourceReference}{/if}
                   </p>
+                  {#if item.notes}
+                    <p class="muted line-meta">{item.notes}</p>
+                  {/if}
                 </div>
                 <div class="seed-check-fields">
                   <label>

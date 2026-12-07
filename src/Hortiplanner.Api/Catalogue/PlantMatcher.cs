@@ -27,10 +27,11 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
         return new PlantMatcher(plants);
     }
 
-    public PlantMatchResult Match(string? query)
+    public PlantMatchResult Match(string? query, string? botanicalHint = null)
     {
         var tokens = Tokenise(query);
-        if (tokens.Count == 0 || activePlants.Count == 0)
+        var normalisedBotanical = NormaliseBotanical(botanicalHint);
+        if ((tokens.Count == 0 && normalisedBotanical is null) || activePlants.Count == 0)
         {
             return new PlantMatchResult(null, []);
         }
@@ -40,7 +41,7 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
 
         foreach (var plant in activePlants)
         {
-            var score = Score(plant, fullQuery, tokens);
+            var score = ScoreWithBotanical(plant, fullQuery, tokens, normalisedBotanical);
             if (score > 0)
             {
                 scored.Add((plant, score));
@@ -61,6 +62,41 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
         var ambiguous = scored.Count > 1 && scored[1].Score >= best.Score - 10;
         var suggested = best.Score >= 90 && !ambiguous ? best.Plant.Id : (Guid?)null;
         return new PlantMatchResult(suggested, top);
+    }
+
+    private static int ScoreWithBotanical(MatchedPlant plant, string fullQuery, HashSet<string> queryTokens, string? normalisedBotanical)
+    {
+        var baseScore = queryTokens.Count == 0 ? 0 : Score(plant, fullQuery, queryTokens);
+        if (normalisedBotanical is null || NormaliseBotanical(plant.BotanicalName) is not { } plantBotanical)
+        {
+            return baseScore;
+        }
+
+        var matchesBotanical = string.Equals(plantBotanical, normalisedBotanical, StringComparison.Ordinal)
+            || plantBotanical.StartsWith(normalisedBotanical + " ", StringComparison.Ordinal);
+        if (!matchesBotanical)
+        {
+            return baseScore;
+        }
+
+        // Surface same-species candidates without auto-picking another variety unless cultivars also matched.
+        if (baseScore >= 90)
+        {
+            return Math.Min(100, baseScore + 2);
+        }
+
+        return Math.Max(baseScore, 45);
+    }
+
+    private static string? NormaliseBotanical(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var parts = text.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? null : string.Join(' ', parts);
     }
 
     private static int Score(MatchedPlant plant, string fullQuery, HashSet<string> queryTokens)

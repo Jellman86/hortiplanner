@@ -14,6 +14,8 @@
   --callout-warm-border: #dfd3bc;
   --callout-icon-bg: #f4e6d4;
   --callout-icon-border: #e5ceb1;
+  --callout-problem: #fbefea;
+  --callout-problem-border: #e3b9b0;
   --text: #18261c;
   --muted: #4f5d4e;
   --primary: #23402a;
@@ -83,6 +85,8 @@
     --callout-warm-border: #483b2a;
     --callout-icon-bg: #322719;
     --callout-icon-border: #5a462c;
+    --callout-problem: #2a1a18;
+    --callout-problem-border: #6a3530;
     --text: #ecf0e4;
     --muted: #a6b6a2;
     --primary: #9bc98c;
@@ -136,6 +140,8 @@
   --callout-warm-border: #483b2a;
   --callout-icon-bg: #322719;
   --callout-icon-border: #5a462c;
+  --callout-problem: #2a1a18;
+  --callout-problem-border: #6a3530;
   --text: #ecf0e4;
   --muted: #a6b6a2;
   --primary: #9bc98c;

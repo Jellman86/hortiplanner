@@ -194,14 +194,27 @@ internal static class SeedStockAccounting
     internal static IQueryable<SeedStockCost> StandingCosts(IQueryable<SeedStockCost> costs) =>
         costs.Where(cost => !costs.Any(other => other.ReplacesId == cost.Id));
 
-    internal static SeedStock FromPurchaseLine(Purchase purchase, PurchaseLine line, PlantMatcher matcher, Guid person)
+    internal static SeedStock FromPurchaseLine(
+        Purchase purchase,
+        PurchaseLine line,
+        PlantMatcher matcher,
+        Guid person,
+        Guid? explicitPlantId = null,
+        string? explicitDescription = null)
     {
         var parsed = SeedLineParser.Parse(line.Description);
-        var match = matcher.Match(parsed.PlantQuery);
+        var match = explicitPlantId is null ? matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName) : null;
+        var description = !string.IsNullOrWhiteSpace(explicitDescription)
+            ? explicitDescription.Trim()
+            : !string.IsNullOrWhiteSpace(parsed.DisplayName)
+                ? parsed.DisplayName
+                : !string.IsNullOrWhiteSpace(parsed.PlantQuery)
+                    ? parsed.PlantQuery
+                    : line.Description.Trim();
         return new SeedStock
         {
-            PlantId = match.SuggestedPlantId,
-            Description = line.Description.Trim(),
+            PlantId = explicitPlantId ?? match?.SuggestedPlantId,
+            Description = description,
             PurchaseLineId = line.Id,
             SupplierId = purchase.SupplierId,
             Unit = SeedStockUnit.Packets,
@@ -210,10 +223,32 @@ internal static class SeedStockAccounting
             PacketSays = parsed.PacketSays,
             SourceReference = parsed.SourceReference,
             SowBy = parsed.SowBy,
-            OriginCountry = "GB",
+            OriginCountry = parsed.InlinePassport?.OriginCountry ?? "GB",
             SupplierDocumentRef = purchase.Reference,
+            Notes = BuildIngestionNotes(parsed),
             CreatedBy = person,
         };
+    }
+
+    private static string? BuildIngestionNotes(SeedLineParser.DraftSeedDetails parsed)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(parsed.SupplierCode))
+        {
+            parts.Add($"Supplier code: {parsed.SupplierCode}.");
+        }
+
+        if (parsed.InlinePassport is { } passport && !string.IsNullOrWhiteSpace(passport.RawText))
+        {
+            parts.Add($"Inline passport: {passport.RawText}.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.ExtraNotes))
+        {
+            parts.Add($"Note: {parsed.ExtraNotes}.");
+        }
+
+        return parts.Count == 0 ? null : string.Join(' ', parts);
     }
 
     internal static async Task<int> ActiveAtLocationAsync(Guid locationId, HortiplannerDbContext db, CancellationToken cancellationToken)

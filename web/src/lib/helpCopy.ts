@@ -209,7 +209,7 @@ export const helpCopy = {
     lineKindSummary:
       "Choose Seed for seed packets, Plants for bought-in plugs or young plants, and Sundries for compost, pots, carriage and other supplies.",
     lineKind: {
-      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store ready to sow later.",
+      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with a cleaned name, optional plant match and supplier code kept in notes.",
       Plants:
         "Choose Plants for bought-in plugs, liners or young plants ready to pot on and grow as batches.",
       Sundries:
@@ -265,6 +265,8 @@ export const helpCopy = {
   },
 
   resolve: {
+    alertsTab:
+      "Review active reminders grouped into Needs attention and Housekeeping, with task-specific actions to jump straight to each fix.",
     tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays, missing batch links or costs, botanical names and Xylella checks here in one list. Filtering to a category also shows an expandable plain-English guide at the top.",
     confirmBalance:
       "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",

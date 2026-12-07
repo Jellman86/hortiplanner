@@ -1,16 +1,50 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import { onMount } from "svelte";
+  import Bell from "@lucide/svelte/icons/bell";
+  import Bug from "@lucide/svelte/icons/bug";
+  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+  import DatabaseBackup from "@lucide/svelte/icons/database-backup";
+  import Link2 from "@lucide/svelte/icons/link-2";
+  import Package from "@lucide/svelte/icons/package";
+  import PoundSterling from "@lucide/svelte/icons/pound-sterling";
+  import Receipt from "@lucide/svelte/icons/receipt";
+  import ScrollText from "@lucide/svelte/icons/scroll-text";
+  import Sprout from "@lucide/svelte/icons/sprout";
+  import Stamp from "@lucide/svelte/icons/stamp";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { onMount, type Component } from "svelte";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { helpCopy } from "../../lib/helpCopy";
   import type { LifecycleRef } from "../../lib/lifecycles";
-  import { levelClass, placeNames, type Alert } from "../../lib/needs";
+  import {
+    alertMeta,
+    levelClass,
+    type Alert,
+    type AlertIconKey,
+  } from "../../lib/needs";
   import { loadNeeds, needs } from "../../lib/needs.svelte";
   import { normalizeResolveQueue, type ResolveFilter } from "../../lib/resolve";
   import { tooltip } from "../../lib/tooltip.svelte";
   import ResolveQueue from "./ResolveQueue.svelte";
+
+  const iconComponents: Record<AlertIconKey, Component<{ size?: number }>> = {
+    "triangle-alert": TriangleAlert,
+    "database-backup": DatabaseBackup,
+    stamp: Stamp,
+    "calendar-clock": CalendarClock,
+    "clipboard-check": ClipboardCheck,
+    "scroll-text": ScrollText,
+    sprout: Sprout,
+    bug: Bug,
+    "link-2": Link2,
+    "pound-sterling": PoundSterling,
+    receipt: Receipt,
+    package: Package,
+    bell: Bell,
+  };
 
   // Everything that needs this person's look, from any screen: the same list as Record work, worked out afresh on
   // the server, with anything recorded on this device that couldn't be saved first.
@@ -93,7 +127,55 @@
     }
     onGo(alert.where);
   }
+
+  const urgentAlerts = $derived(
+    alerts.filter((alert) => alertMeta(alert).urgent),
+  );
+  const tidyAlerts = $derived(
+    alerts.filter((alert) => !alertMeta(alert).urgent),
+  );
+  const hasBothGroups = $derived(
+    urgentAlerts.length > 0 && tidyAlerts.length > 0,
+  );
 </script>
+
+{#snippet alertCard(alert: Alert, nested: boolean)}
+  {@const meta = alertMeta(alert)}
+  {@const Icon = iconComponents[meta.icon]}
+  {@const titleId = `alert-title-${alert.kind}`}
+  <article
+    class="card alert-card needs-alert-card {levelClass(alert)}"
+    aria-labelledby={titleId}
+  >
+    <div class="alert-card-head">
+      <span class="alert-card-icon" aria-hidden="true">
+        <Icon size={16} />
+      </span>
+      <span class="alert-card-kicker">{meta.kicker}</span>
+      {#if Number(alert.count) > 1}
+        <span class="alert-card-count" aria-hidden="true">{alert.count}</span>
+      {/if}
+    </div>
+    <div class="alert-card-body">
+      {#if nested}
+        <h3 id={titleId} class="alert-card-title">{alert.title}</h3>
+      {:else}
+        <h2 id={titleId} class="alert-card-title">{alert.title}</h2>
+      {/if}
+      <p class="alert-card-why muted">{alert.why}</p>
+    </div>
+    <div class="alert-card-footer">
+      <button
+        type="button"
+        class="secondary alert-card-action"
+        onclick={() => handleAlertAction(alert)}
+      >
+        <span>{meta.actionLabel}</span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  </article>
+{/snippet}
 
 <main class="page-wide needs-page stack">
   <h1>Needs a look</h1>
@@ -106,9 +188,13 @@
     <button
       type="button"
       aria-pressed={tab === "alerts"}
+      use:tooltip={helpCopy.resolve.alertsTab}
       onclick={() => (tab = "alerts")}
     >
       Alerts
+      {#if alerts.length > 0}
+        <span class="tab-count">{alerts.length}</span>
+      {/if}
     </button>
     <button
       type="button"
@@ -151,18 +237,43 @@
     {/if}
 
     {#if alerts.length > 0}
-      <div class="needs-list">
-        {#each alerts as alert (alert.kind)}
-          <div class="card alert-card {levelClass(alert)}">
-            <strong>{alert.title}</strong>
-            <span class="muted">{alert.why}</span>
-            <button class="secondary" onclick={() => handleAlertAction(alert)}>
-              Go to {placeNames[alert.where] ?? alert.where}
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        {/each}
-      </div>
+      {#if hasBothGroups}
+        <div class="needs-groups">
+          <section class="needs-group" aria-labelledby="needs-urgent-heading">
+            <div class="needs-group-head">
+              <h2 id="needs-urgent-heading">Needs attention</h2>
+              <span class="needs-group-count" aria-hidden="true"
+                >{urgentAlerts.length}</span
+              >
+            </div>
+            <div class="needs-list">
+              {#each urgentAlerts as alert (alert.kind)}
+                {@render alertCard(alert, true)}
+              {/each}
+            </div>
+          </section>
+
+          <section class="needs-group" aria-labelledby="needs-tidy-heading">
+            <div class="needs-group-head">
+              <h2 id="needs-tidy-heading">Housekeeping</h2>
+              <span class="needs-group-count" aria-hidden="true"
+                >{tidyAlerts.length}</span
+              >
+            </div>
+            <div class="needs-list">
+              {#each tidyAlerts as alert (alert.kind)}
+                {@render alertCard(alert, true)}
+              {/each}
+            </div>
+          </section>
+        </div>
+      {:else}
+        <div class="needs-list">
+          {#each alerts as alert (alert.kind)}
+            {@render alertCard(alert, false)}
+          {/each}
+        </div>
+      {/if}
     {:else if needs.loaded}
       <div class="stack">
         <p class="note-empty muted">Nothing needs a look just now.</p>
@@ -191,6 +302,14 @@
     max-width: 28rem;
   }
 
+  .needs-tabs button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
   .tab-count {
     display: inline-flex;
     align-items: center;
@@ -203,6 +322,20 @@
     color: var(--accent-text);
     font-size: 0.78rem;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     line-height: 1.2;
+  }
+
+  @container page (max-width: 26rem) {
+    .needs-tabs button {
+      gap: 0.3rem;
+      padding-inline: 0.3rem;
+    }
+
+    .tab-count {
+      min-width: 1.15rem;
+      padding: 0 0.3rem;
+      font-size: 0.72rem;
+    }
   }
 </style>

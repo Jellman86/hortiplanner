@@ -181,6 +181,11 @@ internal static class PurchaseEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (!await ExplicitPlantsActiveAsync(request.Lines.Select(line => line.PlantId), db, cancellationToken))
+        {
+            return TypedResults.BadRequest();
+        }
+
         var purchase = new Purchase
         {
             Id = id,
@@ -192,21 +197,12 @@ internal static class PurchaseEndpoints
             RecordedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
         };
 
-        foreach (var line in request.Lines)
-        {
-            purchase.Lines.Add(new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.ResolvedKind() });
-        }
-
+        var seedPairs = AddRequestLines(purchase, request.Lines);
         db.Purchases.Add(purchase);
 
-        var seedLines = purchase.Lines.Where(line => line.Kind == PurchaseLineKind.Seed).ToList();
-        if (seedLines.Count > 0)
+        if (seedPairs.Count > 0)
         {
-            var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
-            foreach (var seedLine in seedLines)
-            {
-                db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(purchase, seedLine, matcher, person));
-            }
+            await AddSeedStockLinesAsync(purchase, seedPairs, person, db, cancellationToken);
         }
 
         try
@@ -218,6 +214,42 @@ internal static class PurchaseEndpoints
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
             return TypedResults.BadRequest();
+        }
+    }
+
+    private static List<(PurchaseLine Line, LineRequest Request)> AddRequestLines(Purchase purchase, IReadOnlyList<LineRequest> lines)
+    {
+        var seedPairs = new List<(PurchaseLine Line, LineRequest Request)>();
+        foreach (var line in lines)
+        {
+            var createdLine = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.ResolvedKind() };
+            purchase.Lines.Add(createdLine);
+            if (createdLine.Kind == PurchaseLineKind.Seed)
+            {
+                seedPairs.Add((createdLine, line));
+            }
+        }
+
+        return seedPairs;
+    }
+
+    private static async Task AddSeedStockLinesAsync(
+        Purchase purchase,
+        List<(PurchaseLine Line, LineRequest Request)> seedPairs,
+        Guid person,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
+        foreach (var (seedLine, seedRequest) in seedPairs)
+        {
+            db.SeedStock.Add(SeedStockAccounting.FromPurchaseLine(
+                purchase,
+                seedLine,
+                matcher,
+                person,
+                seedRequest.PlantId,
+                seedRequest.SeedStockDescription));
         }
     }
 
@@ -290,7 +322,7 @@ internal static class PurchaseEndpoints
         var results = request.Descriptions.Select(description =>
         {
             var parsed = SeedLineParser.Parse(description ?? string.Empty);
-            var match = matcher.Match(parsed.PlantQuery);
+            var match = matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName);
             return new ParsedSeedLine(parsed, match.SuggestedPlantId, match.Candidates);
         }).ToList();
 
@@ -430,7 +462,31 @@ internal static class PurchaseEndpoints
     /// A line bought. <see cref="Kind"/> says what it was; an older app sends only <see cref="IsPlants"/>, where false means
     /// sundries.
     /// </summary>
-    internal sealed record LineRequest(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, PurchaseLineKind Kind = PurchaseLineKind.Plants)
+    internal static async Task<bool> ExplicitPlantsActiveAsync(
+        IEnumerable<Guid?> plantIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var ids = plantIds.OfType<Guid>().Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return true;
+        }
+
+        var activeCount = await db.Plants.AsNoTracking()
+            .CountAsync(plant => ids.Contains(plant.Id) && plant.ArchivedAt == null, cancellationToken);
+        return activeCount == ids.Length;
+    }
+
+    internal sealed record LineRequest(
+        string Description,
+        int? Quantity,
+        decimal NetCost,
+        decimal Vat,
+        bool? IsPlants = null,
+        PurchaseLineKind Kind = PurchaseLineKind.Plants,
+        Guid? PlantId = null,
+        string? SeedStockDescription = null)
     {
         public PurchaseLineKind ResolvedKind() => IsPlants == false && Kind == PurchaseLineKind.Plants ? PurchaseLineKind.Sundries : Kind;
     }
@@ -439,9 +495,18 @@ internal static class PurchaseEndpoints
 
     internal sealed record PurchaseCreated(Guid Id);
 
-    internal sealed record CorrectionLine(string Description, int? Quantity, decimal NetCost, decimal Vat, bool? IsPlants = null, Guid? ReplacesLineId = null, PurchaseLineKind Kind = PurchaseLineKind.Plants)
+    internal sealed record CorrectionLine(
+        string Description,
+        int? Quantity,
+        decimal NetCost,
+        decimal Vat,
+        bool? IsPlants = null,
+        Guid? ReplacesLineId = null,
+        PurchaseLineKind Kind = PurchaseLineKind.Plants,
+        Guid? PlantId = null,
+        string? SeedStockDescription = null)
     {
-        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants, Kind);
+        public LineRequest AsLine() => new(Description, Quantity, NetCost, Vat, IsPlants, Kind, PlantId, SeedStockDescription);
     }
 
     /// <summary>The purchase as it should have been, each line saying which of the old lines it corrects, if any.</summary>

@@ -628,4 +628,66 @@ public sealed class SeedStockTests(PostgresFixture database)
             string.Equals(i.GetProperty("category").GetString(), "SeedPassportMissing", StringComparison.Ordinal)
             && i.GetProperty("seedStockId").GetGuid() == stockId);
     }
+
+    [Fact]
+    public async Task Purchase_ingestion_cleans_seed_stock_description_moves_noise_to_notes_and_honors_explicit_match()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Moles Seeds");
+        var explicitPlant = await AddPlantAsync(nursery.Owner, "Sunflower", "Dwarf Sunray Yellow F1", "Helianthus annuus");
+
+        const string rawRegulatedLine =
+            "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. NL)";
+        const string rawExplicitLine =
+            "HEL 040 SP SUNFLOWER DWARF SUNRAY YELLOW F1 250 SEEDS (LOWER GERM)";
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today,
+            reference = "MS-INGEST-1",
+            lines = new object[]
+            {
+                new { description = rawRegulatedLine, quantity = 1, netCost = 4.20m, vat = 0m, kind = "Seed" },
+                new
+                {
+                    description = rawExplicitLine,
+                    quantity = 2,
+                    netCost = 6.00m,
+                    vat = 1.20m,
+                    kind = "Seed",
+                    plantId = explicitPlant,
+                    seedStockDescription = "Sunflower 'Dwarf Sunray Yellow F1'",
+                },
+            },
+        })).GetProperty("id").GetGuid();
+
+        var purchase = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
+        var lineDescriptions = purchase.GetProperty("lines").EnumerateArray()
+            .Select(line => line.GetProperty("description").GetString())
+            .ToList();
+        Assert.Contains(rawRegulatedLine, lineDescriptions, StringComparer.Ordinal);
+        Assert.Contains(rawExplicitLine, lineDescriptions, StringComparer.Ordinal);
+
+        var stockList = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={purchaseId}"), Cancellation);
+        var items = stockList.EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+
+        var unmatchedRegulated = items.Single(i => i.GetProperty("plantId").ValueKind == JsonValueKind.Null);
+        Assert.Equal("Tomato Sweet Aperitif", unmatchedRegulated.GetProperty("description").GetString());
+        Assert.Equal("NL", unmatchedRegulated.GetProperty("originCountry").GetString());
+        Assert.Null(unmatchedRegulated.GetProperty("sourceReference").GetString());
+        Assert.Equal("Required", unmatchedRegulated.GetProperty("passportRequirement").GetString());
+        var regulatedNotes = unmatchedRegulated.GetProperty("notes").GetString() ?? string.Empty;
+        Assert.Contains("Supplier code: GGTOM 107", regulatedNotes, StringComparison.Ordinal);
+        Assert.Contains("Inline passport: A.Solanum lycopersicum B. GB40557 C.lot no below D. NL", regulatedNotes, StringComparison.Ordinal);
+
+        var matchedLine = items.Single(i => i.GetProperty("plantId").ValueKind == JsonValueKind.String);
+        Assert.Equal(explicitPlant, matchedLine.GetProperty("plantId").GetGuid());
+        Assert.Equal("Sunflower 'Dwarf Sunray Yellow F1'", matchedLine.GetProperty("description").GetString());
+        Assert.Equal("GB", matchedLine.GetProperty("originCountry").GetString());
+        var explicitNotes = matchedLine.GetProperty("notes").GetString() ?? string.Empty;
+        Assert.Contains("Supplier code: HEL 040 SP", explicitNotes, StringComparison.Ordinal);
+        Assert.Contains("Note: LOWER GERM", explicitNotes, StringComparison.Ordinal);
+    }
 }

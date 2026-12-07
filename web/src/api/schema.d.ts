@@ -10948,6 +10948,9 @@ export interface components {
             /** Format: uuid */
             replacesLineId?: null | string;
             kind?: components["schemas"]["PurchaseLineKind"];
+            /** Format: uuid */
+            plantId?: null | string;
+            seedStockDescription?: null | string;
         };
         CorrectionRequest: {
             /** Format: uuid */
@@ -11107,6 +11110,10 @@ export interface components {
             /** Format: date */
             sowBy: null | string;
             unsureFields: string[];
+            displayName?: null | string;
+            supplierCode?: null | string;
+            inlinePassport?: null | components["schemas"]["InlinePassportDetails"];
+            extraNotes?: null | string;
         };
         EditBatchRequest: {
             /** Format: uuid */
@@ -11334,6 +11341,13 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        InlinePassportDetails: {
+            rawText: string;
+            botanicalName: null | string;
+            registrationNumber: null | string;
+            traceabilityCode: null | string;
+            originCountry: null | string;
         };
         InspectionCheck: {
             key: string;
@@ -11803,6 +11817,9 @@ export interface components {
             vat: number | string;
             isPlants?: null | boolean;
             kind?: components["schemas"]["PurchaseLineKind"];
+            /** Format: uuid */
+            plantId?: null | string;
+            seedStockDescription?: null | string;
         };
         LineResponse: {
             /** Format: uuid */

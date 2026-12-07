@@ -490,3 +490,64 @@ describe("invoiceTotalsSentence", () => {
     ).toBe("This matches the invoice's total.");
   });
 });
+
+describe("seed stock ingestion fields in draftFormLines", () => {
+  it("populates seedStockDescription, suggestedPlantId, plantMatches and seedDetails on Seed lines", () => {
+    const matches: Schemas["MatchedPlant"][] = [
+      {
+        id: "0193a6f0-0000-7000-8000-000000000101",
+        commonName: "Tomato",
+        variety: "Sweet Aperitif",
+        botanicalName: "Solanum lycopersicum",
+      },
+      {
+        id: "0193a6f0-0000-7000-8000-000000000102",
+        commonName: "Tomato",
+        variety: "Moneymaker",
+        botanicalName: "Solanum lycopersicum",
+      },
+    ];
+    const seedDetails: Schemas["DraftSeedDetails"] = {
+      plantQuery: "TOMATO Sweet Aperitif",
+      displayName: "Tomato Sweet Aperitif",
+      supplierCode: "GGTOM 107",
+      extraNotes: null,
+      seedsPerPacket: null,
+      packetSays: null,
+      sourceReference: null,
+      sowBy: null,
+      unsureFields: [],
+      inlinePassport: {
+        rawText: "A.Solanum lycopersicum B. GB40557 C.lot no below D. GB",
+        botanicalName: "Solanum lycopersicum",
+        registrationNumber: "GB40557",
+        traceabilityCode: null,
+        originCountry: "GB",
+      },
+    };
+
+    const [seedRow] = draftFormLines(
+      draft({
+        lines: [
+          line({
+            description:
+              "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)",
+            kind: "Seed",
+            vatBand: "Zero",
+            netCost: 4.5,
+            suggestedPlantId: "0193a6f0-0000-7000-8000-000000000101",
+            plantMatches: matches,
+            seedDetails,
+          }),
+        ],
+      }),
+      rates,
+    );
+
+    expect(seedRow.description).toContain("GGTOM 107");
+    expect(seedRow.seedStockDescription).toBe("Tomato Sweet Aperitif");
+    expect(seedRow.plantId).toBe("0193a6f0-0000-7000-8000-000000000101");
+    expect(seedRow.plantMatches).toHaveLength(2);
+    expect(seedRow.seedDetails?.inlinePassport?.originCountry).toBe("GB");
+  });
+});
