@@ -591,7 +591,7 @@ internal static partial class AssistantEndpoints
         {
             if (!context.ShareBusinessData || context.FeaturesOff.Contains(NurseryFeature.Purchases))
             {
-                return "The person asked from a purchase record, but sharing nursery finances and buying records with Ask Hortiplanner is currently turned off in Settings -> Ask Hortiplanner.";
+                return "The person asked from a purchase record, but sharing nursery finances and buying records with Ask Hortiplanner is currently turned off in Settings -> AI assistant.";
             }
 
             return $"The person is asking about this purchase: {await AssistantTools.RunAsync("purchases", new JsonObject { ["purchase_id"] = purchaseId.ToString() }, context)}";
@@ -601,7 +601,7 @@ internal static partial class AssistantEndpoints
         {
             if (!context.ShareBusinessData)
             {
-                return "The person asked from the Money screen, but sharing nursery finances and buying records with Ask Hortiplanner is currently turned off in Settings -> Ask Hortiplanner.";
+                return "The person asked from the Money screen, but sharing nursery finances and buying records with Ask Hortiplanner is currently turned off in Settings -> AI assistant.";
             }
 
             return $"The person is asking about the nursery's finances (Money ledger): {await AssistantTools.RunAsync("money_summary", new JsonObject { ["period"] = "12m" }, context)}";
@@ -614,7 +614,7 @@ internal static partial class AssistantEndpoints
             {
                 var note = context.FeaturesOff.Contains(NurseryFeature.Costs)
                     ? string.Empty
-                    : " Costing and margin figures are excluded because financial data sharing is turned off in Settings -> Ask Hortiplanner.";
+                    : " Costing and margin figures are excluded because financial data sharing is turned off in Settings -> AI assistant.";
                 return $"The person is asking about nursery figures (growing counts and survival rates).{note} Growing figures: {growing}";
             }
 
@@ -639,7 +639,7 @@ internal static partial class AssistantEndpoints
         var privacy = context.ShareBusinessData
             ? "The owner has turned on financial and buying data sharing for this owner session, so you can answer questions about Money, purchases, trade invoice summaries, batch costs and margins, supplier contact details, and issued passports or consignments. You still never have staff names or customer email, phone or postal address details, and should never ask for them."
             : context.IsOwner
-                ? "You do not have money, prices, purchases, invoices, customer details or staff names, and should not ask for them. If the owner asks about money, purchases, invoices or batch costs, let them know they can turn on financial data sharing under Settings -> Ask Hortiplanner."
+                ? "You do not have money, prices, purchases, invoices, customer details or staff names, and should not ask for them. If the owner asks about money, purchases, invoices or batch costs, let them know they can turn on financial data sharing under Settings -> AI assistant."
                 : "You do not have money, prices, purchases, invoices, customer details or staff names, and should not ask for them.";
 
         var lookingBack = context.LooksBackFor is null ? string.Empty : LookingBack;
@@ -727,7 +727,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details, Email & alerts, Features, Team, Ask Hortiplanner, Data and backups, API access)");
+        parts.Add("Settings (Nursery details, Email & alerts, Features, Pot sizes, AI assistant, API access, Staff, Signing in, Data and backups)");
     }
 
     /// <summary>
