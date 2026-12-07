@@ -395,7 +395,8 @@ internal static class InspectionReadinessEndpoints
             .ToList();
 
         var needsReview = active
-            .Where(item => item.PassportRequirement == SeedPassportRequirement.NeedsReview)
+            .Where(item => item.PassportRequirement == SeedPassportRequirement.NeedsReview
+                && (item.PlantId is not null || item.BatchCount > 0))
             .OrderByDescending(item => SeedPassportRules.HasRegulatedHint(item.PlantName, item.Description))
             .ThenBy(item => item.PlantName ?? item.Description, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase)

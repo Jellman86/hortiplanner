@@ -30,7 +30,7 @@ export const resolveCategoryMeta: Record<
   SeedPlantUnmatched: {
     label: "Unmatched seed",
     shortLabel: "Unmatched seed",
-    help: "These seed packets have not been matched to a plant on your nursery list yet.",
+    help: "These sown seed packets have not been matched to a plant on your nursery list yet.",
   },
   SeedPassportMissing: {
     label: "Missing passports",

@@ -353,7 +353,7 @@ internal static class ResolveQueueEndpoints
 
     private static List<ResolveQueueItem> BuildUnmatchedSeedItems(QueueContext context) =>
         context.ActiveStock
-            .Where(item => item.PlantId is null)
+            .Where(item => item.PlantId is null && item.BatchCount > 0)
             .OrderBy(item => item.CreatedAt)
             .ThenBy(item => item.Description, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Id)

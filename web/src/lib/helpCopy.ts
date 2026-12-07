@@ -265,7 +265,7 @@ export const helpCopy = {
   },
 
   resolve: {
-    tab: "Work through missing seed packet details, uncounted trays and missing batch costs here in one list.",
+    tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays and missing batch links or costs here in one list.",
     confirmBalance:
       "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",
     matchPlant:
