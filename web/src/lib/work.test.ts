@@ -285,6 +285,15 @@ describe("outcomeProblem", () => {
   it("explains a lost connection", () => {
     expect(outcomeProblem({ kind: "unreachable" })).toContain("can't reach");
   });
+
+  it("tailors NowCounted refusal for transfer requests", () => {
+    expect(
+      outcomeProblem(
+        { kind: "refused", problem: "NowCounted" },
+        "/api/containers/c1/transfer",
+      ),
+    ).toContain("transfer from the counted total");
+  });
 });
 
 const place = (

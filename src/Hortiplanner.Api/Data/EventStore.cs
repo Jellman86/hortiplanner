@@ -56,10 +56,21 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .Select(group => group.Key)];
     }
 
-    internal static bool IsRough(string payload)
+    internal static bool IsRough(string payload) => HasFlag(payload, "rough");
+
+    internal static bool IsUncountedSource(string payload) => HasFlag(payload, "uncountedSource");
+
+    internal static bool IsUncountedRemaining(string payload) => HasFlag(payload, "uncountedRemaining");
+
+    private static bool HasFlag(string payload, string property)
     {
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return false;
+        }
+
         using var details = JsonDocument.Parse(payload);
-        return details.RootElement.TryGetProperty("rough", out var rough) && rough.ValueKind == JsonValueKind.True;
+        return details.RootElement.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
     }
 
     public async Task<ContainerState> GetContainerStateAsync(Guid containerId, CancellationToken cancellationToken)
@@ -97,7 +108,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     /// they are pricked out of a tray nobody had counted. The count is placed strictly before the work, on the same
     /// clock, so it never absorbs the work it was made for. Both are kept or neither.
     /// </summary>
-    public async Task<AppendResult> AppendCountThenAsync(Event stockCount, Guid batchId, int counted, Event then, CancellationToken cancellationToken)
+    public async Task<AppendResult> AppendCountThenAsync(Event stockCount, Guid batchId, int counted, Event then, CancellationToken cancellationToken, bool rough = false)
     {
         var outer = db.Database.CurrentTransaction is not null;
         await using var transaction = outer ? null : await db.Database.BeginTransactionAsync(cancellationToken);
@@ -117,7 +128,9 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
         }
 
         stockCount.OccurredAt = then.OccurredAt.AddTicks(-10);
-        stockCount.Payload = JsonSerializer.Serialize(new { batchId, counted });
+        stockCount.Payload = rough
+            ? JsonSerializer.Serialize(new { batchId, counted, rough })
+            : JsonSerializer.Serialize(new { batchId, counted });
 
         var first = await AppendCoreAsync(stockCount, cancellationToken, alreadyOnServerClock: true);
 
@@ -690,70 +703,236 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     }
 
     /// <summary>
-    /// Batches sown into a container without a count (a sowing line of nought) that nobody has counted there since,
-    /// and that weren't all lost. Worked out each time, so undoing the first count makes them uncounted again.
+    /// Batches sown into a container without a count (or left uncounted after partial pricking out or potting on)
+    /// that have not been counted there since and were not all lost.
     /// </summary>
     private Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, CancellationToken cancellationToken) =>
         NotCountedAsync(containerId, batchIds: null, cancellationToken);
 
     private async Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken)
     {
-        var sown = await ActiveLines(ignoring: null)
-            .Where(line => line.QuantityChange == 0
-                && (containerId == null || line.ContainerId == containerId)
-                && (batchIds == null || batchIds.Contains(line.BatchId)))
-            .Join(db.Events.Where(e => e.Type == EventType.Sown || e.Type == EventType.Corrected), line => line.EventId, e => e.Id, (line, e) => new { line.ContainerId, line.BatchId, e.Type, e.CorrectsEventId })
-            .ToListAsync(cancellationToken);
-
-        if (sown.Count == 0)
+        var candidates = await LoadUncountedCandidatesAsync(containerId, batchIds, cancellationToken);
+        if (candidates.Count == 0)
         {
             return [];
         }
 
-        var correctedSowings = await db.Events
-            .Where(e => e.Type == EventType.Sown && sown.Select(row => row.CorrectsEventId).Contains(e.Id))
-            .Select(e => e.Id)
+        var containers = candidates.Select(row => row.ContainerId).Distinct().ToList();
+        var settled = await LoadSettledStateEventsAsync(containers, cancellationToken);
+
+        var correctedIds = candidates.Select(row => row.CorrectsEventId)
+            .Concat(settled.Select(row => row.CorrectsEventId))
+            .OfType<Guid>()
+            .Distinct()
+            .ToArray();
+        var originals = correctedIds.Length == 0
+            ? []
+            : await ResolveOriginalMetaAsync(correctedIds, cancellationToken);
+
+        return ComputeStillUncounted(candidates, settled, originals);
+    }
+
+    private sealed record UncountedCandidate(
+        Guid ContainerId,
+        Guid BatchId,
+        int QuantityChange,
+        Guid EventId,
+        EventType Type,
+        Guid? CorrectsEventId,
+        Guid? EventContainerId,
+        DateTimeOffset OccurredAt,
+        DateTimeOffset RecordedAt,
+        string Payload);
+
+    private sealed record SettledCandidate(
+        Guid Id,
+        EventType Type,
+        Guid? CorrectsEventId,
+        Guid ContainerId,
+        DateTimeOffset OccurredAt,
+        DateTimeOffset RecordedAt,
+        string Payload,
+        List<Guid> Batches);
+
+    private Task<List<UncountedCandidate>> LoadUncountedCandidatesAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken) =>
+        ActiveLines(ignoring: null)
+            .Where(line => (containerId == null || line.ContainerId == containerId)
+                && (batchIds == null || batchIds.Contains(line.BatchId)))
+            .Join(
+                db.Events.AsNoTracking().Where(e =>
+                    e.Type == EventType.Sown
+                    || e.Type == EventType.PrickedOut
+                    || e.Type == EventType.PottedOn
+                    || e.Type == EventType.Corrected),
+                line => line.EventId,
+                e => e.Id,
+                (line, e) => new { line, e })
+            .Where(row => row.line.QuantityChange == 0
+                || (row.e.ContainerId != null
+                    && row.line.ContainerId != row.e.ContainerId
+                    && row.line.QuantityChange < 0))
+            .Select(row => new UncountedCandidate(
+                row.line.ContainerId,
+                row.line.BatchId,
+                row.line.QuantityChange,
+                row.e.Id,
+                row.e.Type,
+                row.e.CorrectsEventId,
+                row.e.ContainerId,
+                row.e.OccurredAt,
+                row.e.RecordedAt,
+                row.e.Payload))
             .ToListAsync(cancellationToken);
 
-        var keys = sown
-            .Where(row => row.Type == EventType.Sown || (row.CorrectsEventId is { } original && correctedSowings.Contains(original)))
-            .Select(row => new StockKey(row.ContainerId, row.BatchId))
-            .ToHashSet();
-
-        var containers = keys.Select(key => key.ContainerId).Distinct().ToList();
-        var settled = await db.Events
+    private Task<List<SettledCandidate>> LoadSettledStateEventsAsync(List<Guid> containers, CancellationToken cancellationToken) =>
+        db.Events
             .AsNoTracking()
-            .Where(e => (e.Type == EventType.StockCounted || e.Type == EventType.Lost)
-                && e.ContainerId != null
+            .Where(e => e.ContainerId != null
                 && containers.Contains(e.ContainerId.Value)
-                && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .Select(e => new { e.Type, ContainerId = e.ContainerId!.Value, e.Payload, Batches = e.Lines.Select(line => line.BatchId).ToList() })
+                && !db.Events.Any(c => c.CorrectsEventId == e.Id)
+                && (e.Type == EventType.StockCounted
+                    || e.Type == EventType.Lost
+                    || (e.Type == EventType.Corrected && e.Lines.Any())))
+            .Select(e => new SettledCandidate(
+                e.Id,
+                e.Type,
+                e.CorrectsEventId,
+                e.ContainerId!.Value,
+                e.OccurredAt,
+                e.RecordedAt,
+                e.Payload,
+                e.Lines.Select(line => line.BatchId).ToList()))
             .ToListAsync(cancellationToken);
 
-        foreach (var work in settled)
+    private static HashSet<StockKey> ComputeStillUncounted(
+        List<UncountedCandidate> candidates,
+        List<SettledCandidate> settled,
+        Dictionary<Guid, OriginalEventMeta> originals)
+    {
+        var stateEvents = new Dictionary<StockKey, List<(DateTimeOffset At, DateTimeOffset RecordedAt, Guid Id, bool Uncounted)>>();
+
+        void AddState(StockKey key, DateTimeOffset at, DateTimeOffset recordedAt, Guid eventId, bool uncounted)
         {
-            if (work.Type == EventType.StockCounted && CountOf(work.Payload) is { } count)
+            if (!stateEvents.TryGetValue(key, out var list))
             {
-                keys.Remove(new StockKey(work.ContainerId, count.BatchId));
+                list = [];
+                stateEvents[key] = list;
             }
-            else if (work.Type == EventType.Lost && LostAll(work.Payload))
+
+            list.Add((at, recordedAt, eventId, uncounted));
+        }
+
+        foreach (var row in candidates)
+        {
+            var (effectiveType, effectiveAt) = ResolveEffective(row.Type, row.CorrectsEventId, row.OccurredAt, originals);
+            var entersUncounted = (effectiveType == EventType.Sown && row.QuantityChange == 0)
+                || (effectiveType is EventType.PrickedOut or EventType.PottedOn
+                    && row.EventContainerId != null
+                    && row.ContainerId != row.EventContainerId
+                    && IsUncountedRemaining(row.Payload));
+            if (entersUncounted)
             {
-                foreach (var batchId in work.Batches)
-                {
-                    keys.Remove(new StockKey(work.ContainerId, batchId));
-                }
+                AddState(new StockKey(row.ContainerId, row.BatchId), effectiveAt, row.RecordedAt, row.EventId, uncounted: true);
             }
         }
 
-        return keys;
+        AddSettledStates(settled, originals, stateEvents, AddState);
+
+        return stateEvents
+            .Where(entry => entry.Value
+                .OrderBy(item => item.At)
+                .ThenBy(item => item.RecordedAt)
+                .ThenBy(item => item.Id)
+                .Last()
+                .Uncounted)
+            .Select(entry => entry.Key)
+            .ToHashSet();
+    }
+
+    private static void AddSettledStates(
+        List<SettledCandidate> settled,
+        Dictionary<Guid, OriginalEventMeta> originals,
+        Dictionary<StockKey, List<(DateTimeOffset At, DateTimeOffset RecordedAt, Guid Id, bool Uncounted)>> stateEvents,
+        Action<StockKey, DateTimeOffset, DateTimeOffset, Guid, bool> addState)
+    {
+        foreach (var work in settled)
+        {
+            var (effectiveType, effectiveAt) = ResolveEffective(work.Type, work.CorrectsEventId, work.OccurredAt, originals);
+
+            if (effectiveType == EventType.StockCounted && CountOf(work.Payload) is { } count)
+            {
+                var key = new StockKey(work.ContainerId, count.BatchId);
+                if (stateEvents.ContainsKey(key))
+                {
+                    addState(key, effectiveAt, work.RecordedAt, work.Id, false);
+                }
+            }
+            else if (effectiveType == EventType.Lost && LostAll(work.Payload))
+            {
+                foreach (var key in work.Batches.Select(batchId => new StockKey(work.ContainerId, batchId)).Where(stateEvents.ContainsKey))
+                {
+                    addState(key, effectiveAt, work.RecordedAt, work.Id, false);
+                }
+            }
+        }
+    }
+
+    private static (EventType Type, DateTimeOffset OccurredAt) ResolveEffective(
+        EventType type,
+        Guid? correctsEventId,
+        DateTimeOffset occurredAt,
+        Dictionary<Guid, OriginalEventMeta> originals) =>
+        type == EventType.Corrected && correctsEventId is { } cid && originals.TryGetValue(cid, out var orig)
+            ? (orig.Type, orig.OccurredAt)
+            : (type, occurredAt);
+
+    private sealed record OriginalEventMeta(EventType Type, DateTimeOffset OccurredAt);
+
+    private async Task<Dictionary<Guid, OriginalEventMeta>> ResolveOriginalMetaAsync(Guid[] seedIds, CancellationToken cancellationToken)
+    {
+        var resolved = new Dictionary<Guid, OriginalEventMeta>();
+        var raw = new Dictionary<Guid, (EventType Type, DateTimeOffset OccurredAt, Guid? CorrectsEventId)>();
+        var frontier = seedIds;
+        while (frontier.Length > 0)
+        {
+            var rows = await db.Events.AsNoTracking()
+                .Where(e => frontier.Contains(e.Id))
+                .Select(e => new { e.Id, e.Type, e.OccurredAt, e.CorrectsEventId })
+                .ToListAsync(cancellationToken);
+            var next = new List<Guid>();
+            foreach (var r in rows)
+            {
+                raw[r.Id] = (r.Type, r.OccurredAt, r.CorrectsEventId);
+                if (r.Type == EventType.Corrected && r.CorrectsEventId is { } parent && !raw.ContainsKey(parent))
+                {
+                    next.Add(parent);
+                }
+            }
+
+            frontier = [.. next.Distinct()];
+        }
+
+        foreach (var id in seedIds)
+        {
+            var curId = id;
+            var seen = new HashSet<Guid>();
+            while (raw.TryGetValue(curId, out var node))
+            {
+                if (node.Type != EventType.Corrected || node.CorrectsEventId is not { } parent || !seen.Add(curId))
+                {
+                    resolved[id] = new OriginalEventMeta(node.Type, node.OccurredAt);
+                    break;
+                }
+
+                curId = parent;
+            }
+        }
+
+        return resolved;
     }
 
     /// <summary>Whether a loss from an uncounted tray was all of them, which ends it.</summary>
-    internal static bool LostAll(string payload)
-    {
-        using var details = JsonDocument.Parse(payload);
-        return details.RootElement.TryGetProperty("all", out var all) && all.ValueKind == JsonValueKind.True;
-    }
+    internal static bool LostAll(string payload) => HasFlag(payload, "all");
 
     /// <summary>Lines still in effect: those of events that have not been reversed.</summary>
     private IQueryable<EventLine> ActiveLines(Guid? ignoring) =>

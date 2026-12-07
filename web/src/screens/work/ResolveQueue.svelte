@@ -60,6 +60,7 @@
   import LinkBatchWizard from "./LinkBatchWizard.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
+  import ResolveFilterGuide from "./ResolveFilterGuide.svelte";
   import SeedPlantPicker from "./SeedPlantPicker.svelte";
 
   let {
@@ -942,7 +943,8 @@
   {:else if queue}
     <p class="muted page-intro">
       Work straight down the list to fill in missing packet balances, plant
-      matches, tray counts and batch costs without switching screens.
+      matches, regulated seed passports, tray counts, provenance gaps, batch
+      costs, botanical names and Xylella checks without switching screens.
     </p>
 
     <div
@@ -971,7 +973,9 @@
     </div>
 
     {#if filter !== "all"}
-      <p class="muted">{resolveCategoryMeta[filter].help}</p>
+      {#key filter}
+        <ResolveFilterGuide category={filter} />
+      {/key}
     {/if}
 
     {#if (filter === "all" || filter === "SeedBalanceUncertain") && singlePacketUncertainItems.length >= 2}

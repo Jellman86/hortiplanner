@@ -276,6 +276,9 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           }
           return "Nobody has counted this tray yet. Open it again and say how many you took and how many are left.";
         case "NowCounted":
+          if (url.endsWith("/transfer")) {
+            return "Someone has counted this tray since. Open it again to transfer from the counted total.";
+          }
           return "Someone has counted this tray since. Open it again and say how many were lost.";
         case "NoLongerSown":
           return "This tray is no longer in Production at the Sown stage. Open the tray to see what's been recorded.";

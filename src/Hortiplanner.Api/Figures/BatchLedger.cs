@@ -49,7 +49,7 @@ internal static class BatchLedger
     {
         var events = await db.Events
             .AsNoTracking()
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt))
+            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
             .ToDictionaryAsync(e => e.Id, cancellationToken);
         var batches = await BatchesAsync(db.Batches.AsNoTracking(), db, cancellationToken);
         var lines = await db.EventLines.AsNoTracking().ToListAsync(cancellationToken);
@@ -75,7 +75,7 @@ internal static class BatchLedger
 
         var events = await db.Events.AsNoTracking()
             .Where(e => named.Contains(e.Id) || (e.Type == EventType.StockCounted && e.ContainerId != null && containers.Contains(e.ContainerId.Value)))
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt))
+            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
             .ToDictionaryAsync(e => e.Id, cancellationToken);
 
         // What corrects any of them, then whatever a correction corrected, to know what it stands for.
@@ -91,7 +91,7 @@ internal static class BatchLedger
     private static async Task AddAsync(Dictionary<Guid, EventFacts> events, IQueryable<Event> query, CancellationToken cancellationToken)
     {
         foreach (var e in await query.AsNoTracking()
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt))
+            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
             .ToListAsync(cancellationToken))
         {
             events.TryAdd(e.Id, e);
@@ -118,6 +118,7 @@ internal static class BatchLedger
                 .Where(line => !reversed.Contains(line.EventId) && batches.ContainsKey(line.BatchId))
                 .Select(line => new Row(line, events[line.EventId], WorkDoneBy(events[line.EventId], events)))
                 .ToList(),
+            events,
             batches);
 
         // Changes stock counts absorbed when earlier work arrived late or was undone: part of each count's adjustment.
@@ -135,24 +136,58 @@ internal static class BatchLedger
         return new Ledger(events, reversed, batches, rows, absorbed, absorbedAt);
     }
 
-    /// <summary>
-    /// Seed sown without a count is first counted later, so that count is where it starts for the figures, not an
-    /// adjustment. Rows for "about so many" sowings carry the seeds thought sown.
-    /// </summary>
-    private static List<Row> FirstCountsAsStarts(List<Row> rows, Dictionary<Guid, BatchFacts> batches)
+    private static DateTimeOffset EffectiveAt(Row row, Dictionary<Guid, EventFacts> events) =>
+        row.Line.EffectiveAt ?? OriginalOccurredAt(row.Event, events);
+
+    private static DateTimeOffset OriginalOccurredAt(EventFacts ev, Dictionary<Guid, EventFacts> events)
     {
-        var firsts = rows
+        var seen = new HashSet<Guid>();
+        while (ev.Type == EventType.Corrected && ev.CorrectsEventId is { } cid && seen.Add(ev.Id) && events.TryGetValue(cid, out var orig))
+        {
+            ev = orig;
+        }
+
+        return ev.OccurredAt;
+    }
+
+    /// <summary>
+    /// Seed sown without a count is first counted later (or pricked out from an uncounted tray before a count),
+    /// so those counts are where that batch starts for the figures, not adjustments. Rows for "about so many" sowings
+    /// carry the seeds thought sown.
+    /// </summary>
+    private static List<Row> FirstCountsAsStarts(List<Row> rows, Dictionary<Guid, EventFacts> events, Dictionary<Guid, BatchFacts> batches)
+    {
+        var earliestStockCount = rows
             .Where(row => row.Type == EventType.StockCounted && batches[row.Line.BatchId].SownAs is not (null or SownMeasure.Counted))
             .GroupBy(row => row.Line.BatchId)
-            .Select(group => group.OrderBy(row => row.Event.OccurredAt).First())
-            .ToHashSet();
+            .Select(group => group.OrderBy(row => EffectiveAt(row, events)).ThenBy(row => row.Event.RecordedAt).ThenBy(row => row.Event.Id).First())
+            .ToDictionary(row => row.Line.BatchId);
+        var earliestCountSet = earliestStockCount.Values.ToHashSet();
 
-        // Only the sowing carries the seeds, so a tray pricked out elsewhere doesn't count them again.
-        return rows.ConvertAll(row => row with
+        return rows.ConvertAll(row =>
         {
-            FirstCount = firsts.Contains(row),
-            StartCount = firsts.Contains(row) ? EventStore.CountOf(row.Event.Payload)?.Counted ?? row.Line.QuantityChange : 0,
-            SownAbout = row.Type == EventType.Sown && batches[row.Line.BatchId] is { SownAs: SownMeasure.About, SownAmount: { } amount } ? (int)amount : null,
+            var isUncountedBatch = batches[row.Line.BatchId].SownAs is not (null or SownMeasure.Counted);
+            var isFirstStockCount = earliestCountSet.Contains(row);
+            var isEarlyUncountedTransfer = isUncountedBatch
+                && row.Type is EventType.PrickedOut or EventType.PottedOn
+                && row.Line.QuantityChange > 0
+                && EventStore.IsUncountedSource(row.Event.Payload)
+                && (!earliestStockCount.TryGetValue(row.Line.BatchId, out var countRow)
+                    || EffectiveAt(row, events) < EffectiveAt(countRow, events));
+
+            var firstCount = isFirstStockCount || isEarlyUncountedTransfer;
+            var startCount = isFirstStockCount
+                ? EventStore.CountOf(row.Event.Payload)?.Counted ?? row.Line.QuantityChange
+                : isEarlyUncountedTransfer
+                    ? row.Line.QuantityChange
+                    : 0;
+
+            return row with
+            {
+                FirstCount = firstCount,
+                StartCount = startCount,
+                SownAbout = row.Type == EventType.Sown && batches[row.Line.BatchId] is { SownAs: SownMeasure.About, SownAmount: { } amount } ? (int)amount : null,
+            };
         });
     }
 
@@ -168,18 +203,68 @@ internal static class BatchLedger
     }
 
     /// <summary>
-    /// Whether seed sown without a count has had one since, or was all lost, as the event store decides it: until
-    /// then there's no number of plants. Batches started with a count are always settled.
+    /// Whether every container of the batch has been counted or closed ("all of them lost"), matching EventStore.
+    /// Batches started with a count and no uncounted-remaining transfers are always settled.
     /// </summary>
     internal static bool Settled(Ledger ledger, Guid batchId)
     {
-        if (ledger.Batches[batchId].SownAs is null or SownMeasure.Counted)
+        var batchRows = ledger.Rows.Where(row => row.Line.BatchId == batchId).ToList();
+        var isUncountedSowing = ledger.Batches[batchId].SownAs is not (null or SownMeasure.Counted);
+
+        var candidateContainers = batchRows
+            .Where(row => IsUncountedContainerEntry(row))
+            .Select(row => row.Line.ContainerId)
+            .Distinct()
+            .ToList();
+
+        if (candidateContainers.Count == 0)
         {
-            return true;
+            return !isUncountedSowing || CountedBatches(ledger).Contains(batchId) || LostAll(batchRows);
         }
 
-        var counted = CountedBatches(ledger).Contains(batchId);
-        return counted || LostAll(ledger, batchId);
+        var standingCounts = ledger.Events.Values
+            .Where(e => !ledger.Reversed.Contains(e.Id)
+                && e.ContainerId != null
+                && candidateContainers.Contains(e.ContainerId.Value)
+                && WorkDoneBy(e, ledger.Events) == EventType.StockCounted
+                && EventStore.CountOf(e.Payload)?.BatchId == batchId)
+            .ToLookup(e => e.ContainerId!.Value);
+
+        return candidateContainers.TrueForAll(cid => !IsContainerStillUncounted(cid, batchRows, standingCounts[cid], ledger.Events));
+    }
+
+    private static bool IsUncountedContainerEntry(Row row) =>
+        (row.Type == EventType.Sown && row.Line.QuantityChange == 0)
+        || (row.Type is EventType.PrickedOut or EventType.PottedOn
+            && row.Event.ContainerId != null
+            && row.Line.ContainerId != row.Event.ContainerId
+            && EventStore.IsUncountedRemaining(row.Event.Payload));
+
+    private static bool IsContainerStillUncounted(
+        Guid containerId,
+        List<Row> batchRows,
+        IEnumerable<EventFacts> containerCounts,
+        Dictionary<Guid, EventFacts> events)
+    {
+        var states = new List<(DateTimeOffset At, DateTimeOffset RecordedAt, Guid Id, bool Uncounted)>();
+        foreach (var row in batchRows.Where(r => r.Line.ContainerId == containerId))
+        {
+            if (IsUncountedContainerEntry(row))
+            {
+                states.Add((EffectiveAt(row, events), row.Event.RecordedAt, row.Event.Id, true));
+            }
+            else if (row.Type == EventType.Lost && EventStore.LostAll(row.Event.Payload))
+            {
+                states.Add((EffectiveAt(row, events), row.Event.RecordedAt, row.Event.Id, false));
+            }
+        }
+
+        foreach (var countEvent in containerCounts)
+        {
+            states.Add((OriginalOccurredAt(countEvent, events), countEvent.RecordedAt, countEvent.Id, false));
+        }
+
+        return states.Count > 0 && states.OrderBy(s => s.At).ThenBy(s => s.RecordedAt).ThenBy(s => s.Id).Last().Uncounted;
     }
 
     internal static IEnumerable<Guid> CountedBatches(Ledger ledger) =>
@@ -200,7 +285,14 @@ internal static class BatchLedger
         var lost = -rows.Where(row => row.Type == EventType.Lost).Sum(row => row.Line.QuantityChange);
 
         // A first count's own line can differ from what it counted, if an earlier count was undone: the rest is adjustment.
-        var adjusted = rows.Where(row => row.Type == EventType.StockCounted).Sum(row => row.FirstCount ? row.Line.QuantityChange - row.StartCount : row.Line.QuantityChange) + absorbed;
+        // Partial transfers from an uncounted tray arriving after the batch's first count add counted stock alongside it.
+        var adjusted = rows.Where(row => row.Type == EventType.StockCounted).Sum(row => row.FirstCount ? row.Line.QuantityChange - row.StartCount : row.Line.QuantityChange)
+            + rows.Where(row => !row.FirstCount
+                && row.Type is EventType.PrickedOut or EventType.PottedOn
+                && row.Line.QuantityChange > 0
+                && EventStore.IsUncountedSource(row.Event.Payload))
+                .Sum(row => row.Line.QuantityChange)
+            + absorbed;
         return new Counts(started, lost, adjusted);
     }
 
@@ -229,5 +321,5 @@ internal static class BatchLedger
     /// <param name="StartCount">For a first count, the number it counted: where the batch starts.</param>
     internal sealed record Row(EventLine Line, EventFacts Event, EventType Type, bool FirstCount = false, int? SownAbout = null, int StartCount = 0);
 
-    internal sealed record EventFacts(Guid Id, EventType Type, Guid? CorrectsEventId, Guid? ContainerId, Guid? PotSizeId, string Payload, DateTimeOffset OccurredAt);
+    internal sealed record EventFacts(Guid Id, EventType Type, Guid? CorrectsEventId, Guid? ContainerId, Guid? PotSizeId, string Payload, DateTimeOffset OccurredAt, DateTimeOffset RecordedAt = default);
 }

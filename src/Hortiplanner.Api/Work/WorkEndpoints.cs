@@ -462,7 +462,19 @@ internal static partial class WorkEndpoints
         var rough = await store.RoughlyCountedAsync([container.Id], cancellationToken);
         var costMissing = await BatchCostings.MissingAsync(db, batchIds, cancellationToken);
         var contents = state.Contents
-            .Join(batches, count => count.BatchId, batch => batch.Id, (count, batch) => new ContainerLine(batch.Id, batch.TraceabilityCode, batch.PlantId, batch.CommonName, batch.Variety, count.Quantity, batch.Source, count.NotCounted, rough.Contains((container.Id, batch.Id)), SeedSown.For(count.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays), costMissing.Contains(batch.Id)))
+            .Join(batches, count => count.BatchId, batch => batch.Id, (count, batch) => new ContainerLine(
+                batch.Id,
+                batch.TraceabilityCode,
+                batch.PlantId,
+                batch.CommonName,
+                batch.Variety,
+                count.Quantity,
+                batch.Source,
+                count.NotCounted,
+                rough.Contains((container.Id, batch.Id)),
+                SeedSown.For(count.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
+                costMissing.Contains(batch.Id),
+                SeedSown.For(true, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays)))
             .ToList();
 
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
@@ -517,7 +529,19 @@ internal static partial class WorkEndpoints
 
             var contents = stock
                 .Where(row => row.ContainerId == container.Id)
-                .Select(row => new ContainerLine(row.BatchId, batches[row.BatchId].TraceabilityCode, batches[row.BatchId].PlantId, batches[row.BatchId].CommonName, batches[row.BatchId].Variety, row.Quantity, batches[row.BatchId].Source, row.NotCounted, rough.Contains((row.ContainerId, row.BatchId)), SeedSown.For(row.NotCounted, batches[row.BatchId].SownAs, batches[row.BatchId].SownAmount, batches[row.BatchId].PacketShare, batches[row.BatchId].PacketSays), costMissing.Contains(row.BatchId)))
+                .Select(row => new ContainerLine(
+                    row.BatchId,
+                    batches[row.BatchId].TraceabilityCode,
+                    batches[row.BatchId].PlantId,
+                    batches[row.BatchId].CommonName,
+                    batches[row.BatchId].Variety,
+                    row.Quantity,
+                    batches[row.BatchId].Source,
+                    row.NotCounted,
+                    rough.Contains((row.ContainerId, row.BatchId)),
+                    SeedSown.For(row.NotCounted, batches[row.BatchId].SownAs, batches[row.BatchId].SownAmount, batches[row.BatchId].PacketShare, batches[row.BatchId].PacketSays),
+                    costMissing.Contains(row.BatchId),
+                    SeedSown.For(true, batches[row.BatchId].SownAs, batches[row.BatchId].SownAmount, batches[row.BatchId].PacketShare, batches[row.BatchId].PacketSays)))
                 .ToList();
             var stage = stages.GetValueOrDefault(container.Id);
 
@@ -668,49 +692,98 @@ internal static partial class WorkEndpoints
                 ? TypedResults.Ok(await db.Events.Where(e => e.Id == request.EventId).Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new ContainerCreated(e.Id, container.Id, container.LabelCode, false)).SingleAsync(cancellationToken))
                 : Refused("IdInUse");
         }
-        if (!IsValidQuantity(request.Quantity) || request.Type is not (EventType.PottedOn or EventType.PrickedOut))
+        if (!IsValidTransferRequest(request))
         {
             return TypedResults.BadRequest();
         }
 
         var locationId = request.LocationId ?? (await store.GetContainerStateAsync(id, cancellationToken)).LocationId;
-        var target = new Container { LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken), Kind = request.ContainerKind };
-
-        var work = NewEvent(request.EventId, request.Type, request.OccurredAt, user, target.Id, locationId, request.PotSizeId);
-        AddLine(work, id, request.BatchId, -request.Quantity);
-        AddLine(work, target.Id, request.BatchId, request.Quantity);
-
-        // From a tray nobody had counted: what's taken and what's left are the first count, just before the move.
-        // Taken and left, when given, are a real count made as the plants were moved, so they stand even if someone
-        // counted the tray in the meantime.
-        var counting = request.LeftInTray is not null || await store.IsNotCountedAsync(id, request.BatchId, cancellationToken);
-
-        if (counting && (request.LeftInTray is not ({ } left and >= 0 and <= MaxQuantity) || request.CountEventId is not { } countId))
+        var isNotCounted = await store.IsNotCountedAsync(id, request.BatchId, cancellationToken);
+        var isRough = !isNotCounted && (await store.RoughlyCountedAsync([id], cancellationToken)).Contains((id, request.BatchId));
+        if (ValidateTransferCounting(request, isNotCounted, isRough) is { } countingError)
         {
-            return TypedResults.Conflict(new WorkRefused("NotCounted"));
+            return countingError;
         }
 
+        var target = new Container { LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken), Kind = request.ContainerKind };
+        var work = BuildTransferEvent(id, request, user, target.Id, locationId, isNotCounted);
         db.Add(target);
 
         var result = await StoreAsync(
-            () => counting
-                ? store.AppendCountThenAsync(NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, id), request.BatchId, request.Quantity + request.LeftInTray!.Value, work, cancellationToken)
-                : store.AppendAsync(work, cancellationToken),
-            async () => await db.Events
-                .AsNoTracking()
-                .Where(e => e.Id == request.EventId)
-                .Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new ContainerCreated(e.Id, container.Id, container.LabelCode, false))
-                .SingleAsync(cancellationToken) with
-            {
-                // Taken from a tray counted after the time it's dated, which keeps its count.
-                CountedSince = work.Adjustments.Any(adjustment => adjustment.ContainerId == id),
-            });
+            () => StoreTransferEventsAsync(id, request, user, work, isNotCounted, store, cancellationToken),
+            () => TransferCreatedAsync(request.EventId, id, work, db, cancellationToken));
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
         }
         return result;
     }
+
+    private static bool IsValidTransferRequest(TransferRequest request) =>
+        IsValidQuantity(request.Quantity)
+        && request.Type is EventType.PottedOn or EventType.PrickedOut
+        && (!request.KeepUncounted || (request.LeftInTray is null && !request.LeftRough))
+        && (!request.LeftRough || request.LeftInTray is > 0);
+
+    private static Conflict<WorkRefused>? ValidateTransferCounting(TransferRequest request, bool isNotCounted, bool isRough)
+    {
+        if (request.KeepUncounted)
+        {
+            return !isNotCounted && !isRough ? Refused("NowCounted")
+                : isRough && request.CountEventId is null ? Refused("NotCounted")
+                : null;
+        }
+
+        return (request.LeftInTray is not null || isNotCounted)
+            && (request.LeftInTray is not >= 0 and <= MaxQuantity || request.CountEventId is null)
+            ? Refused("NotCounted")
+            : null;
+    }
+
+    private static Event BuildTransferEvent(Guid sourceId, TransferRequest request, ClaimsPrincipal user, Guid targetId, Guid? locationId, bool isNotCounted)
+    {
+        var details = request.KeepUncounted
+            ? isNotCounted
+                ? (object)new { uncountedSource = true, moved = request.Quantity }
+                : new { uncountedRemaining = true, moved = request.Quantity }
+            : null;
+        var work = NewEvent(request.EventId, request.Type, request.OccurredAt, user, targetId, locationId, request.PotSizeId, details);
+        AddLine(work, sourceId, request.BatchId, request.KeepUncounted && isNotCounted ? 0 : -request.Quantity);
+        AddLine(work, targetId, request.BatchId, request.Quantity);
+        return work;
+    }
+
+    private static Task<AppendResult> StoreTransferEventsAsync(
+        Guid sourceId,
+        TransferRequest request,
+        ClaimsPrincipal user,
+        Event work,
+        bool isNotCounted,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        if (request.KeepUncounted)
+        {
+            return isNotCounted
+                ? store.AppendAsync(work, cancellationToken)
+                : store.AppendCountThenAsync(NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, sourceId), request.BatchId, request.Quantity, work, cancellationToken, rough: false);
+        }
+
+        return request.LeftInTray is { } left
+            ? store.AppendCountThenAsync(NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, sourceId), request.BatchId, request.Quantity + left, work, cancellationToken, rough: request.LeftRough)
+            : store.AppendAsync(work, cancellationToken);
+    }
+
+    private static async Task<object> TransferCreatedAsync(Guid eventId, Guid sourceContainerId, Event work, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        await db.Events
+            .AsNoTracking()
+            .Where(e => e.Id == eventId)
+            .Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new ContainerCreated(e.Id, container.Id, container.LabelCode, false))
+            .SingleAsync(cancellationToken) with
+        {
+            // Taken from a tray counted after the time it's dated, which keeps its count.
+            CountedSince = work.Adjustments.Any(adjustment => adjustment.ContainerId == sourceContainerId),
+        };
 
     private static async Task<IResult> CountAsync(Guid id, CountRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)
     {
@@ -992,7 +1065,9 @@ internal static partial class WorkEndpoints
         Guid? PotSizeId,
         Guid? LocationId,
         int? LeftInTray = null,
-        Guid? CountEventId = null);
+        Guid? CountEventId = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftRough = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KeepUncounted = false);
 
     // LeftInTray and CountEventId are needed only from a tray nobody has counted: what's taken plus what's left
     // becomes its first count, recorded under CountEventId just before the move.
@@ -1012,7 +1087,8 @@ internal static partial class WorkEndpoints
     /// <param name="Rough">The latest count was only a rough guess, so Quantity is about right.</param>
     /// <param name="Sown">For a tray not counted yet, the seed that went in, if it was measured at all.</param>
     /// <param name="CostMissing">Nobody has said what the batch's seed or plants cost yet, so the tray can ask. No amounts.</param>
-    internal sealed record ContainerLine(Guid BatchId, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, int Quantity, BatchSource Source, bool NotCounted = false, bool Rough = false, SeedSown? Sown = null, bool CostMissing = false);
+    /// <param name="SownOriginally">The seed that went in when sown, kept visible after the tray has been counted.</param>
+    internal sealed record ContainerLine(Guid BatchId, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, int Quantity, BatchSource Source, bool NotCounted = false, bool Rough = false, SeedSown? Sown = null, bool CostMissing = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedSown? SownOriginally = null);
 
     internal sealed record ContainerResponse(
         Guid Id,

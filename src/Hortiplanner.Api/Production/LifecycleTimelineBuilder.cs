@@ -382,7 +382,7 @@ internal static class LifecycleTimelineBuilder
         var displayQty = ComputeDisplayQuantity(effectiveType, evLines, linkedCount);
         var locationName = ev.LocationId is { } lid ? lookups.Places.GetValueOrDefault(lid) : null;
         var potSizeName = ev.PotSizeId is { } pid ? lookups.PotSizes.GetValueOrDefault(pid) : null;
-        var (stageLabel, headline, delta) = DescribeWorkEvent(effectiveType, displayQty, primaryLabel, locationName, potSizeName, batch.TraceabilityCode);
+        var (stageLabel, headline, delta, extraDetail) = DescribeWorkEvent(effectiveType, displayQty, primaryLabel, locationName, potSizeName, batch, ev.Payload);
         var isLive = primaryContainerId is { } liveCid
             && lookups.LiveByPair.TryGetValue((liveCid, batch.Id), out var live)
             && (live.Quantity > 0 || live.NotCounted);
@@ -401,7 +401,7 @@ internal static class LifecycleTimelineBuilder
             stageLabel,
             headline,
             delta,
-            string.Join(" · ", BuildEventDetailParts(batchIds, batch, primaryLabel, locationName, potSizeName, lookups.Batches)),
+            string.Join(" · ", BuildEventDetailParts(batchIds, batch, primaryLabel, locationName, potSizeName, extraDetail, lookups.Batches)),
             lookups.Actors.GetValueOrDefault(ev.RecordedBy),
             batch.Id,
             batch.TraceabilityCode,
@@ -494,6 +494,7 @@ internal static class LifecycleTimelineBuilder
         string? primaryLabel,
         string? locationName,
         string? potSizeName,
+        string? extraDetail,
         Dictionary<Guid, Batch> batches)
     {
         var codes = batchIds.Select(id => batches.GetValueOrDefault(id)?.TraceabilityCode).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
@@ -501,35 +502,87 @@ internal static class LifecycleTimelineBuilder
         if (!string.IsNullOrWhiteSpace(primaryLabel)) details.Add($"Container {primaryLabel}");
         if (!string.IsNullOrWhiteSpace(locationName)) details.Add(locationName);
         if (!string.IsNullOrWhiteSpace(potSizeName)) details.Add(potSizeName);
+        if (!string.IsNullOrWhiteSpace(extraDetail)) details.Add(extraDetail);
         return details;
     }
 
-    private static (string StageLabel, string Headline, string? Delta) DescribeWorkEvent(
+    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail) DescribeWorkEvent(
         EventType type,
         int qty,
         string? label,
         string? location,
         string? potSize,
-        string batchCode) => type switch
+        Batch batch,
+        string payload)
+    {
+        var batchCode = batch.TraceabilityCode;
+        var extra = type is EventType.PrickedOut or EventType.PottedOn
+            && (EventStore.IsUncountedSource(payload) || EventStore.IsUncountedRemaining(payload))
+                ? "Rest of source tray left uncounted"
+                : null;
+
+        return type switch
         {
-            EventType.Sown => ("Sown", $"Sown into {label ?? batchCode}", qty > 0 ? $"{qty} seeds" : "Sown"),
-            EventType.Received => ("Arrived", $"Received {Math.Abs(qty)} plants into {label ?? batchCode}", qty > 0 ? $"+{qty} plants" : null),
-            EventType.CuttingsTaken => ("Cuttings", $"Took {Math.Abs(qty)} cuttings into {label ?? batchCode}", qty > 0 ? $"+{qty} cuttings" : null),
-            EventType.Germinated => ("Germinated", qty > 0 ? $"Germinated: {qty} seedlings" : $"Germination recorded on {label ?? batchCode}", qty > 0 ? $"{qty} emerged" : null),
-            EventType.PrickedOut => ("Pricked out", qty > 0 ? $"Pricked out {qty} seedlings" : $"Pricked out {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null),
-            EventType.PottedOn => ("Potted on", potSize is not null ? $"Potted on into {potSize}" : "Potted on", qty > 0 ? $"{qty} potted" : null),
-            EventType.Moved => ("Moved", location is not null ? $"Moved {label ?? "container"} to {location}" : $"Moved {label ?? "container"}", null),
-            EventType.Lost => ("Loss", qty != 0 ? $"Recorded loss of {Math.Abs(qty)} plants" : $"Recorded loss on {label ?? batchCode}", qty != 0 ? $"-{Math.Abs(qty)} lost" : null),
-            EventType.Split => ("Split", qty > 0 ? $"Split {qty} plants from {label ?? batchCode}" : $"Split container {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null),
-            EventType.Sold when qty > 0 => ("Credit note", $"Credited {qty} plants back to stock", $"+{qty} returned"),
-            EventType.Sold => ("Sold", $"Sold {Math.Abs(qty)} plants", qty != 0 ? $"-{Math.Abs(qty)} sold" : null),
-            EventType.StockCounted => ("Counted", $"Stock count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"{(qty >= 0 ? "+" : "")}{qty}" : "Checked"),
-            EventType.Treated => ("Treated", $"Treatment applied to {label ?? batchCode}", null),
-            EventType.Examined => ("Health check", $"Plant health check on {label ?? batchCode}", null),
-            EventType.Ready => ("Ready to sell", $"Marked {label ?? batchCode} ready for sale", null),
-            EventType.Note => ("Note", $"Note recorded on {label ?? batchCode}", null),
-            _ => ("Work", $"Updated {label ?? batchCode}", null),
+            EventType.Sown => DescribeSownEvent(qty, label, batch),
+            EventType.Received => ("Arrived", $"Received {Math.Abs(qty)} plants into {label ?? batchCode}", qty > 0 ? $"+{qty} plants" : null, null),
+            EventType.CuttingsTaken => ("Cuttings", $"Took {Math.Abs(qty)} cuttings into {label ?? batchCode}", qty > 0 ? $"+{qty} cuttings" : null, null),
+            EventType.Germinated => ("Germinated", qty > 0 ? $"Germinated: {qty} seedlings" : $"Germination recorded on {label ?? batchCode}", qty > 0 ? $"{qty} emerged" : null, null),
+            EventType.PrickedOut => ("Pricked out", qty > 0 ? $"Pricked out {qty} seedlings" : $"Pricked out {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, extra),
+            EventType.PottedOn => ("Potted on", potSize is not null ? $"Potted on into {potSize}" : "Potted on", qty > 0 ? $"{qty} potted" : null, extra),
+            EventType.Moved => ("Moved", location is not null ? $"Moved {label ?? "container"} to {location}" : $"Moved {label ?? "container"}", null, null),
+            EventType.Lost => ("Loss", qty != 0 ? $"Recorded loss of {Math.Abs(qty)} plants" : $"Recorded loss on {label ?? batchCode}", qty != 0 ? $"-{Math.Abs(qty)} lost" : null, null),
+            EventType.Split => ("Split", qty > 0 ? $"Split {qty} plants from {label ?? batchCode}" : $"Split container {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, null),
+            EventType.Sold when qty > 0 => ("Credit note", $"Credited {qty} plants back to stock", $"+{qty} returned", null),
+            EventType.Sold => ("Sold", $"Sold {Math.Abs(qty)} plants", qty != 0 ? $"-{Math.Abs(qty)} sold" : null, null),
+            EventType.StockCounted when EventStore.IsRough(payload) => ("Counted", $"Rough count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"~{(qty >= 0 ? "+" : "")}{qty}" : "Rough count", null),
+            EventType.StockCounted => ("Counted", $"Stock count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"{(qty >= 0 ? "+" : "")}{qty}" : "Checked", null),
+            EventType.Treated => ("Treated", $"Treatment applied to {label ?? batchCode}", null, null),
+            EventType.Examined => ("Health check", $"Plant health check on {label ?? batchCode}", null, null),
+            EventType.Ready => ("Ready to sell", $"Marked {label ?? batchCode} ready for sale", null, null),
+            EventType.Note => ("Note", $"Note recorded on {label ?? batchCode}", null, null),
+            _ => ("Work", $"Updated {label ?? batchCode}", null, null),
         };
+    }
+
+    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail) DescribeSownEvent(int qty, string? label, Batch batch)
+    {
+        var headline = $"Sown into {label ?? batch.TraceabilityCode}";
+        if (qty > 0)
+        {
+            return ("Sown", headline, $"{qty} seeds", null);
+        }
+
+        if (batch.SownAs == SownMeasure.About && batch.SownAmount is { } aboutCount)
+        {
+            return ("Sown", headline, string.Create(CultureInfo.InvariantCulture, $"About {aboutCount:0} seeds"), null);
+        }
+
+        if (batch.SownAs == SownMeasure.Grams && batch.SownAmount is { } grams)
+        {
+            return ("Sown", headline, string.Create(CultureInfo.InvariantCulture, $"{grams:0.###} g"), null);
+        }
+
+        if (batch.SownAs == SownMeasure.Packet)
+        {
+            var share = batch.PacketShare switch
+            {
+                PacketShare.Whole when batch.SownAmount is > 1m => string.Create(CultureInfo.InvariantCulture, $"{batch.SownAmount:0.###} whole packets"),
+                PacketShare.Whole => "Whole packet",
+                PacketShare.Half => "Half packet",
+                _ => "Part packet",
+            };
+            if (!string.IsNullOrWhiteSpace(batch.PacketSays))
+            {
+                return batch.PacketSays.Length <= 40
+                    ? ("Sown", headline, $"{share} ({batch.PacketSays})", null)
+                    : ("Sown", headline, share, $"Packet says {batch.PacketSays}");
+            }
+
+            return ("Sown", headline, share, null);
+        }
+
+        return ("Sown", headline, "Sown", null);
+    }
 
     private static void AddCostItems(
         List<LifecycleTimelineItem> items,

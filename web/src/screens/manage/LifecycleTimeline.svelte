@@ -82,6 +82,7 @@
   let linkingSeed = $state(false);
   let linkingBatchId = $state<string | null>(null);
   let editingBatchId = $state<string | null>(null);
+  let editingBatchInitialStep = $state<1 | 2 | 3>(1);
 
   // Seed stock inline form state
   let plants = $state<Schemas["PlantResponse"][]>([]);
@@ -235,6 +236,7 @@
     linkingSeed = false;
     linkingBatchId = null;
     editingBatchId = null;
+    editingBatchInitialStep = 1;
     problem = "";
   }
 
@@ -471,6 +473,7 @@
     if (item.editKind === "edit-batch" && item.batchId) {
       closeEditors();
       editingBatchId = item.batchId;
+      editingBatchInitialStep = item.eventType === "Sown" ? 2 : 1;
       openEditId = item.id;
       return;
     }
@@ -829,7 +832,9 @@
     if (item.editKind === "count-container") return "Adjust stock";
     if (item.editKind === "add-cost") return "Add cost";
     if (item.editKind === "edit-seed-stock") return "Edit seed stock";
-    if (item.editKind === "edit-batch") return "Edit batch";
+    if (item.editKind === "edit-batch") {
+      return item.eventType === "Sown" ? "Edit sowing" : "Edit batch";
+    }
     return "Edit details";
   }
 
@@ -1041,9 +1046,11 @@
           <div class="lifecycle-stat">
             <span class="muted">Growing now</span>
             <strong
-              >{summary.notCounted && summary.growingNow === 0
+              >{summary.notCounted && asNum(summary.growingNow) === 0
                 ? "Unmeasured"
-                : summary.growingNow}</strong
+                : summary.notCounted && asNum(summary.growingNow) > 0
+                  ? `${summary.growingNow}+`
+                  : summary.growingNow}</strong
             >
           </div>
           <div class="lifecycle-stat">
@@ -1453,6 +1460,7 @@
                     batchId={editingBatchId}
                     embedded={true}
                     canLinkPurchase={canUsePurchases}
+                    initialStep={editingBatchInitialStep}
                     onSaved={async (msg) => {
                       closeEditors();
                       notice = msg;
@@ -1715,7 +1723,11 @@
                     onclick={() => onOpenTray(container.labelCode)}
                   >
                     <ExternalLink size={15} aria-hidden="true" />
-                    Work on {container.labelCode} ({container.quantity})
+                    Work on {container.labelCode} ({container.notCounted
+                      ? "uncounted"
+                      : container.rough
+                        ? `about ${container.quantity}`
+                        : container.quantity})
                   </button>
                 {/each}
               {/if}

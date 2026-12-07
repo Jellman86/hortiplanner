@@ -213,5 +213,14 @@ describe("lifecycles helpers", () => {
       }),
     );
     expect(uncertainStops[1].sub).toBe("Check packet");
+
+    const partialUncountedStops = milestoneStops(
+      sampleSummary({
+        stage: "Growing",
+        growingNow: 24,
+        notCounted: true,
+      }),
+    );
+    expect(partialUncountedStops[4].sub).toBe("24+ live");
   });
 });

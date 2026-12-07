@@ -83,6 +83,7 @@ internal static partial class AssistantTools
                 batch = container.TraceabilityCode,
                 quantity = container.NotCounted ? (int?)null : container.Quantity,
                 notCounted = container.NotCounted,
+                rough = container.Rough,
                 stage = container.Stage?.ToString(),
                 place = container.LocationName,
                 pot = container.PotSizeName,
@@ -99,6 +100,7 @@ internal static partial class AssistantTools
             plant = batch.PlantName,
             source = batch.Source.ToString(),
             startedAt = batch.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            sown = FormatBatchSown(batch),
             seedStockUsed = batch.SeedStockUsed,
             originCountry = batch.OriginCountry,
             lot = batch.SourceReference,
@@ -109,6 +111,11 @@ internal static partial class AssistantTools
             lostTotal = batch.LostTotal,
             soldTotal = batch.SoldTotal,
         }).ToList();
+
+    private static string? FormatBatchSown(LifecycleBatch batch) =>
+        batch.SownQuantity is { } qty and > 0
+            ? $"{qty} seeds"
+            : DescribeSeedSown(true, SeedSown.For(true, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays));
 
     private static List<object> ShapeLifecycleTimeline(IReadOnlyList<LifecycleTimelineItem> items, ToolContext context)
     {

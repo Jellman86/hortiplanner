@@ -211,6 +211,8 @@ export function cleanInvoiceDescriptionForPlantSearch(
 
   let cleaned = original
     .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(?:PPP|PLANT\s+PASSPORT)\b[\s:.-].*$/i, " ")
+    .replace(/^\s*[A-Z]{2,8}[-/\s]?\d{1,5}[A-Z]?\b[\s:-]*/g, " ")
     .replace(/\btray(?:s)?\s+of\s+\d+\b/gi, " ")
     .replace(/\bx\s*\d+\b/gi, " ")
     .replace(/\b\d+\s*x\b/gi, " ")

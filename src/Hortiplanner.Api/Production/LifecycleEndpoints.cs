@@ -394,7 +394,8 @@ internal static class LifecycleEndpoints
                     Lost: group.Where(r => r.EffectiveType == EventType.Lost && r.QuantityChange < 0).Sum(r => -r.QuantityChange),
                     Sold: Math.Max(0, group.Where(r => r.EffectiveType == EventType.Sold).Sum(r => -r.QuantityChange)),
                     FirstAt: group.Min(r => r.EffectiveAt),
-                    LatestAt: group.Max(r => r.EffectiveAt)));
+                    LatestAt: group.Max(r => r.EffectiveAt),
+                    SownQuantity: group.Where(r => r.EffectiveType == EventType.Sown && r.QuantityChange > 0).Sum(r => r.QuantityChange)));
 
         return (summaries, activeBatches);
     }
@@ -938,13 +939,22 @@ internal static class LifecycleEndpoints
             ? []
             : await db.Containers.AsNoTracking().Where(c => containerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, cancellationToken);
         var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
+        var rough = containerIds.Count == 0 ? [] : await store.RoughlyCountedAsync(containerIds, cancellationToken);
         var places = await PlacePaths.LoadAsync(db, cancellationToken);
         var potSizes = await db.PotSizes.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
         var batchById = batches.ToDictionary(b => b.Id);
 
         var containerDtos = stockRows
             .Where(r => containersById.ContainsKey(r.ContainerId))
-            .Select(row => MapContainer(row, containersById[row.ContainerId], batchById[row.BatchId], placements.GetValueOrDefault(row.ContainerId), data.StagesByContainer.GetValueOrDefault(row.ContainerId), places, potSizes))
+            .Select(row => MapContainer(
+                row,
+                containersById[row.ContainerId],
+                batchById[row.BatchId],
+                placements.GetValueOrDefault(row.ContainerId),
+                data.StagesByContainer.GetValueOrDefault(row.ContainerId),
+                places,
+                potSizes,
+                rough.Contains((row.ContainerId, row.BatchId))))
             .OrderBy(c => c.LabelCode, StringComparer.Ordinal)
             .ToList();
 
@@ -959,7 +969,8 @@ internal static class LifecycleEndpoints
         ContainerPlacement? placement,
         ProductionEndpoints.StageReached? stage,
         Dictionary<Guid, string> places,
-        Dictionary<Guid, string> potSizes) => new(
+        Dictionary<Guid, string> potSizes,
+        bool rough) => new(
             row.ContainerId,
             container.LabelCode,
             container.Kind,
@@ -971,7 +982,8 @@ internal static class LifecycleEndpoints
             placement?.LocationId,
             placement?.LocationId is { } pid ? places.GetValueOrDefault(pid) : null,
             placement?.PotSizeId,
-            placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null);
+            placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null,
+            rough);
 
     private static LifecycleBatch MapBatch(Batch batch, SeedStockReads.SeedStockResponse? parentStock, OverviewData data, bool showCosts)
     {
@@ -1001,6 +1013,11 @@ internal static class LifecycleEndpoints
             activePurchase is not null,
             stockRows.Sum(r => r.Quantity),
             events?.Lost ?? 0,
-            events?.Sold ?? 0);
+            events?.Sold ?? 0,
+            batch.SownAs,
+            batch.SownAmount,
+            batch.PacketShare,
+            batch.PacketSays,
+            events is { SownQuantity: > 0 } ? events.SownQuantity : null);
     }
 }

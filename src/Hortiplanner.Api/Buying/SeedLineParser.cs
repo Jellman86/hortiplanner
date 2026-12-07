@@ -79,20 +79,47 @@ internal static partial class SeedLineParser
             || MatchGrams(description) is not null;
     }
 
+    private static readonly HashSet<string> LotStopwords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "below",
+        "above",
+        "lot",
+        "see",
+        "shown",
+        "attached",
+        "packet",
+        "label",
+        "tbc",
+        "none",
+        "n/a",
+        "na",
+        "number",
+        "no",
+        "ref",
+        "reference",
+    };
+
     public static DraftSeedDetails Parse(string description)
     {
         var original = description.Trim();
-        var working = original;
+        var working = InlinePassportBlockRegex().Replace(original, " ");
         var unsure = new List<string>();
         int? seedsPerPacket = null;
         string? packetSays = null;
         string? sourceRef = null;
         DateOnly? sowBy = null;
 
-        if (LotRegex().Match(working) is { Success: true } lotMatch)
+        foreach (Match lotMatch in LotRegex().Matches(working))
         {
-            sourceRef = lotMatch.Groups["lot"].Value.Trim();
+            var candidate = lotMatch.Groups["lot"].Value.Trim();
+            if (LotStopwords.Contains(candidate))
+            {
+                continue;
+            }
+
+            sourceRef = candidate;
             working = working.Remove(lotMatch.Index, lotMatch.Length);
+            break;
         }
 
         if (SowByRegex().Match(working) is { Success: true } sowByMatch)
@@ -207,7 +234,9 @@ internal static partial class SeedLineParser
 
     private static string CleanQuery(string working, string fallback)
     {
-        var cleaned = PacketNoiseRegex().Replace(working, " ");
+        var cleaned = InlinePassportBlockRegex().Replace(working, " ");
+        cleaned = LeadingSupplierCodeRegex().Replace(cleaned, string.Empty);
+        cleaned = PacketNoiseRegex().Replace(cleaned, " ");
         cleaned = SeparatorCleanupRegex().Replace(cleaned, " ").Trim(' ', '-', '–', '—', ',', ';', ':', '/');
         return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
@@ -256,6 +285,12 @@ internal static partial class SeedLineParser
 
     [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets|f1\s+hybrid)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex PacketNoiseRegex();
+
+    [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[^)]*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex InlinePassportBlockRegex();
+
+    [GeneratedRegex(@"^(?:[A-Z]{2,6}[\s\-]+\d{1,5}[A-Z]?|\d{1,5}[A-Z]{1,3})\s+", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex LeadingSupplierCodeRegex();
 
     [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SeparatorCleanupRegex();

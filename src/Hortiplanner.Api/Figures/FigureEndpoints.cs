@@ -26,7 +26,7 @@ internal static class FigureEndpoints
             .GroupBy(entry => batches[entry.Key].PlantId)
             .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Value));
 
-        var germinatedBatches = GerminatedBatches(events, reversed, lines, batches);
+        var germinatedBatches = GerminatedBatches(ledger, events, reversed, lines, batches);
 
         var perPlant = lines
             .GroupBy(row => batches[row.Line.BatchId].PlantId)
@@ -55,7 +55,12 @@ internal static class FigureEndpoints
     /// Seed batches that count towards germination: only once someone has recorded that they germinated. Seed sown by
     /// weight, by the packet or not known has no number of seeds to measure against, so it gives no rate.
     /// </summary>
-    private static HashSet<Guid> GerminatedBatches(Dictionary<Guid, EventFacts> events, HashSet<Guid> reversed, List<Row> lines, Dictionary<Guid, BatchFacts> batches)
+    private static HashSet<Guid> GerminatedBatches(
+        BatchLedger.Ledger ledger,
+        Dictionary<Guid, EventFacts> events,
+        HashSet<Guid> reversed,
+        List<Row> lines,
+        Dictionary<Guid, BatchFacts> batches)
     {
         var germinatedContainers = events.Values
             .Where(e => e.Type == EventType.Germinated && !reversed.Contains(e.Id) && e.ContainerId is not null)
@@ -67,13 +72,7 @@ internal static class FigureEndpoints
             .Where(row => row.Type == EventType.Lost
                 && EventStore.LostAll(row.Event.Payload)
                 && string.Equals(LossReasonOf(row.Event.Payload), nameof(LossReason.FailedToGerminate), StringComparison.Ordinal))
-            .Select(row => row.Line.BatchId);
-
-        // "About so many" can only be measured once someone has counted what came up, or none did.
-        var settled = events.Values
-            .Where(e => e.Type == EventType.StockCounted && !reversed.Contains(e.Id) && EventStore.CountOf(e.Payload) is not null)
-            .Select(e => EventStore.CountOf(e.Payload)!.BatchId)
-            .Concat(noneCameUp)
+            .Select(row => row.Line.BatchId)
             .ToHashSet();
 
         return lines
@@ -83,7 +82,7 @@ internal static class FigureEndpoints
             .Where(id => batches[id].SownAs switch
             {
                 null or SownMeasure.Counted => true,
-                SownMeasure.About => settled.Contains(id),
+                SownMeasure.About => BatchLedger.Settled(ledger, id),
                 _ => false,
             })
             .ToHashSet();
