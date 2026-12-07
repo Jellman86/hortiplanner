@@ -46,7 +46,7 @@ export const helpCopy = {
     newBatch:
       "Start a new batch of plants from seed, cuttings or bought-in plugs.",
     ask: "Ask a question in plain English about your plants, trays, places or recent nursery work.",
-    bell: "See anything that needs a look today, such as overdue jobs, low seed dates or missing costs.",
+    bell: "See anything that needs a look today, including overdue jobs, plant health checks, botanical names, Xylella checks, low seed dates or missing costs.",
     account:
       "Check who is signed in, switch between light and dark colours, or sign out.",
   },
@@ -265,7 +265,7 @@ export const helpCopy = {
   },
 
   resolve: {
-    tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays and missing batch links or costs here in one list.",
+    tab: "Work through sown seed packet checks, regulated seed passports, uncounted trays, missing batch links or costs, botanical names and Xylella checks here in one list.",
     confirmBalance:
       "Check the physical packet and confirm how much seed is left, or mark empty single packets finished so stock and batch costs stay accurate.",
     matchPlant:
@@ -278,6 +278,10 @@ export const helpCopy = {
       "Connect this batch to its seed stock or supplier invoice so records and plant passports stay joined up.",
     batchCost:
       "Enter what the seed or bought-in plants cost with any VAT included, or mark it free or unknown.",
+    botanicalName:
+      "Auto-fill botanical names from your seed stock descriptions, iNaturalist and GBIF, or match each plant to its species for Part A of a UK Plant Passport.",
+    xylellaCheck:
+      "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports. Bulk confirmation excludes GB high-risk host plants.",
   },
 
   startBatch: {

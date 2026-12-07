@@ -122,6 +122,9 @@ internal static partial class SeedPassportRules
     internal static bool IsReviewSpecies(string? botanicalName) =>
         Normalise(botanicalName) is { } botanical && ReviewSpecies.Any(species => MatchesPrefix(botanical, species));
 
+    internal static bool IsPartiallyRegulatedGenus(string? botanicalName) =>
+        Normalise(botanicalName) is { } botanical && IsUnresolvedPartiallyRegulatedGenus(botanical);
+
     internal static bool HasRegulatedDescription(string? description)
     {
         var normalised = Normalise(description);

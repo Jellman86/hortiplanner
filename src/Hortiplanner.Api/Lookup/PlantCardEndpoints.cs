@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,7 +48,8 @@ internal static class PlantCardEndpoints
             details?.SuggestedPosition,
             details?.SuggestedWatering,
             details?.SuggestedHardiness,
-            unavailable));
+            unavailable,
+            XylellaHostRules.IsHighRiskHost(SpeciesEndpoints.BotanicalNameFor(species), species.CommonName)));
     }
 
     private static async Task<IResult> GetCardAsync(
@@ -97,7 +99,8 @@ internal static class PlantCardEndpoints
             Article(details?.Description, details),
             Article(details?.GrowingText, details),
             notes,
-            unavailable));
+            unavailable,
+            species?.Rank));
     }
 
     private static async Task<IResult> AddNoteAsync(
@@ -143,8 +146,17 @@ internal static class PlantCardEndpoints
 
         var (details, _) = await SpeciesEnricher.FindOrFetchAsync(species, db, sources, configuration, clock, cancellationToken);
 
+        var resolvedBotanical = SpeciesEndpoints.BotanicalNameFor(species);
+        var speciesRank = !string.Equals(species.Rank, "genus", StringComparison.OrdinalIgnoreCase);
+
         plant.SpeciesId = species.Id;
-        plant.BotanicalName ??= species.AcceptedName ?? species.ScientificName;
+        if (string.IsNullOrWhiteSpace(plant.BotanicalName)
+            || !PassportParts.Botanical(plant.BotanicalName)
+            || (speciesRank && SpeciesEndpoints.IsGenusPlaceholder(plant.BotanicalName)))
+        {
+            plant.BotanicalName = resolvedBotanical;
+        }
+
         plant.Position ??= details?.SuggestedPosition;
         plant.Watering ??= details?.SuggestedWatering;
         plant.Hardiness ??= details?.SuggestedHardiness;
@@ -162,7 +174,8 @@ internal static class PlantCardEndpoints
         string? SuggestedPosition,
         string? SuggestedWatering,
         string? SuggestedHardiness,
-        bool Unavailable);
+        bool Unavailable,
+        bool HighRiskXylellaHost = false);
 
     internal sealed record PlantNoteResponse(Guid Id, string Text, string AddedBy, DateTimeOffset CreatedAt);
 
@@ -190,5 +203,6 @@ internal static class PlantCardEndpoints
         Credited? Description,
         Credited? Growing,
         IReadOnlyList<PlantNoteResponse> Notes,
-        bool LookupUnavailable);
+        bool LookupUnavailable,
+        string? SpeciesRank = null);
 }

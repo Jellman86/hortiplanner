@@ -16,6 +16,8 @@ export const resolveCategories: readonly ResolveCategory[] = [
   "TrayUncounted",
   "BatchProvenanceGap",
   "BatchCostMissing",
+  "PlantBotanicalMissing",
+  "PlantXylellaUnchecked",
 ] as const;
 
 export const resolveCategoryMeta: Record<
@@ -52,6 +54,16 @@ export const resolveCategoryMeta: Record<
     shortLabel: "Batch costs",
     help: "These batches do not have a seed or plant cost recorded yet.",
   },
+  PlantBotanicalMissing: {
+    label: "Botanical names",
+    shortLabel: "Botanical names",
+    help: "These active growing plants need a full botanical name (genus and species, or genus followed by sp.) for Part A of a UK Plant Passport.",
+  },
+  PlantXylellaUnchecked: {
+    label: "Xylella checks",
+    shortLabel: "Xylella checks",
+    help: "Confirm whether each active plant can carry Xylella fastidiosa for APHA plant health inspections and Plant Passport origin rules.",
+  },
 };
 
 export interface NormalizedResolveCounts {
@@ -61,6 +73,8 @@ export interface NormalizedResolveCounts {
   trayUncounted: number;
   batchProvenanceGap: number;
   batchCostMissing: number;
+  plantBotanicalMissing: number;
+  plantXylellaUnchecked: number;
 }
 
 export interface NormalizedResolveQueue {
@@ -79,6 +93,8 @@ export function emptyResolveQueue(): NormalizedResolveQueue {
       trayUncounted: 0,
       batchProvenanceGap: 0,
       batchCostMissing: 0,
+      plantBotanicalMissing: 0,
+      plantXylellaUnchecked: 0,
     },
     items: [],
   };
@@ -119,6 +135,8 @@ export function normalizeResolveQueue(raw: unknown): NormalizedResolveQueue {
     trayUncounted: 0,
     batchProvenanceGap: 0,
     batchCostMissing: 0,
+    plantBotanicalMissing: 0,
+    plantXylellaUnchecked: 0,
   };
 
   for (const item of items) {
@@ -140,6 +158,12 @@ export function normalizeResolveQueue(raw: unknown): NormalizedResolveQueue {
         break;
       case "BatchCostMissing":
         counts.batchCostMissing += 1;
+        break;
+      case "PlantBotanicalMissing":
+        counts.plantBotanicalMissing += 1;
+        break;
+      case "PlantXylellaUnchecked":
+        counts.plantXylellaUnchecked += 1;
         break;
     }
   }
@@ -168,6 +192,10 @@ export function categoryCount(
       return Number(counts.batchProvenanceGap);
     case "BatchCostMissing":
       return Number(counts.batchCostMissing);
+    case "PlantBotanicalMissing":
+      return Number(counts.plantBotanicalMissing ?? 0);
+    case "PlantXylellaUnchecked":
+      return Number(counts.plantXylellaUnchecked ?? 0);
   }
 }
 

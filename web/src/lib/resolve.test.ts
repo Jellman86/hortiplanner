@@ -49,6 +49,8 @@ const sampleItem = (
   botanicalName: null,
   hasPhoto: false,
   remainingUncertain: false,
+  suggestedBotanicalName: null,
+  xylellaHighRisk: false,
   ...overrides,
 });
 
@@ -71,6 +73,8 @@ describe("resolve queue helpers", () => {
         trayUncounted: 0,
         batchProvenanceGap: 0,
         batchCostMissing: 0,
+        plantBotanicalMissing: 0,
+        plantXylellaUnchecked: 0,
       },
       items: [
         sampleItem({
@@ -88,15 +92,30 @@ describe("resolve queue helpers", () => {
           category: "BatchCostMissing",
           traceabilityCode: "B000010",
         }),
+        sampleItem({
+          id: "PlantBotanicalMissing:1",
+          category: "PlantBotanicalMissing",
+          plantName: "Black-eyed Susan",
+          botanicalName: "Rudbeckia",
+          suggestedBotanicalName: "Rudbeckia hirta",
+        }),
+        sampleItem({
+          id: "PlantXylellaUnchecked:1",
+          category: "PlantXylellaUnchecked",
+          plantName: "Lavender 'Hidcote'",
+          xylellaHighRisk: true,
+        }),
         { id: "bad", category: "UnknownCategory" },
       ],
     };
 
     const queue = normalizeResolveQueue(raw);
-    expect(queue.totalCount).toBe(3);
+    expect(queue.totalCount).toBe(5);
     expect(queue.counts.seedBalanceUncertain).toBe(1);
     expect(queue.counts.trayUncounted).toBe(1);
     expect(queue.counts.batchCostMissing).toBe(1);
+    expect(queue.counts.plantBotanicalMissing).toBe(1);
+    expect(queue.counts.plantXylellaUnchecked).toBe(1);
 
     expect(
       activeCategories(queue).map((entry) => [entry.category, entry.count]),
@@ -104,12 +123,14 @@ describe("resolve queue helpers", () => {
       ["SeedBalanceUncertain", 1],
       ["TrayUncounted", 1],
       ["BatchCostMissing", 1],
+      ["PlantBotanicalMissing", 1],
+      ["PlantXylellaUnchecked", 1],
     ]);
 
-    expect(filterResolveItems(queue.items, "all")).toHaveLength(3);
+    expect(filterResolveItems(queue.items, "all")).toHaveLength(5);
     expect(
-      filterResolveItems(queue.items, "TrayUncounted").map((i) => i.id),
-    ).toEqual(["TrayUncounted:1"]);
+      filterResolveItems(queue.items, "PlantBotanicalMissing").map((i) => i.id),
+    ).toEqual(["PlantBotanicalMissing:1"]);
   });
 
   it("builds valid balance presets for packets, seeds and grams", () => {

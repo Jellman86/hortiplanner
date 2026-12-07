@@ -5,6 +5,8 @@
   import CircleHelp from "@lucide/svelte/icons/circle-help";
   import Gift from "@lucide/svelte/icons/gift";
   import Link2 from "@lucide/svelte/icons/link-2";
+  import Search from "@lucide/svelte/icons/search";
+  import SearchCheck from "@lucide/svelte/icons/search-check";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -32,6 +34,7 @@
     parseSeedsPerPacket,
     provenanceGapCopy,
     resolveCategoryMeta,
+    trayListText,
     trayStageLabel,
     type NormalizedResolveQueue,
     type ResolveFilter,
@@ -46,19 +49,29 @@
   import { sowByWords } from "../../lib/sowBy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { optional, unreachable, type Schemas } from "../../lib/types";
-  import { isRecorded, outcomeProblem, work } from "../../lib/work";
+  import {
+    hasFullBotanicalName,
+    isRecorded,
+    outcomeProblem,
+    work,
+    type PickedPlant,
+  } from "../../lib/work";
+  import { GB_HIGH_RISK_XYLELLA_SUMMARY } from "../../lib/xylella";
   import LinkBatchWizard from "./LinkBatchWizard.svelte";
+  import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
   import SeedPlantPicker from "./SeedPlantPicker.svelte";
 
   let {
     isOwner = false,
+    initialFilter = "all",
     onCountChanged,
     onOpenTray,
     onOpenLifecycle,
     onOpenSeedStock,
   }: {
     isOwner?: boolean;
+    initialFilter?: ResolveFilter;
     onCountChanged?: (count: number) => void;
     onOpenTray?: (containerLabel: string) => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
@@ -73,7 +86,7 @@
   let plantsLoaded = false;
   let suppliersLoaded = false;
 
-  let filter = $state<ResolveFilter>("all");
+  let filter = $derived<ResolveFilter>(initialFilter);
   let loading = $state(true);
   let busyId = $state<string | null>(null);
   let problem = $state("");
@@ -88,6 +101,8 @@
   let selectedPlants = $state<Record<string, string>>({});
   let trayCounts = $state<Record<string, string>>({});
   let costInputs = $state<Record<string, string>>({});
+  let botanicalInputs = $state<Record<string, string>>({});
+  let botanicalSearchOpen = $state<Record<string, boolean>>({});
   let linkingItem = $state<ResolveQueueItem | null>(null);
 
   // Inline received plant passport form (one open at a time)
@@ -114,9 +129,26 @@
         )
       : [],
   );
+  const botanicalMissingItems = $derived(
+    queue
+      ? queue.items.filter((item) => item.category === "PlantBotanicalMissing")
+      : [],
+  );
+  const nonHighRiskXylellaItems = $derived(
+    queue
+      ? queue.items.filter(
+          (item) =>
+            item.category === "PlantXylellaUnchecked" &&
+            !item.xylellaHighRisk &&
+            !!item.plantId,
+        )
+      : [],
+  );
 
   let bulkEmptyConfirm = $state(false);
+  let bulkXylellaConfirm = $state(false);
   let bulkBusy = $state(false);
+  let enrichBusy = $state(false);
 
   async function confirmAllSinglePacketsEmpty() {
     if (singlePacketUncertainItems.length === 0) return;
@@ -182,6 +214,13 @@
           !(item.id in selectedPlants)
         ) {
           selectedPlants[item.id] = "";
+        }
+        if (
+          item.category === "PlantBotanicalMissing" &&
+          !(item.id in botanicalInputs)
+        ) {
+          botanicalInputs[item.id] =
+            item.suggestedBotanicalName ?? item.botanicalName ?? "";
         }
       }
 
@@ -261,6 +300,9 @@
       case "BatchProvenanceGap":
       case "BatchCostMissing":
         return `${item.plantName ?? "Batch"}, batch ${item.traceabilityCode ?? ""}`;
+      case "PlantBotanicalMissing":
+      case "PlantXylellaUnchecked":
+        return item.plantName ?? "Plant";
     }
   }
 
@@ -675,6 +717,192 @@
       `You've said nobody knows what batch ${item.traceabilityCode} cost.`,
     );
   }
+
+  async function enrichAllBotanicalNames() {
+    enrichBusy = true;
+    problem = "";
+    said = "";
+
+    try {
+      const { data, response } = await api.POST(
+        "/api/plants/enrich-botanical",
+        {
+          body: {},
+        },
+      );
+
+      if (!response.ok || !data) {
+        problem =
+          "Botanical names couldn't be enriched just now. Please try again in a minute.";
+        return;
+      }
+
+      await load();
+      void loadNeeds();
+
+      const updated = Number(data.updatedCount ?? 0);
+      const remaining = Number(data.remainingCount ?? 0);
+      if (updated > 0 && remaining === 0) {
+        said = `Filled in botanical names for all ${updated} ${updated === 1 ? "plant" : "plants"}.`;
+      } else if (updated > 0) {
+        said = `Updated ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+      } else {
+        said = `No automatic species match was found for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Match from the plant lists or enter genus and species below.`;
+      }
+    } catch {
+      problem = unreachable;
+    } finally {
+      enrichBusy = false;
+    }
+  }
+
+  async function savePlantBotanical(
+    item: ResolveQueueItem,
+    overrideName?: string,
+  ) {
+    if (!item.plantId) return;
+    const raw = (overrideName ?? botanicalInputs[item.id] ?? "").trim();
+    if (!hasFullBotanicalName(raw)) {
+      problems[item.id] =
+        'Enter genus and species, or genus followed by "sp.".';
+      await tick();
+      document.getElementById(`resolve-botanical-${item.id}`)?.focus();
+      return;
+    }
+
+    busyId = item.id;
+    said = "";
+    problems[item.id] = "";
+
+    try {
+      const { response } = await api.PATCH("/api/plants/{id}/compliance", {
+        params: { path: { id: item.plantId } },
+        body: {
+          setBotanicalName: true,
+          botanicalName: raw,
+          setXylellaHost: false,
+        },
+      });
+
+      if (!response.ok) {
+        problems[item.id] =
+          response.status === 400
+            ? 'Enter genus and species, or genus followed by "sp.".'
+            : "That botanical name couldn't be saved just now. Please try again.";
+        return;
+      }
+
+      botanicalSearchOpen[item.id] = false;
+      await resolved(
+        item,
+        `${itemHeading(item)} botanical name saved as ${raw}.`,
+      );
+    } catch {
+      problems[item.id] = unreachable;
+    } finally {
+      busyId = null;
+    }
+  }
+
+  async function linkPlantSpecies(item: ResolveQueueItem, picked: PickedPlant) {
+    if (picked.kind !== "species" || !item.plantId) return;
+    busyId = item.id;
+    said = "";
+    problems[item.id] = "";
+
+    try {
+      const { response } = await api.PUT("/api/plants/{id}/species", {
+        params: { path: { id: item.plantId } },
+        body: { speciesId: picked.id },
+      });
+
+      if (!response.ok) {
+        problems[item.id] =
+          "That species couldn't be linked just now. Please try again.";
+        return;
+      }
+
+      botanicalSearchOpen[item.id] = false;
+      await resolved(
+        item,
+        `Matched ${itemHeading(item)} to ${picked.scientificName}.`,
+      );
+    } catch {
+      problems[item.id] = unreachable;
+    } finally {
+      busyId = null;
+    }
+  }
+
+  async function savePlantXylella(
+    item: ResolveQueueItem,
+    xylellaHost: boolean,
+  ) {
+    if (!item.plantId) return;
+    busyId = item.id;
+    said = "";
+    problems[item.id] = "";
+
+    try {
+      const { response } = await api.PATCH("/api/plants/{id}/compliance", {
+        params: { path: { id: item.plantId } },
+        body: {
+          setBotanicalName: false,
+          setXylellaHost: true,
+          xylellaHost,
+        },
+      });
+
+      if (!response.ok) {
+        problems[item.id] =
+          "That Xylella check couldn't be saved just now. Please try again.";
+        return;
+      }
+
+      await resolved(
+        item,
+        `${itemHeading(item)} marked as ${xylellaHost ? "a Xylella host" : "not a Xylella host"}.`,
+      );
+    } catch {
+      problems[item.id] = unreachable;
+    } finally {
+      busyId = null;
+    }
+  }
+
+  async function confirmNonHighRiskNotXylella() {
+    const ids = nonHighRiskXylellaItems
+      .map((item) => item.plantId)
+      .filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return;
+
+    bulkBusy = true;
+    problem = "";
+    said = "";
+
+    try {
+      const { data, response } = await api.POST("/api/plants/confirm-xylella", {
+        body: { plantIds: ids, xylellaHost: false },
+      });
+
+      if (!response.ok) {
+        problem =
+          "Xylella checks couldn't be saved just now. Please try again.";
+        return;
+      }
+
+      bulkXylellaConfirm = false;
+      await load();
+      void loadNeeds();
+
+      const count = Number(data?.updatedCount ?? ids.length);
+      said = `Confirmed ${count} non-high-risk ${count === 1 ? "plant" : "plants"} as not Xylella hosts.`;
+    } catch {
+      problem = unreachable;
+    } finally {
+      bulkBusy = false;
+    }
+  }
 </script>
 
 <section class="resolve-queue stack" aria-labelledby="resolve-queue-heading">
@@ -781,6 +1009,73 @@
             Mark all single packets empty ({singlePacketUncertainItems.length})
           </button>
         {/if}
+      </div>
+    {/if}
+
+    {#if (filter === "all" || filter === "PlantBotanicalMissing") && botanicalMissingItems.length > 0}
+      <div class="card row resolve-bulk-bar">
+        <span>
+          {botanicalMissingItems.length} growing {botanicalMissingItems.length ===
+          1
+            ? "plant needs"
+            : "plants need"} a full botanical name for UK Plant Passports.
+        </span>
+        <button
+          type="button"
+          class="secondary"
+          disabled={bulkBusy || enrichBusy || !!busyId}
+          use:tooltip={helpCopy.resolve.botanicalName}
+          onclick={enrichAllBotanicalNames}
+        >
+          <SearchCheck size={16} aria-hidden="true" />
+          {enrichBusy
+            ? "Enriching botanical names…"
+            : "Auto-fill botanical names"}
+        </button>
+      </div>
+    {/if}
+
+    {#if (filter === "all" || filter === "PlantXylellaUnchecked") && nonHighRiskXylellaItems.length >= 2}
+      <div class="card stack resolve-bulk-bar">
+        <div class="row resolve-bulk-row">
+          <span>
+            {nonHighRiskXylellaItems.length} unchecked plants are not on the GB high-risk
+            Xylella host list.
+          </span>
+          {#if bulkXylellaConfirm}
+            <div class="row">
+              <button
+                type="button"
+                disabled={bulkBusy || enrichBusy}
+                onclick={confirmNonHighRiskNotXylella}
+              >
+                <CheckCircle2 size={16} aria-hidden="true" />
+                Confirm all {nonHighRiskXylellaItems.length} not Xylella hosts
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                disabled={bulkBusy}
+                onclick={() => (bulkXylellaConfirm = false)}
+              >
+                Cancel
+              </button>
+            </div>
+          {:else}
+            <button
+              type="button"
+              class="secondary"
+              disabled={bulkBusy || enrichBusy || !!busyId}
+              use:tooltip={helpCopy.resolve.xylellaCheck}
+              onclick={() => (bulkXylellaConfirm = true)}
+            >
+              Mark {nonHighRiskXylellaItems.length} non-high-risk plants as not hosts
+            </button>
+          {/if}
+        </div>
+        <p class="muted resolve-bulk-note">
+          Excludes high-risk Xylella hosts: {GB_HIGH_RISK_XYLELLA_SUMMARY}.
+        </p>
       </div>
     {/if}
 
@@ -892,6 +1187,29 @@
                     item.trays ?? [],
                   )}
                 </p>
+              {:else if item.category === "PlantBotanicalMissing"}
+                <p class="muted">
+                  {item.botanicalName?.trim()
+                    ? `Currently "${item.botanicalName.trim()}" (only one word).`
+                    : "No botanical name recorded yet."}{(item.trays?.length ??
+                    0) > 0
+                    ? ` Growing in ${item.trays!.length === 1 ? "tray" : "trays"} ${trayListText(item.trays!)}.`
+                    : ""}
+                </p>
+              {:else if item.category === "PlantXylellaUnchecked"}
+                <p class="muted">
+                  {item.botanicalName?.trim()
+                    ? `${item.botanicalName.trim()} · `
+                    : ""}{(item.trays?.length ?? 0) > 0
+                    ? `Growing in ${item.trays!.length === 1 ? "tray" : "trays"} ${trayListText(item.trays!)}`
+                    : "In your plant list"}
+                </p>
+                {#if item.xylellaHighRisk}
+                  <p class="xylella-risk-note">
+                    GB high-risk Xylella fastidiosa host. Check and confirm
+                    before issuing UK Plant Passports.
+                  </p>
+                {/if}
               {/if}
             </div>
           </div>
@@ -1302,6 +1620,103 @@
                 I don't know
               </button>
             </div>
+          {:else if item.category === "PlantBotanicalMissing"}
+            <div class="resolve-actions">
+              {#if item.suggestedBotanicalName}
+                <button
+                  type="button"
+                  disabled={itemBusy}
+                  use:tooltip={helpCopy.resolve.botanicalName}
+                  onclick={() =>
+                    savePlantBotanical(item, item.suggestedBotanicalName!)}
+                >
+                  <Check size={16} aria-hidden="true" />
+                  Use "{item.suggestedBotanicalName}"
+                </button>
+              {/if}
+              <button
+                type="button"
+                class="secondary"
+                disabled={itemBusy}
+                aria-expanded={Boolean(botanicalSearchOpen[item.id])}
+                onclick={() =>
+                  (botanicalSearchOpen[item.id] =
+                    !botanicalSearchOpen[item.id])}
+              >
+                <Search size={16} aria-hidden="true" />
+                Match from plant lists
+              </button>
+            </div>
+
+            {#if botanicalSearchOpen[item.id]}
+              <div class="resolve-subform stack">
+                <PlantSearch
+                  recent={[]}
+                  speciesOnly
+                  embedded
+                  initialQuery={item.botanicalName
+                    ?.trim()
+                    .replace(/\s+sp\.?$/i, "") ||
+                    item.plantName ||
+                    ""}
+                  label="Choose the species for this plant"
+                  onPick={(picked) => void linkPlantSpecies(item, picked)}
+                />
+              </div>
+            {/if}
+
+            <form
+              class="resolve-inline-form"
+              onsubmit={(event) => {
+                event.preventDefault();
+                void savePlantBotanical(item);
+              }}
+            >
+              <label for="resolve-botanical-{item.id}">
+                Botanical name (genus and species)
+              </label>
+              <div class="resolve-entry">
+                <input
+                  id="resolve-botanical-{item.id}"
+                  bind:value={botanicalInputs[item.id]}
+                  autocomplete="off"
+                  placeholder="e.g. Rudbeckia hirta or Primula sp."
+                  aria-describedby={problems[item.id]
+                    ? `resolve-problem-${item.id}`
+                    : undefined}
+                />
+                <button
+                  type="submit"
+                  class={item.suggestedBotanicalName ? "secondary" : undefined}
+                  disabled={itemBusy}
+                >
+                  <Check size={16} aria-hidden="true" />
+                  Save botanical name
+                </button>
+              </div>
+            </form>
+          {:else if item.category === "PlantXylellaUnchecked"}
+            <div class="resolve-actions">
+              <button
+                type="button"
+                class={item.xylellaHighRisk ? "secondary" : undefined}
+                disabled={itemBusy}
+                use:tooltip={helpCopy.resolve.xylellaCheck}
+                onclick={() => savePlantXylella(item, false)}
+              >
+                <Check size={16} aria-hidden="true" />
+                No, not a host
+              </button>
+              <button
+                type="button"
+                class={item.xylellaHighRisk ? undefined : "secondary"}
+                disabled={itemBusy}
+                onclick={() => savePlantXylella(item, true)}
+              >
+                <ShieldCheck size={16} aria-hidden="true" />
+                Yes, Xylella host
+              </button>
+            </div>
           {/if}
         </li>
       {/each}
@@ -1458,6 +1873,31 @@
     flex: 1 1 8rem;
     max-width: 14rem;
     min-width: 0;
+  }
+
+  .resolve-bulk-row {
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .resolve-bulk-note {
+    margin: 0;
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  .xylella-risk-note {
+    display: inline-block;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid var(--callout-warm-border);
+    border-radius: 0.45rem;
+    background: var(--callout-warm);
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
   }
 
   @container page (max-width: 32rem) {

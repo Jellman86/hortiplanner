@@ -210,6 +210,10 @@
         return { name: "settings", page: "data" };
       case "nursery":
         return { name: "settings", page: "nursery" };
+      case "register":
+        return { name: "manage", section: "register" };
+      case "plants":
+        return { name: "manage", section: "plants" };
       case "production":
         return { name: "manage", section: "lifecycles" };
       case "seed-stock":

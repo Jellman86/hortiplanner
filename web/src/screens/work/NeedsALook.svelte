@@ -8,7 +8,7 @@
   import type { LifecycleRef } from "../../lib/lifecycles";
   import { levelClass, placeNames, type Alert } from "../../lib/needs";
   import { loadNeeds, needs } from "../../lib/needs.svelte";
-  import { normalizeResolveQueue } from "../../lib/resolve";
+  import { normalizeResolveQueue, type ResolveFilter } from "../../lib/resolve";
   import { tooltip } from "../../lib/tooltip.svelte";
   import ResolveQueue from "./ResolveQueue.svelte";
 
@@ -34,6 +34,7 @@
   } = $props();
 
   let tab = $derived<"alerts" | "resolve">(initialTab);
+  let resolveFilter = $state<ResolveFilter>("all");
   let resolveCount = $state(0);
 
   async function refreshResolveCount() {
@@ -69,12 +70,28 @@
       : `${dayLabel(isoDay(when))} at ${time}`;
   });
 
-  function handleAlertAction(where: string) {
-    if (where === "resolve") {
+  function resolveFilterForAlert(kind: string): ResolveFilter {
+    switch (kind) {
+      case "SeedPassportMissing":
+        return "SeedPassportMissing";
+      case "BatchProvenanceGap":
+        return "BatchProvenanceGap";
+      case "BotanicalNamesMissing":
+        return "PlantBotanicalMissing";
+      case "XylellaChecksMissing":
+        return "PlantXylellaUnchecked";
+      default:
+        return "all";
+    }
+  }
+
+  function handleAlertAction(alert: Alert) {
+    if (alert.where === "resolve") {
+      resolveFilter = resolveFilterForAlert(alert.kind);
       tab = "resolve";
       return;
     }
-    onGo(where);
+    onGo(alert.where);
   }
 </script>
 
@@ -97,7 +114,10 @@
       type="button"
       aria-pressed={tab === "resolve"}
       use:tooltip={helpCopy.resolve.tab}
-      onclick={() => (tab = "resolve")}
+      onclick={() => {
+        resolveFilter = "all";
+        tab = "resolve";
+      }}
     >
       Missing details
       {#if resolveCount > 0}
@@ -109,6 +129,7 @@
   {#if tab === "resolve"}
     <ResolveQueue
       {isOwner}
+      initialFilter={resolveFilter}
       onCountChanged={(count) => (resolveCount = count)}
       {onOpenTray}
       {onOpenLifecycle}
@@ -135,10 +156,7 @@
           <div class="card alert-card {levelClass(alert)}">
             <strong>{alert.title}</strong>
             <span class="muted">{alert.why}</span>
-            <button
-              class="secondary"
-              onclick={() => handleAlertAction(alert.where)}
-            >
+            <button class="secondary" onclick={() => handleAlertAction(alert)}>
               Go to {placeNames[alert.where] ?? alert.where}
               <ArrowRight size={16} aria-hidden="true" />
             </button>
@@ -153,7 +171,10 @@
             <button
               type="button"
               class="secondary"
-              onclick={() => (tab = "resolve")}
+              onclick={() => {
+                resolveFilter = "all";
+                tab = "resolve";
+              }}
             >
               Open Missing details ({resolveCount})
               <ArrowRight size={16} aria-hidden="true" />

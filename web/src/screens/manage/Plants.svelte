@@ -18,7 +18,12 @@
     promptForSeedPassport,
   } from "../../lib/seedPassport";
   import { tooltip } from "../../lib/tooltip.svelte";
-  import { plantName, type PickedPlant } from "../../lib/work";
+  import {
+    formatSpeciesBotanical,
+    plantName,
+    type PickedPlant,
+  } from "../../lib/work";
+  import { isHighRiskXylellaHost } from "../../lib/xylella";
   import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
   import Loading from "../work/Loading.svelte";
@@ -64,6 +69,7 @@
   let editing = $state<string | null>(null);
   let species = $state<SpeciesPick | null>(null);
   let details = $state<Schemas["SpeciesDetailsResponse"] | null>(null);
+  let suggestedXylella = $state(false);
   let gathering = $state(false);
   let showForm = $state(false);
   // svelte-ignore state_referenced_locally
@@ -203,6 +209,7 @@
     editing = null;
     species = null;
     details = null;
+    suggestedXylella = false;
     gathering = false;
     showForm = false;
     trail = [];
@@ -222,6 +229,7 @@
     prices = {};
     editing = null;
     details = null;
+    suggestedXylella = false;
 
     if (choice.kind === "new") {
       species = null;
@@ -234,7 +242,10 @@
 
     species = choice;
     form.commonName = choice.commonName ?? choice.scientificName;
-    form.botanicalName = choice.scientificName;
+    form.botanicalName = formatSpeciesBotanical(
+      choice.scientificName,
+      choice.rank,
+    );
     showForm = true;
 
     gathering = true;
@@ -251,6 +262,10 @@
           form.position = form.position || (data?.suggestedPosition ?? "");
           form.watering = form.watering || (data?.suggestedWatering ?? "");
           form.hardiness = form.hardiness || (data?.suggestedHardiness ?? "");
+          if (data?.highRiskXylellaHost && form.xylellaHost === null) {
+            form.xylellaHost = true;
+            suggestedXylella = true;
+          }
         }
       } finally {
         if (species?.id === choice.id) {
@@ -264,6 +279,7 @@
     editing = plant.id;
     species = null;
     details = null;
+    suggestedXylella = false;
     form = {
       commonName: plant.commonName,
       variety: plant.variety ?? "",
@@ -310,7 +326,11 @@
     return attempt(async () => {
       const { response } = species
         ? await api.POST("/api/plants/from-species", {
-            body: { ...shared, speciesId: species.id },
+            body: {
+              ...shared,
+              botanicalName: optional(form.botanicalName),
+              speciesId: species.id,
+            },
           })
         : editing
           ? await api.PUT("/api/plants/{id}", {
@@ -424,7 +444,14 @@
           <PlantHero url={species.photoUrl} credit={species.credit} />
           <div class="plant-title">
             <h2>{species.commonName ?? species.scientificName}</h2>
-            <p class="plant-botanical"><em>{species.scientificName}</em></p>
+            <p class="plant-botanical">
+              <em
+                >{formatSpeciesBotanical(
+                  species.scientificName,
+                  species.rank,
+                )}</em
+              >
+            </p>
           </div>
 
           {#if details?.family || details?.nativeToUk != null}
@@ -470,11 +497,9 @@
               >
             {/if}
             <label>Variety <input bind:value={form.variety} /></label>
-            {#if !species}
-              <label
-                >Botanical name <input bind:value={form.botanicalName} /></label
-              >
-            {/if}
+            <label
+              >Botanical name <input bind:value={form.botanicalName} /></label
+            >
             <label>Category <input bind:value={form.category} /></label>
           </div>
         </fieldset>
@@ -548,12 +573,20 @@
               <select
                 id="plant-xylella-host"
                 bind:value={form.xylellaHost}
+                class:suggested={suggestedXylella && form.xylellaHost === true}
+                onchange={() => (suggestedXylella = false)}
                 use:tooltip={helpCopy.terms.xylellaHost}
               >
                 <option value={null}>Not checked yet</option>
                 <option value={true}>Yes</option>
                 <option value={false}>No</option>
               </select>
+              {#if isHighRiskXylellaHost(form.botanicalName, form.commonName)}
+                <p class="muted field-note">
+                  This plant is on the GB high-risk Xylella fastidiosa host
+                  list.
+                </p>
+              {/if}
             </div>
             <div class="tick-with-help">
               <label class="tick">
@@ -700,6 +733,11 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+  }
+
+  .field-note {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
   }
 
   .label-with-help,

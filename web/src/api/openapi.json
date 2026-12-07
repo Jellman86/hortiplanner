@@ -3037,6 +3037,103 @@
         }
       }
     },
+    "/api/plants/{id}/compliance": {
+      "patch": {
+        "tags": [
+          "CatalogueEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlantComplianceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/plants/confirm-xylella": {
+      "post": {
+        "tags": [
+          "CatalogueEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmXylellaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmXylellaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plants/enrich-botanical": {
+      "post": {
+        "tags": [
+          "CatalogueEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EnrichBotanicalRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichBotanicalResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/plants/{id}/archive": {
       "post": {
         "tags": [
@@ -10078,6 +10175,41 @@
           }
         }
       },
+      "ConfirmXylellaRequest": {
+        "required": [
+          "plantIds",
+          "xylellaHost"
+        ],
+        "type": "object",
+        "properties": {
+          "plantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "xylellaHost": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmXylellaResponse": {
+        "required": [
+          "updatedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "updatedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ConsignmentAdded": {
         "required": [
           "id",
@@ -11623,6 +11755,84 @@
             "items": {
               "$ref": "#/components/schemas/KnownEmailRecipient"
             }
+          }
+        }
+      },
+      "EnrichBotanicalRequest": {
+        "type": "object",
+        "properties": {
+          "plantIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "EnrichBotanicalResponse": {
+        "required": [
+          "updatedCount",
+          "remainingCount",
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "updatedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remainingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnrichedBotanicalItem"
+            }
+          }
+        }
+      },
+      "EnrichedBotanicalItem": {
+        "required": [
+          "plantId",
+          "plantName",
+          "previousBotanicalName",
+          "botanicalName",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "previousBotanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalName": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
           }
         }
       },
@@ -16560,6 +16770,37 @@
           },
           "lookupUnavailable": {
             "type": "boolean"
+          },
+          "speciesRank": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PlantComplianceRequest": {
+        "type": "object",
+        "properties": {
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setBotanicalName": {
+            "type": "boolean",
+            "default": false
+          },
+          "xylellaHost": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "setXylellaHost": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16726,6 +16967,12 @@
           },
           "vatBand": {
             "$ref": "#/components/schemas/VatBand"
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18512,7 +18759,9 @@
           "SeedPassportMissing",
           "TrayUncounted",
           "BatchProvenanceGap",
-          "BatchCostMissing"
+          "BatchCostMissing",
+          "PlantBotanicalMissing",
+          "PlantXylellaUnchecked"
         ]
       },
       "ResolveQueueCounts": {
@@ -18573,6 +18822,24 @@
               "string"
             ],
             "format": "int32"
+          },
+          "plantBotanicalMissing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "plantXylellaUnchecked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -18822,6 +19089,16 @@
             "type": "boolean"
           },
           "remainingUncertain": {
+            "type": "boolean",
+            "default": false
+          },
+          "suggestedBotanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "xylellaHighRisk": {
             "type": "boolean",
             "default": false
           }
@@ -20273,6 +20550,10 @@
           },
           "unavailable": {
             "type": "boolean"
+          },
+          "highRiskXylellaHost": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

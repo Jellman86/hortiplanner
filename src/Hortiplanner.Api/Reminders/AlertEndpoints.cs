@@ -18,6 +18,7 @@ namespace Hortiplanner.Api.Reminders;
 internal static class AlertEndpoints
 {
     private const int RenewalWarningDays = 42;
+    private const int ExaminationStaleDays = 14;
     private const int ReadyTooLongDays = 28;
     internal const int UncountedTooLongDays = 21;
     private const int JobLateDays = 2;
@@ -44,12 +45,19 @@ internal static class AlertEndpoints
         var alerts = new List<Alert>();
 
         // Nothing is raised about a part of Hortiplanner the owner has turned off.
-        var off = (await db.GetNurserySettingsAsync(cancellationToken)).FeaturesOff;
+        var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        var off = settings.FeaturesOff;
+        var liveStock = await store.GetStockAsync(cancellationToken);
+        var passportsOn = !off.Contains(NurseryFeature.Passports);
 
         if (forOwner)
         {
             alerts.AddIfAny(await BackupsAsync(db, clock, cancellationToken));
-            alerts.AddIfAny(off.Contains(NurseryFeature.Passports) ? null : await RenewalAsync(db, today, cancellationToken));
+            if (passportsOn)
+            {
+                alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, liveStock.Count > 0, cancellationToken));
+            }
+
             alerts.AddIfAny(off.Contains(NurseryFeature.Invoices) ? null : await OverdueInvoicesAsync(db, today, cancellationToken));
         }
 
@@ -59,10 +67,19 @@ internal static class AlertEndpoints
             alerts.AddIfAny(await DueJobsAsync(db, today, cancellationToken));
         }
 
-        var trays = await TraysAsync(db, store, clock, cancellationToken);
+        var trays = await TraysAsync(liveStock, db, clock, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
 
-        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, !off.Contains(NurseryFeature.Passports), cancellationToken));
+        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, cancellationToken));
+
+        if (forOwner)
+        {
+            alerts.AddIfAny(await BatchProvenanceAlertAsync(liveStock, db, cancellationToken));
+            if (passportsOn)
+            {
+                alerts.AddRange(await PlantComplianceAlertsAsync(liveStock, db, cancellationToken));
+            }
+        }
 
         // Tidying up comes last.
         alerts.AddIfAny(forOwner && !off.Contains(NurseryFeature.Costs) ? await NoCostAsync(db, clock, cancellationToken) : null);
@@ -124,11 +141,73 @@ internal static class AlertEndpoints
                 "Tidy");
     }
 
-    private static async Task<Alert?> RenewalAsync(HortiplannerDbContext db, DateOnly today, CancellationToken cancellationToken)
+    private static async Task<List<Alert>> PlantHealthAlertsAsync(
+        HortiplannerDbContext db,
+        NurserySettings settings,
+        TimeProvider clock,
+        DateOnly today,
+        bool hasActiveTrays,
+        CancellationToken cancellationToken)
     {
-        var renews = (await db.GetNurserySettingsAsync(cancellationToken)).AuthorisationRenewsOn;
+        var alerts = new List<Alert>();
+        var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        if (holds.Count > 0)
+        {
+            alerts.Add(new Alert(
+                "PlantHealthHold",
+                $"{Plural(holds.Count, "tray is", "trays are")} on a plant health hold",
+                "Keep held plants isolated and check the register before moving or selling them.",
+                "register",
+                holds.Count,
+                "Problem"));
+        }
 
-        if (renews is not { } date || date > today.AddDays(RenewalWarningDays))
+        if (hasActiveTrays)
+        {
+            alerts.AddIfAny(OperatorRegistrationAlert(settings));
+        }
+
+        alerts.AddIfAny(RenewalAlert(settings, today));
+
+        if (hasActiveTrays && holds.Count == 0)
+        {
+            alerts.AddIfAny(await CropHealthCheckAlertAsync(db, clock, cancellationToken));
+        }
+
+        return alerts;
+    }
+
+    private static Alert? OperatorRegistrationAlert(NurserySettings settings)
+    {
+        var partBMissing = PassportEndpoints.PartB(settings.RegistrationNumber) is null;
+        var renewalMissing = settings.AuthorisationRenewsOn is null;
+        if (!partBMissing && !renewalMissing)
+        {
+            return null;
+        }
+
+        var (title, why, level) = (partBMissing, renewalMissing) switch
+        {
+            (true, true) => (
+                "Your APHA registration and renewal date are missing",
+                "Add your operator registration number and authorisation renewal date under Settings, Nursery details before issuing plant passports.",
+                "Problem"),
+            (true, false) => (
+                "Your APHA operator registration number is missing",
+                "Add your professional operator registration number under Settings, Nursery details so Part B can print on UK Plant Passports.",
+                "Problem"),
+            _ => (
+                "Your authorisation renewal date is missing",
+                "Record when your plant health passport authorisation renews under Settings, Nursery details.",
+                "Soon"),
+        };
+
+        return new Alert("OperatorRegistrationMissing", title, why, "nursery", 1, level);
+    }
+
+    private static Alert? RenewalAlert(NurserySettings settings, DateOnly today)
+    {
+        if (settings.AuthorisationRenewsOn is not { } date || date > today.AddDays(RenewalWarningDays))
         {
             return null;
         }
@@ -141,6 +220,41 @@ internal static class AlertEndpoints
                 : $"It's due on {Day(date)}, which is in {Plural(days, "day", "days")}. Book the inspection, and once it's renewed, add the next date in Nursery details.";
 
         return new Alert("Authorisation", "Your plant health authorisation needs renewing", why, "nursery", 1, days < 0 ? "Problem" : "Soon");
+    }
+
+    private static async Task<Alert?> CropHealthCheckAlertAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var standingExamEvents = await db.Events.AsNoTracking()
+            .Where(e => e.Type == EventType.Examined && !db.Events.Any(c => c.CorrectsEventId == e.Id))
+            .OrderByDescending(e => e.OccurredAt)
+            .ThenByDescending(e => e.RecordedAt)
+            .ThenByDescending(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+        var latestExam = standingExamEvents.FirstOrDefault(PlantHealth.IsRecordedExamination);
+        if (latestExam is null)
+        {
+            return new Alert(
+                "CropHealthCheckDue",
+                "No crop health check recorded yet",
+                "Active trays are growing, but no routine plant health examination has been recorded yet. Open a tray to record a check.",
+                "register",
+                1,
+                "Soon");
+        }
+
+        if (clock.GetUtcNow() - latestExam.OccurredAt <= TimeSpan.FromDays(ExaminationStaleDays))
+        {
+            return null;
+        }
+
+        return new Alert(
+            "CropHealthCheckDue",
+            "Your crop health check is overdue",
+            $"The latest routine plant health examination was over {ExaminationStaleDays} days ago. Record a fresh check on an active tray.",
+            "register",
+            1,
+            "Soon");
     }
 
     private static async Task<Alert?> NoCostAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
@@ -192,9 +306,8 @@ internal static class AlertEndpoints
     }
 
     /// <summary>Seedlings up for weeks that nobody has counted, then trays ready for a while, which may need selling or potting on.</summary>
-    private static async Task<List<Alert>> TraysAsync(HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<List<Alert>> TraysAsync(List<ContainerStock> stock, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var stock = await store.GetStockAsync(cancellationToken);
         var stages = await ProductionEndpoints.FindStagesAsync([.. stock.Select(row => row.ContainerId).Distinct()], db, cancellationToken);
         var now = clock.GetUtcNow();
         var alerts = new List<Alert>();
@@ -277,13 +390,85 @@ internal static class AlertEndpoints
                     "SeedPassportMissing",
                     $"{Plural(missingPassport, "seed lot needs", "seed lots need")} a received plant passport",
                     "These seeds are on the GB plant passport list and don't have a received passport recorded yet.",
-                    "seed-stock",
+                    "resolve",
                     missingPassport,
                     "Soon"));
             }
         }
 
         alerts.AddIfAny(SeedDetailsAlert(active));
+
+        return alerts;
+    }
+
+    private static async Task<Alert?> BatchProvenanceAlertAsync(
+        List<ContainerStock> liveStock,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var count = await ResolveQueueEndpoints.CountBatchProvenanceGapsAsync(liveStock, db, cancellationToken);
+        return count == 0
+            ? null
+            : new Alert(
+                "BatchProvenanceGap",
+                $"{Plural(count, "active batch has", "active batches have")} missing supplier or invoice details",
+                "Open Missing details to link each batch to its seed lot or supplier invoice.",
+                "resolve",
+                count,
+                "Soon");
+    }
+
+    private static async Task<List<Alert>> PlantComplianceAlertsAsync(
+        List<ContainerStock> liveStock,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var activePlants = await db.Plants.AsNoTracking()
+            .Where(plant => plant.ArchivedAt == null)
+            .Select(plant => new { plant.Id, plant.BotanicalName, plant.XylellaHost })
+            .ToListAsync(cancellationToken);
+        if (activePlants.Count == 0)
+        {
+            return [];
+        }
+
+        var activeBatchIds = liveStock.Select(row => row.BatchId).Distinct().ToArray();
+        var growingPlantIds = activeBatchIds.Length == 0
+            ? new HashSet<Guid>()
+            : (await db.Batches.AsNoTracking()
+                .Where(batch => activeBatchIds.Contains(batch.Id))
+                .Select(batch => batch.PlantId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+        var alerts = new List<Alert>();
+        var botanicalMissing = activePlants.Count(p => growingPlantIds.Contains(p.Id) && !PassportParts.Botanical(p.BotanicalName));
+        if (botanicalMissing > 0)
+        {
+            alerts.Add(new Alert(
+                "BotanicalNamesMissing",
+                $"{Plural(botanicalMissing, "growing plant needs", "growing plants need")} a full botanical name",
+                "UK Plant Passport Part A needs genus and species, or genus followed by sp. Open Missing details to fill these in automatically.",
+                "resolve",
+                botanicalMissing,
+                "Soon"));
+        }
+
+        var uncheckedXylella = activePlants.Where(p => p.XylellaHost is null).ToList();
+        if (uncheckedXylella.Count > 0)
+        {
+            var anyGrowing = uncheckedXylella.Any(p => growingPlantIds.Contains(p.Id));
+            alerts.Add(new Alert(
+                "XylellaChecksMissing",
+                $"{Plural(uncheckedXylella.Count, "plant needs", "plants need")} a Xylella host check",
+                anyGrowing
+                    ? "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports, including plants growing now."
+                    : "Confirm whether each catalogue plant can carry Xylella fastidiosa for your plant health checks.",
+                "resolve",
+                uncheckedXylella.Count,
+                anyGrowing ? "Soon" : "Tidy"));
+        }
 
         return alerts;
     }
@@ -317,7 +502,7 @@ internal static class AlertEndpoints
 
     /// <param name="Kind">What sort of thing it is, so a screen can choose an icon.</param>
     /// <param name="Why">Why it appeared, in words.</param>
-    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
+    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "register", "plants", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
     /// <param name="Count">How many are behind the title, such as three overdue invoices.</param>
     /// <param name="Level">"Problem" (red), "Soon" (amber) or "Tidy" (blue), for the card's coloured edge.</param>
     internal sealed record Alert(string Kind, string Title, string Why, string Where, int Count, string Level);

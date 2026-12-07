@@ -156,8 +156,8 @@ public sealed class SpeciesLookupTests(PostgresFixture database)
 
         var names = Species(await SearchAsync(owner, "lavender")).Select(Name);
 
-        // The last is found through its genus, so it follows the plants actually called lavender.
-        Assert.Equal(["Lavandula", "Lavandula angustifolia", "Croton gratissimus", "Lavandula stoechas"], names, StringComparer.Ordinal);
+        // Specific species and varieties come ahead of broad genus groups.
+        Assert.Equal(["Lavandula angustifolia", "Croton gratissimus", "Lavandula stoechas", "Lavandula"], names, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -644,5 +644,105 @@ public sealed class SpeciesLookupTests(PostgresFixture database)
         Assert.Equal("By the door", card.GetProperty("position").GetString());
         Assert.Equal("Well-drained soil", card.GetProperty("watering").GetString());
         Assert.Equal("Lavandula angustifolia", card.GetProperty("botanicalName").GetString());
+    }
+
+    [Fact]
+    public async Task Multi_word_query_falls_back_to_shorter_species_terms()
+    {
+        var world = new OutsideWorld();
+        await using var app = await CreateAsync(database, world);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        // Seed cached species by performing one shorter search first.
+        world.Autocomplete = $$"""{"results":[{{Taxon(10, "Lathyrus odoratus", "Sweet Pea", "cc-by", observations: 250)}}]}""";
+        Assert.Single(Species(await SearchAsync(owner, "sweet pea")));
+
+        // Searching with cultivar/packet suffixes falls back to "sweet pea".
+        world.Autocomplete = """{"results":[]}""";
+        var fallback = Species(await SearchAsync(owner, "sweet pea mammoth mixed"));
+        Assert.Equal("Lathyrus odoratus", Name(Assert.Single(fallback)));
+    }
+
+    [Fact]
+    public async Task Picking_a_genus_saves_sp_and_can_later_upgrade_to_a_species()
+    {
+        var world = new OutsideWorld
+        {
+            Autocomplete = $$"""{"results":[{{Taxon(2, "Lavandula", "Lavenders", "cc-by", rank: "genus", observations: 900)}}]}""",
+            Children = $$"""{"results":[{{Taxon(3, "Lavandula angustifolia", "Common Lavender", "cc-by", observations: 500)}}]}""",
+            Taxa = """{"results":[{"id":3,"establishment_means":{"establishment_means":"introduced","place":{"id":6857,"name":"United Kingdom"}}}]}""",
+            Wikipedia = Article(ArticleBody),
+        };
+        world.GbifMatches["Lavandula angustifolia"] = """{"matchType":"EXACT","status":"ACCEPTED","rank":"SPECIES","canonicalName":"Lavandula angustifolia","usageKey":7,"family":"Lamiaceae"}""";
+        await using var app = await CreateAsync(database, world);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        var species = Species(await SearchAsync(owner, "lavandula"));
+        var genusId = species.Single(s => string.Equals(Name(s), "Lavandula", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var speciesId = species.Single(s => string.Equals(Name(s), "Lavandula angustifolia", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+
+        var plantId = Json(await PostForTextAsync(owner, "/api/plants/from-species", new { speciesId = genusId })).GetProperty("id").GetGuid();
+        var before = await CardAsync(owner, plantId);
+        Assert.Equal("Lavandula sp.", before.GetProperty("botanicalName").GetString());
+        Assert.Equal("genus", before.GetProperty("speciesRank").GetString());
+
+        using var upgrade = await owner.PutAsJsonAsync(Route($"/api/plants/{plantId}/species"), new { speciesId }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, upgrade.StatusCode);
+
+        var after = await CardAsync(owner, plantId);
+        Assert.Equal("Lavandula angustifolia", after.GetProperty("botanicalName").GetString());
+        Assert.Equal("species", after.GetProperty("speciesRank").GetString());
+    }
+
+    [Fact]
+    public async Task Enrich_botanical_resolves_descriptions_genus_common_names_and_safe_genera()
+    {
+        var world = BuildEnrichmentWorld();
+        await using var app = await CreateAsync(database, world);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        var ids = await SeedBotanicalEnrichmentCasesAsync(owner);
+        var result = Json(await PostForTextAsync(owner, "/api/plants/enrich-botanical", new { }));
+
+        Assert.Equal(3, result.GetProperty("updatedCount").GetInt32());
+        Assert.Equal(1, result.GetProperty("remainingCount").GetInt32());
+
+        var plants = (await owner.GetFromJsonAsync<JsonElement>(Route("/api/plants"), Cancellation)).EnumerateArray()
+            .ToDictionary(p => p.GetProperty("id").GetGuid(), p => p.GetProperty("botanicalName").GetString());
+        Assert.Equal("Rudbeckia hirta", plants[ids.Rudbeckia]);
+        Assert.Equal("Lathyrus odoratus", plants[ids.SweetPea]);
+        Assert.Equal("Primula sp.", plants[ids.Primula]);
+        Assert.Equal("Brassica", plants[ids.Brassica]);
+    }
+
+    private static OutsideWorld BuildEnrichmentWorld()
+    {
+        var world = new OutsideWorld
+        {
+            Autocomplete = $$"""{"results":[{{Taxon(20, "Lathyrus", "Sweet peas and vetchlings", "cc-by", rank: "genus", observations: 800)}}]}""",
+            Children = $$"""{"results":[{{Taxon(21, "Lathyrus odoratus", "Sweet Pea", "cc-by", observations: 400)}}]}""",
+        };
+        world.GbifMatches["Rudbeckia hirta"] = """{"matchType":"EXACT","status":"ACCEPTED","rank":"SPECIES","canonicalName":"Rudbeckia hirta","usageKey":101,"family":"Asteraceae"}""";
+        world.GbifMatches["Primula"] = """{"matchType":"EXACT","status":"ACCEPTED","rank":"GENUS","canonicalName":"Primula","usageKey":102,"family":"Primulaceae"}""";
+        return world;
+    }
+
+    private static async Task<(Guid Rudbeckia, Guid SweetPea, Guid Primula, Guid Brassica)> SeedBotanicalEnrichmentCasesAsync(HttpClient owner)
+    {
+        var rudbeckia = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Black-eyed Susan", botanicalName = "Rudbeckia", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var sweetPea = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Sweet peas and vetchlings", variety = "Mammoth", botanicalName = "Lathyrus", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var primula = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Primroses", variety = "Candelabra", botanicalName = "Primula", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var brassica = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Mixed brassicas", botanicalName = "Brassica", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+
+        await PostForTextAsync(owner, "/api/seed-stock", new { id = Guid.CreateVersion7(), plantId = rudbeckia, description = "500x Rudbeckia Hirta Black Eyed Susan Flower Seeds", unit = "Packets", initialAmount = 1m, originCountry = "GB" });
+        await PostForTextAsync(owner, "/api/seed-stock", new { id = Guid.CreateVersion7(), plantId = sweetPea, description = "SWE 004 SWEET PEA Mammoth Mixed", unit = "Packets", initialAmount = 1m, originCountry = "GB" });
+        await PostForTextAsync(owner, "/api/seed-stock", new { id = Guid.CreateVersion7(), plantId = primula, description = "PRI 103 PRIMULA Candelabra Mixed", unit = "Packets", initialAmount = 1m, originCountry = "GB" });
+        return (rudbeckia, sweetPea, primula, brassica);
     }
 }

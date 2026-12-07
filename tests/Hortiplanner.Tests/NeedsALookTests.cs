@@ -92,7 +92,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
         clock.Advance(TimeSpan.FromDays(2));
 
         Assert.Equal(
-            ["BackupsStopped", "Authorisation", "InvoicesOverdue", "JobsLate", "JobsDue", "NotCountedLong", "ReadyTooLong", "BatchesNoCost"],
+            ["BackupsStopped", "OperatorRegistrationMissing", "Authorisation", "CropHealthCheckDue", "InvoicesOverdue", "JobsLate", "JobsDue", "NotCountedLong", "ReadyTooLong", "BatchProvenanceGap", "BotanicalNamesMissing", "BatchesNoCost"],
             Kinds(await AlertsAsync(nursery.Owner)));
         Assert.Equal(["JobsDue", "NotCountedLong"], Kinds(await AlertsAsync(nursery.Staff)));
     }
@@ -168,5 +168,41 @@ public sealed class NeedsALookTests(PostgresFixture database)
         var never = Assert.Single(await AlertsAsync(nursery.Owner));
         Assert.Equal("Hortiplanner has never heard from the backups", never.GetProperty("title").GetString());
         Assert.Equal("Problem", never.GetProperty("level").GetString());
+    }
+
+    [Fact]
+    public async Task Owner_compliance_alerts_surface_holds_registration_checks_provenance_botanical_and_xylella()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await ReportBackupsAsync(nursery, TimeSpan.Zero);
+
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Primrose", botanicalName = "Primula", protectedVariety = false });
+        var container = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = plant,
+            quantity = 10,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+        })).GetProperty("containerId").GetGuid();
+
+        var ownerKinds = Kinds(await AlertsAsync(nursery.Owner));
+        Assert.Equal(["OperatorRegistrationMissing", "CropHealthCheckDue", "BatchProvenanceGap", "BotanicalNamesMissing", "XylellaChecksMissing"], ownerKinds);
+        Assert.Empty(await AlertsAsync(nursery.Staff));
+
+        // Recording a suspected hold turns CropHealthCheckDue into PlantHealthHold.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{container}/plant-health", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, outcome = "Suspected", findings = "Spot check" }));
+        Assert.Contains("PlantHealthHold", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
+        Assert.DoesNotContain("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
+
+        // Turning Passports off hides passport/health alerts while keeping BatchProvenanceGap.
+        using (var off = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on = false }, Cancellation))
+        {
+            off.EnsureSuccessStatusCode();
+        }
+
+        Assert.Equal(["BatchProvenanceGap"], Kinds(await AlertsAsync(nursery.Owner)));
     }
 }

@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Assistant;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Lookup;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,13 @@ internal static class CatalogueEndpoints
         plants.MapGet("/", ListPlantsAsync);
         plants.MapPost("/", AddPlantAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
         plants.MapPut("/{id:guid}", UpdatePlantAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        plants.MapPatch("/{id:guid}/compliance", UpdateComplianceAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        plants.MapPost("/confirm-xylella", ConfirmXylellaAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<ConfirmXylellaResponse>();
+        plants.MapPost("/enrich-botanical", EnrichBotanicalAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<EnrichBotanicalResponse>();
         MapArchiving<Plant>(plants);
 
         var potSizes = app.MapGroup("/api/pot-sizes");
@@ -204,6 +213,7 @@ internal static class CatalogueEndpoints
 
         var plant = new Plant { CommonName = request.CommonName };
         Apply(AccountServices.IsOwner(user) ? request : request with { VatBand = null }, plant);
+        await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
         db.Plants.Add(plant);
         return await SaveAsync(db, CreatedEntry("/api/plants", plant.Id), cancellationToken);
     }
@@ -223,6 +233,87 @@ internal static class CatalogueEndpoints
         Apply(request, plant);
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
+
+    private static async Task<IResult> UpdateComplianceAsync(
+        Guid id,
+        PlantComplianceRequest request,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!request.SetBotanicalName && !request.SetXylellaHost)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        string? cleanedBotanical = null;
+        if (request.SetBotanicalName)
+        {
+            cleanedBotanical = Clean(request.BotanicalName);
+            if (cleanedBotanical is null || !PassportParts.Botanical(cleanedBotanical))
+            {
+                return TypedResults.BadRequest();
+            }
+        }
+
+        if (await db.Plants.FirstOrDefaultAsync(plant => plant.Id == id, cancellationToken) is not { } plant)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.SetBotanicalName)
+        {
+            plant.BotanicalName = cleanedBotanical;
+        }
+
+        if (request.SetXylellaHost)
+        {
+            plant.XylellaHost = request.XylellaHost;
+        }
+
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    private static async Task<IResult> ConfirmXylellaAsync(
+        ConfirmXylellaRequest request,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (request.PlantIds is null || request.PlantIds.Count == 0 || request.PlantIds.Count > 500)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var ids = request.PlantIds.Distinct().ToArray();
+        var plants = await db.Plants
+            .Where(plant => plant.ArchivedAt == null && ids.Contains(plant.Id))
+            .ToListAsync(cancellationToken);
+
+        var updated = 0;
+        foreach (var plant in plants)
+        {
+            if (plant.XylellaHost != request.XylellaHost)
+            {
+                plant.XylellaHost = request.XylellaHost;
+                updated += 1;
+            }
+        }
+
+        if (updated > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(new ConfirmXylellaResponse(updated));
+    }
+
+    private static async Task<IResult> EnrichBotanicalAsync(
+        HortiplannerDbContext db,
+        SpeciesSources sources,
+        IConfiguration configuration,
+        TimeProvider clock,
+        CancellationToken cancellationToken,
+        EnrichBotanicalRequest? request = null) =>
+        TypedResults.Ok(await BotanicalNameEnricher.EnrichAsync(request?.PlantIds, db, sources, configuration, clock, cancellationToken));
 
     private static async Task<List<PotSizeResponse>> ListPotSizesAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
         await db.PotSizes
@@ -706,6 +797,30 @@ internal static class CatalogueEndpoints
         bool ProtectedVariety,
         IReadOnlyList<PlantPriceDto>? Prices,
         VatBand? VatBand = null);
+
+    internal sealed record PlantComplianceRequest(
+        string? BotanicalName = null,
+        bool SetBotanicalName = false,
+        bool? XylellaHost = null,
+        bool SetXylellaHost = false);
+
+    internal sealed record ConfirmXylellaRequest(IReadOnlyList<Guid> PlantIds, bool XylellaHost);
+
+    internal sealed record ConfirmXylellaResponse(int UpdatedCount);
+
+    internal sealed record EnrichBotanicalRequest(IReadOnlyList<Guid>? PlantIds = null);
+
+    internal sealed record EnrichedBotanicalItem(
+        Guid PlantId,
+        string PlantName,
+        string? PreviousBotanicalName,
+        string BotanicalName,
+        string Method);
+
+    internal sealed record EnrichBotanicalResponse(
+        int UpdatedCount,
+        int RemainingCount,
+        IReadOnlyList<EnrichedBotanicalItem> Updated);
 
     internal sealed record PlantResponse(
         Guid Id,

@@ -340,6 +340,7 @@ export type PickedPlant =
       id: string;
       commonName: string | null;
       scientificName: string;
+      rank?: string;
       photoUrl: string | null;
       credit: string | null;
     }
@@ -533,6 +534,31 @@ export function workPlaces(all: Schemas["LocationResponse"][]) {
       ...place,
       path: place.path || placeLabel(place, all),
     })),
+  );
+}
+
+/** Formats a species match for Part A passports, appending "sp." when only the genus was picked. */
+export function formatSpeciesBotanical(
+  scientificName: string,
+  rank?: string | null,
+): string {
+  const trimmed = scientificName.trim();
+  if (!trimmed) return "";
+  return rank?.toLowerCase() === "genus" && !trimmed.includes(" ")
+    ? `${trimmed} sp.`
+    : trimmed;
+}
+
+/** Matches backend PassportParts.Botanical: two words, letters/hyphens in genus, at least one letter in epithet. */
+export function hasFullBotanicalName(
+  value: string | null | undefined,
+): boolean {
+  if (!value) return false;
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  return (
+    words.length >= 2 &&
+    /^[\p{L}-]+$/u.test(words[0]) &&
+    /\p{L}/u.test(words[1])
   );
 }
 

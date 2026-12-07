@@ -7,6 +7,8 @@ export const placeNames: Record<string, string> = {
   record: "Record work",
   data: "Data and backups",
   nursery: "Nursery details",
+  register: "Plant health register",
+  plants: "Plants",
   invoices: "Invoices",
   production: "Production",
   "seed-stock": "Seed store",
