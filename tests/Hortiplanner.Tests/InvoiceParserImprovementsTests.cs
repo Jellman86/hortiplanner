@@ -414,4 +414,117 @@ public sealed class InvoiceParserImprovementsTests
         Assert.Equal("Cosmos bipinnatus", cosmos.InlinePassport?.BotanicalName);
         Assert.Equal("NL", cosmos.InlinePassport?.OriginCountry);
     }
+
+    [Fact]
+    public void Strips_ecommerce_tags_extracts_botanical_hints_and_keeps_qualifiers_in_notes()
+    {
+        var pansy = SeedLineParser.Parse("300x Ruby-Crimson Pansy Seeds - Viola Cornuta - Perennial - Flower");
+        Assert.Equal(300, pansy.SeedsPerPacket);
+        Assert.Equal("300 seeds", pansy.PacketSays);
+        Assert.Equal("Ruby-Crimson Pansy", pansy.DisplayName);
+        Assert.Equal("Viola cornuta", pansy.BotanicalHint);
+
+        var lettuce = SeedLineParser.Parse("1100x Lettuce Iceberg Great Lakes 118 Seeds - Sweet Variety - Vegetable");
+        Assert.Equal(1100, lettuce.SeedsPerPacket);
+        Assert.Equal("Lettuce Iceberg Great Lakes 118", lettuce.DisplayName);
+
+        var aji = SeedLineParser.Parse("Aji Pineapple 100 Chilli Seeds");
+        Assert.Equal(100, aji.SeedsPerPacket);
+        Assert.Equal("Aji Pineapple Chilli", aji.DisplayName);
+
+        var reaper = SeedLineParser.Parse("Carolina Reaper Chocolate Chilli Seeds x 100");
+        Assert.Equal(100, reaper.SeedsPerPacket);
+        Assert.Equal("Carolina Reaper Chocolate Chilli", reaper.DisplayName);
+
+        var wholesalePepper = SeedLineParser.Parse("Golden California Wonder Sweet Pepper 100 Seeds Wholesale");
+        Assert.Equal(100, wholesalePepper.SeedsPerPacket);
+        Assert.Equal("Golden California Wonder Sweet Pepper", wholesalePepper.DisplayName);
+        Assert.Equal("Wholesale", wholesalePepper.ExtraNotes);
+
+        var coriander = SeedLineParser.Parse("700 Coriander/Cilantro Seeds - Free Delivery - Finest Herb Seeds");
+        Assert.Equal(700, coriander.SeedsPerPacket);
+        Assert.Equal("Coriander/Cilantro", coriander.DisplayName);
+
+        var marigold = SeedLineParser.Parse("Marigold Mr Majestic Doubles Packet");
+        Assert.Null(marigold.SeedsPerPacket);
+        Assert.Equal("Marigold Mr Majestic Doubles", marigold.DisplayName);
+
+        var salpiglossis = SeedLineParser.Parse("Salpiglossis Casino Mixed F1 Hybrid");
+        Assert.Equal("Salpiglossis Casino Mixed F1", salpiglossis.DisplayName);
+
+        var courgette = SeedLineParser.Parse("Courgette Ronde De Nice -Organic - 15");
+        Assert.Equal(15, courgette.SeedsPerPacket);
+        Assert.Equal("Courgette Ronde De Nice", courgette.DisplayName);
+        Assert.Equal("Organic", courgette.ExtraNotes);
+
+        var hotPepper = SeedLineParser.Parse("Dwarf Pepper HOT - PICCANTE A MAZZETTI - 40");
+        Assert.Equal(40, hotPepper.SeedsPerPacket);
+        Assert.Equal("Dwarf Pepper Hot - Piccante A Mazzetti", hotPepper.DisplayName);
+    }
+
+    [Fact]
+    public void Preserves_cultivars_and_extracts_lowercase_botanical_hints()
+    {
+        var lowercaseBinomial = SeedLineParser.Parse("300x Ruby-Crimson Pansy Seeds - Viola cornuta - Perennial - Flower");
+        Assert.Equal(300, lowercaseBinomial.SeedsPerPacket);
+        Assert.Equal("Ruby-Crimson Pansy", lowercaseBinomial.DisplayName);
+        Assert.Equal("Viola cornuta", lowercaseBinomial.BotanicalHint);
+
+        var crystalPalace = SeedLineParser.Parse("Lobelia - Crystal Palace - 500 Seeds");
+        Assert.Equal(500, crystalPalace.SeedsPerPacket);
+        Assert.Equal("Lobelia - Crystal Palace", crystalPalace.DisplayName);
+        Assert.Null(crystalPalace.BotanicalHint);
+
+        var missJekyll = SeedLineParser.Parse("Nigella - Miss Jekyll - 200 Seeds");
+        Assert.Equal(200, missJekyll.SeedsPerPacket);
+        Assert.Equal("Nigella - Miss Jekyll", missJekyll.DisplayName);
+        Assert.Null(missJekyll.BotanicalHint);
+
+        var velvetQueen = SeedLineParser.Parse("Sunflower - Velvet Queen - 50 Seeds");
+        Assert.Equal(50, velvetQueen.SeedsPerPacket);
+        Assert.Equal("Sunflower - Velvet Queen", velvetQueen.DisplayName);
+        Assert.Null(velvetQueen.BotanicalHint);
+
+        var carolinaReaper = SeedLineParser.Parse("Dwarf Pepper HOT - CAROLINA REAPER - 40");
+        Assert.Equal(40, carolinaReaper.SeedsPerPacket);
+        Assert.Equal("Dwarf Pepper Hot - Carolina Reaper", carolinaReaper.DisplayName);
+        Assert.Null(carolinaReaper.BotanicalHint);
+
+        var inlinePassportCultivar = SeedLineParser.Parse("Tomato - Costoluto Fiorentino (PP A.Solanum lycopersicum D.GB)");
+        Assert.Equal("Tomato - Costoluto Fiorentino", inlinePassportCultivar.DisplayName);
+        Assert.Equal("Solanum lycopersicum", inlinePassportCultivar.InlinePassport?.BotanicalName);
+        Assert.Null(inlinePassportCultivar.BotanicalHint);
+    }
+
+    [Fact]
+    public void Preserves_qualifiers_compound_chilli_counts_colours_and_flower_names()
+    {
+        var organicBeforeSeeds = SeedLineParser.Parse("Basil Genovese 500 Organic Seeds");
+        Assert.Equal(500, organicBeforeSeeds.SeedsPerPacket);
+        Assert.Equal("Basil Genovese", organicBeforeSeeds.DisplayName);
+        Assert.Equal("Organic", organicBeforeSeeds.ExtraNotes);
+
+        var parenthesisedOrganic = SeedLineParser.Parse("Basil Genovese (Organic) 500 Seeds");
+        Assert.Equal(500, parenthesisedOrganic.SeedsPerPacket);
+        Assert.Equal("Basil Genovese", parenthesisedOrganic.DisplayName);
+        Assert.Equal("Organic", parenthesisedOrganic.ExtraNotes);
+
+        var chilliPepper = SeedLineParser.Parse("Aji Pineapple 100 Chilli Pepper Seeds");
+        Assert.Equal(100, chilliPepper.SeedsPerPacket);
+        Assert.Equal("Aji Pineapple Chilli Pepper", chilliPepper.DisplayName);
+
+        var hotChilli = SeedLineParser.Parse("Scotch Bonnet 50 Hot Chilli Seeds");
+        Assert.Equal(50, hotChilli.SeedsPerPacket);
+        Assert.Equal("Scotch Bonnet Hot Chilli", hotChilli.DisplayName);
+
+        var colourSegment = SeedLineParser.Parse("Cabbage - Red - 100 Seeds");
+        Assert.Equal(100, colourSegment.SeedsPerPacket);
+        Assert.Equal("Cabbage - Red", colourSegment.DisplayName);
+
+        var flowerName = SeedLineParser.Parse("Passion Flower Seeds");
+        Assert.Equal("Passion Flower", flowerName.DisplayName);
+
+        var numericSku = SeedLineParser.Parse("43731 Tomato Moneymaker 50 Seeds");
+        Assert.Equal(50, numericSku.SeedsPerPacket);
+    }
 }

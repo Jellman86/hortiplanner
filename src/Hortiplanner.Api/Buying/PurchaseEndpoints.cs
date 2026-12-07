@@ -322,7 +322,7 @@ internal static class PurchaseEndpoints
         var results = request.Descriptions.Select(description =>
         {
             var parsed = SeedLineParser.Parse(description ?? string.Empty);
-            var match = matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName);
+            var match = matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName ?? parsed.BotanicalHint);
             return new ParsedSeedLine(parsed, match.SuggestedPlantId, match.Candidates);
         }).ToList();
 

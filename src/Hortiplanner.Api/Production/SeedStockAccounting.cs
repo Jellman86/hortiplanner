@@ -203,7 +203,7 @@ internal static class SeedStockAccounting
         string? explicitDescription = null)
     {
         var parsed = SeedLineParser.Parse(line.Description);
-        var match = explicitPlantId is null ? matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName) : null;
+        var match = explicitPlantId is null ? matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName ?? parsed.BotanicalHint) : null;
         var description = !string.IsNullOrWhiteSpace(explicitDescription)
             ? explicitDescription.Trim()
             : !string.IsNullOrWhiteSpace(parsed.DisplayName)

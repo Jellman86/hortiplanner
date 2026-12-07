@@ -11114,6 +11114,7 @@ export interface components {
             supplierCode?: null | string;
             inlinePassport?: null | components["schemas"]["InlinePassportDetails"];
             extraNotes?: null | string;
+            botanicalHint?: null | string;
         };
         EditBatchRequest: {
             /** Format: uuid */

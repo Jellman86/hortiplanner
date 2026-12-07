@@ -209,7 +209,7 @@ export const helpCopy = {
     lineKindSummary:
       "Choose Seed for seed packets, Plants for bought-in plugs or young plants, and Sundries for compost, pots, carriage and other supplies.",
     lineKind: {
-      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with a cleaned name, optional plant match and supplier code kept in notes.",
+      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with e-commerce tags and seed counts cleaned, qualifiers and supplier codes kept in notes, and automatic plant matching.",
       Plants:
         "Choose Plants for bought-in plugs, liners or young plants ready to pot on and grow as batches.",
       Sundries:

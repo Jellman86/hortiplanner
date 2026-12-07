@@ -709,7 +709,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            money.Add("Purchases (with automatic Seed store name cleaning and plant matching)");
+            money.Add("Purchases (with automatic Seed store name cleaning, e-commerce tag stripping and plant matching)");
         }
 
         if (!off.Contains(NurseryFeature.Invoices))
