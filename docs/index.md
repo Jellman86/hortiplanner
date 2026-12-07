@@ -1,0 +1,49 @@
+# Hortiplanner documentation
+
+Hortiplanner is open-source record keeping for small plant nurseries in England and Wales. These guides explain how to deploy it, configure it for your team, and use it day to day.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/record-work-desktop-dark.png">
+    <img src="images/record-work-desktop-light.png" alt="Hortiplanner Record work screen on desktop" width="100%">
+  </picture>
+</p>
+
+## Setup and operations
+
+- [Getting started](setup/getting-started.md): deploy with Docker Compose, finish first-run setup, try example data, and plan backups.
+- [Configuration and settings](setup/configuration.md): environment variables, sign-in levels, OpenID Connect, feature toggles, SMTP email and alerts, printers, sensors, API access and MCP, and optional AI settings.
+- [Data Protection keys](../src/Hortiplanner.Api/Accounts/README.md): encrypting ASP.NET Core Data Protection keys for production deployments.
+
+## Day-to-day guides
+
+- [Daily work and production](usage/daily-work.md): the Lifecycle Bench, starting batches from Seed store or a supplier invoice, recording work on phones and bench tablets, the Bell's **Alerts** and **Missing details** queues (including single-tap and bulk packet balance checks, botanical name auto-fill, and Xylella checks), offline queues, tray tabs, the 4-step edit batch wizard (with Seed store usage edits), unified plant lifecycles, own-seed provenance confirmation, linking batches with automatic drawdown, places, and repeating jobs.
+- [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local and optional AI invoice reading, the Seed store ledger with honest **Check packet** indicators and cost allocation, seed packet photo reading, and linking stock to invoices.
+- [UK Plant Passports and plant health](usage/plant-passports.md): received and issued passports, country-of-origin growth rules, tray examinations, pest holds, consignments, tracing, the plant health register, and **Inspection readiness** checklists.
+- [Printing, costing, selling, and backups](usage/printing-and-costs.md): PDF labels, bench cards, A4 sheets, ZPL/TSPL thermal printers, batch costing, trade invoices, the Money seasonal ledger, figures, optional AI finance access, and CSV import/export.
+
+## Reference and project docs
+
+- [Product specification](spec.md): the detailed domain rules, behaviour specification, and roadmap.
+- [Changelog](../CHANGELOG.md): notable changes in each release.
+- [Contributing guide](../CONTRIBUTING.md): local development, database migrations, Playwright checks, and UI/wording standards.
+- [Licence](../LICENSE): GNU Affero General Public License v3.0 or later.
+
+## Where things live in the app
+
+On a desktop screen, top-level places sit in the left sidebar and open onto a row of tabs under the page heading. On a phone, the bottom bar holds **Record**, **New batch**, **Production**, **More** (or **Plants** for staff), and **Settings**. Across both phone and desktop, the top bar holds **Search**, **New batch**, **Ask Hortiplanner** (when set up), and the **Needs a look** bell.
+
+| Place | Pages inside it | Who sees it |
+| --- | --- | --- |
+| **Record work** | Daily **Lifecycle Bench**, scanning and work shortcuts, recent activity, **Do it again**, **Undo**, **Needs a look** (**Alerts** and **Missing details**), and **Jobs** (reached from jobs due or the top-bar bell) | Everyone (**Buying** on the bench and **Jobs** list: owner) |
+| **Production** | **Production** (unified plant lifecycles with **New plant lifecycle** and provenance gaps), **Trays & bulk work** (trays grouped by stage and bulk actions), and **Trace a batch** | Everyone (**Trace a batch**: owner) |
+| **Seed store** | **Seed stock** ledger (packets, seeds, and grams held before sowing, with **In stock**, **Needs checking**, **Finished**, and **Add seed stock**) | Everyone (costs stay owner-only) |
+| **Plants** | **Plants** catalogue and **Mother plants** | Everyone (**Mother plants**: owner) |
+| **Places** | **Places** (nested sites, greenhouses, benches, maps) and **Climate** (greenhouse sensor charts) | Owner |
+| **Selling** | **Invoices** and **Customers** | Owner |
+| **Buying** | **Purchases** and **Suppliers** | Owner |
+| **Plant passports** | **Plant health register** (including **Inspection readiness** and email checklists) and **Consignments** | Owner |
+| **Money and figures** | **Money** (seasonal ledger), **Figures**, and **Costs to fill in** (reached from the bell or **Figures**) | Owner |
+| **Settings** | **My account**, **Nursery details**, **Email & alerts**, **Features**, **Map**, **Pot sizes**, **AI assistant**, **Sensors**, **API access**, **Printers**, **Labels**, **Staff**, **Signing in**, **Bench stations**, **Data and backups**, **About Hortiplanner** | Everyone (**My account** and **About Hortiplanner**); owner (all enabled settings) |
+
+Parts of Hortiplanner that a nursery does not use can be hidden under **Settings** > **Features**. Turning a feature off hides its screens without deleting existing records.

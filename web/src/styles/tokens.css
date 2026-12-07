@@ -1,0 +1,179 @@
+/* Glasshouse Ledger: warm botanical linen grounds, crisp parchment surfaces and deep
+   conservatory spruce for primary actions and the sidebar. Every colour pair meets WCAG AA.
+   The two dark blocks must stay identical.
+
+   Sign-in screens and bench stations keep the large sizes below, for gloved
+   hands; signed-in phones and desks get tighter ones further down. */
+:root {
+  color-scheme: light;
+  --background: #f5f2e9;
+  --surface: #fffdf8;
+  --surface-subtle: #faf8f2;
+  --track: #ebe6d9;
+  --callout-warm: #fcf8ee;
+  --callout-warm-border: #dfd3bc;
+  --callout-icon-bg: #f4e6d4;
+  --callout-icon-border: #e5ceb1;
+  --text: #18261c;
+  --muted: #4f5d4e;
+  --primary: #23402a;
+  --primary-hover: #1a3220;
+  --on-primary: #faf8f2;
+  --line: #e2ddd0;
+  --border: #9a9f8c;
+  --problem: #a3261b;
+  --problem-hover: #831d14;
+  --on-problem: #ffffff;
+  --success: #245c34;
+  --warning: #944420;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%234f5d4e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --accent: #265b63;
+  --on-accent: #ffffff;
+  --accent-surface: #e6f0ee;
+  --accent-text: #1b454c;
+  --growing-surface: #f2f7f1;
+  --growing-border: #c5dac4;
+  --growing-tag-bg: #e1efe0;
+  --growing-tag-text: #1f4d2b;
+  --chart-warm: #b5532c;
+  --chart-cool: #265b63;
+  --badge-surface: #f1e6f2;
+  --badge-text: #653573;
+  --chart-1: #2f6c74;
+  --chart-2: #3d6b47;
+  --chart-3: #be6039;
+  --sidebar: #182c1e;
+  --sidebar-top: #1f3626;
+  --sidebar-text: #e6ece0;
+  --sidebar-eyebrow: #92ab98;
+  --sidebar-hover: rgb(255 255 255 / 8%);
+  --sidebar-line: rgb(255 255 255 / 12%);
+  --sidebar-active: #f5f2e9;
+  --sidebar-active-text: #16261a;
+  --paper: #ffffff;
+  --paper-edge: 0 0 0 1px rgb(24 38 28 / 15%), 0 6px 18px rgb(24 38 28 / 14%);
+  --shadow: 0 1px 2px rgb(24 38 28 / 6%), 0 2px 6px rgb(24 38 28 / 4%);
+  --shadow-lift: 0 2px 6px rgb(24 38 28 / 9%), 0 6px 16px rgb(24 38 28 / 6%);
+  --target: 4rem;
+  --radius: 0.625rem;
+  /* One task, a split workspace, or a dashboard with room for wide data. */
+  --page-focused: 48rem;
+  --page-work: 76rem;
+  --page-wide: 92rem;
+  /* A card in a grid gets no narrower than this when there is room. */
+  --card-min: 16rem;
+  --heading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #101913;
+    --surface: #19261d;
+    --surface-subtle: #142018;
+    --track: #121c15;
+    --callout-warm: #221e17;
+    --callout-warm-border: #483b2a;
+    --callout-icon-bg: #322719;
+    --callout-icon-border: #5a462c;
+    --text: #ecf0e4;
+    --muted: #a6b6a2;
+    --primary: #9bc98c;
+    --primary-hover: #b2daa5;
+    --on-primary: #112014;
+    --line: #2d4032;
+    --border: #5f7564;
+    --problem: #ff9d8f;
+    --problem-hover: #ffb6ab;
+    --on-problem: #3b0b06;
+    --success: #8bd49f;
+    --warning: #efb86e;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a6b6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --accent: #82c8d1;
+    --on-accent: #0f2428;
+    --accent-surface: #1b3135;
+    --accent-text: #b7e3e8;
+    --growing-surface: #1b2d21;
+    --growing-border: #385842;
+    --growing-tag-bg: #233c2a;
+    --growing-tag-text: #b7e4c1;
+    --chart-warm: #dc7a52;
+    --chart-cool: #82c8d1;
+    --badge-surface: #302337;
+    --badge-text: #e3c1e9;
+    --chart-1: #6fbac4;
+    --chart-2: #7ec28b;
+    --chart-3: #e18863;
+    --sidebar: #0e1a12;
+    --sidebar-top: #15251a;
+    --sidebar-text: #e6ece0;
+    --sidebar-eyebrow: #8ba391;
+    --sidebar-hover: rgb(255 255 255 / 8%);
+    --sidebar-line: rgb(255 255 255 / 11%);
+    --sidebar-active: #273e2d;
+    --sidebar-active-text: #f3f6ec;
+    --paper: #ffffff;
+    --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
+    --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #101913;
+  --surface: #19261d;
+  --surface-subtle: #142018;
+  --track: #121c15;
+  --callout-warm: #221e17;
+  --callout-warm-border: #483b2a;
+  --callout-icon-bg: #322719;
+  --callout-icon-border: #5a462c;
+  --text: #ecf0e4;
+  --muted: #a6b6a2;
+  --primary: #9bc98c;
+  --primary-hover: #b2daa5;
+  --on-primary: #112014;
+  --line: #2d4032;
+  --border: #5f7564;
+  --problem: #ff9d8f;
+  --problem-hover: #ffb6ab;
+  --on-problem: #3b0b06;
+  --success: #8bd49f;
+  --warning: #efb86e;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a6b6a2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --accent: #82c8d1;
+  --on-accent: #0f2428;
+  --accent-surface: #1b3135;
+  --accent-text: #b7e3e8;
+  --growing-surface: #1b2d21;
+  --growing-border: #385842;
+  --growing-tag-bg: #233c2a;
+  --growing-tag-text: #b7e4c1;
+  --chart-warm: #dc7a52;
+  --chart-cool: #82c8d1;
+  --badge-surface: #302337;
+  --badge-text: #e3c1e9;
+  --chart-1: #6fbac4;
+  --chart-2: #7ec28b;
+  --chart-3: #e18863;
+  --sidebar: #0e1a12;
+  --sidebar-top: #15251a;
+  --sidebar-text: #e6ece0;
+  --sidebar-eyebrow: #8ba391;
+  --sidebar-hover: rgb(255 255 255 / 8%);
+  --sidebar-line: rgb(255 255 255 / 11%);
+  --sidebar-active: #273e2d;
+  --sidebar-active-text: #f3f6ec;
+  --paper: #ffffff;
+  --paper-edge: 0 0 0 1px rgb(0 0 0 / 42%), 0 6px 18px rgb(0 0 0 / 38%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
+  --shadow-lift: 0 3px 10px rgb(0 0 0 / 45%);
+}

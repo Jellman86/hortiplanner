@@ -1,0 +1,42 @@
+# Printing, costing, selling, and backups
+
+## Printing labels, bench cards, and place signs
+
+Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send labels directly to network thermal printers.
+
+- **Individual PDFs:** print 50 x 25 mm container or plant labels, 100 x 150 mm bench cards, and place signs straight from a tray, plant, or place screen.
+- **A4 sticker sheets:** select multiple trays in **Production** and print a sheet of labels on an ordinary office printer.
+- **Network thermal printers (ZPL and TSPL):** add your label printers under **Settings** > **Printers** and customise label sizes and templates under **Settings** > **Labels**.
+
+## Batch costing and Costs to fill in
+
+While **Costs** is enabled under **Settings** > **Features**, Hortiplanner tracks what each batch costs to grow:
+
+- **Material cost:** drawn automatically from a linked purchase line, from **Seed stock** (allocated proportionally when sowing part of a packet), or entered directly on **Start a batch** (with an option for "It cost nothing"). Unlinked seed or bought-in batches (including trays that have already germinated or been potted on) can also be connected retrospectively using **Link to seed stock or invoice** on **Costs and takings**, **Edit batch**, or **Costs to fill in**.
+- **Potting allowances:** configure standard per-pot costs (pot, compost, and label) under **Settings** > **Pot sizes**; Hortiplanner applies them automatically when plants are potted on.
+- **Extra costs:** record additional batch costs from the tray's **Costs and takings** tab. Cost entries are append-only corrections keeping both ex-VAT and inc-VAT figures and the VAT rate applied.
+- **Costs to fill in:** reached from the top-bar bell or **Money and figures** > **Figures**, this list highlights active batches that are still missing a starting cost, and offers **Link to seed stock or invoice** beside direct cost entry for unlinked seed or bought-in batches.
+
+## Selling, invoices, and till totals
+
+- **Customers:** manage trade and repeat buyers under **Selling** > **Customers**, with UK GDPR contact erasure when a customer asks for personal details to be removed while keeping financial and passport history intact.
+- **Invoices and credit notes:** raise trade invoices under **Selling** > **Invoices**. Sales are reversed only through credit notes so stock counts and invoiced quantities always agree.
+- **Daily till totals:** record cash, card, and retail takings under **Money and figures** > **Money**, including importing Square summaries. Till totals are immutable once saved; fix mistakes by voiding and re-entering.
+
+## Money and Figures
+
+Under **Money and figures** (owner only):
+
+- **Money (Seasonal Ledger):** shows cash flow across **Last 12 months**, **This calendar year**, or **All time**, with a **VAT mode** switch (**Excluding VAT** or **Including VAT**, defaulting to match whether the nursery is VAT registered), a seasonal cash chart with cumulative running net line, deepest trough and break-even milestones, a **Spending mix** breakdown (**Compost, pots and sundries**, **Seeds**, **Bought-in plants**), unpaid supplier bills and unpaid customer invoice counts and totals, recent daily till takings, and CSV export.
+- **Figures:** breaks down per-plant and per-batch takings, growing costs, profit, germination performance, survival, and the cost of lost plants, with charts and CSV export.
+- **Optional Ask Hortiplanner finance access:** when the owner opts in under **Settings** > **AI assistant**, **Ask about finances** inside **Money** and **Ask about figures** inside **Figures** can query seasonal cash flow, spending mix, unpaid bills and invoices, purchases, and batch costing. This opt-in access stays strictly owner-only and is never available to staff or bench stations.
+
+![Figures screen showing takings, growing costs, lost-plant cost, Costs to fill in link, and per-plant breakdown table](../images/figures-desktop-light.png)
+
+## Data import, export, and backups
+
+Open **Settings** > **Data and backups** (owner only):
+
+- **CSV import:** bring existing plant lists, places, or records in from spreadsheets.
+- **CSV export:** download your nursery records as plain CSV files at any time.
+- **Database backups:** schedule automated `pg_dump` backups of PostgreSQL outside the container and test restoring them periodically. See [Getting started](../setup/getting-started.md) for deployment backup guidance.

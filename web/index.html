@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="theme-color"
+      content="#1c3122"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#132218"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/icons/ledger.png"
+    />
+    <link rel="shortcut icon" type="image/png" href="/icons/ledger.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/ledger.png" />
+    <title>Hortiplanner</title>
+    <script>
+      // Before anything is drawn, so the page never flashes the wrong theme or icon. Light unless chosen otherwise.
+      let theme = "light";
+      let appIcon = "";
+      try {
+        theme = localStorage.getItem("hortiplanner.theme") || "light";
+        appIcon = localStorage.getItem("hortiplanner.appIcon") || "";
+      } catch {
+        // Storage can be refused. Hortiplanner is then light with its default icon.
+      }
+      if (theme === "light" || theme === "dark") {
+        document.documentElement.dataset.theme = theme;
+        // The browser's bar follows the chosen theme, not the device's.
+        for (const meta of document.querySelectorAll(
+          'meta[name="theme-color"]',
+        )) {
+          meta.content = theme === "dark" ? "#132218" : "#1c3122";
+        }
+      }
+      const validIcons = [
+        "ledger",
+        "hydrangea",
+        "potting",
+        "glasshouse",
+        "seed-packet",
+        "shield",
+        "tomato",
+        "sweet-pea",
+        "pepper",
+        "salvia",
+      ];
+      if (validIcons.includes(appIcon)) {
+        const iconHref = "/icons/" + appIcon + ".png";
+        for (const link of document.querySelectorAll(
+          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]',
+        )) {
+          link.setAttribute("href", iconHref);
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

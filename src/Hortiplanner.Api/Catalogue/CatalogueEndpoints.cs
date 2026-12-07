@@ -1,0 +1,884 @@
+using System.Security.Claims;
+using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Assistant;
+using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Lookup;
+using Hortiplanner.Api.Passports;
+using Hortiplanner.Api.Production;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Hortiplanner.Api.Catalogue;
+
+/// <summary>Anyone signed in can read the lists and add to them. Changing or archiving entries is for the owner.</summary>
+internal static class CatalogueEndpoints
+{
+    public static void MapCatalogueEndpoints(this IEndpointRouteBuilder app)
+    {
+        var plants = app.MapGroup("/api/plants");
+        plants.MapGet("/", ListPlantsAsync);
+        plants.MapPost("/", AddPlantAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
+        plants.MapPut("/{id:guid}", UpdatePlantAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        plants.MapPatch("/{id:guid}/compliance", UpdateComplianceAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        plants.MapPost("/confirm-xylella", ConfirmXylellaAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<ConfirmXylellaResponse>();
+        plants.MapPost("/enrich-botanical", EnrichBotanicalAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<EnrichBotanicalResponse>();
+        MapArchiving<Plant>(plants);
+
+        var potSizes = app.MapGroup("/api/pot-sizes");
+        potSizes.MapGet("/", ListPotSizesAsync);
+        potSizes.MapPost("/", AddPotSizeAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
+        potSizes.MapPut("/{id:guid}", UpdatePotSizeAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        potSizes.MapPut("/{id:guid}/quantity", SetPotQuantityAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        MapArchiving<PotSize>(potSizes);
+
+        var suppliers = app.MapGroup("/api/suppliers");
+        suppliers.MapGet("/", ListSuppliersAsync);
+        suppliers.MapPost("/", AddSupplierAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
+        suppliers.MapPut("/{id:guid}", UpdateSupplierAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        suppliers.MapPut("/{id:guid}/registrations", UpdateRegistrationsAsync);
+        suppliers.MapGet("/{id:guid}/logo", GetSupplierLogoAsync);
+        suppliers.MapPut("/{id:guid}/logo", SaveSupplierLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        suppliers.MapDelete("/{id:guid}/logo", RemoveSupplierLogoAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        MapArchiving<Supplier>(suppliers);
+
+        var locations = app.MapGroup("/api/locations");
+        locations.MapGet("/", ListLocationsAsync);
+        locations.MapPost("/", AddLocationAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
+        locations.MapPut("/{id:guid}", RenameLocationAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        MapArchiving<Location>(locations);
+    }
+
+    private static void MapArchiving<T>(RouteGroupBuilder group)
+        where T : class, IArchivable
+    {
+        group.MapPost("/{id:guid}/archive", (Guid id, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken) =>
+            SetArchivedAsync<T>(id, DateTimeOffset.UtcNow, db, store, cancellationToken))
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<ArchiveRefused>(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{id:guid}/restore", (Guid id, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken) =>
+            SetArchivedAsync<T>(id, archivedAt: null, db, store, cancellationToken)).RequireAuthorization(AccountServices.OwnerPolicy);
+    }
+
+    private static async Task<IResult> SetArchivedAsync<T>(Guid id, DateTimeOffset? archivedAt, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+        where T : class, IArchivable
+    {
+        await using var transaction = typeof(T) == typeof(Location)
+            ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (transaction is not null)
+        {
+            await PlaceEndpoints.LockHierarchyAsync(db, cancellationToken);
+        }
+
+        if (await db.Set<T>().FindAsync([id], cancellationToken) is not { } entry)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (archivedAt is not null && entry is Location && await WhyPlaceIsInUseAsync(id, db, store, cancellationToken) is { } refused)
+        {
+            return TypedResults.Conflict(refused);
+        }
+
+        if (archivedAt is null && entry is Location { ParentId: { } parentId }
+            && !await PlaceEndpoints.IsUsableParentAsync(parentId, db, cancellationToken))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        entry.ArchivedAt = archivedAt;
+        await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Saves, turning the database's refusals into answers a screen can act on.</summary>
+    private static async Task<IResult> SaveAsync(HortiplannerDbContext db, IResult success, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return success;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return TypedResults.Conflict();
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.CheckViolation or PostgresErrorCodes.ForeignKeyViolation,
+        })
+        {
+            return TypedResults.BadRequest();
+        }
+    }
+
+    private static Created<EntryCreated> CreatedEntry(string path, Guid id) => TypedResults.Created($"{path}/{id}", new EntryCreated(id));
+
+    internal static Task<List<PlantResponse>> ListPlantsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        QueryPlantsAsync(db, includeArchived, plantId: null, cancellationToken);
+
+    internal static async Task<PlantResponse?> GetPlantAsync(HortiplannerDbContext db, Guid plantId, CancellationToken cancellationToken = default) =>
+        (await QueryPlantsAsync(db, includeArchived: true, plantId, cancellationToken)).FirstOrDefault();
+
+    private static async Task<List<PlantResponse>> QueryPlantsAsync(HortiplannerDbContext db, bool includeArchived, Guid? plantId, CancellationToken cancellationToken) =>
+        await db.Plants
+            .Where(plant => (plantId == null || plant.Id == plantId.Value) && (includeArchived || plant.ArchivedAt == null))
+            .Select(plant => new
+            {
+                Plant = plant,
+                LastUsed = db.Events
+                    .Where(e => e.Lines.Any(line => db.Batches.Any(batch => batch.Id == line.BatchId && batch.PlantId == plant.Id)))
+                    .Max(e => (DateTimeOffset?)e.OccurredAt),
+            })
+            .OrderByDescending(row => row.LastUsed != null)
+            .ThenByDescending(row => row.LastUsed)
+            .ThenBy(row => row.Plant.CommonName)
+            .ThenBy(row => row.Plant.Variety)
+            .Select(row => new PlantResponse(
+                row.Plant.Id,
+                row.Plant.CommonName,
+                row.Plant.Variety,
+                row.Plant.BotanicalName,
+                row.Plant.Category,
+                row.Plant.Position,
+                row.Plant.Watering,
+                row.Plant.Hardiness,
+                row.Plant.XylellaHost,
+                row.Plant.ProtectedVariety,
+                row.Plant.VatBand,
+                row.Plant.ArchivedAt != null,
+                row.Plant.Prices.Select(price => new PlantPriceDto(price.PotSizeId, price.Price)).ToList(),
+                db.PlantPhotos.Any(photo => photo.PlantId == row.Plant.Id) || db.Species.Any(species => species.Id == row.Plant.SpeciesId && species.PhotoUrl != null)))
+            .ToListAsync(cancellationToken);
+
+    private static bool IsValid(PlantRequest request) =>
+        Clean(request.CommonName) is not null
+        && (request.VatBand is null || Enum.IsDefined(request.VatBand.Value))
+        && (request.Prices ?? []).Select(price => price.PotSizeId).Distinct().Count() == (request.Prices ?? []).Count;
+
+    private static void Apply(PlantRequest request, Plant plant)
+    {
+        plant.CommonName = request.CommonName.Trim();
+        plant.Variety = Clean(request.Variety);
+        plant.BotanicalName = Clean(request.BotanicalName);
+        plant.Category = Clean(request.Category);
+        plant.Position = Clean(request.Position);
+        plant.Watering = Clean(request.Watering);
+        plant.Hardiness = Clean(request.Hardiness);
+        plant.XylellaHost = request.XylellaHost;
+        plant.ProtectedVariety = request.ProtectedVariety;
+
+        // Left as it was when a request doesn't say, as an older app's won't.
+        plant.VatBand = request.VatBand ?? plant.VatBand;
+
+        var prices = request.Prices ?? [];
+
+        foreach (var removed in plant.Prices.Where(price => !prices.Any(p => p.PotSizeId == price.PotSizeId)).ToList())
+        {
+            plant.Prices.Remove(removed);
+        }
+
+        foreach (var price in prices)
+        {
+            if (plant.Prices.FirstOrDefault(existing => existing.PotSizeId == price.PotSizeId) is { } existing)
+            {
+                existing.Price = price.Price;
+            }
+            else
+            {
+                plant.Prices.Add(new PlantPrice { PotSizeId = price.PotSizeId, Price = price.Price });
+            }
+        }
+    }
+
+    /// <summary>Anyone can add a plant, but its VAT rate is the owner's to choose: a plant someone else adds is standard rate.</summary>
+    private static async Task<IResult> AddPlantAsync(PlantRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!IsValid(request))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var plant = new Plant { CommonName = request.CommonName };
+        Apply(AccountServices.IsOwner(user) ? request : request with { VatBand = null }, plant);
+        await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
+        db.Plants.Add(plant);
+        return await SaveAsync(db, CreatedEntry("/api/plants", plant.Id), cancellationToken);
+    }
+
+    private static async Task<IResult> UpdatePlantAsync(Guid id, PlantRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!IsValid(request))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.Plants.Include(plant => plant.Prices).FirstOrDefaultAsync(plant => plant.Id == id, cancellationToken) is not { } plant)
+        {
+            return TypedResults.NotFound();
+        }
+
+        Apply(request, plant);
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    private static async Task<IResult> UpdateComplianceAsync(
+        Guid id,
+        PlantComplianceRequest request,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!request.SetBotanicalName && !request.SetXylellaHost)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        string? cleanedBotanical = null;
+        if (request.SetBotanicalName)
+        {
+            cleanedBotanical = Clean(request.BotanicalName);
+            if (cleanedBotanical is null || !PassportParts.Botanical(cleanedBotanical))
+            {
+                return TypedResults.BadRequest();
+            }
+        }
+
+        if (await db.Plants.FirstOrDefaultAsync(plant => plant.Id == id, cancellationToken) is not { } plant)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.SetBotanicalName)
+        {
+            plant.BotanicalName = cleanedBotanical;
+        }
+
+        if (request.SetXylellaHost)
+        {
+            plant.XylellaHost = request.XylellaHost;
+        }
+
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    private static async Task<IResult> ConfirmXylellaAsync(
+        ConfirmXylellaRequest request,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (request.PlantIds is null || request.PlantIds.Count == 0 || request.PlantIds.Count > 500)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var ids = request.PlantIds.Distinct().ToArray();
+        var plants = await db.Plants
+            .Where(plant => plant.ArchivedAt == null && ids.Contains(plant.Id))
+            .ToListAsync(cancellationToken);
+
+        var updated = 0;
+        foreach (var plant in plants)
+        {
+            if (plant.XylellaHost != request.XylellaHost)
+            {
+                plant.XylellaHost = request.XylellaHost;
+                updated += 1;
+            }
+        }
+
+        if (updated > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(new ConfirmXylellaResponse(updated));
+    }
+
+    private static async Task<IResult> EnrichBotanicalAsync(
+        HortiplannerDbContext db,
+        SpeciesSources sources,
+        IConfiguration configuration,
+        TimeProvider clock,
+        CancellationToken cancellationToken,
+        EnrichBotanicalRequest? request = null) =>
+        TypedResults.Ok(await BotanicalNameEnricher.EnrichAsync(request?.PlantIds, db, sources, configuration, clock, cancellationToken));
+
+    private static async Task<List<PotSizeResponse>> ListPotSizesAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        await db.PotSizes
+            .Where(size => includeArchived || size.ArchivedAt == null)
+            .Select(size => new { Size = size, LastUsed = db.Events.Where(e => e.PotSizeId == size.Id).Max(e => (DateTimeOffset?)e.OccurredAt) })
+            .OrderByDescending(row => row.LastUsed != null)
+            .ThenByDescending(row => row.LastUsed)
+            .ThenBy(row => row.Size.Name)
+            .Select(row => new PotSizeResponse(
+                row.Size.Id,
+                row.Size.Name,
+                row.Size.ArchivedAt != null,
+                row.Size.QuantityInStock,
+                db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == row.Size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList()))
+            .ToListAsync(cancellationToken);
+
+    private static async Task<IResult> SetPotQuantityAsync(Guid id, PotQuantityRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (request.Quantity is < 0)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.PotSizes.FindAsync([id], cancellationToken) is not { } size)
+        {
+            return TypedResults.NotFound();
+        }
+
+        size.QuantityInStock = request.Quantity;
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    private static async Task<IResult> AddPotSizeAsync(PotSizeRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is not { } name || request.QuantityInStock is < 0)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var size = new PotSize { Name = name, QuantityInStock = request.QuantityInStock };
+        db.PotSizes.Add(size);
+        return await SaveAsync(db, CreatedEntry("/api/pot-sizes", size.Id), cancellationToken);
+    }
+
+    private static async Task<IResult> UpdatePotSizeAsync(Guid id, NameRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is not { } name)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.PotSizes.FindAsync([id], cancellationToken) is not { } size)
+        {
+            return TypedResults.NotFound();
+        }
+
+        size.Name = name;
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    internal const int LargestSupplierLogo = 2 * 1024 * 1024;
+
+    /// <summary>Contact details and spend totals belong to the owner; staff need just names, logos and registrations.</summary>
+    private static async Task<List<SupplierResponse>> ListSuppliersAsync(ClaimsPrincipal user, HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
+    {
+        var isOwner = user.IsInRole(AccountServices.OwnerRole) && user.FindFirst(AccountServices.BenchSessionClaim) is null;
+        var suppliers = await ListAllSuppliersAsync(db, includeArchived, includeSpend: isOwner, cancellationToken);
+        return isOwner
+            ? suppliers
+            : suppliers.ConvertAll(supplier => supplier with
+            {
+                ContactName = null,
+                Phone = null,
+                Email = null,
+                Address = null,
+                AccountReference = null,
+                Notes = null,
+                PurchaseCount = 0,
+                LastPurchaseOn = null,
+                TotalSpend = null,
+            });
+    }
+
+    internal static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken, Guid? supplierId = null)
+    {
+        var rows = await db.Suppliers
+            .AsNoTracking()
+            .Where(supplier => (supplierId == null || supplier.Id == supplierId.Value) && (includeArchived || supplier.ArchivedAt == null))
+            .Select(supplier => new
+            {
+                Supplier = supplier,
+                LastUsed = db.Batches.Where(b => b.SupplierId == supplier.Id).Max(b => (DateTimeOffset?)b.CreatedAt),
+            })
+            .OrderByDescending(row => row.LastUsed != null)
+            .ThenByDescending(row => row.LastUsed)
+            .ThenBy(row => row.Supplier.Name)
+            .ToListAsync(cancellationToken);
+
+        var logos = (await db.SupplierLogos
+            .AsNoTracking()
+            .Where(logo => supplierId == null || logo.SupplierId == supplierId.Value)
+            .Select(logo => logo.SupplierId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var stats = includeSpend ? await LoadSupplierSpendStatsAsync(db, supplierId, cancellationToken) : [];
+
+        return rows.ConvertAll(row =>
+        {
+            var hasStats = stats.TryGetValue(row.Supplier.Id, out var spend);
+            return new SupplierResponse(
+                row.Supplier.Id,
+                row.Supplier.Name,
+                row.Supplier.ContactName,
+                row.Supplier.Phone,
+                row.Supplier.Email,
+                row.Supplier.Address,
+                row.Supplier.AccountReference,
+                row.Supplier.Supplies,
+                row.Supplier.TypicalLeadTimeDays,
+                row.Supplier.PassportRegistrationNumber,
+                row.Supplier.OtherRegistrations,
+                row.Supplier.Notes,
+                row.Supplier.ArchivedAt != null,
+                logos.Contains(row.Supplier.Id),
+                hasStats ? spend.Count : 0,
+                hasStats ? spend.LastOn : null,
+                hasStats ? spend.Total : (includeSpend ? 0m : null));
+        });
+    }
+
+    private static async Task<Dictionary<Guid, (int Count, DateOnly? LastOn, decimal Total)>> LoadSupplierSpendStatsAsync(
+        HortiplannerDbContext db,
+        Guid? supplierId,
+        CancellationToken cancellationToken)
+    {
+        var purchaseRows = await db.Purchases
+            .AsNoTracking()
+            .Where(purchase => purchase.VoidedAt == null && (supplierId == null || purchase.SupplierId == supplierId.Value))
+            .Select(purchase => new
+            {
+                purchase.SupplierId,
+                purchase.PurchasedOn,
+                Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
+            })
+            .ToListAsync(cancellationToken);
+
+        return purchaseRows
+            .GroupBy(row => row.SupplierId)
+            .ToDictionary(
+                group => group.Key,
+                group => (group.Count(), (DateOnly?)group.Max(row => row.PurchasedOn), group.Sum(row => row.Total)));
+    }
+
+    internal static string? DetectLogoContentType(ReadOnlySpan<byte> content)
+    {
+        if (content.StartsWith<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            return "image/png";
+        }
+
+        if (content.StartsWith<byte>([0xFF, 0xD8, 0xFF]))
+        {
+            return "image/jpeg";
+        }
+
+        if (content.Length >= 12 && content.StartsWith("RIFF"u8) && content.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
+        return null;
+    }
+
+    private static async Task<IResult> GetSupplierLogoAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.SupplierLogos.AsNoTracking().FirstOrDefaultAsync(logo => logo.SupplierId == id, cancellationToken) is not { } logo)
+        {
+            return TypedResults.NotFound();
+        }
+
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return TypedResults.File(logo.Content, logo.ContentType);
+    }
+
+    internal readonly record struct LogoSaveOutcome(int StatusCode, string? DetectedContentType);
+
+    internal static async Task<LogoSaveOutcome> SaveSupplierLogoBytesAsync(
+        Guid id,
+        byte[] content,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (content.Length == 0)
+        {
+            return new LogoSaveOutcome(StatusCodes.Status400BadRequest, null);
+        }
+
+        if (content.Length > LargestSupplierLogo)
+        {
+            return new LogoSaveOutcome(StatusCodes.Status413PayloadTooLarge, null);
+        }
+
+        if (DetectLogoContentType(content) is not { } contentType)
+        {
+            return new LogoSaveOutcome(StatusCodes.Status415UnsupportedMediaType, null);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await db.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM suppliers WHERE id = {id} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (locked.Count == 0)
+        {
+            return new LogoSaveOutcome(StatusCodes.Status404NotFound, null);
+        }
+
+        var existing = await db.SupplierLogos.FindAsync([id], cancellationToken);
+        if (existing is null)
+        {
+            db.SupplierLogos.Add(new SupplierLogo
+            {
+                SupplierId = id,
+                ContentType = contentType,
+                Content = content,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+        else
+        {
+            existing.ContentType = contentType;
+            existing.Content = content;
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new LogoSaveOutcome(StatusCodes.Status204NoContent, contentType);
+    }
+
+    private static async Task<IResult> SaveSupplierLogoAsync(Guid id, HttpRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        using var body = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            body.Write(buffer, 0, read);
+            if (body.Length > LargestSupplierLogo)
+            {
+                return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            }
+        }
+
+        var outcome = await SaveSupplierLogoBytesAsync(id, body.ToArray(), db, cancellationToken);
+        return outcome.StatusCode switch
+        {
+            StatusCodes.Status204NoContent => TypedResults.NoContent(),
+            StatusCodes.Status404NotFound => TypedResults.NotFound(),
+            StatusCodes.Status400BadRequest => TypedResults.BadRequest(),
+            var status => TypedResults.StatusCode(status),
+        };
+    }
+
+    private static async Task<IResult> RemoveSupplierLogoAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (!await db.Suppliers.AnyAsync(supplier => supplier.Id == id, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await db.SupplierLogos.FindAsync([id], cancellationToken) is { } existing)
+        {
+            db.SupplierLogos.Remove(existing);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    private static void Apply(SupplierRequest request, Supplier supplier)
+    {
+        supplier.Name = request.Name.Trim();
+        supplier.ContactName = Clean(request.ContactName);
+        supplier.Phone = Clean(request.Phone);
+        supplier.Email = Clean(request.Email);
+        supplier.Address = Clean(request.Address);
+        supplier.AccountReference = Clean(request.AccountReference);
+        supplier.Supplies = Clean(request.Supplies);
+        supplier.TypicalLeadTimeDays = request.TypicalLeadTimeDays;
+        supplier.PassportRegistrationNumber = Clean(request.PassportRegistrationNumber);
+        // An app from before other registrations existed sends none at all: leave them as they are. Today's app
+        // sends an empty string to clear them.
+        if (request.OtherRegistrations is not null)
+        {
+            supplier.OtherRegistrations = Clean(request.OtherRegistrations);
+        }
+
+        supplier.Notes = Clean(request.Notes);
+    }
+
+    private static async Task<IResult> AddSupplierAsync(SupplierRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is null)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var supplier = new Supplier { Name = request.Name };
+        Apply(request, supplier);
+        db.Suppliers.Add(supplier);
+        return await SaveAsync(db, CreatedEntry("/api/suppliers", supplier.Id), cancellationToken);
+    }
+
+    private static async Task<IResult> UpdateSupplierAsync(Guid id, SupplierRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is null)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.Suppliers.FindAsync([id], cancellationToken) is not { } supplier)
+        {
+            return TypedResults.NotFound();
+        }
+
+        Apply(request, supplier);
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    /// <summary>
+    /// A supplier's registration numbers, which anyone recording work may need to add from a packet or a passport.
+    /// Contact details stay the owner's to change. Every change is kept, like any other catalogue change.
+    /// </summary>
+    private static async Task<IResult> UpdateRegistrationsAsync(Guid id, SupplierRegistrationsRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if ((request.PassportRegistrationNumber?.Length ?? 0) > 100 || (request.OtherRegistrations?.Length ?? 0) > 500)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.Suppliers.FindAsync([id], cancellationToken) is not { } supplier)
+        {
+            return TypedResults.NotFound();
+        }
+
+        supplier.PassportRegistrationNumber = Clean(request.PassportRegistrationNumber);
+        supplier.OtherRegistrations = Clean(request.OtherRegistrations);
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    internal static async Task<List<LocationResponse>> ListLocationsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
+    {
+        var paths = await PlacePaths.LoadAsync(db, cancellationToken);
+
+        var places = await db.Locations
+            .Where(location => includeArchived || location.ArchivedAt == null)
+            .Select(location => new { Location = location, LastUsed = db.Events.Where(e => e.LocationId == location.Id).Max(e => (DateTimeOffset?)e.OccurredAt) })
+            .OrderByDescending(row => row.LastUsed != null)
+            .ThenByDescending(row => row.LastUsed)
+            .ThenBy(row => row.Location.Name)
+            .Select(row => new LocationResponse(
+                row.Location.Id,
+                row.Location.Name,
+                row.Location.Kind,
+                row.Location.ParentId,
+                row.Location.ArchivedAt != null,
+                db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == row.Location.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+                row.Location.Name,
+                row.Location.LabelCode,
+                row.LastUsed)
+            {
+                AskablePhotoIds = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == row.Location.Id && photo.Content.Length <= AssistantEndpoints.LargestImage).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return places.ConvertAll(place => place with { Path = paths.GetValueOrDefault(place.Id) ?? place.Name });
+    }
+
+    /// <summary>A site stands alone; anything else sits inside another place, of any kind.</summary>
+    private static bool IsAllowedParent(LocationKind kind, LocationKind? parent) =>
+        kind == LocationKind.Site ? parent is null : parent is not null;
+
+    /// <summary>A place still holding trays, or other places, can't stop being used, or they would be left nowhere.</summary>
+    /// <summary>How many trays with plants in them stand directly in this place now.</summary>
+    internal static async Task<int> TraysStandingInAsync(Guid id, EventStore store, CancellationToken cancellationToken)
+    {
+        var containerIds = (await store.GetStockAsync(cancellationToken)).Select(row => row.ContainerId).Distinct().ToList();
+        return (await store.GetPlacementsAsync(containerIds, cancellationToken)).Values.Count(placement => placement.LocationId == id);
+    }
+
+    private static async Task<ArchiveRefused?> WhyPlaceIsInUseAsync(Guid id, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    {
+        var places = await db.Locations.CountAsync(location => location.ParentId == id && location.ArchivedAt == null, cancellationToken);
+
+        if (places > 0)
+        {
+            return new ArchiveRefused("HasPlaces", places);
+        }
+
+        var trays = await TraysStandingInAsync(id, store, cancellationToken);
+        if (trays > 0)
+        {
+            return new ArchiveRefused("HasTrays", trays);
+        }
+
+        var seedStock = await SeedStockAccounting.ActiveAtLocationAsync(id, db, cancellationToken);
+        return seedStock > 0 ? new ArchiveRefused("HasSeedStock", seedStock) : null;
+    }
+
+    private static async Task<IResult> AddLocationAsync(LocationRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is not { } name)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await PlaceEndpoints.LockHierarchyAsync(db, cancellationToken);
+
+        var parentKind = request.ParentId is { } parentId
+            ? await db.Locations.Where(parent => parent.Id == parentId && parent.ArchivedAt == null).Select(parent => (LocationKind?)parent.Kind).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        if (!IsAllowedParent(request.Kind, parentKind) || (request.ParentId is not null && parentKind is null))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var location = new Location { Name = name, Kind = request.Kind, ParentId = request.ParentId };
+        db.Locations.Add(location);
+        var result = await SaveAsync(db, CreatedEntry("/api/locations", location.Id), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private static async Task<IResult> RenameLocationAsync(Guid id, NameRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (Clean(request.Name) is not { } name)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.Locations.FindAsync([id], cancellationToken) is not { } location)
+        {
+            return TypedResults.NotFound();
+        }
+
+        location.Name = name;
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    internal sealed record EntryCreated(Guid Id);
+
+    internal sealed record NameRequest(string Name);
+
+    internal sealed record PotSizeRequest(string Name, int? QuantityInStock);
+
+    internal sealed record PotQuantityRequest(int? Quantity);
+
+    internal sealed record ArchiveRefused(string Problem, int Count);
+
+    internal sealed record PotSizeResponse(Guid Id, string Name, bool Archived, int? QuantityInStock, IReadOnlyList<Guid> PhotoIds);
+
+    internal sealed record PlantPriceDto(Guid PotSizeId, decimal Price);
+
+    internal sealed record PlantRequest(
+        string CommonName,
+        string? Variety,
+        string? BotanicalName,
+        string? Category,
+        string? Position,
+        string? Watering,
+        string? Hardiness,
+        bool? XylellaHost,
+        bool ProtectedVariety,
+        IReadOnlyList<PlantPriceDto>? Prices,
+        VatBand? VatBand = null);
+
+    internal sealed record PlantComplianceRequest(
+        string? BotanicalName = null,
+        bool SetBotanicalName = false,
+        bool? XylellaHost = null,
+        bool SetXylellaHost = false);
+
+    internal sealed record ConfirmXylellaRequest(IReadOnlyList<Guid> PlantIds, bool XylellaHost);
+
+    internal sealed record ConfirmXylellaResponse(int UpdatedCount);
+
+    internal sealed record EnrichBotanicalRequest(IReadOnlyList<Guid>? PlantIds = null);
+
+    internal sealed record EnrichedBotanicalItem(
+        Guid PlantId,
+        string PlantName,
+        string? PreviousBotanicalName,
+        string BotanicalName,
+        string Method);
+
+    internal sealed record EnrichBotanicalResponse(
+        int UpdatedCount,
+        int RemainingCount,
+        IReadOnlyList<EnrichedBotanicalItem> Updated);
+
+    internal sealed record PlantResponse(
+        Guid Id,
+        string CommonName,
+        string? Variety,
+        string? BotanicalName,
+        string? Category,
+        string? Position,
+        string? Watering,
+        string? Hardiness,
+        bool? XylellaHost,
+        bool ProtectedVariety,
+        VatBand VatBand,
+        bool Archived,
+        IReadOnlyList<PlantPriceDto> Prices,
+        bool HasPhoto);
+
+    internal sealed record SupplierRequest(
+        string Name,
+        string? ContactName,
+        string? Phone,
+        string? Email,
+        string? Address,
+        string? AccountReference,
+        string? Supplies,
+        int? TypicalLeadTimeDays,
+        string? PassportRegistrationNumber,
+        string? Notes,
+        string? OtherRegistrations = null);
+
+    internal sealed record SupplierRegistrationsRequest(string? PassportRegistrationNumber, string? OtherRegistrations);
+
+    internal sealed record SupplierResponse(
+        Guid Id,
+        string Name,
+        string? ContactName,
+        string? Phone,
+        string? Email,
+        string? Address,
+        string? AccountReference,
+        string? Supplies,
+        int? TypicalLeadTimeDays,
+        string? PassportRegistrationNumber,
+        string? OtherRegistrations,
+        string? Notes,
+        bool Archived,
+        bool HasLogo = false,
+        int PurchaseCount = 0,
+        DateOnly? LastPurchaseOn = null,
+        decimal? TotalSpend = null);
+
+    internal sealed record LocationRequest(string Name, LocationKind Kind, Guid? ParentId);
+
+    /// <param name="Path">The name with the places it sits in, such as "Greenhouse 2, Bench A".</param>
+    /// <param name="LastUsedAt">When work last named this place, so lists can put the places in use first.</param>
+    internal sealed record LocationResponse(Guid Id, string Name, LocationKind Kind, Guid? ParentId, bool Archived, IReadOnlyList<Guid> PhotoIds, string Path, string LabelCode, DateTimeOffset? LastUsedAt)
+    {
+        /// <summary>The place's photos small enough to hand to Ask Hortiplanner.</summary>
+        public IReadOnlyList<Guid> AskablePhotoIds { get; init; } = [];
+    }
+}

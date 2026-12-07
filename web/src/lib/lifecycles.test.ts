@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+import {
+  elapsedDayLabel,
+  formatLifecycleTitle,
+  isGrowingLifecycleStage,
+  lifecycleStageLabel,
+  mapProductionStageToLifecycleFilter,
+  milestoneStops,
+  provenanceGapMessage,
+  stageCounts,
+  type LifecycleSummary,
+} from "./lifecycles";
+
+function sampleSummary(
+  overrides: Partial<LifecycleSummary> = {},
+): LifecycleSummary {
+  return {
+    kind: "seed-stock",
+    id: "01940000-0000-7000-8000-000000000001",
+    title: "Salvia splendens",
+    variety: "Piccolo",
+    botanicalName: "Salvia splendens",
+    plantId: "01940000-0000-7000-8000-000000000010",
+    hasPhoto: false,
+    stage: "Growing",
+    source: "SeedLot",
+    supplierId: "01940000-0000-7000-8000-000000000020",
+    supplierName: "Yorkshire Seeds",
+    purchaseId: "01940000-0000-7000-8000-000000000030",
+    purchaseReference: "YS17389",
+    purchasedOn: "2026-10-25",
+    sourceReference: "YS-442",
+    originCountry: "GB",
+    sowBy: "2028-12-31",
+    hasPurchaseLink: true,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: true,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: 2,
+    seedRemainingAmount: 1,
+    seedUnit: "Packets",
+    seedsPerPacket: 100,
+    batchCount: 1,
+    containerCount: 2,
+    growingNow: 64,
+    germinatedTotal: 78,
+    lostTotal: 6,
+    soldTotal: 8,
+    notCounted: false,
+    totalCost: 7.3,
+    unitCost: 0.1,
+    traceabilityCodes: ["B000142"],
+    containerLabels: ["C000088", "C000089"],
+    startedAt: "2026-10-25T00:00:00Z",
+    latestActivityAt: "2026-12-04T10:00:00Z",
+    seedRemainingUncertain: false,
+    needsSeedPassport: false,
+    ...overrides,
+  };
+}
+
+describe("lifecycles helpers", () => {
+  it("formats titles, stage labels, provenance gaps and elapsed days", () => {
+    const item = sampleSummary();
+    expect(formatLifecycleTitle(item)).toBe("Salvia splendens 'Piccolo'");
+    expect(lifecycleStageLabel("SeedStore")).toBe("Seed store");
+    expect(lifecycleStageLabel("Ready")).toBe("Ready to sell");
+    expect(provenanceGapMessage("MissingInvoice")).toContain("invoice");
+    expect(provenanceGapMessage("MissingInvoice", "SeedLot")).toBe(
+      "Link invoice or confirm own seed",
+    );
+    expect(provenanceGapMessage("MissingInvoice", "BoughtIn")).toBe(
+      "Link supplier invoice for provenance",
+    );
+    expect(provenanceGapMessage("MissingPlant")).toContain("plant");
+    expect(
+      elapsedDayLabel("2026-10-25T00:00:00Z", "2026-11-02T00:00:00Z"),
+    ).toBe("Day 8");
+  });
+
+  it("marks Origin done for confirmed own or leftover seed without a supplier", () => {
+    const stops = milestoneStops(
+      sampleSummary({
+        kind: "batch",
+        stage: "Sown",
+        source: "SeedLot",
+        supplierId: null,
+        supplierName: null,
+        purchaseId: null,
+        purchaseReference: null,
+        purchasedOn: null,
+        hasPurchaseLink: false,
+        hasProvenanceGap: false,
+        provenanceGapReason: null,
+        provenanceComplete: true,
+        originCountry: "GB",
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+        seedUnit: null,
+      }),
+    );
+    expect(stops[0].label).toBe("Origin");
+    expect(stops[0].state).toBe("done");
+    expect(stops[0].sub).toBe("GB");
+  });
+
+  it("builds six milestone stops and marks provenance gaps clearly", () => {
+    const healthy = milestoneStops(sampleSummary());
+    expect(healthy).toHaveLength(6);
+    expect(healthy[0].state).toBe("done");
+    expect(healthy[4].state).toBe("now");
+    expect(healthy[5].state).toBe("done");
+
+    const gapped = milestoneStops(
+      sampleSummary({
+        kind: "batch",
+        stage: "Sown",
+        hasPurchaseLink: false,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingInvoice",
+        purchaseReference: null,
+        germinatedTotal: 0,
+        growingNow: 0,
+        soldTotal: 0,
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+      }),
+    );
+    expect(gapped[0].state).toBe("gap");
+    expect(gapped[2].state).toBe("now");
+
+    // Unsown seed stock awaiting a plant match highlights Seed store as the current stage calmly rather than flagging a gap.
+    const unmatchedSeed = milestoneStops(
+      sampleSummary({
+        stage: "SeedStore",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingPlant",
+        purchaseReference: "EX-4012",
+        batchCount: 0,
+        germinatedTotal: 0,
+        growingNow: 0,
+        soldTotal: 0,
+      }),
+    );
+    expect(unmatchedSeed[0].state).toBe("done");
+    expect(unmatchedSeed[0].sub).toBe("EX-4012");
+    expect(unmatchedSeed[1].state).toBe("now");
+    expect(unmatchedSeed[1].sub).toBe("In seed store");
+
+    // Once sown without a plant match, or when origin is missing on seed stock, Seed store flags the gap.
+    const sownUnmatchedSeed = milestoneStops(
+      sampleSummary({
+        stage: "Sown",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingPlant",
+        purchaseReference: "EX-4012",
+        batchCount: 1,
+      }),
+    );
+    expect(sownUnmatchedSeed[1].state).toBe("gap");
+    expect(sownUnmatchedSeed[1].sub).toBe("Match plant");
+
+    const missingOriginSeed = milestoneStops(
+      sampleSummary({
+        stage: "SeedStore",
+        hasPurchaseLink: true,
+        hasProvenanceGap: true,
+        provenanceGapReason: "MissingOrigin",
+        batchCount: 0,
+      }),
+    );
+    expect(missingOriginSeed[1].state).toBe("gap");
+    expect(missingOriginSeed[1].sub).toBe("Add origin");
+    expect(mapProductionStageToLifecycleFilter("Ready")).toBe("ready");
+    expect(mapProductionStageToLifecycleFilter("PottedOn")).toBe("growing");
+    expect(isGrowingLifecycleStage("Growing")).toBe(true);
+    expect(isGrowingLifecycleStage("SeedStore")).toBe(false);
+  });
+
+  it("counts pipeline stages across mixed seed-stock and batch lifecycles", () => {
+    const counts = stageCounts([
+      sampleSummary({ stage: "Growing", seedRemainingAmount: 1, soldTotal: 8 }),
+      sampleSummary({
+        stage: "SeedStore",
+        seedRemainingAmount: 2,
+        soldTotal: 0,
+      }),
+      sampleSummary({ stage: "Sown", seedRemainingAmount: 0, soldTotal: 0 }),
+      sampleSummary({
+        stage: "Germinated",
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+        soldTotal: 0,
+      }),
+    ]);
+    expect(counts.all).toBe(4);
+    expect(counts.seed).toBe(2);
+    expect(counts.sown).toBe(1);
+    expect(counts.growing).toBe(1);
+    expect(counts.germinated).toBe(1);
+    expect(counts.sold).toBe(1);
+
+    const uncertainStops = milestoneStops(
+      sampleSummary({
+        stage: "Germinated",
+        seedInitialAmount: 1,
+        seedRemainingAmount: 1,
+        seedRemainingUncertain: true,
+      }),
+    );
+    expect(uncertainStops[1].sub).toBe("Check packet");
+  });
+});

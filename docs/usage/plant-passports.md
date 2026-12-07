@@ -1,0 +1,52 @@
+# UK Plant Passports and plant health
+
+Hortiplanner helps small nurseries in England and Wales keep UK Plant Passport traceability and plant health records as part of daily production work.
+
+> [!NOTE]
+> Rules in this release target England and Wales (APHA / Defra). Scotland has a separate plant health authority and is not yet verified.
+
+## Received plant passports
+
+When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, sunflower *Helianthus*, onion, leek, runner/French/broad bean, garden pea, turnip, swede, oilseed, white mustard, sweet chestnut *Castanea*, flax, lucerne, soya or potato seed):
+
+- **New batch** prompts for the supplier's received UK Plant Passport fields (botanical name, supplier registration number, traceability code and ISO 3166-1 alpha-2 country of origin) across all GB regulated seeds.
+- Supplier invoice lines and seed stock descriptions carrying explicit plant passport blocks (such as `(PP A:...)` or `(PLANT PASSPORT ...)`) or regulated botanical names are flagged automatically as requiring a received passport, while non-regulated genera such as *Lathyrus* sweet peas avoid false alarms.
+- While Plant passports is on, **Plants** and each plant's card mark *Xylella* hosts and GB regulated seed species, the plant form keeps **Botanical name** editable when adding from search and pre-suggests **Xylella host = Yes** for GB high-risk hosts (*Coffea*, *Lavandula*, *Nerium oleander*, *Olea europaea*, *Polygala myrtifolia*, *Prunus dulcis*, and *Salvia rosmarinus*), and the **Needs a look** bell surfaces missing APHA registration, crop health checks, holds, botanical names, and Xylella checks alongside filtered **Missing details** actions (including one-tap **Auto-fill botanical names** and bulk confirmation for non-high-risk Xylella checks).
+- Plants linked only to a genus record (`Genus sp.`) or single-word name keep **Match to a specific species** open on their plant card so you can upgrade them later.
+- Structural checks catch malformed botanical names or invalid country codes before saving.
+- Received-passport records are stored permanently and linked to the originating batch or seed stock entry. Even if you later edit a batch's description, the received passport keeps what was printed on the supplier's passport.
+
+## Issuing plant passports and country-of-origin rules
+
+When issuing a UK Plant Passport (either from a tray or across a multi-package consignment under **Plant passports** > **Consignments**):
+
+- Hortiplanner derives the country of origin at issue time from the batch's lineage and growth history in Great Britain, applying:
+  - the 2-week indoor growth rule and 4-week outdoor growth rule (with active-growth confirmation where required), and
+  - the 1-year growth rules for regulated *Xylella* host genera and plane trees (*Platanus*).
+- Issued passports are kept for at least 3 years and include printable labels and **Package passport previews** for single-species or multi-species packages.
+- Make sure your nursery's passport registration number and renewal date are set under **Settings** > **Nursery details**.
+
+## Consignments and packages
+
+Under **Plant passports** > **Consignments**:
+
+1. Create a consignment for a trade buyer or distance-sale shipment and add the packages and batches going out.
+2. Hortiplanner checks automatically which items require a UK Plant Passport.
+3. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels.
+
+## Tray examinations and notifiable-pest holds
+
+- Record routine or targeted plant health examinations directly on a tray.
+- If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any descendant batches split from it, blocking passport issue and highlighting them until the owner explicitly clears the hold.
+
+## Tracing and the Plant health register
+
+Both tools are owner-only:
+
+- **Trace a batch** (reached from **Production** > **Trace a batch**, from a tray, or from the register): search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
+- **Plant health register** (under **Plant passports** > **Plant health register**): displays your APHA professional operator authorisation banner (registration number, authorisation status, renewal date, and **Update in Nursery details** shortcut), clickable summary KPI cards (**Passports issued**, **Passports received**, **Examinations**) that jump straight to each section, quick date presets (defaulting to a 3-year inspection window), print layout without navigation, and CSV exports for APHA inspections or offline archiving.
+- **Inspection readiness** (inside **Plant passports** > **Plant health register**): runs live pre-inspection checks across operator registration and renewal dates, crop health examinations and active holds, Xylella host checks, botanical names on active growing batches, received seed passports on regulated lots (plus matched or sown seed lots needing review, without warning on unmatched non-regulated packets sitting unsown in **Seed store**), batch supplier/origin/invoice provenance (respecting confirmed own or leftover seed without an invoice), attached supplier invoice receipts, and unconfirmed seed stock balances. The **Needs a look** bell tracks the same owner compliance gaps alongside direct **Missing details** fixes, and **Send inspection checklist by email** emails a clear, sorted checklist to yourself or colleagues once outgoing mail is configured under **Settings** > **Email & alerts**.
+
+![Trace a batch report showing batch origin, supplier registration, received and issued passports, cost summary, and work history](../images/trace-batch-desktop-light.png)
+
+![Plant health register showing date filters, print button, issued and received passport sections, and CSV export buttons](../images/plant-health-register-desktop-light.png)

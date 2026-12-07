@@ -1,0 +1,52 @@
+{
+  "name": "hortiplanner-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run --passWithNoTests",
+    "e2e": "playwright test",
+    "e2e:layout": "E2E_LAYOUT=1 playwright test layout --project chromium",
+    "e2e:layout:webkit": "dotnet dev-certs https && E2E_LAYOUT=webkit playwright test layout --project layout-webkit",
+    "docs:screenshots": "node scripts/capture-docs.mjs",
+    "generate:api": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tsconfig/svelte": "^5.0.8",
+    "@types/leaflet": "1.9.22",
+    "eslint": "^10.14.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.14.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.9.10",
+    "prettier-plugin-svelte": "^4.1.1",
+    "svelte": "^5.57.2",
+    "svelte-check": "^4.7.7",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "2.20.6",
+    "@lucide/svelte": "^1.70.0",
+    "jsqr": "^1.4.0",
+    "leaflet": "1.9.4",
+    "openapi-fetch": "^0.17.0"
+  }
+}

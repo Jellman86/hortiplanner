@@ -1,0 +1,480 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Hortiplanner.Api.Climate;
+using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
+using Hortiplanner.Api.Production;
+using Hortiplanner.Api.Reminders;
+using Hortiplanner.Api.Work;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hortiplanner.Api.Assistant;
+
+/// <summary>
+/// What Ask Hortiplanner can look up in the nursery's records. Every tool only reads, and operational tools never
+/// return staff names, customers or money unless the owner has opted into sharing business data. Each records what it
+/// looked at, so the answer can link to it.
+/// </summary>
+internal static partial class AssistantTools
+{
+    private const int MostRows = 80;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The tools, as OpenRouter's function definitions, less those this person may not use.</summary>
+    public static JsonArray Definitions(ToolContext context)
+    {
+        var all = JsonNode.Parse(DefinitionsJson)!.AsArray();
+        var keep = new JsonArray();
+
+        foreach (var tool in all.ToList())
+        {
+            var name = tool!["function"]!["name"]!.GetValue<string>();
+            if (!Allowed(name, context))
+            {
+                continue;
+            }
+
+            if (string.Equals(name, "plant_health", StringComparison.Ordinal) && !context.ShareBusinessData)
+            {
+                tool["function"]!["parameters"]!["properties"]!["scope"]!["enum"] =
+                    new JsonArray("overview", "holds", "examinations", "received");
+            }
+
+            all.Remove(tool);
+            keep.Add(tool);
+        }
+
+        return keep;
+    }
+
+    /// <summary>
+    /// Feature toggles, earlier-conversation scope, and owner financial opt-in gate which tools and scopes are
+    /// exposed to OpenRouter and executable at runtime.
+    /// </summary>
+    private static bool Allowed(string name, ToolContext context) => name switch
+    {
+        "climate" => !context.FeaturesOff.Contains(NurseryFeature.Climate),
+        "jobs" => !context.FeaturesOff.Contains(NurseryFeature.Jobs),
+        "mother_plants" => !context.FeaturesOff.Contains(NurseryFeature.MotherPlants),
+        "plant_health" => !context.FeaturesOff.Contains(NurseryFeature.Passports),
+        "my_earlier_conversations" => context.LooksBackFor is not null,
+        "money_summary" => context.ShareBusinessData && (!context.FeaturesOff.Contains(NurseryFeature.TraySales)
+            || !context.FeaturesOff.Contains(NurseryFeature.Invoices)
+            || !context.FeaturesOff.Contains(NurseryFeature.Purchases)),
+        "purchases" => context.ShareBusinessData && !context.FeaturesOff.Contains(NurseryFeature.Purchases),
+        "invoices_summary" => context.ShareBusinessData && !context.FeaturesOff.Contains(NurseryFeature.Invoices),
+        "costing_figures" => context.ShareBusinessData && !context.FeaturesOff.Contains(NurseryFeature.Costs),
+        _ => true,
+    };
+
+    public static async Task<string> RunAsync(string name, JsonNode? arguments, ToolContext context)
+    {
+        if (!Allowed(name, context))
+        {
+            return JsonSerializer.Serialize(new { problem = $"{name} isn't available here." }, Json);
+        }
+
+        object result = name switch
+        {
+            "product_help" => ProductHelp(arguments, context),
+            "places" => await PlacesAsync(context),
+            "find_plants" => await FindPlantsAsync(Text(arguments, "query") ?? string.Empty, context),
+            "plant" => Id(arguments, "plant_id") is { } plantId ? await PlantAsync(plantId, context) : new { problem = "Which plant? Give its id from find_plants." },
+            "stock" => await StockAsync(arguments, context),
+            "tray" => await TrayAsync(Text(arguments, "label") ?? string.Empty, context),
+            "place" => Id(arguments, "place_id") is { } place ? await PlaceAsync(place, context) : new { problem = "Which place? Give its id from places." },
+            "seed_stock" => await SeedStockAsync(arguments, context),
+            "lifecycles" => await LifecyclesAsync(arguments, context),
+            "mother_plants" => await MotherPlantsAsync(arguments, context),
+            "plant_health" => await PlantHealthAsync(arguments, context),
+            "suppliers" => await SuppliersAsync(arguments, context),
+            "growing_figures" => await GrowingFiguresAsync(arguments, context),
+            "nursery_status" => await NurseryStatusAsync(context),
+            "losses" => await LossesAsync(Days(arguments, 30), context),
+            "treatments" => await TreatmentsAsync(Days(arguments, 30), context),
+            "climate" => await ClimateAsync(Id(arguments, "place_id"), Days(arguments, 7), context),
+            "needs_a_look" => await NeedsALookAsync(context),
+            "jobs" => await JobsAsync(context),
+            "my_earlier_conversations" => await EarlierAsync(Text(arguments, "query") ?? string.Empty, context),
+            "money_summary" => await MoneySummaryAsync(arguments, context),
+            "purchases" => await PurchasesAsync(arguments, context),
+            "invoices_summary" => await InvoicesSummaryAsync(arguments, context),
+            "costing_figures" => await CostingFiguresAsync(arguments, context),
+            _ => new { problem = $"There's no tool called {name}." },
+        };
+
+        return JsonSerializer.Serialize(result, Json);
+    }
+
+    private static string? Text(JsonNode? arguments, string name) =>
+        arguments?[name] is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+
+    private static int Days(JsonNode? arguments, int fallback) =>
+        arguments?["days"] is JsonValue value && value.TryGetValue<int>(out var days) ? Math.Clamp(days, 1, 365) : fallback;
+
+    private static async Task<object> PlacesAsync(ToolContext context)
+    {
+        var places = await context.Db.Locations.AsNoTracking().Where(place => place.ArchivedAt == null)
+            .Select(place => new { place.Id, place.Name, place.Kind, place.ParentId, place.LabelCode })
+            .ToListAsync(context.Cancellation);
+
+        // Listing every place isn't looking at any one of them, so none is noted as a source.
+        return places.ConvertAll(place => new { id = place.Id, name = place.Name, kind = place.Kind.ToString(), insideId = place.ParentId, label = place.LabelCode });
+    }
+
+    private static async Task<object> FindPlantsAsync(string query, ToolContext context)
+    {
+        // The search is taken literally: a backslash, % and _ mean themselves.
+        var literal = query
+            .Replace(@"\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal)
+            .Replace("_", @"\_", StringComparison.Ordinal);
+        var pattern = $"%{literal}%";
+        var plants = await context.Db.Plants.AsNoTracking()
+            .Where(plant => plant.ArchivedAt == null
+                && (EF.Functions.ILike(plant.CommonName, pattern)
+                    || (plant.Variety != null && EF.Functions.ILike(plant.Variety, pattern))
+                    || (plant.BotanicalName != null && EF.Functions.ILike(plant.BotanicalName, pattern))))
+            .Take(20)
+            .ToListAsync(context.Cancellation);
+        var stock = await context.ProductionAsync();
+
+        return plants.ConvertAll(plant =>
+        {
+            context.Saw("plant", plant.Id.ToString(), PlantName(plant.CommonName, plant.Variety));
+            var rows = stock.Where(row => row.PlantId == plant.Id).ToList();
+            return new
+            {
+                id = plant.Id,
+                name = PlantName(plant.CommonName, plant.Variety),
+                botanicalName = plant.BotanicalName,
+                plant.Category,
+                plant.Position,
+                plant.Watering,
+                plant.Hardiness,
+                xylellaHost = plant.XylellaHost,
+                traysGrowing = rows.Select(row => row.ContainerId).Distinct().Count(),
+                plantsGrowing = rows.Sum(row => row.Quantity),
+            };
+        });
+    }
+
+    private static async Task<object> StockAsync(JsonNode? arguments, ToolContext context)
+    {
+        var rows = await context.ProductionAsync();
+        var stage = Text(arguments, "stage");
+        var place = Id(arguments, "place_id");
+        var plant = Id(arguments, "plant_id");
+        HashSet<Guid>? places = null;
+
+        if (place is { } placeId)
+        {
+            var (_, within, _) = await PlaceWithDescendantsAsync(placeId, context.Db, context.Cancellation);
+            places = within;
+        }
+
+        var matching = rows
+            .Where(row => stage is null || string.Equals(row.Stage?.ToString(), stage, StringComparison.OrdinalIgnoreCase))
+            .Where(row => places is null || (row.LocationId is { } at && places.Contains(at)))
+            .Where(row => plant is null || row.PlantId == plant)
+            .ToList();
+
+        return StockRows(matching, context);
+    }
+
+    private static async Task<object> TrayAsync(string label, ToolContext context)
+    {
+        // Label codes are kept in capitals, such as C000012.
+        var code = label.Trim().ToUpperInvariant();
+        var container = await context.Db.Containers.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.LabelCode == code, context.Cancellation);
+
+        if (container is null)
+        {
+            return new { problem = $"No tray labelled {label}." };
+        }
+
+        context.Saw("tray", container.LabelCode, $"Tray {container.LabelCode}");
+        var rows = (await context.ProductionAsync())
+            .Where(row => row.ContainerId == container.Id)
+            .ToList();
+        var history = await ContainerHistoryEndpoints.HistoryAsync(container.Id, context.Db, context.Cancellation);
+        var provenance = await LoadTrayProvenanceAsync(rows.Select(row => row.BatchId).Distinct().ToList(), context);
+
+        bool? onPlantHealthHold = null;
+        if (!context.FeaturesOff.Contains(NurseryFeature.Passports))
+        {
+            var holds = await PlantHealth.HoldsAsync(context.Db, context.Cancellation);
+            onPlantHealthHold = await PlantHealth.CoversAsync(holds, container.Id, [.. provenance.Batches.Keys], context.Db, context.Cancellation);
+        }
+
+        return new
+        {
+            tray = container.LabelCode,
+            onPlantHealthHold,
+            holds = ShapeTrayHolds(rows, provenance, context.ShareBusinessData),
+            // Who did the work is left out: it's about the plants, not the people.
+            // A sale's price and VAT are money, only included when owner financial sharing is on.
+            history = history.Where(entry => !entry.Undone).Take(MostRows).Select(entry => new
+            {
+                what = entry.Type.ToString(),
+                when = entry.OccurredAt.ToString("d MMM yyyy HH:mm", CultureInfo.GetCultureInfo("en-GB")),
+                quantity = entry.Quantity,
+                place = entry.LocationName,
+                pot = entry.PotSizeName,
+                details = entry.Type == EventType.Sold && !context.ShareBusinessData ? (JsonElement?)null : entry.Details,
+            }),
+        };
+    }
+
+    private sealed record TrayProvenance(
+        Dictionary<Guid, Batch> Batches,
+        Dictionary<Guid, string> SupplierNames,
+        Dictionary<Guid, string> MotherNames,
+        Dictionary<Guid, (string? SupplierDocRef, Guid? PurchaseLineId)> SeedMeta,
+        Dictionary<Guid, IReadOnlyList<string>> PurchaseRefs);
+
+    private static async Task<TrayProvenance> LoadTrayProvenanceAsync(List<Guid> batchIds, ToolContext context)
+    {
+        var batches = batchIds.Count == 0
+            ? []
+            : await context.Db.Batches.AsNoTracking().Where(batch => batchIds.Contains(batch.Id)).ToDictionaryAsync(batch => batch.Id, context.Cancellation);
+        var supplierIds = batches.Values.Select(batch => batch.SupplierId).OfType<Guid>().Distinct().ToList();
+        var supplierNames = supplierIds.Count == 0
+            ? []
+            : await context.Db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, context.Cancellation);
+        var motherIds = batches.Values.Select(batch => batch.MotherPlantId).OfType<Guid>().Distinct().ToList();
+        var motherNames = motherIds.Count == 0
+            ? []
+            : await context.Db.MotherPlants.AsNoTracking().Where(m => motherIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name, context.Cancellation);
+        var seedIds = batches.Values.Select(batch => batch.SeedStockId).OfType<Guid>().Distinct().ToList();
+        var seedMeta = seedIds.Count == 0 || context.ShareBusinessData
+            ? []
+            : await context.Db.SeedStock.AsNoTracking()
+                .Where(stock => seedIds.Contains(stock.Id))
+                .Select(stock => new { stock.Id, stock.SupplierDocumentRef, stock.PurchaseLineId })
+                .ToDictionaryAsync(stock => stock.Id, stock => (stock.SupplierDocumentRef, stock.PurchaseLineId), context.Cancellation);
+
+        var purchaseRefs = new Dictionary<Guid, IReadOnlyList<string>>();
+        if (!context.ShareBusinessData)
+        {
+            foreach (var lineId in batches.Values.Select(b => b.PurchaseLineId).OfType<Guid>().Concat(seedMeta.Values.Select(s => s.PurchaseLineId).OfType<Guid>()).Distinct())
+            {
+                purchaseRefs[lineId] = await LifecycleEndpoints.LoadPurchaseHistoryReferencesAsync(lineId, context.Db, context.Cancellation);
+            }
+        }
+
+        return new TrayProvenance(batches, supplierNames, motherNames, seedMeta, purchaseRefs);
+    }
+
+    private static List<object> ShapeTrayHolds(List<ProductionEndpoints.ProductionRow> rows, TrayProvenance provenance, bool shareBusinessData) =>
+        rows.ConvertAll<object>(row =>
+        {
+            provenance.Batches.TryGetValue(row.BatchId, out var batch);
+            var seedInfo = batch?.SeedStockId is { } ssId && provenance.SeedMeta.TryGetValue(ssId, out var sm) ? sm : (null, null);
+            var safeLot = RedactBatchSourceRef(batch, seedInfo, provenance.PurchaseRefs, shareBusinessData);
+            var mother = batch?.MotherPlantId is { } mpId && provenance.MotherNames.TryGetValue(mpId, out var motherName)
+                ? motherName
+                : batch?.MotherPlant;
+
+            return new
+            {
+                plant = PlantName(row.CommonName, row.Variety),
+                botanicalName = row.BotanicalName,
+                batch = row.TraceabilityCode,
+                source = batch?.Source.ToString(),
+                supplier = batch?.SupplierId is { } supId && provenance.SupplierNames.TryGetValue(supId, out var supName) ? supName : row.SupplierName,
+                lot = safeLot,
+                sowBy = batch?.SowBy?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+                originCountry = batch?.OriginCountry,
+                motherPlant = mother,
+                seedStockId = batch?.SeedStockId,
+                quantity = row.NotCounted ? (int?)null : row.Quantity,
+                sown = DescribeSeedSown(row.NotCounted, row.Sown),
+                stage = row.Stage?.ToString(),
+                since = row.StageSince?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+                place = row.LocationName,
+                pot = row.PotSizeName,
+            };
+        });
+
+    private static string? RedactBatchSourceRef(
+        Batch? batch,
+        (string? SupplierDocRef, Guid? PurchaseLineId) seedStock,
+        Dictionary<Guid, IReadOnlyList<string>> purchaseRefs,
+        bool shareBusinessData)
+    {
+        if (batch is null || shareBusinessData || string.IsNullOrWhiteSpace(batch.SourceReference))
+        {
+            return batch?.SourceReference;
+        }
+
+        var trimmed = batch.SourceReference.Trim();
+        if (!string.IsNullOrWhiteSpace(seedStock.SupplierDocRef)
+            && string.Equals(trimmed, seedStock.SupplierDocRef.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var lineId = batch.PurchaseLineId ?? seedStock.PurchaseLineId;
+        if (lineId is { } id
+            && purchaseRefs.TryGetValue(id, out var refs)
+            && refs.Any(reference => string.Equals(trimmed, reference, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        return batch.SourceReference;
+    }
+
+    private static async Task<object> LossesAsync(int days, ToolContext context) =>
+        await WorkOfTypeAsync(EventType.Lost, days, context, payload => new
+        {
+            reason = Field(payload, "reason"),
+            all = EventStore.LostAll(payload),
+        });
+
+    private static async Task<object> TreatmentsAsync(int days, ToolContext context) =>
+        await WorkOfTypeAsync(EventType.Treated, days, context, payload => new
+        {
+            product = Field(payload, "product"),
+            dose = Field(payload, "dose"),
+            area = Field(payload, "area"),
+        });
+
+    private static async Task<object> WorkOfTypeAsync(EventType type, int days, ToolContext context, Func<string, object> describe)
+    {
+        var since = context.Clock.GetUtcNow().AddDays(-days);
+        var work = await context.Db.Events.AsNoTracking()
+            .Where(item => item.Type == type && item.OccurredAt >= since && !context.Db.Events.Any(undo => undo.CorrectsEventId == item.Id))
+            .OrderByDescending(item => item.OccurredAt)
+            .Take(MostRows)
+            .Select(item => new
+            {
+                item.OccurredAt,
+                item.Payload,
+                Tray = context.Db.Containers.Where(tray => tray.Id == item.ContainerId).Select(tray => tray.LabelCode).FirstOrDefault(),
+                Lines = item.Lines.Select(line => new
+                {
+                    line.QuantityChange,
+                    Plant = context.Db.Batches.Where(batch => batch.Id == line.BatchId)
+                        .Select(batch => context.Db.Plants.Where(plant => plant.Id == batch.PlantId).Select(plant => plant.CommonName + (plant.Variety == null ? string.Empty : " '" + plant.Variety + "'")).FirstOrDefault())
+                        .FirstOrDefault(),
+                }),
+            })
+            .ToListAsync(context.Cancellation);
+
+        return new
+        {
+            days,
+            count = work.Count,
+            work = work.Select(item =>
+            {
+                if (!string.IsNullOrWhiteSpace(item.Tray))
+                {
+                    context.Saw("tray", item.Tray, $"Tray {item.Tray}");
+                }
+
+                return new
+                {
+                    when = item.OccurredAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+                    tray = item.Tray,
+                    details = describe(item.Payload),
+                    plants = item.Lines.Select(line => new { plant = line.Plant, change = line.QuantityChange }),
+                };
+            }).ToList(),
+        };
+    }
+
+    private static string? Field(string payload, string name)
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
+    private static async Task<object> ClimateAsync(Guid? place, int days, ToolContext context)
+    {
+        days = Math.Clamp(days, 1, 31);
+
+        if (place is null)
+        {
+            var staleBefore = context.Clock.GetUtcNow().AddHours(-1);
+            return (await ClimateEndpoints.ListAsync(context.Db, context.Clock, context.Cancellation))
+                .Select(item => new
+                {
+                    placeId = item.LocationId,
+                    place = item.Place,
+                    latest = item.Latest,
+                    today = item.Today,
+                    silentOverAnHour = item.Latest is null || item.Latest.TakenAt < staleBefore,
+                });
+        }
+
+        var since = context.Clock.GetUtcNow().AddDays(-days);
+        var zone = context.Clock.LocalTimeZone;
+        var readings = await context.Db.SensorReadings.AsNoTracking()
+            .Where(reading => reading.LocationId == place && reading.TakenAt >= since)
+            .Select(reading => new { reading.TakenAt, reading.Temperature, reading.Humidity })
+            .ToListAsync(context.Cancellation);
+
+        return readings
+            .GroupBy(reading => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reading.TakenAt, zone).DateTime))
+            .OrderBy(day => day.Key)
+            .Select(day =>
+            {
+                var avgHumidity = day.Average(reading => reading.Humidity);
+                return new
+                {
+                    day = day.Key.ToString("d MMM", CultureInfo.GetCultureInfo("en-GB")),
+                    lowest = day.Min(reading => reading.Temperature),
+                    highest = day.Max(reading => reading.Temperature),
+                    humidity = avgHumidity is { } value ? Math.Round(value, 1) : (decimal?)null,
+                };
+            });
+    }
+
+    // The asker's own list, filtering out money/invoice/cost alerts unless the owner turned business data sharing on.
+    private static async Task<object> NeedsALookAsync(ToolContext context) =>
+        (await AlertEndpoints.ListAsync(context.Db, context.Store, context.Clock, context.IsOwner, context.Cancellation))
+            .Where(alert => context.ShareBusinessData
+                || (!string.Equals(alert.Kind, "InvoicesOverdue", StringComparison.Ordinal)
+                    && !string.Equals(alert.Kind, "BatchesNoCost", StringComparison.Ordinal)))
+            .Select(alert => new { kind = alert.Kind, title = alert.Title, why = alert.Why, count = alert.Count, level = alert.Level });
+
+    private static async Task<object> JobsAsync(ToolContext context) =>
+        (await JobEndpoints.ListAsync(context.Db, context.Clock, context.Cancellation))
+            .Select(job => new { job.Title, job.Notes, job.EveryDays, nextDue = job.NextDue.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")), place = job.LocationName, job.Due, job.DaysLate });
+
+    private static string PlantName(string commonName, string? variety) => variety is null ? commonName : $"{commonName} '{variety}'";
+
+    private const string DefinitionsJson = """
+        [
+          {"type":"function","function":{"name":"product_help","description":"Search Hortiplanner's own built-in documentation for how features, screens, workflows, plant passports, seed store, production lifecycles, money, settings or API/MCP work.","parameters":{"type":"object","properties":{"query":{"type":"string","description":"Keywords describing what the user wants to know how to do, e.g. 'print plant passport' or 'how lifecycles work'."},"topic":{"type":"string","enum":["overview","daily-work","passports","purchases-and-seed-stock","printing-and-costs","configuration"],"description":"Optional guide section to focus the search."}},"required":["query"]}}},
+          {"type":"function","function":{"name":"places","description":"Every place in the nursery: sites, greenhouses, polytunnels, benches, beds, with which place each sits in.","parameters":{"type":"object","properties":{}}}},
+          {"type":"function","function":{"name":"find_plants","description":"Find the nursery's plants by common name, variety or botanical name, with their care notes and how many are growing.","parameters":{"type":"object","properties":{"query":{"type":"string","description":"Part of a name, such as 'lavender'."}},"required":["query"]}}},
+          {"type":"function","function":{"name":"plant","description":"Full operational profile of one plant by id from find_plants: care notes, family and genus, seed stock held, and everything growing now.","parameters":{"type":"object","properties":{"plant_id":{"type":"string"}},"required":["plant_id"]}}},
+          {"type":"function","function":{"name":"stock","description":"What is growing now: trays with their plant, botanical name, supplier, batch, quantity (null if not counted yet), sown estimate, stage, days at that stage, place and pot. Passing a parent place_id includes all places inside it.","parameters":{"type":"object","properties":{"stage":{"type":"string","enum":["Sown","Cuttings","BoughtIn","Germinated","PrickedOut","PottedOn","Ready"]},"place_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
+          {"type":"function","function":{"name":"tray","description":"One tray by its label code, such as C000012: what it holds, plant health hold status, batch provenance, and everything recorded on it.","parameters":{"type":"object","properties":{"label":{"type":"string"}},"required":["label"]}}},
+          {"type":"function","function":{"name":"place","description":"One place by its id from places: what it is, the places inside it, everything growing there and in the places inside it, seed stock stored there, mother plants kept there, its climate and jobs, and the last month's losses and treatments on trays standing there now.","parameters":{"type":"object","properties":{"place_id":{"type":"string"}},"required":["place_id"]}}},
+          {"type":"function","function":{"name":"seed_stock","description":"Seed packets and seed lots held before sowing: remaining quantity, sow-by date, germination checks, origin, storage place and passport status. Pass seed_stock_id for full detail including sown batches and history.","parameters":{"type":"object","properties":{"seed_stock_id":{"type":"string"},"query":{"type":"string","description":"Part of plant name, supplier, lot ref or packet description."},"filter":{"type":"string","enum":["in_stock","needs_checking","finished","all"]},"location_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
+          {"type":"function","function":{"name":"lifecycles","description":"Unified provenance lifecycles linking seed stock, sown batches, propagation, growing stages and missing provenance or compliance gaps. Pass id and kind for the full chronological timeline of one lifecycle.","parameters":{"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string","enum":["seed-stock","batch"]},"query":{"type":"string"},"stage":{"type":"string"},"gaps_only":{"type":"boolean"},"include_finished":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"mother_plants","description":"Stock mother plants and how many cuttings batches have been taken from each.","parameters":{"type":"object","properties":{"plant_id":{"type":"string"},"query":{"type":"string"},"include_archived":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"plant_health","description":"Plant health holds, examination findings, registration status and plant passport records.","parameters":{"type":"object","properties":{"scope":{"type":"string","enum":["overview","holds","examinations","received","issued","consignments"]},"days":{"type":"integer","minimum":1,"maximum":1095}}}}},
+          {"type":"function","function":{"name":"suppliers","description":"Seed, plug and sundries suppliers with lead times, plant passport registration numbers and active stock counts (contact details included only when financial sharing is turned on).","parameters":{"type":"object","properties":{"supplier_id":{"type":"string"},"query":{"type":"string"},"include_archived":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"growing_figures","description":"Production counts and propagation germination or survival conversion rates per plant (zero prices or costs).","parameters":{"type":"object","properties":{"query":{"type":"string","description":"Optional plant name filter."}}}}},
+          {"type":"function","function":{"name":"nursery_status","description":"Which features are turned on, available pot stock, and for the owner backup health and plant passport registration status.","parameters":{"type":"object","properties":{}}}},
+          {"type":"function","function":{"name":"losses","description":"Plants lost over the last so many days, with reason, whether the whole tray was lost, tray and plant.","parameters":{"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":365}}}}},
+          {"type":"function","function":{"name":"treatments","description":"Treatments recorded over the last so many days: product, dose, area, tray and plants.","parameters":{"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":365}}}}},
+          {"type":"function","function":{"name":"climate","description":"Temperature and humidity from the nursery's sensors. Without a place: every place's latest reading, today's range and whether the sensor has been silent over an hour. With a place: each local day's lowest and highest temperature and average humidity.","parameters":{"type":"object","properties":{"place_id":{"type":"string"},"days":{"type":"integer","minimum":1,"maximum":31}}}}},
+          {"type":"function","function":{"name":"needs_a_look","description":"What the records say wants this person's attention now: jobs due, seed sow-by or balance checks, seedlings not counted, and for the owner plant health holds, missing APHA registration or crop checks, regulated seed passports, batch provenance gaps, botanical names, Xylella checks, trays ready a long time, late jobs, renewals and backups.","parameters":{"type":"object","properties":{}}}},
+          {"type":"function","function":{"name":"my_earlier_conversations","description":"Look through this person's own earlier conversations with you for some words, when they refer to something from before that isn't in this conversation. Returns short parts of what was said, with the conversation's title and date.","parameters":{"type":"object","properties":{"query":{"type":"string","description":"A few words to look for, such as 'vine weevil lavender'."}},"required":["query"]}}},
+          {"type":"function","function":{"name":"jobs","description":"The nursery's repeating jobs, such as watering and spraying rotas, with when each is next due.","parameters":{"type":"object","properties":{}}}},
+          {"type":"function","function":{"name":"money_summary","description":"Monthly and YTD money ledger: bench/tray sales, trade invoices, purchases, other costs, net cash position and profit estimate. Owner opt-in only.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["12m","year","all"]},"vat_mode":{"type":"string","enum":["ex","inc"]}}}}},
+          {"type":"function","function":{"name":"purchases","description":"Supplier purchases and bills: supplier, date, payment status, totals and lines. Pass purchase_id for full bill detail. Owner opt-in only.","parameters":{"type":"object","properties":{"purchase_id":{"type":"string"},"supplier_query":{"type":"string"},"unpaid_only":{"type":"boolean"},"include_voided":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"invoices_summary","description":"Trade customer invoices and credit notes: unpaid and overdue totals, top overdue accounts. Owner opt-in only.","parameters":{"type":"object","properties":{"unpaid_only":{"type":"boolean"},"overdue_only":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"costing_figures","description":"Batch costings, unit costs, margin versus catalogue price and batches missing a recorded cost. Owner opt-in only.","parameters":{"type":"object","properties":{"missing_only":{"type":"boolean"},"started_in":{"type":"string","enum":["this_year","last_year","all"]}}}}}
+        ]
+        """;
+}

@@ -1,0 +1,1653 @@
+<script lang="ts">
+  import AccountMenu from "./AccountMenu.svelte";
+  import { stopTune } from "../lib/tune";
+  import { isOn, loadFeatures, watchFeatures } from "../lib/features.svelte";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import { onMount, tick } from "svelte";
+  import { focusHeading } from "../lib/steps";
+  import { api, sessionEnded } from "../api/client";
+  import {
+    externalSignInProblem,
+    signInAsYourselfKey,
+    type Me,
+  } from "../lib/boot";
+  import {
+    rememberBench,
+    rememberContainers,
+    rememberPlaces,
+  } from "../lib/offline";
+  import {
+    flush,
+    recordWork,
+    useQueue,
+    stopQueue,
+    waitingByOthers,
+    type FailedWork,
+  } from "../lib/queue";
+  import type { Schemas } from "../lib/types";
+  import {
+    canUndo,
+    describeRecent,
+    isRecorded,
+    outcomeProblem,
+    repeatOf,
+    undoProblem,
+    type BatchPrefill,
+    submit,
+    work,
+  } from "../lib/work";
+  import {
+    firstPage,
+    hubOf,
+    isManageSection,
+    pageItem,
+    sectionLabel,
+    type Hub,
+    type HubName,
+    type HubPage,
+    type ManageSection,
+  } from "../lib/sections";
+  import { setHubNav } from "../lib/hubNav";
+  import {
+    movedToSettings,
+    settingsLabel,
+    type SettingsPage,
+  } from "../lib/settings";
+  import { crumbs, type Crumb } from "../lib/crumbs.svelte";
+  import Breadcrumbs from "./Breadcrumbs.svelte";
+  import {
+    applyTheme,
+    savedCollapsed,
+    savedTheme,
+    saveCollapsed,
+    type Theme,
+  } from "../lib/theme";
+  import { currentAppIconSrc } from "../lib/appIcon.svelte";
+  import { helpCopy } from "../lib/helpCopy";
+  import { tooltip } from "../lib/tooltip.svelte";
+  import BottomNav from "./BottomNav.svelte";
+  import Manage from "./Manage.svelte";
+  import Production from "./Production.svelte";
+  import type { Stage } from "../lib/production";
+  import {
+    mapProductionStageToLifecycleFilter,
+    type LifecycleRef,
+    type LifecycleStageFilter,
+  } from "../lib/lifecycles";
+  import Plants from "./manage/Plants.svelte";
+  import Overview from "./Overview.svelte";
+  import PrintButton from "./PrintButton.svelte";
+  import Settings from "./Settings.svelte";
+  import Sidebar from "./Sidebar.svelte";
+  import Camera from "./work/Camera.svelte";
+  import ContainerView from "./work/ContainerView.svelte";
+  import FindTray from "./work/FindTray.svelte";
+  import MoveMany from "./work/MoveMany.svelte";
+  import LabelSheets from "./work/LabelSheets.svelte";
+  import JobsDue from "./work/JobsDue.svelte";
+  import NeedsALook from "./work/NeedsALook.svelte";
+  import Bell from "@lucide/svelte/icons/bell";
+  import {
+    announcement,
+    badgeText,
+    bellName,
+    withRefused,
+    type Alert,
+  } from "../lib/needs";
+  import { loadNeeds, needs, watchNeeds } from "../lib/needs.svelte";
+  import PlaceView from "./work/PlaceView.svelte";
+  import { findPlaceByCode, isPlaceCode, type Place } from "../lib/places";
+  import { rememberedPlaces } from "../lib/offline";
+  import StartBatch from "./work/StartBatch.svelte";
+  import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
+  import Ask from "./Ask.svelte";
+  import Search from "./Search.svelte";
+  import type { SearchTarget } from "../lib/search";
+  import {
+    computeLifecycleBenchCounts,
+    type BatchOrigin,
+    type LifecycleBenchCounts,
+  } from "../lib/lifecycleBench";
+  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import CameraIcon from "@lucide/svelte/icons/camera";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import FileUp from "@lucide/svelte/icons/file-up";
+  import Move from "@lucide/svelte/icons/move";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Printer from "@lucide/svelte/icons/printer";
+  import Repeat from "@lucide/svelte/icons/repeat";
+  import Scissors from "@lucide/svelte/icons/scissors";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import {
+    assistant,
+    clearTemporaryAskState,
+    loadAssistant,
+    type AskAbout,
+  } from "../lib/assistant.svelte";
+
+  let {
+    me,
+    atBench,
+    onSignedOut,
+    onMeChanged = () => {},
+  }: {
+    me: Me;
+    atBench: boolean;
+    onSignedOut: () => void;
+    // The signed-in person changed something about themselves, such as their picture.
+    onMeChanged?: (me: Me) => void;
+  } = $props();
+
+  const benchIdleLimit = 5 * 60 * 1000;
+  const stockRefreshEvery = 5 * 60 * 1000;
+
+  const screenTitles: Record<string, string> = {
+    home: "Record work",
+    container: "Tray",
+    start: "New batch",
+    camera: "Scan",
+    settings: "Settings",
+    production: "Production",
+    place: "Place",
+    moveMany: "Move several",
+    labelSheets: "Labels on A4",
+    plants: "Plants",
+    manage: "Manage",
+    ask: "Ask Hortiplanner",
+    needs: "Needs a look",
+  };
+  const sendEvery = 30 * 1000;
+  const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
+
+  type TrayOrigin =
+    | {
+        kind: "lifecycles";
+        ref: LifecycleRef | null;
+        label: string | null;
+        stage: LifecycleStageFilter | null;
+      }
+    | { kind: "trays"; stage: Stage | null }
+    | false;
+
+  type View =
+    | { name: "home" }
+    | {
+        name: "container";
+        label: string;
+        fromProduction?: TrayOrigin;
+      }
+    | {
+        name: "start";
+        prefill?: BatchPrefill;
+        initialOrigin?: BatchOrigin | null;
+      }
+    | { name: "camera" }
+    | { name: "settings"; page: SettingsPage | null }
+    | { name: "production"; stage?: Stage | null }
+    | { name: "needs"; tab?: "alerts" | "resolve" }
+    | { name: "place"; id: string }
+    | { name: "moveMany"; destination?: string | null }
+    | { name: "labelSheets"; trays?: string[] }
+    | { name: "plants"; plantId?: string | null }
+    | { name: "ask"; about?: AskAbout | null }
+    | {
+        name: "manage";
+        section: ManageSection | null;
+        batchId?: string | null;
+        plantId?: string | null;
+        seedStockId?: string | null;
+        purchaseId?: string | null;
+        supplierId?: string | null;
+        lifecycleRef?: LifecycleRef | null;
+        lifecycleStage?: LifecycleStageFilter | null;
+      };
+
+  /** Where an item that needs a look is dealt with. */
+  function needsView(where: string): View {
+    switch (where) {
+      case "data":
+        return { name: "settings", page: "data" };
+      case "nursery":
+        return { name: "settings", page: "nursery" };
+      case "register":
+        return { name: "manage", section: "register" };
+      case "plants":
+        return { name: "manage", section: "plants" };
+      case "production":
+        return { name: "manage", section: "lifecycles" };
+      case "seed-stock":
+        return { name: "manage", section: "seed-stock" };
+      case "jobs":
+        return { name: "manage", section: "jobs" };
+      case "invoices":
+        return { name: "manage", section: "invoices" };
+      case "costs":
+        return { name: "manage", section: "costs" };
+      case "resolve":
+        return { name: "needs", tab: "resolve" };
+      default:
+        return { name: "home" };
+    }
+  }
+
+  // Bumped to show a screen afresh, from the top, when its breadcrumb is tapped.
+  let fresh = $state(0);
+
+  function again(next: View) {
+    view = next;
+    fresh += 1;
+  }
+
+  const recordWorkCrumb: Crumb = {
+    label: "Record work",
+    go: () => void goHome(),
+  };
+
+  /** A place's page, or a place on its first page: Production and staff's Plants have screens of their own. */
+  function pageView(page: HubPage): View {
+    return page === "production"
+      ? { name: "production" }
+      : page === "plants" && !me.isOwner
+        ? { name: "plants" }
+        : { name: "manage", section: page };
+  }
+
+  function openPage(page: HubPage) {
+    again(pageView(page));
+  }
+
+  // svelte-ignore state_referenced_locally
+  setHubNav({ open: openPage, isOwner: me.isOwner, atBench });
+
+  /**
+   * The trail for an owner's page starts at its place: "Selling, Invoices". When the place and its page share a name
+   * it's said once, and a page reached from another, such as Costs to fill in from Figures, has that one between.
+   */
+  function manageCrumbs(section: ManageSection | null): Crumb[] {
+    if (!section) {
+      return [{ label: "More" }];
+    }
+
+    const hub = hubOf(section);
+    const item = pageItem(section);
+    const placeCrumb: Crumb =
+      hub.hub === "home"
+        ? recordWorkCrumb
+        : {
+            label: hub.label,
+            go: () => again(pageView(firstPage(hub, me.isOwner))),
+          };
+    const between: Crumb[] =
+      item?.parent && sectionLabel(item.parent) !== hub.label
+        ? [
+            {
+              label: sectionLabel(item.parent),
+              go: () => again({ name: "manage", section: item.parent! }),
+            },
+          ]
+        : [];
+    const own: Crumb = {
+      label: sectionLabel(section),
+      go: () => again({ name: "manage", section }),
+    };
+
+    return hub.label === own.label
+      ? [own, ...between]
+      : [placeCrumb, ...between, own];
+  }
+
+  /** The place the sidebar marks: where the trail starts, without double-marking screens that live in the top bar. */
+  const currentHub = $derived.by((): HubName | "settings" | null => {
+    switch (view.name) {
+      case "manage":
+        return view.section ? hubOf(view.section).hub : null;
+      case "container":
+        return view.fromProduction ? "production" : "home";
+      case "production":
+        return "production";
+      case "plants":
+        return "plants";
+      case "place":
+        return "places";
+      case "settings":
+        return "settings";
+      case "ask":
+      case "needs":
+        return null;
+      default:
+        return "home";
+    }
+  });
+
+  // The top of the breadcrumb trail: the screens below add their own part.
+  crumbs((): Crumb[] => {
+    const current = view;
+
+    switch (current.name) {
+      case "home":
+        return [{ label: "Record work" }];
+      case "container": {
+        const origin = current.fromProduction;
+        if (origin && origin.kind === "trays") {
+          return [
+            {
+              label: "Production",
+              go: () => again({ name: "manage", section: "lifecycles" }),
+            },
+            {
+              label: "Trays & bulk work",
+              go: () => again({ name: "production", stage: origin.stage }),
+            },
+          ];
+        }
+        if (origin && origin.kind === "lifecycles") {
+          const trail: Crumb[] = [
+            {
+              label: "Production",
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: origin.stage,
+                }),
+            },
+          ];
+          if (origin.ref && origin.label) {
+            trail.push({
+              label: origin.label,
+              go: () =>
+                again({
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef: origin.ref,
+                  lifecycleStage: origin.stage,
+                }),
+            });
+          }
+          return trail;
+        }
+        return [recordWorkCrumb];
+      }
+      case "start":
+        return [recordWorkCrumb, { label: "New batch" }];
+      case "camera":
+        return [recordWorkCrumb, { label: "Scan" }];
+      case "production":
+        return [
+          {
+            label: "Production",
+            go: () => again({ name: "manage", section: "lifecycles" }),
+          },
+          {
+            label: "Trays & bulk work",
+            go: () => again({ name: "production" }),
+          },
+        ];
+      case "manage":
+        return manageCrumbs(current.section);
+      case "needs":
+        return [{ label: "Needs a look" }];
+      case "place":
+        return [recordWorkCrumb];
+      case "moveMany":
+        return [recordWorkCrumb, { label: "Move several trays" }];
+      case "labelSheets":
+        return [recordWorkCrumb, { label: "Labels on A4" }];
+      case "plants":
+        return [{ label: "Plants", go: () => again({ name: "plants" }) }];
+      case "ask":
+        return [recordWorkCrumb, { label: "Ask Hortiplanner" }];
+      case "settings":
+        return [
+          {
+            label: "Settings",
+            go: () => again({ name: "settings", page: null }),
+          },
+          ...(current.page ? [{ label: settingsLabel(current.page) }] : []),
+        ];
+    }
+  });
+
+  // svelte-ignore state_referenced_locally
+  const queue = useQueue(me.id, me.name);
+  let queueProblem = "";
+  // Work used to be kept under a person's name, which can change.
+  try {
+    // svelte-ignore state_referenced_locally
+    queue.adopt(me.name);
+  } catch {
+    queueProblem =
+      "This device could not update its waiting work. Check its storage and try again.";
+  }
+
+  // A reload comes back to the screen it was on, including one kept before Settings had its own section.
+  function upgrade(kept: unknown): View | undefined {
+    const old = kept as
+      { name?: string; section?: unknown; page?: unknown } | undefined;
+
+    if (old?.name === "more") {
+      return { name: "settings", page: "account" };
+    }
+
+    if (old?.name === "manage" && old.section != null) {
+      const page = movedToSettings(old.section);
+
+      if (page) {
+        return { name: "settings", page };
+      }
+
+      if (!isManageSection(old.section)) {
+        return { name: "manage", section: null };
+      }
+    }
+
+    return kept as View | undefined;
+  }
+
+  const keptView = upgrade((history.state as { view?: unknown } | null)?.view);
+  let view = $state<View>(keptView ?? { name: "home" });
+  let notice = $state("");
+  let lastStockRefresh = 0;
+  let label = $state("");
+  let scanBox = $state<HTMLInputElement | null>(null);
+  let recent = $state<Schemas["RecentAction"][]>([]);
+  let done = $state<{
+    message: string;
+    eventId: string;
+    newLabel?: string;
+  } | null>(null);
+  let problem = $state(queueProblem);
+  let offline = $state(false);
+  let waiting = $state(queue.waiting);
+  let failed = $state<FailedWork[]>(queue.failed);
+  // svelte-ignore state_referenced_locally
+  const othersWaiting = waitingByOthers(me.id);
+  let backupNeverReported = $state(false);
+  let backupStopped = $state(false);
+  let collapsed = $state(savedCollapsed());
+  let theme = $state<Theme>(savedTheme());
+  let benchCounts = $state<LifecycleBenchCounts>({
+    buyingWaitingCount: 0,
+    loggedInvoiceCount: 0,
+    seedStoreCount: 0,
+    uncertainSeedCount: 0,
+    growingTrayCount: 0,
+    readyTrayCount: 0,
+  });
+  let sending = false;
+  let fromHistory = false;
+
+  async function refreshBenchCounts() {
+    if (atBench) {
+      return;
+    }
+
+    const canSeePurchases = me.isOwner && !atBench && isOn("Purchases");
+    const [purchasesRes, stockRes, productionRes] = await Promise.all([
+      canSeePurchases
+        ? api.GET("/api/purchases").catch(() => ({
+            data: [] as Schemas["PurchaseResponse"][],
+          }))
+        : Promise.resolve({ data: [] as Schemas["PurchaseResponse"][] }),
+      api.GET("/api/seed-stock").catch(() => ({
+        data: [] as Schemas["SeedStockResponse"][],
+      })),
+      api.GET("/api/production").catch(() => ({
+        data: [] as Schemas["ProductionRow"][],
+      })),
+    ]);
+
+    benchCounts = computeLifecycleBenchCounts({
+      purchases: canSeePurchases ? purchasesRes.data : [],
+      seedStock: stockRes.data,
+      productionRows: productionRes.data,
+      isOwner: canSeePurchases,
+    });
+  }
+
+  // Each screen is a step in the browser's history, so the phone's Back button goes back a screen.
+  $effect(() => {
+    const current = $state.snapshot(view);
+    const kept = (history.state as { view?: View } | null)?.view;
+
+    if (fromHistory) {
+      fromHistory = false;
+    } else if (JSON.stringify(kept) !== JSON.stringify(current)) {
+      if (kept) {
+        history.pushState({ view: current }, "");
+      } else {
+        history.replaceState({ view: current }, "");
+      }
+    }
+
+    // An owner's page is named for itself, More for the list of them.
+    document.title = `${
+      current.name === "manage"
+        ? current.section
+          ? sectionLabel(current.section)
+          : "More"
+        : screenTitles[current.name]
+    } · Hortiplanner`;
+
+    // Someone using a screen reader or keyboard starts at the top of the new screen.
+    if (current.name !== "home") {
+      void focusHeading();
+    }
+  });
+
+  function setTheme(chosen: Theme) {
+    theme = chosen;
+    applyTheme(chosen);
+  }
+
+  function toggleCollapsed() {
+    collapsed = !collapsed;
+    saveCollapsed(collapsed);
+  }
+
+  function showQueue() {
+    waiting = queue.waiting;
+    failed = queue.failed;
+  }
+
+  // Refreshes what the device keeps for working with no signal.
+  async function refresh() {
+    // Recording work, or coming back to Record work, can change what needs a look.
+    if (!atBench) {
+      void loadNeeds();
+    }
+
+    try {
+      recent = (await api.GET("/api/events/recent")).data ?? [];
+
+      if (me.isOwner) {
+        const backups = (await api.GET("/api/backups/status")).data;
+        backupNeverReported = !!backups && !backups.known;
+        backupStopped = !!backups && !backups.healthy;
+      }
+      // What the device keeps for no signal is refreshed every few minutes, not after every press.
+      if (Date.now() - lastStockRefresh > stockRefreshEvery) {
+        const containers = (await api.GET("/api/containers/active")).data;
+        const places = (await api.GET("/api/locations")).data;
+
+        if (containers) {
+          rememberContainers(containers);
+        }
+
+        if (places) {
+          rememberPlaces(places);
+        }
+
+        lastStockRefresh = Date.now();
+      }
+
+      offline = false;
+      void refreshBenchCounts();
+    } catch {
+      offline = true;
+    }
+  }
+
+  async function sendWaiting() {
+    if (sending) {
+      return;
+    }
+
+    sending = true;
+
+    try {
+      const before = queue.waiting;
+      await flush(queue, submit, outcomeProblem);
+      showQueue();
+
+      // Once it has gone, the saved card stops saying it's only on this device.
+      if (done && !queue.has(done.eventId)) {
+        done = {
+          ...done,
+          message: done.message.replace(". Saved on this device for now.", ""),
+        };
+      }
+
+      if (queue.waiting < before) {
+        await refresh();
+      }
+    } catch {
+      problem =
+        "This device could not update its waiting work. Keep Hortiplanner open and try again.";
+    } finally {
+      sending = false;
+    }
+  }
+
+  const trace = (batchId: string | null) =>
+    (view = { name: "manage", section: "trace", batchId });
+
+  /** Goes where a search result leads, afresh even if that screen is already open. */
+  function goTo(target: SearchTarget) {
+    done = null;
+    notice = "";
+    problem = "";
+
+    switch (target.kind) {
+      case "tray":
+        again({ name: "container", label: target.label });
+        break;
+      case "label":
+        // As if it had been scanned on Record work: a place code opens its place, anything else is looked for as a
+        // tray. A place code that isn't found says so on Record work, so it's opened from there.
+        if (isPlaceCode(target.code)) {
+          void goHome();
+        }
+        open(target.code);
+        break;
+      case "plant":
+        again(
+          me.isOwner
+            ? { name: "manage", section: "plants", plantId: target.id }
+            : { name: "plants", plantId: target.id },
+        );
+        break;
+      case "place":
+        again({ name: "place", id: target.id });
+        break;
+      case "batch":
+        again({ name: "manage", section: "trace", batchId: target.batchId });
+        break;
+      case "page":
+        again(pageView(target.page));
+        break;
+      case "settings":
+        again({ name: "settings", page: target.page });
+        break;
+      case "action":
+        if (target.action === "home") {
+          void goHome();
+        } else {
+          again({ name: target.action });
+        }
+        break;
+    }
+  }
+
+  // A USB scanner types into the focused box, so it must always be ready.
+  async function goHome() {
+    view = { name: "home" };
+    label = "";
+    showQueue();
+    await refresh();
+    await tick();
+    // Unless someone has opened Search meanwhile, as they can while Record work loads.
+    if (!document.querySelector(".search-panel:popover-open")) {
+      scanBox?.focus();
+    }
+    void sendWaiting();
+  }
+
+  function finishWork(message: string, eventId: string, newLabel?: string) {
+    notice = "";
+    const saved = queue.has(eventId);
+
+    if (saved) {
+      updateQueue(() => queue.describe(eventId, message));
+    }
+
+    done = {
+      message: saved ? `${message}. Saved on this device for now.` : message,
+      eventId,
+      newLabel,
+    };
+    problem = "";
+    void goHome();
+  }
+
+  async function openPlace(code: string) {
+    let places: Place[];
+
+    try {
+      places = (await api.GET("/api/locations")).data ?? [];
+    } catch {
+      places = rememberedPlaces() as Place[];
+    }
+
+    const place = findPlaceByCode(code, places);
+
+    if (place) {
+      done = null;
+      problem = "";
+      view = { name: "place", id: place.id };
+    } else {
+      problem = `No place has the label ${code.trim()}.`;
+    }
+  }
+
+  function open(code: string, fromProduction: TrayOrigin = false) {
+    const scanned = code.trim();
+
+    if (isPlaceCode(scanned)) {
+      void openPlace(scanned);
+    } else if (scanned) {
+      done = null;
+      notice = "";
+      problem = "";
+      view = { name: "container", label: scanned, fromProduction };
+    }
+  }
+
+  function scan(event: SubmitEvent) {
+    event.preventDefault();
+    open(label);
+  }
+
+  async function repeat(action: Schemas["RecentAction"]) {
+    const item = repeatOf(action);
+
+    if (!item) {
+      return;
+    }
+
+    const outcome = await (item.url === "/api/batches"
+      ? submit(item)
+      : recordWork(item));
+
+    if (isRecorded(outcome)) {
+      const suffix =
+        outcome.kind === "stored" && outcome.labelCode
+          ? `. Label: ${outcome.labelCode}`
+          : "";
+      finishWork(
+        `Again: ${describeRecent(action)}${suffix}`,
+        outcome.eventId,
+        outcome.kind === "stored" ? outcome.labelCode : undefined,
+      );
+    } else {
+      done = null;
+      problem = outcomeProblem(outcome);
+    }
+  }
+
+  async function undo(eventId: string, words: string) {
+    notice = "";
+
+    if (queue.has(eventId)) {
+      if (!updateQueue(() => queue.remove(eventId))) return;
+      done = null;
+      notice = `Undone: ${words}`;
+      showQueue();
+      return;
+    }
+
+    const outcome = await recordWork(work.undo(eventId));
+
+    if (isRecorded(outcome)) {
+      done = null;
+      problem = "";
+      notice = `Undone: ${words}`;
+      showQueue();
+      await refresh();
+    } else {
+      problem = undoProblem(outcome);
+    }
+  }
+
+  function undoRecent(action: Schemas["RecentAction"]) {
+    if (
+      confirm(
+        `Undo "${describeRecent(action)}"? It stays in the tray's history, marked as undone.`,
+      )
+    ) {
+      void undo(action.id, describeRecent(action));
+    }
+  }
+
+  function updateQueue(change: () => void): boolean {
+    try {
+      change();
+      showQueue();
+      return true;
+    } catch {
+      problem =
+        "This device could not update its waiting work. Check its storage and try again.";
+      return false;
+    }
+  }
+
+  function dismiss(eventId: string) {
+    updateQueue(() => queue.dismiss(eventId));
+  }
+
+  function retry(eventId: string) {
+    if (updateQueue(() => queue.retry(eventId))) void sendWaiting();
+  }
+
+  async function signOut() {
+    stopTune();
+    if (
+      queue.waiting > 0 &&
+      !confirm(
+        `${queue.waiting} ${queue.waiting === 1 ? "thing you recorded is" : "things you recorded are"} still waiting to send. They'll send next time you sign in on this device. Sign out anyway?`,
+      )
+    ) {
+      return;
+    }
+
+    // Leaving the nursery team account means someone wants to sign in as themselves.
+    if (me.isTeam) {
+      try {
+        sessionStorage.setItem(signInAsYourselfKey, "yes");
+      } catch {
+        // Without storage the device simply goes back in as the team.
+      }
+    }
+
+    clearTemporaryAskState();
+    stopQueue();
+    await api.POST("/api/account/sign-out");
+    onSignedOut();
+  }
+
+  // A change the owner makes to Settings, Features reaches this device when the app comes back into view.
+  onMount(watchFeatures);
+
+  // On a phone the bar at the top stays put while the page scrolls under it. Safari can scroll a field given focus
+  // right under the bar, so the page is moved just enough to show it. On a desk the breadcrumbs move up into the bar.
+  let topbar = $state<HTMLElement>();
+  const wideQuery = "(min-width: 900px)";
+  let wide = $state(matchMedia(wideQuery).matches);
+
+  onMount(() => {
+    const query = matchMedia(wideQuery);
+    const changed = () => (wide = query.matches);
+    query.addEventListener("change", changed);
+    return () => query.removeEventListener("change", changed);
+  });
+
+  onMount(() => {
+    const reveal = (field: Element) => {
+      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone.
+      if (
+        !topbar ||
+        topbar.contains(field) ||
+        field.closest("dialog") ||
+        getComputedStyle(topbar).display === "none"
+      ) {
+        return;
+      }
+
+      const covered =
+        topbar.getBoundingClientRect().bottom -
+        field.getBoundingClientRect().top;
+
+      if (covered > 0) {
+        window.scrollBy({ top: -(covered + 8) });
+      }
+    };
+    const focused = (event: FocusEvent) => {
+      if (event.target instanceof Element) {
+        const field = event.target;
+        reveal(field);
+        requestAnimationFrame(() => reveal(field));
+      }
+    };
+
+    document.addEventListener("focusin", focused);
+    return () => document.removeEventListener("focusin", focused);
+  });
+
+  // What needs a look, with anything this device couldn't save first. A bench station has no bell: it's shared.
+  onMount(() => (atBench ? undefined : watchNeeds()));
+  const allNeeds = $derived(withRefused(needs.alerts, failed.length));
+
+  // Said once when the list grows while the app is open; never on first loading, nor when it shrinks.
+  let needsSaid = $state("");
+  let needsBefore: Alert[] | null = null;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const now = allNeeds;
+
+    if (!needs.loaded) {
+      needsBefore = null;
+      return;
+    }
+
+    const said = announcement(needsBefore, now);
+    if (said) {
+      needsSaid = said;
+      // Cleared again shortly, so the same news later is said again and an old sentence isn't left to be read.
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (needsSaid = ""), 6000);
+    } else if (needsBefore && now.length < needsBefore.length) {
+      needsSaid = "";
+    }
+    needsBefore = now;
+  });
+
+  // Whether Ask Hortiplanner can be offered, checked again whenever the app comes back into view.
+  onMount(() => {
+    const visible = () => {
+      if (document.visibilityState === "visible") {
+        void loadAssistant();
+      }
+    };
+
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
+  });
+
+  onMount(() => {
+    void loadFeatures().then(() => {
+      void loadAssistant();
+      void refreshBenchCounts();
+    });
+
+    if (location.search.includes("sso=")) {
+      problem = externalSignInProblem(location.search);
+      history.replaceState(null, "", location.pathname);
+    }
+
+    rememberBench(atBench);
+
+    if (view.name === "home") {
+      void goHome();
+    } else {
+      void refresh();
+    }
+
+    const stepBack = (event: PopStateEvent) => {
+      fromHistory = true;
+      view = upgrade((event.state as { view?: unknown } | null)?.view) ?? {
+        name: "home",
+      };
+    };
+    window.addEventListener("popstate", stepBack);
+
+    const send = () => void sendWaiting();
+    const timer = setInterval(send, sendEvery);
+    window.addEventListener("online", send);
+
+    window.addEventListener(sessionEnded, stopQueue);
+    const stopSending = () => {
+      stopQueue();
+      window.removeEventListener(sessionEnded, stopQueue);
+      clearInterval(timer);
+      window.removeEventListener("online", send);
+      window.removeEventListener("popstate", stepBack);
+    };
+
+    if (!atBench) {
+      return stopSending;
+    }
+
+    // Requests would keep the session alive, so idleness is judged here on the device.
+    let idle = setTimeout(signOut, benchIdleLimit);
+    const activity = () => {
+      clearTimeout(idle);
+      idle = setTimeout(signOut, benchIdleLimit);
+    };
+
+    window.addEventListener("pointerdown", activity);
+    window.addEventListener("keydown", activity);
+
+    return () => {
+      stopSending();
+      clearTimeout(idle);
+      window.removeEventListener("pointerdown", activity);
+      window.removeEventListener("keydown", activity);
+    };
+  });
+
+  // Ask Hortiplanner about something on screen, when this person can ask and isn't at a shared bench.
+  const askAbout = $derived(
+    assistant.canAsk && !atBench
+      ? (about: AskAbout) => (view = { name: "ask", about })
+      : undefined,
+  );
+</script>
+
+<!-- Ask Hortiplanner about what's on screen, wherever it can be asked: one way in for trays, plants and photos. -->
+{#snippet screen()}
+  {#if view.name === "manage"}
+    <Manage
+      section={view.section}
+      isOwner={me.isOwner && !atBench}
+      batchId={view.batchId}
+      plantId={view.plantId}
+      seedStockId={view.seedStockId ?? null}
+      purchaseId={view.purchaseId ?? null}
+      supplierId={view.supplierId ?? null}
+      lifecycleRef={view.lifecycleRef ?? null}
+      lifecycleStage={view.lifecycleStage ?? null}
+      onSection={(section) => (view = { name: "manage", section })}
+      onTrace={trace}
+      onBack={goHome}
+      onStartBatch={(prefill) => (view = { name: "start", prefill })}
+      onOpenTray={(code, lifecycleRef, lifecycleStage, lifecycleLabel) =>
+        open(
+          code,
+          view.name === "manage" && view.section === "lifecycles"
+            ? {
+                kind: "lifecycles",
+                ref: lifecycleRef ?? null,
+                label: lifecycleLabel ?? null,
+                stage: lifecycleStage ?? null,
+              }
+            : false,
+        )}
+      onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+      onOpenNurseryDetails={() =>
+        (view = { name: "settings", page: "nursery" })}
+      onOpenEmailSettings={() => (view = { name: "settings", page: "email" })}
+      onAsk={askAbout}
+    />
+  {:else if view.name === "start"}
+    {#key `${view.initialOrigin ?? ""}:${view.prefill?.purchaseLineId ?? view.prefill?.seedStockId ?? ""}`}
+      <StartBatch
+        prefill={view.prefill}
+        isOwner={me.isOwner && !atBench}
+        initialOrigin={view.initialOrigin ?? null}
+        onLogInvoice={me.isOwner && !atBench && isOn("Purchases")
+          ? () => (view = { name: "manage", section: "purchases" })
+          : undefined}
+        onDone={finishWork}
+        onCancel={goHome}
+      />
+    {/key}
+  {:else if view.name === "camera"}
+    <Camera onScan={open} onCancel={goHome} />
+  {:else if view.name === "place"}
+    {#key view.id}
+      <PlaceView
+        placeId={view.id}
+        canManage={me.isOwner}
+        onBack={goHome}
+        onOpenTray={(code) => open(code)}
+        onOpenPlace={(id) => (view = { name: "place", id })}
+        onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+        onAsk={askAbout}
+      />
+    {/key}
+  {:else if view.name === "moveMany"}
+    <MoveMany destination={view.destination} onFinished={goHome} />
+  {:else if view.name === "labelSheets"}
+    <LabelSheets onBack={goHome} trayLabels={view.trays ?? []} />
+  {:else if view.name === "plants"}
+    <Plants
+      canManage={false}
+      plantId={view.plantId}
+      onBack={goHome}
+      onAsk={askAbout}
+    />
+  {:else if view.name === "ask"}
+    <Ask
+      {me}
+      about={view.about ?? null}
+      onOpenTray={(code) => open(code)}
+      onOpenPlace={(id) => (view = { name: "place", id })}
+      onOpenPlant={(id) =>
+        (view =
+          me.isOwner && !atBench
+            ? { name: "manage", section: "plants", plantId: id }
+            : { name: "plants", plantId: id })}
+      onOpenSeedStock={(id) =>
+        (view = { name: "manage", section: "seed-stock", seedStockId: id })}
+      onOpenLifecycle={(ref) =>
+        (view = { name: "manage", section: "lifecycles", lifecycleRef: ref })}
+      onOpenMoney={me.isOwner && !atBench
+        ? (target) =>
+            (view = {
+              name: "manage",
+              section:
+                target === "figures"
+                  ? "figures"
+                  : target === "purchases"
+                    ? "purchases"
+                    : target === "invoices"
+                      ? "invoices"
+                      : "money",
+            })
+        : undefined}
+      onOpenPurchase={me.isOwner && !atBench
+        ? (id) =>
+            (view = { name: "manage", section: "purchases", purchaseId: id })
+        : undefined}
+      onOpenSupplier={me.isOwner && !atBench
+        ? (id) =>
+            (view = { name: "manage", section: "suppliers", supplierId: id })
+        : undefined}
+      onOpenSettings={me.isOwner && !atBench
+        ? (page) => (view = { name: "settings", page })
+        : undefined}
+    />
+  {:else if view.name === "needs"}
+    <NeedsALook
+      alerts={allNeeds}
+      isOwner={me.isOwner && !atBench}
+      initialTab={view.tab ?? "alerts"}
+      onGo={(where) =>
+        where === "record" ? void goHome() : (view = needsView(where))}
+      onOpenTray={(code) => open(code)}
+      onOpenLifecycle={(ref) =>
+        (view = {
+          name: "manage",
+          section: "lifecycles",
+          lifecycleRef: ref,
+        })}
+      onOpenSeedStock={(id) =>
+        (view = {
+          name: "manage",
+          section: "seed-stock",
+          seedStockId: id,
+        })}
+    />
+  {:else if view.name === "production"}
+    <Production
+      initialStage={view.stage ?? null}
+      onOpen={(code, stage) =>
+        open(code, { kind: "trays", stage: stage ?? null })}
+      onBack={() => (view = { name: "manage", section: "lifecycles" })}
+      onLabels={(trays) => (view = { name: "labelSheets", trays })}
+      onNewBatch={() => (view = { name: "start" })}
+    />
+  {:else if view.name === "settings"}
+    <Settings
+      {me}
+      onPictureChanged={(pictureAt) => onMeChanged({ ...me, pictureAt })}
+      page={view.page}
+      {theme}
+      onPage={(page) => (view = { name: "settings", page })}
+      onTheme={setTheme}
+      onBack={goHome}
+      onSignOut={signOut}
+      onBecameStation={onSignedOut}
+    />
+  {:else if view.name === "container"}
+    {#key view.label}
+      <ContainerView
+        label={view.label}
+        onAsk={askAbout}
+        onTrace={me.isOwner && !atBench ? trace : undefined}
+        onPurchases={me.isOwner && !atBench && isOn("Purchases")
+          ? () => (view = { name: "manage", section: "purchases" })
+          : undefined}
+        onPotSizes={me.isOwner && !atBench
+          ? () => (view = { name: "settings", page: "potSizes" })
+          : undefined}
+        onDone={finishWork}
+        onCancel={view.fromProduction && view.fromProduction.kind === "trays"
+          ? () =>
+              (view = {
+                name: "production",
+                stage:
+                  view.name === "container" &&
+                  view.fromProduction &&
+                  view.fromProduction.kind === "trays"
+                    ? view.fromProduction.stage
+                    : null,
+              })
+          : view.fromProduction && view.fromProduction.kind === "lifecycles"
+            ? () =>
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleRef:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.ref
+                      : null,
+                  lifecycleStage:
+                    view.name === "container" &&
+                    view.fromProduction &&
+                    view.fromProduction.kind === "lifecycles"
+                      ? view.fromProduction.stage
+                      : null,
+                })
+            : goHome}
+        onNotFound={(message) => {
+          problem = message;
+          void goHome();
+        }}
+      />
+    {/key}
+  {:else}
+    <main class="page-wide">
+      <div class="home-header stack tight">
+        <h1>Hello, {me.name}</h1>
+
+        {#if offline}
+          <p class="card notice" data-testid="offline">
+            There's no connection, so the work you record is being saved on this
+            device.
+          </p>
+        {/if}
+
+        {#if backupStopped}
+          <div class="card problem" role="alert">
+            <span
+              >{backupNeverReported
+                ? "Hortiplanner has never heard from the backups. Please check that the nursery's records are being backed up."
+                : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}</span
+            >
+            <button
+              class="secondary"
+              onclick={() => (view = { name: "settings", page: "data" })}
+              >See backups</button
+            >
+          </div>
+        {/if}
+
+        {#if waiting > 0}
+          <p class="card notice" data-testid="waiting">
+            {waiting}
+            {waiting === 1 ? "thing is" : "things are"} waiting to send. Keep Hortiplanner
+            open once you're back in signal and {waiting === 1
+              ? "it"
+              : "they"}'ll go.
+          </p>
+        {/if}
+
+        {#each failed as item (item.eventId)}
+          <div class="card problem" role="alert">
+            <strong>This couldn't be saved: {item.description}</strong>
+            <span>{item.reason}</span>
+            <div class="row">
+              {#if item.request}
+                <button onclick={() => retry(item.eventId)}>Try again</button>
+              {/if}
+              <button class="secondary" onclick={() => dismiss(item.eventId)}
+                >Forget it</button
+              >
+            </div>
+          </div>
+        {/each}
+
+        {#if done}
+          <div class="card done" role="status">
+            <strong class="done-heading"
+              ><CircleCheck
+                size={22}
+                aria-hidden="true"
+              />{done.message}</strong
+            >
+            {#if done.newLabel}
+              <PrintButton
+                href="/api/labels/containers/{encodeURIComponent(
+                  done.newLabel,
+                )}"
+                label="Print label"
+                onPrinted={() => scanBox?.focus()}
+              />
+            {/if}
+            <button
+              class="secondary"
+              onclick={() => undo(done!.eventId, done!.message)}>Undo</button
+            >
+          </div>
+        {/if}
+        {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
+        {#each othersWaiting as other (other.owner)}
+          <p class="card notice">
+            {other.count}
+            {other.count === 1 ? "thing" : "things"} recorded by {other.name}
+            {other.count === 1 ? "is" : "are"} waiting on this device. They'll send
+            when {other.name} signs in here.
+          </p>
+        {/each}
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+        {#if !atBench}
+          <LifecycleBenchBar
+            counts={benchCounts}
+            showBuying={me.isOwner && isOn("Purchases")}
+            onOpenPurchases={me.isOwner && isOn("Purchases")
+              ? () => (view = { name: "manage", section: "purchases" })
+              : undefined}
+            onOpenSeedStock={() =>
+              (view = { name: "manage", section: "seed-stock" })}
+            onOpenGrowing={() =>
+              (view = { name: "manage", section: "lifecycles" })}
+            onOpenReady={() =>
+              (view = {
+                name: "manage",
+                section: "lifecycles",
+                lifecycleStage: "ready",
+              })}
+          />
+        {/if}
+      </div>
+
+      <div class="split home">
+        <section class="fill home-existing-col">
+          <h2 class="home-col-heading">Work on an existing tray or place</h2>
+          <div class="card home-lookup">
+            <form class="stack tight" onsubmit={scan}>
+              <label for="scan-label-input">Scan a label</label>
+              <div class="scan-row">
+                <input
+                  id="scan-label-input"
+                  bind:this={scanBox}
+                  bind:value={label}
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  placeholder="Tray or place code"
+                />
+                {#if cameraAvailable}
+                  <button
+                    type="button"
+                    class="secondary scan-camera"
+                    aria-label="Use camera"
+                    use:tooltip={helpCopy.home.camera}
+                    onclick={() => (view = { name: "camera" })}
+                    ><CameraIcon size={20} aria-hidden="true" /></button
+                  >
+                {/if}
+              </div>
+              <button type="submit">Open this label</button>
+            </form>
+
+            <hr class="home-lookup-rule" />
+            <FindTray onOpen={(code) => open(code)} />
+          </div>
+
+          <div class="home-actions">
+            <button
+              class="secondary"
+              use:tooltip={helpCopy.home.moveMany}
+              onclick={() => (view = { name: "moveMany" })}
+              ><Move size={18} aria-hidden="true" /> Move several trays</button
+            >
+            {#if !atBench}
+              <button
+                class="secondary"
+                use:tooltip={helpCopy.home.printSheets}
+                onclick={() => (view = { name: "labelSheets" })}
+                ><Printer size={18} aria-hidden="true" /> Print labels on A4</button
+              >
+            {/if}
+
+            {#if atBench}
+              <button
+                class="secondary"
+                onclick={() =>
+                  (view = { name: "manage", section: "lifecycles" })}
+                >Production</button
+              >
+              <button
+                class="secondary"
+                onclick={() =>
+                  (view = { name: "manage", section: "seed-stock" })}
+                >Seed store</button
+              >
+              <button
+                class="secondary"
+                onclick={() => (view = { name: "plants" })}>Plants</button
+              >
+            {/if}
+          </div>
+        </section>
+
+        <section class="home-start-col">
+          <div class="card stack tight home-launchers">
+            <h2 class="home-col-heading">Start something new</h2>
+            <p class="muted home-launchers-intro">
+              Begin from a seed packet, supplier invoice, cuttings or a blank
+              batch.
+            </p>
+            <div class="home-launcher-list">
+              <button
+                type="button"
+                class="secondary home-launcher-btn"
+                use:tooltip={helpCopy.home.sowFromSeedStore}
+                onclick={() =>
+                  (view = { name: "start", initialOrigin: "seed-stock" })}
+              >
+                <span class="home-launcher-label">
+                  <PackageOpen size={18} aria-hidden="true" />
+                  <span>Sow from Seed store</span>
+                </span>
+                {#if !atBench && benchCounts.seedStoreCount > 0}
+                  <span class="home-launcher-badge"
+                    >{benchCounts.seedStoreCount}</span
+                  >
+                {/if}
+              </button>
+
+              {#if me.isOwner && !atBench && isOn("Purchases")}
+                <button
+                  type="button"
+                  class="secondary home-launcher-btn"
+                  use:tooltip={helpCopy.home.startFromInvoice}
+                  onclick={() =>
+                    (view = { name: "start", initialOrigin: "invoice" })}
+                >
+                  <span class="home-launcher-label">
+                    <FileText size={18} aria-hidden="true" />
+                    <span>Start from a supplier invoice</span>
+                  </span>
+                  {#if benchCounts.buyingWaitingCount > 0}
+                    <span class="home-launcher-badge"
+                      >{benchCounts.buyingWaitingCount} waiting</span
+                    >
+                  {/if}
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                class="secondary home-launcher-btn"
+                use:tooltip={helpCopy.home.takeCuttings}
+                onclick={() =>
+                  (view = { name: "start", initialOrigin: "cuttings" })}
+              >
+                <span class="home-launcher-label">
+                  <Scissors size={18} aria-hidden="true" />
+                  <span>Take cuttings</span>
+                </span>
+              </button>
+
+              {#if me.isOwner && !atBench && isOn("Purchases")}
+                <button
+                  type="button"
+                  class="secondary home-launcher-btn"
+                  use:tooltip={helpCopy.home.logSupplierInvoice}
+                  onclick={() =>
+                    (view = { name: "manage", section: "purchases" })}
+                >
+                  <span class="home-launcher-label">
+                    <FileUp size={18} aria-hidden="true" />
+                    <span>Log a supplier invoice</span>
+                  </span>
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                class="secondary home-launcher-btn home-launcher-lead"
+                use:tooltip={helpCopy.home.startBatch}
+                onclick={() => (view = { name: "start" })}
+                ><Plus size={18} aria-hidden="true" /> Start a new batch</button
+              >
+            </div>
+          </div>
+
+          {#if !atBench}
+            <JobsDue
+              onGo={(where) => (view = needsView(where))}
+              owner={me.isOwner}
+              onAllJobs={() => (view = { name: "manage", section: "jobs" })}
+            />
+          {/if}
+          {#if recent.length > 0}
+            <h2>Recent</h2>
+            {#each recent as action (action.id)}
+              <div class="card recent">
+                <span>{describeRecent(action)}</span>
+                <div class="row">
+                  {#if repeatOf(action)}
+                    <button class="link-button" onclick={() => repeat(action)}
+                      ><Repeat size={16} aria-hidden="true" /> Do it again</button
+                    >
+                  {/if}
+                  {#if canUndo(action.type, action.details)}
+                    <button
+                      class="link-button"
+                      onclick={() => undoRecent(action)}
+                      ><Undo2 size={16} aria-hidden="true" /> Undo</button
+                    >
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          {:else}
+            <p class="muted desktop-only">
+              Nothing has been recorded yet. Scan a label, find a tray, or start
+              a new batch.
+            </p>
+          {/if}
+        </section>
+
+        <!-- The owner's view of the whole nursery: beneath on a smaller desk, a column of its own on a wide one. -->
+        {#if me.isOwner && !atBench}
+          <div class="desktop-only home-glance">
+            <Overview
+              onOpen={(code) => open(code)}
+              onProduction={(stage) =>
+                (view = {
+                  name: "manage",
+                  section: "lifecycles",
+                  lifecycleStage: mapProductionStageToLifecycleFilter(stage),
+                })}
+              onTrays={(stage) => (view = { name: "production", stage })}
+              onMoney={() => (view = { name: "manage", section: "money" })}
+            />
+          </div>
+        {/if}
+      </div>
+
+      {#if atBench}
+        <button class="secondary" onclick={signOut}>Sign out</button>
+      {/if}
+    </main>
+  {/if}
+{/snippet}
+
+{#if atBench}
+  <div class="bench-layout">
+    <Breadcrumbs />
+    {#key fresh}{@render screen()}{/key}
+  </div>
+{:else}
+  <div class="with-sidebar" class:collapsed>
+    <Sidebar
+      {me}
+      {collapsed}
+      current={currentHub}
+      onHome={goHome}
+      onHub={(hub: Hub) => openPage(firstPage(hub, me.isOwner))}
+      onToggleCollapsed={toggleCollapsed}
+      onSettings={() => (view = { name: "settings", page: null })}
+    />
+    <div class="content">
+      <!-- The bar along the top of every screen: fixed, so nothing scrolled beneath it is covered by its buttons. -->
+      <header class="topbar" bind:this={topbar}>
+        <span class="topbar-brand-text">
+          <!-- On a phone, Record in the bar at the bottom goes back to Record work. -->
+          <img
+            class="brand-icon brand-icon-sm"
+            src={currentAppIconSrc()}
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="topbar-name">Hortiplanner</span>
+        </span>
+        {#if wide}
+          <Breadcrumbs />
+        {/if}
+        <div class="topbar-tools">
+          <Search
+            personId={me.id}
+            isOwner={me.isOwner}
+            canAsk={assistant.canAsk}
+            onGo={goTo}
+          />
+          <button
+            class="icon-button topbar-new-batch"
+            aria-label="New batch"
+            use:tooltip={helpCopy.topbar.newBatch}
+            aria-current={view.name === "start" ? "page" : undefined}
+            onclick={() => again({ name: "start" })}
+          >
+            <Plus size={17} aria-hidden="true" /><span class="topbar-words"
+              >New batch</span
+            >
+          </button>
+          {#if assistant.canAsk}
+            <button
+              class="icon-button topbar-ask"
+              aria-label="Ask Hortiplanner"
+              use:tooltip={helpCopy.topbar.ask}
+              aria-current={view.name === "ask" ? "page" : undefined}
+              onclick={() => (view = { name: "ask" })}
+            >
+              <Sparkles size={17} aria-hidden="true" /><span
+                class="topbar-words">Ask Hortiplanner</span
+              >
+            </button>
+          {/if}
+          <button
+            class="icon-button topbar-bell"
+            aria-label={bellName(allNeeds.length)}
+            use:tooltip={helpCopy.topbar.bell}
+            aria-current={view.name === "needs" ? "page" : undefined}
+            onclick={() => (view = { name: "needs" })}
+          >
+            <Bell size={19} aria-hidden="true" />
+            {#if allNeeds.length > 0}<span
+                class="bell-badge"
+                aria-hidden="true"
+                data-count={badgeText(allNeeds.length)}
+              ></span>{/if}
+          </button>
+          <AccountMenu
+            {me}
+            {theme}
+            onAccount={() => (view = { name: "settings", page: "account" })}
+            onTheme={setTheme}
+            onFinished={signOut}
+          />
+        </div>
+      </header>
+      <!-- Polite, and not a status message, so it doesn't stand in for a screen's own "saved" message. -->
+      <p
+        class="visually-hidden needs-said"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {needsSaid}
+      </p>
+      {#if !wide}
+        <Breadcrumbs />
+      {/if}
+      {#key fresh}{@render screen()}{/key}
+    </div>
+    <BottomNav
+      {me}
+      current={currentHub === "production"
+        ? "production"
+        : view.name === "home" ||
+            view.name === "start" ||
+            view.name === "manage" ||
+            view.name === "settings" ||
+            view.name === "plants"
+          ? view.name
+          : null}
+      onHome={goHome}
+      onNewBatch={() => again({ name: "start" })}
+      onManage={() => (view = { name: "manage", section: null })}
+      onProduction={() => again({ name: "manage", section: "lifecycles" })}
+      onPlants={() => again({ name: "plants" })}
+      onSettings={() => (view = { name: "settings", page: null })}
+    />
+  </div>
+{/if}
