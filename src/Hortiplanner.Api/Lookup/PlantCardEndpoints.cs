@@ -49,7 +49,7 @@ internal static class PlantCardEndpoints
             details?.SuggestedWatering,
             details?.SuggestedHardiness,
             unavailable,
-            XylellaHostRules.IsHighRiskHost(species.AcceptedName ?? species.ScientificName, species.CommonName)));
+            XylellaHostRules.IsHighRiskHost(SpeciesEndpoints.BotanicalNameFor(species), species.CommonName)));
     }
 
     private static async Task<IResult> GetCardAsync(

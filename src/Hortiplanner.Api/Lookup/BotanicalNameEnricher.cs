@@ -473,29 +473,17 @@ internal static partial class BotanicalNameEnricher
         return [.. list.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    private static string? FindExplicitPassportBinomial(IReadOnlyList<string> descriptions)
-    {
-        foreach (var desc in descriptions)
-        {
-            var match = ExplicitPassportBinomialRegex().Match(desc);
-            if (match.Success)
-            {
-                var candidate = $"{SpeciesEndpoints.Capitalise(match.Groups["genus"].Value)} {match.Groups["epithet"].Value.ToLowerInvariant()}";
-                if (PassportParts.Botanical(candidate))
-                {
-                    return candidate;
-                }
-            }
-        }
-
-        return null;
-    }
+    private static string? FindExplicitPassportBinomial(IReadOnlyList<string> descriptions) =>
+        descriptions
+            .Select(desc => ExplicitPassportBinomialRegex().Match(desc))
+            .Where(match => match.Success)
+            .Select(match => $"{SpeciesEndpoints.Capitalise(match.Groups["genus"].Value)} {match.Groups["epithet"].Value.ToLowerInvariant()}")
+            .FirstOrDefault(PassportParts.Botanical);
 
     private static string? FindGenusEpithetCandidate(string genus, IReadOnlyList<string> descriptions)
     {
-        foreach (var desc in descriptions)
+        foreach (var tokens in descriptions.Select(TokeniseWords))
         {
-            var tokens = TokeniseWords(desc);
             for (var i = 0; i + 1 < tokens.Count; i++)
             {
                 if (!string.Equals(tokens[i], genus, StringComparison.OrdinalIgnoreCase))
