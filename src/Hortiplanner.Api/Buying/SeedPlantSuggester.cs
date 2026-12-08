@@ -305,7 +305,7 @@ internal static partial class SeedPlantSuggester
 
     public static VatBand? ParseVatBand(string? raw) => raw?.Trim().ToUpperInvariant() switch
     {
-        "ZERO" or "Z" or "0%" or "EXEMPT" => VatBand.Zero,
+        "ZERO" or "Z" or "0%" => VatBand.Zero,
         "REDUCED" or "R" or "5%" => VatBand.Reduced,
         "STANDARD" or "S" or "20%" => VatBand.Standard,
         _ => null,

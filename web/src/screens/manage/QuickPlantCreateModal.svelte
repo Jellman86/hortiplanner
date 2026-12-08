@@ -310,11 +310,14 @@
 <dialog
   class="quick-plant-dialog"
   bind:this={dialogEl}
+  oncancel={(event) => {
+    if (saving) event.preventDefault();
+  }}
   onclose={() => {
     if (open) onClose();
   }}
   onclick={(event) => {
-    if (event.target === dialogEl) closeModal();
+    if (event.target === dialogEl && !saving) closeModal();
   }}
   aria-labelledby="quick-plant-dialog-title"
 >

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSeedLinePlantDraft,
+  defaultVatBandForCategory,
   plantCategories,
   speciesLookupQuery,
   stripVarietyQuotes,
@@ -67,5 +68,13 @@ describe("plantCreation helpers", () => {
     expect(speciesLookupQuery("Sweet Pea", "")).toBe("Sweet Pea");
     expect(plantCategories).toContain("Vegetable");
     expect(plantCategories).toContain("Climber");
+  });
+
+  it("picks sensible UK VAT defaults from plant category", () => {
+    expect(defaultVatBandForCategory("Vegetable")).toBe("Zero");
+    expect(defaultVatBandForCategory("Fruit")).toBe("Zero");
+    expect(defaultVatBandForCategory("Herb")).toBe("Zero");
+    expect(defaultVatBandForCategory("Annual")).toBe("Standard");
+    expect(defaultVatBandForCategory(null)).toBe("Standard");
   });
 });

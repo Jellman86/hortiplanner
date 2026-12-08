@@ -125,15 +125,21 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
 
         var plantCommonTokens = Tokenise(plant.CommonName);
         var plantVarietyTokens = Tokenise(plant.Variety);
-        var commonMatch = commonExact || (plantCommonTokens.Count > 0 && structured.CommonTokens.Count > 0
-            && (plantCommonTokens.All(structured.CommonTokens.Contains) || structured.CommonTokens.All(plantCommonTokens.Contains)));
+        var commonTokenExact = commonExact || (plantCommonTokens.Count > 0 && structured.CommonTokens.Count > 0
+            && plantCommonTokens.SetEquals(structured.CommonTokens));
+        var commonSubset = !commonTokenExact && plantCommonTokens.Count > 0 && structured.CommonTokens.Count > 0
+            && (plantCommonTokens.All(structured.CommonTokens.Contains) || structured.CommonTokens.All(plantCommonTokens.Contains));
         var varietyMatch = varietyExact || (plantVarietyTokens.Count > 0 && structured.VarietyTokens.Count > 0
-            && plantVarietyTokens.All(structured.VarietyTokens.Contains)
-            && structured.VarietyTokens.All(plantVarietyTokens.Contains));
+            && plantVarietyTokens.SetEquals(structured.VarietyTokens));
 
-        if (commonMatch && varietyMatch)
+        if (commonTokenExact && varietyMatch)
         {
             return 96;
+        }
+
+        if (commonSubset && varietyMatch)
+        {
+            return 82;
         }
 
         if (varietyMatch && structured.CommonName is null)
@@ -141,9 +147,14 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
             return 78;
         }
 
-        if (commonMatch)
+        if (commonTokenExact)
         {
             return plantVariety is null && structured.Variety is null ? 92 : 60;
+        }
+
+        if (commonSubset)
+        {
+            return plantVariety is null && structured.Variety is null ? 70 : 55;
         }
 
         return 0;

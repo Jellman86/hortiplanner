@@ -1119,7 +1119,12 @@
   }
 
   function handleInlinePlantCreated(created: Schemas["PlantResponse"]) {
-    plants = [...plants.filter((p) => p.id !== created.id), created];
+    plants = [...plants.filter((p) => p.id !== created.id), created].sort(
+      (a, b) =>
+        plantName(a.commonName, a.variety).localeCompare(
+          plantName(b.commonName, b.variety),
+        ),
+    );
     if (createPlantLineKey) {
       const target = lines.find((item) => item.key === createPlantLineKey);
       if (target) {

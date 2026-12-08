@@ -72,6 +72,20 @@ export function buildSeedLinePlantDraft(
   };
 }
 
+/** Default UK VAT band for a plant category (zero-rated for edible veg, fruit and culinary herbs). */
+export function defaultVatBandForCategory(
+  category: string | null | undefined,
+): Schemas["VatBand"] {
+  switch ((category ?? "").trim().toLowerCase()) {
+    case "vegetable":
+    case "fruit":
+    case "herb":
+      return "Zero";
+    default:
+      return "Standard";
+  }
+}
+
 /** Picks the best initial search term for species lookup given a plant draft. */
 export function speciesLookupQuery(
   commonName: string,

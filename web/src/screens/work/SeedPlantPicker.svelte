@@ -3,7 +3,11 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
-  import { plantCategories, stripVarietyQuotes } from "../../lib/plantCreation";
+  import {
+    defaultVatBandForCategory,
+    plantCategories,
+    stripVarietyQuotes,
+  } from "../../lib/plantCreation";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import {
     formatSpeciesBotanical,
@@ -300,7 +304,7 @@
                   xylellaHost: null,
                   protectedVariety: false,
                   prices: [],
-                  vatBand: "Standard",
+                  vatBand: defaultVatBandForCategory(cleanedCategory),
                 },
               },
             );
@@ -354,6 +358,7 @@
               xylellaHost: null,
               protectedVariety: false,
               prices: [],
+              vatBand: defaultVatBandForCategory(cleanedCategory),
             },
           });
 

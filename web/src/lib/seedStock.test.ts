@@ -8,6 +8,7 @@ import {
   isWholePacketCount,
   linkedInvoiceQuantitySentence,
   needsCheckingReasons,
+  parsePositiveDecimal,
   seedStockUpdateProblem,
   sowingUsedAmount,
   type SeedStockItem,
@@ -251,8 +252,17 @@ describe("seedStock helpers", () => {
     ).toBe(false);
 
     expect(isWholePacketCount("4")).toBe(true);
+    expect(isWholePacketCount("4.0")).toBe(true);
     expect(isWholePacketCount("2.5")).toBe(false);
     expect(isWholePacketCount("0")).toBe(false);
+    expect(isWholePacketCount("0x10")).toBe(false);
+    expect(isWholePacketCount("1e2")).toBe(false);
+
+    expect(parsePositiveDecimal("4.5")).toBe(4.5);
+    expect(parsePositiveDecimal("0x10")).toBeNull();
+    expect(parsePositiveDecimal("1e2")).toBeNull();
+    expect(parsePositiveDecimal("-1")).toBeNull();
+    expect(parsePositiveDecimal("0")).toBeNull();
 
     expect(seedStockUpdateProblem(403, null, linked)).toContain(
       "Only the nursery owner",

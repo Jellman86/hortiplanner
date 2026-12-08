@@ -356,4 +356,37 @@ public sealed class PacketSyncAndSeedIngestionTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Conflict, unlinkedAttempt.StatusCode);
         Assert.Equal("NotLinkedToActivePurchase", Json(await unlinkedAttempt.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
     }
+
+    [Fact]
+    public async Task Purchase_correction_skips_manually_adjusted_seed_stock()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var plant = await AddPlantAsync(nursery.Owner, "Sweet Pea", "Mammoth Mixed", "Lathyrus odoratus");
+        var (purchaseId, lineId, stockId) = await CreateSeedPurchaseAsync(nursery.Owner, supplier, plant, quantity: 3, reference: "SO-ADJUSTED");
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/adjust", new
+        {
+            adjustmentId = Guid.CreateVersion7(),
+            kind = "Adjust",
+            amount = 1m,
+            note = "Found one extra packet",
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchaseId}/correct", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today.AddDays(-5),
+            reference = "SO-ADJUSTED",
+            lines = new object[]
+            {
+                new { replacesLineId = lineId, description = "Sweet Pea Mammoth Mixed 50 seeds", quantity = 4, netCost = 6.00m, vat = 1.20m, kind = "Seed" },
+            },
+        }));
+
+        var afterAdjusted = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(3m, afterAdjusted.GetProperty("initialAmount").GetDecimal());
+        Assert.Equal(4m, afterAdjusted.GetProperty("remainingAmount").GetDecimal());
+        Assert.Equal(4m, afterAdjusted.GetProperty("purchaseLineQuantity").GetDecimal());
+    }
 }

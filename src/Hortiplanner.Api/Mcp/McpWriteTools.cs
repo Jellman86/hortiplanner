@@ -628,8 +628,11 @@ internal static class McpWriteTools
     {
         NoContent => null,
         NotFound => "Seed stock item not found.",
+        StatusCodeHttpResult { StatusCode: StatusCodes.Status403Forbidden } => "Only the nursery owner can update the linked purchase invoice quantity.",
         BadRequest<string> bad => bad.Value,
-        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => $"Cannot update seed stock: {conflict.Value?.Problem}.",
+        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => !string.IsNullOrWhiteSpace(conflict.Value?.Message)
+            ? conflict.Value.Message
+            : $"Cannot update seed stock: {conflict.Value?.Problem}.",
         _ => "One or more seed stock fields or references are not valid.",
     };
 

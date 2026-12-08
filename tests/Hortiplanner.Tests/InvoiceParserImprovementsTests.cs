@@ -642,5 +642,24 @@ public sealed class InvoiceParserImprovementsTests
 
         var sweetPeaMatch = matcher.Match("Lathyrus Sweet Pea Mammoth Mixed", null, "Sweet Pea", "Mammoth Mixed");
         Assert.Equal(sweetPeaMammoth.Id, sweetPeaMatch.SuggestedPlantId);
+
+        Assert.Null(SeedPlantSuggester.ParseVatBand("EXEMPT"));
+    }
+
+    [Fact]
+    public void Plant_matcher_does_not_auto_link_subset_common_names_to_a_different_species()
+    {
+        var sweetPea = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Sweet Pea", null, "Lathyrus odoratus");
+        var appleMint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Apple Mint", null, "Mentha suaveolens");
+        var mint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Mint", null, "Mentha spicata");
+
+        var peasOnlySweetPea = new PlantMatcher([sweetPea]).Match("Peas", null, "Pea", null);
+        Assert.Null(peasOnlySweetPea.SuggestedPlantId);
+
+        var mintOnlyAppleMint = new PlantMatcher([appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Null(mintOnlyAppleMint.SuggestedPlantId);
+
+        var mintExactWins = new PlantMatcher([mint, appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Equal(mint.Id, mintExactWins.SuggestedPlantId);
     }
 }

@@ -324,19 +324,15 @@ internal static class PurchaseCorrections
             var usages = stockState.Usages[stock.Id].ToList();
             var adjustments = stockState.Adjustments[stock.Id].ToList();
             var balance = SeedStockAccounting.Compute(stock, usages, adjustments);
-            if (balance.IsClosed || balance.BalanceConfirmed)
+            if (balance.IsClosed || balance.BalanceConfirmed || HasManualAdjustment(adjustments))
             {
                 continue;
             }
 
             var measuredUsed = usages.Where(u => u.Used != null).Sum(u => u.Used!.Value);
-            var adjustDelta = adjustments
-                .Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null)
-                .Sum(a => a.Amount!.Value);
-            var minAllowed = Math.Max(measuredUsed, measuredUsed - adjustDelta);
-            if (nextQty < minAllowed)
+            if (nextQty < measuredUsed)
             {
-                return new PurchaseRefused("SeedStockBelowUsed", BuildBelowUsedMessage(stock.Description, minAllowed));
+                return new PurchaseRefused("SeedStockBelowUsed", BuildBelowUsedMessage(stock.Description, measuredUsed));
             }
         }
 
@@ -349,7 +345,7 @@ internal static class PurchaseCorrections
         var usedLabel = minimumAllowed.ToString("0.###", CultureInfo.InvariantCulture);
         var packetWord = minimumAllowed == 1m ? "packet" : "packets";
         var minPacketWord = minWhole == 1 ? "packet" : "packets";
-        return $"Seed from \"{description}\" has already used {usedLabel} {packetWord}, so the quantity on this purchase must be at least {minWhole} {minPacketWord}.";
+        return $"You have already sown {usedLabel} {packetWord} from \"{description}\", so this purchase needs at least {minWhole} {minPacketWord}.";
     }
 
     private static async Task MoveSeedStockAsync(
@@ -421,12 +417,16 @@ internal static class PurchaseCorrections
             return;
         }
 
-        var balance = SeedStockAccounting.Compute(stock, stockState.Usages[stock.Id].ToList(), stockState.Adjustments[stock.Id].ToList());
-        if (!balance.IsClosed && !balance.BalanceConfirmed)
+        var adjustments = stockState.Adjustments[stock.Id].ToList();
+        var balance = SeedStockAccounting.Compute(stock, stockState.Usages[stock.Id].ToList(), adjustments);
+        if (!balance.IsClosed && !balance.BalanceConfirmed && !HasManualAdjustment(adjustments))
         {
             stock.InitialAmount = nextQty;
         }
     }
+
+    private static bool HasManualAdjustment(List<SeedStockAdjustment> adjustments) =>
+        adjustments.Any(a => a.Kind == SeedStockAdjustmentKind.Adjust);
 
     private static (Purchase Corrected, Dictionary<Guid, Guid> Moved, Dictionary<Guid, CorrectionLine> RequestsByLine) Corrected(CorrectionRequest request, Purchase old, Guid newId, Guid person, string fingerprint)
     {

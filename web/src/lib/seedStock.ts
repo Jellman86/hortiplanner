@@ -313,14 +313,25 @@ export function canSyncLinkedInvoiceQuantity(
   );
 }
 
-/** True when a decimal text input represents a whole positive packet count suitable for a purchase line. */
-export function isWholePacketCount(raw: string): boolean {
+/** Parses a plain positive decimal string, rejecting hex, scientific notation, and negative or zero values. */
+export function parsePositiveDecimal(raw: string): number | null {
   const trimmed = String(raw ?? "").trim();
-  if (!/^\d+$/.test(trimmed)) {
-    return false;
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    return null;
   }
   const value = Number(trimmed);
-  return Number.isInteger(value) && value >= 1 && value <= 1_000_000;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** True when a decimal text input represents a whole positive packet count suitable for a purchase line. */
+export function isWholePacketCount(raw: string): boolean {
+  const value = parsePositiveDecimal(raw);
+  return (
+    value !== null &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 1_000_000
+  );
 }
 
 /** Plain UK English error message for failed PUT /api/seed-stock/{id} responses. */

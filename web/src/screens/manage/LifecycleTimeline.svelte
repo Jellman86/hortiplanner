@@ -40,6 +40,7 @@
     formatSeedRemaining,
     isWholePacketCount,
     linkedInvoiceQuantitySentence,
+    parsePositiveDecimal,
     seedStockPrefill,
     seedStockUpdateProblem,
     seedUnitLabel,
@@ -586,12 +587,12 @@
     const s = detail.seedStock;
     if (!s) return;
 
-    const parsedInitial = Number(String(seedInitialAmount).trim());
+    const parsedInitial = parsePositiveDecimal(seedInitialAmount);
     if (!seedDescription.trim()) {
       problem = "Please enter a seed stock description.";
       return;
     }
-    if (!Number.isFinite(parsedInitial) || parsedInitial <= 0) {
+    if (parsedInitial === null) {
       problem = "Please enter a positive starting amount.";
       return;
     }

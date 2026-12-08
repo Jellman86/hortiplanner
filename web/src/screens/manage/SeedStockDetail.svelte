@@ -25,6 +25,7 @@
     isWholePacketCount,
     linkedInvoiceQuantitySentence,
     needsCheckingReasons,
+    parsePositiveDecimal,
     seedStatusLabel,
     seedStockPrefill,
     seedStockUpdateProblem,
@@ -215,8 +216,8 @@
 
   const saveEdit = (event: SubmitEvent) => {
     event.preventDefault();
-    const parsedInitial = Number(String(initialAmount).trim());
-    if (!Number.isFinite(parsedInitial) || parsedInitial <= 0) {
+    const parsedInitial = parsePositiveDecimal(initialAmount);
+    if (parsedInitial === null) {
       problem = "Please enter a positive starting amount.";
       return;
     }
