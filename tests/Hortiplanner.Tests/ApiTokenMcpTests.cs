@@ -244,13 +244,64 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
             notes = "Needs gritty compost and full sun.",
         });
         Assert.Equal(HttpStatusCode.OK, plantStatus);
-        var plantId = ParseToolText(plantBody).GetProperty("plant").GetProperty("id").GetGuid();
+        var createdPlant = ParseToolText(plantBody).GetProperty("plant");
+        Assert.True(createdPlant.GetProperty("xylellaHost").GetBoolean());
+        var plantId = createdPlant.GetProperty("id").GetGuid();
 
         var (getPlantStatus, getPlantBody) = await CallMcpToolAsync(agent, "get_plant", new { plantId });
         Assert.Equal(HttpStatusCode.OK, getPlantStatus);
         Assert.Equal("Needs gritty compost and full sun.", ParseToolText(getPlantBody).GetProperty("notes")[0].GetProperty("text").GetString());
 
         await VerifySeedStockAndBatchLinkingAsync(nursery, agent, supplierId, plantId);
+        await VerifyMcpXylellaAutoCheckAsync(agent);
+    }
+
+    private static async Task VerifyMcpXylellaAutoCheckAsync(HttpClient agent)
+    {
+        var (tomatoStatus, tomatoBody) = await CallMcpToolAsync(agent, "upsert_plant", new
+        {
+            commonName = "Tomato",
+            variety = "Gardener's Delight",
+            botanicalName = "Solanum lycopersicum",
+        });
+        Assert.Equal(HttpStatusCode.OK, tomatoStatus);
+        Assert.False(ParseToolText(tomatoBody).GetProperty("plant").GetProperty("xylellaHost").GetBoolean());
+
+        var (salviaStatus, salviaBody) = await CallMcpToolAsync(agent, "upsert_plant", new
+        {
+            commonName = "Salvia",
+            botanicalName = "Salvia sp.",
+        });
+        Assert.Equal(HttpStatusCode.OK, salviaStatus);
+        var salviaPlant = ParseToolText(salviaBody).GetProperty("plant");
+        var salviaId = salviaPlant.GetProperty("id").GetGuid();
+        Assert.False(salviaPlant.TryGetProperty("xylellaHost", out var prop) && prop.ValueKind != JsonValueKind.Null);
+
+        var (upgradeStatus, upgradeBody) = await CallMcpToolAsync(agent, "upsert_plant", new
+        {
+            plantId = salviaId,
+            botanicalName = "Salvia officinalis",
+        });
+        Assert.Equal(HttpStatusCode.OK, upgradeStatus);
+        Assert.False(ParseToolText(upgradeBody).GetProperty("plant").GetProperty("xylellaHost").GetBoolean());
+
+        var (overrideStatus, overrideBody) = await CallMcpToolAsync(agent, "upsert_plant", new
+        {
+            plantId = salviaId,
+            xylellaHost = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, overrideStatus);
+        Assert.True(ParseToolText(overrideBody).GetProperty("plant").GetProperty("xylellaHost").GetBoolean());
+
+        bool? resetHost = null;
+        var (resetStatus, resetBody) = await CallMcpToolAsync(agent, "upsert_plant", new
+        {
+            plantId = salviaId,
+            xylellaHost = resetHost,
+        });
+        Assert.Equal(HttpStatusCode.OK, resetStatus);
+        var resetPlant = ParseToolText(resetBody).GetProperty("plant");
+        Assert.False(resetPlant.TryGetProperty("xylellaHost", out var resetProp) && resetProp.ValueKind != JsonValueKind.Null);
     }
 
     private static async Task VerifySeedStockAndBatchLinkingAsync(

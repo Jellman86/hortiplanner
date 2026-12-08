@@ -157,6 +157,11 @@ internal static class PlantCardEndpoints
             plant.BotanicalName = resolvedBotanical;
         }
 
+        if (plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
+
         plant.Position ??= details?.SuggestedPosition;
         plant.Watering ??= details?.SuggestedWatering;
         plant.Hardiness ??= details?.SuggestedHardiness;

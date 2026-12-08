@@ -690,7 +690,7 @@ internal static partial class AssistantEndpoints
 
     private static void AddOwnerSections(IReadOnlyCollection<NurseryFeature> off, List<string> parts)
     {
-        var nursery = new List<string> { "Plants" };
+        var nursery = new List<string> { "Plants (with automatic Xylella host checks from clear botanical names)" };
         if (!off.Contains(NurseryFeature.MotherPlants))
         {
             nursery.Add("Mother plants");

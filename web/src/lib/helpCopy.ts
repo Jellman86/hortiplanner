@@ -197,7 +197,7 @@ export const helpCopy = {
     lostPlantsValue:
       "This shows how much money had already gone into seed, plugs, pots and other costs for plants that were later lost.",
     xylellaHost:
-      "Xylella fastidiosa is a serious plant disease. Mark whether this plant can carry it so Hortiplanner reminds you about extra UK Plant Passport checks.",
+      "Xylella fastidiosa is a serious plant disease. Hortiplanner sets this automatically from clear botanical names against the GB high-risk host rules, and you can override it or confirm ambiguous entries so extra UK Plant Passport checks apply accurately.",
     seedPassportRule:
       "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier.",
     protectedVariety:
@@ -283,7 +283,7 @@ export const helpCopy = {
     botanicalName:
       "Auto-fill botanical names from your seed stock descriptions, iNaturalist and GBIF, or match each plant to its species for Part A of a UK Plant Passport.",
     xylellaCheck:
-      "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports. Open the guide at the top for symptom photos, insect vector notes and official GOV.UK and Defra guidance; bulk confirmation excludes GB high-risk host plants.",
+      "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports. Clear botanical names are checked automatically and remaining plants can be auto-checked here; open the guide at the top for symptom photos, insect vector notes and official GOV.UK and Defra guidance.",
   },
 
   startBatch: {

@@ -556,7 +556,8 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var supplier = await AddSupplierAsync(nursery.Owner, "Yorkshire Seeds");
         var rudbeckia = await AddPlantAsync(nursery.Owner, "Black-eyed Susan", null, "Rudbeckia", xylellaHost: null);
-        var lavender = await AddPlantAsync(nursery.Owner, "Lavender", "Hidcote", "Lavandula angustifolia", xylellaHost: null);
+        var lavender = await AddPlantAsync(nursery.Owner, "Lavender", "Hidcote", null, xylellaHost: null);
+        var cosmos = await AddPlantAsync(nursery.Owner, "Cosmos", null, "Cosmos", xylellaHost: null);
         var (stockId, _) = await AddSeedPurchaseStockAsync(nursery.Owner, supplier, "YS-1", "500x Rudbeckia Hirta Black Eyed Susan Flower Seeds", 1m, 1.50m);
         await UpdateSeedStockAsync(nursery.Owner, stockId, new { description = "500x Rudbeckia Hirta Black Eyed Susan Flower Seeds", unit = "Packets", initialAmount = 1m, plantId = rudbeckia, supplierId = supplier, originCountry = "GB" });
         await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId = rudbeckia, quantity = 20, source = "SeedLot", originCountry = "GB", containerKind = "Tray", seedStockId = stockId, seedStockUsed = 1m });
@@ -564,7 +565,7 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         var ownerQueue = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
         var counts = ownerQueue.GetProperty("counts");
         Assert.Equal(1, counts.GetProperty("plantBotanicalMissing").GetInt32());
-        Assert.Equal(2, counts.GetProperty("plantXylellaUnchecked").GetInt32());
+        Assert.Equal(3, counts.GetProperty("plantXylellaUnchecked").GetInt32());
 
         var items = ownerQueue.GetProperty("items").EnumerateArray().ToList();
         var botanicalItem = Assert.Single(items, i => string.Equals(i.GetProperty("category").GetString(), "PlantBotanicalMissing", StringComparison.Ordinal));
@@ -577,18 +578,19 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         Assert.Equal(0, staffCounts.GetProperty("plantBotanicalMissing").GetInt32());
         Assert.Equal(0, staffCounts.GetProperty("plantXylellaUnchecked").GetInt32());
 
-        await VerifyComplianceMutationsAsync(nursery.Owner, rudbeckia, lavender);
+        await VerifyComplianceMutationsAsync(nursery.Owner, rudbeckia, lavender, cosmos);
     }
 
-    private static async Task VerifyComplianceMutationsAsync(HttpClient owner, Guid rudbeckia, Guid lavender)
+    private static async Task VerifyComplianceMutationsAsync(HttpClient owner, Guid rudbeckia, Guid lavender, Guid cosmos)
     {
         using var badPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{rudbeckia}/compliance"), new { setBotanicalName = true, botanicalName = "Rudbeckia" }, Cancellation);
         Assert.Equal(HttpStatusCode.BadRequest, badPatch.StatusCode);
 
         using var goodPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{rudbeckia}/compliance"), new { setBotanicalName = true, botanicalName = "Rudbeckia hirta" }, Cancellation);
         Assert.Equal(HttpStatusCode.NoContent, goodPatch.StatusCode);
+        await AssertPlantXylellaAsync(owner, rudbeckia, false);
 
-        var bulkConfirm = Json(await PostForTextAsync(owner, "/api/plants/confirm-xylella", new { plantIds = new[] { rudbeckia }, xylellaHost = false }));
+        var bulkConfirm = Json(await PostForTextAsync(owner, "/api/plants/confirm-xylella", new { plantIds = new[] { cosmos }, xylellaHost = false }));
         Assert.Equal(1, bulkConfirm.GetProperty("updatedCount").GetInt32());
 
         using var lavenderPatch = await owner.PatchAsJsonAsync(Route($"/api/plants/{lavender}/compliance"), new { setXylellaHost = true, xylellaHost = true }, Cancellation);
@@ -597,5 +599,132 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         var finalCounts = (await owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation)).GetProperty("counts");
         Assert.Equal(0, finalCounts.GetProperty("plantBotanicalMissing").GetInt32());
         Assert.Equal(0, finalCounts.GetProperty("plantXylellaUnchecked").GetInt32());
+    }
+
+    [Fact]
+    public async Task Auto_determines_xylella_host_on_plant_create_and_respects_overrides()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+
+        (string Name, string Botanical, bool? ManualOverride, bool? Expected)[] cases =
+        [
+            ("Lavender", "Lavandula angustifolia", null, true),
+            ("Lavandin", "Lavandula × intermedia", null, true),
+            ("Coffee bush", "Coffea", null, true),
+            ("Oleander", "Nerium", null, true),
+            ("Tomato", "Solanum lycopersicum", null, false),
+            ("Rosemary", "Salvia rosmarinus", null, true),
+            ("Prostrate Rosemary", "Salvia rosmarinus 'Prostratus'", null, true),
+            ("Dotted Rosemary", "Salvia rosmarinus.", null, true),
+            ("Sage", "Salvia officinalis", null, false),
+            ("Sage sp", "Salvia sp.", null, null),
+            ("Cultivar Sage", "Salvia 'Prostratus'", null, null),
+            ("Almond", "Prunus dulcis", null, true),
+            ("Cherry", "Prunus avium", null, false),
+            ("Prunus", "Prunus sp.", null, null),
+            ("Olive", "Olea 'Arbequina'", null, null),
+            ("Cape Olive", "Olea capensis", null, false),
+            ("Box Milkwort", "Polygala chamaebuxus", null, false),
+            ("Rosemary bush", "Rosmarinus sp.", null, true),
+            ("Manual Tomato", "Solanum lycopersicum", true, true),
+        ];
+
+        foreach (var item in cases)
+        {
+            var id = await AddPlantAsync(nursery.Owner, item.Name, null, item.Botanical, item.ManualOverride);
+            await AssertPlantXylellaAsync(nursery.Owner, id, item.Expected);
+        }
+    }
+
+    [Fact]
+    public async Task Auto_determines_xylella_host_on_update_and_bulk_auto_check()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var pansy = await AddPlantAsync(nursery.Owner, "Pansy", "Ruby-Crimson", botanicalName: null, xylellaHost: null);
+
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, pansy, "Pansy", "Ruby-Crimson", "Viola cornuta", xylellaHost: null));
+        await AssertPlantXylellaAsync(nursery.Owner, pansy, false);
+
+        // Explicitly clearing an already-checked plant stays unchecked.
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, pansy, "Pansy", "Ruby-Crimson", "Viola cornuta", xylellaHost: null));
+        await AssertPlantXylellaAsync(nursery.Owner, pansy, null);
+
+        var legacyMarigold = await AddPlantAsync(nursery.Owner, "French Marigold", null, "Tagetes patula", xylellaHost: false);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, legacyMarigold, "French Marigold", null, "Tagetes patula", xylellaHost: null));
+
+        var legacyLav = await AddPlantAsync(nursery.Owner, "English Lavender", null, "Lavandula angustifolia", xylellaHost: true);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, legacyLav, "English Lavender", null, "Lavandula angustifolia", xylellaHost: null));
+
+        var ambiguousOlive = await AddPlantAsync(nursery.Owner, "Olive mix", null, "Olea sp.", xylellaHost: null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, "/api/plants/auto-check-xylella", new { }));
+
+        var response = Json(await PostForTextAsync(nursery.Owner, "/api/plants/auto-check-xylella", new { }));
+        Assert.Equal(3, response.GetProperty("updatedCount").GetInt32());
+        Assert.Equal(1, response.GetProperty("hostCount").GetInt32());
+        Assert.Equal(2, response.GetProperty("nonHostCount").GetInt32());
+        Assert.Equal(1, response.GetProperty("remainingUncheckedCount").GetInt32());
+
+        await AssertPlantXylellaAsync(nursery.Owner, pansy, false);
+        await AssertPlantXylellaAsync(nursery.Owner, legacyMarigold, false);
+        await AssertPlantXylellaAsync(nursery.Owner, legacyLav, true);
+        await AssertPlantXylellaAsync(nursery.Owner, ambiguousOlive, null);
+    }
+
+    private static async Task<HttpStatusCode> PutPlantStatusAsync(
+        HttpClient owner,
+        Guid plantId,
+        string commonName,
+        string? variety,
+        string? botanicalName,
+        bool? xylellaHost)
+    {
+        using var response = await owner.PutAsJsonAsync(Route($"/api/plants/{plantId}"), new
+        {
+            commonName,
+            variety,
+            botanicalName,
+            xylellaHost,
+            protectedVariety = false,
+        }, Cancellation);
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task Auto_determines_xylella_host_on_csv_import()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var import = Json(await PostForTextAsync(nursery.Owner, "/api/import/Plants", new
+        {
+            save = true,
+            rows = new[]
+            {
+                new { row = 1, values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["commonName"] = "Rosemary", ["botanicalName"] = "Salvia rosmarinus" } },
+                new { row = 2, values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["commonName"] = "Tomato", ["botanicalName"] = "Solanum lycopersicum" } },
+                new { row = 3, values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["commonName"] = "Salvia", ["botanicalName"] = "Salvia sp." } },
+                new { row = 4, values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["commonName"] = "Lavender", ["botanicalName"] = "Lavandula angustifolia", ["xylellaHost"] = "no" } },
+            },
+        }));
+        Assert.True(import.GetProperty("saved").GetBoolean());
+
+        var imported = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/plants"), Cancellation)).EnumerateArray()
+            .ToDictionary(
+                p => p.GetProperty("commonName").GetString()!,
+                p => p.TryGetProperty("xylellaHost", out var prop) && prop.ValueKind != JsonValueKind.Null ? prop.GetBoolean() : (bool?)null,
+                StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(true, imported["Rosemary"]);
+        Assert.Equal(false, imported["Tomato"]);
+        Assert.Null(imported["Salvia"]);
+        Assert.Equal(false, imported["Lavender"]);
+    }
+
+    private static async Task AssertPlantXylellaAsync(HttpClient owner, Guid plantId, bool? expected)
+    {
+        var plants = await owner.GetFromJsonAsync<JsonElement>(Route("/api/plants"), Cancellation);
+        var plant = plants.EnumerateArray().Single(entry => entry.GetProperty("id").GetGuid() == plantId);
+        bool? actual = plant.TryGetProperty("xylellaHost", out var prop) && prop.ValueKind != JsonValueKind.Null
+            ? prop.GetBoolean()
+            : null;
+        Assert.Equal(expected, actual);
     }
 }

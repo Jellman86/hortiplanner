@@ -23,7 +23,10 @@
     plantName,
     type PickedPlant,
   } from "../../lib/work";
-  import { isHighRiskXylellaHost } from "../../lib/xylella";
+  import {
+    isHighRiskXylellaHost,
+    tryDetermineXylellaHost,
+  } from "../../lib/xylella";
   import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
   import Loading from "../work/Loading.svelte";
@@ -262,9 +265,16 @@
           form.position = form.position || (data?.suggestedPosition ?? "");
           form.watering = form.watering || (data?.suggestedWatering ?? "");
           form.hardiness = form.hardiness || (data?.suggestedHardiness ?? "");
-          if (data?.highRiskXylellaHost && form.xylellaHost === null) {
-            form.xylellaHost = true;
-            suggestedXylella = true;
+          if (form.xylellaHost === null) {
+            const determined = form.botanicalName.trim()
+              ? tryDetermineXylellaHost(form.botanicalName)
+              : data?.highRiskXylellaHost
+                ? true
+                : null;
+            if (determined !== null) {
+              form.xylellaHost = determined;
+              suggestedXylella = true;
+            }
           }
         }
       } finally {
@@ -573,7 +583,7 @@
               <select
                 id="plant-xylella-host"
                 bind:value={form.xylellaHost}
-                class:suggested={suggestedXylella && form.xylellaHost === true}
+                class:suggested={suggestedXylella && form.xylellaHost !== null}
                 onchange={() => (suggestedXylella = false)}
                 use:tooltip={helpCopy.terms.xylellaHost}
               >
