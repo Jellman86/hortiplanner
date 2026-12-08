@@ -15,6 +15,21 @@
   } = $props();
 
   let zoomed = $state(false);
+  let lightboxDialog = $state<HTMLDialogElement | undefined>(undefined);
+
+  function openLightbox() {
+    zoomed = true;
+    if (lightboxDialog && !lightboxDialog.open) {
+      lightboxDialog.showModal();
+    }
+  }
+
+  function closeLightbox() {
+    if (lightboxDialog?.open) {
+      lightboxDialog.close();
+    }
+    zoomed = false;
+  }
 
   const hasVisuals = $derived(
     Boolean(media.photoId || media.mapShapes.length > 0),
@@ -58,10 +73,8 @@
         <MapPin size={13} aria-hidden="true" />
         <span>{media.locationPath}</span>
       </span>
-      {#if media.photoFromParent}
-        <small class="muted"
-          >Photo from {media.locationPath.split(",")[0]}</small
-        >
+      {#if media.photoFromParent && media.photoSourceName}
+        <small class="muted">Photo from {media.photoSourceName}</small>
       {/if}
     </div>
 
@@ -70,7 +83,7 @@
         <button
           type="button"
           class="place-inset-btn"
-          onclick={() => (zoomed = true)}
+          onclick={openLightbox}
           aria-label="Enlarge photo of {media.locationPath}"
         >
           <img
@@ -116,31 +129,36 @@
   </div>
 {/if}
 
-{#if zoomed && media.photoId}
-  <div
-    class="place-lightbox"
-    role="dialog"
-    aria-modal="true"
+{#if !washOnly && media.photoId}
+  <dialog
+    class="place-lightbox-dialog"
+    bind:this={lightboxDialog}
+    onclose={() => (zoomed = false)}
+    onclick={(event) => {
+      if (event.target === lightboxDialog) closeLightbox();
+    }}
     aria-label="Photo of {media.locationPath}"
   >
-    <div class="card place-lightbox-card">
-      <div class="place-lightbox-head">
-        <strong>{media.locationPath}</strong>
-        <button
-          type="button"
-          class="secondary compact-btn"
-          onclick={() => (zoomed = false)}
-        >
-          <X size={15} aria-hidden="true" />
-          Close
-        </button>
+    {#if zoomed}
+      <div class="card place-lightbox-card">
+        <div class="place-lightbox-head">
+          <strong>{media.locationPath}</strong>
+          <button
+            type="button"
+            class="secondary compact-btn"
+            onclick={closeLightbox}
+          >
+            <X size={15} aria-hidden="true" />
+            Close
+          </button>
+        </div>
+        <img
+          src="/api/catalogue-photos/{media.photoId}"
+          alt="Full photo of {media.locationPath}"
+        />
       </div>
-      <img
-        src="/api/catalogue-photos/{media.photoId}"
-        alt="Full photo of {media.locationPath}"
-      />
-    </div>
-  </div>
+    {/if}
+  </dialog>
 {/if}
 
 <style>
@@ -236,18 +254,21 @@
     height: 100%;
   }
 
-  .place-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
+  .place-lightbox-dialog {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    max-width: min(36rem, calc(100vw - 2rem));
+    width: 100%;
+    overflow: visible;
+  }
+
+  .place-lightbox-dialog::backdrop {
     background: rgb(16 25 19 / 0.72);
-    display: grid;
-    place-items: center;
-    padding: 1rem;
   }
 
   .place-lightbox-card {
-    max-width: min(36rem, 100%);
+    width: 100%;
     display: grid;
     gap: 0.75rem;
   }

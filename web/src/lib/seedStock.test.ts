@@ -44,6 +44,8 @@ const baseItem = (overrides: Partial<SeedStockItem> = {}): SeedStockItem => ({
   costAnswer: "Amount",
   acquiredOn: "2026-12-01",
   createdAt: "2026-12-01T10:00:00Z",
+  isClosed: false,
+  balanceConfirmed: false,
   ...overrides,
 });
 

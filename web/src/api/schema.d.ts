@@ -11862,6 +11862,7 @@ export interface components {
             /** Format: uuid */
             receiptId?: null | string;
             locationMedia?: null | components["schemas"]["TimelineLocationMedia"];
+            adjustmentKind?: null | components["schemas"]["SeedStockAdjustmentKind"];
         };
         /** @enum {unknown} */
         LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
@@ -13081,7 +13082,7 @@ export interface components {
             recordedAt: string;
         };
         /** @enum {unknown} */
-        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm";
+        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm" | null;
         SeedStockBalanceConfirmed: {
             /** Format: uuid */
             seedStockId: string;
@@ -13176,6 +13177,10 @@ export interface components {
             acquiredOn: null | string;
             /** Format: date-time */
             createdAt: string;
+            /** @default false */
+            isClosed: boolean;
+            /** @default false */
+            balanceConfirmed: boolean;
         };
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
@@ -13525,6 +13530,7 @@ export interface components {
             photoFromParent: boolean;
             onPicture: boolean;
             mapShapes: components["schemas"]["TimelineMapShape"][];
+            photoSourceName?: null | string;
         };
         TimelineMapShape: {
             /** Format: uuid */

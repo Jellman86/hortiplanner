@@ -27,6 +27,7 @@
   let reason = $state("Extra packet found");
   let customNote = $state("");
   let problem = $state("");
+  let confirmingClose = $state<"Finish" | "Discard" | null>(null);
 
   const presetReasons = [
     "Extra packet found",
@@ -36,7 +37,7 @@
   ];
 
   const parsedDelta = $derived.by(() => {
-    const n = Number(amountText.trim());
+    const n = Number(String(amountText ?? "").trim());
     if (!Number.isFinite(n) || n <= 0) return null;
     const rounded = Math.round(n * 1000) / 1000;
     return direction === "add" ? rounded : -rounded;
@@ -75,17 +76,17 @@
             await onSaved(doneMessage);
             return;
           }
-          const reasonCode =
+          const problemCode =
             error &&
             typeof error === "object" &&
-            "reason" in error &&
-            typeof error.reason === "string"
-              ? error.reason
+            "problem" in error &&
+            typeof error.problem === "string"
+              ? error.problem
               : "";
-          if (response.status === 409 && reasonCode === "BelowZero") {
+          if (response.status === 409 && problemCode === "BelowZero") {
             problem =
               "That reduction is more than the remaining stock left on this seed lot.";
-          } else if (response.status === 409 && reasonCode === "LotClosed") {
+          } else if (response.status === 409 && problemCode === "LotClosed") {
             problem =
               "Finished or discarded seed stock cannot be adjusted further.";
           } else {
@@ -151,9 +152,9 @@
     <label>
       Amount ({seedUnitLabel(unit, 2)})
       <input
-        type="number"
-        step="any"
-        min="0.001"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
         bind:value={amountText}
         required
       />
@@ -172,7 +173,7 @@
         type="text"
         maxlength="200"
         bind:value={customNote}
-        placeholder="Any extra context for the ledger"
+        placeholder="Any extra context for this change"
       />
     </label>
   </div>
@@ -183,6 +184,64 @@
     >{#if previewRemaining < 0}
       (cannot go below 0){/if}
   </p>
+
+  {#if confirmingClose}
+    <div class="adjust-close-confirm">
+      <p style="margin: 0">
+        {#if confirmingClose === "Finish"}
+          Mark this seed lot as finished? This closes the lot and cannot be
+          undone.
+        {:else}
+          Mark the remaining seed as discarded? This closes the lot and cannot
+          be undone.
+        {/if}
+      </p>
+      <div class="row">
+        <button
+          type="button"
+          class={confirmingClose === "Discard"
+            ? "link-button danger-link compact-btn"
+            : "compact-btn"}
+          disabled={busy}
+          onclick={() => {
+            const closingKind = confirmingClose;
+            confirmingClose = null;
+            if (closingKind === "Finish") {
+              void submitKind(
+                "Finish",
+                null,
+                "Marked finished",
+                "Seed lot marked finished.",
+              );
+            } else if (closingKind === "Discard") {
+              void submitKind(
+                "Discard",
+                null,
+                "Remaining seed discarded",
+                "Remaining seed discarded.",
+              );
+            }
+          }}
+        >
+          {#if confirmingClose === "Finish"}
+            <CheckCircle2 size={15} aria-hidden="true" />
+            Confirm finished
+          {:else}
+            <Trash2 size={15} aria-hidden="true" />
+            Confirm discard
+          {/if}
+        </button>
+        <button
+          type="button"
+          class="secondary compact-btn"
+          disabled={busy}
+          onclick={() => (confirmingClose = null)}
+        >
+          Keep open
+        </button>
+      </div>
+    </div>
+  {/if}
 
   <div class="row adjust-actions">
     <button
@@ -197,13 +256,7 @@
       type="button"
       class="secondary compact-btn"
       disabled={busy}
-      onclick={() =>
-        submitKind(
-          "Finish",
-          null,
-          "Marked finished",
-          "Seed lot marked finished.",
-        )}
+      onclick={() => (confirmingClose = "Finish")}
     >
       <CheckCircle2 size={15} aria-hidden="true" />
       Mark lot finished
@@ -212,13 +265,7 @@
       type="button"
       class="link-button danger-link compact-btn"
       disabled={busy}
-      onclick={() =>
-        submitKind(
-          "Discard",
-          null,
-          "Remaining seed discarded",
-          "Remaining seed discarded.",
-        )}
+      onclick={() => (confirmingClose = "Discard")}
     >
       <Trash2 size={15} aria-hidden="true" />
       Mark as discarded
@@ -254,6 +301,15 @@
   .adjust-actions {
     flex-wrap: wrap;
     gap: 0.45rem;
+  }
+
+  .adjust-close-confirm {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: calc(var(--radius) * 0.8);
+    border: 1px solid var(--line);
+    background: var(--surface-subtle);
   }
 
   .compact-btn {

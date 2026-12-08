@@ -421,6 +421,13 @@ public sealed class InvoiceParserImprovementsTests
         var smallPack = SeedLineParser.Parse("3x Cosmos 100 Seeds");
         Assert.Equal(100, smallPack.SeedsPerPacket);
 
+        var delimitedPack = SeedLineParser.Parse("3x Tomato Sweet Pea - 12 Seeds");
+        Assert.Equal(12, delimitedPack.SeedsPerPacket);
+
+        var cultivarNumber = SeedLineParser.Parse("5x Lettuce Great Lakes 118 Seeds");
+        Assert.Equal(5, cultivarNumber.SeedsPerPacket);
+        Assert.Contains("Great Lakes 118", cultivarNumber.DisplayName, StringComparison.Ordinal);
+
         var largeLead = SeedLineParser.Parse("1100x Lettuce Iceberg Great Lakes 118 Seeds");
         Assert.Equal(1100, largeLead.SeedsPerPacket);
     }

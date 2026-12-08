@@ -48,8 +48,8 @@
   import { tooltip } from "../../lib/tooltip.svelte";
   import {
     money,
-    outcomeProblem,
     submit,
+    undoProblem,
     work,
     type BatchPrefill,
   } from "../../lib/work";
@@ -131,7 +131,7 @@
   let seedCostVatBand = $state<Schemas["VatBand"]>("Zero");
 
   // Uncertain seed balance inline form state
-  let customBalanceOpen = $state(false);
+  let customBalanceItemId = $state<string | null>(null);
   let customBalanceRemaining = $state("");
   let customBalanceSeedsPerPacket = $state("");
 
@@ -190,18 +190,11 @@
         detail.batches.length,
     ),
   );
-  const hasClosingAdjustment = $derived(
-    detail.timeline.some(
-      (entry) =>
-        entry.kind === "SeedAdjustment" &&
-        (entry.headline.includes("finished") ||
-          entry.headline.includes("discarded")),
-    ),
-  );
+  const hasClosingAdjustment = $derived(detail.seedStock?.isClosed ?? false);
   const canEditInitialAmount = $derived(
     !!detail.seedStock &&
-      detail.seedStock.status !== "Discarded" &&
-      !hasClosingAdjustment,
+      !detail.seedStock.isClosed &&
+      !detail.seedStock.balanceConfirmed,
   );
   const isCalmedSeedPlantStep = (item: LifecycleTimelineItem) =>
     item.kind === "SeedStock" &&
@@ -281,7 +274,7 @@
     openEditId = null;
     confirmingOwnSeedId = null;
     confirmingUndoId = null;
-    customBalanceOpen = false;
+    customBalanceItemId = null;
     adjustingStock = false;
     seedCostOpen = false;
     passportFormOpen = false;
@@ -399,12 +392,12 @@
             },
           );
           if (response.status === 409) {
-            customBalanceOpen = false;
+            customBalanceItemId = null;
             void loadNeeds();
             notice = "This seed packet's balance has already been confirmed.";
             await onRefresh(notice);
           } else if (response.ok) {
-            customBalanceOpen = false;
+            customBalanceItemId = null;
             void loadNeeds();
             notice = doneMessage;
             await onRefresh(notice);
@@ -610,18 +603,24 @@
             },
           });
           if (!response.ok) {
-            const reasonCode =
+            const problemCode =
               error &&
               typeof error === "object" &&
-              "reason" in error &&
-              typeof error.reason === "string"
-                ? error.reason
+              "problem" in error &&
+              typeof error.problem === "string"
+                ? error.problem
                 : "";
-            if (response.status === 409 && reasonCode === "BelowUsedAmount") {
+            if (response.status === 409 && problemCode === "BelowUsedAmount") {
               problem = `Starting amount cannot be less than the seed already sown (${formatSeedAmount(s.usedAmount, s.unit)}).`;
-            } else if (response.status === 409 && reasonCode === "LotClosed") {
+            } else if (response.status === 409 && problemCode === "LotClosed") {
               problem =
                 "Finished or discarded seed stock cannot change its starting amount.";
+            } else if (
+              response.status === 409 &&
+              problemCode === "BalanceConfirmed"
+            ) {
+              problem =
+                "The starting amount cannot change after a balance check. Use Adjust stock instead.";
             } else if (response.status === 409) {
               problem =
                 "The unit cannot be changed once seed has been sown or adjusted.";
@@ -651,7 +650,7 @@
     try {
       const outcome = await submit(work.undo(item.eventId));
       if (outcome.kind !== "stored") {
-        problem = outcomeProblem(outcome);
+        problem = undoProblem(outcome);
         return;
       }
       confirmingUndoId = null;
@@ -1286,11 +1285,13 @@
     <!-- External vertical timeline spine + individual boxed event cards -->
     {#snippet confirmBalanceCallout(
       uncertainStock: NonNullable<typeof detail.seedStock>,
+      calloutId: string,
     )}
       {@const presets = balancePresets(
         uncertainStock,
         unmeasuredSeedBatchCount,
       )}
+      {@const isCustomOpen = customBalanceItemId === calloutId}
       <div class="lifecycle-inline-callout">
         <div class="stack tight" style="flex: 1 1 100%">
           <span>
@@ -1334,9 +1335,9 @@
             <button
               type="button"
               class="secondary compact-btn"
-              aria-expanded={customBalanceOpen}
+              aria-expanded={isCustomOpen}
               onclick={() => {
-                customBalanceOpen = !customBalanceOpen;
+                customBalanceItemId = isCustomOpen ? null : calloutId;
                 customBalanceRemaining = "";
                 customBalanceSeedsPerPacket =
                   uncertainStock.seedsPerPacket != null
@@ -1347,7 +1348,7 @@
               Other amount
             </button>
           </div>
-          {#if customBalanceOpen}
+          {#if isCustomOpen}
             <form
               class="stack lifecycle-inline-edit"
               onsubmit={saveCustomBalance}
@@ -1379,7 +1380,7 @@
                   <button
                     type="button"
                     class="secondary compact-btn"
-                    onclick={() => (customBalanceOpen = false)}
+                    onclick={() => (customBalanceItemId = null)}
                   >
                     Cancel
                   </button>
@@ -1522,7 +1523,7 @@
 
               {#if confirmingUndoId === item.id && item.eventId}
                 <div class="lifecycle-inline-callout">
-                  <span>Undo this recorded step in the ledger?</span>
+                  <span>Undo this step?</span>
                   <div class="row lifecycle-callout-actions">
                     <button
                       type="button"
@@ -1586,9 +1587,9 @@
               {/if}
 
               {#if item.isUnmeasuredSowing && detail.seedStock?.remainingUncertain && (detail.seedStock.status === "Held" || detail.seedStock.status === "PartlySown")}
-                {@render confirmBalanceCallout(detail.seedStock)}
+                {@render confirmBalanceCallout(detail.seedStock, item.id)}
               {:else if item.kind === "SeedStock" && !hasVisibleUnmeasuredSowing && detail.seedStock?.remainingUncertain && (detail.seedStock.status === "Held" || detail.seedStock.status === "PartlySown")}
-                {@render confirmBalanceCallout(detail.seedStock)}
+                {@render confirmBalanceCallout(detail.seedStock, item.id)}
               {/if}
 
               {#if item.branches.length > 0}
@@ -1670,8 +1671,13 @@
                     </label>
                     {#if !canEditInitialAmount}
                       <p class="muted lifecycle-edit-full" style="margin: 0">
-                        Starting amount cannot change once a seed lot has been
-                        marked finished or discarded.
+                        {#if detail.seedStock?.balanceConfirmed && !detail.seedStock.isClosed}
+                          The starting amount cannot change after a balance
+                          check. Use Adjust stock instead.
+                        {:else}
+                          Starting amount cannot change once a seed lot has been
+                          marked finished or discarded.
+                        {/if}
                       </p>
                     {:else if detail.seedStock.unitLocked}
                       <p class="muted lifecycle-edit-full" style="margin: 0">
@@ -2038,7 +2044,7 @@
                     : "Set seed cost"}
                 </button>
               {/if}
-              {#if isOn("Passports") && detail.seedStock && !detail.seedStock.hasValidPassport && !passportFormOpen}
+              {#if isOn("Passports") && detail.seedStock && summary.needsSeedPassport && !detail.seedStock.hasValidPassport && !passportFormOpen}
                 <button
                   type="button"
                   class="secondary"
@@ -2772,7 +2778,7 @@
     border: 1px solid var(--line);
   }
 
-  .lifecycle-event-card > :global(*:not(.timeline-place-wash)) {
+  .lifecycle-event-card > :global(*:not(.timeline-place-wash):not(dialog)) {
     position: relative;
     z-index: 1;
   }

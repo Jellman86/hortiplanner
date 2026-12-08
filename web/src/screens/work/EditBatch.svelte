@@ -634,6 +634,15 @@
             "That amount is more than the seed left in Seed store. Check the packet balance or enter a smaller amount.";
           void focusStepHeading();
         } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+          "SeedStockClosed"
+        ) {
+          checking = false;
+          editStep = 2;
+          problem =
+            "This seed lot has been marked finished or discarded, so its seed usage cannot be changed.";
+          void focusStepHeading();
+        } else if (
           (error as { problem?: string } | undefined)?.problem === "StartLocked"
         ) {
           // Work was recorded meanwhile: refresh the locked start fields while keeping unrelated edits.

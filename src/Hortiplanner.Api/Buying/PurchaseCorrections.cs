@@ -64,7 +64,7 @@ internal static class PurchaseCorrections
         db.Purchases.Add(corrected);
         MoveBatches(batches, moved, person, db);
         var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
-        await MoveSeedStockAsync(corrected, linkedStock, consumedStock, moved, requestsByLine, directBatchLines, now, person, db, cancellationToken);
+        await MoveSeedStockAsync(old, corrected, linkedStock, consumedStock, moved, requestsByLine, directBatchLines, now, person, db, cancellationToken);
 
         try
         {
@@ -169,6 +169,7 @@ internal static class PurchaseCorrections
     }
 
     private static async Task MoveSeedStockAsync(
+        Purchase old,
         Purchase corrected,
         List<SeedStock> linkedStock,
         HashSet<Guid> consumedStock,
@@ -180,6 +181,7 @@ internal static class PurchaseCorrections
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        var oldLinesById = old.Lines.ToDictionary(line => line.Id);
         var newLinesById = corrected.Lines.ToDictionary(line => line.Id);
         var carriedLineIds = new HashSet<Guid>();
         var linkedIds = linkedStock.Select(s => s.Id).ToArray();
@@ -202,9 +204,17 @@ internal static class PurchaseCorrections
                 stock.SupplierId = corrected.SupplierId;
                 stock.SupplierDocumentRef = corrected.Reference;
                 stock.FinancialVoidedAt = null;
-                if (stock.Unit == SeedStockUnit.Packets && !consumedStock.Contains(stock.Id) && !adjustedStock.Contains(stock.Id))
+                if (stock.Unit == SeedStockUnit.Packets
+                    && !consumedStock.Contains(stock.Id)
+                    && !adjustedStock.Contains(stock.Id)
+                    && oldLinesById.TryGetValue(oldLineId, out var oldLine))
                 {
-                    stock.InitialAmount = replacement.Quantity is > 0 ? replacement.Quantity.Value : 1m;
+                    var oldQty = oldLine.Quantity is > 0 ? oldLine.Quantity.Value : 1m;
+                    var nextQty = replacement.Quantity is > 0 ? replacement.Quantity.Value : 1m;
+                    if (nextQty != oldQty && stock.InitialAmount == oldQty)
+                    {
+                        stock.InitialAmount = nextQty;
+                    }
                 }
                 carriedLineIds.Add(newLineId);
             }

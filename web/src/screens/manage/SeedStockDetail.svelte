@@ -82,29 +82,54 @@
   const todayIso = isoDay(new Date());
   const item = $derived(detail.item);
   const active = $derived(isActiveSeedStock(item));
-  const hasClosingAdjustment = $derived(
-    detail.adjustments.some(
-      (adj) => adj.kind === "Finish" || adj.kind === "Discard",
-    ),
-  );
+  const hasClosingAdjustment = $derived(item.isClosed);
   const canEditInitialAmount = $derived(
-    item.status !== "Discarded" && !hasClosingAdjustment,
+    !item.isClosed && !item.balanceConfirmed,
   );
   const batchLedgers = $derived.by(() => {
     let running = Number(item.initialAmount);
     const out: Record<string, string> = {};
-    const ordered = [...detail.batches].sort((a, b) =>
-      String(a.sownAt ?? "").localeCompare(String(b.sownAt ?? "")),
-    );
-    for (const batch of ordered) {
-      if (batch.used == null) {
-        out[batch.batchId] = "Usage unmeasured";
+    type LedgerStep =
+      | { kind: "batch"; at: string; batchId: string; used: number | null }
+      | {
+          kind: "adj";
+          at: string;
+          adjKind: Schemas["SeedStockAdjustmentKind"];
+          amount: number | null;
+        };
+    const steps: LedgerStep[] = [
+      ...detail.batches.map((batch): LedgerStep => ({
+        kind: "batch",
+        at: String(batch.sownAt ?? ""),
+        batchId: batch.batchId,
+        used: batch.used == null ? null : Number(batch.used),
+      })),
+      ...detail.adjustments.map((adj): LedgerStep => ({
+        kind: "adj",
+        at: String(adj.recordedAt ?? ""),
+        adjKind: adj.kind,
+        amount: adj.amount == null ? null : Number(adj.amount),
+      })),
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    for (const step of steps) {
+      if (step.kind === "adj") {
+        if (step.adjKind === "Confirm" && step.amount != null) {
+          running = Math.max(0, Math.round(step.amount * 1000) / 1000);
+        } else if (step.adjKind === "Adjust" && step.amount != null) {
+          running = Math.max(
+            0,
+            Math.round((running + step.amount) * 1000) / 1000,
+          );
+        } else if (step.adjKind === "Finish" || step.adjKind === "Discard") {
+          running = 0;
+        }
+        continue;
+      }
+      if (step.used == null) {
+        out[step.batchId] = "Usage unmeasured";
       } else {
-        running = Math.max(
-          0,
-          Math.round((running - Number(batch.used)) * 1000) / 1000,
-        );
-        out[batch.batchId] =
+        running = Math.max(0, Math.round((running - step.used) * 1000) / 1000);
+        out[step.batchId] =
           running <= 0
             ? "0 left (used up)"
             : `${formatSeedAmount(running, item.unit)} left`;
@@ -201,18 +226,21 @@
           void loadNeeds();
           await onRefresh();
         } else if (response.status === 409) {
-          const reasonCode =
+          const problemCode =
             error &&
             typeof error === "object" &&
-            "reason" in error &&
-            typeof error.reason === "string"
-              ? error.reason
+            "problem" in error &&
+            typeof error.problem === "string"
+              ? error.problem
               : "";
-          if (reasonCode === "BelowUsedAmount") {
+          if (problemCode === "BelowUsedAmount") {
             problem = `Starting amount cannot be less than the seed already sown (${formatSeedAmount(item.usedAmount, item.unit)}).`;
-          } else if (reasonCode === "LotClosed") {
+          } else if (problemCode === "LotClosed") {
             problem =
               "Finished or discarded seed stock cannot change its starting amount.";
+          } else if (problemCode === "BalanceConfirmed") {
+            problem =
+              "The starting amount cannot change after a balance check. Use Adjust stock instead.";
           } else {
             problem =
               "The unit cannot be changed once seed has been sown or adjusted.";
@@ -927,8 +955,13 @@
       </div>
       {#if !canEditInitialAmount}
         <p class="muted">
-          The starting amount cannot change once a seed lot has been marked
-          finished or discarded.
+          {#if item.balanceConfirmed && !item.isClosed}
+            The starting amount cannot change after a balance check. Use Adjust
+            stock instead.
+          {:else}
+            The starting amount cannot change once a seed lot has been marked
+            finished or discarded.
+          {/if}
         </p>
       {:else if item.unitLocked}
         <p class="muted">

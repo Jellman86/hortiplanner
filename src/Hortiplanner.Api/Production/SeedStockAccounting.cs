@@ -28,7 +28,9 @@ internal static class SeedStockAccounting
         bool RemainingUncertain,
         SeedStockStatus Status,
         int BatchCount,
-        bool UnitLocked);
+        bool UnitLocked,
+        bool IsClosed = false,
+        bool BalanceConfirmed = false);
     internal static Task LockStockAsync(HortiplannerDbContext db, IEnumerable<Guid> stockIds, CancellationToken cancellationToken)
     {
         var ids = stockIds.Distinct().Order().ToArray();
@@ -65,6 +67,7 @@ internal static class SeedStockAccounting
     {
         var discarded = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Discard);
         var finished = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Finish);
+        var confirmed = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Confirm);
         var adjustDelta = adjustments
             .Where(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Adjust && adjustment.Amount != null)
             .Sum(adjustment => adjustment.Amount!.Value);
@@ -89,7 +92,9 @@ internal static class SeedStockAccounting
             uncertain,
             status,
             batches.Count,
-            batches.Count > 0 || adjustments.Count > 0);
+            batches.Count > 0 || adjustments.Count > 0,
+            discarded || finished,
+            confirmed);
     }
 
     internal static async Task<Dictionary<Guid, int>> LoadStandingStartQuantitiesAsync(

@@ -66,6 +66,8 @@ const makeSeedStock = (
   costAnswer: "Amount",
   acquiredOn: "2026-10-05",
   createdAt: "2026-10-05T09:00:00Z",
+  isClosed: false,
+  balanceConfirmed: false,
   ...overrides,
 });
 

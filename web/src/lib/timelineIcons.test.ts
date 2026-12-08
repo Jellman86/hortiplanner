@@ -9,7 +9,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Bought from Chiltern Seeds",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "purchase", tone: "office" });
@@ -20,7 +20,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Logged 3 packets into seed stock",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "seed-stock", tone: "office" });
@@ -31,7 +31,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Seed lot marked finished",
+        adjustmentKind: "Finish",
         actionNeeded: null,
       }),
     ).toEqual({ icon: "finish", tone: "office" });
@@ -42,10 +42,21 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Remaining seed discarded",
+        adjustmentKind: "Discard",
         actionNeeded: null,
       }),
     ).toEqual({ icon: "discard", tone: "loss" });
+
+    expect(
+      resolveTimelineVisual({
+        kind: "SeedAdjustment",
+        segment: "Office",
+        eventType: null,
+        healthOutcome: null,
+        adjustmentKind: "Confirm",
+        actionNeeded: null,
+      }),
+    ).toEqual({ icon: "confirm", tone: "office" });
 
     expect(
       resolveTimelineVisual({
@@ -53,7 +64,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Received passport",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "passport-received", tone: "office" });
@@ -64,7 +75,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Office",
         eventType: null,
         healthOutcome: null,
-        headline: "Issued passport",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "passport-issued", tone: "sold" });
@@ -77,7 +88,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "Sown",
         healthOutcome: null,
-        headline: "Sown into C000010",
+        adjustmentKind: null,
         actionNeeded: "UncertainBalance",
       }),
     ).toEqual({ icon: "sown", tone: "step-gap" });
@@ -88,7 +99,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "Treated",
         healthOutcome: null,
-        headline: "Treated C000010 with SB Plant Invigorator",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "treated", tone: "care" });
@@ -99,7 +110,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "Examined",
         healthOutcome: "Suspected",
-        headline: "Suspected pest or disease on C000010",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "health-hold", tone: "health-hold" });
@@ -110,7 +121,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "Examined",
         healthOutcome: "Clear",
-        headline: "Plant health check clear on C000010",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "health-clear", tone: "health-clear" });
@@ -121,7 +132,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "Lost",
         healthOutcome: null,
-        headline: "Recorded loss of 6 plants",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "lost", tone: "loss" });
@@ -132,7 +143,7 @@ describe("timeline icon and tone resolution", () => {
         segment: "Growing",
         eventType: "PottedOn",
         healthOutcome: null,
-        headline: "Potted on into 9cm Square",
+        adjustmentKind: null,
         actionNeeded: null,
       }),
     ).toEqual({ icon: "potted-on", tone: "growing-current" });

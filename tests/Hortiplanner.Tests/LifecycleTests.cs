@@ -245,7 +245,7 @@ public sealed class LifecycleTests(PostgresFixture database)
     public async Task Timeline_enriches_multi_packet_progress_work_details_receipts_and_place_media()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        var (siteId, benchId) = await SetupPlacePhotoAndOutlinesAsync(nursery.Owner);
+        var (siteId, benchId, otherSiteId) = await SetupPlacePhotoAndOutlinesAsync(nursery.Owner);
 
         var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Kings Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
         var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Tomato", variety = "Alicante", botanicalName = "Solanum lycopersicum", xylellaHost = true, protectedVariety = false, vatBand = "Zero" })).GetProperty("id").GetGuid();
@@ -278,7 +278,7 @@ public sealed class LifecycleTests(PostgresFixture database)
         var staffTimeline = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation))
             .GetProperty("timeline").EnumerateArray().ToList();
 
-        AssertRichTimeline(ownerTimeline, staffTimeline, purchaseId, receiptId, benchId, siteId);
+        AssertRichTimeline(ownerTimeline, staffTimeline, purchaseId, receiptId, benchId, siteId, otherSiteId);
     }
 
     private static async Task<(Guid BatchId, Guid ContainerId)> SowWholePacketAsync(HttpClient owner, Guid plantId, Guid stockId, int daysAgo)
@@ -300,10 +300,11 @@ public sealed class LifecycleTests(PostgresFixture database)
         return (payload.GetProperty("batchId").GetGuid(), payload.GetProperty("containerId").GetGuid());
     }
 
-    private static async Task<(Guid SiteId, Guid BenchId)> SetupPlacePhotoAndOutlinesAsync(HttpClient owner)
+    private static async Task<(Guid SiteId, Guid BenchId, Guid OtherSiteId)> SetupPlacePhotoAndOutlinesAsync(HttpClient owner)
     {
         var siteId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Glasshouse 1", kind = "Site" })).GetProperty("id").GetGuid();
         var benchId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Bench A", kind = "Bench", parentId = siteId })).GetProperty("id").GetGuid();
+        var otherSiteId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Far Site", kind = "Site" })).GetProperty("id").GetGuid();
         using (var photo = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]))
         {
             Assert.Equal(HttpStatusCode.Created, (await owner.PostAsync(Route($"/api/catalogue-photos/Location/{siteId}"), photo, Cancellation)).StatusCode);
@@ -327,7 +328,16 @@ public sealed class LifecycleTests(PostgresFixture database)
             Assert.Equal(HttpStatusCode.NoContent, benchOutline.StatusCode);
         }
 
-        return (siteId, benchId);
+        using (var otherOutline = await owner.PutAsJsonAsync(Route($"/api/locations/{otherSiteId}/outline"), new
+        {
+            points = new double[][] { [54.1, -2.5], [54.11, -2.49], [54.09, -2.48], [54.08, -2.5] },
+            onPicture = false,
+        }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, otherOutline.StatusCode);
+        }
+
+        return (siteId, benchId, otherSiteId);
     }
 
     private static async Task RecordRichWorkEventsAsync(HttpClient owner, Guid containerId, Guid batchId, Guid benchId, Guid stockId)
@@ -344,7 +354,7 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/seed-stock/{stockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Finish", note = "All done" }));
     }
 
-    private static void AssertRichTimeline(List<JsonElement> ownerTimeline, List<JsonElement> staffTimeline, Guid purchaseId, Guid receiptId, Guid benchId, Guid siteId)
+    private static void AssertRichTimeline(List<JsonElement> ownerTimeline, List<JsonElement> staffTimeline, Guid purchaseId, Guid receiptId, Guid benchId, Guid siteId, Guid otherSiteId)
     {
         var ownerPurchase = ownerTimeline.Single(item => string.Equals(item.GetProperty("kind").GetString(), "Purchase", StringComparison.Ordinal));
         Assert.Equal(purchaseId, ownerPurchase.GetProperty("purchaseId").GetGuid());
@@ -364,9 +374,11 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Equal(benchId, media.GetProperty("locationId").GetGuid());
         Assert.NotEqual(JsonValueKind.Null, media.GetProperty("photoId").ValueKind);
         Assert.True(media.GetProperty("photoFromParent").GetBoolean());
+        Assert.Equal("Glasshouse 1", media.GetProperty("photoSourceName").GetString());
         var shapes = media.GetProperty("mapShapes").EnumerateArray().ToList();
         Assert.Contains(shapes, shape => shape.GetProperty("locationId").GetGuid() == benchId && shape.GetProperty("highlighted").GetBoolean());
         Assert.Contains(shapes, shape => shape.GetProperty("locationId").GetGuid() == siteId && !shape.GetProperty("highlighted").GetBoolean());
+        Assert.DoesNotContain(shapes, shape => shape.GetProperty("locationId").GetGuid() == otherSiteId);
 
         var treated = ownerTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Treated", StringComparison.Ordinal));
         Assert.Contains("SB Plant Invigorator", treated.GetProperty("headline").GetString());
@@ -377,7 +389,9 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.Contains(examined, item => string.Equals(item.GetProperty("healthOutcome").GetString(), "Suspected", StringComparison.Ordinal));
         Assert.Contains(examined, item => string.Equals(item.GetProperty("healthOutcome").GetString(), "Released", StringComparison.Ordinal));
         Assert.Contains("Damping off", ownerTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Lost", StringComparison.Ordinal)).GetProperty("detail").GetString());
-        Assert.Contains(ownerTimeline, item => string.Equals(item.GetProperty("kind").GetString(), "SeedAdjustment", StringComparison.Ordinal) && string.Equals(item.GetProperty("headline").GetString(), "Seed lot marked finished", StringComparison.Ordinal));
+        Assert.Contains(ownerTimeline, item => string.Equals(item.GetProperty("kind").GetString(), "SeedAdjustment", StringComparison.Ordinal)
+            && string.Equals(item.GetProperty("adjustmentKind").GetString(), "Finish", StringComparison.Ordinal)
+            && string.Equals(item.GetProperty("headline").GetString(), "Seed lot marked finished", StringComparison.Ordinal));
     }
 
     [Fact]

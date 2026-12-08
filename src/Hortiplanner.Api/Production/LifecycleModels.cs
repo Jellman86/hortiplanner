@@ -48,7 +48,8 @@ internal static class LifecycleModels
         Guid? PhotoId,
         bool PhotoFromParent,
         bool OnPicture,
-        IReadOnlyList<TimelineMapShape> MapShapes);
+        IReadOnlyList<TimelineMapShape> MapShapes,
+        string? PhotoSourceName = null);
 
     internal sealed record LifecycleSummary(
         string Kind,
@@ -162,7 +163,8 @@ internal static class LifecycleModels
         bool CanUndo = false,
         Guid? PurchaseId = null,
         Guid? ReceiptId = null,
-        TimelineLocationMedia? LocationMedia = null);
+        TimelineLocationMedia? LocationMedia = null,
+        SeedStockAdjustmentKind? AdjustmentKind = null);
 
     internal sealed record LifecycleDetail(
         LifecycleSummary Summary,

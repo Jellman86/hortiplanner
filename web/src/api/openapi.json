@@ -14603,6 +14603,16 @@
                 "$ref": "#/components/schemas/TimelineLocationMedia"
               }
             ]
+          },
+          "adjustmentKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockAdjustmentKind"
+              }
+            ]
           }
         }
       },
@@ -19826,7 +19836,8 @@
           "Discard",
           "Finish",
           "Adjust",
-          "Confirm"
+          "Confirm",
+          null
         ]
       },
       "SeedStockBalanceConfirmed": {
@@ -20237,6 +20248,14 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "isClosed": {
+            "type": "boolean",
+            "default": false
+          },
+          "balanceConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21661,6 +21680,12 @@
             "items": {
               "$ref": "#/components/schemas/TimelineMapShape"
             }
+          },
+          "photoSourceName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

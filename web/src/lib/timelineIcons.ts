@@ -53,7 +53,7 @@ export function resolveTimelineVisual(
     | "segment"
     | "eventType"
     | "healthOutcome"
-    | "headline"
+    | "adjustmentKind"
     | "actionNeeded"
   >,
   calmedGap = false,
@@ -71,7 +71,7 @@ export function resolveTimelineVisual(
       return { icon, tone: "health-clear" };
     }
   }
-  if (item.eventType === "Lost" || item.headline.includes("discarded")) {
+  if (item.eventType === "Lost" || item.adjustmentKind === "Discard") {
     return { icon, tone: "loss" };
   }
   if (item.actionNeeded && !calmedGap) {
@@ -96,7 +96,7 @@ export function resolveTimelineVisual(
 function resolveIcon(
   item: Pick<
     LifecycleTimelineItem,
-    "kind" | "eventType" | "healthOutcome" | "headline"
+    "kind" | "eventType" | "healthOutcome" | "adjustmentKind"
   >,
 ): TimelineIconKey {
   switch (item.kind) {
@@ -107,9 +107,9 @@ function resolveIcon(
     case "SeedStock":
       return "seed-stock";
     case "SeedAdjustment":
-      if (item.headline.includes("Confirmed")) return "confirm";
-      if (item.headline.includes("finished")) return "finish";
-      if (item.headline.includes("discarded")) return "discard";
+      if (item.adjustmentKind === "Confirm") return "confirm";
+      if (item.adjustmentKind === "Finish") return "finish";
+      if (item.adjustmentKind === "Discard") return "discard";
       return "adjust";
     case "BatchCost":
       return "cost";

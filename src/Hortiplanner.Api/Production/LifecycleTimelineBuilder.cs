@@ -219,7 +219,8 @@ internal static class LifecycleTimelineBuilder
                 $"seed-adj-{adj.Id}", LifecycleTimelineKind.SeedAdjustment, LifecycleSegment.Office, adj.RecordedAt,
                 "Seed adjustment", title, adjDelta,
                 adj.Note, adj.RecordedBy, null, null, [], null, null, null, null, null, null,
-                null, null, []));
+                null, null, [],
+                AdjustmentKind: adj.Kind));
         }
     }
 
@@ -1145,11 +1146,11 @@ internal static class LifecycleTimelineBuilder
             }
 
             var path = BuildPath(locationId);
-            var (photoId, photoFromParent) = FindPhoto(locationId);
+            var (photoId, photoFromParent, photoSourceName) = FindPhoto(locationId);
             var shapes = placesMapEnabled ? BuildMapShapes(loc) : [];
             var resolved = photoId is null && shapes.Count == 0 && string.Equals(path, loc.Name, StringComparison.Ordinal)
                 ? null
-                : new TimelineLocationMedia(loc.Id, loc.Name, path, loc.Kind, photoId, photoFromParent, onPicture, shapes);
+                : new TimelineLocationMedia(loc.Id, loc.Name, path, loc.Kind, photoId, photoFromParent, onPicture, shapes, photoSourceName);
 
             cache[locationId] = resolved;
             return resolved;
@@ -1170,7 +1171,7 @@ internal static class LifecycleTimelineBuilder
             return string.Join(", ", segments);
         }
 
-        private (Guid? PhotoId, bool FromParent) FindPhoto(Guid locationId)
+        private (Guid? PhotoId, bool FromParent, string? SourceName) FindPhoto(Guid locationId)
         {
             var seen = new HashSet<Guid>();
             var current = (Guid?)locationId;
@@ -1178,13 +1179,14 @@ internal static class LifecycleTimelineBuilder
             {
                 if (firstPhotoByLocation.TryGetValue(id, out var photoId))
                 {
-                    return (photoId, id != locationId);
+                    var fromParent = id != locationId;
+                    return (photoId, fromParent, fromParent ? row.Name : null);
                 }
 
                 current = row.ParentId;
             }
 
-            return (null, false);
+            return (null, false, null);
         }
 
         private List<TimelineMapShape> BuildMapShapes(LocationRow target)
@@ -1205,19 +1207,11 @@ internal static class LifecycleTimelineBuilder
             return ScaleShapesToCanvas(projected, highlightLoc);
         }
 
-        private Dictionary<Guid, (LocationRow Row, double[][] Raw)> LoadMappedOutlines()
-        {
-            var mapped = new Dictionary<Guid, (LocationRow Row, double[][] Raw)>();
-            foreach (var row in byId.Values)
-            {
-                if (TryParseOutline(onPicture ? row.PictureOutline : row.Outline) is { } pts)
-                {
-                    mapped[row.Id] = (row, pts);
-                }
-            }
-
-            return mapped;
-        }
+        private Dictionary<Guid, (LocationRow Row, double[][] Raw)> LoadMappedOutlines() =>
+            byId.Values
+                .Select(row => (Row: row, Pts: TryParseOutline(onPicture ? row.PictureOutline : row.Outline)))
+                .Where(item => item.Pts is not null)
+                .ToDictionary(item => item.Row.Id, item => (item.Row, item.Pts!));
 
         private Dictionary<Guid, (LocationRow Row, (double X, double Y)[] Pts)> ProjectSameSiteOutlines(
             Dictionary<Guid, (LocationRow Row, double[][] Raw)> mapped,
@@ -1228,7 +1222,7 @@ internal static class LifecycleTimelineBuilder
             var targetSite = RootSiteId(highlightLoc.Id);
             foreach (var (id, entry) in mapped)
             {
-                if (targetSite is not null && RootSiteId(id) != targetSite && entry.Row.Kind != LocationKind.Site)
+                if (targetSite is not null && RootSiteId(id) != targetSite)
                 {
                     continue;
                 }

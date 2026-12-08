@@ -89,7 +89,7 @@ export const helpCopy = {
 
   hubPages: {
     lifecycles:
-      "Follow every crop with medallion event icons, multi-packet drawdown tracking, place photos and map previews, invoice receipt links, inline edits and undo.",
+      "Follow every crop from seed to sale with clear stage icons, multi-packet tracking, place photos and map previews, inline edits and undo.",
     production:
       "View active trays and pot groups by stage, print labels or update several trays together.",
     trace:

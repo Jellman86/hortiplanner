@@ -288,9 +288,14 @@ internal static class SeedStockEndpoints
             return null;
         }
 
-        if (adjustments.Any(a => a.Kind is SeedStockAdjustmentKind.Finish or SeedStockAdjustmentKind.Discard))
+        if (balance.IsClosed)
         {
             return TypedResults.Conflict(new SeedStockRefused("LotClosed"));
+        }
+
+        if (balance.BalanceConfirmed)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("BalanceConfirmed"));
         }
 
         var measuredUsed = usage.Where(u => u.Used != null).Sum(u => u.Used!.Value);
