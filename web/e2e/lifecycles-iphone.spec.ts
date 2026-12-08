@@ -1029,6 +1029,11 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   await nextCard
     .getByRole("button", { name: /Foxglove Digitalis purpurea/ })
     .click();
+  await expect(
+    nextCard.getByText("Confirm details for this new plant"),
+  ).toBeVisible();
+  await expect(nextCard.getByLabel("Common name")).toHaveValue("Foxglove");
+  await nextCard.getByRole("button", { name: "Add and select plant" }).click();
 
   await expect(
     nextCard.getByRole("button", { name: "Change plant" }),
