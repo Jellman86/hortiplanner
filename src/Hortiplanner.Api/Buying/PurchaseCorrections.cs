@@ -136,12 +136,9 @@ internal static class PurchaseCorrections
             .ToListAsync(cancellationToken);
         MoveBatches(batches, moved, person, db);
 
-        foreach (var stock in allPurchaseStock)
+        foreach (var stock in allPurchaseStock.Where(stock => stock.PurchaseLineId is { } oldLineId && moved.ContainsKey(oldLineId)))
         {
-            if (stock.PurchaseLineId is { } oldLineId && moved.TryGetValue(oldLineId, out var nextLineId))
-            {
-                stock.PurchaseLineId = nextLineId;
-            }
+            stock.PurchaseLineId = moved[stock.PurchaseLineId!.Value];
         }
 
         await db.SaveChangesAsync(cancellationToken);

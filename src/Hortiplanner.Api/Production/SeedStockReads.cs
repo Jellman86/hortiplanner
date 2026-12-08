@@ -232,9 +232,9 @@ internal static class SeedStockReads
     private static SeedStockResponse ShapeItem(SeedStock item, LookupData lookups, bool showCosts, bool redactInvoiceDetails)
     {
         var balance = Compute(item, lookups.Usages[item.Id].ToList(), lookups.Adjustments[item.Id].ToList());
-        var (plantName, commonName, botanicalName) = item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo)
+        (string? plantName, string? commonName, string? botanicalName) = item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo)
             ? plantInfo
-            : ((string?)null, (string?)null, (string?)null);
+            : default;
         var requirement = SeedPassportRules.Evaluate(botanicalName, commonName, item.Description, item.Notes);
         var line = item.PurchaseLineId is { } lineId ? lookups.PurchaseLines.GetValueOrDefault(lineId) : null;
         var cost = showCosts ? ResolveCost(item, line, lookups.StandaloneCosts) : null;

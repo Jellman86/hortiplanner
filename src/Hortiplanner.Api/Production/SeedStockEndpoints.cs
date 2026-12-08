@@ -281,7 +281,7 @@ internal static class SeedStockEndpoints
         }
 
         // Strict lock order: purchase first, then all linked seed stock rows in ascending ID order.
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchases WHERE id = {pid} FOR UPDATE", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = {pid} FOR UPDATE", cancellationToken);
         var purchaseLineIds = await db.PurchaseLines.AsNoTracking()
             .Where(line => line.PurchaseId == pid)
             .Select(line => line.Id)
