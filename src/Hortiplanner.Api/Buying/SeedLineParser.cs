@@ -581,12 +581,21 @@ internal static partial class SeedLineParser
 
     private static (int Count, int Index, int Length, string KeepWord)? MatchSeedCount(string text)
     {
-        // Prefer explicit "1100x ..." or leading bare "700 ... Seeds" counts when "seeds" appears, keeping cultivar numbers like "Great Lakes 118 Seeds" intact.
+        // Prefer explicit "1100x ..." or leading bare "700 ... Seeds" counts when "seeds" appears, keeping cultivar numbers like "Great Lakes 118 Seeds" intact,
+        // unless a small leading pack multiplier ("3x Cosmos 100 Seeds") is followed by an explicit larger seed count.
         if (SeedsWordRegex().IsMatch(text))
         {
             if (LeadingMultiplySeedRegex().Match(text) is { Success: true } leading
                 && TryParseSeedCount(leading.Groups["count"].Value, out var leadingCount))
             {
+                var remainder = text[(leading.Index + leading.Length)..];
+                if (leadingCount <= 20
+                    && MatchExplicitSeedPattern(remainder) is { } explicitMatch
+                    && explicitMatch.Count > leadingCount)
+                {
+                    return (explicitMatch.Count, leading.Index + leading.Length + explicitMatch.Index, explicitMatch.Length, explicitMatch.KeepWord);
+                }
+
                 return (leadingCount, leading.Index, leading.Length, string.Empty);
             }
 
@@ -599,6 +608,11 @@ internal static partial class SeedLineParser
             }
         }
 
+        return MatchExplicitSeedPattern(text);
+    }
+
+    private static (int Count, int Index, int Length, string KeepWord)? MatchExplicitSeedPattern(string text)
+    {
         foreach (var pattern in new[] { ExplicitXSeedsRegex(), SeedsAfterCountRegex(), ExplicitSeedsRegex() })
         {
             if (pattern.Match(text) is { Success: true } match && TryParseSeedCount(match.Groups["count"].Value, out var count))

@@ -89,7 +89,7 @@ export const helpCopy = {
 
   hubPages: {
     lifecycles:
-      "Follow every crop from supplier invoice or cutting through growing, potting on and selling.",
+      "Follow every crop with medallion event icons, multi-packet drawdown tracking, place photos and map previews, invoice receipt links, inline edits and undo.",
     production:
       "View active trays and pot groups by stage, print labels or update several trays together.",
     trace:
@@ -257,7 +257,7 @@ export const helpCopy = {
     sowFromThis:
       "Start sowing a new batch from this seed lot with the plant, supplier, lot and seed cost already filled in.",
     openLifecycle:
-      "Open the full crop story for this seed lot, from supplier invoice through seed store to sown trays and sales.",
+      "Open the full crop story for this seed lot, with packet-by-packet drawdown, place photos and mini-map previews, treatments, plant health checks and sales.",
     plantInfo:
       "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
     openDetails:

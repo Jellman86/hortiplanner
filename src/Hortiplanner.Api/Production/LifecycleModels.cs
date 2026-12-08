@@ -38,6 +38,18 @@ internal static class LifecycleModels
 
     internal sealed record LifecycleBranchChip(Guid ContainerId, string LabelCode, int Quantity, string? PotSizeName, string? LocationName);
 
+    internal sealed record TimelineMapShape(Guid LocationId, LocationKind Kind, bool Highlighted, IReadOnlyList<double[]> Points);
+
+    internal sealed record TimelineLocationMedia(
+        Guid LocationId,
+        string LocationName,
+        string LocationPath,
+        LocationKind Kind,
+        Guid? PhotoId,
+        bool PhotoFromParent,
+        bool OnPicture,
+        IReadOnlyList<TimelineMapShape> MapShapes);
+
     internal sealed record LifecycleSummary(
         string Kind,
         Guid Id,
@@ -142,7 +154,15 @@ internal static class LifecycleModels
         decimal? CostAmount,
         string? EditKind,
         string? ActionNeeded,
-        IReadOnlyList<LifecycleBranchChip> Branches);
+        IReadOnlyList<LifecycleBranchChip> Branches,
+        string? StockBalanceAfter = null,
+        string? PacketProgress = null,
+        bool IsUnmeasuredSowing = false,
+        string? HealthOutcome = null,
+        bool CanUndo = false,
+        Guid? PurchaseId = null,
+        Guid? ReceiptId = null,
+        TimelineLocationMedia? LocationMedia = null);
 
     internal sealed record LifecycleDetail(
         LifecycleSummary Summary,
@@ -171,11 +191,12 @@ internal static class LifecycleModels
         HashSet<Guid> AnsweredBatchIds,
         HashSet<Guid> AnsweredSeedStockIds,
         HashSet<Guid> HeldBatchPassportIds,
-        Dictionary<Guid, DateTimeOffset> LatestSeedAdjustmentAt);
+        Dictionary<Guid, DateTimeOffset> LatestSeedAdjustmentAt,
+        bool PlacesMapEnabled = false);
 
     internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 
-    internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat, bool IsVoided, IReadOnlyList<string> AllReferences);
+    internal sealed record PurchaseInfo(Guid LineId, Guid PurchaseId, DateOnly PurchasedOn, string? Reference, decimal NetCost, decimal Vat, bool IsVoided, IReadOnlyList<string> AllReferences, Guid? FirstReceiptId = null);
 
     internal sealed record BatchEventSummary(int Germinated, int Lost, int Sold, DateTimeOffset? FirstAt, DateTimeOffset? LatestAt, int SownQuantity = 0);
 }

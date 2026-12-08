@@ -11850,6 +11850,18 @@ export interface components {
             editKind: null | string;
             actionNeeded: null | string;
             branches: components["schemas"]["LifecycleBranchChip"][];
+            stockBalanceAfter?: null | string;
+            packetProgress?: null | string;
+            /** @default false */
+            isUnmeasuredSowing: boolean;
+            healthOutcome?: null | string;
+            /** @default false */
+            canUndo: boolean;
+            /** Format: uuid */
+            purchaseId?: null | string;
+            /** Format: uuid */
+            receiptId?: null | string;
+            locationMedia?: null | components["schemas"]["TimelineLocationMedia"];
         };
         /** @enum {unknown} */
         LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
@@ -13501,6 +13513,25 @@ export interface components {
             /** Format: double */
             taken: number | string;
             fromTrays: components["schemas"]["MoneyPair"];
+        };
+        TimelineLocationMedia: {
+            /** Format: uuid */
+            locationId: string;
+            locationName: string;
+            locationPath: string;
+            kind: components["schemas"]["LocationKind"];
+            /** Format: uuid */
+            photoId: null | string;
+            photoFromParent: boolean;
+            onPicture: boolean;
+            mapShapes: components["schemas"]["TimelineMapShape"][];
+        };
+        TimelineMapShape: {
+            /** Format: uuid */
+            locationId: string;
+            kind: components["schemas"]["LocationKind"];
+            highlighted: boolean;
+            points: (number | string)[][];
         };
         TraceBatchLink: {
             /** Format: uuid */

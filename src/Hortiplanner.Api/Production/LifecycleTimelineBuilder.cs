@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
+using Hortiplanner.Api.Work;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.LifecycleModels;
 
@@ -10,6 +13,8 @@ namespace Hortiplanner.Api.Production;
 /// <summary>Builds the chronological event timeline for one seed-stock or standalone-batch lifecycle.</summary>
 internal static class LifecycleTimelineBuilder
 {
+    private const double MinGeoScaleCos = 0.1;
+
     internal static async Task<List<LifecycleTimelineItem>> BuildAsync(
         LifecycleSummary summary,
         SeedStockReads.SeedStockDetailResponse? stockDetail,
@@ -22,20 +27,23 @@ internal static class LifecycleTimelineBuilder
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        var locationMedia = await LocationMediaResolver.LoadAsync(data.PlacesMapEnabled, db, cancellationToken);
         var items = new List<LifecycleTimelineItem>();
         AddGapItem(items, summary, stockDetail, batches);
         AddPurchaseItem(items, summary, purchaseLineId, data, showCosts);
-        AddSeedStockItems(items, summary, stockDetail, data, showCosts);
-        await AddWorkEventItemsAsync(items, batches, containers, db, cancellationToken);
+        AddSeedStockItems(items, summary, stockDetail, data, showCosts, locationMedia);
+        await AddWorkEventItemsAsync(items, batches, containers, locationMedia, db, cancellationToken);
         AddCostItems(items, batches, data, showCosts);
         await AddPassportItemsAsync(items, batches, stockDetail, showCosts, currentUserId, db, cancellationToken);
 
-        return items
+        var ordered = items
             .OrderBy(item => TimelineGroupOrder(item.Kind))
             .ThenBy(item => item.OccurredAt)
             .ThenBy(item => KindOrder(item.Kind))
             .ThenBy(item => item.Id, StringComparer.Ordinal)
             .ToList();
+
+        return ApplySeedStockLedger(ordered, stockDetail, batches);
     }
 
     private static int TimelineGroupOrder(LifecycleTimelineKind kind) => kind switch
@@ -163,7 +171,9 @@ internal static class LifecycleTimelineBuilder
             showCosts ? displayCost : null,
             showCosts ? "open-purchase" : null,
             null,
-            []));
+            [],
+            PurchaseId: showCosts ? purchase.PurchaseId : null,
+            ReceiptId: showCosts ? purchase.FirstReceiptId : null));
     }
 
     private static void AddSeedStockItems(
@@ -171,13 +181,15 @@ internal static class LifecycleTimelineBuilder
         LifecycleSummary summary,
         SeedStockReads.SeedStockDetailResponse? stockDetail,
         OverviewData data,
-        bool showCosts)
+        bool showCosts,
+        LocationMediaResolver locationMedia)
     {
         if (stockDetail is null) return;
 
         var s = stockDetail.Item;
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(s.LocationName)) parts.Add($"Stored in {s.LocationName}");
+        var resolvedMedia = s.LocationId is { } locId ? locationMedia.Resolve(locId) : null;
+        if (!string.IsNullOrWhiteSpace(s.LocationName)) parts.Add($"Stored in {resolvedMedia?.LocationPath ?? s.LocationName}");
         if (!string.IsNullOrWhiteSpace(s.SourceReference)) parts.Add($"Lot {s.SourceReference}");
         if (s.SowBy is { } sowBy) parts.Add($"Sow by {sowBy:MMM yyyy}");
         if (s.SeedsPerPacket is { } perPkt) parts.Add($"{perPkt} seeds/packet");
@@ -197,16 +209,17 @@ internal static class LifecycleTimelineBuilder
             FormatSeedStockDelta(s),
             parts.Count > 0 ? string.Join(" · ", parts) : s.Description,
             null, null, null, [], null, null, null, null, null, showCosts ? s.NetCost : null,
-            "edit-seed-stock", inlineAction, []));
+            "edit-seed-stock", inlineAction, [],
+            LocationMedia: resolvedMedia));
 
         foreach (var adj in stockDetail.Adjustments)
         {
-            var (title, adjDelta) = FormatSeedAdjustment(adj, s.Unit);
+            var (title, adjDelta) = FormatSeedAdjustment(adj, s.Unit, s.InitialAmount);
             items.Add(new LifecycleTimelineItem(
                 $"seed-adj-{adj.Id}", LifecycleTimelineKind.SeedAdjustment, LifecycleSegment.Office, adj.RecordedAt,
                 "Seed adjustment", title, adjDelta,
                 adj.Note, adj.RecordedBy, null, null, [], null, null, null, null, null, null,
-                "edit-seed-stock", null, []));
+                null, null, []));
         }
     }
 
@@ -233,11 +246,11 @@ internal static class LifecycleTimelineBuilder
         _ => $"{s.RemainingAmount:0.##} {FormatSeedUnit(s.Unit, s.RemainingAmount)} left",
     };
 
-    private static (string Title, string? Delta) FormatSeedAdjustment(SeedStockReads.SeedStockAdjustmentItem adj, SeedStockUnit unit)
+    private static (string Title, string? Delta) FormatSeedAdjustment(SeedStockReads.SeedStockAdjustmentItem adj, SeedStockUnit unit, decimal initialAmount)
     {
         var title = adj.Kind switch
         {
-            SeedStockAdjustmentKind.Finish => "Seed packet marked finished",
+            SeedStockAdjustmentKind.Finish => initialAmount > 1m ? "Seed lot marked finished" : "Seed packet marked finished",
             SeedStockAdjustmentKind.Discard => "Remaining seed discarded",
             SeedStockAdjustmentKind.Confirm => "Confirmed remaining seed balance",
             _ => "Seed stock balance adjusted",
@@ -245,7 +258,9 @@ internal static class LifecycleTimelineBuilder
         var delta = adj.Kind == SeedStockAdjustmentKind.Confirm && adj.Amount is { } confirmedAmt
             ? $"{confirmedAmt:0.##} {FormatSeedUnit(unit, confirmedAmt)} left"
             : adj.Amount is { } amt
-                ? $"{amt:0.##} {FormatSeedUnit(unit, amt)}"
+                ? adj.Kind == SeedStockAdjustmentKind.Adjust
+                    ? string.Create(CultureInfo.InvariantCulture, $"{(amt > 0 ? "+" : "-")}{Math.Abs(amt):0.##} {FormatSeedUnit(unit, Math.Abs(amt))}")
+                    : $"{amt:0.##} {FormatSeedUnit(unit, amt)}"
                 : null;
         return (title, delta);
     }
@@ -265,12 +280,15 @@ internal static class LifecycleTimelineBuilder
         Dictionary<(Guid ContainerId, Guid BatchId), LifecycleContainer> LiveByPair,
         Dictionary<Guid, LifecycleContainer> LiveByContainer,
         Dictionary<Guid, OriginalMeta> Originals,
-        Dictionary<Guid, EventStore.CountDetails> LinkedGerminationCounts);
+        Dictionary<Guid, EventStore.CountDetails> LinkedGerminationCounts,
+        HashSet<Guid> PassportExamEventIds,
+        LocationMediaResolver Media);
 
     private static async Task AddWorkEventItemsAsync(
         List<LifecycleTimelineItem> items,
         List<Batch> batches,
         List<LifecycleContainer> liveContainers,
+        LocationMediaResolver locationMedia,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -294,7 +312,7 @@ internal static class LifecycleTimelineBuilder
             .ThenBy(ev => ev.RecordedAt)
             .ToListAsync(cancellationToken);
 
-        var (lookups, absorbedCountEvents) = await LoadEventLookupsAsync(batches, standingLines, events, touchedContainerIds, liveContainers, db, cancellationToken);
+        var (lookups, absorbedCountEvents) = await LoadEventLookupsAsync(batches, standingLines, events, touchedContainerIds, liveContainers, locationMedia, db, cancellationToken);
         foreach (var ev in events.Where(e => !absorbedCountEvents.Contains(e.Id)))
         {
             if (MapWorkEvent(ev, batches[0], lookups) is { } mapped)
@@ -310,6 +328,7 @@ internal static class LifecycleTimelineBuilder
         List<Event> events,
         List<Guid> touchedContainerIds,
         List<LifecycleContainer> liveContainers,
+        LocationMediaResolver locationMedia,
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -332,6 +351,14 @@ internal static class LifecycleTimelineBuilder
                 .Select(e => new { e.Id, Meta = new OriginalMeta(e.Type, e.OccurredAt) })
                 .ToDictionaryAsync(e => e.Id, e => e.Meta, cancellationToken);
 
+        var batchIdList = batches.Select(b => b.Id).ToList();
+        var passportExamIds = batchIdList.Count == 0
+            ? []
+            : (await db.IssuedPassports.AsNoTracking()
+                .Where(p => batchIdList.Contains(p.BatchId))
+                .Select(p => p.ExaminationEventId)
+                .ToListAsync(cancellationToken)).ToHashSet();
+
         var (linkedCounts, absorbed) = ResolveLinkedGerminationCounts(events);
         var eventTimeById = events.ToDictionary(
             e => e.Id,
@@ -343,7 +370,7 @@ internal static class LifecycleTimelineBuilder
         var liveByContainer = liveContainers.GroupBy(c => c.ContainerId).ToDictionary(g => g.Key, g => g.First());
 
         return (
-            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, places, potSizes, standingLines.ToLookup(l => l.EventId), containerHistory, liveByPair, liveByContainer, originals, linkedCounts),
+            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, places, potSizes, standingLines.ToLookup(l => l.EventId), containerHistory, liveByPair, liveByContainer, originals, linkedCounts, passportExamIds, locationMedia),
             absorbed);
     }
 
@@ -381,8 +408,9 @@ internal static class LifecycleTimelineBuilder
         var primaryLabel = primaryContainerId is { } cId ? lookups.ContainerLabels.GetValueOrDefault(cId) : null;
         var displayQty = ComputeDisplayQuantity(effectiveType, evLines, linkedCount);
         var locationName = ev.LocationId is { } lid ? lookups.Places.GetValueOrDefault(lid) : null;
+        var locationMedia = ev.LocationId is { } mediaLid ? lookups.Media.Resolve(mediaLid) : null;
         var potSizeName = ev.PotSizeId is { } pid ? lookups.PotSizes.GetValueOrDefault(pid) : null;
-        var (stageLabel, headline, delta, extraDetail) = DescribeWorkEvent(effectiveType, displayQty, primaryLabel, locationName, potSizeName, batch, ev.Payload);
+        var (stageLabel, headline, delta, extraDetail, healthOutcome) = DescribeWorkEvent(effectiveType, displayQty, primaryLabel, locationName, potSizeName, batch, ev.Payload);
         var isLive = primaryContainerId is { } liveCid
             && lookups.LiveByPair.TryGetValue((liveCid, batch.Id), out var live)
             && (live.Quantity > 0 || live.NotCounted);
@@ -392,6 +420,10 @@ internal static class LifecycleTimelineBuilder
             EventType.Germinated or EventType.PottedOn or EventType.PrickedOut or EventType.StockCounted or EventType.Lost or EventType.Moved or EventType.Ready when isLive => "count-container",
             _ => null,
         };
+        var canUndo = ev.Type != EventType.Corrected
+            && !PlantHealth.IsRecordedExamination(ev)
+            && !lookups.PassportExamEventIds.Contains(ev.Id)
+            && (effectiveType != EventType.Sold || WorkEndpoints.IsTraySale(ev.Payload));
 
         return new LifecycleTimelineItem(
             $"event-{ev.Id}",
@@ -414,7 +446,10 @@ internal static class LifecycleTimelineBuilder
             null,
             editKind,
             null,
-            BuildBranchChips(effectiveType, evLines, lookups, potSizeName, locationName));
+            BuildBranchChips(effectiveType, evLines, lookups, potSizeName, locationName),
+            HealthOutcome: healthOutcome,
+            CanUndo: canUndo,
+            LocationMedia: locationMedia);
     }
 
     private static (Batch Primary, List<Guid> BatchIds) ResolveEventBatches(
@@ -506,7 +541,7 @@ internal static class LifecycleTimelineBuilder
         return details;
     }
 
-    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail) DescribeWorkEvent(
+    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail, string? HealthOutcome) DescribeWorkEvent(
         EventType type,
         int qty,
         string? label,
@@ -516,33 +551,121 @@ internal static class LifecycleTimelineBuilder
         string payload)
     {
         var batchCode = batch.TraceabilityCode;
-        var extra = type is EventType.PrickedOut or EventType.PottedOn
+        var transferExtra = type is EventType.PrickedOut or EventType.PottedOn
             && (EventStore.IsUncountedSource(payload) || EventStore.IsUncountedRemaining(payload))
                 ? "Rest of source tray left uncounted"
                 : null;
 
-        return type switch
+        switch (type)
         {
-            EventType.Sown => DescribeSownEvent(qty, label, batch),
-            EventType.Received => ("Arrived", $"Received {Math.Abs(qty)} plants into {label ?? batchCode}", qty > 0 ? $"+{qty} plants" : null, null),
-            EventType.CuttingsTaken => ("Cuttings", $"Took {Math.Abs(qty)} cuttings into {label ?? batchCode}", qty > 0 ? $"+{qty} cuttings" : null, null),
-            EventType.Germinated => ("Germinated", qty > 0 ? $"Germinated: {qty} seedlings" : $"Germination recorded on {label ?? batchCode}", qty > 0 ? $"{qty} emerged" : null, null),
-            EventType.PrickedOut => ("Pricked out", qty > 0 ? $"Pricked out {qty} seedlings" : $"Pricked out {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, extra),
-            EventType.PottedOn => ("Potted on", potSize is not null ? $"Potted on into {potSize}" : "Potted on", qty > 0 ? $"{qty} potted" : null, extra),
-            EventType.Moved => ("Moved", location is not null ? $"Moved {label ?? "container"} to {location}" : $"Moved {label ?? "container"}", null, null),
-            EventType.Lost => ("Loss", qty != 0 ? $"Recorded loss of {Math.Abs(qty)} plants" : $"Recorded loss on {label ?? batchCode}", qty != 0 ? $"-{Math.Abs(qty)} lost" : null, null),
-            EventType.Split => ("Split", qty > 0 ? $"Split {qty} plants from {label ?? batchCode}" : $"Split container {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, null),
-            EventType.Sold when qty > 0 => ("Credit note", $"Credited {qty} plants back to stock", $"+{qty} returned", null),
-            EventType.Sold => ("Sold", $"Sold {Math.Abs(qty)} plants", qty != 0 ? $"-{Math.Abs(qty)} sold" : null, null),
-            EventType.StockCounted when EventStore.IsRough(payload) => ("Counted", $"Rough count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"~{(qty >= 0 ? "+" : "")}{qty}" : "Rough count", null),
-            EventType.StockCounted => ("Counted", $"Stock count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"{(qty >= 0 ? "+" : "")}{qty}" : "Checked", null),
-            EventType.Treated => ("Treated", $"Treatment applied to {label ?? batchCode}", null, null),
-            EventType.Examined => ("Health check", $"Plant health check on {label ?? batchCode}", null, null),
-            EventType.Ready => ("Ready to sell", $"Marked {label ?? batchCode} ready for sale", null, null),
-            EventType.Note => ("Note", $"Note recorded on {label ?? batchCode}", null, null),
-            _ => ("Work", $"Updated {label ?? batchCode}", null, null),
+            case EventType.Sown:
+                var sown = DescribeSownEvent(qty, label, batch);
+                return (sown.StageLabel, sown.Headline, sown.Delta, sown.ExtraDetail, null);
+            case EventType.Received:
+                return ("Arrived", $"Received {Math.Abs(qty)} plants into {label ?? batchCode}", qty > 0 ? $"+{qty} plants" : null, null, null);
+            case EventType.CuttingsTaken:
+                return ("Cuttings", $"Took {Math.Abs(qty)} cuttings into {label ?? batchCode}", qty > 0 ? $"+{qty} cuttings" : null, null, null);
+            case EventType.Germinated:
+                return ("Germinated", qty > 0 ? $"Germinated: {qty} seedlings" : $"Germination recorded on {label ?? batchCode}", qty > 0 ? $"{qty} emerged" : null, null, null);
+            case EventType.PrickedOut:
+                return ("Pricked out", qty > 0 ? $"Pricked out {qty} seedlings" : $"Pricked out {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, transferExtra, null);
+            case EventType.PottedOn:
+                return ("Potted on", potSize is not null ? $"Potted on into {potSize}" : "Potted on", qty > 0 ? $"{qty} potted" : null, transferExtra, null);
+            case EventType.Moved:
+                return ("Moved", location is not null ? $"Moved {label ?? "container"} to {location}" : $"Moved {label ?? "container"}", null, null, null);
+            case EventType.Lost:
+                var lossReason = FormatLossReason(ReadJsonText(payload, "reason"));
+                return ("Loss", qty != 0 ? $"Recorded loss of {Math.Abs(qty)} plants" : $"Recorded loss on {label ?? batchCode}", qty != 0 ? $"-{Math.Abs(qty)} lost" : null, lossReason is null ? null : $"Reason: {lossReason}", null);
+            case EventType.Split:
+                return ("Split", qty > 0 ? $"Split {qty} plants from {label ?? batchCode}" : $"Split container {label ?? batchCode}", qty > 0 ? $"{qty} moved" : null, null, null);
+            case EventType.Sold when qty > 0:
+                return ("Credit note", $"Credited {qty} plants back to stock", $"+{qty} returned", null, null);
+            case EventType.Sold:
+                return ("Sold", $"Sold {Math.Abs(qty)} plants", qty != 0 ? $"-{Math.Abs(qty)} sold" : null, null, null);
+            case EventType.StockCounted when EventStore.IsRough(payload):
+                return ("Counted", $"Rough count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"~{(qty >= 0 ? "+" : "")}{qty}" : "Rough count", null, null);
+            case EventType.StockCounted:
+                return ("Counted", $"Stock count adjusted ({(qty >= 0 ? "+" : "")}{qty})", qty != 0 ? $"{(qty >= 0 ? "+" : "")}{qty}" : "Checked", null, null);
+            case EventType.Treated:
+                return DescribeTreatmentEvent(label, batchCode, payload);
+            case EventType.Examined:
+                return DescribeExaminationEvent(label, batchCode, payload);
+            case EventType.Ready:
+                return ("Ready to sell", $"Marked {label ?? batchCode} ready for sale", null, null, null);
+            case EventType.Note:
+                var noteText = ReadJsonText(payload, "note");
+                return ("Note", $"Note recorded on {label ?? batchCode}", null, TrimNotePreview(noteText), null);
+            default:
+                return ("Work", $"Updated {label ?? batchCode}", null, null, null);
+        }
+    }
+
+    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail, string? HealthOutcome) DescribeTreatmentEvent(
+        string? label,
+        string batchCode,
+        string payload)
+    {
+        var product = ReadJsonText(payload, "product");
+        var dose = ReadJsonText(payload, "dose");
+        var area = ReadJsonText(payload, "area");
+        var treatedHeadline = string.IsNullOrWhiteSpace(product)
+            ? $"Treatment applied to {label ?? batchCode}"
+            : $"Treated {label ?? batchCode} with {product}";
+        return ("Treated", treatedHeadline, dose, string.IsNullOrWhiteSpace(area) ? null : $"Area: {area}", null);
+    }
+
+    private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail, string? HealthOutcome) DescribeExaminationEvent(
+        string? label,
+        string batchCode,
+        string payload)
+    {
+        var health = ReadJsonText(payload, "plantHealth");
+        var findings = ReadJsonText(payload, "findings");
+        return health switch
+        {
+            "Suspected" => ("Health hold", $"Suspected pest or disease on {label ?? batchCode}", "On hold", findings, "Suspected"),
+            "Released" => ("Hold cleared", $"Plant health hold cleared on {label ?? batchCode}", "Cleared", findings, "Released"),
+            "Clear" => ("Health check", $"Plant health check clear on {label ?? batchCode}", "Clear", findings, "Clear"),
+            _ => ("Health check", $"Plant health check on {label ?? batchCode}", null, findings, health),
         };
     }
+
+    private static string? ReadJsonText(string? payload, string propertyName)
+    {
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            return doc.RootElement.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()?.Trim()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? FormatLossReason(string? reason) => reason switch
+    {
+        null or "" => null,
+        "FailedToGerminate" => "Failed to germinate",
+        "DampingOff" => "Damping off",
+        "Pest" => "Pest",
+        "Disease" => "Disease",
+        "Frost" => "Frost",
+        "Other" => "Other",
+        _ => reason,
+    };
+
+    private static string? TrimNotePreview(string? note) =>
+        string.IsNullOrWhiteSpace(note) ? null
+        : note.Length <= 240 ? note
+        : string.Concat(note.AsSpan(0, 237), "...");
 
     private static (string StageLabel, string Headline, string? Delta, string? ExtraDetail) DescribeSownEvent(int qty, string? label, Batch batch)
     {
@@ -807,6 +930,140 @@ internal static class LifecycleTimelineBuilder
             null,
             []);
 
+    private static List<LifecycleTimelineItem> ApplySeedStockLedger(
+        List<LifecycleTimelineItem> ordered,
+        SeedStockReads.SeedStockDetailResponse? stockDetail,
+        List<Batch> batches)
+    {
+        if (stockDetail is null)
+        {
+            return ordered;
+        }
+
+        var s = stockDetail.Item;
+        var seedBatches = batches.ToDictionary(b => b.Id);
+        var adjustmentsById = stockDetail.Adjustments.ToDictionary(a => $"seed-adj-{a.Id}", StringComparer.Ordinal);
+        var running = s.InitialAmount;
+        var cumulativeUsed = 0m;
+        var result = new List<LifecycleTimelineItem>(ordered.Count);
+
+        foreach (var item in ordered)
+        {
+            if (item.Kind == LifecycleTimelineKind.SeedStock)
+            {
+                result.Add(item with
+                {
+                    StockBalanceAfter = string.Create(CultureInfo.InvariantCulture, $"Started with {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)}"),
+                });
+                continue;
+            }
+
+            if (item.Kind == LifecycleTimelineKind.WorkEvent
+                && item.EventType == EventType.Sown
+                && item.BatchId is { } bid
+                && seedBatches.TryGetValue(bid, out var batch))
+            {
+                result.Add(ApplySownLedger(item, s, batch, ref running, ref cumulativeUsed));
+                continue;
+            }
+
+            if (item.Kind == LifecycleTimelineKind.SeedAdjustment && adjustmentsById.TryGetValue(item.Id, out var adj))
+            {
+                result.Add(ApplyAdjustmentLedger(item, s.Unit, adj, ref running));
+                continue;
+            }
+
+            result.Add(item);
+        }
+
+        return result;
+    }
+
+    private static LifecycleTimelineItem ApplySownLedger(
+        LifecycleTimelineItem item,
+        SeedStockReads.SeedStockResponse stock,
+        Batch batch,
+        ref decimal running,
+        ref decimal cumulativeUsed)
+    {
+        if (batch.SeedStockUsed is { } used and > 0m)
+        {
+            var prevUsed = cumulativeUsed;
+            cumulativeUsed = decimal.Round(cumulativeUsed + used, 3);
+            running = Math.Max(0m, decimal.Round(running - used, 3));
+            return item with
+            {
+                PacketProgress = BuildPacketProgress(stock.Unit, stock.InitialAmount, prevUsed, used, cumulativeUsed),
+                StockBalanceAfter = FormatRemainingAfter(stock.Unit, running),
+            };
+        }
+
+        var action = stock.RemainingUncertain && stock.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown
+            ? "UncertainBalance"
+            : null;
+        return item with
+        {
+            IsUnmeasuredSowing = true,
+            StockBalanceAfter = "Usage unmeasured",
+            ActionNeeded = item.ActionNeeded ?? action,
+        };
+    }
+
+    private static LifecycleTimelineItem ApplyAdjustmentLedger(
+        LifecycleTimelineItem item,
+        SeedStockUnit unit,
+        SeedStockReads.SeedStockAdjustmentItem adj,
+        ref decimal running)
+    {
+        switch (adj.Kind)
+        {
+            case SeedStockAdjustmentKind.Confirm when adj.Amount is { } confirmedAmt:
+                running = Math.Max(0m, decimal.Round(confirmedAmt, 3));
+                return item with { StockBalanceAfter = FormatRemainingAfter(unit, running) };
+            case SeedStockAdjustmentKind.Adjust when adj.Amount is { } deltaAmt:
+                running = Math.Max(0m, decimal.Round(running + deltaAmt, 3));
+                return item with { StockBalanceAfter = FormatRemainingAfter(unit, running) };
+            case SeedStockAdjustmentKind.Finish:
+                running = 0m;
+                return item with { StockBalanceAfter = "Finished" };
+            case SeedStockAdjustmentKind.Discard:
+                running = 0m;
+                return item with { StockBalanceAfter = "Discarded" };
+            default:
+                return item;
+        }
+    }
+
+    private static string? BuildPacketProgress(
+        SeedStockUnit unit,
+        decimal initialAmount,
+        decimal prevUsed,
+        decimal used,
+        decimal cumulativeUsed)
+    {
+        if (unit != SeedStockUnit.Packets || initialAmount <= 1m)
+        {
+            return null;
+        }
+
+        if (used == 1m && decimal.Truncate(prevUsed) == prevUsed)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Packet {(int)prevUsed + 1} of {initialAmount:0.##}");
+        }
+
+        if (used > 1m && decimal.Truncate(used) == used && decimal.Truncate(prevUsed) == prevUsed)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Packets {(int)prevUsed + 1} to {(int)cumulativeUsed} of {initialAmount:0.##}");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{used:0.##} of {initialAmount:0.##} packets");
+    }
+
+    private static string FormatRemainingAfter(SeedStockUnit unit, decimal remaining) =>
+        remaining <= 0m
+            ? "0 left (used up)"
+            : string.Create(CultureInfo.InvariantCulture, $"{remaining:0.##} {FormatSeedUnit(unit, remaining)} left");
+
     private static string FormatMoney(decimal amount) =>
         string.Create(CultureInfo.InvariantCulture, $"£{amount:0.00}");
 
@@ -817,4 +1074,266 @@ internal static class LifecycleTimelineBuilder
         SeedStockUnit.Seeds => amount == 1m ? "seed" : "seeds",
         _ => unit.ToString().ToLowerInvariant(),
     };
+
+    private sealed class LocationMediaResolver
+    {
+        private const double CanvasWidth = 80.0;
+        private const double CanvasHeight = 60.0;
+        private const double CanvasPad = 5.0;
+
+        private sealed record LocationRow(Guid Id, Guid? ParentId, string Name, LocationKind Kind, string? Outline, string? PictureOutline);
+
+        private readonly Dictionary<Guid, LocationRow> byId;
+        private readonly Dictionary<Guid, Guid> firstPhotoByLocation;
+        private readonly bool placesMapEnabled;
+        private readonly bool onPicture;
+        private readonly Dictionary<Guid, TimelineLocationMedia?> cache = [];
+
+        private LocationMediaResolver(
+            Dictionary<Guid, LocationRow> byId,
+            Dictionary<Guid, Guid> firstPhotoByLocation,
+            bool placesMapEnabled,
+            bool onPicture)
+        {
+            this.byId = byId;
+            this.firstPhotoByLocation = firstPhotoByLocation;
+            this.placesMapEnabled = placesMapEnabled;
+            this.onPicture = onPicture;
+        }
+
+        internal static async Task<LocationMediaResolver> LoadAsync(
+            bool placesMapEnabled,
+            HortiplannerDbContext db,
+            CancellationToken cancellationToken)
+        {
+            var rows = await db.Locations.AsNoTracking()
+                .Where(l => l.ArchivedAt == null)
+                .Select(l => new LocationRow(l.Id, l.ParentId, l.Name, l.Kind, l.Outline, l.PictureOutline))
+                .ToListAsync(cancellationToken);
+
+            var photos = await db.CatalogueEntryPhotos.AsNoTracking()
+                .Where(p => p.Entry == CataloguePhotoEntry.Location)
+                .OrderBy(p => p.Id)
+                .Select(p => new { p.EntryId, p.Id })
+                .ToListAsync(cancellationToken);
+
+            var firstPhotos = photos
+                .GroupBy(p => p.EntryId)
+                .ToDictionary(g => g.Key, g => g.First().Id);
+
+            var usePictureMap = false;
+            if (placesMapEnabled)
+            {
+                var settings = await db.GetNurserySettingsAsync(cancellationToken);
+                usePictureMap = settings.MapUsesPicture && await db.MapPictures.AsNoTracking().AnyAsync(cancellationToken);
+            }
+
+            return new LocationMediaResolver(rows.ToDictionary(r => r.Id), firstPhotos, placesMapEnabled, usePictureMap);
+        }
+
+        internal TimelineLocationMedia? Resolve(Guid locationId)
+        {
+            if (cache.TryGetValue(locationId, out var existing))
+            {
+                return existing;
+            }
+
+            if (!byId.TryGetValue(locationId, out var loc))
+            {
+                cache[locationId] = null;
+                return null;
+            }
+
+            var path = BuildPath(locationId);
+            var (photoId, photoFromParent) = FindPhoto(locationId);
+            var shapes = placesMapEnabled ? BuildMapShapes(loc) : [];
+            var resolved = photoId is null && shapes.Count == 0 && string.Equals(path, loc.Name, StringComparison.Ordinal)
+                ? null
+                : new TimelineLocationMedia(loc.Id, loc.Name, path, loc.Kind, photoId, photoFromParent, onPicture, shapes);
+
+            cache[locationId] = resolved;
+            return resolved;
+        }
+
+        private string BuildPath(Guid locationId)
+        {
+            var segments = new List<string>();
+            var seen = new HashSet<Guid>();
+            var current = (Guid?)locationId;
+            while (current is { } id && seen.Add(id) && byId.TryGetValue(id, out var row))
+            {
+                segments.Add(row.Name);
+                current = row.ParentId;
+            }
+
+            segments.Reverse();
+            return string.Join(", ", segments);
+        }
+
+        private (Guid? PhotoId, bool FromParent) FindPhoto(Guid locationId)
+        {
+            var seen = new HashSet<Guid>();
+            var current = (Guid?)locationId;
+            while (current is { } id && seen.Add(id) && byId.TryGetValue(id, out var row))
+            {
+                if (firstPhotoByLocation.TryGetValue(id, out var photoId))
+                {
+                    return (photoId, id != locationId);
+                }
+
+                current = row.ParentId;
+            }
+
+            return (null, false);
+        }
+
+        private List<TimelineMapShape> BuildMapShapes(LocationRow target)
+        {
+            var mapped = LoadMappedOutlines();
+            var highlightLoc = FindNearestMappedLocation(target.Id, mapped);
+            if (highlightLoc is null)
+            {
+                return [];
+            }
+
+            var targetRaw = mapped[highlightLoc.Id].Raw;
+            var cosLat = onPicture
+                ? 1.0
+                : Math.Max(MinGeoScaleCos, Math.Cos(targetRaw.Average(p => p[0]) * Math.PI / 180.0));
+
+            var projected = ProjectSameSiteOutlines(mapped, highlightLoc, cosLat);
+            return ScaleShapesToCanvas(projected, highlightLoc);
+        }
+
+        private Dictionary<Guid, (LocationRow Row, double[][] Raw)> LoadMappedOutlines()
+        {
+            var mapped = new Dictionary<Guid, (LocationRow Row, double[][] Raw)>();
+            foreach (var row in byId.Values)
+            {
+                if (TryParseOutline(onPicture ? row.PictureOutline : row.Outline) is { } pts)
+                {
+                    mapped[row.Id] = (row, pts);
+                }
+            }
+
+            return mapped;
+        }
+
+        private Dictionary<Guid, (LocationRow Row, (double X, double Y)[] Pts)> ProjectSameSiteOutlines(
+            Dictionary<Guid, (LocationRow Row, double[][] Raw)> mapped,
+            LocationRow highlightLoc,
+            double cosLat)
+        {
+            var projected = new Dictionary<Guid, (LocationRow Row, (double X, double Y)[] Pts)>();
+            var targetSite = RootSiteId(highlightLoc.Id);
+            foreach (var (id, entry) in mapped)
+            {
+                if (targetSite is not null && RootSiteId(id) != targetSite && entry.Row.Kind != LocationKind.Site)
+                {
+                    continue;
+                }
+
+                projected[id] = (entry.Row, entry.Raw.Select(p => Project(p, onPicture, cosLat)).ToArray());
+            }
+
+            return projected;
+        }
+
+        private static List<TimelineMapShape> ScaleShapesToCanvas(
+            Dictionary<Guid, (LocationRow Row, (double X, double Y)[] Pts)> projected,
+            LocationRow highlightLoc)
+        {
+            var focusIds = new HashSet<Guid> { highlightLoc.Id };
+            if (highlightLoc.Kind is LocationKind.Bench or LocationKind.Bay or LocationKind.ColdFrame
+                && highlightLoc.ParentId is { } pid
+                && projected.ContainsKey(pid))
+            {
+                focusIds.Add(pid);
+            }
+
+            var focusPoints = focusIds.SelectMany(id => projected[id].Pts).ToList();
+            var minX = focusPoints.Min(p => p.X);
+            var maxX = focusPoints.Max(p => p.X);
+            var minY = focusPoints.Min(p => p.Y);
+            var maxY = focusPoints.Max(p => p.Y);
+            var spanX = Math.Max(maxX - minX, 1e-6);
+            var spanY = Math.Max(maxY - minY, 1e-6);
+            var scale = Math.Min((CanvasWidth - (CanvasPad * 2)) / spanX, (CanvasHeight - (CanvasPad * 2)) / spanY);
+            var midX = (minX + maxX) * 0.5;
+            var midY = (minY + maxY) * 0.5;
+
+            return projected.Values
+                .OrderBy(item => item.Row.Id == highlightLoc.Id ? 2 : item.Row.Kind == LocationKind.Site ? 0 : 1)
+                .ThenBy(item => item.Row.Name, StringComparer.Ordinal)
+                .Select(item =>
+                {
+                    var scaled = item.Pts.Select(p => new[]
+                    {
+                        Math.Round((CanvasWidth * 0.5) + ((p.X - midX) * scale), 2),
+                        Math.Round((CanvasHeight * 0.5) + ((p.Y - midY) * scale), 2),
+                    }).ToArray();
+                    return new TimelineMapShape(item.Row.Id, item.Row.Kind, item.Row.Id == highlightLoc.Id, scaled);
+                })
+                .ToList();
+        }
+
+        private LocationRow? FindNearestMappedLocation(Guid startId, Dictionary<Guid, (LocationRow Row, double[][] Raw)> mapped)
+        {
+            var seen = new HashSet<Guid>();
+            var current = (Guid?)startId;
+            while (current is { } id && seen.Add(id) && byId.TryGetValue(id, out var row))
+            {
+                if (mapped.ContainsKey(id))
+                {
+                    return row;
+                }
+
+                current = row.ParentId;
+            }
+
+            return null;
+        }
+
+        private Guid? RootSiteId(Guid startId)
+        {
+            var seen = new HashSet<Guid>();
+            var current = (Guid?)startId;
+            Guid? last = null;
+            while (current is { } id && seen.Add(id) && byId.TryGetValue(id, out var row))
+            {
+                if (row.Kind == LocationKind.Site)
+                {
+                    return row.Id;
+                }
+
+                last = row.Id;
+                current = row.ParentId;
+            }
+
+            return last;
+        }
+
+        private static (double X, double Y) Project(double[] pt, bool onPicture, double cosLat) =>
+            onPicture ? (pt[1], pt[0]) : (pt[1] * cosLat, -pt[0]);
+
+        private static double[][]? TryParseOutline(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return null;
+            }
+
+            try
+            {
+                var pts = JsonSerializer.Deserialize<double[][]>(raw);
+                return pts is { Length: >= 3 } && pts.All(p => p is { Length: >= 2 } && double.IsFinite(p[0]) && double.IsFinite(p[1]))
+                    ? pts
+                    : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+    }
 }

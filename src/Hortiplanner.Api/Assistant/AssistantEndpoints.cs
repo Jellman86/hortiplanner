@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles", "Trays", "Seed store", "Places", "Search" };
+        var production = new List<string> { "Production lifecycles (with event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays", "Seed store (editable packet counts & stock adjustments)", "Places", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");

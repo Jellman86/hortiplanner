@@ -416,6 +416,16 @@ public sealed class InvoiceParserImprovementsTests
     }
 
     [Fact]
+    public void Explicit_seed_count_beats_small_leading_pack_multiplier_while_keeping_large_lead_counts()
+    {
+        var smallPack = SeedLineParser.Parse("3x Cosmos 100 Seeds");
+        Assert.Equal(100, smallPack.SeedsPerPacket);
+
+        var largeLead = SeedLineParser.Parse("1100x Lettuce Iceberg Great Lakes 118 Seeds");
+        Assert.Equal(1100, largeLead.SeedsPerPacket);
+    }
+
+    [Fact]
     public void Strips_ecommerce_tags_extracts_botanical_hints_and_keeps_qualifiers_in_notes()
     {
         var pansy = SeedLineParser.Parse("300x Ruby-Crimson Pansy Seeds - Viola Cornuta - Perennial - Flower");

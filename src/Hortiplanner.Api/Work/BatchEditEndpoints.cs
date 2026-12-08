@@ -230,25 +230,57 @@ internal static class BatchEditEndpoints
             .Where(u => u.BatchId != batch.Id)
             .ToList();
         var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stockId).ToListAsync(cancellationToken);
+        var isClosed = adjustments.Any(a => a.Kind is SeedStockAdjustmentKind.Finish or SeedStockAdjustmentKind.Discard);
         var adjustDelta = adjustments.Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null).Sum(a => a.Amount!.Value);
         var available = Math.Max(0m, stock.InitialAmount + adjustDelta - otherUsage.Where(u => u.Used != null).Sum(u => u.Used!.Value));
 
         if (request.UpdateSeedStockUsed)
         {
-            var target = request.SeedStockUsed is { } v ? decimal.Round(v, 3) : (decimal?)null;
-            if (target is not null && target > available)
-            {
-                return (new SeedUsedResolution(false, null, null), TypedResults.Conflict(new EditRefused("ExceedsRemainingSeed")));
-            }
-
-            return (new SeedUsedResolution(target != batch.SeedStockUsed, target, stock.Unit), null);
+            return ResolveExplicitSeedStockUsed(batch, request.SeedStockUsed, stock.Unit, available, isClosed);
         }
 
-        var effectiveQty = request.Quantity ?? start?.Quantity;
+        if (isClosed)
+        {
+            return (new SeedUsedResolution(false, null, null), null);
+        }
+
+        return ResolveDerivedSeedStockUsed(batch, stock, wanted, request.Quantity, start, available);
+    }
+
+    private static (SeedUsedResolution Resolution, IResult? Error) ResolveExplicitSeedStockUsed(
+        Batch batch,
+        decimal? requestedUsed,
+        SeedStockUnit unit,
+        decimal available,
+        bool isClosed)
+    {
+        if (isClosed)
+        {
+            return (new SeedUsedResolution(false, null, null), TypedResults.Conflict(new EditRefused("SeedStockClosed")));
+        }
+
+        var target = requestedUsed is { } v ? decimal.Round(v, 3) : (decimal?)null;
+        if (target is not null && target > available)
+        {
+            return (new SeedUsedResolution(false, null, null), TypedResults.Conflict(new EditRefused("ExceedsRemainingSeed")));
+        }
+
+        return (new SeedUsedResolution(target != batch.SeedStockUsed, target, unit), null);
+    }
+
+    private static (SeedUsedResolution Resolution, IResult? Error) ResolveDerivedSeedStockUsed(
+        Batch batch,
+        SeedStock stock,
+        Wanted wanted,
+        int? requestQuantity,
+        Start? start,
+        decimal available)
+    {
+        var effectiveQty = requestQuantity ?? start?.Quantity;
         var sowingChanged = batch.SownAs != wanted.SownAs
             || batch.SownAmount != wanted.SownAmount
             || batch.PacketShare != wanted.PacketShare
-            || (request.Quantity is not null && start is not null && request.Quantity != start.Quantity);
+            || (requestQuantity is not null && start is not null && requestQuantity != start.Quantity);
         if (!sowingChanged)
         {
             return (new SeedUsedResolution(false, null, null), null);
@@ -261,12 +293,9 @@ internal static class BatchEditEndpoints
         }
 
         var newDerived = SeedStockAccounting.DeriveUsedAmount(stock.Unit, stock.SeedsPerPacket, wanted.SownAs, wanted.SownAmount, wanted.PacketShare, effectiveQty);
-        if (newDerived is not null && newDerived > available)
-        {
-            return (new SeedUsedResolution(false, null, null), null);
-        }
-
-        return (new SeedUsedResolution(newDerived != batch.SeedStockUsed, newDerived, stock.Unit), null);
+        return newDerived is not null && newDerived > available
+            ? (new SeedUsedResolution(false, null, null), null)
+            : (new SeedUsedResolution(newDerived != batch.SeedStockUsed, newDerived, stock.Unit), null);
     }
 
     private static async Task<(Purchase? Purchase, IResult? Error)> CheckAcquisitionLinkAsync(
