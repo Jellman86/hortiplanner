@@ -4,6 +4,7 @@ using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Lookup;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -486,6 +487,11 @@ internal static class McpWriteTools
             ?? TryApplyOptionalText(args, "position", MaxShortFieldLength, value => plant.Position = value)
             ?? TryApplyOptionalText(args, "watering", MaxShortFieldLength, value => plant.Watering = value)
             ?? TryApplyOptionalText(args, "hardiness", MaxShortFieldLength, value => plant.Hardiness = value);
+
+        if (textError is null && !HasProperty(args, "xylellaHost") && plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
 
         return textError ?? TryReadPlantNote(args, out noteText);
     }

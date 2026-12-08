@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHighRiskXylellaHost } from "./xylella";
+import { isHighRiskXylellaHost, tryDetermineXylellaHost } from "./xylella";
 
 describe("Xylella high-risk host detection", () => {
   it("flags regulated genera and species by botanical name", () => {
@@ -27,5 +27,37 @@ describe("Xylella high-risk host detection", () => {
     expect(isHighRiskXylellaHost(null, "French lavender")).toBe(true);
     expect(isHighRiskXylellaHost("", "Rosemary")).toBe(true);
     expect(isHighRiskXylellaHost(undefined, "Cosmos")).toBe(false);
+  });
+});
+
+describe("automatic Xylella host lookup from botanical name", () => {
+  it("returns true for whole high-risk genera and regulated species", () => {
+    expect(tryDetermineXylellaHost("Coffea arabica")).toBe(true);
+    expect(tryDetermineXylellaHost("Lavandula angustifolia")).toBe(true);
+    expect(tryDetermineXylellaHost("Lavandula sp.")).toBe(true);
+    expect(tryDetermineXylellaHost("Rosmarinus officinalis")).toBe(true);
+    expect(tryDetermineXylellaHost("Salvia rosmarinus")).toBe(true);
+    expect(tryDetermineXylellaHost("Prunus dulcis")).toBe(true);
+    expect(tryDetermineXylellaHost("Olea europaea")).toBe(true);
+    expect(tryDetermineXylellaHost("Nerium oleander")).toBe(true);
+    expect(tryDetermineXylellaHost("Polygala myrtifolia")).toBe(true);
+  });
+
+  it("returns false for clear non-host binomials and non-partially-regulated sp. genera", () => {
+    expect(tryDetermineXylellaHost("Solanum lycopersicum")).toBe(false);
+    expect(tryDetermineXylellaHost("Salvia officinalis")).toBe(false);
+    expect(tryDetermineXylellaHost("Prunus avium")).toBe(false);
+    expect(tryDetermineXylellaHost("Rudbeckia sp.")).toBe(false);
+  });
+
+  it("returns null when botanical name is missing, single-word or an ambiguous partially regulated genus", () => {
+    expect(tryDetermineXylellaHost(null)).toBeNull();
+    expect(tryDetermineXylellaHost("")).toBeNull();
+    expect(tryDetermineXylellaHost("Rudbeckia")).toBeNull();
+    expect(tryDetermineXylellaHost("Salvia sp.")).toBeNull();
+    expect(tryDetermineXylellaHost("Prunus sp.")).toBeNull();
+    expect(tryDetermineXylellaHost("Olea sp.")).toBeNull();
+    expect(tryDetermineXylellaHost("Nerium sp.")).toBeNull();
+    expect(tryDetermineXylellaHost("Polygala sp.")).toBeNull();
   });
 });

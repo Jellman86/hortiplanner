@@ -3099,6 +3099,25 @@
         }
       }
     },
+    "/api/plants/auto-check-xylella": {
+      "post": {
+        "tags": [
+          "CatalogueEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCheckXylellaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/plants/enrich-botanical": {
       "post": {
         "tags": [
@@ -9238,6 +9257,49 @@
           },
           "canAskBusinessData": {
             "type": "boolean"
+          }
+        }
+      },
+      "AutoCheckXylellaResponse": {
+        "required": [
+          "updatedCount",
+          "hostCount",
+          "nonHostCount",
+          "remainingUncheckedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "updatedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hostCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nonHostCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remainingUncheckedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

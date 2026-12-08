@@ -425,6 +425,7 @@ internal static partial class BotanicalNameEnricher
             }
 
             entity.BotanicalName = update.BotanicalName;
+            entity.XylellaHost ??= XylellaHostRules.TryDetermineHost(entity.BotanicalName);
             if (update.SpeciesId is { } sid && (entity.SpeciesId is null || update.ReplaceGenusSpecies))
             {
                 entity.SpeciesId = sid;

@@ -56,7 +56,10 @@
     work,
     type PickedPlant,
   } from "../../lib/work";
-  import { GB_HIGH_RISK_XYLELLA_SUMMARY } from "../../lib/xylella";
+  import {
+    GB_HIGH_RISK_XYLELLA_SUMMARY,
+    tryDetermineXylellaHost,
+  } from "../../lib/xylella";
   import LinkBatchWizard from "./LinkBatchWizard.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
@@ -145,11 +148,22 @@
         )
       : [],
   );
+  const autoCheckableXylellaItems = $derived(
+    queue
+      ? queue.items.filter(
+          (item) =>
+            item.category === "PlantXylellaUnchecked" &&
+            !!item.plantId &&
+            tryDetermineXylellaHost(item.botanicalName) !== null,
+        )
+      : [],
+  );
 
   let bulkEmptyConfirm = $state(false);
   let bulkXylellaConfirm = $state(false);
   let bulkBusy = $state(false);
   let enrichBusy = $state(false);
+  let xylellaAutoBusy = $state(false);
 
   async function confirmAllSinglePacketsEmpty() {
     if (singlePacketUncertainItems.length === 0) return;
@@ -904,6 +918,42 @@
       bulkBusy = false;
     }
   }
+
+  async function autoCheckXylellaFromBotanical() {
+    xylellaAutoBusy = true;
+    problem = "";
+    said = "";
+
+    try {
+      const { data, response } = await api.POST(
+        "/api/plants/auto-check-xylella",
+      );
+
+      if (!response.ok || !data) {
+        problem =
+          "Automatic Xylella checks couldn't run just now. Please try again in a minute.";
+        return;
+      }
+
+      bulkXylellaConfirm = false;
+      await load();
+      void loadNeeds();
+
+      const updated = Number(data.updatedCount ?? 0);
+      const remaining = Number(data.remainingUncheckedCount ?? 0);
+      if (updated > 0 && remaining === 0) {
+        said = `Checked Xylella host status automatically for all ${updated} ${updated === 1 ? "plant" : "plants"}.`;
+      } else if (updated > 0) {
+        said = `Checked Xylella host status automatically for ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+      } else {
+        said = `No automatic Xylella decision was available for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Confirm manually below.`;
+      }
+    } catch {
+      problem = unreachable;
+    } finally {
+      xylellaAutoBusy = false;
+    }
+  }
 </script>
 
 <section class="resolve-queue stack" aria-labelledby="resolve-queue-heading">
@@ -1027,7 +1077,7 @@
         <button
           type="button"
           class="secondary"
-          disabled={bulkBusy || enrichBusy || !!busyId}
+          disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
           use:tooltip={helpCopy.resolve.botanicalName}
           onclick={enrichAllBotanicalNames}
         >
@@ -1035,6 +1085,29 @@
           {enrichBusy
             ? "Enriching botanical names…"
             : "Auto-fill botanical names"}
+        </button>
+      </div>
+    {/if}
+
+    {#if (filter === "all" || filter === "PlantXylellaUnchecked") && autoCheckableXylellaItems.length > 0}
+      <div class="card row resolve-bulk-bar">
+        <span>
+          {autoCheckableXylellaItems.length}
+          {autoCheckableXylellaItems.length === 1
+            ? "plant has a clear botanical name for an automatic Xylella check."
+            : "plants have clear botanical names for an automatic Xylella check."}
+        </span>
+        <button
+          type="button"
+          class="secondary"
+          disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
+          use:tooltip={helpCopy.resolve.xylellaCheck}
+          onclick={autoCheckXylellaFromBotanical}
+        >
+          <ShieldCheck size={16} aria-hidden="true" />
+          {xylellaAutoBusy
+            ? "Checking Xylella status…"
+            : "Auto-check Xylella status"}
         </button>
       </div>
     {/if}
@@ -1050,7 +1123,7 @@
             <div class="row">
               <button
                 type="button"
-                disabled={bulkBusy || enrichBusy}
+                disabled={bulkBusy || enrichBusy || xylellaAutoBusy}
                 onclick={confirmNonHighRiskNotXylella}
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
@@ -1069,7 +1142,7 @@
             <button
               type="button"
               class="secondary"
-              disabled={bulkBusy || enrichBusy || !!busyId}
+              disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
               use:tooltip={helpCopy.resolve.xylellaCheck}
               onclick={() => (bulkXylellaConfirm = true)}
             >

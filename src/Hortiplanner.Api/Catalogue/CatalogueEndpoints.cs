@@ -24,6 +24,9 @@ internal static class CatalogueEndpoints
         plants.MapPost("/confirm-xylella", ConfirmXylellaAsync)
             .RequireAuthorization(AccountServices.OwnerPolicy)
             .Produces<ConfirmXylellaResponse>();
+        plants.MapPost("/auto-check-xylella", AutoCheckXylellaAsync)
+            .RequireAuthorization(AccountServices.OwnerPolicy)
+            .Produces<AutoCheckXylellaResponse>();
         plants.MapPost("/enrich-botanical", EnrichBotanicalAsync)
             .RequireAuthorization(AccountServices.OwnerPolicy)
             .Produces<EnrichBotanicalResponse>();
@@ -214,6 +217,7 @@ internal static class CatalogueEndpoints
         var plant = new Plant { CommonName = request.CommonName };
         Apply(AccountServices.IsOwner(user) ? request : request with { VatBand = null }, plant);
         await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
+        plant.XylellaHost ??= XylellaHostRules.TryDetermineHost(plant.BotanicalName);
         db.Plants.Add(plant);
         return await SaveAsync(db, CreatedEntry("/api/plants", plant.Id), cancellationToken);
     }
@@ -230,7 +234,13 @@ internal static class CatalogueEndpoints
             return TypedResults.NotFound();
         }
 
+        var wasUnchecked = plant.XylellaHost is null;
         Apply(request, plant);
+        if (wasUnchecked && plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
+
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
@@ -269,8 +279,54 @@ internal static class CatalogueEndpoints
         {
             plant.XylellaHost = request.XylellaHost;
         }
+        else if (request.SetBotanicalName && plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
 
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    private static async Task<IResult> AutoCheckXylellaAsync(
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var uncheckedPlants = await db.Plants
+            .Where(plant => plant.ArchivedAt == null && plant.XylellaHost == null)
+            .ToListAsync(cancellationToken);
+
+        var updatedCount = 0;
+        var hostCount = 0;
+        var nonHostCount = 0;
+
+        foreach (var plant in uncheckedPlants)
+        {
+            if (string.IsNullOrWhiteSpace(plant.BotanicalName))
+            {
+                await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
+            }
+
+            if (XylellaHostRules.TryDetermineHost(plant.BotanicalName) is { } determined)
+            {
+                plant.XylellaHost = determined;
+                updatedCount += 1;
+                if (determined)
+                {
+                    hostCount += 1;
+                }
+                else
+                {
+                    nonHostCount += 1;
+                }
+            }
+        }
+
+        if (updatedCount > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(new AutoCheckXylellaResponse(updatedCount, hostCount, nonHostCount, uncheckedPlants.Count - updatedCount));
     }
 
     private static async Task<IResult> ConfirmXylellaAsync(
@@ -807,6 +863,8 @@ internal static class CatalogueEndpoints
     internal sealed record ConfirmXylellaRequest(IReadOnlyList<Guid> PlantIds, bool XylellaHost);
 
     internal sealed record ConfirmXylellaResponse(int UpdatedCount);
+
+    internal sealed record AutoCheckXylellaResponse(int UpdatedCount, int HostCount, int NonHostCount, int RemainingUncheckedCount);
 
     internal sealed record EnrichBotanicalRequest(IReadOnlyList<Guid>? PlantIds = null);
 

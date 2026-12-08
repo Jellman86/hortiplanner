@@ -228,7 +228,7 @@ internal static class McpToolCatalog
                 position = NullableProp("string", "Light and position preference."),
                 watering = NullableProp("string", "Watering guidance."),
                 hardiness = NullableProp("string", "Hardiness rating or notes."),
-                xylellaHost = NullableProp("boolean", "Whether this plant is a Xylella host, or null if unchecked."),
+                xylellaHost = NullableProp("boolean", "Whether this plant is a Xylella host, or null if unchecked. Automatically determined from clear botanical names when omitted on unchecked plants."),
                 protectedVariety = Prop("boolean", "Whether this plant is a protected variety (PBR)."),
                 vatBand = Prop("string", "VAT rate band: Standard, Reduced or Zero."),
                 notes = NullableProp("string", "Optional growing note text to append to the plant."),

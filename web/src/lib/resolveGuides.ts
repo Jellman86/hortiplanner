@@ -144,9 +144,9 @@ export const resolveCategoryGuides: Record<ResolveCategory, ResolveGuide> = {
       "Confirm whether each active plant is a regulated host so Hortiplanner applies the correct UK Plant Passport origin rules.",
     whyItMatters: `Xylella fastidiosa is a serious bacterial plant disease not present in the UK. It infects and blocks the water-carrying xylem vessels inside stems and leaves, causing severe scorching, wilting and dieback across hundreds of ornamental, herb and tree species. It spreads between plants via sap-feeding xylem insects such as the meadow froghopper (Philaenus spumarius). Under GB Plant Passport rules, regulated high-risk host genera (${GB_HIGH_RISK_XYLELLA_SUMMARY}) have strict one-year UK residency and movement checks before GB origin can be shown.`,
     howToResolve: [
-      "Check the plant's botanical name against the high-risk list and Defra host guidance below.",
-      "If the plant is not a Xylella host, tap No, not a host individually or use the bulk confirmation bar for non-high-risk species.",
-      "If the crop belongs to a host genus or high-risk species, choose Yes, Xylella host so Hortiplanner enforces the one-year GB growth check on outgoing passports.",
+      "Hortiplanner checks clear botanical names automatically against the GB high-risk host list; tap Auto-check Xylella status if older unchecked plants already have botanical names.",
+      "Manual review is only needed when a plant's botanical name is missing or ambiguous (for example Salvia sp. or Prunus sp.).",
+      "If a plant belongs to a high-risk host genus or species, confirm Yes, Xylella host so Hortiplanner enforces the one-year GB growth check on outgoing passports; otherwise tap No, not a host or use the bulk confirmation bar for non-high-risk entries.",
     ],
     urgentNote:
       "If you ever spot unexplained leaf scorch, marginal browning, wilting or shoot dieback on a host species, isolate the batch immediately, do not move, sell or spray it, and report it to APHA on 0300 1000 313 or through the Defra Plant Health Portal.",

@@ -4241,6 +4241,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plants/auto-check-xylella": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AutoCheckXylellaResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plants/enrich-botanical": {
         parameters: {
             query?: never;
@@ -10586,6 +10621,16 @@ export interface components {
             spent: null | components["schemas"]["YourSpend"];
             savesConversations?: boolean;
             canAskBusinessData?: boolean;
+        };
+        AutoCheckXylellaResponse: {
+            /** Format: int32 */
+            updatedCount: number | string;
+            /** Format: int32 */
+            hostCount: number | string;
+            /** Format: int32 */
+            nonHostCount: number | string;
+            /** Format: int32 */
+            remainingUncheckedCount: number | string;
         };
         BackupHealth: {
             known: boolean;

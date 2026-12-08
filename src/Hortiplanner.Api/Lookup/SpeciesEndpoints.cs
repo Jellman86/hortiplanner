@@ -398,6 +398,8 @@ internal static class SpeciesEndpoints
             plant.BotanicalName = botanicalName;
         }
 
+        plant.XylellaHost ??= XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
