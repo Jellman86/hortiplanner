@@ -45,7 +45,8 @@ internal static class SeedStockReads
         DateOnly? AcquiredOn,
         DateTimeOffset CreatedAt,
         bool IsClosed = false,
-        bool BalanceConfirmed = false);
+        bool BalanceConfirmed = false,
+        decimal? PurchaseLineQuantity = null);
 
     internal sealed record SeedStockBatchItem(
         Guid BatchId,
@@ -231,22 +232,18 @@ internal static class SeedStockReads
     private static SeedStockResponse ShapeItem(SeedStock item, LookupData lookups, bool showCosts, bool redactInvoiceDetails)
     {
         var balance = Compute(item, lookups.Usages[item.Id].ToList(), lookups.Adjustments[item.Id].ToList());
-        string? plantName = null;
-        string? commonName = null;
-        string? botanicalName = null;
-        if (item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo))
-        {
-            plantName = plantInfo.Name;
-            commonName = plantInfo.CommonName;
-            botanicalName = plantInfo.BotanicalName;
-        }
+        var (plantName, commonName, botanicalName) = item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo)
+            ? plantInfo
+            : ((string?)null, (string?)null, (string?)null);
         var requirement = SeedPassportRules.Evaluate(botanicalName, commonName, item.Description, item.Notes);
-
         var line = item.PurchaseLineId is { } lineId ? lookups.PurchaseLines.GetValueOrDefault(lineId) : null;
         var cost = showCosts ? ResolveCost(item, line, lookups.StandaloneCosts) : null;
         var sourceReference = redactInvoiceDetails
             ? LifecycleEndpoints.RedactSourceReference(item.SourceReference, line, item.SupplierDocumentRef, showCosts: false)
             : item.SourceReference;
+        var purchaseLineQuantity = showCosts && !redactInvoiceDetails && line is { IsVoided: false, Quantity: { } qty } && item.FinancialVoidedAt is null
+            ? (decimal?)qty
+            : null;
 
         return new SeedStockResponse(
             item.Id,
@@ -284,7 +281,8 @@ internal static class SeedStockReads
             redactInvoiceDetails ? null : cost?.AcquiredOn,
             item.CreatedAt,
             balance.IsClosed,
-            balance.BalanceConfirmed);
+            balance.BalanceConfirmed,
+            purchaseLineQuantity);
     }
 
     private static CostSummary? ResolveCost(SeedStock item, LifecycleModels.PurchaseInfo? line, Dictionary<Guid, CostSummary> standaloneCosts)

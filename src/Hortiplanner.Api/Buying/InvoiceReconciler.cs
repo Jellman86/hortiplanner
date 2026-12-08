@@ -63,7 +63,11 @@ internal static class InvoiceReconciler
         !line.IsCarriage,
         line.UnsureReason is not null,
         line.UnsureReason,
-        line.IsCarriage ? PurchaseLineKind.Sundries : PurchaseLineKind.Plants);
+        line.IsCarriage ? PurchaseLineKind.Sundries : PurchaseLineKind.Plants,
+        SuggestedCommonName: line.SuggestedCommonName,
+        SuggestedVariety: line.SuggestedVariety,
+        SuggestedCategory: line.SuggestedCategory,
+        SuggestedVatBand: line.SuggestedVatBand);
 
     /// <summary>
     /// Takes a discount on the whole invoice off the goods, in proportion to each line's cost, to the penny, so the

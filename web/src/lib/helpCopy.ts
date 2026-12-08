@@ -209,7 +209,7 @@ export const helpCopy = {
     lineKindSummary:
       "Choose Seed for seed packets, Plants for bought-in plugs or young plants, and Sundries for compost, pots, carriage and other supplies.",
     lineKind: {
-      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with e-commerce tags and seed counts cleaned, qualifiers and supplier codes kept in notes, and automatic plant matching.",
+      Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with cleaned names, suggested plant details, automatic plant matching and inline new-plant creation.",
       Plants:
         "Choose Plants for bought-in plugs, liners or young plants ready to pot on and grow as batches.",
       Sundries:
@@ -261,7 +261,7 @@ export const helpCopy = {
     plantInfo:
       "Open this plant's page to see care notes, growing tips, pot prices and plant health rules.",
     openDetails:
-      "Open full seed packet details to edit amounts, confirm remaining balances or record received plant passports.",
+      "Open full seed packet details to edit amounts, sync linked invoice packet counts, confirm remaining balances or record received plant passports.",
   },
 
   resolve: {

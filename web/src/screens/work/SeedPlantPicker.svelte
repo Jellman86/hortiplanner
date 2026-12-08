@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
-  import { attempt, type Schemas } from "../../lib/types";
+  import { plantCategories, stripVarietyQuotes } from "../../lib/plantCreation";
+  import { attempt, optional, type Schemas } from "../../lib/types";
   import {
     formatSpeciesBotanical,
     plantName,
@@ -25,6 +27,18 @@
     botanicalName: string | null;
     photoUrl: string | null;
   }
+
+  type PendingNewPlant =
+    | {
+        kind: "species";
+        speciesId: string;
+        photoUrl: string | null;
+        scientificName: string;
+        rank?: string;
+      }
+    | {
+        kind: "manual";
+      };
 
   let {
     plantId = $bindable(""),
@@ -50,11 +64,25 @@
     onPlantCreated?: (plant: Schemas["PlantResponse"]) => void;
   } = $props();
 
+  const categoryListId = `seed-picker-categories-${crypto.randomUUID()}`;
+
   let changing = $state(false);
   let creating = $state(false);
   let problem = $state("");
   let localAdded = $state<PlantChoice[]>([]);
   let pickedDisplay = $state<SelectedDisplay | null>(null);
+
+  // Pending new-plant confirmation form (species or manual)
+  let pendingNew = $state<PendingNewPlant | null>(null);
+  let newCommonName = $state("");
+  let newVariety = $state("");
+  let newBotanicalName = $state("");
+  let newCategory = $state("");
+  let newPosition = $state<string | null>(null);
+  let newWatering = $state<string | null>(null);
+  let newHardiness = $state<string | null>(null);
+  let loadingSpeciesDetails = $state(false);
+  let speciesDetailsLoaded = $state(false);
 
   const activePlants = $derived.by(() => {
     const byId: Record<string, PlantChoice> = {};
@@ -106,6 +134,7 @@
     commonName: string,
     variety: string | null,
     botanicalName: string | null,
+    category: string | null,
     hasPhoto: boolean,
   ): Schemas["PlantResponse"] {
     return {
@@ -113,10 +142,10 @@
       commonName,
       variety,
       botanicalName,
-      category: null,
-      position: null,
-      watering: null,
-      hardiness: null,
+      category,
+      position: newPosition,
+      watering: newWatering,
+      hardiness: newHardiness,
       xylellaHost: null,
       protectedVariety: false,
       vatBand: "Standard",
@@ -142,10 +171,56 @@
     return fallback;
   }
 
-  async function handlePick(picked: PickedPlant) {
+  function resetPendingNew() {
+    pendingNew = null;
+    newCommonName = "";
+    newVariety = "";
+    newBotanicalName = "";
+    newCategory = "";
+    newPosition = null;
+    newWatering = null;
+    newHardiness = null;
+    loadingSpeciesDetails = false;
+    speciesDetailsLoaded = false;
+  }
+
+  async function loadSpeciesCare(speciesId: string) {
+    loadingSpeciesDetails = true;
+    speciesDetailsLoaded = false;
+    try {
+      const speciesRes = await api.GET("/api/species/{id}/details", {
+        params: { path: { id: speciesId } },
+      });
+      if (
+        pendingNew?.kind === "species" &&
+        pendingNew.speciesId === speciesId &&
+        speciesRes.response.ok &&
+        speciesRes.data
+      ) {
+        newPosition = speciesRes.data.suggestedPosition ?? null;
+        newWatering = speciesRes.data.suggestedWatering ?? null;
+        newHardiness = speciesRes.data.suggestedHardiness ?? null;
+        speciesDetailsLoaded = Boolean(
+          newPosition || newWatering || newHardiness,
+        );
+      }
+    } catch {
+      // Care suggestions are optional; continue adding the plant.
+    } finally {
+      if (
+        pendingNew?.kind === "species" &&
+        pendingNew.speciesId === speciesId
+      ) {
+        loadingSpeciesDetails = false;
+      }
+    }
+  }
+
+  function handlePick(picked: PickedPlant) {
     problem = "";
 
     if (picked.kind === "plant") {
+      resetPendingNew();
       plantId = picked.id;
       pickedDisplay = {
         id: picked.id,
@@ -157,38 +232,71 @@
       return;
     }
 
+    if (picked.kind === "species") {
+      pendingNew = {
+        kind: "species",
+        speciesId: picked.id,
+        photoUrl: picked.photoUrl,
+        scientificName: picked.scientificName,
+        rank: picked.rank,
+      };
+      newCommonName = picked.commonName ?? picked.scientificName;
+      newVariety = "";
+      newBotanicalName = formatSpeciesBotanical(
+        picked.scientificName,
+        picked.rank,
+      );
+      newCategory = "";
+      newPosition = null;
+      newWatering = null;
+      newHardiness = null;
+      void loadSpeciesCare(picked.id);
+      return;
+    }
+
+    pendingNew = { kind: "manual" };
+    newCommonName = picked.commonName;
+    newVariety = stripVarietyQuotes(picked.variety);
+    newBotanicalName = picked.botanicalName ?? "";
+    newCategory = "";
+    newPosition = null;
+    newWatering = null;
+    newHardiness = null;
+    loadingSpeciesDetails = false;
+    speciesDetailsLoaded = false;
+  }
+
+  async function savePendingPlant() {
+    if (!pendingNew) return;
+    const cleanedCommon = newCommonName.trim();
+    if (!cleanedCommon) {
+      problem = "Please enter a common name for this plant.";
+      return;
+    }
+
+    const cleanedVariety = optional(stripVarietyQuotes(newVariety));
+    const cleanedBotanical = optional(newBotanicalName);
+    const cleanedCategory = optional(newCategory);
+    const source = pendingNew;
+
+    problem = "";
     creating = true;
     try {
       await attempt(
         async () => {
-          if (picked.kind === "species") {
-            let suggestedPosition: string | null = null;
-            let suggestedWatering: string | null = null;
-            let suggestedHardiness: string | null = null;
-
-            try {
-              const speciesRes = await api.GET("/api/species/{id}/details", {
-                params: { path: { id: picked.id } },
-              });
-              if (speciesRes.response.ok && speciesRes.data) {
-                suggestedPosition = speciesRes.data.suggestedPosition ?? null;
-                suggestedWatering = speciesRes.data.suggestedWatering ?? null;
-                suggestedHardiness = speciesRes.data.suggestedHardiness ?? null;
-              }
-            } catch {
-              // Care suggestions are optional; continue adding the plant.
-            }
-
+          if (source.kind === "species") {
             const { data, response } = await api.POST(
               "/api/plants/from-species",
               {
                 body: {
-                  speciesId: picked.id,
-                  variety: null,
-                  category: null,
-                  position: suggestedPosition,
-                  watering: suggestedWatering,
-                  hardiness: suggestedHardiness,
+                  speciesId: source.speciesId,
+                  commonName: cleanedCommon,
+                  variety: cleanedVariety,
+                  botanicalName: cleanedBotanical,
+                  category: cleanedCategory,
+                  position: newPosition,
+                  watering: newWatering,
+                  hardiness: newHardiness,
                   xylellaHost: null,
                   protectedVariety: false,
                   prices: [],
@@ -205,16 +313,14 @@
               return;
             }
 
-            const formattedBotanical = formatSpeciesBotanical(
-              picked.scientificName,
-              picked.rank,
-            );
             const fallback = fallbackPlantResponse(
               data.id,
-              picked.commonName ?? picked.scientificName,
-              null,
-              formattedBotanical,
-              Boolean(picked.photoUrl),
+              cleanedCommon,
+              cleanedVariety,
+              cleanedBotanical ??
+                formatSpeciesBotanical(source.scientificName, source.rank),
+              cleanedCategory,
+              Boolean(source.photoUrl),
             );
             const created = await refreshCreatedPlant(data.id, fallback);
             localAdded = [
@@ -224,23 +330,24 @@
             pickedDisplay = {
               id: created.id,
               title: plantName(created.commonName, created.variety),
-              botanicalName: created.botanicalName ?? formattedBotanical,
+              botanicalName: created.botanicalName ?? fallback.botanicalName,
               photoUrl: created.hasPhoto
                 ? `/api/plants/${created.id}/photo`
-                : picked.photoUrl,
+                : source.photoUrl,
             };
             plantId = created.id;
             changing = false;
+            resetPendingNew();
             onPlantCreated?.(created);
             return;
           }
 
           const { data, response } = await api.POST("/api/plants", {
             body: {
-              commonName: picked.commonName,
-              variety: picked.variety,
-              botanicalName: picked.botanicalName,
-              category: null,
+              commonName: cleanedCommon,
+              variety: cleanedVariety,
+              botanicalName: cleanedBotanical,
+              category: cleanedCategory,
               position: null,
               watering: null,
               hardiness: null,
@@ -253,16 +360,17 @@
           if (!response.ok || !data?.id) {
             problem =
               response.status === 409
-                ? "That plant is already on your list. Search for it above instead."
+                ? "That plant is already on your list. Go back to search and pick it instead."
                 : "That plant could not be saved. Please check the name and try again.";
             return;
           }
 
           const fallback = fallbackPlantResponse(
             data.id,
-            picked.commonName,
-            picked.variety,
-            picked.botanicalName,
+            cleanedCommon,
+            cleanedVariety,
+            cleanedBotanical,
+            cleanedCategory,
             false,
           );
           const created = await refreshCreatedPlant(data.id, fallback);
@@ -280,6 +388,7 @@
           };
           plantId = created.id;
           changing = false;
+          resetPendingNew();
           onPlantCreated?.(created);
         },
         (msg) => (problem = msg),
@@ -289,11 +398,19 @@
     }
   }
 
+  function handlePendingKeydown(event: KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void savePendingPlant();
+    }
+  }
+
   function clearSelection() {
     problem = "";
     plantId = "";
     pickedDisplay = null;
     changing = false;
+    resetPendingNew();
   }
 </script>
 
@@ -307,6 +424,7 @@
         disabled={disabled || creating}
         onclick={() => {
           problem = "";
+          resetPendingNew();
           changing = false;
         }}
       >
@@ -337,6 +455,7 @@
           disabled={disabled || creating}
           onclick={() => {
             problem = "";
+            resetPendingNew();
             changing = true;
           }}
         >
@@ -364,6 +483,88 @@
     <div class="seed-plant-search-box stack">
       {#if creating}
         <Loading text="Adding plant to your catalogue…" />
+      {:else if pendingNew}
+        <div class="seed-plant-confirm stack tight">
+          <p class="seed-plant-confirm-title">
+            Confirm details for this new plant
+          </p>
+          {#if loadingSpeciesDetails}
+            <Loading text="Looking up growing suggestions…" />
+          {:else if speciesDetailsLoaded}
+            <p class="muted seed-plant-hint">
+              Growing suggestions were found and will be saved with this plant.
+            </p>
+          {/if}
+          <div class="seed-plant-confirm-grid">
+            <label>
+              Common name
+              <input
+                type="text"
+                bind:value={newCommonName}
+                onkeydown={handlePendingKeydown}
+                maxlength="200"
+              />
+            </label>
+            <label>
+              Variety (optional)
+              <input
+                type="text"
+                bind:value={newVariety}
+                placeholder="e.g. Mammoth Mixed"
+                onkeydown={handlePendingKeydown}
+                maxlength="200"
+              />
+            </label>
+            <label>
+              Botanical name (optional)
+              <input
+                type="text"
+                bind:value={newBotanicalName}
+                placeholder="e.g. Lathyrus odoratus"
+                onkeydown={handlePendingKeydown}
+                maxlength="200"
+              />
+            </label>
+            <label>
+              Category (optional)
+              <input
+                type="text"
+                bind:value={newCategory}
+                list={categoryListId}
+                placeholder="e.g. Annual, Perennial, Vegetable"
+                onkeydown={handlePendingKeydown}
+                maxlength="100"
+              />
+              <datalist id={categoryListId}>
+                {#each plantCategories as option (option)}
+                  <option value={option}></option>
+                {/each}
+              </datalist>
+            </label>
+          </div>
+          <div class="row">
+            <button
+              type="button"
+              class="compact-picker-btn"
+              disabled={disabled || creating}
+              onclick={() => void savePendingPlant()}
+            >
+              <Check size={15} aria-hidden="true" />
+              Add and select plant
+            </button>
+            <button
+              type="button"
+              class="secondary compact-picker-btn"
+              disabled={disabled || creating}
+              onclick={() => {
+                problem = "";
+                resetPendingNew();
+              }}
+            >
+              Back to search
+            </button>
+          </div>
+        </div>
       {:else}
         <PlantSearch
           recent={activePlants}
@@ -396,6 +597,7 @@
   }
 
   .seed-plant-hint {
+    margin: 0;
     font-size: 0.88rem;
   }
 
@@ -454,6 +656,18 @@
     padding: 0.15rem;
   }
 
+  .seed-plant-confirm-title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .seed-plant-confirm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
   @media (max-width: 640px) {
     .seed-plant-selected-actions {
       width: 100%;
@@ -461,6 +675,10 @@
 
     .seed-plant-selected-actions button {
       flex: 1 1 auto;
+    }
+
+    .seed-plant-confirm-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

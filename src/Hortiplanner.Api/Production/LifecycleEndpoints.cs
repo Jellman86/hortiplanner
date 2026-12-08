@@ -273,6 +273,7 @@ internal static class LifecycleEndpoints
                 purchase.Reference,
                 line.NetCost,
                 line.Vat,
+                line.Quantity,
                 IsVoided = purchase.VoidedAt != null,
                 purchase.ReplacesPurchaseId,
             })
@@ -307,7 +308,8 @@ internal static class LifecycleEndpoints
 
                 return new PurchaseInfo(
                     r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList(),
-                    firstReceipts.TryGetValue(r.PurchaseId, out var receiptId) ? receiptId : null);
+                    firstReceipts.TryGetValue(r.PurchaseId, out var receiptId) ? receiptId : null,
+                    r.Quantity);
             });
     }
 
@@ -642,6 +644,7 @@ internal static class LifecycleEndpoints
             {
                 PurchaseId = null,
                 PurchaseLineId = null,
+                PurchaseLineQuantity = null,
                 SupplierDocumentRef = null,
                 SourceReference = RedactSourceReference(stock.SourceReference, purchase, stock.SupplierDocumentRef, false),
                 NetCost = null,

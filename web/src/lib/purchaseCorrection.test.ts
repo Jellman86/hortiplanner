@@ -28,6 +28,16 @@ describe("correctionProblem", () => {
       "supplier and date",
     );
     expect(correctionProblem(409, "IdInUse")).toContain("sent already");
+    expect(
+      correctionProblem(
+        409,
+        "SeedStockBelowUsed",
+        'Seed from "Tomato" has already used 2 packets.',
+      ),
+    ).toBe('Seed from "Tomato" has already used 2 packets.');
+    expect(correctionProblem(409, "SeedStockBelowUsed")).toContain(
+      "already been sown",
+    );
   });
 
   it("handles an unknown 409 reason and a 400", () => {

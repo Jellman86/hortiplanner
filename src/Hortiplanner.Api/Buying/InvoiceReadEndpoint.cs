@@ -505,7 +505,18 @@ internal static class InvoiceReadEndpoint
         }
 
         var details = SeedLineParser.Parse(line.Description);
-        var match = matcher.Match(details.PlantQuery, details.InlinePassport?.BotanicalName ?? details.BotanicalHint);
+        var suggestion = SeedPlantSuggester.Suggest(
+            line.Description,
+            details,
+            line.SuggestedCommonName,
+            line.SuggestedVariety,
+            line.SuggestedCategory,
+            line.SuggestedVatBand);
+        var match = matcher.Match(
+            details.PlantQuery,
+            details.InlinePassport?.BotanicalName ?? details.BotanicalHint,
+            suggestion.CommonName,
+            suggestion.Variety);
         return line with
         {
             Kind = PurchaseLineKind.Seed,
@@ -514,6 +525,10 @@ internal static class InvoiceReadEndpoint
             SeedDetails = details,
             SuggestedPlantId = match.SuggestedPlantId,
             PlantMatches = match.Candidates,
+            SuggestedCommonName = suggestion.CommonName,
+            SuggestedVariety = suggestion.Variety,
+            SuggestedCategory = suggestion.Category,
+            SuggestedVatBand = suggestion.VatBand,
         };
     }
 }

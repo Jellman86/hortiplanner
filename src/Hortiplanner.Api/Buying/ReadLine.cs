@@ -1,3 +1,5 @@
+using Hortiplanner.Api.Data;
+
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>
@@ -24,4 +26,13 @@ internal sealed record ReadLine(string Description, decimal? Quantity, decimal? 
 
     /// <summary>A charge for delivery, rather than goods.</summary>
     public bool IsCarriage { get; init; }
+
+    /// <summary>Optional structured plant suggestions returned by AI invoice reading.</summary>
+    public string? SuggestedCommonName { get; init; }
+
+    public string? SuggestedVariety { get; init; }
+
+    public string? SuggestedCategory { get; init; }
+
+    public VatBand? SuggestedVatBand { get; init; }
 }

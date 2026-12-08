@@ -35,9 +35,13 @@
     parseSeedsPerPacket,
   } from "../../lib/resolve";
   import {
+    canSyncLinkedInvoiceQuantity,
     formatSeedAmount,
     formatSeedRemaining,
+    isWholePacketCount,
+    linkedInvoiceQuantitySentence,
     seedStockPrefill,
+    seedStockUpdateProblem,
     seedUnitLabel,
   } from "../../lib/seedStock";
   import { resolveTimelineVisual } from "../../lib/timelineIcons";
@@ -111,6 +115,7 @@
   let seedLocationId = $state("");
   let seedUnit = $state<Schemas["SeedStockUnit"]>("Packets");
   let seedInitialAmount = $state("1");
+  let seedSyncPurchaseQty = $state(false);
   let seedLot = $state("");
   let seedPerPacket = $state("");
   let seedPacketSays = $state("");
@@ -196,6 +201,25 @@
       !detail.seedStock.isClosed &&
       !detail.seedStock.balanceConfirmed,
   );
+  const canSyncSeedPurchaseQty = $derived(
+    detail.seedStock
+      ? canSyncLinkedInvoiceQuantity(
+          isOwner,
+          detail.seedStock,
+          seedUnit,
+          canEditInitialAmount,
+        )
+      : false,
+  );
+  const linkedInvoiceQtyNote = $derived(
+    canSyncSeedPurchaseQty && detail.seedStock
+      ? linkedInvoiceQuantitySentence(
+          detail.seedStock.purchaseLineQuantity,
+          detail.seedStock.supplierDocumentRef ?? summary.purchaseReference,
+        )
+      : null,
+  );
+  const seedInitialIsWhole = $derived(isWholePacketCount(seedInitialAmount));
   const isCalmedSeedPlantStep = (item: LifecycleTimelineItem) =>
     item.kind === "SeedStock" &&
     item.actionNeeded === "MissingPlant" &&
@@ -468,6 +492,7 @@
     seedLocationId = s.locationId ?? "";
     seedUnit = s.unit;
     seedInitialAmount = String(s.initialAmount);
+    seedSyncPurchaseQty = false;
     seedLot = s.sourceReference ?? "";
     seedPerPacket = s.seedsPerPacket != null ? String(s.seedsPerPacket) : "";
     seedPacketSays = s.packetSays ?? "";
@@ -561,7 +586,7 @@
     const s = detail.seedStock;
     if (!s) return;
 
-    const parsedInitial = Number(seedInitialAmount);
+    const parsedInitial = Number(String(seedInitialAmount).trim());
     if (!seedDescription.trim()) {
       problem = "Please enter a seed stock description.";
       return;
@@ -570,14 +595,20 @@
       problem = "Please enter a positive starting amount.";
       return;
     }
+    const shouldSyncInvoice = canSyncSeedPurchaseQty && seedSyncPurchaseQty;
+    if (shouldSyncInvoice && !seedInitialIsWhole) {
+      problem =
+        "Linked invoice quantities must be a whole number of packets. Enter a whole number or untick the invoice sync option.";
+      return;
+    }
 
     busy = true;
     problem = "";
     try {
       await attempt(
         async () => {
-          const parsedPerPkt = seedPerPacket.trim()
-            ? Number.parseInt(seedPerPacket.trim(), 10)
+          const parsedPerPkt = String(seedPerPacket).trim()
+            ? Number.parseInt(String(seedPerPacket).trim(), 10)
             : null;
           const { response, error } = await api.PUT("/api/seed-stock/{id}", {
             params: { path: { id: s.id } },
@@ -600,39 +631,18 @@
               originCountry: seedOrigin.trim().toUpperCase() || "GB",
               supplierDocumentRef: s.supplierDocumentRef ?? null,
               notes: optional(seedNotes),
+              syncPurchaseLineQuantity: shouldSyncInvoice ? true : undefined,
             },
           });
           if (!response.ok) {
-            const problemCode =
-              error &&
-              typeof error === "object" &&
-              "problem" in error &&
-              typeof error.problem === "string"
-                ? error.problem
-                : "";
-            if (response.status === 409 && problemCode === "BelowUsedAmount") {
-              problem = `Starting amount cannot be less than the seed already sown (${formatSeedAmount(s.usedAmount, s.unit)}).`;
-            } else if (response.status === 409 && problemCode === "LotClosed") {
-              problem =
-                "Finished or discarded seed stock cannot change its starting amount.";
-            } else if (
-              response.status === 409 &&
-              problemCode === "BalanceConfirmed"
-            ) {
-              problem =
-                "The starting amount cannot change after a balance check. Use Adjust stock instead.";
-            } else if (response.status === 409) {
-              problem =
-                "The unit cannot be changed once seed has been sown or adjusted.";
-            } else {
-              problem =
-                "Could not save those seed stock changes. Please check the fields and try again.";
-            }
+            problem = seedStockUpdateProblem(response.status, error, s);
             return;
           }
           closeEditors();
           void loadNeeds();
-          notice = "Seed stock details saved.";
+          notice = shouldSyncInvoice
+            ? "Seed stock details and linked invoice quantity saved."
+            : "Seed stock details saved.";
           await onRefresh(notice);
         },
         (msg) => (problem = msg),
@@ -1659,11 +1669,8 @@
                     <label>
                       Starting amount
                       <input
-                        type="number"
-                        step="any"
-                        min={asNum(detail.seedStock.usedAmount) > 0
-                          ? asNum(detail.seedStock.usedAmount)
-                          : 0.001}
+                        type="text"
+                        inputmode="decimal"
                         bind:value={seedInitialAmount}
                         disabled={!canEditInitialAmount}
                         required
@@ -1684,6 +1691,33 @@
                         Unit stays locked once sowings exist, but you can still
                         correct the starting quantity above.
                       </p>
+                    {/if}
+                    {#if canSyncSeedPurchaseQty}
+                      <div
+                        class="lifecycle-edit-full invoice-sync-box stack tight"
+                      >
+                        {#if linkedInvoiceQtyNote}
+                          <p class="muted">{linkedInvoiceQtyNote}</p>
+                        {/if}
+                        <label class="tick">
+                          <input
+                            type="checkbox"
+                            bind:checked={seedSyncPurchaseQty}
+                            disabled={!seedInitialIsWhole}
+                          />
+                          Also update the linked invoice quantity
+                        </label>
+                        <p class="muted">
+                          {#if !seedInitialIsWhole}
+                            Enter a whole number of packets to update the linked
+                            invoice quantity as well.
+                          {:else}
+                            Updating the linked invoice changes only the packet
+                            quantity on that line while keeping the line total
+                            and VAT as paid.
+                          {/if}
+                        </p>
+                      </div>
                     {/if}
                     <label>
                       Storage place
@@ -3085,5 +3119,17 @@
     background: var(--surface);
     color: var(--danger, var(--text));
     margin: 0;
+  }
+
+  .invoice-sync-box {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .invoice-sync-box p {
+    margin: 0;
+    font-size: 0.88rem;
   }
 </style>

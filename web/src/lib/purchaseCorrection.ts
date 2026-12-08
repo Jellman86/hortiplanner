@@ -2,7 +2,11 @@
  * Plain-English message for a failed attempt to change a saved purchase.
  * Matches the reasons returned by POST /api/purchases/{id}/correct.
  */
-export function correctionProblem(status: number, reason?: string): string {
+export function correctionProblem(
+  status: number,
+  reason?: string,
+  message?: string | null,
+): string {
   if (status === 404) {
     return "This purchase has been changed or voided since you opened it, so your changes weren't saved. Please find it in the list and choose Change again if it still needs correcting.";
   }
@@ -21,6 +25,11 @@ export function correctionProblem(status: number, reason?: string): string {
         return "Seed from an item you changed away from seed has already been sown, so your changes weren't saved. Set that item back to seed and save again.";
       case "SeedStockLocksHeader":
         return "Seed from this purchase has already been sown, so its supplier and date can't be changed. Please put them back as they were and save again.";
+      case "SeedStockBelowUsed":
+        return (
+          message?.trim() ||
+          "Seed from an item on this purchase has already been sown, so the quantity cannot be lower than the packets already used."
+        );
       case "IdInUse":
         return "These changes seem to have been sent already with different details, so they weren't saved again. Please find the purchase in the list and choose Change again if it still needs correcting.";
       default:

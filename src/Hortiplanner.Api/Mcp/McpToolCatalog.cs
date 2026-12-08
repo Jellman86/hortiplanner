@@ -305,6 +305,7 @@ internal static class McpToolCatalog
                 originCountry = Prop("string", "Two-letter ISO country code, such as GB."),
                 supplierDocumentRef = NullableProp("string", "Supplier invoice or document reference."),
                 notes = NullableProp("string", "Notes about this seed stock."),
+                syncPurchaseLineQuantity = Prop("boolean", "When true on purchase-linked Packets stock, also atomically updates the linked purchase line quantity to match initialAmount while keeping line totals intact."),
             },
             "seedStockId");
 

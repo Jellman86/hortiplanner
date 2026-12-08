@@ -321,9 +321,22 @@ internal static class PurchaseEndpoints
         var matcher = await PlantMatcher.LoadAsync(db, cancellationToken);
         var results = request.Descriptions.Select(description =>
         {
-            var parsed = SeedLineParser.Parse(description ?? string.Empty);
-            var match = matcher.Match(parsed.PlantQuery, parsed.InlinePassport?.BotanicalName ?? parsed.BotanicalHint);
-            return new ParsedSeedLine(parsed, match.SuggestedPlantId, match.Candidates);
+            var raw = description ?? string.Empty;
+            var parsed = SeedLineParser.Parse(raw);
+            var suggestion = SeedPlantSuggester.Suggest(raw, parsed);
+            var match = matcher.Match(
+                parsed.PlantQuery,
+                parsed.InlinePassport?.BotanicalName ?? parsed.BotanicalHint,
+                suggestion.CommonName,
+                suggestion.Variety);
+            return new ParsedSeedLine(
+                parsed,
+                match.SuggestedPlantId,
+                match.Candidates,
+                suggestion.CommonName,
+                suggestion.Variety,
+                suggestion.Category,
+                suggestion.VatBand);
         }).ToList();
 
         return TypedResults.Ok<IReadOnlyList<ParsedSeedLine>>(results);
@@ -512,8 +525,8 @@ internal static class PurchaseEndpoints
     /// <summary>The purchase as it should have been, each line saying which of the old lines it corrects, if any.</summary>
     internal sealed record CorrectionRequest(Guid SupplierId, DateOnly PurchasedOn, string? Reference, string? Notes, IReadOnlyList<CorrectionLine> Lines, Guid? Id = null);
 
-    /// <summary>Why a change was refused: IdInUse, BatchLineRemoved, BatchLineNotPlants or BatchLocksHeader.</summary>
-    internal sealed record PurchaseRefused(string Reason);
+    /// <summary>Why a change was refused: IdInUse, BatchLineRemoved, BatchLineNotPlants, BatchLocksHeader, SeedStockLineRemoved, SeedStockLineNotSeed, SeedStockLocksHeader or SeedStockBelowUsed.</summary>
+    internal sealed record PurchaseRefused(string Reason, string? Message = null);
 
     internal sealed record PaidRequest(DateOnly? PaidOn);
 
@@ -525,7 +538,11 @@ internal static class PurchaseEndpoints
     internal sealed record ParsedSeedLine(
         SeedLineParser.DraftSeedDetails SeedDetails,
         Guid? SuggestedPlantId,
-        IReadOnlyList<PlantMatcher.MatchedPlant> PlantMatches);
+        IReadOnlyList<PlantMatcher.MatchedPlant> PlantMatches,
+        string? SuggestedCommonName = null,
+        string? SuggestedVariety = null,
+        string? SuggestedCategory = null,
+        VatBand? SuggestedVatBand = null);
 
     internal sealed record ReceiptSummary(Guid Id, string ContentType);
 

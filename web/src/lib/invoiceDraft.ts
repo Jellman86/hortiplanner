@@ -22,6 +22,10 @@ export interface DraftFormLine {
   seedStockDescription?: string;
   plantId?: string;
   plantMatches?: readonly Schemas["MatchedPlant"][];
+  suggestedCommonName?: string | null;
+  suggestedVariety?: string | null;
+  suggestedCategory?: string | null;
+  suggestedVatBand?: Schemas["VatBand"] | null;
 }
 
 export interface Rates {
@@ -72,6 +76,10 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
       seedStockDescription: line.seedDetails?.displayName ?? "",
       plantId: line.suggestedPlantId ?? "",
       plantMatches: line.plantMatches ?? [],
+      suggestedCommonName: line.suggestedCommonName ?? null,
+      suggestedVariety: line.suggestedVariety ?? null,
+      suggestedCategory: line.suggestedCategory ?? null,
+      suggestedVatBand: line.suggestedVatBand ?? null,
     };
   });
 }

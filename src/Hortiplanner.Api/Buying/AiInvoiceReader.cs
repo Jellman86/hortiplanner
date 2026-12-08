@@ -45,6 +45,7 @@ internal static partial class AiInvoiceReader
         For each line, give lineNet as the line total shown for that row (after any per-line discount), and quantity as a positive number if shown.
         If a row's price is unreadable or cut off, still return the row with lineNet omitted so the user can review it.
         If the document shows VAT per line, fill in lineVat and/or vatCode (such as "S", "Z", "E", "20%", "0%").
+        For seed or plant lines, also suggest suggestedCommonName (clean plant common name without variety, e.g. "Sweet Pea"), suggestedVariety (cultivar/variety separated out cleanly with no surrounding quotes, e.g. "Mammoth Mixed"), suggestedCategory (one of Annual, Biennial, Perennial, Vegetable, Herb, Fruit, Climber, Shrub, Tree, Bulb, Grass, Alpine) and suggestedVatBand ("Zero" for edible vegetables, fruit and culinary herbs; "Standard" for ornamental flowers and plants).
         Keep the tool call compact: omit optional fields when unknown, empty or false (do not emit null values or isCarriage: false, and omit unitPrice when quantity is 1 and unitPrice equals lineNet).
         Dates must be YYYY-MM-DD (prefer the order or invoice date over any forwarded-email header date).
         Amounts must be plain decimal numbers in GBP without currency symbols.
@@ -557,6 +558,10 @@ internal static partial class AiInvoiceReader
                 ["lineVat"] = num.DeepClone(),
                 ["vatCode"] = str.DeepClone(),
                 ["isCarriage"] = new JsonObject { ["type"] = "boolean" },
+                ["suggestedCommonName"] = str.DeepClone(),
+                ["suggestedVariety"] = str.DeepClone(),
+                ["suggestedCategory"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray([.. SeedPlantSuggester.CanonicalCategories.Select(c => JsonValue.Create(c))]) },
+                ["suggestedVatBand"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("Standard", "Zero", "Reduced") },
             },
             ["required"] = new JsonArray("description"),
         },
@@ -637,6 +642,10 @@ internal static partial class AiInvoiceReader
                 VatText = vatCode,
                 VatAmount = lineVat is >= 0 ? lineVat : null,
                 IsCarriage = isCarriage,
+                SuggestedCommonName = CleanText(obj["suggestedCommonName"]),
+                SuggestedVariety = SeedPlantSuggester.CleanVariety(CleanText(obj["suggestedVariety"])),
+                SuggestedCategory = SeedPlantSuggester.NormaliseCategory(CleanText(obj["suggestedCategory"])),
+                SuggestedVatBand = SeedPlantSuggester.ParseVatBand(CleanText(obj["suggestedVatBand"])),
             });
         }
 
