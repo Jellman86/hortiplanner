@@ -745,4 +745,53 @@ public sealed class SpeciesLookupTests(PostgresFixture database)
         await PostForTextAsync(owner, "/api/seed-stock", new { id = Guid.CreateVersion7(), plantId = primula, description = "PRI 103 PRIMULA Candelabra Mixed", unit = "Packets", initialAmount = 1m, originCountry = "GB" });
         return (rudbeckia, sweetPea, primula, brassica);
     }
+
+    [Fact]
+    public async Task Auto_determines_xylella_host_on_from_species_link_enrich_and_saved_species_backfill()
+    {
+        var world = BuildEnrichmentWorld();
+        world.Autocomplete = $$"""{"results":[{{Taxon(2, "Salvia", "Sages", "cc-by", rank: "genus", observations: 900)}}]}""";
+        world.Children = $$"""{"results":[{{Taxon(3, "Salvia rosmarinus", "Rosemary", "cc-by", observations: 500)}},{{Taxon(4, "Salvia officinalis", "Common Sage", "cc-by", observations: 400)}}]}""";
+        world.GbifMatches["Salvia rosmarinus"] = """{"matchType":"EXACT","status":"ACCEPTED","rank":"SPECIES","canonicalName":"Salvia rosmarinus","usageKey":103,"family":"Lamiaceae"}""";
+        world.GbifMatches["Salvia officinalis"] = """{"matchType":"EXACT","status":"ACCEPTED","rank":"SPECIES","canonicalName":"Salvia officinalis","usageKey":104,"family":"Lamiaceae"}""";
+
+        await using var app = await CreateAsync(database, world);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        var pendingRosemary = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Rosemary", variety = "Upright", protectedVariety = false })).GetProperty("id").GetGuid();
+        Assert.Null(XylellaFlag(await CardAsync(owner, pendingRosemary)));
+
+        var species = Species(await SearchAsync(owner, "salvia"));
+        var genusId = species.Single(s => string.Equals(Name(s), "Salvia", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var rosemaryId = species.Single(s => string.Equals(Name(s), "Salvia rosmarinus", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var sageId = species.Single(s => string.Equals(Name(s), "Salvia officinalis", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+
+        var rosemaryPlant = Json(await PostForTextAsync(owner, "/api/plants/from-species", new { speciesId = genusId, variety = "Prostratus" })).GetProperty("id").GetGuid();
+        Assert.Null(XylellaFlag(await CardAsync(owner, rosemaryPlant)));
+
+        using var linkRosemary = await owner.PutAsJsonAsync(Route($"/api/plants/{rosemaryPlant}/species"), new { speciesId = rosemaryId }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, linkRosemary.StatusCode);
+        Assert.True(XylellaFlag(await CardAsync(owner, rosemaryPlant)));
+
+        var sagePlant = Json(await PostForTextAsync(owner, "/api/plants/from-species", new { speciesId = genusId, variety = "Purpurascens" })).GetProperty("id").GetGuid();
+        using var linkSage = await owner.PutAsJsonAsync(Route($"/api/plants/{sagePlant}/species"), new { speciesId = sageId }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, linkSage.StatusCode);
+        Assert.False(XylellaFlag(await CardAsync(owner, sagePlant)));
+
+        var autoCheck = Json(await PostForTextAsync(owner, "/api/plants/auto-check-xylella", new { }));
+        Assert.Equal(1, autoCheck.GetProperty("hostCount").GetInt32());
+        Assert.True(XylellaFlag(await CardAsync(owner, pendingRosemary)));
+
+        var blankRudbeckia = Json(await PostForTextAsync(owner, "/api/plants", new { commonName = "Black-eyed Susan", botanicalName = "Rudbeckia", protectedVariety = false })).GetProperty("id").GetGuid();
+        await PostForTextAsync(owner, "/api/seed-stock", new { id = Guid.CreateVersion7(), plantId = blankRudbeckia, description = "500x Rudbeckia Hirta Flower Seeds", unit = "Packets", initialAmount = 1m, originCountry = "GB" });
+        await PostForTextAsync(owner, "/api/plants/enrich-botanical", new { });
+        Assert.False(XylellaFlag(await CardAsync(owner, blankRudbeckia)));
+    }
+
+    private static bool? XylellaFlag(JsonElement card) =>
+        card.TryGetProperty("xylellaHost", out var prop) && prop.ValueKind != JsonValueKind.Null
+            ? prop.GetBoolean()
+            : null;
 }

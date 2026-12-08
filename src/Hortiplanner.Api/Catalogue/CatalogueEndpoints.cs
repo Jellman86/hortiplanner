@@ -217,7 +217,10 @@ internal static class CatalogueEndpoints
         var plant = new Plant { CommonName = request.CommonName };
         Apply(AccountServices.IsOwner(user) ? request : request with { VatBand = null }, plant);
         await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
-        plant.XylellaHost ??= XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        if (plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
         db.Plants.Add(plant);
         return await SaveAsync(db, CreatedEntry("/api/plants", plant.Id), cancellationToken);
     }
@@ -295,38 +298,79 @@ internal static class CatalogueEndpoints
             .Where(plant => plant.ArchivedAt == null && plant.XylellaHost == null)
             .ToListAsync(cancellationToken);
 
+        var speciesByCommonName = await LoadUniqueSavedSpeciesByCommonNameAsync(uncheckedPlants, db, cancellationToken);
         var updatedCount = 0;
         var hostCount = 0;
         var nonHostCount = 0;
 
         foreach (var plant in uncheckedPlants)
         {
-            if (string.IsNullOrWhiteSpace(plant.BotanicalName))
+            FillBotanicalFromSavedSpecies(plant, speciesByCommonName);
+            if (XylellaHostRules.TryDetermineHost(plant.BotanicalName) is not { } determined)
             {
-                await BotanicalNameEnricher.TryFillFromSavedSpeciesAsync(plant, db, cancellationToken);
+                continue;
             }
 
-            if (XylellaHostRules.TryDetermineHost(plant.BotanicalName) is { } determined)
+            plant.XylellaHost = determined;
+            updatedCount += 1;
+            if (determined)
             {
-                plant.XylellaHost = determined;
-                updatedCount += 1;
-                if (determined)
-                {
-                    hostCount += 1;
-                }
-                else
-                {
-                    nonHostCount += 1;
-                }
+                hostCount += 1;
+            }
+            else
+            {
+                nonHostCount += 1;
             }
         }
 
-        if (updatedCount > 0)
+        if (db.ChangeTracker.HasChanges())
         {
             await db.SaveChangesAsync(cancellationToken);
         }
 
         return TypedResults.Ok(new AutoCheckXylellaResponse(updatedCount, hostCount, nonHostCount, uncheckedPlants.Count - updatedCount));
+    }
+
+    private static async Task<Dictionary<string, Species>> LoadUniqueSavedSpeciesByCommonNameAsync(
+        List<Plant> uncheckedPlants,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var patterns = uncheckedPlants
+            .Where(plant => string.IsNullOrWhiteSpace(plant.BotanicalName) && plant.SpeciesId is null)
+            .Select(plant => plant.CommonName.Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(SpeciesEndpoints.EscapeLike)
+            .ToList();
+
+        if (patterns.Count == 0)
+        {
+            return new(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var rows = await db.Species
+            .AsNoTracking()
+            .Where(species => species.Rank != "genus"
+                && species.CommonName != null
+                && patterns.Any(pattern => EF.Functions.ILike(species.CommonName!.Trim(), pattern, SpeciesEndpoints.Escape)))
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(species => species.CommonName!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static void FillBotanicalFromSavedSpecies(Plant plant, Dictionary<string, Species> speciesByCommonName)
+    {
+        if (string.IsNullOrWhiteSpace(plant.BotanicalName)
+            && plant.SpeciesId is null
+            && speciesByCommonName.TryGetValue(plant.CommonName.Trim(), out var match))
+        {
+            plant.SpeciesId = match.Id;
+            plant.BotanicalName = SpeciesEndpoints.BotanicalNameFor(match);
+        }
     }
 
     private static async Task<IResult> ConfirmXylellaAsync(

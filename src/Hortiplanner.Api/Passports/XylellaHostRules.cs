@@ -15,11 +15,11 @@ internal static class XylellaHostRules
         StringComparer.Ordinal,
         "coffea",
         "lavandula",
+        "nerium",
         "rosmarinus");
 
     private static readonly FrozenSet<string> PartiallyRegulatedGenera = FrozenSet.Create(
         StringComparer.Ordinal,
-        "nerium",
         "olea",
         "polygala",
         "prunus",
@@ -32,7 +32,9 @@ internal static class XylellaHostRules
         "nerium",
         "olea",
         "polygala",
-        "rosmarinus");
+        "prunus",
+        "rosmarinus",
+        "salvia");
 
     private static readonly string[] HighRiskSpecies =
     [
@@ -62,11 +64,12 @@ internal static class XylellaHostRules
     /// </summary>
     internal static bool? TryDetermineHost(string? botanicalName)
     {
-        if (Normalise(botanicalName) is not { } botanical)
+        if (string.IsNullOrWhiteSpace(botanicalName) || Normalise(botanicalName) is not { } botanical)
         {
             return null;
         }
 
+        var rawTokens = botanicalName.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var parts = botanical.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var genus = parts[0].TrimEnd('.');
         if (WholeHostGenera.Contains(genus))
@@ -84,26 +87,39 @@ internal static class XylellaHostRules
             return null;
         }
 
-        var isGenusOnly = parts.Length >= 2 && parts[1] is "sp." or "sp" or "spp." or "spp";
-        return isGenusOnly && PartiallyRegulatedGenera.Contains(genus) ? null : false;
+        return PartiallyRegulatedGenera.Contains(genus) && rawTokens.Length >= 2 && IsMissingSpeciesEpithet(rawTokens[1])
+            ? null
+            : false;
     }
 
     internal static bool IsHighRiskHost(string? botanicalName, string? commonName)
     {
         if (Normalise(botanicalName) is { } botanical)
         {
-            var space = botanical.IndexOf(' ', StringComparison.Ordinal);
-            var genus = (space >= 0 ? botanical[..space] : botanical).TrimEnd('.');
-            if (HighRiskGenera.Contains(genus))
+            if (TryDetermineHost(botanicalName) is { } determined)
             {
-                return true;
+                return determined;
             }
 
-            return MatchesHighRiskSpecies(botanical);
+            var space = botanical.IndexOf(' ', StringComparison.Ordinal);
+            var genus = (space >= 0 ? botanical[..space] : botanical).TrimEnd('.');
+            return HighRiskGenera.Contains(genus);
         }
 
         return Normalise(commonName) is { } common
             && HighRiskCommonHints.Any(hint => ContainsWholeWord(common, hint));
+    }
+
+    private static bool IsMissingSpeciesEpithet(string rawSecondToken)
+    {
+        var trimmed = rawSecondToken.Trim();
+        if (trimmed.StartsWith('\'') || trimmed.StartsWith('\u2019') || trimmed.StartsWith('"'))
+        {
+            return true;
+        }
+
+        var word = trimmed.Trim('.', ',', ';', ':', ')', '(').ToLowerInvariant();
+        return word is "sp" or "spp" or "cv" or "x" or "×";
     }
 
     private static bool MatchesHighRiskSpecies(string normalisedBotanical) =>
@@ -124,7 +140,10 @@ internal static class XylellaHostRules
             .Replace('\u2019', ' ')
             .Replace('"', ' ')
             .Replace('×', ' ')
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(token => token.Trim(',', ';', ':', ')', '(').TrimEnd('.'))
+            .Where(token => token.Length > 0)
+            .ToArray();
 
         return parts.Length == 0 ? null : string.Join(' ', parts);
     }

@@ -941,12 +941,16 @@
 
       const updated = Number(data.updatedCount ?? 0);
       const remaining = Number(data.remainingUncheckedCount ?? 0);
-      if (updated > 0 && remaining === 0) {
-        said = `Checked Xylella host status automatically for all ${updated} ${updated === 1 ? "plant" : "plants"}.`;
+      if (updated === 1 && remaining === 0) {
+        said = "Checked Xylella host rules automatically for 1 plant.";
+      } else if (updated > 1 && remaining === 0) {
+        said = `Checked Xylella host rules automatically for all ${updated} plants.`;
       } else if (updated > 0) {
-        said = `Checked Xylella host status automatically for ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+        said = `Checked Xylella host rules automatically for ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+      } else if (remaining === 0) {
+        said = "Every active plant has already been checked for Xylella.";
       } else {
-        said = `No automatic Xylella decision was available for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Confirm manually below.`;
+        said = `No automatic Xylella decision was available for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Please confirm each one below.`;
       }
     } catch {
       problem = unreachable;
@@ -1106,8 +1110,8 @@
         >
           <ShieldCheck size={16} aria-hidden="true" />
           {xylellaAutoBusy
-            ? "Checking Xylella status…"
-            : "Auto-check Xylella status"}
+            ? "Checking Xylella hosts…"
+            : "Auto-check Xylella hosts"}
         </button>
       </div>
     {/if}

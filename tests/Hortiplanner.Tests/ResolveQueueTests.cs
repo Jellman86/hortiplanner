@@ -606,27 +606,34 @@ public sealed class ResolveQueueTests(PostgresFixture database)
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
 
-        var lavender = await AddPlantAsync(nursery.Owner, "Lavender", "Hidcote", "Lavandula angustifolia", xylellaHost: null);
-        var tomato = await AddPlantAsync(nursery.Owner, "Tomato", "Sweet Aperitif", "Solanum lycopersicum", xylellaHost: null);
-        var rosemary = await AddPlantAsync(nursery.Owner, "Rosemary", null, "Salvia rosmarinus", xylellaHost: null);
-        var sage = await AddPlantAsync(nursery.Owner, "Sage", null, "Salvia officinalis", xylellaHost: null);
-        var salviaGenus = await AddPlantAsync(nursery.Owner, "Salvia", null, "Salvia sp.", xylellaHost: null);
-        var almond = await AddPlantAsync(nursery.Owner, "Almond", null, "Prunus dulcis", xylellaHost: null);
-        var cherry = await AddPlantAsync(nursery.Owner, "Cherry", null, "Prunus avium", xylellaHost: null);
-        var prunusGenus = await AddPlantAsync(nursery.Owner, "Prunus", null, "Prunus sp.", xylellaHost: null);
-        var rosmarinusGenus = await AddPlantAsync(nursery.Owner, "Rosemary bush", null, "Rosmarinus sp.", xylellaHost: null);
-        var manualHost = await AddPlantAsync(nursery.Owner, "Manual Tomato", null, "Solanum lycopersicum", xylellaHost: true);
+        (string Name, string Botanical, bool? ManualOverride, bool? Expected)[] cases =
+        [
+            ("Lavender", "Lavandula angustifolia", null, true),
+            ("Lavandin", "Lavandula × intermedia", null, true),
+            ("Coffee bush", "Coffea", null, true),
+            ("Oleander", "Nerium", null, true),
+            ("Tomato", "Solanum lycopersicum", null, false),
+            ("Rosemary", "Salvia rosmarinus", null, true),
+            ("Prostrate Rosemary", "Salvia rosmarinus 'Prostratus'", null, true),
+            ("Dotted Rosemary", "Salvia rosmarinus.", null, true),
+            ("Sage", "Salvia officinalis", null, false),
+            ("Sage sp", "Salvia sp.", null, null),
+            ("Cultivar Sage", "Salvia 'Prostratus'", null, null),
+            ("Almond", "Prunus dulcis", null, true),
+            ("Cherry", "Prunus avium", null, false),
+            ("Prunus", "Prunus sp.", null, null),
+            ("Olive", "Olea 'Arbequina'", null, null),
+            ("Cape Olive", "Olea capensis", null, false),
+            ("Box Milkwort", "Polygala chamaebuxus", null, false),
+            ("Rosemary bush", "Rosmarinus sp.", null, true),
+            ("Manual Tomato", "Solanum lycopersicum", true, true),
+        ];
 
-        await AssertPlantXylellaAsync(nursery.Owner, lavender, true);
-        await AssertPlantXylellaAsync(nursery.Owner, tomato, false);
-        await AssertPlantXylellaAsync(nursery.Owner, rosemary, true);
-        await AssertPlantXylellaAsync(nursery.Owner, sage, false);
-        await AssertPlantXylellaAsync(nursery.Owner, salviaGenus, null);
-        await AssertPlantXylellaAsync(nursery.Owner, almond, true);
-        await AssertPlantXylellaAsync(nursery.Owner, cherry, false);
-        await AssertPlantXylellaAsync(nursery.Owner, prunusGenus, null);
-        await AssertPlantXylellaAsync(nursery.Owner, rosmarinusGenus, true);
-        await AssertPlantXylellaAsync(nursery.Owner, manualHost, true);
+        foreach (var item in cases)
+        {
+            var id = await AddPlantAsync(nursery.Owner, item.Name, null, item.Botanical, item.ManualOverride);
+            await AssertPlantXylellaAsync(nursery.Owner, id, item.Expected);
+        }
     }
 
     [Fact]
@@ -635,29 +642,52 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var pansy = await AddPlantAsync(nursery.Owner, "Pansy", "Ruby-Crimson", botanicalName: null, xylellaHost: null);
 
-        using var putAuto = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{pansy}"), new { commonName = "Pansy", variety = "Ruby-Crimson", botanicalName = "Viola cornuta", xylellaHost = (bool?)null, protectedVariety = false }, Cancellation);
-        Assert.Equal(HttpStatusCode.NoContent, putAuto.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, pansy, "Pansy", "Ruby-Crimson", "Viola cornuta", xylellaHost: null));
         await AssertPlantXylellaAsync(nursery.Owner, pansy, false);
 
         // Explicitly clearing an already-checked plant stays unchecked.
-        using var putClear = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{pansy}"), new { commonName = "Pansy", variety = "Ruby-Crimson", botanicalName = "Viola cornuta", xylellaHost = (bool?)null, protectedVariety = false }, Cancellation);
-        Assert.Equal(HttpStatusCode.NoContent, putClear.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, pansy, "Pansy", "Ruby-Crimson", "Viola cornuta", xylellaHost: null));
         await AssertPlantXylellaAsync(nursery.Owner, pansy, null);
 
         var legacyMarigold = await AddPlantAsync(nursery.Owner, "French Marigold", null, "Tagetes patula", xylellaHost: false);
-        using var clearMarigold = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{legacyMarigold}"), new { commonName = "French Marigold", botanicalName = "Tagetes patula", xylellaHost = (bool?)null, protectedVariety = false }, Cancellation);
-        Assert.Equal(HttpStatusCode.NoContent, clearMarigold.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, legacyMarigold, "French Marigold", null, "Tagetes patula", xylellaHost: null));
+
+        var legacyLav = await AddPlantAsync(nursery.Owner, "English Lavender", null, "Lavandula angustifolia", xylellaHost: true);
+        Assert.Equal(HttpStatusCode.NoContent, await PutPlantStatusAsync(nursery.Owner, legacyLav, "English Lavender", null, "Lavandula angustifolia", xylellaHost: null));
+
         var ambiguousOlive = await AddPlantAsync(nursery.Owner, "Olive mix", null, "Olea sp.", xylellaHost: null);
 
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, "/api/plants/auto-check-xylella", new { }));
+
         var response = Json(await PostForTextAsync(nursery.Owner, "/api/plants/auto-check-xylella", new { }));
-        Assert.Equal(2, response.GetProperty("updatedCount").GetInt32());
-        Assert.Equal(0, response.GetProperty("hostCount").GetInt32());
+        Assert.Equal(3, response.GetProperty("updatedCount").GetInt32());
+        Assert.Equal(1, response.GetProperty("hostCount").GetInt32());
         Assert.Equal(2, response.GetProperty("nonHostCount").GetInt32());
         Assert.Equal(1, response.GetProperty("remainingUncheckedCount").GetInt32());
 
         await AssertPlantXylellaAsync(nursery.Owner, pansy, false);
         await AssertPlantXylellaAsync(nursery.Owner, legacyMarigold, false);
+        await AssertPlantXylellaAsync(nursery.Owner, legacyLav, true);
         await AssertPlantXylellaAsync(nursery.Owner, ambiguousOlive, null);
+    }
+
+    private static async Task<HttpStatusCode> PutPlantStatusAsync(
+        HttpClient owner,
+        Guid plantId,
+        string commonName,
+        string? variety,
+        string? botanicalName,
+        bool? xylellaHost)
+    {
+        using var response = await owner.PutAsJsonAsync(Route($"/api/plants/{plantId}"), new
+        {
+            commonName,
+            variety,
+            botanicalName,
+            xylellaHost,
+            protectedVariety = false,
+        }, Cancellation);
+        return response.StatusCode;
     }
 
     [Fact]

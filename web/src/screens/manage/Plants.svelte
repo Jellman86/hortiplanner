@@ -266,9 +266,11 @@
           form.watering = form.watering || (data?.suggestedWatering ?? "");
           form.hardiness = form.hardiness || (data?.suggestedHardiness ?? "");
           if (form.xylellaHost === null) {
-            const determined = data?.highRiskXylellaHost
-              ? true
-              : tryDetermineXylellaHost(choice.scientificName);
+            const determined = form.botanicalName.trim()
+              ? tryDetermineXylellaHost(form.botanicalName)
+              : data?.highRiskXylellaHost
+                ? true
+                : null;
             if (determined !== null) {
               form.xylellaHost = determined;
               suggestedXylella = true;
