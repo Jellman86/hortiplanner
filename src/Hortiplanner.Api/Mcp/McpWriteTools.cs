@@ -234,12 +234,18 @@ internal static class McpWriteTools
             return McpToolResult.Error(idError!);
         }
 
+        if (!TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out var syncError))
+        {
+            return McpToolResult.Error(syncError!);
+        }
+
         var result = await SeedStockEndpoints.UpdatePatchAsync(
             seedStockId,
             existing => BuildSeedStockUpdateRequest(args, existing),
             user,
             db,
-            cancellationToken);
+            cancellationToken,
+            maySyncPurchase: syncPurchaseLineQuantity == true);
         if (DescribeSeedStockResult(result) is { } failure)
         {
             return McpToolResult.Error(failure);
@@ -543,6 +549,11 @@ internal static class McpWriteTools
             return (null, fieldError);
         }
 
+        if (!TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out var syncErr))
+        {
+            return (null, syncErr);
+        }
+
         return (new SeedStockEndpoints.UpdateSeedStockRequest(
             description,
             unit,
@@ -556,7 +567,8 @@ internal static class McpWriteTools
             HasProperty(args, "sowBy") ? sowBy : existing.SowBy,
             originCountry,
             docRef,
-            notes), null);
+            notes,
+            syncPurchaseLineQuantity), null);
     }
 
     private static bool TryReadSeedStockCoreFields(
@@ -616,8 +628,11 @@ internal static class McpWriteTools
     {
         NoContent => null,
         NotFound => "Seed stock item not found.",
+        StatusCodeHttpResult { StatusCode: StatusCodes.Status403Forbidden } => "Only the nursery owner can update the linked purchase invoice quantity.",
         BadRequest<string> bad => bad.Value,
-        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => $"Cannot update seed stock: {conflict.Value?.Problem}.",
+        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => !string.IsNullOrWhiteSpace(conflict.Value?.Message)
+            ? conflict.Value.Message
+            : $"Cannot update seed stock: {conflict.Value?.Problem}.",
         _ => "One or more seed stock fields or references are not valid.",
     };
 

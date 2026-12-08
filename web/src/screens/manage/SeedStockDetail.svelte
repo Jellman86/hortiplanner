@@ -18,12 +18,17 @@
   import { isOn } from "../../lib/features.svelte";
   import { originCountries } from "../../lib/countries";
   import {
+    canSyncLinkedInvoiceQuantity,
     formatSeedAmount,
     formatSeedRemaining,
     isActiveSeedStock,
+    isWholePacketCount,
+    linkedInvoiceQuantitySentence,
     needsCheckingReasons,
+    parsePositiveDecimal,
     seedStatusLabel,
     seedStockPrefill,
+    seedStockUpdateProblem,
     seedUnitLabel,
     type SeedStockDetail,
   } from "../../lib/seedStock";
@@ -167,12 +172,26 @@
   let locationId = $state("");
   let unit = $state<Schemas["SeedStockUnit"]>("Packets");
   let initialAmount = $state("1");
+  let syncPurchaseLineQuantity = $state(false);
   let seedsPerPacket = $state("");
   let packetSays = $state("");
   let sourceReference = $state("");
   let sowBy = $state("");
   let originCountry = $state("GB");
   let notes = $state("");
+
+  const canSyncPurchaseQty = $derived(
+    canSyncLinkedInvoiceQuantity(isOwner, item, unit, canEditInitialAmount),
+  );
+  const linkedInvoiceQtyNote = $derived(
+    canSyncPurchaseQty
+      ? linkedInvoiceQuantitySentence(
+          item.purchaseLineQuantity,
+          item.supplierDocumentRef,
+        )
+      : null,
+  );
+  const initialAmountIsWhole = $derived(isWholePacketCount(initialAmount));
 
   function openEdit() {
     description = item.description;
@@ -181,6 +200,7 @@
     locationId = item.locationId ?? "";
     unit = item.unit;
     initialAmount = String(item.initialAmount);
+    syncPurchaseLineQuantity = false;
     seedsPerPacket =
       item.seedsPerPacket != null ? String(item.seedsPerPacket) : "";
     packetSays = item.packetSays ?? "";
@@ -196,6 +216,17 @@
 
   const saveEdit = (event: SubmitEvent) => {
     event.preventDefault();
+    const parsedInitial = parsePositiveDecimal(initialAmount);
+    if (parsedInitial === null) {
+      problem = "Please enter a positive starting amount.";
+      return;
+    }
+    const shouldSyncInvoice = canSyncPurchaseQty && syncPurchaseLineQuantity;
+    if (shouldSyncInvoice && !initialAmountIsWhole) {
+      problem =
+        "Linked invoice quantities must be a whole number of packets. Enter a whole number or untick the invoice sync option.";
+      return;
+    }
     return attempt(async () => {
       busy = true;
       problem = "";
@@ -205,11 +236,11 @@
           body: {
             description: description.trim(),
             unit,
-            initialAmount: Number(initialAmount),
+            initialAmount: parsedInitial,
             plantId: plantId || null,
             supplierId: supplierId || null,
             locationId: locationId || null,
-            seedsPerPacket: seedsPerPacket.trim()
+            seedsPerPacket: String(seedsPerPacket).trim()
               ? Number(seedsPerPacket)
               : null,
             packetSays: optional(packetSays),
@@ -218,36 +249,19 @@
             originCountry: originCountry.trim().toUpperCase(),
             supplierDocumentRef: item.supplierDocumentRef ?? null,
             notes: optional(notes),
+            syncPurchaseLineQuantity: shouldSyncInvoice ? true : undefined,
           },
         });
         if (response.ok) {
           editing = false;
-          notice = "Seed stock details saved.";
+          syncPurchaseLineQuantity = false;
+          notice = shouldSyncInvoice
+            ? "Seed stock details and linked invoice quantity saved."
+            : "Seed stock details saved.";
           void loadNeeds();
           await onRefresh();
-        } else if (response.status === 409) {
-          const problemCode =
-            error &&
-            typeof error === "object" &&
-            "problem" in error &&
-            typeof error.problem === "string"
-              ? error.problem
-              : "";
-          if (problemCode === "BelowUsedAmount") {
-            problem = `Starting amount cannot be less than the seed already sown (${formatSeedAmount(item.usedAmount, item.unit)}).`;
-          } else if (problemCode === "LotClosed") {
-            problem =
-              "Finished or discarded seed stock cannot change its starting amount.";
-          } else if (problemCode === "BalanceConfirmed") {
-            problem =
-              "The starting amount cannot change after a balance check. Use Adjust stock instead.";
-          } else {
-            problem =
-              "The unit cannot be changed once seed has been sown or adjusted.";
-          }
         } else {
-          problem =
-            "Please check the description, starting amount and country code.";
+          problem = seedStockUpdateProblem(response.status, error, item);
         }
       } finally {
         busy = false;
@@ -944,9 +958,8 @@
         <label>
           Starting amount
           <input
-            type="number"
-            step="any"
-            min={Number(item.usedAmount) > 0 ? Number(item.usedAmount) : 0.001}
+            type="text"
+            inputmode="decimal"
             bind:value={initialAmount}
             disabled={!canEditInitialAmount}
             required
@@ -968,6 +981,30 @@
           The unit stays locked once seed has been sown or adjusted, though you
           can still adjust the starting amount.
         </p>
+      {/if}
+      {#if canSyncPurchaseQty}
+        <div class="invoice-sync-box stack tight">
+          {#if linkedInvoiceQtyNote}
+            <p class="muted">{linkedInvoiceQtyNote}</p>
+          {/if}
+          <label class="tick">
+            <input
+              type="checkbox"
+              bind:checked={syncPurchaseLineQuantity}
+              disabled={!initialAmountIsWhole}
+            />
+            Also update the linked invoice quantity
+          </label>
+          <p class="muted">
+            {#if !initialAmountIsWhole}
+              Enter a whole number of packets to update the linked invoice
+              quantity as well.
+            {:else}
+              Updating the linked invoice changes only the packet quantity on
+              that line while keeping the line total and VAT as paid.
+            {/if}
+          </p>
+        </div>
       {/if}
       <div class="field-row">
         <label>
@@ -1415,5 +1452,17 @@
     border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
     background: color-mix(in srgb, var(--warning) 14%, var(--surface));
     color: var(--text);
+  }
+
+  .invoice-sync-box {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .invoice-sync-box p {
+    margin: 0;
+    font-size: 0.88rem;
   }
 </style>

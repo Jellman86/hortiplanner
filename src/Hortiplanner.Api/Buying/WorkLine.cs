@@ -1,3 +1,5 @@
+using Hortiplanner.Api.Data;
+
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>An item being worked out: its cost before VAT, its VAT band and anything in doubt about it.</summary>
@@ -28,4 +30,12 @@ internal sealed class WorkLine(string description, decimal net)
     public decimal? Vat { get; set; }
 
     public string? UnsureReason { get; set; }
+
+    public string? SuggestedCommonName { get; init; }
+
+    public string? SuggestedVariety { get; init; }
+
+    public string? SuggestedCategory { get; init; }
+
+    public VatBand? SuggestedVatBand { get; init; }
 }

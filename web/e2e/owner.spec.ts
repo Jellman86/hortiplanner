@@ -459,7 +459,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(button(page, "Back")).toHaveCount(0);
   // Figures is in Money and figures, by the row of buttons under its heading.
   await sidebar.getByRole("button", { name: "Money and figures" }).click();
-  await expect(page.getByRole("heading", { name: "Money" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Money", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Money and figures" })
     .getByRole("button", { name: "Figures" })

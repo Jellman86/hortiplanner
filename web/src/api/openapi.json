@@ -11475,6 +11475,34 @@
             "items": {
               "$ref": "#/components/schemas/MatchedPlant"
             }
+          },
+          "suggestedCommonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVariety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVatBand": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VatBand"
+              }
+            ]
           }
         }
       },
@@ -16245,6 +16273,34 @@
             "items": {
               "$ref": "#/components/schemas/MatchedPlant"
             }
+          },
+          "suggestedCommonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVariety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVatBand": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VatBand"
+              }
+            ]
           }
         }
       },
@@ -17262,6 +17318,12 @@
               "null",
               "string"
             ]
+          },
+          "commonName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18260,6 +18322,12 @@
         "properties": {
           "reason": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -20006,6 +20074,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -20256,6 +20330,15 @@
           "balanceConfirmed": {
             "type": "boolean",
             "default": false
+          },
+          "purchaseLineQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -22444,6 +22527,12 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "syncPurchaseLineQuantity": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }

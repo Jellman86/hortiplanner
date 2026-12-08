@@ -11145,6 +11145,10 @@ export interface components {
             /** Format: uuid */
             suggestedPlantId?: null | string;
             plantMatches?: null | components["schemas"]["MatchedPlant"][];
+            suggestedCommonName?: null | string;
+            suggestedVariety?: null | string;
+            suggestedCategory?: null | string;
+            suggestedVatBand?: null | components["schemas"]["VatBand"];
         };
         DraftSeedDetails: {
             plantQuery: string;
@@ -12256,6 +12260,10 @@ export interface components {
             /** Format: uuid */
             suggestedPlantId: null | string;
             plantMatches: components["schemas"]["MatchedPlant"][];
+            suggestedCommonName?: null | string;
+            suggestedVariety?: null | string;
+            suggestedCategory?: null | string;
+            suggestedVatBand?: null | components["schemas"]["VatBand"];
         };
         ParseSeedLinesRequest: {
             descriptions: string[];
@@ -12492,6 +12500,7 @@ export interface components {
             prices: null | components["schemas"]["PlantPriceDto"][];
             vatBand?: components["schemas"]["VatBand"];
             botanicalName?: null | string;
+            commonName?: null | string;
         };
         /** @enum {unknown} */
         PlantHealthOutcome: "Clear" | "Suspected" | "Released" | null;
@@ -12716,6 +12725,7 @@ export interface components {
         PurchaseLineKind: "Seed" | "Plants" | "Sundries";
         PurchaseRefused: {
             reason: string;
+            message?: null | string;
         };
         PurchaseRequest: {
             /** Format: uuid */
@@ -13125,6 +13135,7 @@ export interface components {
         };
         SeedStockRefused: {
             problem: string;
+            message?: null | string;
         };
         SeedStockResponse: {
             /** Format: uuid */
@@ -13181,6 +13192,8 @@ export interface components {
             isClosed: boolean;
             /** @default false */
             balanceConfirmed: boolean;
+            /** Format: double */
+            purchaseLineQuantity?: null | number | string;
         };
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
@@ -13724,6 +13737,7 @@ export interface components {
             originCountry: string;
             supplierDocumentRef?: null | string;
             notes?: null | string;
+            syncPurchaseLineQuantity?: null | boolean;
         };
         UsePictureRequest: {
             use: boolean;

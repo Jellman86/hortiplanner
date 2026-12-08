@@ -375,7 +375,8 @@ internal static class SpeciesEndpoints
 
         await SpeciesEnricher.FindOrFetchAsync(species, db, sources, configuration, clock, cancellationToken);
 
-        var commonName = string.IsNullOrWhiteSpace(species.CommonName) ? species.ScientificName : species.CommonName;
+        var commonName = Clean(request.CommonName)
+            ?? (string.IsNullOrWhiteSpace(species.CommonName) ? species.ScientificName : species.CommonName);
         var variety = string.IsNullOrWhiteSpace(request.Variety) ? null : request.Variety.Trim();
         var botanicalName = Clean(request.BotanicalName) ?? BotanicalNameFor(species);
 
@@ -455,7 +456,8 @@ internal static class SpeciesEndpoints
         bool ProtectedVariety,
         IReadOnlyList<CatalogueEndpoints.PlantPriceDto>? Prices,
         VatBand VatBand = VatBand.Standard,
-        string? BotanicalName = null);
+        string? BotanicalName = null,
+        string? CommonName = null);
 
     internal sealed record PlantFromSpecies(Guid Id);
 

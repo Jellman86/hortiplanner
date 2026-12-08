@@ -20,7 +20,16 @@ internal static class InvoiceLinePricing
             if (net is not { } cost)
             {
                 // An item whose amount couldn't be read is kept at nought, for the person to fill in.
-                lines.Add(new WorkLine(read.Description, 0) { Quantity = read.Quantity, IsCarriage = read.IsCarriage, UnsureReason = InvoiceReconciler.NoAmount });
+                lines.Add(new WorkLine(read.Description, 0)
+                {
+                    Quantity = read.Quantity,
+                    IsCarriage = read.IsCarriage,
+                    UnsureReason = InvoiceReconciler.NoAmount,
+                    SuggestedCommonName = read.SuggestedCommonName,
+                    SuggestedVariety = read.SuggestedVariety,
+                    SuggestedCategory = read.SuggestedCategory,
+                    SuggestedVatBand = read.SuggestedVatBand,
+                });
                 continue;
             }
 
@@ -43,6 +52,10 @@ internal static class InvoiceLinePricing
                 PrintedBand = band,
                 PrintedVat = read.VatAmount,
                 UnsureReason = Doubt(read, gross, off, cost, band, rates),
+                SuggestedCommonName = read.SuggestedCommonName,
+                SuggestedVariety = read.SuggestedVariety,
+                SuggestedCategory = read.SuggestedCategory,
+                SuggestedVatBand = read.SuggestedVatBand,
             });
         }
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
@@ -202,12 +203,17 @@ internal static class SeedStockEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        if (request.SyncPurchaseLineQuantity == true && !CanSeeCosts(user))
+        {
+            return Task.FromResult<IResult>(TypedResults.StatusCode(StatusCodes.Status403Forbidden));
+        }
+
         if (!IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes))
         {
             return Task.FromResult<IResult>(TypedResults.BadRequest());
         }
 
-        return UpdatePatchAsync(id, _ => (request, null), user, db, cancellationToken);
+        return UpdatePatchAsync(id, _ => (request, null), user, db, cancellationToken, request.SyncPurchaseLineQuantity == true);
     }
 
     internal static async Task<IResult> UpdatePatchAsync(
@@ -215,10 +221,16 @@ internal static class SeedStockEndpoints
         Func<SeedStock, (UpdateSeedStockRequest? Request, string? Error)> buildRequest,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool maySyncPurchase = false)
     {
+        if (maySyncPurchase && !CanSeeCosts(user))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockStockAsync(db, [id], cancellationToken);
+        var lockedPurchaseId = await LockStockForUpdateAsync(id, maySyncPurchase, db, cancellationToken);
 
         if (await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } stock)
         {
@@ -237,8 +249,65 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
-        var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
-        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == id).ToListAsync(cancellationToken);
+        if (request.SyncPurchaseLineQuantity == true && !CanSeeCosts(user))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await ApplyValidatedPatchAsync(stock, request, lockedPurchaseId, user, db, transaction, cancellationToken);
+    }
+
+    private static async Task<Guid?> LockStockForUpdateAsync(
+        Guid stockId,
+        bool maySyncPurchase,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!maySyncPurchase)
+        {
+            await LockStockAsync(db, [stockId], cancellationToken);
+            return null;
+        }
+
+        var purchaseId = await db.SeedStock.AsNoTracking()
+            .Where(row => row.Id == stockId && row.PurchaseLineId != null && row.FinancialVoidedAt == null)
+            .Join(db.PurchaseLines.AsNoTracking(), row => row.PurchaseLineId!.Value, line => line.Id, (_, line) => (Guid?)line.PurchaseId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (purchaseId is not { } pid)
+        {
+            await LockStockAsync(db, [stockId], cancellationToken);
+            return null;
+        }
+
+        // Strict lock order: purchase first, then all linked seed stock rows in ascending ID order.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = {pid} FOR UPDATE", cancellationToken);
+        var purchaseLineIds = await db.PurchaseLines.AsNoTracking()
+            .Where(line => line.PurchaseId == pid)
+            .Select(line => line.Id)
+            .ToArrayAsync(cancellationToken);
+        var linkedIds = purchaseLineIds.Length == 0
+            ? []
+            : await db.SeedStock.AsNoTracking()
+                .Where(row => row.PurchaseLineId != null && purchaseLineIds.Contains(row.PurchaseLineId.Value))
+                .Select(row => row.Id)
+                .ToListAsync(cancellationToken);
+        linkedIds.Add(stockId);
+        await LockStockAsync(db, linkedIds, cancellationToken);
+        return pid;
+    }
+
+    private static async Task<IResult> ApplyValidatedPatchAsync(
+        SeedStock stock,
+        UpdateSeedStockRequest request,
+        Guid? lockedPurchaseId,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var usage = await LoadStandingUsageAsync(db, [stock.Id], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stock.Id).ToListAsync(cancellationToken);
         var balance = Compute(stock, usage, adjustments);
         var roundedInitial = decimal.Round(request.InitialAmount, 3);
 
@@ -252,6 +321,30 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        var syncPlan = request.SyncPurchaseLineQuantity == true
+            ? await PreparePurchaseSyncAsync(stock, request.Unit, roundedInitial, lockedPurchaseId, db, cancellationToken)
+            : default;
+        if (syncPlan.Conflict is not null)
+        {
+            return syncPlan.Conflict;
+        }
+
+        await PersistSeedStockPatchAsync(stock, request, roundedInitial, usage, adjustments, syncPlan, user, db, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task PersistSeedStockPatchAsync(
+        SeedStock stock,
+        UpdateSeedStockRequest request,
+        decimal roundedInitial,
+        List<StandingSeedUsage> usage,
+        List<SeedStockAdjustment> adjustments,
+        (Conflict<SeedStockRefused>? Conflict, Purchase? Purchase, List<SeedStock>? AllStock, Guid? TargetLineId) syncPlan,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
         var canEditInvoiceRefs = CanSeeCosts(user);
         var cleanedSourceRef = Clean(request.SourceReference);
         var preserveRedactedSourceRef = !canEditInvoiceRefs
@@ -265,9 +358,57 @@ internal static class SeedStockEndpoints
             await BackfillUnmeasuredBatchesForSeedsPerPacketAsync(stock, usage, adjustments, UserId(user), db, cancellationToken);
         }
 
+        if (syncPlan.Purchase is not null && syncPlan.TargetLineId is { } lineId && syncPlan.AllStock is not null)
+        {
+            await PurchaseCorrections.ReplaceLineQuantityInTransactionAsync(
+                syncPlan.Purchase,
+                lineId,
+                (int)roundedInitial,
+                UserId(user),
+                DateTimeOffset.UtcNow,
+                syncPlan.AllStock,
+                db,
+                cancellationToken);
+            return;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.NoContent();
+    }
+
+    private static async Task<(Conflict<SeedStockRefused>? Conflict, Purchase? Purchase, List<SeedStock>? AllStock, Guid? TargetLineId)> PreparePurchaseSyncAsync(
+        SeedStock stock,
+        SeedStockUnit targetUnit,
+        decimal roundedInitial,
+        Guid? lockedPurchaseId,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (targetUnit != SeedStockUnit.Packets)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("PurchaseSyncRequiresPackets", "Only seed stock tracked in packets can update the linked purchase quantity.")), null, null, null);
+        }
+
+        if (roundedInitial < 1m || roundedInitial > MaxAmount || decimal.Truncate(roundedInitial) != roundedInitial)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("PurchaseQuantityMustBeWhole", "Linked invoice quantities must be a whole number of packets.")), null, null, null);
+        }
+
+        if (stock.PurchaseLineId is not { } lineId || stock.FinancialVoidedAt is not null || lockedPurchaseId is not { } pid)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("NotLinkedToActivePurchase", "This seed stock is not linked to an active purchase invoice.")), null, null, null);
+        }
+
+        var purchase = await db.Purchases.Include(p => p.Lines).SingleOrDefaultAsync(p => p.Id == pid, cancellationToken);
+        if (purchase is not { VoidedAt: null } || !purchase.Lines.Any(line => line.Id == lineId))
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("NotLinkedToActivePurchase", "The linked purchase has already been voided or replaced.")), null, null, null);
+        }
+
+        var purchaseLineIds = purchase.Lines.Select(line => line.Id).ToArray();
+        var allPurchaseStock = await db.SeedStock
+            .Where(row => row.PurchaseLineId != null && purchaseLineIds.Contains(row.PurchaseLineId.Value))
+            .ToListAsync(cancellationToken);
+        return (null, purchase, allPurchaseStock, lineId);
     }
 
     private static Conflict<SeedStockRefused>? ValidateStockQuantityUpdate(
@@ -993,7 +1134,8 @@ internal static class SeedStockEndpoints
         DateOnly? SowBy = null,
         string OriginCountry = "GB",
         string? SupplierDocumentRef = null,
-        string? Notes = null);
+        string? Notes = null,
+        bool? SyncPurchaseLineQuantity = null);
 
     internal sealed record AdjustSeedStockRequest(
         Guid AdjustmentId,
@@ -1012,7 +1154,7 @@ internal static class SeedStockEndpoints
 
     internal sealed record SeedStockCreated(Guid Id);
 
-    internal sealed record SeedStockRefused(string Problem);
+    internal sealed record SeedStockRefused(string Problem, string? Message = null);
 
     internal sealed record ConfirmSeedBalanceRequest(Guid RequestId, decimal RemainingAmount, int? SeedsPerPacket = null, string? Note = null);
 

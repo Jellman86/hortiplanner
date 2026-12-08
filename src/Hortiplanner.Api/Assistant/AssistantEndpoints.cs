@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (with event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays", "Seed store (editable packet counts & stock adjustments)", "Places", "Search" };
+        var production = new List<string> { "Production lifecycles (with event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays", context.IsOwner ? "Seed store (editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (editable packet counts & stock adjustments)", "Places", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");
@@ -709,7 +709,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            money.Add("Purchases (with automatic Seed store name cleaning, e-commerce tag stripping and plant matching)");
+            money.Add("Purchases (with structured seed-line plant suggestions, inline Create new plant, e-commerce tag stripping, plant matching and invoice-to-seed-stock packet quantity sync)");
         }
 
         if (!off.Contains(NurseryFeature.Invoices))

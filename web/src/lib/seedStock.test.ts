@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  canSyncLinkedInvoiceQuantity,
   filterSeedStock,
   formatSeedAmount,
   formatSeedRemaining,
   formatSeedRemainingCompact,
+  isWholePacketCount,
+  linkedInvoiceQuantitySentence,
   needsCheckingReasons,
+  parsePositiveDecimal,
+  seedStockUpdateProblem,
   sowingUsedAmount,
   type SeedStockItem,
 } from "./seedStock";
@@ -206,5 +211,75 @@ describe("seedStock helpers", () => {
         seedsPerPacket: 1,
       }),
     ).toBe(1);
+  });
+
+  it("formats linked invoice quantity notes and enforces owner-only packet sync eligibility", () => {
+    expect(linkedInvoiceQuantitySentence(1, "SO017329825")).toBe(
+      "Invoice SO017329825 currently says 1 packet.",
+    );
+    expect(linkedInvoiceQuantitySentence(4, "SO017329825")).toBe(
+      "Invoice SO017329825 currently says 4 packets.",
+    );
+    expect(linkedInvoiceQuantitySentence(2, null)).toBe(
+      "The linked purchase currently says 2 packets.",
+    );
+    expect(linkedInvoiceQuantitySentence(null, "SO017329825")).toBeNull();
+
+    const linked = baseItem({
+      purchaseId: "pur-1",
+      purchaseLineId: "line-1",
+      purchaseLineQuantity: 1,
+    });
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Packets", true)).toBe(
+      true,
+    );
+    expect(canSyncLinkedInvoiceQuantity(false, linked, "Packets", true)).toBe(
+      false,
+    );
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Grams", true)).toBe(
+      false,
+    );
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Packets", false)).toBe(
+      false,
+    );
+    expect(
+      canSyncLinkedInvoiceQuantity(
+        true,
+        baseItem({ purchaseLineId: "line-1", financialVoided: true }),
+        "Packets",
+        true,
+      ),
+    ).toBe(false);
+
+    expect(isWholePacketCount("4")).toBe(true);
+    expect(isWholePacketCount("4.0")).toBe(true);
+    expect(isWholePacketCount("2.5")).toBe(false);
+    expect(isWholePacketCount("0")).toBe(false);
+    expect(isWholePacketCount("0x10")).toBe(false);
+    expect(isWholePacketCount("1e2")).toBe(false);
+
+    expect(parsePositiveDecimal("4.5")).toBe(4.5);
+    expect(parsePositiveDecimal("0x10")).toBeNull();
+    expect(parsePositiveDecimal("1e2")).toBeNull();
+    expect(parsePositiveDecimal("-1")).toBeNull();
+    expect(parsePositiveDecimal("0")).toBeNull();
+
+    expect(seedStockUpdateProblem(403, null, linked)).toContain(
+      "Only the nursery owner",
+    );
+    expect(
+      seedStockUpdateProblem(
+        409,
+        { problem: "PurchaseQuantityMustBeWhole" },
+        linked,
+      ),
+    ).toContain("whole number of packets");
+    expect(
+      seedStockUpdateProblem(
+        409,
+        { problem: "NotLinkedToActivePurchase" },
+        linked,
+      ),
+    ).toContain("active purchase invoice");
   });
 });

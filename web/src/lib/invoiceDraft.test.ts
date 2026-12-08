@@ -538,6 +538,10 @@ describe("seed stock ingestion fields in draftFormLines", () => {
             suggestedPlantId: "0193a6f0-0000-7000-8000-000000000101",
             plantMatches: matches,
             seedDetails,
+            suggestedCommonName: "Tomato",
+            suggestedVariety: "Sweet Aperitif",
+            suggestedCategory: "Vegetable",
+            suggestedVatBand: "Zero",
           }),
         ],
       }),
@@ -549,5 +553,9 @@ describe("seed stock ingestion fields in draftFormLines", () => {
     expect(seedRow.plantId).toBe("0193a6f0-0000-7000-8000-000000000101");
     expect(seedRow.plantMatches).toHaveLength(2);
     expect(seedRow.seedDetails?.inlinePassport?.originCountry).toBe("GB");
+    expect(seedRow.suggestedCommonName).toBe("Tomato");
+    expect(seedRow.suggestedVariety).toBe("Sweet Aperitif");
+    expect(seedRow.suggestedCategory).toBe("Vegetable");
+    expect(seedRow.suggestedVatBand).toBe("Zero");
   });
 });

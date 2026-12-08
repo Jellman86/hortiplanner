@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
 using Hortiplanner.Api.Buying;
+using Hortiplanner.Api.Catalogue;
+using Hortiplanner.Api.Data;
 using Xunit;
 
 namespace Hortiplanner.Tests;
@@ -543,5 +546,120 @@ public sealed class InvoiceParserImprovementsTests
 
         var numericSku = SeedLineParser.Parse("43731 Tomato Moneymaker 50 Seeds");
         Assert.Equal(50, numericSku.SeedsPerPacket);
+    }
+
+    [Fact]
+    public void Seed_plant_suggester_extracts_structured_common_name_variety_category_and_vat_band()
+    {
+        var sweetPea = SeedPlantSuggester.Suggest(
+            "Sweet Pea 'Mammoth Mixed' 50 Seeds",
+            SeedLineParser.Parse("Sweet Pea 'Mammoth Mixed' 50 Seeds"));
+        Assert.Equal("Sweet Pea", sweetPea.CommonName);
+        Assert.Equal("Mammoth Mixed", sweetPea.Variety);
+        Assert.Equal("Climber", sweetPea.Category);
+        Assert.Equal(VatBand.Standard, sweetPea.VatBand);
+
+        var tomato = SeedPlantSuggester.Suggest(
+            "Tomato Sungold F1 20 Seeds",
+            SeedLineParser.Parse("Tomato Sungold F1 20 Seeds"));
+        Assert.Equal("Tomato", tomato.CommonName);
+        Assert.Equal("Sungold F1", tomato.Variety);
+        Assert.Equal("Vegetable", tomato.Category);
+        Assert.Equal(VatBand.Zero, tomato.VatBand);
+
+        var basil = SeedPlantSuggester.Suggest(
+            "Basil Genovese 500 Organic Seeds",
+            SeedLineParser.Parse("Basil Genovese 500 Organic Seeds"));
+        Assert.Equal("Basil", basil.CommonName);
+        Assert.Equal("Genovese", basil.Variety);
+        Assert.Equal("Herb", basil.Category);
+        Assert.Equal(VatBand.Zero, basil.VatBand);
+
+        var aiOverride = SeedPlantSuggester.Suggest(
+            "SWEET PEA MAMMOTH MIXED 30 SEEDS",
+            SeedLineParser.Parse("SWEET PEA MAMMOTH MIXED 30 SEEDS"),
+            aiCommonName: "Sweet Pea",
+            aiVariety: "'Mammoth Mixed'",
+            aiCategory: "annual",
+            aiVatBand: VatBand.Standard);
+        Assert.Equal("Sweet Pea", aiOverride.CommonName);
+        Assert.Equal("Mammoth Mixed", aiOverride.Variety);
+        Assert.Equal("Annual", aiOverride.Category);
+        Assert.Equal(VatBand.Standard, aiOverride.VatBand);
+    }
+
+    [Fact]
+    public void Ai_invoice_reader_parses_structured_plant_suggestions_from_tool_reply()
+    {
+        const string toolArgs = """
+            {"supplierName":"Meadow Seeds Ltd","reference":"INV-445","date":"2026-11-12","printedTotal":6.50,"lines":[
+              {"description":"Sweet Pea 'Mammoth Mixed' 50 Seeds","quantity":2,"lineNet":4.00,"vatCode":"S","suggestedCommonName":"Sweet Pea","suggestedVariety":"\"Mammoth Mixed\"","suggestedCategory":"Climber","suggestedVatBand":"Standard"},
+              {"description":"Tomato Sungold 20 Seeds","quantity":1,"lineNet":2.50,"vatCode":"Z","suggestedCommonName":"Tomato","suggestedVariety":"'Sungold'","suggestedCategory":"Vegetable","suggestedVatBand":"Zero"}
+            ]}
+            """;
+
+        var reply = new JsonObject
+        {
+            ["choices"] = new JsonArray(new JsonObject
+            {
+                ["message"] = new JsonObject
+                {
+                    ["tool_calls"] = new JsonArray(new JsonObject
+                    {
+                        ["function"] = new JsonObject { ["name"] = "read_invoice", ["arguments"] = toolArgs },
+                    }),
+                },
+            }),
+        };
+
+        var reading = AiInvoiceReader.ParseReply(reply, string.Empty);
+        Assert.NotNull(reading);
+        Assert.Equal(2, reading.Lines.Count);
+        Assert.Equal("Sweet Pea", reading.Lines[0].SuggestedCommonName);
+        Assert.Equal("Mammoth Mixed", reading.Lines[0].SuggestedVariety);
+        Assert.Equal("Climber", reading.Lines[0].SuggestedCategory);
+        Assert.Equal(VatBand.Standard, reading.Lines[0].SuggestedVatBand);
+        Assert.Equal("Tomato", reading.Lines[1].SuggestedCommonName);
+        Assert.Equal("Sungold", reading.Lines[1].SuggestedVariety);
+        Assert.Equal("Vegetable", reading.Lines[1].SuggestedCategory);
+        Assert.Equal(VatBand.Zero, reading.Lines[1].SuggestedVatBand);
+    }
+
+    [Fact]
+    public void Plant_matcher_uses_structured_common_name_and_variety_without_picking_wrong_cultivar()
+    {
+        var sungold = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Tomato", "Sungold", "Solanum lycopersicum");
+        var moneymaker = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Tomato", "Moneymaker", "Solanum lycopersicum");
+        var sweetPeaMammoth = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Sweet Pea", "Mammoth Mixed", "Lathyrus odoratus");
+        var matcher = new PlantMatcher([sungold, moneymaker, sweetPeaMammoth]);
+
+        var pluralMatch = matcher.Match("Tomatoes Sungold", null, "Tomato", "Sungold");
+        Assert.Equal(sungold.Id, pluralMatch.SuggestedPlantId);
+
+        var differentVariety = matcher.Match("Tomato Alicante", "Solanum lycopersicum", "Tomato", "Alicante");
+        Assert.Null(differentVariety.SuggestedPlantId);
+        Assert.Contains(differentVariety.Candidates, candidate => candidate.Id == sungold.Id);
+
+        var sweetPeaMatch = matcher.Match("Lathyrus Sweet Pea Mammoth Mixed", null, "Sweet Pea", "Mammoth Mixed");
+        Assert.Equal(sweetPeaMammoth.Id, sweetPeaMatch.SuggestedPlantId);
+
+        Assert.Null(SeedPlantSuggester.ParseVatBand("EXEMPT"));
+    }
+
+    [Fact]
+    public void Plant_matcher_does_not_auto_link_subset_common_names_to_a_different_species()
+    {
+        var sweetPea = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Sweet Pea", null, "Lathyrus odoratus");
+        var appleMint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Apple Mint", null, "Mentha suaveolens");
+        var mint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Mint", null, "Mentha spicata");
+
+        var peasOnlySweetPea = new PlantMatcher([sweetPea]).Match("Peas", null, "Pea", null);
+        Assert.Null(peasOnlySweetPea.SuggestedPlantId);
+
+        var mintOnlyAppleMint = new PlantMatcher([appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Null(mintOnlyAppleMint.SuggestedPlantId);
+
+        var mintExactWins = new PlantMatcher([mint, appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Equal(mint.Id, mintExactWins.SuggestedPlantId);
     }
 }

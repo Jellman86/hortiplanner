@@ -33,6 +33,10 @@
     unsureSentence,
     type ReadNotice,
   } from "../../lib/invoiceDraft";
+  import {
+    buildSeedLinePlantDraft,
+    type SeedLinePlantDraft,
+  } from "../../lib/plantCreation";
   import { correctionProblem } from "../../lib/purchaseCorrection";
   import { purchaseLineKinds } from "../../lib/purchaseLines";
   import {
@@ -82,6 +86,7 @@
   import WizardSteps from "../WizardSteps.svelte";
   import LifecyclePathway from "./LifecyclePathway.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
+  import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
@@ -122,6 +127,10 @@
     seedStockDescription?: string;
     plantId?: string;
     plantMatches?: readonly Schemas["MatchedPlant"][];
+    suggestedCommonName?: string | null;
+    suggestedVariety?: string | null;
+    suggestedCategory?: string | null;
+    suggestedVatBand?: Schemas["VatBand"] | null;
     seedEdited?: boolean;
   }
 
@@ -134,6 +143,14 @@
   let purchases = $state<Purchase[]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let plants = $state<Schemas["PlantResponse"][]>([]);
+  let createPlantLineKey = $state<string | null>(null);
+  let createPlantInitial = $state<SeedLinePlantDraft>({
+    commonName: "",
+    variety: "",
+    botanicalName: "",
+    category: "",
+    vatBand: "Standard",
+  });
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
   let view = $state<"list" | "form" | "detail">("list");
@@ -1081,6 +1098,10 @@
       if (!target || target.kind !== "Seed") return;
       target.seedDetails = parsed.seedDetails;
       target.plantMatches = parsed.plantMatches;
+      target.suggestedCommonName = parsed.suggestedCommonName ?? null;
+      target.suggestedVariety = parsed.suggestedVariety ?? null;
+      target.suggestedCategory = parsed.suggestedCategory ?? null;
+      target.suggestedVatBand = parsed.suggestedVatBand ?? null;
       if (!target.seedEdited) {
         target.seedStockDescription = parsed.seedDetails.displayName ?? "";
       }
@@ -1090,6 +1111,27 @@
     } catch {
       // Ignore parse-seed-lines lookup failures so manual entry stays unblocked.
     }
+  }
+
+  function openCreatePlantModal(line: FormLine) {
+    createPlantInitial = buildSeedLinePlantDraft(line);
+    createPlantLineKey = line.key;
+  }
+
+  function handleInlinePlantCreated(created: Schemas["PlantResponse"]) {
+    plants = [...plants.filter((p) => p.id !== created.id), created].sort(
+      (a, b) =>
+        plantName(a.commonName, a.variety).localeCompare(
+          plantName(b.commonName, b.variety),
+        ),
+    );
+    if (createPlantLineKey) {
+      const target = lines.find((item) => item.key === createPlantLineKey);
+      if (target) {
+        target.plantId = created.id;
+      }
+    }
+    createPlantLineKey = null;
   }
 
   function reset() {
@@ -1238,8 +1280,14 @@
               ? "detail"
               : "list";
           } else {
-            const reason = (error as { reason?: string } | undefined)?.reason;
-            problem = correctionProblem(response.status, reason);
+            const refused = error as
+              { reason?: string; message?: string } | undefined;
+            const reason = refused?.reason;
+            problem = correctionProblem(
+              response.status,
+              reason,
+              refused?.message,
+            );
 
             if (response.status === 404 || reason === "IdInUse") {
               await load();
@@ -1871,41 +1919,53 @@
                                   "Clean name for Seed store")}
                             />
                           </label>
-                          <label>
-                            Match to plant (optional)
-                            <select bind:value={line.plantId}>
-                              <option value="">Match later in Seed store</option
-                              >
-                              {#if matches.length > 0}
-                                <optgroup label="Suggested matches">
-                                  {#each matches as candidate (candidate.id)}
-                                    <option value={candidate.id}
-                                      >{plantName(
-                                        candidate.commonName,
-                                        candidate.variety,
-                                      )}{candidate.botanicalName
-                                        ? ` (${candidate.botanicalName})`
-                                        : ""}</option
-                                    >
-                                  {/each}
-                                </optgroup>
-                              {/if}
-                              {#if otherPlants.length > 0}
-                                <optgroup label="All nursery plants">
-                                  {#each otherPlants as plant (plant.id)}
-                                    <option value={plant.id}
-                                      >{plantName(
-                                        plant.commonName,
-                                        plant.variety,
-                                      )}{plant.botanicalName
-                                        ? ` (${plant.botanicalName})`
-                                        : ""}</option
-                                    >
-                                  {/each}
-                                </optgroup>
-                              {/if}
-                            </select>
-                          </label>
+                          <div class="seed-plant-row">
+                            <label class="seed-plant-select">
+                              Match to plant (optional)
+                              <select bind:value={line.plantId}>
+                                <option value=""
+                                  >Match later in Seed store</option
+                                >
+                                {#if matches.length > 0}
+                                  <optgroup label="Suggested matches">
+                                    {#each matches as candidate (candidate.id)}
+                                      <option value={candidate.id}
+                                        >{plantName(
+                                          candidate.commonName,
+                                          candidate.variety,
+                                        )}{candidate.botanicalName
+                                          ? ` (${candidate.botanicalName})`
+                                          : ""}</option
+                                      >
+                                    {/each}
+                                  </optgroup>
+                                {/if}
+                                {#if otherPlants.length > 0}
+                                  <optgroup label="All nursery plants">
+                                    {#each otherPlants as plant (plant.id)}
+                                      <option value={plant.id}
+                                        >{plantName(
+                                          plant.commonName,
+                                          plant.variety,
+                                        )}{plant.botanicalName
+                                          ? ` (${plant.botanicalName})`
+                                          : ""}</option
+                                      >
+                                    {/each}
+                                  </optgroup>
+                                {/if}
+                              </select>
+                            </label>
+                            <button
+                              type="button"
+                              class="secondary create-plant-btn"
+                              disabled={busy || reading}
+                              onclick={() => openCreatePlantModal(line)}
+                            >
+                              <Plus size={16} aria-hidden="true" />
+                              Create new plant
+                            </button>
+                          </div>
                           {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
                             <p class="muted kind-hint">
                               Saved to Seed store{#if line.seedDetails?.supplierCode}
@@ -2054,6 +2114,12 @@
                             if (line.kind === "Plants") {
                               line.kind = "Seed";
                               line.kindSuggested = false;
+                              if (
+                                !line.seedDetails &&
+                                line.description.trim()
+                              ) {
+                                void enrichSeedLine(line.key);
+                              }
                             }
                           }
                         }}
@@ -2221,6 +2287,14 @@
         {/if}
       </div>
     </div>
+
+    <QuickPlantCreateModal
+      open={createPlantLineKey !== null}
+      initial={createPlantInitial}
+      vatRates={ratesKnown ? formRates : null}
+      onCreated={handleInlinePlantCreated}
+      onClose={() => (createPlantLineKey = null)}
+    />
   {:else}
     <h1>Purchases</h1>
     <HubNav page="purchases" />
@@ -3029,6 +3103,29 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface-subtle);
+  }
+
+  .seed-plant-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  .seed-plant-select {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .create-plant-btn {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .create-plant-btn {
+      width: 100%;
+    }
   }
 
   .review-seed-note {

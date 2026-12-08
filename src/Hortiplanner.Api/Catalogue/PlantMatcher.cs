@@ -27,21 +27,32 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
         return new PlantMatcher(plants);
     }
 
-    public PlantMatchResult Match(string? query, string? botanicalHint = null)
+    public PlantMatchResult Match(
+        string? query,
+        string? botanicalHint = null,
+        string? suggestedCommonName = null,
+        string? suggestedVariety = null)
     {
         var tokens = Tokenise(query);
+        var commonTokens = Tokenise(suggestedCommonName);
+        var varietyTokens = Tokenise(suggestedVariety);
         var normalisedBotanical = NormaliseBotanical(botanicalHint);
-        if ((tokens.Count == 0 && normalisedBotanical is null) || activePlants.Count == 0)
+        if ((tokens.Count == 0 && commonTokens.Count == 0 && varietyTokens.Count == 0 && normalisedBotanical is null) || activePlants.Count == 0)
         {
             return new PlantMatchResult(null, []);
         }
 
         var scored = new List<(MatchedPlant Plant, int Score)>();
         var fullQuery = string.Join(' ', tokens);
+        var structured = new StructuredQuery(
+            Normalise(suggestedCommonName),
+            Normalise(suggestedVariety),
+            commonTokens,
+            varietyTokens);
 
         foreach (var plant in activePlants)
         {
-            var score = ScoreWithBotanical(plant, fullQuery, tokens, normalisedBotanical);
+            var score = ScoreCandidate(plant, fullQuery, tokens, structured, normalisedBotanical);
             if (score > 0)
             {
                 scored.Add((plant, score));
@@ -64,9 +75,112 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
         return new PlantMatchResult(suggested, top);
     }
 
-    private static int ScoreWithBotanical(MatchedPlant plant, string fullQuery, HashSet<string> queryTokens, string? normalisedBotanical)
+    private sealed record StructuredQuery(
+        string? CommonName,
+        string? Variety,
+        HashSet<string> CommonTokens,
+        HashSet<string> VarietyTokens);
+
+    private static int ScoreCandidate(
+        MatchedPlant plant,
+        string fullQuery,
+        HashSet<string> queryTokens,
+        StructuredQuery structured,
+        string? normalisedBotanical)
     {
-        var baseScore = queryTokens.Count == 0 ? 0 : Score(plant, fullQuery, queryTokens);
+        var queryScore = queryTokens.Count == 0 ? 0 : Score(plant, fullQuery, queryTokens);
+        var structuredScore = ScoreStructured(plant, structured);
+        var combined = Math.Max(queryScore, structuredScore);
+
+        // Guard cultivar identity when a specific variety was parsed: never auto-pick a plant with a different cultivar.
+        if (structured.Variety is not null && !CultivarCompatible(plant, structured))
+        {
+            combined = Math.Min(combined, 75);
+        }
+
+        return ApplyBotanicalBoost(plant, combined, normalisedBotanical);
+    }
+
+    private static int ScoreStructured(MatchedPlant plant, StructuredQuery structured)
+    {
+        if (structured.CommonName is null && structured.Variety is null)
+        {
+            return 0;
+        }
+
+        var plantCommon = Normalise(plant.CommonName);
+        var plantVariety = Normalise(plant.Variety);
+        var commonExact = structured.CommonName is not null && string.Equals(plantCommon, structured.CommonName, StringComparison.Ordinal);
+        var varietyExact = structured.Variety is not null && string.Equals(plantVariety, structured.Variety, StringComparison.Ordinal);
+
+        if (commonExact && structured.Variety is not null && varietyExact)
+        {
+            return 100;
+        }
+
+        if (commonExact && structured.Variety is null && plantVariety is null)
+        {
+            return 96;
+        }
+
+        var plantCommonTokens = Tokenise(plant.CommonName);
+        var plantVarietyTokens = Tokenise(plant.Variety);
+        var commonTokenExact = commonExact || (plantCommonTokens.Count > 0 && structured.CommonTokens.Count > 0
+            && plantCommonTokens.SetEquals(structured.CommonTokens));
+        var commonSubset = !commonTokenExact && plantCommonTokens.Count > 0 && structured.CommonTokens.Count > 0
+            && (plantCommonTokens.All(structured.CommonTokens.Contains) || structured.CommonTokens.All(plantCommonTokens.Contains));
+        var varietyMatch = varietyExact || (plantVarietyTokens.Count > 0 && structured.VarietyTokens.Count > 0
+            && plantVarietyTokens.SetEquals(structured.VarietyTokens));
+
+        if (commonTokenExact && varietyMatch)
+        {
+            return 96;
+        }
+
+        if (commonSubset && varietyMatch)
+        {
+            return 82;
+        }
+
+        if (varietyMatch && structured.CommonName is null)
+        {
+            return 78;
+        }
+
+        if (commonTokenExact)
+        {
+            return plantVariety is null && structured.Variety is null ? 92 : 60;
+        }
+
+        if (commonSubset)
+        {
+            return plantVariety is null && structured.Variety is null ? 70 : 55;
+        }
+
+        return 0;
+    }
+
+    private static bool CultivarCompatible(MatchedPlant plant, StructuredQuery structured)
+    {
+        var plantVariety = Normalise(plant.Variety);
+        if (plantVariety is null)
+        {
+            return false;
+        }
+
+        if (string.Equals(plantVariety, structured.Variety, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var plantTokens = Tokenise(plant.Variety);
+        return plantTokens.Count > 0
+            && structured.VarietyTokens.Count > 0
+            && plantTokens.SetEquals(structured.VarietyTokens);
+    }
+
+    private static int ApplyBotanicalBoost(MatchedPlant plant, int baseScore, string? normalisedBotanical)
+    {
         if (normalisedBotanical is null || NormaliseBotanical(plant.BotanicalName) is not { } plantBotanical)
         {
             return baseScore;
@@ -181,6 +295,26 @@ internal sealed class PlantMatcher(IReadOnlyList<PlantMatcher.MatchedPlant> acti
         return new string(cleaned)
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(token => token.Length > 1 && token is not ("seed" or "seeds" or "f1" or "org" or "organic" or "hot" or "dwarf"))
+            .Select(NormaliseToken)
             .ToHashSet(StringComparer.Ordinal);
     }
+
+    private static string NormaliseToken(string token) => token switch
+    {
+        "tomatoes" => "tomato",
+        "chili" or "chilis" or "chillies" => "chilli",
+        "peppers" => "pepper",
+        "peas" => "pea",
+        "beans" => "bean",
+        "strawberries" => "strawberry",
+        "poppies" => "poppy",
+        "onions" => "onion",
+        "carrots" => "carrot",
+        "leeks" => "leek",
+        "courgettes" => "courgette",
+        "marigolds" => "marigold",
+        "sunflowers" => "sunflower",
+        "pansies" => "pansy",
+        _ => token,
+    };
 }

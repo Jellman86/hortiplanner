@@ -273,6 +273,7 @@ internal static partial class AssistantTools
             needsCheckingReasons = reasons,
             // Business / financial fields strictly present only when ShareBusinessData is active.
             purchaseId = context.ShareBusinessData ? item.PurchaseId : null,
+            purchaseLineQuantity = context.ShareBusinessData ? item.PurchaseLineQuantity : null,
             supplierDocumentRef = context.ShareBusinessData ? item.SupplierDocumentRef : null,
             netCost = context.ShareBusinessData ? item.NetCost : null,
             vat = context.ShareBusinessData ? item.Vat : null,
