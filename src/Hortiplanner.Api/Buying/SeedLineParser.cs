@@ -581,12 +581,22 @@ internal static partial class SeedLineParser
 
     private static (int Count, int Index, int Length, string KeepWord)? MatchSeedCount(string text)
     {
-        // Prefer explicit "1100x ..." or leading bare "700 ... Seeds" counts when "seeds" appears, keeping cultivar numbers like "Great Lakes 118 Seeds" intact.
+        // Prefer explicit "1100x ..." or leading bare "700 ... Seeds" counts when "seeds" appears, keeping cultivar numbers like "Great Lakes 118 Seeds" intact,
+        // unless a small leading pack multiplier ("3x Cosmos 100 Seeds") is followed by an explicit larger seed count.
         if (SeedsWordRegex().IsMatch(text))
         {
             if (LeadingMultiplySeedRegex().Match(text) is { Success: true } leading
                 && TryParseSeedCount(leading.Groups["count"].Value, out var leadingCount))
             {
+                var remainder = text[(leading.Index + leading.Length)..];
+                if (leadingCount <= 20
+                    && MatchExplicitSeedPattern(remainder) is { } explicitMatch
+                    && explicitMatch.Count > leadingCount
+                    && IsLikelyPacketSeedCount(remainder, explicitMatch))
+                {
+                    return (explicitMatch.Count, leading.Index + leading.Length + explicitMatch.Index, explicitMatch.Length, explicitMatch.KeepWord);
+                }
+
                 return (leadingCount, leading.Index, leading.Length, string.Empty);
             }
 
@@ -599,11 +609,35 @@ internal static partial class SeedLineParser
             }
         }
 
-        foreach (var pattern in new[] { ExplicitXSeedsRegex(), SeedsAfterCountRegex(), ExplicitSeedsRegex() })
+        return MatchExplicitSeedPattern(text) is { } found
+            ? (found.Count, found.Index, found.Length, found.KeepWord)
+            : null;
+    }
+
+    private static bool IsLikelyPacketSeedCount(string text, (int Count, int Index, int Length, string KeepWord, bool Unambiguous) match)
+    {
+        if (match.Unambiguous || match.Count % 5 == 0)
+        {
+            return true;
+        }
+
+        var prefix = text[..match.Index].TrimEnd();
+        return prefix.Length > 0 && prefix[^1] is '-' or '\u2013' or '\u2014' or ',' or '(' or ':' or '/';
+    }
+
+    private static (int Count, int Index, int Length, string KeepWord, bool Unambiguous)? MatchExplicitSeedPattern(string text)
+    {
+        var patterns = new (Regex Pattern, bool Unambiguous)[]
+        {
+            (ExplicitXSeedsRegex(), true),
+            (SeedsAfterCountRegex(), true),
+            (ExplicitSeedsRegex(), false),
+        };
+        foreach (var (pattern, unambiguous) in patterns)
         {
             if (pattern.Match(text) is { Success: true } match && TryParseSeedCount(match.Groups["count"].Value, out var count))
             {
-                return (count, match.Index, match.Length, match.Groups["keep"].Value.Trim());
+                return (count, match.Index, match.Length, match.Groups["keep"].Value.Trim(), unambiguous);
             }
         }
 

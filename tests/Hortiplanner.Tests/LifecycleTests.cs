@@ -242,6 +242,159 @@ public sealed class LifecycleTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Timeline_enriches_multi_packet_progress_work_details_receipts_and_place_media()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (siteId, benchId, otherSiteId) = await SetupPlacePhotoAndOutlinesAsync(nursery.Owner);
+
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Kings Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Tomato", variety = "Alicante", botanicalName = "Solanum lycopersicum", xylellaHost = true, protectedVariety = false, vatBand = "Zero" })).GetProperty("id").GetGuid();
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = Today.AddDays(-10),
+            reference = "KS-3PK",
+            lines = new object[] { new { description = "Tomato Alicante 100 Seeds", quantity = 3, netCost = 9.00m, vat = 0m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+
+        Guid receiptId;
+        using (var receipt = new ByteArrayContent([0x25, 0x50, 0x44, 0x46, 0x2D, 1]))
+        {
+            using var uploaded = await nursery.Owner.PostAsync(Route($"/api/purchases/{purchaseId}/receipts"), receipt, Cancellation);
+            Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+            receiptId = Json(await uploaded.Content.ReadAsStringAsync(Cancellation)).GetProperty("id").GetGuid();
+        }
+
+        var stockId = Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={purchaseId}"), Cancellation)).EnumerateArray())
+            .GetProperty("id").GetGuid();
+
+        var (batch1Id, container1Id) = await SowWholePacketAsync(nursery.Owner, plantId, stockId, daysAgo: 8);
+        _ = await SowWholePacketAsync(nursery.Owner, plantId, stockId, daysAgo: 7);
+
+        await RecordRichWorkEventsAsync(nursery.Owner, container1Id, batch1Id, benchId, stockId);
+
+        var ownerTimeline = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation))
+            .GetProperty("timeline").EnumerateArray().ToList();
+        var staffTimeline = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation))
+            .GetProperty("timeline").EnumerateArray().ToList();
+
+        AssertRichTimeline(ownerTimeline, staffTimeline, purchaseId, receiptId, benchId, siteId, otherSiteId);
+    }
+
+    private static async Task<(Guid BatchId, Guid ContainerId)> SowWholePacketAsync(HttpClient owner, Guid plantId, Guid stockId, int daysAgo)
+    {
+        var payload = Json(await PostForTextAsync(owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-daysAgo),
+            plantId,
+            source = "SeedLot",
+            originCountry = "GB",
+            quantity = 40,
+            containerKind = "Tray",
+            sownAs = "Packet",
+            packetShare = "Whole",
+            seedStockId = stockId,
+            seedStockUsed = 1m,
+        }));
+        return (payload.GetProperty("batchId").GetGuid(), payload.GetProperty("containerId").GetGuid());
+    }
+
+    private static async Task<(Guid SiteId, Guid BenchId, Guid OtherSiteId)> SetupPlacePhotoAndOutlinesAsync(HttpClient owner)
+    {
+        var siteId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Glasshouse 1", kind = "Site" })).GetProperty("id").GetGuid();
+        var benchId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Bench A", kind = "Bench", parentId = siteId })).GetProperty("id").GetGuid();
+        var otherSiteId = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Far Site", kind = "Site" })).GetProperty("id").GetGuid();
+        using (var photo = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]))
+        {
+            Assert.Equal(HttpStatusCode.Created, (await owner.PostAsync(Route($"/api/catalogue-photos/Location/{siteId}"), photo, Cancellation)).StatusCode);
+        }
+
+        using (var siteOutline = await owner.PutAsJsonAsync(Route($"/api/locations/{siteId}/outline"), new
+        {
+            points = new double[][] { [53.0823, -1.5432], [53.0824, -1.5428], [53.0821, -1.5427], [53.0820, -1.5431] },
+            onPicture = false,
+        }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, siteOutline.StatusCode);
+        }
+
+        using (var benchOutline = await owner.PutAsJsonAsync(Route($"/api/locations/{benchId}/outline"), new
+        {
+            points = new double[][] { [53.08232, -1.54310], [53.08236, -1.54295], [53.08222, -1.54290], [53.08218, -1.54305] },
+            onPicture = false,
+        }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, benchOutline.StatusCode);
+        }
+
+        using (var otherOutline = await owner.PutAsJsonAsync(Route($"/api/locations/{otherSiteId}/outline"), new
+        {
+            points = new double[][] { [54.1, -2.5], [54.11, -2.49], [54.09, -2.48], [54.08, -2.5] },
+            onPicture = false,
+        }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, otherOutline.StatusCode);
+        }
+
+        return (siteId, benchId, otherSiteId);
+    }
+
+    private static async Task RecordRichWorkEventsAsync(HttpClient owner, Guid containerId, Guid batchId, Guid benchId, Guid stockId)
+    {
+        var baseTime = DateTimeOffset.UtcNow;
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/move", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-6), locationId = benchId }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/treatments", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-5), product = "SB Plant Invigorator", dose = "5 ml/L", area = "Bench A" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/notes", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-4), note = "Strong true leaves" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/plant-health", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-3), outcome = "Suspected", findings = "Spot check on lower leaf" }));
+        var holdId = (await owner.GetFromJsonAsync<JsonElement>(Route($"/api/containers/{containerId}/plant-health"), Cancellation)).GetProperty("releaseHoldId").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/plant-health", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-2), outcome = "Released", findings = "Lab check clear", holdId }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/count", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-2).AddHours(6), batchId, counted = 40 }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/losses", new { eventId = Guid.CreateVersion7(), occurredAt = baseTime.AddDays(-1), batchId, quantity = 2, reason = "DampingOff" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/seed-stock/{stockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Finish", note = "All done" }));
+    }
+
+    private static void AssertRichTimeline(List<JsonElement> ownerTimeline, List<JsonElement> staffTimeline, Guid purchaseId, Guid receiptId, Guid benchId, Guid siteId, Guid otherSiteId)
+    {
+        var ownerPurchase = ownerTimeline.Single(item => string.Equals(item.GetProperty("kind").GetString(), "Purchase", StringComparison.Ordinal));
+        Assert.Equal(purchaseId, ownerPurchase.GetProperty("purchaseId").GetGuid());
+        Assert.Equal(receiptId, ownerPurchase.GetProperty("receiptId").GetGuid());
+
+        var staffPurchase = staffTimeline.Single(item => string.Equals(item.GetProperty("kind").GetString(), "Purchase", StringComparison.Ordinal));
+        Assert.Equal(JsonValueKind.Null, staffPurchase.GetProperty("purchaseId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, staffPurchase.GetProperty("receiptId").ValueKind);
+
+        var sownItems = ownerTimeline.Where(item => string.Equals(item.GetProperty("eventType").GetString(), "Sown", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, sownItems.Count);
+        Assert.Contains(sownItems, item => string.Equals(item.GetProperty("packetProgress").GetString(), "Packet 1 of 3", StringComparison.Ordinal) && string.Equals(item.GetProperty("stockBalanceAfter").GetString(), "2 packets left", StringComparison.Ordinal));
+        Assert.Contains(sownItems, item => string.Equals(item.GetProperty("packetProgress").GetString(), "Packet 2 of 3", StringComparison.Ordinal) && string.Equals(item.GetProperty("stockBalanceAfter").GetString(), "1 packet left", StringComparison.Ordinal) && item.GetProperty("canUndo").GetBoolean());
+
+        var staffMoved = staffTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Moved", StringComparison.Ordinal));
+        var media = staffMoved.GetProperty("locationMedia");
+        Assert.Equal(benchId, media.GetProperty("locationId").GetGuid());
+        Assert.NotEqual(JsonValueKind.Null, media.GetProperty("photoId").ValueKind);
+        Assert.True(media.GetProperty("photoFromParent").GetBoolean());
+        Assert.Equal("Glasshouse 1", media.GetProperty("photoSourceName").GetString());
+        var shapes = media.GetProperty("mapShapes").EnumerateArray().ToList();
+        Assert.Contains(shapes, shape => shape.GetProperty("locationId").GetGuid() == benchId && shape.GetProperty("highlighted").GetBoolean());
+        Assert.Contains(shapes, shape => shape.GetProperty("locationId").GetGuid() == siteId && !shape.GetProperty("highlighted").GetBoolean());
+        Assert.DoesNotContain(shapes, shape => shape.GetProperty("locationId").GetGuid() == otherSiteId);
+
+        var treated = ownerTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Treated", StringComparison.Ordinal));
+        Assert.Contains("SB Plant Invigorator", treated.GetProperty("headline").GetString());
+        Assert.Equal("5 ml/L", treated.GetProperty("delta").GetString());
+        Assert.Contains("Bench A", treated.GetProperty("detail").GetString());
+        Assert.Contains("Strong true leaves", ownerTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Note", StringComparison.Ordinal)).GetProperty("detail").GetString());
+        var examined = ownerTimeline.Where(item => string.Equals(item.GetProperty("eventType").GetString(), "Examined", StringComparison.Ordinal)).ToList();
+        Assert.Contains(examined, item => string.Equals(item.GetProperty("healthOutcome").GetString(), "Suspected", StringComparison.Ordinal));
+        Assert.Contains(examined, item => string.Equals(item.GetProperty("healthOutcome").GetString(), "Released", StringComparison.Ordinal));
+        Assert.Contains("Damping off", ownerTimeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), "Lost", StringComparison.Ordinal)).GetProperty("detail").GetString());
+        Assert.Contains(ownerTimeline, item => string.Equals(item.GetProperty("kind").GetString(), "SeedAdjustment", StringComparison.Ordinal)
+            && string.Equals(item.GetProperty("adjustmentKind").GetString(), "Finish", StringComparison.Ordinal)
+            && string.Equals(item.GetProperty("headline").GetString(), "Seed lot marked finished", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Unmatched_purchased_seed_keeps_invoice_first_and_attaches_plant_match_inline_on_seed_store()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

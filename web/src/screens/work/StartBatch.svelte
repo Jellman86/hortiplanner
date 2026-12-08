@@ -287,18 +287,10 @@
   let grams = $state("");
   let packetShare = $state<PacketShare>("Whole");
   let packetSays = $state("");
+  let leaveOverdrawUnmeasured = $state(false);
 
   const seed = $derived(source === "SeedLot");
   const counting = $derived(!seed || startsCounted(sownAs));
-  const sowingReady = $derived(
-    counting
-      ? quantity >= 1
-      : sownAs === "Grams"
-        ? Number(grams) > 0
-        : sownAs === "About"
-          ? aboutSeeds >= 1
-          : true,
-  );
   const sowing = $derived(
     sowingWords({
       sownAs: seed ? sownAs : null,
@@ -563,10 +555,26 @@
       usedFromStock > Number(chosenStock.remainingAmount),
     ),
   );
+  const sowingReady = $derived(
+    (counting
+      ? quantity >= 1
+      : sownAs === "Grams"
+        ? Number(grams) > 0
+        : sownAs === "About"
+          ? aboutSeeds >= 1
+          : true) &&
+      (!usedExceedsRemaining || leaveOverdrawUnmeasured),
+  );
+
+  $effect(() => {
+    if (!usedExceedsRemaining) {
+      leaveOverdrawUnmeasured = false;
+    }
+  });
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
     if (usedExceedsRemaining) {
-      return "The remaining balance recorded in Seed store is lower than this sowing, so usage will be left unmeasured to confirm after sowing.";
+      return `Only ${formatSeedAmount(Number(chosenStock.remainingAmount), chosenStock.unit)} left in Seed store, which is less than this sowing (${formatSeedAmount(usedFromStock ?? 0, chosenStock.unit)}). Update the packet count in Seed store first, or tick below to leave this sowing unmeasured.`;
     }
     if (usedFromStock === null) {
       return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
@@ -1405,7 +1413,9 @@
               seedStockUsed:
                 chosenStock && !usedExceedsRemaining ? usedFromStock : null,
               leaveSeedStockUnmeasured: Boolean(
-                chosenStock && (usedFromStock === null || usedExceedsRemaining),
+                chosenStock &&
+                (usedFromStock === null ||
+                  (usedExceedsRemaining && leaveOverdrawUnmeasured)),
               ),
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.
@@ -1813,7 +1823,21 @@
             /></label
           >
         {/if}
-        {#if stockRemainderPreview}
+        {#if usedExceedsRemaining}
+          <div class="card overdraw-callout">
+            <p style="margin: 0">
+              <strong>Recorded stock is short:</strong>
+              {stockRemainderPreview}
+            </p>
+            <label class="row overdraw-check">
+              <input type="checkbox" bind:checked={leaveOverdrawUnmeasured} />
+              <span>
+                Leave seed used unmeasured for now (I will confirm or adjust the
+                packet count afterwards)
+              </span>
+            </label>
+          </div>
+        {:else if stockRemainderPreview}
           <p class="muted">{stockRemainderPreview}</p>
         {/if}
         {#if !counting}
@@ -2275,6 +2299,20 @@
     border-radius: 0.65rem;
     background: var(--growing-surface);
     color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  .overdraw-callout {
+    border: 1px dashed var(--warning);
+    background: var(--callout-warm);
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.7rem 0.85rem;
+  }
+
+  .overdraw-check {
+    align-items: flex-start;
+    gap: 0.5rem;
     font-size: 0.9rem;
   }
 </style>

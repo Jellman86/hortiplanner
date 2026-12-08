@@ -130,11 +130,14 @@ internal static partial class AssistantTools
                 stage = item.StageLabel,
                 headline = item.Headline,
                 delta = item.Delta,
+                packetProgress = item.PacketProgress,
+                stockBalanceAfter = item.StockBalanceAfter,
                 detail = !context.ShareBusinessData && item.Kind == LifecycleTimelineKind.Purchase
                     ? "Linked supplier purchase recorded"
                     : item.Detail,
                 batch = item.TraceabilityCode,
                 tray = item.ContainerLabel,
+                place = item.LocationMedia?.LocationPath,
                 costAmount = context.ShareBusinessData ? item.CostAmount : null,
                 actionNeeded = item.ActionNeeded,
             })

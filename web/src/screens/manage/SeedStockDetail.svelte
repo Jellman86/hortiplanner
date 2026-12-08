@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Flower2 from "@lucide/svelte/icons/flower-2";
@@ -43,6 +44,8 @@
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
+  import SeedStockAdjustForm from "./SeedStockAdjustForm.svelte";
+  import TimelineEventIcon from "./TimelineEventIcon.svelte";
 
   let {
     detail,
@@ -79,6 +82,61 @@
   const todayIso = isoDay(new Date());
   const item = $derived(detail.item);
   const active = $derived(isActiveSeedStock(item));
+  const hasClosingAdjustment = $derived(item.isClosed);
+  const canEditInitialAmount = $derived(
+    !item.isClosed && !item.balanceConfirmed,
+  );
+  const batchLedgers = $derived.by(() => {
+    let running = Number(item.initialAmount);
+    const out: Record<string, string> = {};
+    type LedgerStep =
+      | { kind: "batch"; at: string; batchId: string; used: number | null }
+      | {
+          kind: "adj";
+          at: string;
+          adjKind: Schemas["SeedStockAdjustmentKind"];
+          amount: number | null;
+        };
+    const steps: LedgerStep[] = [
+      ...detail.batches.map((batch): LedgerStep => ({
+        kind: "batch",
+        at: String(batch.sownAt ?? ""),
+        batchId: batch.batchId,
+        used: batch.used == null ? null : Number(batch.used),
+      })),
+      ...detail.adjustments.map((adj): LedgerStep => ({
+        kind: "adj",
+        at: String(adj.recordedAt ?? ""),
+        adjKind: adj.kind,
+        amount: adj.amount == null ? null : Number(adj.amount),
+      })),
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    for (const step of steps) {
+      if (step.kind === "adj") {
+        if (step.adjKind === "Confirm" && step.amount != null) {
+          running = Math.max(0, Math.round(step.amount * 1000) / 1000);
+        } else if (step.adjKind === "Adjust" && step.amount != null) {
+          running = Math.max(
+            0,
+            Math.round((running + step.amount) * 1000) / 1000,
+          );
+        } else if (step.adjKind === "Finish" || step.adjKind === "Discard") {
+          running = 0;
+        }
+        continue;
+      }
+      if (step.used == null) {
+        out[step.batchId] = "Usage unmeasured";
+      } else {
+        running = Math.max(0, Math.round((running - step.used) * 1000) / 1000);
+        out[step.batchId] =
+          running <= 0
+            ? "0 left (used up)"
+            : `${formatSeedAmount(running, item.unit)} left`;
+      }
+    }
+    return out;
+  });
   const reasons = $derived(needsCheckingReasons(item, todayIso));
   const unmeasuredBatchCount = $derived(
     Math.max(1, detail.batches.filter((batch) => batch.used == null).length),
@@ -101,6 +159,7 @@
 
   // Edit details state
   let editing = $state(false);
+  let showAdjustForm = $state(false);
   let linkingInvoice = $state(false);
   let description = $state("");
   let plantId = $state("");
@@ -130,6 +189,7 @@
     originCountry = item.originCountry;
     notes = item.notes ?? "";
     editing = true;
+    showAdjustForm = false;
     problem = "";
     notice = "";
   }
@@ -140,7 +200,7 @@
       busy = true;
       problem = "";
       try {
-        const { response } = await api.PUT("/api/seed-stock/{id}", {
+        const { response, error } = await api.PUT("/api/seed-stock/{id}", {
           params: { path: { id: item.id } },
           body: {
             description: description.trim(),
@@ -166,8 +226,25 @@
           void loadNeeds();
           await onRefresh();
         } else if (response.status === 409) {
-          problem =
-            "The unit and starting amount can't be changed once seed has been sown or adjusted.";
+          const problemCode =
+            error &&
+            typeof error === "object" &&
+            "problem" in error &&
+            typeof error.problem === "string"
+              ? error.problem
+              : "";
+          if (problemCode === "BelowUsedAmount") {
+            problem = `Starting amount cannot be less than the seed already sown (${formatSeedAmount(item.usedAmount, item.unit)}).`;
+          } else if (problemCode === "LotClosed") {
+            problem =
+              "Finished or discarded seed stock cannot change its starting amount.";
+          } else if (problemCode === "BalanceConfirmed") {
+            problem =
+              "The starting amount cannot change after a balance check. Use Adjust stock instead.";
+          } else {
+            problem =
+              "The unit cannot be changed once seed has been sown or adjusted.";
+          }
         } else {
           problem =
             "Please check the description, starting amount and country code.";
@@ -506,6 +583,23 @@
         <Pencil size={16} aria-hidden="true" />
         Edit details
       </button>
+      {#if item.status !== "Discarded" && !hasClosingAdjustment}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => {
+            showAdjustForm = !showAdjustForm;
+            editing = false;
+            linkingInvoice = false;
+            problem = "";
+            notice = "";
+          }}
+        >
+          <ArrowUpDown size={16} aria-hidden="true" />
+          Adjust stock
+        </button>
+      {/if}
       {#if active}
         {#if item.remainingUncertain}
           <button
@@ -664,6 +758,25 @@
       </div>
     {/if}
   </header>
+
+  {#if showAdjustForm && item.status !== "Discarded" && !hasClosingAdjustment}
+    <section class="card stack" aria-label="Adjust seed stock balance">
+      <h2>Adjust seed stock balance</h2>
+      <SeedStockAdjustForm
+        stockId={item.id}
+        unit={item.unit}
+        remainingAmount={Number(item.remainingAmount)}
+        bind:busy
+        onSaved={async (message) => {
+          showAdjustForm = false;
+          notice = message;
+          void loadNeeds();
+          await onRefresh();
+        }}
+        onCancel={() => (showAdjustForm = false)}
+      />
+    </section>
+  {/if}
 
   {#if showBalanceForm && active && item.remainingUncertain}
     <form class="card stack" onsubmit={saveCustomBalance}>
@@ -833,17 +946,27 @@
           <input
             type="number"
             step="any"
-            min="0.001"
+            min={Number(item.usedAmount) > 0 ? Number(item.usedAmount) : 0.001}
             bind:value={initialAmount}
-            disabled={item.unitLocked}
+            disabled={!canEditInitialAmount}
             required
           />
         </label>
       </div>
-      {#if item.unitLocked}
+      {#if !canEditInitialAmount}
         <p class="muted">
-          The unit and starting amount are locked because seed has already been
-          sown or adjusted from this stock.
+          {#if item.balanceConfirmed && !item.isClosed}
+            The starting amount cannot change after a balance check. Use Adjust
+            stock instead.
+          {:else}
+            The starting amount cannot change once a seed lot has been marked
+            finished or discarded.
+          {/if}
+        </p>
+      {:else if item.unitLocked}
+        <p class="muted">
+          The unit stays locked once seed has been sown or adjusted, though you
+          can still adjust the starting amount.
         </p>
       {/if}
       <div class="field-row">
@@ -1016,15 +1139,22 @@
     {:else}
       <ul class="detail-list">
         {#each detail.batches as batch (batch.batchId)}
+          {@const remainingCue = batchLedgers[batch.batchId]}
           <li class="detail-row">
-            <div>
-              <strong>{batch.traceabilityCode} · {batch.plantName}</strong>
-              <p class="muted">
-                {batch.used != null
-                  ? formatSeedAmount(batch.used, item.unit)
-                  : "Amount not measured"}
-                {#if batch.sownAt}· {momentLabel(batch.sownAt)}{/if}
-              </p>
+            <div class="row detail-icon-row">
+              <span class="detail-row-icon">
+                <TimelineEventIcon icon="sown" size={16} />
+              </span>
+              <div>
+                <strong>{batch.traceabilityCode} · {batch.plantName}</strong>
+                <p class="muted">
+                  {batch.used != null
+                    ? formatSeedAmount(batch.used, item.unit)
+                    : "Amount not measured"}
+                  {#if remainingCue}· {remainingCue}{/if}
+                  {#if batch.sownAt}· {momentLabel(batch.sownAt)}{/if}
+                </p>
+              </div>
             </div>
             {#if isOwner && onTrace}
               <button
@@ -1044,24 +1174,37 @@
       <h2>Stock history</h2>
       <ul class="detail-list">
         {#each detail.adjustments as adj (adj.id)}
+          {@const adjIcon =
+            adj.kind === "Finish"
+              ? "finish"
+              : adj.kind === "Discard"
+                ? "discard"
+                : adj.kind === "Confirm"
+                  ? "confirm"
+                  : "adjust"}
           <li class="detail-row">
-            <div>
-              <strong
-                >{adj.kind === "Finish"
-                  ? "Marked finished"
-                  : adj.kind === "Discard"
-                    ? "Marked discarded"
-                    : adj.kind === "Confirm"
-                      ? adj.amount != null
-                        ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
-                        : "Confirmed remaining balance"
-                      : `Adjusted by ${adj.amount}`}</strong
-              >
-              <p class="muted">
-                {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note
-                  ? ` · ${adj.note}`
-                  : ""}
-              </p>
+            <div class="row detail-icon-row">
+              <span class="detail-row-icon">
+                <TimelineEventIcon icon={adjIcon} size={16} />
+              </span>
+              <div>
+                <strong
+                  >{adj.kind === "Finish"
+                    ? "Marked finished"
+                    : adj.kind === "Discard"
+                      ? "Marked discarded"
+                      : adj.kind === "Confirm"
+                        ? adj.amount != null
+                          ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
+                          : "Confirmed remaining balance"
+                        : `Adjusted by ${Number(adj.amount) > 0 ? "+" : ""}${adj.amount}`}</strong
+                >
+                <p class="muted">
+                  {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note
+                    ? ` · ${adj.note}`
+                    : ""}
+                </p>
+              </div>
             </div>
           </li>
         {/each}
@@ -1223,6 +1366,24 @@
   .detail-row p {
     margin: 0.2rem 0 0;
     font-size: 0.9rem;
+  }
+
+  .detail-icon-row {
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: nowrap;
+  }
+
+  .detail-row-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--accent-text);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
   }
 
   .status-pill,

@@ -304,9 +304,16 @@ internal static class McpReadTools
             return McpToolResult.Error("'kind' must be 'seed-stock' or 'batch'.");
         }
 
-        return detail is null
-            ? McpToolResult.Error("Lifecycle not found.")
-            : McpToolResult.Ok(detail);
+        if (detail is null)
+        {
+            return McpToolResult.Error("Lifecycle not found.");
+        }
+
+        var compact = detail with
+        {
+            Timeline = detail.Timeline.Select(item => item with { LocationMedia = null }).ToList(),
+        };
+        return McpToolResult.Ok(compact);
     }
 
     public static async Task<McpToolResult> ListLocationsAsync(

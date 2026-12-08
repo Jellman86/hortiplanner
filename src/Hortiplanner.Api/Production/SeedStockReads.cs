@@ -43,7 +43,9 @@ internal static class SeedStockReads
         decimal? Vat,
         CostAnswer? CostAnswer,
         DateOnly? AcquiredOn,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        bool IsClosed = false,
+        bool BalanceConfirmed = false);
 
     internal sealed record SeedStockBatchItem(
         Guid BatchId,
@@ -280,7 +282,9 @@ internal static class SeedStockReads
             cost?.Vat,
             cost?.Answer,
             redactInvoiceDetails ? null : cost?.AcquiredOn,
-            item.CreatedAt);
+            item.CreatedAt,
+            balance.IsClosed,
+            balance.BalanceConfirmed);
     }
 
     private static CostSummary? ResolveCost(SeedStock item, LifecycleModels.PurchaseInfo? line, Dictionary<Guid, CostSummary> standaloneCosts)

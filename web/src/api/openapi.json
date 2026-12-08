@@ -14553,6 +14553,66 @@
             "items": {
               "$ref": "#/components/schemas/LifecycleBranchChip"
             }
+          },
+          "stockBalanceAfter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "packetProgress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnmeasuredSowing": {
+            "type": "boolean",
+            "default": false
+          },
+          "healthOutcome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canUndo": {
+            "type": "boolean",
+            "default": false
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receiptId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationMedia": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineLocationMedia"
+              }
+            ]
+          },
+          "adjustmentKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockAdjustmentKind"
+              }
+            ]
           }
         }
       },
@@ -19776,7 +19836,8 @@
           "Discard",
           "Finish",
           "Adjust",
-          "Confirm"
+          "Confirm",
+          null
         ]
       },
       "SeedStockBalanceConfirmed": {
@@ -20187,6 +20248,14 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "isClosed": {
+            "type": "boolean",
+            "default": false
+          },
+          "balanceConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21564,6 +21633,94 @@
           },
           "fromTrays": {
             "$ref": "#/components/schemas/MoneyPair"
+          }
+        }
+      },
+      "TimelineLocationMedia": {
+        "required": [
+          "locationId",
+          "locationName",
+          "locationPath",
+          "kind",
+          "photoId",
+          "photoFromParent",
+          "onPicture",
+          "mapShapes"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "locationPath": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LocationKind"
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "photoFromParent": {
+            "type": "boolean"
+          },
+          "onPicture": {
+            "type": "boolean"
+          },
+          "mapShapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineMapShape"
+            }
+          },
+          "photoSourceName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimelineMapShape": {
+        "required": [
+          "locationId",
+          "kind",
+          "highlighted",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LocationKind"
+          },
+          "highlighted": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "format": "double"
+              }
+            }
           }
         }
       },

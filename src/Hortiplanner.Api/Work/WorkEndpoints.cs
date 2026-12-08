@@ -928,9 +928,30 @@ internal static partial class WorkEndpoints
                 return undone == AppendResult.PlaceUnavailable ? TypedResults.BadRequest() : Refused(undone == AppendResult.OnSite ? "OnSite" : "BelowZero");
             }
         }
+        if (original.Type == EventType.Sown && correction.Lines.Count == 0 && original.Lines.Count > 0)
+        {
+            var sownBatchIds = original.Lines.Select(l => l.BatchId).Distinct().ToArray();
+            var stockIds = await db.Batches.AsNoTracking()
+                .Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockId != null)
+                .Select(b => b.SeedStockId!.Value)
+                .Distinct()
+                .ToArrayAsync(cancellationToken);
+            await SeedStockAccounting.LockStockAsync(db, stockIds, cancellationToken);
+            var sownBatches = await db.Batches.Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockUsed != null).ToListAsync(cancellationToken);
+            foreach (var batch in sownBatches)
+            {
+                batch.SeedStockUsed = null;
+            }
+        }
+
         var result = await StoreSimpleAsync(store, correction, cancellationToken);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
+            if (db.ChangeTracker.HasChanges())
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             await transaction.CommitAsync(cancellationToken);
         }
         return result;

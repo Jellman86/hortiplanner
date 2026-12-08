@@ -5,6 +5,7 @@ using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Passports;
+using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.LifecycleModels;
 
@@ -175,13 +176,14 @@ internal static class LifecycleEndpoints
         var (answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds) = await LoadProvenanceSetsAsync(stockIds, batchIds, db, cancellationToken);
         var costings = showCosts && batchIds.Length > 0 ? await BatchCostings.LoadAsync(batchIds, db, clock, cancellationToken) : null;
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        var placesMapEnabled = await db.IsOnAsync(NurseryFeature.PlacesMap, cancellationToken);
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
 
         return new OverviewData(
             shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, costings,
             settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
             holds.Select(h => h.ContainerId).ToHashSet(), holds.SelectMany(h => h.BatchIds).ToHashSet(), activeBatchIds,
-            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt);
+            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled);
     }
 
     internal static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
@@ -277,6 +279,18 @@ internal static class LifecycleEndpoints
             .ToListAsync(cancellationToken);
 
         var chainRefs = await LoadReplacedPurchaseReferencesAsync(rows.Select(r => r.ReplacesPurchaseId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
+        var purchaseIds = rows.Select(r => r.PurchaseId).Distinct().ToArray();
+        var receiptRows = purchaseIds.Length == 0
+            ? []
+            : await db.PurchaseReceipts.AsNoTracking()
+                .Where(receipt => purchaseIds.Contains(receipt.PurchaseId) && receipt.RemovedAt == null)
+                .OrderBy(receipt => receipt.Id)
+                .Select(receipt => new { receipt.PurchaseId, receipt.Id })
+                .ToListAsync(cancellationToken);
+        var firstReceipts = receiptRows
+            .GroupBy(receipt => receipt.PurchaseId)
+            .ToDictionary(group => group.Key, group => group.First().Id);
+
         return rows.ToDictionary(
             r => r.LineId,
             r =>
@@ -291,7 +305,9 @@ internal static class LifecycleEndpoints
                     prev = node.ReplacesPurchaseId;
                 }
 
-                return new PurchaseInfo(r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList());
+                return new PurchaseInfo(
+                    r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList(),
+                    firstReceipts.TryGetValue(r.PurchaseId, out var receiptId) ? receiptId : null);
             });
     }
 

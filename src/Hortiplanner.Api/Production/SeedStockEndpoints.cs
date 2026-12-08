@@ -6,6 +6,7 @@ using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.SeedStockAccounting;
 using static Hortiplanner.Api.Production.SeedStockReads;
@@ -241,9 +242,9 @@ internal static class SeedStockEndpoints
         var balance = Compute(stock, usage, adjustments);
         var roundedInitial = decimal.Round(request.InitialAmount, 3);
 
-        if (balance.UnitLocked && (request.Unit != stock.Unit || roundedInitial != stock.InitialAmount))
+        if (ValidateStockQuantityUpdate(stock, request.Unit, roundedInitial, balance, usage, adjustments) is { } quantityConflict)
         {
-            return TypedResults.Conflict(new SeedStockRefused("UnitLocked"));
+            return quantityConflict;
         }
 
         if (!await ReferencesExistAsync(request.PlantId, request.SupplierId, request.LocationId, db, cancellationToken, stock.PlantId, stock.SupplierId, stock.LocationId))
@@ -267,6 +268,43 @@ internal static class SeedStockEndpoints
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    private static Conflict<SeedStockRefused>? ValidateStockQuantityUpdate(
+        SeedStock stock,
+        SeedStockUnit targetUnit,
+        decimal roundedInitial,
+        DerivedSeedBalance balance,
+        List<StandingSeedUsage> usage,
+        List<SeedStockAdjustment> adjustments)
+    {
+        if (balance.UnitLocked && targetUnit != stock.Unit)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("UnitLocked"));
+        }
+
+        if (roundedInitial == stock.InitialAmount)
+        {
+            return null;
+        }
+
+        if (balance.IsClosed)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("LotClosed"));
+        }
+
+        if (balance.BalanceConfirmed)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("BalanceConfirmed"));
+        }
+
+        var measuredUsed = usage.Where(u => u.Used != null).Sum(u => u.Used!.Value);
+        var adjustDelta = adjustments
+            .Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null)
+            .Sum(a => a.Amount!.Value);
+        return roundedInitial + adjustDelta < measuredUsed
+            ? TypedResults.Conflict(new SeedStockRefused("BelowUsedAmount"))
+            : null;
     }
 
     private static async Task BackfillUnmeasuredBatchesForSeedsPerPacketAsync(
@@ -388,9 +426,24 @@ internal static class SeedStockEndpoints
         }
 
         await LockStockAsync(db, [id], cancellationToken);
-        if (!await db.SeedStock.AnyAsync(row => row.Id == id, cancellationToken))
+        if (await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } stock)
         {
             return TypedResults.NotFound();
+        }
+
+        var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == id).ToListAsync(cancellationToken);
+        var balance = Compute(stock, usage, adjustments);
+        if (balance.Status == SeedStockStatus.Discarded || adjustments.Any(a => a.Kind == SeedStockAdjustmentKind.Finish))
+        {
+            return TypedResults.Conflict(new SeedStockRefused("LotClosed"));
+        }
+
+        if (request.Kind == SeedStockAdjustmentKind.Adjust
+            && request.Amount is { } delta
+            && balance.RemainingAmount + decimal.Round(delta, 3) < 0m)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("BelowZero"));
         }
 
         db.SeedStockAdjustments.Add(new SeedStockAdjustment
