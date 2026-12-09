@@ -1927,7 +1927,7 @@
                         />
                         Not for the nursery
                         <HelpTip
-                          topic="items not for the nursery"
+                          topic="the Not for the nursery tick"
                           text={helpCopy.terms.notForNursery}
                         />
                       </label>
