@@ -19,7 +19,7 @@ export const batchPurposeOptions: {
   {
     value: "DisplayOrSeedSaving",
     label: "Display or seed saving",
-    shortLabel: "Display / seed saving",
+    shortLabel: "Display or seed saving",
     hint: "Kept on the nursery for display beds or saving seed. Stays in crop health checks, never marked ready or sold.",
   },
   {
@@ -52,7 +52,7 @@ export function batchPurposeBadge(
 ): string | null {
   switch (purpose) {
     case "DisplayOrSeedSaving":
-      return "Display / seed saving";
+      return "Display or seed saving";
     case "PersonalUse":
       return "Personal use";
     default:

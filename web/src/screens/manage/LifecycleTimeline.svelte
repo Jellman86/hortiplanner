@@ -136,9 +136,9 @@
   let seedNotes = $state("");
   let seedOwnSaved = $state(false);
   let seedParentBatchId = $state("");
+  // The server refuses own-saved seed on any purchase link, voided or not.
   const seedHasActivePurchaseLink = $derived(
-    Boolean(detail.seedStock?.purchaseLineId) &&
-      !detail.seedStock?.financialVoided,
+    Boolean(detail.seedStock?.purchaseLineId),
   );
   const sortedSeedParentBatches = $derived(
     sortParentBatchOptions(parentBatches, seedPlantId || null),

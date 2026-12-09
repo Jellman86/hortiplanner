@@ -92,7 +92,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
 
     expect(batchPurposeBadge("ForSale")).toBeNull();
     expect(batchPurposeBadge("DisplayOrSeedSaving")).toBe(
-      "Display / seed saving",
+      "Display or seed saving",
     );
     expect(batchPurposeBadge("PersonalUse")).toBe("Personal use");
 
@@ -227,7 +227,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
       "b-other-sale",
     ]);
     expect(parentBatchOptionLabel(sorted[0])).toBe(
-      "B000004, Tomato 'Sungold' (Display / seed saving)",
+      "B000004, Tomato 'Sungold' (Display or seed saving)",
     );
   });
 
