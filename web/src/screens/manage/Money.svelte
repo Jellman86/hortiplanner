@@ -373,6 +373,17 @@
       {/if}
     </div>
 
+    {#if isOn("Purchases") && !summary.countsNotForNursery && Number(summary.notForNurseryLeftOut) > 0}
+      <p class="muted not-for-nursery-note">
+        {money(
+          vatMode === "ex"
+            ? Number(summary.notForNurseryLeftOutNet)
+            : Number(summary.notForNurseryLeftOut),
+        )} of items marked as not for the nursery is left out of spending. You can
+        count it in Nursery details.
+      </p>
+    {/if}
+
     <SeasonalCashChart
       series={ledger}
       periodLabel={periodSummaryLabel(period)}

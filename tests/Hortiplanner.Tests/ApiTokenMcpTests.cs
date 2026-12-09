@@ -204,7 +204,7 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
         using var listToolsRes = await PostMcpAsync(agent, new { jsonrpc = "2.0", id = 10, method = "tools/list" });
         Assert.Equal(HttpStatusCode.OK, listToolsRes.StatusCode);
         var writeTools = Json(await listToolsRes.Content.ReadAsStringAsync(Cancellation)).GetProperty("result").GetProperty("tools");
-        Assert.Equal(19, writeTools.GetArrayLength());
+        Assert.Equal(20, writeTools.GetArrayLength());
         Assert.Contains(writeTools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "upload_purchase_receipt", StringComparison.Ordinal));
         Assert.Contains(writeTools.EnumerateArray(), tool => string.Equals(tool.GetProperty("name").GetString(), "confirm_seed_balance", StringComparison.Ordinal));
 
@@ -690,7 +690,7 @@ public sealed class ApiTokenMcpTests(PostgresFixture database)
             purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow),
             lines = new[] { new { description = "Trays", quantity = 5, netCost = 4m, vat = 0.80m, kind = "Sundries" } },
         })).GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchaseId}/void"));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchaseId}/void", new { reason = "Entered twice" }));
 
         async Task<string> ExpectErrorAsync(object args)
         {

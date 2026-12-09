@@ -49,6 +49,7 @@
     type Purchase,
     type PurchaseSortBy,
     type SortDirection,
+    voidedByHand,
   } from "../../lib/purchases";
   import {
     lineVat,
@@ -120,6 +121,8 @@
     vat: string;
     vatTyped: boolean;
     kind: Schemas["PurchaseLineKind"];
+    /** True when the item was bought for something other than the nursery. */
+    notForNursery?: boolean;
     /** Why a line read from an invoice is in doubt, or null. */
     unsureReason: string | null;
     kindSuggested?: boolean;
@@ -141,6 +144,9 @@
   let ratesKnown = $state<boolean | null>(null);
 
   let purchases = $state<Purchase[]>([]);
+  /** Invoices someone voided by hand, kept so they can still be looked at. */
+  let voidedPurchases = $state<Purchase[]>([]);
+  let showVoided = $state(false);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let createPlantLineKey = $state<string | null>(null);
@@ -507,12 +513,14 @@
 
   const selectedPurchase = $derived(
     selectedId
-      ? (purchases.find((purchase) => purchase.id === selectedId) ?? null)
+      ? (purchases.find((purchase) => purchase.id === selectedId) ??
+          voidedPurchases.find((purchase) => purchase.id === selectedId) ??
+          null)
       : null,
   );
 
   const visiblePurchases = $derived(
-    filterAndSortPurchases(purchases, {
+    filterAndSortPurchases(showVoided ? voidedPurchases : purchases, {
       query,
       unpaidOnly,
       seedOnly,
@@ -1059,11 +1067,20 @@
   }
 
   async function load() {
-    purchases = (await api.GET("/api/purchases")).data ?? [];
+    const everything =
+      (
+        await api.GET("/api/purchases", {
+          params: { query: { includeVoided: true } },
+        })
+      ).data ?? [];
+    purchases = everything.filter((item) => !item.voided);
+    voidedPurchases = everything.filter(voidedByHand);
+    if (voidedPurchases.length === 0) showVoided = false;
     if (
       view === "detail" &&
       selectedId &&
-      !purchases.some((item) => item.id === selectedId)
+      !purchases.some((item) => item.id === selectedId) &&
+      !voidedPurchases.some((item) => item.id === selectedId)
     ) {
       selectedId = null;
       view = "list";
@@ -1190,6 +1207,7 @@
       vat: matchedVat[index].vat,
       vatTyped: matchedVat[index].vatTyped,
       kind: line.kind,
+      notForNursery: line.notForNursery,
       unsureReason: null,
       seedStockDescription: "",
       plantId: "",
@@ -1236,11 +1254,16 @@
                       ? 0
                       : (parseStrictMoney(vats[index]) ?? 0),
                   kind: line.kind,
+                  notForNursery: line.notForNursery ?? false,
                   replacesLineId: line.replacesLineId,
                   plantId:
-                    line.kind === "Seed" && line.plantId ? line.plantId : null,
+                    line.kind === "Seed" && !line.notForNursery && line.plantId
+                      ? line.plantId
+                      : null,
                   seedStockDescription:
-                    line.kind === "Seed" && line.seedStockDescription?.trim()
+                    line.kind === "Seed" &&
+                    !line.notForNursery &&
+                    line.seedStockDescription?.trim()
                       ? line.seedStockDescription.trim()
                       : null,
                 })),
@@ -1309,10 +1332,15 @@
                 netCost: Number(line.net),
                 vat: Number(vats[index] || 0),
                 kind: line.kind,
+                notForNursery: line.notForNursery ?? false,
                 plantId:
-                  line.kind === "Seed" && line.plantId ? line.plantId : null,
+                  line.kind === "Seed" && !line.notForNursery && line.plantId
+                    ? line.plantId
+                    : null,
                 seedStockDescription:
-                  line.kind === "Seed" && line.seedStockDescription?.trim()
+                  line.kind === "Seed" &&
+                  !line.notForNursery &&
+                  line.seedStockDescription?.trim()
                     ? line.seedStockDescription.trim()
                     : null,
               })),
@@ -1444,31 +1472,34 @@
     }, setProblem);
   };
 
-  const voidPurchase = (purchase: Purchase) => {
-    if (!confirm(`Void this purchase from ${purchase.supplierName}?`)) {
-      return;
-    }
-
-    return attempt(async () => {
-      busy = true;
-      try {
-        await api.POST("/api/purchases/{id}/void", {
-          params: { path: { id: purchase.id } },
-        });
-
-        if (editing?.id === purchase.id) {
-          reset();
-        }
-        if (selectedId === purchase.id) {
-          selectedId = null;
-          view = "list";
-        }
-
-        await load();
-      } finally {
-        busy = false;
+  /** Voids a duplicate invoice. Returns why it was refused, or null once it is voided. */
+  const voidPurchase = async (
+    purchase: Purchase,
+    reason: string,
+  ): Promise<string | null> => {
+    busy = true;
+    try {
+      const { response, error } = await api.POST("/api/purchases/{id}/void", {
+        params: { path: { id: purchase.id } },
+        body: { reason },
+      });
+      if (!response.ok) {
+        const refused = error as { message?: string } | undefined;
+        return (
+          refused?.message ??
+          "That invoice couldn't be voided just now. Please try again."
+        );
       }
-    }, setProblem);
+      if (editing?.id === purchase.id) {
+        reset();
+      }
+      await load();
+      return null;
+    } catch {
+      return "That invoice couldn't be voided just now. Please try again.";
+    } finally {
+      busy = false;
+    }
   };
 </script>
 
@@ -1887,6 +1918,25 @@
                           {/each}
                         </div>
                       </div>
+                      <label class="tick not-for-nursery-tick">
+                        <input
+                          type="checkbox"
+                          bind:checked={line.notForNursery}
+                          disabled={reading ||
+                            (line.batchCount > 0 && !line.notForNursery)}
+                        />
+                        Not for the nursery
+                        <HelpTip
+                          topic="the Not for the nursery tick"
+                          text={helpCopy.terms.notForNursery}
+                        />
+                      </label>
+                      {#if line.batchCount > 0 && !line.notForNursery}
+                        <p class="muted kind-hint">
+                          A batch was started from this item, so it stays as
+                          nursery stock.
+                        </p>
+                      {/if}
                       {#if groupedWarning}
                         <div class="grouped-line-warning" role="status">
                           <TriangleAlert size={16} aria-hidden="true" />
@@ -1902,7 +1952,7 @@
                             · Lot {line.seedDetails.sourceReference}{/if}.
                         </p>
                       {/if}
-                      {#if line.kind === "Seed" && !line.replacesLineId}
+                      {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery}
                         {@const matches = line.plantMatches ?? []}
                         {@const matchIds = new Set(matches.map((m) => m.id))}
                         {@const otherPlants = plants.filter(
@@ -2158,7 +2208,13 @@
                             <span>
                               {line.description || "Untitled item"}
                               <span class="muted">({line.kind})</span>
-                              {#if line.kind === "Seed" && !line.replacesLineId && (line.seedStockDescription?.trim() || line.plantId)}
+                              {#if line.notForNursery}
+                                <span class="muted review-seed-note">
+                                  Not for the nursery, so it won't go into
+                                  stock.
+                                </span>
+                              {/if}
+                              {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery && (line.seedStockDescription?.trim() || line.plantId)}
                                 {@const matchedPlant = plants.find(
                                   (p) => p.id === line.plantId,
                                 )}
@@ -2360,6 +2416,16 @@
                 ? `Has seed (${seedPurchaseCount})`
                 : "Has seed"}
             </button>
+            {#if voidedPurchases.length > 0}
+              <button
+                type="button"
+                class="pill-button"
+                aria-pressed={showVoided}
+                onclick={() => (showVoided = !showVoided)}
+              >
+                {`Voided (${voidedPurchases.length})`}
+              </button>
+            {/if}
           </div>
           <label class="narrow-only mobile-sort">
             <span class="visually-hidden">Sort purchases</span>
@@ -2380,9 +2446,11 @@
 
       {#if visiblePurchases.length === 0}
         <p class="note-empty muted">
-          {purchases.length === 0
-            ? "No purchases have been recorded yet."
-            : "No purchases match these filters."}
+          {showVoided
+            ? "No voided invoices match these filters."
+            : purchases.length === 0
+              ? "No purchases have been recorded yet."
+              : "No purchases match these filters."}
         </p>
       {:else}
         <div class="narrow-only stack">
@@ -2413,15 +2481,19 @@
               </div>
               <div class="purchase-card-foot">
                 <span class="muted">{purchaseItemSummary(purchase.lines)}</span>
-                <span
-                  class="status-pill"
-                  class:paid={!!purchase.paidOn}
-                  class:unpaid={!purchase.paidOn}
-                >
-                  {purchase.paidOn
-                    ? `Paid ${dayLabel(purchase.paidOn)}`
-                    : "Not paid"}
-                </span>
+                {#if purchase.voided}
+                  <span class="status-pill voided">Voided</span>
+                {:else}
+                  <span
+                    class="status-pill"
+                    class:paid={!!purchase.paidOn}
+                    class:unpaid={!purchase.paidOn}
+                  >
+                    {purchase.paidOn
+                      ? `Paid ${dayLabel(purchase.paidOn)}`
+                      : "Not paid"}
+                  </span>
+                {/if}
               </div>
             </button>
           {/each}
@@ -2596,15 +2668,19 @@
                       <strong>{money(purchaseTotal(purchase))}</strong>
                     </td>
                     <td class="nowrap">
-                      <span
-                        class="status-pill"
-                        class:paid={!!purchase.paidOn}
-                        class:unpaid={!purchase.paidOn}
-                      >
-                        {purchase.paidOn
-                          ? `Paid ${dayLabel(purchase.paidOn)}`
-                          : "Not paid"}
-                      </span>
+                      {#if purchase.voided}
+                        <span class="status-pill voided">Voided</span>
+                      {:else}
+                        <span
+                          class="status-pill"
+                          class:paid={!!purchase.paidOn}
+                          class:unpaid={!purchase.paidOn}
+                        >
+                          {purchase.paidOn
+                            ? `Paid ${dayLabel(purchase.paidOn)}`
+                            : "Not paid"}
+                        </span>
+                      {/if}
                     </td>
                     <td class="nowrap">
                       <button
@@ -2940,6 +3016,14 @@
 
   .status-pill.unpaid::before {
     background: var(--warning);
+  }
+
+  .status-pill.voided {
+    color: var(--muted);
+  }
+
+  .status-pill.voided::before {
+    background: var(--muted);
   }
 
   .form-top-bar button {

@@ -484,6 +484,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.VoidedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.VoidReason).HasMaxLength(500);
             // A purchase is corrected once: a second correction starts from the corrected one.
             entity.HasOne<Purchase>().WithMany().HasForeignKey(e => e.ReplacesPurchaseId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => e.ReplacesPurchaseId).IsUnique().HasFilter("replaces_purchase_id IS NOT NULL");

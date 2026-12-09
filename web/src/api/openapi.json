@@ -7720,9 +7720,75 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
-            "description": "OK"
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchases/{id}/lines/{lineId}/not-for-nursery": {
+      "post": {
+        "tags": [
+          "PurchaseLineUse"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineUseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -10910,6 +10976,10 @@
               "null",
               "string"
             ]
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14831,6 +14901,10 @@
               "null",
               "string"
             ]
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14899,6 +14973,21 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "LineUseRequest": {
+        "required": [
+          "notForNursery"
+        ],
+        "type": "object",
+        "properties": {
+          "notForNursery": {
+            "type": "boolean"
           }
         }
       },
@@ -15584,6 +15673,28 @@
           },
           "vatRegistered": {
             "type": "boolean"
+          },
+          "notForNurseryLeftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "notForNurseryLeftOutNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "countsNotForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16047,6 +16158,12 @@
           "setsRenewal": {
             "type": "boolean",
             "default": false
+          },
+          "countNotForNurserySpending": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -18593,6 +18710,28 @@
             "items": {
               "$ref": "#/components/schemas/ReceiptSummary"
             }
+          },
+          "voidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "voidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "corrected": {
+            "type": "boolean"
           }
         }
       },
@@ -22856,6 +22995,20 @@
           }
         }
       },
+      "VoidRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "WorkRecorded": {
         "required": [
           "eventId"
@@ -23102,6 +23255,9 @@
     },
     {
       "name": "PurchaseEndpoints"
+    },
+    {
+      "name": "PurchaseLineUse"
     },
     {
       "name": "PurchaseCorrections"

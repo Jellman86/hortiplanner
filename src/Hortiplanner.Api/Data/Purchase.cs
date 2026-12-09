@@ -1,8 +1,8 @@
 namespace Hortiplanner.Api.Data;
 
 /// <summary>
-/// A record of buying from a supplier. Never edited: a mistake is voided and entered again, or changed, which voids
-/// it and records the corrected purchase in its place in one go.
+/// A record of buying from a supplier. Never edited: a mistake is changed, which voids it and records the corrected
+/// purchase in its place in one go, and only an invoice entered by mistake is voided outright, with a reason.
 /// </summary>
 internal sealed class Purchase : IAudited
 {
@@ -21,6 +21,12 @@ internal sealed class Purchase : IAudited
     public DateOnly? PaidOn { get; set; }
 
     public DateTimeOffset? VoidedAt { get; set; }
+
+    /// <summary>Who voided it, by hand or by changing it.</summary>
+    public Guid? VoidedBy { get; set; }
+
+    /// <summary>Why it was voided, such as "Entered twice", or "Changed" when a correction replaced it.</summary>
+    public string? VoidReason { get; set; }
 
     public required Guid RecordedBy { get; init; }
 

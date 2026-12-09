@@ -281,7 +281,7 @@ internal static class BatchSourceLinking
 
         var purchase = await db.Purchases.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == line.PurchaseId && p.VoidedAt == null, cancellationToken);
-        if (purchase is null || line.Kind == PurchaseLineKind.Sundries)
+        if (purchase is null || line.Kind == PurchaseLineKind.Sundries || line.NotForNursery)
         {
             return TypedResults.Conflict(new LinkBatchRefused("PurchaseLineUnavailable"));
         }

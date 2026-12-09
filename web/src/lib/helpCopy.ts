@@ -212,6 +212,12 @@ export const helpCopy = {
       "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
     lineKindSummary:
       "Choose Seed for seed packets, Plants for bought-in plugs or young plants, and Sundries for compost, pots, carriage and other supplies.",
+    notForNursery:
+      "Tick this for something on a nursery invoice that was bought for home, family or anything else outside the nursery. It stays on the invoice, so the totals still match the paper, but it never goes into seed stock or starts a batch. Untick it if you change your mind.",
+    voidDuplicate:
+      "Only void an invoice that was entered twice by mistake. An invoice with batches started from it or seed already sown can't be voided, and for anything bought for home or family, tick Not for the nursery on the line instead.",
+    countNotForNurserySpending:
+      "When this is off, items ticked Not for the nursery are left out of spending totals, item costs and supplier spending. The amount owed on each invoice is always the full invoice total.",
     lineKind: {
       Seed: "Choose Seed for seed packets or bulk seed that go into your Seed store with cleaned names, suggested plant details, automatic plant matching and inline new-plant creation.",
       Plants:

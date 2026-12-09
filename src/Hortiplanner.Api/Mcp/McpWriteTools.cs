@@ -309,6 +309,43 @@ internal static class McpWriteTools
         };
     }
 
+    public static async Task<McpToolResult> SetPurchaseLineNotForNurseryAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
+        {
+            return McpToolResult.Error(PurchasesTurnedOff);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseId", out var purchaseId, out var purchaseError))
+        {
+            return McpToolResult.Error(purchaseError!);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseLineId", out var lineId, out var lineError))
+        {
+            return McpToolResult.Error(lineError!);
+        }
+
+        if (!TryGetOptionalBool(args, "notForNursery", out var notForNursery, out var boolError) || notForNursery is null)
+        {
+            return McpToolResult.Error(boolError ?? "notForNursery is required.");
+        }
+
+        var result = await PurchaseLineUse.SetAsync(purchaseId, lineId, new PurchaseLineUse.LineUseRequest(notForNursery.Value), user, db, cancellationToken);
+        return result switch
+        {
+            NoContent => await PurchaseEndpoints.GetPurchaseAsync(purchaseId, db, cancellationToken) is { } purchase
+                ? McpToolResult.Ok(new { purchase })
+                : McpToolResult.Error("Purchase not found."),
+            Conflict<PurchaseEndpoints.PurchaseRefused> conflict => McpToolResult.Error(conflict.Value?.Message ?? "That line is nursery stock, so it can't be marked."),
+            _ => McpToolResult.Error("Purchase or line not found, or the purchase was voided."),
+        };
+    }
+
     public static async Task<McpToolResult> LinkSeedStockPurchaseAsync(
         JsonElement args,
         ClaimsPrincipal user,

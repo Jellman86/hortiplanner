@@ -709,7 +709,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            money.Add("Purchases (with structured seed-line plant suggestions, inline Create new plant, e-commerce tag stripping, plant matching and invoice-to-seed-stock packet quantity sync)");
+            money.Add("Purchases (with structured seed-line plant suggestions, inline Create new plant, e-commerce tag stripping, plant matching, invoice-to-seed-stock packet quantity sync, items marked Not for the nursery instead of voiding, and Void a duplicate with a reason)");
         }
 
         if (!off.Contains(NurseryFeature.Invoices))
@@ -727,7 +727,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details, Email & alerts, Features, Pot sizes, AI assistant, API access, Staff, Signing in, Data and backups)");
+        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Email & alerts, Features, Pot sizes, AI assistant, API access, Staff, Signing in, Data and backups)");
     }
 
     /// <summary>

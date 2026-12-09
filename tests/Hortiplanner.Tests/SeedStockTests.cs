@@ -247,7 +247,8 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.Equal(correctedId, only.GetProperty("purchaseId").GetGuid());
         Assert.Equal(8.00m, only.GetProperty("netCost").GetDecimal());
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{correctedId}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{correctedId}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, correctedId);
         var voidedItem = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
         Assert.True(voidedItem.GetProperty("financialVoided").GetBoolean());
         Assert.Equal("PartlySown", voidedItem.GetProperty("status").GetString());

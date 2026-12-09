@@ -247,7 +247,7 @@ internal static partial class WorkEndpoints
     internal static Task<Purchase?> BatchPurchaseAsync(Guid lineId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         db.Purchases.FromSqlInterpolated($"""
             SELECT p.* FROM purchases p JOIN purchase_lines l ON l.purchase_id = p.id
-            WHERE l.id = {lineId} AND l.kind IN ('Seed', 'Plants') AND p.voided_at IS NULL
+            WHERE l.id = {lineId} AND l.kind IN ('Seed', 'Plants') AND NOT l.not_for_nursery AND p.voided_at IS NULL
                 AND NOT EXISTS (SELECT 1 FROM seed_stock ss WHERE ss.purchase_line_id = l.id)
             FOR SHARE OF p
             """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);

@@ -68,7 +68,7 @@ public sealed class PurchaseTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void"));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void", new { reason = "Entered twice" }));
 
         Assert.Equal(0, (await ListAsync(nursery.Owner)).GetArrayLength());
         Assert.True((await ListAsync(nursery.Owner, "?includeVoided=true"))[0].GetProperty("voided").GetBoolean());
@@ -79,7 +79,7 @@ public sealed class PurchaseTests(PostgresFixture database)
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
-        await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void");
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void", new { reason = "Entered twice" });
 
         Assert.Equal(HttpStatusCode.NotFound, await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/paid", new { paidOn = Today }));
     }
@@ -204,7 +204,7 @@ public sealed class PurchaseTests(PostgresFixture database)
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var id = await AddPurchaseAsync(nursery.Owner, await AddSupplierAsync(nursery.Owner));
-        await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void");
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{id}/void", new { reason = "Entered twice" });
 
         using var response = await UploadAsync(nursery.Owner, id, Png);
 
@@ -296,7 +296,8 @@ public sealed class PurchaseTests(PostgresFixture database)
         Assert.Equal(supplier, batch.GetProperty("supplierId").GetGuid());
         Assert.Equal(purchasedOn, DateOnly.FromDateTime(batch.GetProperty("startedAt").GetDateTimeOffset().LocalDateTime));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, purchase);
         Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Staff, "/api/batches", request));
         Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, "/api/batches", Start(lines["Legacy seed line"])));
         using var refused = await nursery.Staff.PutAsJsonAsync(Route(path), edit with { sourceReference = "L4" }, Cancellation);

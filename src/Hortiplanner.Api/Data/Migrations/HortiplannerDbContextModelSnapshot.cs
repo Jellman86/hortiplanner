@@ -1781,6 +1781,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("authorisation_renews_on");
 
+                    b.Property<bool>("CountNotForNurserySpending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("count_not_for_nursery_spending");
+
                     b.Property<string>("Email")
                         .HasColumnType("text")
                         .HasColumnName("email");
@@ -2360,9 +2364,18 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
 
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("void_reason");
+
                     b.Property<DateTimeOffset?>("VoidedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("voided_at");
+
+                    b.Property<Guid?>("VoidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voided_by");
 
                     b.HasKey("Id")
                         .HasName("pk_purchases");
@@ -2377,6 +2390,9 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_purchases_supplier_id");
+
+                    b.HasIndex("VoidedBy")
+                        .HasDatabaseName("ix_purchases_voided_by");
 
                     b.ToTable("purchases", (string)null);
                 });
@@ -2401,6 +2417,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("net_cost");
+
+                    b.Property<bool>("NotForNursery")
+                        .HasColumnType("boolean")
+                        .HasColumnName("not_for_nursery");
 
                     b.Property<Guid>("PurchaseId")
                         .HasColumnType("uuid")
@@ -2632,6 +2652,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<int?>("SeedsPerPacket")
                         .HasColumnType("integer")
                         .HasColumnName("seeds_per_packet");
+
+                    b.Property<DateTimeOffset?>("SetAsideAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("set_aside_at");
 
                     b.Property<string>("SourceReference")
                         .HasColumnType("text")
@@ -4202,6 +4226,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_purchases_suppliers_supplier_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("VoidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchases_asp_net_users_voided_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.PurchaseLine", b =>

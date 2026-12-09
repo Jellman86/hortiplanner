@@ -9508,14 +9508,62 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidRequest"];
+                };
+            };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchases/{id}/lines/{lineId}/not-for-nursery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LineUseRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRefused"];
+                    };
                 };
             };
         };
@@ -11045,6 +11093,8 @@ export interface components {
             /** Format: uuid */
             plantId?: null | string;
             seedStockDescription?: null | string;
+            /** @default false */
+            notForNursery: boolean;
         };
         CorrectionRequest: {
             /** Format: uuid */
@@ -11943,6 +11993,8 @@ export interface components {
             /** Format: uuid */
             plantId?: null | string;
             seedStockDescription?: null | string;
+            /** @default false */
+            notForNursery: boolean;
         };
         LineResponse: {
             /** Format: uuid */
@@ -11960,6 +12012,11 @@ export interface components {
             kind: components["schemas"]["PurchaseLineKind"];
             /** Format: uuid */
             seedStockId?: null | string;
+            /** @default false */
+            notForNursery: boolean;
+        };
+        LineUseRequest: {
+            notForNursery: boolean;
         };
         LinkBatchRefused: {
             reason: string;
@@ -12129,6 +12186,18 @@ export interface components {
             /** Format: int32 */
             unpaidInvoices: number | string;
             vatRegistered: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            notForNurseryLeftOut: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            notForNurseryLeftOutNet: number | string;
+            /** @default false */
+            countsNotForNursery: boolean;
         };
         MoneyTotals: {
             taken: components["schemas"]["MoneyPair"];
@@ -12243,6 +12312,7 @@ export interface components {
             authorisationRenewsOn?: null | string;
             /** @default false */
             setsRenewal: boolean;
+            countNotForNurserySpending?: null | boolean;
         };
         /** @enum {unknown} */
         NurseryFeature: "Climate" | "PlacesMap" | "Passports" | "MotherPlants" | "Jobs" | "Invoices" | "Purchases" | "BatchPhotos" | "BenchStations" | "Assistant" | "Costs" | "TraySales";
@@ -12822,6 +12892,11 @@ export interface components {
             /** @default false */
             supplierHasLogo: boolean;
             receipts?: null | components["schemas"]["ReceiptSummary"][];
+            /** Format: date-time */
+            voidedAt?: null | string;
+            voidedByName?: null | string;
+            voidReason?: null | string;
+            corrected?: boolean;
         };
         PurchaseSource: {
             /** Format: uuid */
@@ -13857,6 +13932,9 @@ export interface components {
             /** Format: double */
             reduced: number | string;
             changes: components["schemas"]["VatRateHistory"][];
+        };
+        VoidRequest: {
+            reason: null | string;
         };
         WorkRecorded: {
             /** Format: uuid */

@@ -80,7 +80,7 @@ internal static class PurchaseCorrections
     {
         var now = DateTimeOffset.UtcNow;
         var (corrected, moved, requestsByLine) = Corrected(request, old, newId, person, fingerprint);
-        old.VoidedAt = now;
+        MarkReplaced(old, person, now);
         db.Purchases.Add(corrected);
         MoveBatches(batches, moved, person, db);
         var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
@@ -127,7 +127,7 @@ internal static class PurchaseCorrections
         }
 
         var (corrected, moved) = CloneWithUpdatedQuantity(old, targetLineId, newQuantity, person);
-        old.VoidedAt = now;
+        MarkReplaced(old, person, now);
         db.Purchases.Add(corrected);
 
         var oldLineIds = old.Lines.Select(line => line.Id).ToList();
@@ -145,6 +145,16 @@ internal static class PurchaseCorrections
         await CopyReceiptsAsync(old.Id, corrected.Id, db, cancellationToken);
         return corrected.Id;
     }
+
+    /// <summary>The old purchase is voided because a corrected one takes its place.</summary>
+    private static void MarkReplaced(Purchase old, Guid person, DateTimeOffset now)
+    {
+        old.VoidedAt = now;
+        old.VoidedBy = person;
+        old.VoidReason = ChangedReason;
+    }
+
+    internal const string ChangedReason = "Changed";
 
     private static (Purchase Corrected, Dictionary<Guid, Guid> Moved) CloneWithUpdatedQuantity(
         Purchase old,
@@ -174,6 +184,7 @@ internal static class PurchaseCorrections
                 NetCost = line.NetCost,
                 Vat = line.Vat,
                 Kind = line.Kind,
+                NotForNursery = line.NotForNursery,
             };
             corrected.Lines.Add(added);
             moved[line.Id] = added.Id;
@@ -245,6 +256,11 @@ internal static class PurchaseCorrections
             return new PurchaseRefused(consumedRefusal);
         }
 
+        if (RefusalForMarkedLinesInUse(request, batches, stockState) is { } inUse)
+        {
+            return inUse;
+        }
+
         return RefusalForSeedStockQuantity(request, old, stockState);
     }
 
@@ -291,6 +307,17 @@ internal static class PurchaseCorrections
         }
 
         return request.SupplierId != old.SupplierId || request.PurchasedOn != old.PurchasedOn ? "SeedStockLocksHeader" : null;
+    }
+
+    /// <summary>A line that batches or sown seed came from is nursery stock, so it can't be marked as not for the nursery.</summary>
+    private static PurchaseRefused? RefusalForMarkedLinesInUse(CorrectionRequest request, List<Batch> batches, LinkedSeedStockState stockState)
+    {
+        var inUse = batches.Select(batch => batch.PurchaseLineId!.Value)
+            .Concat(stockState.Linked.Where(stock => stockState.Consumed.Contains(stock.Id) && stock.PurchaseLineId != null).Select(stock => stock.PurchaseLineId!.Value))
+            .ToHashSet();
+        return request.Lines.Any(line => line.NotForNursery && line.ReplacesLineId is { } lineId && inUse.Contains(lineId))
+            ? new PurchaseRefused(PurchaseLineUse.LineInUse, "A batch or sown seed came from an item marked as not for the nursery. Only items that aren't nursery stock can be marked.")
+            : null;
     }
 
     private static PurchaseRefused? RefusalForSeedStockQuantity(CorrectionRequest request, Purchase old, LinkedSeedStockState stockState)
@@ -372,6 +399,7 @@ internal static class PurchaseCorrections
                 stock.SupplierId = corrected.SupplierId;
                 stock.SupplierDocumentRef = corrected.Reference;
                 stock.FinancialVoidedAt = null;
+                stock.SetAsideAt = replacement.NotForNursery ? stock.SetAsideAt ?? now : null;
                 SyncCarriedPacketQuantity(stock, oldLineId, oldLinesById, replacement, stockState);
                 carriedLineIds.Add(newLineId);
             }
@@ -382,7 +410,7 @@ internal static class PurchaseCorrections
         }
 
         var newSeedLines = corrected.Lines
-            .Where(line => line.Kind == PurchaseLineKind.Seed && !carriedLineIds.Contains(line.Id) && !directBatchLines.Contains(line.Id))
+            .Where(line => line.Kind == PurchaseLineKind.Seed && !line.NotForNursery && !carriedLineIds.Contains(line.Id) && !directBatchLines.Contains(line.Id))
             .ToList();
         if (newSeedLines.Count > 0)
         {
@@ -444,7 +472,7 @@ internal static class PurchaseCorrections
         var requestsByLine = new Dictionary<Guid, CorrectionLine>();
         foreach (var line in request.Lines)
         {
-            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind() };
+            var added = new PurchaseLine { Description = line.Description.Trim(), Quantity = line.Quantity, NetCost = line.NetCost, Vat = line.Vat, Kind = line.AsLine().ResolvedKind(), NotForNursery = line.NotForNursery };
             corrected.Lines.Add(added);
             requestsByLine[added.Id] = line;
             if (line.ReplacesLineId is { } lineId)
