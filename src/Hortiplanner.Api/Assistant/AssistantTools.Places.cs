@@ -358,10 +358,12 @@ internal static partial class AssistantTools
                 return new
                 {
                     tray = row.LabelCode,
+                    containerKind = FormatContainerKind(row.ContainerKind),
                     plant = PlantName(row.CommonName, row.Variety),
                     botanicalName = row.BotanicalName,
                     supplier = row.SupplierName,
                     batch = row.TraceabilityCode,
+                    purpose = FormatBatchPurpose(row.Purpose),
                     quantity = row.NotCounted ? (int?)null : row.Quantity,
                     sown = DescribeSeedSown(row.NotCounted, row.Sown),
                     stage = row.Stage?.ToString(),

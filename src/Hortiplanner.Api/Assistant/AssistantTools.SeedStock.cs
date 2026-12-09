@@ -214,6 +214,7 @@ internal static partial class AssistantTools
         }
 
         if (!context.FeaturesOff.Contains(NurseryFeature.Passports)
+            && !item.OwnSavedSeed
             && item.PassportRequirement == Passports.SeedPassportRequirement.Required
             && !item.HasValidPassport)
         {
@@ -268,6 +269,9 @@ internal static partial class AssistantTools
             lot,
             sowBy = item.SowBy?.ToString("yyyy-MM", CultureInfo.InvariantCulture),
             originCountry = item.OriginCountry,
+            ownSavedSeed = item.OwnSavedSeed,
+            parentBatchId = item.ParentBatchId,
+            parentBatchCode = item.ParentBatchCode,
             passportRequirement = context.FeaturesOff.Contains(NurseryFeature.Passports) ? null : item.PassportRequirement.ToString(),
             hasValidPassport = context.FeaturesOff.Contains(NurseryFeature.Passports) ? (bool?)null : item.HasValidPassport,
             needsCheckingReasons = reasons,

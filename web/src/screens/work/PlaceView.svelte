@@ -8,6 +8,10 @@
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
+  import {
+    batchPurposeBadge,
+    containerKindLabel,
+  } from "../../lib/batchPurpose";
   import { stageLabel } from "../../lib/production";
   import {
     kindLabel,
@@ -449,13 +453,25 @@
                   onclick={() => onOpenTray(lines[0].labelCode)}
                 >
                   <span class="plant-names">
-                    <strong>{lines[0].labelCode}</strong>
+                    <strong>
+                      {lines[0].labelCode}
+                      {#if lines[0].containerKind === "GardenBed"}
+                        <span class="badge"
+                          >{containerKindLabel(lines[0].containerKind)}</span
+                        >
+                      {/if}
+                    </strong>
                     {#each lines as line (line.batchId)}
                       <span
                         >{lineAmount(line)}
                         {plantName(line.commonName, line.variety)} · {stageLabel(
                           line.stage,
-                        )}</span
+                        )}
+                        {#if batchPurposeBadge(line.purpose)}
+                          · <span class="badge"
+                            >{batchPurposeBadge(line.purpose)}</span
+                          >
+                        {/if}</span
                       >
                     {/each}
                     {#if lines[0].locationId !== place.id}

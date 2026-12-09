@@ -811,6 +811,7 @@
               originCountry: quickOrigin || "GB",
               supplierDocumentRef: null,
               notes: null,
+              ownSavedSeed: false,
             },
           });
           if (!created.response.ok || !created.data?.id) {
@@ -931,6 +932,8 @@
                 originCountry: draft.originCountry || "GB",
                 supplierDocumentRef: s.supplierDocumentRef ?? null,
                 notes: s.notes ?? null,
+                ownSavedSeed: s.ownSavedSeed ?? false,
+                parentBatchId: s.parentBatchId ?? null,
               },
             });
             if (!res.response.ok) {

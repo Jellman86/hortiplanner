@@ -9,6 +9,7 @@
   import { originCountries } from "../../lib/countries";
   import { isoDay, momentOn } from "../../lib/days";
   import { batchChanges, type BatchForm } from "../../lib/batchEdit";
+  import { batchPurposeOptions } from "../../lib/batchPurpose";
   import {
     formatSeedAmount,
     formatSeedRemaining,
@@ -354,6 +355,7 @@
         packetSays: details.packetSays ?? "",
         seedStockUsed:
           details.seedStockUsed == null ? "" : String(details.seedStockUsed),
+        purpose: details.purpose ?? "ForSale",
       };
       form = { ...before };
       trackedQuantity = form.quantity;
@@ -588,6 +590,7 @@
                 : null
               : null,
             updateSeedStockUsed: seedUsedChanged,
+            purpose: form.purpose ?? "ForSale",
           },
         });
 
@@ -641,6 +644,25 @@
           editStep = 2;
           problem =
             "This seed lot has been marked finished or discarded, so its seed usage cannot be changed.";
+          void focusStepHeading();
+        } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchHasSales" ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchHasIssuedPassports" ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchIsReady"
+        ) {
+          const refused = error as { problem?: string; message?: string };
+          checking = false;
+          editStep = 1;
+          problem =
+            refused.message ??
+            (refused.problem === "BatchHasSales"
+              ? "This batch already has recorded sales, so it must stay marked for sale."
+              : refused.problem === "BatchHasIssuedPassports"
+                ? "Customer plant passports have already been issued for this batch, so it must stay marked for sale."
+                : "This batch is currently marked ready for sale. Undo the ready step on the tray before changing its purpose.");
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "StartLocked"
@@ -819,6 +841,29 @@
               >
             {/each}
           </div>
+
+          <fieldset class="day-picker">
+            <legend class="field-label">What are these plants for?</legend>
+            <div
+              class="segmented"
+              role="group"
+              aria-label="What are these plants for?"
+            >
+              {#each batchPurposeOptions as option (option.value)}
+                <button
+                  type="button"
+                  aria-pressed={(form.purpose ?? "ForSale") === option.value}
+                  onclick={() => (form!.purpose = option.value)}
+                  >{option.label}</button
+                >
+              {/each}
+            </div>
+            <p class="muted">
+              {batchPurposeOptions.find(
+                (item) => item.value === (form?.purpose ?? "ForSale"),
+              )?.hint}
+            </p>
+          </fieldset>
         {:else if editStep === 2}
           {#if details.startCanChange && form.startedOn}
             <p class="muted">

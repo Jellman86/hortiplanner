@@ -51,6 +51,7 @@ const baseItem = (overrides: Partial<SeedStockItem> = {}): SeedStockItem => ({
   createdAt: "2026-12-01T10:00:00Z",
   isClosed: false,
   balanceConfirmed: false,
+  ownSavedSeed: false,
   ...overrides,
 });
 

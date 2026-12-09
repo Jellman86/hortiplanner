@@ -28,6 +28,9 @@ public sealed class AssistantHelpDocsTests
         Assert.NotEmpty(AssistantHelpDocs.Search("email alerts smtp", "email", isOwner: true, []));
         Assert.NotEmpty(AssistantHelpDocs.Search("missing details bell", "daily-work", isOwner: true, []));
         Assert.NotEmpty(AssistantHelpDocs.Search("lifecycle bench", "daily-work", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("own-saved seed parent batch", "purchases-and-seed-stock", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("display or seed saving personal use garden bed", "daily-work", isOwner: true, []));
+        Assert.NotEmpty(AssistantHelpDocs.Search("own-saved seed received passport", "passports", isOwner: true, []));
     }
 
     [Fact]

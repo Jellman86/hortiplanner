@@ -528,9 +528,12 @@ internal static class McpWriteTools
         if (!TryGetOptionalGuid(args, "plantId", out var plantId, out var err)
             || !TryGetOptionalGuid(args, "supplierId", out var supplierId, out err)
             || !TryGetOptionalGuid(args, "locationId", out var locationId, out err)
+            || !TryGetOptionalGuid(args, "parentBatchId", out var parentBatchId, out err)
             || !TryGetOptionalDecimal(args, "initialAmount", out var initialAmount, out err)
             || !TryGetOptionalInt(args, "seedsPerPacket", out var seedsPerPacket, out err)
-            || !TryGetOptionalDateOnly(args, "sowBy", out var sowBy, out err))
+            || !TryGetOptionalDateOnly(args, "sowBy", out var sowBy, out err)
+            || !TryGetOptionalBool(args, "ownSavedSeed", out var ownSavedSeed, out err)
+            || !TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out err))
         {
             return (null, err);
         }
@@ -549,10 +552,10 @@ internal static class McpWriteTools
             return (null, fieldError);
         }
 
-        if (!TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out var syncErr))
-        {
-            return (null, syncErr);
-        }
+        var nextOwnSaved = HasProperty(args, "ownSavedSeed") ? ownSavedSeed == true : existing.OwnSavedSeed;
+        var nextParentBatchId = HasProperty(args, "parentBatchId")
+            ? parentBatchId
+            : (nextOwnSaved ? existing.ParentBatchId : null);
 
         return (new SeedStockEndpoints.UpdateSeedStockRequest(
             description,
@@ -568,7 +571,9 @@ internal static class McpWriteTools
             originCountry,
             docRef,
             notes,
-            syncPurchaseLineQuantity), null);
+            syncPurchaseLineQuantity,
+            nextOwnSaved,
+            nextParentBatchId), null);
     }
 
     private static bool TryReadSeedStockCoreFields(

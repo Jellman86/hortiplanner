@@ -26,9 +26,9 @@ internal static class ProductionEndpoints
         var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
         var batchIds = stock.Select(row => row.BatchId).Distinct().ToList();
 
-        var labels = await db.Containers
+        var containers = await db.Containers
             .Where(container => containerIds.Contains(container.Id))
-            .ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
+            .ToDictionaryAsync(container => container.Id, container => (container.LabelCode, container.Kind), cancellationToken);
         var batches = await FindBatchesAsync(batchIds, db, cancellationToken);
         var stages = await FindStagesAsync(containerIds, db, cancellationToken);
         var places = await store.GetPlacementsAsync(containerIds, cancellationToken);
@@ -38,12 +38,13 @@ internal static class ProductionEndpoints
         return [.. stock.Select(row =>
         {
             var batch = batches[row.BatchId];
+            var container = containers[row.ContainerId];
             var place = places.GetValueOrDefault(row.ContainerId);
             var reached = stages.GetValueOrDefault(row.ContainerId);
 
             return new ProductionRow(
                 row.ContainerId,
-                labels[row.ContainerId],
+                container.LabelCode,
                 row.BatchId,
                 batch.TraceabilityCode,
                 batch.PlantId,
@@ -59,7 +60,9 @@ internal static class ProductionEndpoints
                 batch.HasPhoto,
                 place?.LocationId,
                 row.NotCounted,
-                SeedSown.For(row.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays));
+                SeedSown.For(row.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
+                batch.Purpose,
+                container.Kind);
         })];
     }
 
@@ -78,7 +81,8 @@ internal static class ProductionEndpoints
                 batch.SownAs,
                 batch.SownAmount,
                 batch.PacketShare,
-                batch.PacketSays))
+                batch.PacketSays,
+                batch.Purpose))
             .ToDictionaryAsync(batch => batch.Id, cancellationToken);
 
     /// <summary>The latest stage for each container that hasn't been undone. A correction that replaces work stands in for it.</summary>
@@ -136,7 +140,7 @@ internal static class ProductionEndpoints
 
     internal sealed record StageReached(ProductionStage Stage, DateTimeOffset Since);
 
-    private sealed record BatchFacts(Guid Id, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, string? BotanicalName, string? SupplierName, bool HasPhoto, SownMeasure? SownAs, decimal? SownAmount, PacketShare? PacketShare, string? PacketSays);
+    private sealed record BatchFacts(Guid Id, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, string? BotanicalName, string? SupplierName, bool HasPhoto, SownMeasure? SownAs, decimal? SownAmount, PacketShare? PacketShare, string? PacketSays, BatchPurpose Purpose);
 
     internal sealed record ProductionRow(
         Guid ContainerId,
@@ -156,5 +160,7 @@ internal static class ProductionEndpoints
         bool HasPhoto,
         Guid? LocationId,
         bool NotCounted,
-        SeedSown? Sown = null);
+        SeedSown? Sown = null,
+        BatchPurpose Purpose = BatchPurpose.ForSale,
+        ContainerKind ContainerKind = ContainerKind.Tray);
 }

@@ -47,6 +47,11 @@ internal static partial class WorkEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (await db.Batches.AsNoTracking().AnyAsync(batch => batch.Id == request.BatchId && batch.Purpose != BatchPurpose.ForSale, cancellationToken))
+        {
+            return Refused("NotForSale", "These plants are marked for display, seed saving or personal use, so they cannot be recorded as sold.");
+        }
+
         // Nobody knows how many are in a tray not counted yet, so it's counted before a sale is taken from it.
         if (await store.IsNotCountedAsync(id, request.BatchId, cancellationToken))
         {

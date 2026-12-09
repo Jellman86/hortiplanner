@@ -15,6 +15,8 @@ When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, sun
 - Plants linked only to a genus record (`Genus sp.`) or single-word name keep **Match to a specific species** open on their plant card so you can upgrade them later.
 - Structural checks catch malformed botanical names or invalid country codes before saving.
 - Received-passport records are stored permanently and linked to the originating batch or seed stock entry. Even if you later edit a batch's description, the received passport keeps what was printed on the supplier's passport.
+- **Own-saved seed:** under UK APHA rules, no received supplier plant passport exists for seed harvested from your own plants. Marking a seed lot as **Saved from our own plants** (and optionally linking its **Parent batch**) suppresses received-passport alerts across **Seed store**, **Needs a look**, **Lifecycles**, and **Inspection readiness**, even for regulated species such as *Solanum lycopersicum* or *Capsicum annuum*. Plants grown from own-saved seed for trade or distance sale still follow regular crop health checks and carry your nursery's own UK Plant Passport with Part D `GB`.
+- **Display or seed saving vs personal use batches:** batches marked **Display or seed saving** stay included in your 14-day crop health checks because they live on the nursery and can host pests or diseases, though they cannot be marked ready or sold. Batches marked **Personal use** are kept out of commercial **Inspection readiness**, **Missing details**, and missing-cost queues unless changed back to **For sale**.
 
 ## Issuing plant passports and country-of-origin rules
 

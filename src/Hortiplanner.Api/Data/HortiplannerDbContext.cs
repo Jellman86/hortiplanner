@@ -213,18 +213,22 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
                 table.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
                 table.HasCheckConstraint("ck_seed_stock_seeds_per_packet", "seeds_per_packet IS NULL OR seeds_per_packet > 0");
                 table.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+                table.HasCheckConstraint("ck_seed_stock_own_saved_no_purchase", "NOT (own_saved_seed AND purchase_line_id IS NOT NULL)");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Unit).HasConversion<string>();
             entity.Property(e => e.InitialAmount).HasPrecision(10, 3);
+            entity.Property(e => e.OwnSavedSeed).HasDefaultValue(false);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.PurchaseLineId).IsUnique().HasFilter("purchase_line_id IS NOT NULL");
             entity.HasIndex(e => e.PlantId);
             entity.HasIndex(e => e.LocationId);
+            entity.HasIndex(e => e.ParentBatchId);
             entity.HasOne<Plant>().WithMany().HasForeignKey(e => e.PlantId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Supplier>().WithMany().HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.ParentBatchId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
         });
         ConfigureSeedStockLedger(modelBuilder);
@@ -888,12 +892,16 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Supplier>().WithOne().HasForeignKey<SupplierLogo>(e => e.SupplierId).OnDelete(DeleteBehavior.Cascade);
         });
 
-    private static void ConfigureBatch(ModelBuilder modelBuilder, string batchSources) =>
+    private static void ConfigureBatch(ModelBuilder modelBuilder, string batchSources)
+    {
+        var batchPurposes = string.Join(", ", Enum.GetNames<BatchPurpose>().Select(name => $"'{name}'"));
+
         modelBuilder.Entity<Batch>(entity =>
         {
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint("ck_batches_source", $"source IN ({batchSources})");
+                table.HasCheckConstraint("ck_batches_purpose", $"purpose IN ({batchPurposes})");
                 table.HasCheckConstraint("ck_batches_origin_country", "origin_country ~ '^[A-Z]{2}$'");
                 table.HasCheckConstraint("ck_batches_single_acquisition", "NOT (purchase_line_id IS NOT NULL AND seed_stock_id IS NOT NULL)");
                 table.HasCheckConstraint("ck_batches_seed_stock_used", "seed_stock_used IS NULL OR seed_stock_used > 0");
@@ -901,6 +909,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.TraceabilityCode).HasColumnType("citext");
             entity.Property(e => e.Source).HasConversion<string>();
+            entity.Property(e => e.Purpose).HasConversion<string>().HasDefaultValue(BatchPurpose.ForSale);
             entity.Property(e => e.SownAs).HasConversion<string>();
             entity.Property(e => e.PacketShare).HasConversion<string>();
             entity.Property(e => e.SownAmount).HasPrecision(10, 3);
@@ -914,6 +923,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
         });
+    }
 
     private static void ConfigureLocationHistory(ModelBuilder modelBuilder) =>
         modelBuilder.Entity<LocationChange>(entity =>

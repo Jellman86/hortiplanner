@@ -38,6 +38,11 @@
   import type { Schemas } from "../../lib/types";
   import { rememberedContainer } from "../../lib/offline";
   import { recordWork, waitingFor } from "../../lib/queue";
+  import {
+    batchPurposeBadge,
+    containerKindLabel,
+    isBatchForSale,
+  } from "../../lib/batchPurpose";
   import { stageLabel, timeAtStage } from "../../lib/production";
   import { seedAmount, seedOnly } from "../../lib/sowing";
   import {
@@ -291,6 +296,7 @@
   // The tray asks only while nobody has answered, here or in a cost still waiting on this device.
   const asksCost = (line: Schemas["ContainerLine"]) =>
     line.costMissing &&
+    isBatchForSale(line.purpose) &&
     isOn("Costs") &&
     !waitingFor(`/api/batches/${line.batchId}/costs`);
 
@@ -532,7 +538,9 @@
       <div class="plant-title">
         <h1>{container.labelCode}</h1>
         <p class="muted">
-          {container.locationName ?? "No place recorded"}{container.potSizeName
+          {#if container.kind !== "Tray"}{containerKindLabel(container.kind)} ·
+          {/if}{container.locationName ??
+            "No place recorded"}{container.potSizeName
             ? ` · ${container.potSizeName}`
             : ""}
         </p>
@@ -699,8 +707,14 @@
                     {/if}
                     {plantName(line.commonName, line.variety)}
                   </p>
-                  <span class="muted credit">Batch {line.traceabilityCode}</span
-                  >
+                  <span class="muted credit">
+                    Batch {line.traceabilityCode}
+                    {#if batchPurposeBadge(line.purpose)}
+                      · <span class="badge"
+                        >{batchPurposeBadge(line.purpose)}</span
+                      >
+                    {/if}
+                  </span>
                   {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
                     <span class="muted credit"
                       >Originally sown: {seedOnly(line.sownOriginally)}</span

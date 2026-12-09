@@ -5838,6 +5838,38 @@
         }
       }
     },
+    "/api/seed-stock/parent-batches": {
+      "get": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeedParentBatchOption"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seed-stock/{id}": {
       "get": {
         "tags": [
@@ -8660,6 +8692,17 @@
                 "$ref": "#/components/schemas/SetSeedStockCostRequest"
               }
             ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9648,6 +9691,9 @@
           "seedStockRemainingUncertain": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -9746,6 +9792,14 @@
             "type": "boolean"
           }
         }
+      },
+      "BatchPurpose": {
+        "enum": [
+          "ForSale",
+          "DisplayOrSeedSaving",
+          "PersonalUse"
+        ],
+        "default": "ForSale"
       },
       "BatchSource": {
         "enum": [
@@ -9972,6 +10026,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/TraceTotals"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -10530,7 +10587,8 @@
         "enum": [
           "Tray",
           "PotGroup",
-          "BenchLot"
+          "BenchLot",
+          "GardenBed"
         ]
       },
       "ContainerLine": {
@@ -10607,6 +10665,9 @@
                 "$ref": "#/components/schemas/SeedSown"
               }
             ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -11702,6 +11763,16 @@
           "updateSeedStockUsed": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchPurpose"
+              }
+            ]
           }
         }
       },
@@ -11713,6 +11784,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13352,6 +13429,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13935,6 +14018,9 @@
               "string"
             ],
             "format": "int32"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -14061,6 +14147,9 @@
           "rough": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -14426,6 +14515,33 @@
             "default": false
           },
           "seedStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purpose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchPurpose"
+              }
+            ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentBatchCode": {
             "type": [
               "null",
               "string"
@@ -18280,6 +18396,12 @@
                 "$ref": "#/components/schemas/SeedSown"
               }
             ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "containerKind": {
+            "$ref": "#/components/schemas/ContainerKind"
           }
         }
       },
@@ -19777,6 +19899,40 @@
           }
         }
       },
+      "SeedParentBatchOption": {
+        "required": [
+          "id",
+          "traceabilityCode",
+          "plantId",
+          "plantName",
+          "purpose",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SeedPassportDetails": {
         "required": [
           "receivedOn",
@@ -20339,6 +20495,23 @@
               "string"
             ],
             "format": "double"
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentBatchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -21255,6 +21428,9 @@
           "leaveSeedStockUnmeasured": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -22534,6 +22710,17 @@
               "null",
               "boolean"
             ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -22693,6 +22880,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

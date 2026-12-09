@@ -88,55 +88,112 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Backfill tester" };
         var plant = new Plant { CommonName = "Cornflower" };
         var tray = new Container { LabelCode = "C-MIG", Kind = ContainerKind.Tray };
-        SeedStock AddStock(string description) => new() { Description = description, Unit = SeedStockUnit.Packets, InitialAmount = 1m, PlantId = plant.Id, OriginCountry = "GB", CreatedBy = person.Id };
-        Batch AddBatch(string code, Guid stockId, PacketShare share) => new() { PlantId = plant.Id, TraceabilityCode = code, Source = BatchSource.SeedLot, OriginCountry = "GB", SeedStockId = stockId, SownAs = SownMeasure.Packet, PacketShare = share };
-
-        var wholeStock = AddStock("Whole lot");
-        var partStock = AddStock("Part lot");
-        var overStock = AddStock("Over-pool lot");
-        var mixedStock = AddStock("Mixed Whole + Part");
-        var wholeBatch = AddBatch("B-WHOLE", wholeStock.Id, PacketShare.Whole);
-        var partBatch = AddBatch("B-PART", partStock.Id, PacketShare.Part);
-        var reversedBatch = AddBatch("B-REV", wholeStock.Id, PacketShare.Half);
-        var overBatch1 = AddBatch("B-OV1", overStock.Id, PacketShare.Whole);
-        var overBatch2 = AddBatch("B-OV2", overStock.Id, PacketShare.Whole);
-        var mixedWholeBatch = AddBatch("B-MX1", mixedStock.Id, PacketShare.Whole);
-        var mixedPartBatch = AddBatch("B-MX2", mixedStock.Id, PacketShare.Part);
-
-        db.AddRange(person, plant, tray, wholeStock, partStock, overStock, mixedStock, wholeBatch, partBatch, reversedBatch, overBatch1, overBatch2, mixedWholeBatch, mixedPartBatch);
+        db.AddRange(person, plant, tray);
         await db.SaveChangesAsync(Cancellation);
 
+        var wholeStockId = await InsertLegacySeedStockAsync(db, "Whole lot", plant.Id, person.Id);
+        var partStockId = await InsertLegacySeedStockAsync(db, "Part lot", plant.Id, person.Id);
+        var overStockId = await InsertLegacySeedStockAsync(db, "Over-pool lot", plant.Id, person.Id);
+        var mixedStockId = await InsertLegacySeedStockAsync(db, "Mixed Whole + Part", plant.Id, person.Id);
+
+        var wholeBatchId = await InsertLegacyBatchAsync(db, "B-WHOLE", plant.Id, wholeStockId, "Whole");
+        var partBatchId = await InsertLegacyBatchAsync(db, "B-PART", plant.Id, partStockId, "Part");
+        var reversedBatchId = await InsertLegacyBatchAsync(db, "B-REV", plant.Id, wholeStockId, "Half");
+        var overBatch1Id = await InsertLegacyBatchAsync(db, "B-OV1", plant.Id, overStockId, "Whole");
+        var overBatch2Id = await InsertLegacyBatchAsync(db, "B-OV2", plant.Id, overStockId, "Whole");
+        var mixedWholeBatchId = await InsertLegacyBatchAsync(db, "B-MX1", plant.Id, mixedStockId, "Whole");
+        var mixedPartBatchId = await InsertLegacyBatchAsync(db, "B-MX2", plant.Id, mixedStockId, "Part");
+
         var start = DateTimeOffset.UtcNow.AddDays(-10);
-        void AddSown(Guid batchId, bool reversed = false)
+        foreach (var batchId in new[] { wholeBatchId, partBatchId, overBatch1Id, overBatch2Id, mixedWholeBatchId, mixedPartBatchId })
         {
-            var ev = new Event { Id = Guid.CreateVersion7(), Type = EventType.Sown, OccurredAt = start, ContainerId = tray.Id, RecordedBy = person.Id };
-            ev.Lines.Add(new EventLine { BatchId = batchId, ContainerId = tray.Id, QuantityChange = 0 });
-            db.Events.Add(ev);
-            if (reversed)
-            {
-                db.Events.Add(new Event { Id = Guid.CreateVersion7(), Type = EventType.Corrected, OccurredAt = start.AddMinutes(5), ContainerId = tray.Id, RecordedBy = person.Id, CorrectsEventId = ev.Id });
-            }
+            AddSownEvent(db, batchId, tray.Id, person.Id, start, reversed: false);
         }
 
-        foreach (var batchId in new[] { wholeBatch.Id, partBatch.Id, overBatch1.Id, overBatch2.Id, mixedWholeBatch.Id, mixedPartBatch.Id })
-        {
-            AddSown(batchId);
-        }
-
-        AddSown(reversedBatch.Id, reversed: true);
+        AddSownEvent(db, reversedBatchId, tray.Id, person.Id, start, reversed: true);
         await db.SaveChangesAsync(Cancellation);
 
         await db.Database.MigrateAsync(Cancellation);
         db.ChangeTracker.Clear();
 
-        Assert.Equal(1.000m, (await db.Batches.SingleAsync(b => b.Id == wholeBatch.Id, Cancellation)).SeedStockUsed);
-        foreach (var nullBatchId in new[] { partBatch.Id, reversedBatch.Id, overBatch1.Id, overBatch2.Id, mixedWholeBatch.Id, mixedPartBatch.Id })
+        Assert.Equal(1.000m, (await db.Batches.SingleAsync(b => b.Id == wholeBatchId, Cancellation)).SeedStockUsed);
+        foreach (var nullBatchId in new[] { partBatchId, reversedBatchId, overBatch1Id, overBatch2Id, mixedWholeBatchId, mixedPartBatchId })
         {
             Assert.Null((await db.Batches.SingleAsync(b => b.Id == nullBatchId, Cancellation)).SeedStockUsed);
         }
 
         // Saving a Confirm adjustment must still allow rolling back BackfillSeedStockUsageAndConfirmKind cleanly.
-        await AssertConfirmRollbackRoundTripAsync(db, partStock.Id, person.Id);
+        await AssertConfirmRollbackRoundTripAsync(db, partStockId, person.Id);
+    }
+
+    [Fact]
+    public async Task Batch_purpose_own_seed_and_garden_bed_migration_defaults_existing_rows_and_rolls_back()
+    {
+        await using var db = await database.CreateMigratedDatabaseAsync();
+        await db.GetService<IMigrator>().MigrateAsync("20261206215720_BackfillSeedStockUsageAndConfirmKind", Cancellation);
+
+        var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Purpose tester" };
+        var plant = new Plant { CommonName = "Tomato", Variety = "Gardener's Delight", BotanicalName = "Solanum lycopersicum" };
+        db.AddRange(person, plant);
+        await db.SaveChangesAsync(Cancellation);
+
+        var stockId = await InsertLegacySeedStockAsync(db, "Tomato seed", plant.Id, person.Id);
+        var batchId = await InsertLegacyBatchAsync(db, "B-PRE", plant.Id, stockId, "Whole");
+
+        await db.Database.MigrateAsync(Cancellation);
+        db.ChangeTracker.Clear();
+
+        var migratedBatch = await db.Batches.SingleAsync(b => b.Id == batchId, Cancellation);
+        var migratedStock = await db.SeedStock.SingleAsync(s => s.Id == stockId, Cancellation);
+        Assert.Equal(BatchPurpose.ForSale, migratedBatch.Purpose);
+        Assert.False(migratedStock.OwnSavedSeed);
+        Assert.Null(migratedStock.ParentBatchId);
+
+        db.Containers.Add(new Container { LabelCode = "C-BED1", Kind = ContainerKind.GardenBed });
+        await db.SaveChangesAsync(Cancellation);
+        Assert.Equal(1, await db.Containers.CountAsync(c => c.Kind == ContainerKind.GardenBed, Cancellation));
+
+        // Remove the GardenBed container before rolling back the check constraint.
+        await db.Database.ExecuteSqlAsync($"DELETE FROM containers WHERE label_code = 'C-BED1'", Cancellation);
+        await db.GetService<IMigrator>().MigrateAsync("20261206215720_BackfillSeedStockUsageAndConfirmKind", Cancellation);
+        await db.Database.MigrateAsync(Cancellation);
+    }
+
+    private static async Task<Guid> InsertLegacySeedStockAsync(HortiplannerDbContext db, string description, Guid plantId, Guid createdBy)
+    {
+        var id = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO seed_stock (id, description, unit, initial_amount, plant_id, origin_country, created_by, created_at)
+            VALUES ({id}, {description}, 'Packets', 1, {plantId}, 'GB', {createdBy}, {now})
+            """,
+            Cancellation);
+        return id;
+    }
+
+    private static async Task<Guid> InsertLegacyBatchAsync(HortiplannerDbContext db, string code, Guid plantId, Guid stockId, string packetShare)
+    {
+        var id = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO batches (id, plant_id, traceability_code, source, origin_country, seed_stock_id, sown_as, packet_share, created_at)
+            VALUES ({id}, {plantId}, {code}, 'SeedLot', 'GB', {stockId}, 'Packet', {packetShare}, {now})
+            """,
+            Cancellation);
+        return id;
+    }
+
+    private static void AddSownEvent(HortiplannerDbContext db, Guid batchId, Guid trayId, Guid personId, DateTimeOffset start, bool reversed)
+    {
+        var ev = new Event { Id = Guid.CreateVersion7(), Type = EventType.Sown, OccurredAt = start, ContainerId = trayId, RecordedBy = personId };
+        ev.Lines.Add(new EventLine { BatchId = batchId, ContainerId = trayId, QuantityChange = 0 });
+        db.Events.Add(ev);
+        if (reversed)
+        {
+            db.Events.Add(new Event { Id = Guid.CreateVersion7(), Type = EventType.Corrected, OccurredAt = start.AddMinutes(5), ContainerId = trayId, RecordedBy = personId, CorrectsEventId = ev.Id });
+        }
     }
 
     private static async Task AssertConfirmRollbackRoundTripAsync(HortiplannerDbContext db, Guid partStockId, Guid personId)

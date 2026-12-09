@@ -179,6 +179,7 @@
           <option value="PotGroup">Group of pots</option>
           <option value="Tray">Tray</option>
           <option value="BenchLot">Bench lot</option>
+          <option value="GardenBed">Garden bed</option>
         </select>
       </label>
       {#if missingTrayAnswer}

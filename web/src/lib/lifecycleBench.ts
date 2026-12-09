@@ -287,7 +287,10 @@ export function computeLifecycleBenchCounts(options: {
   let readyTrayCount = 0;
 
   for (const lines of trays) {
-    if (lines[0]?.stage === "Ready") {
+    const isForSale = lines.every(
+      (line) => !line.purpose || line.purpose === "ForSale",
+    );
+    if (lines[0]?.stage === "Ready" && isForSale) {
       readyTrayCount += 1;
     } else {
       growingTrayCount += 1;

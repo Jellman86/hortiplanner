@@ -144,7 +144,7 @@ internal static class McpToolCatalog
             "purchaseId"),
         ReadTool(
             "list_seed_stock",
-            "List seed stock held before sowing with remaining balances, linked purchases and costs.",
+            "List seed stock held before sowing with remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
             new
             {
                 plantId = Prop("string", "Optional plant UUID filter."),
@@ -155,12 +155,12 @@ internal static class McpToolCatalog
             }),
         ReadTool(
             "get_seed_stock",
-            "Get full details for one seed stock item, including sown batches, adjustments and passports.",
+            "Get full details for one seed stock item, including own-saved seed provenance, parent batch link, sown batches, adjustments and passports.",
             new { seedStockId = Prop("string", "Seed stock UUID.") },
             "seedStockId"),
         ReadTool(
             "list_lifecycles",
-            "List provenance-first plant lifecycles combining seed stock, batches, stages and traceability gaps.",
+            "List provenance-first plant lifecycles combining seed stock (including own-saved seed), batches with their purpose, stages and traceability gaps.",
             new
             {
                 query = Prop("string", "Optional search text."),
@@ -171,7 +171,7 @@ internal static class McpToolCatalog
             }),
         ReadTool(
             "get_lifecycle",
-            "Get the full chronological timeline for a seed stock lot or standalone batch.",
+            "Get the full chronological timeline for a seed stock lot or standalone batch, including batch purpose, own-saved seed provenance and container kinds.",
             new
             {
                 kind = Prop("string", "Either 'seed-stock' or 'batch'."),
@@ -287,7 +287,7 @@ internal static class McpToolCatalog
     private static McpToolDefinition BuildUpdateSeedStockTool() =>
         WriteTool(
             "update_seed_stock",
-            "Update an existing seed stock item's metadata (plant match, supplier, storage location, lot reference, sow-by date, origin or notes).",
+            "Update an existing seed stock item's metadata (plant match, supplier, storage location, lot reference, sow-by date, origin, own-saved seed provenance or notes).",
             idempotent: true,
             new
             {
@@ -306,6 +306,8 @@ internal static class McpToolCatalog
                 supplierDocumentRef = NullableProp("string", "Supplier invoice or document reference."),
                 notes = NullableProp("string", "Notes about this seed stock."),
                 syncPurchaseLineQuantity = Prop("boolean", "When true on purchase-linked Packets stock, also atomically updates the linked purchase line quantity to match initialAmount while keeping line totals intact."),
+                ownSavedSeed = Prop("boolean", "Whether this seed was saved from the nursery's own plants (cannot be set when linked to a commercial purchase invoice)."),
+                parentBatchId = NullableProp("string", "Optional parent batch UUID that own-saved seed was harvested from, or null to clear."),
             },
             "seedStockId");
 
