@@ -111,7 +111,11 @@ export function needsCheckingReasons(
   if (!item.plantId) {
     reasons.push("No plant linked");
   }
-  if (item.passportRequirement === "Required" && !item.hasValidPassport) {
+  if (
+    !item.ownSavedSeed &&
+    item.passportRequirement === "Required" &&
+    !item.hasValidPassport
+  ) {
     reasons.push("Needs a passport");
   }
   if (item.sowBy) {
@@ -275,6 +279,7 @@ export function seedStockPrefill(item: SeedStockItem): BatchPrefill {
     sowBy: item.sowBy ?? null,
     originCountry: item.originCountry,
     hasValidPassport: item.hasValidPassport,
+    ownSavedSeed: item.ownSavedSeed,
   };
 }
 
@@ -377,8 +382,21 @@ export function seedStockUpdateProblem(
           serverMessage ??
           "This seed stock is not linked to an active purchase invoice."
         );
+      case "LinkedToPurchase":
+        return (
+          serverMessage ??
+          "Seed stock linked to a supplier purchase invoice cannot be marked as own-saved seed."
+        );
+      case "OwnSavedSeed":
+        return (
+          serverMessage ??
+          "Own-saved seed cannot be linked to a supplier purchase invoice."
+        );
       default:
-        return "The unit cannot be changed once seed has been sown or adjusted.";
+        return (
+          serverMessage ??
+          "The unit cannot be changed once seed has been sown or adjusted."
+        );
     }
   }
 

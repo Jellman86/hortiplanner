@@ -19,6 +19,7 @@
     type DraftLine,
     type InvoiceSummary,
   } from "../../lib/invoices";
+  import { isBatchForSale } from "../../lib/batchPurpose";
   import { byContainer } from "../../lib/places";
   import type { Column } from "../../lib/table";
   import { attempt, type Schemas } from "../../lib/types";
@@ -207,8 +208,13 @@
   const traysOf = (plantId: string | null) =>
     plantId
       ? byContainer(
-          // A tray nobody has counted has nothing to take from yet.
-          stock.filter((row) => row.plantId === plantId && !row.notCounted),
+          // A tray nobody has counted has nothing to take from yet, and non-sale stock cannot be invoiced.
+          stock.filter(
+            (row) =>
+              row.plantId === plantId &&
+              !row.notCounted &&
+              isBatchForSale(row.purpose),
+          ),
         ).map((rows) => rows[0])
       : [];
 
@@ -262,6 +268,13 @@
 
           if (refused === "VatRate") {
             problem = await ratesChanged();
+            return;
+          }
+
+          if (refused === "NotForSale") {
+            problem =
+              (error as { message?: string } | undefined)?.message ??
+              "Display, seed saving and personal use batches cannot be added to a trade invoice.";
             return;
           }
 

@@ -8,6 +8,11 @@
   import Sprout from "@lucide/svelte/icons/sprout";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import {
+    parentBatchOptionLabel,
+    sortParentBatchOptions,
+    type ParentBatchOption,
+  } from "../../lib/batchPurpose";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { originCountries } from "../../lib/countries";
   import { isoDay } from "../../lib/days";
@@ -69,6 +74,7 @@
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
+  let parentBatches = $state<ParentBatchOption[]>([]);
   let mode = $state<"list" | "add" | "detail">("list");
   let detail = $state<SeedStockDetailModel | null>(null);
   let busy = $state(false);
@@ -154,22 +160,31 @@
   let notes = $state("");
   let costAmount = $state("");
   let costNothing = $state(false);
+  let ownSavedSeed = $state(false);
+  let parentBatchId = $state("");
+
+  const sortedParentBatches = $derived(
+    sortParentBatchOptions(parentBatches, plantId || null),
+  );
 
   async function loadAll() {
-    const [stockRes, plantsRes, suppliersRes, locationsRes] = await Promise.all(
-      [
+    const [stockRes, plantsRes, suppliersRes, locationsRes, parentsRes] =
+      await Promise.all([
         api.GET("/api/seed-stock", {
           params: { query: { includeFinished: true } },
         }),
         api.GET("/api/plants"),
         api.GET("/api/suppliers"),
         api.GET("/api/locations"),
-      ],
-    );
+        api
+          .GET("/api/seed-stock/parent-batches")
+          .catch(() => ({ data: [] as ParentBatchOption[] })),
+      ]);
     items = stockRes.data ?? [];
     plants = plantsRes.data ?? [];
     suppliers = suppliersRes.data ?? [];
     locations = locationsRes.data ?? [];
+    parentBatches = parentsRes.data ?? [];
   }
 
   async function openDetail(id: string) {
@@ -240,6 +255,8 @@
     notes = "";
     costAmount = "";
     costNothing = false;
+    ownSavedSeed = false;
+    parentBatchId = "";
     addStep = 1;
     problem = "";
     mode = "add";
@@ -435,7 +452,7 @@
             id: crypto.randomUUID(),
             description: description.trim(),
             plantId: plantId || null,
-            supplierId: supplierId || null,
+            supplierId: ownSavedSeed ? null : supplierId || null,
             locationId: locationId || null,
             unit,
             initialAmount: Number(numericText(initialAmount)),
@@ -443,10 +460,14 @@
             packetSays: optional(packetSays),
             sourceReference: optional(sourceReference),
             sowBy: sowBy || null,
-            originCountry: originCountry.trim().toUpperCase(),
+            originCountry: (
+              originCountry.trim() || (ownSavedSeed ? "GB" : "")
+            ).toUpperCase(),
             supplierDocumentRef: null,
             notes: optional(notes),
             cost: parsedCost,
+            ownSavedSeed,
+            parentBatchId: ownSavedSeed ? parentBatchId || null : null,
           },
         });
 
@@ -484,6 +505,7 @@
       {plants}
       {suppliers}
       {locations}
+      {parentBatches}
       {onOpenLifecycle}
       {onOpenPlant}
       {onAsk}
@@ -553,6 +575,41 @@
                   plants = [...plants.filter((p) => p.id !== plant.id), plant];
                 }}
               />
+              <label class="tick">
+                <input
+                  type="checkbox"
+                  bind:checked={ownSavedSeed}
+                  onchange={() => {
+                    if (ownSavedSeed) {
+                      supplierId = "";
+                      if (!originCountry.trim()) originCountry = "GB";
+                      if (!numericText(costAmount)) costNothing = true;
+                    } else {
+                      parentBatchId = "";
+                    }
+                  }}
+                />
+                Saved from our own plants
+              </label>
+              {#if ownSavedSeed}
+                <p class="muted">
+                  No received supplier UK Plant Passport is needed for seed
+                  saved from your own plants. If you grow plants from it to
+                  sell, follow the usual crop health checks and issue your own
+                  UK Plant Passport with country of origin GB.
+                </p>
+                <label>
+                  Parent batch it was saved from (optional)
+                  <select bind:value={parentBatchId}>
+                    <option value="">Not linked to a specific batch</option>
+                    {#each sortedParentBatches as batch (batch.id)}
+                      <option value={batch.id}
+                        >{parentBatchOptionLabel(batch)}</option
+                      >
+                    {/each}
+                  </select>
+                </label>
+              {/if}
               <div class="stack tight">
                 <span class="field-label">Unit</span>
                 <div class="segmented" role="group" aria-label="Unit">
@@ -592,15 +649,17 @@
                     {/each}
                   </select>
                 </label>
-                <label>
-                  Supplier (optional)
-                  <select bind:value={supplierId}>
-                    <option value="">Not listed</option>
-                    {#each suppliers as sup (sup.id)}
-                      <option value={sup.id}>{sup.name}</option>
-                    {/each}
-                  </select>
-                </label>
+                {#if !ownSavedSeed}
+                  <label>
+                    Supplier (optional)
+                    <select bind:value={supplierId}>
+                      <option value="">Not listed</option>
+                      {#each suppliers as sup (sup.id)}
+                        <option value={sup.id}>{sup.name}</option>
+                      {/each}
+                    </select>
+                  </label>
+                {/if}
               </div>
               <div class="field-row">
                 <label>
@@ -828,8 +887,11 @@
         item: SeedStockItem,
         row: ReturnType<typeof seedRowMeta>,
       )}
-        {#if item.hasValidPassport || row.unsownUnmatched || row.alertReasons.length > 0}
+        {#if item.ownSavedSeed || item.hasValidPassport || row.unsownUnmatched || row.alertReasons.length > 0}
           <div class="stock-pills">
+            {#if item.ownSavedSeed}
+              <span class="passport-pill">Own-saved seed</span>
+            {/if}
             {#if item.hasValidPassport}
               <span class="passport-pill">Passport held</span>
             {/if}

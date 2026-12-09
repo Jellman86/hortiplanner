@@ -7459,6 +7459,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/parent-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    plantId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedParentBatchOption"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock/{id}": {
         parameters: {
             query?: never;
@@ -10473,6 +10510,10 @@ export interface components {
             /** Format: uuid */
             id?: null | string;
             cost?: null | components["schemas"]["SetSeedStockCostRequest"];
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
         };
         AddStaffRequest: {
             name: string;
@@ -10709,6 +10750,7 @@ export interface components {
             seedStockRemainingAmount?: null | number | string;
             /** @default false */
             seedStockRemainingUncertain: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -10734,6 +10776,11 @@ export interface components {
             canRemove: boolean;
             canBeAsked: boolean;
         };
+        /**
+         * @default ForSale
+         * @enum {unknown}
+         */
+        BatchPurpose: "ForSale" | "DisplayOrSeedSaving" | "PersonalUse";
         /** @enum {unknown} */
         BatchSource: "SeedLot" | "BoughtIn" | "Cuttings";
         BatchStarted: {
@@ -10776,6 +10823,7 @@ export interface components {
             steps: components["schemas"]["TraceStep"][];
             sales: components["schemas"]["TraceSale"][];
             totals: components["schemas"]["TraceTotals"];
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         BenchSignInRequest: {
             /** Format: uuid */
@@ -10920,7 +10968,7 @@ export interface components {
             countedSince: boolean;
         };
         /** @enum {unknown} */
-        ContainerKind: "Tray" | "PotGroup" | "BenchLot";
+        ContainerKind: "Tray" | "PotGroup" | "BenchLot" | "GardenBed";
         ContainerLine: {
             /** Format: uuid */
             batchId: string;
@@ -10940,6 +10988,7 @@ export interface components {
             /** @default false */
             costMissing: boolean;
             sownOriginally?: null | components["schemas"]["SeedSown"];
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         ContainerResponse: {
             /** Format: uuid */
@@ -11189,9 +11238,11 @@ export interface components {
             seedStockUsed?: null | number | string;
             /** @default false */
             updateSeedStockUsed: boolean;
+            purpose?: null | components["schemas"]["BatchPurpose"];
         };
         EditRefused: {
             problem: string;
+            message?: null | string;
         };
         EmailActionProblem: {
             problem: string;
@@ -11581,6 +11632,7 @@ export interface components {
         };
         IssueRefused: {
             problem: string;
+            message?: null | string;
         };
         JobAdded: {
             /** Format: uuid */
@@ -11716,6 +11768,7 @@ export interface components {
             packetSays?: null | string;
             /** Format: int32 */
             sownQuantity?: null | number | string;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         LifecycleBranchChip: {
             /** Format: uuid */
@@ -11746,6 +11799,7 @@ export interface components {
             potSizeName: null | string;
             /** @default false */
             rough: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         LifecycleDetail: {
             summary: components["schemas"]["LifecycleSummary"];
@@ -11825,6 +11879,12 @@ export interface components {
             /** @default false */
             needsSeedPassport: boolean;
             seedStatus?: null | string;
+            purpose?: null | components["schemas"]["BatchPurpose"];
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
+            parentBatchCode?: null | string;
         };
         LifecycleTimelineItem: {
             id: string;
@@ -12714,6 +12774,8 @@ export interface components {
             locationId: null | string;
             notCounted: boolean;
             sown?: null | components["schemas"]["SeedSown"];
+            purpose?: components["schemas"]["BatchPurpose"];
+            containerKind?: components["schemas"]["ContainerKind"];
         };
         /** @enum {unknown} */
         ProductionStage: "Sown" | "Cuttings" | "BoughtIn" | "Germinated" | "PrickedOut" | "PottedOn" | "Ready" | null;
@@ -13062,6 +13124,17 @@ export interface components {
             /** Format: int32 */
             from: number | string;
         };
+        SeedParentBatchOption: {
+            /** Format: uuid */
+            id: string;
+            traceabilityCode: string;
+            /** Format: uuid */
+            plantId: string;
+            plantName: string;
+            purpose: components["schemas"]["BatchPurpose"];
+            /** Format: date-time */
+            createdAt: string;
+        };
         SeedPassportDetails: {
             /** Format: date */
             receivedOn: string;
@@ -13194,6 +13267,11 @@ export interface components {
             balanceConfirmed: boolean;
             /** Format: double */
             purchaseLineQuantity?: null | number | string;
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
+            parentBatchCode?: null | string;
         };
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
@@ -13423,6 +13501,7 @@ export interface components {
             seedStockUsed?: null | number | string;
             /** @default false */
             leaveSeedStockUnmeasured: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";
@@ -13738,6 +13817,10 @@ export interface components {
             supplierDocumentRef?: null | string;
             notes?: null | string;
             syncPurchaseLineQuantity?: null | boolean;
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
         };
         UsePictureRequest: {
             use: boolean;
@@ -13783,6 +13866,7 @@ export interface components {
         };
         WorkRefused: {
             problem: string;
+            message?: null | string;
         };
         YourSpend: {
             /** Format: double */

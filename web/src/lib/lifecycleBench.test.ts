@@ -68,6 +68,7 @@ const makeSeedStock = (
   createdAt: "2026-10-05T09:00:00Z",
   isClosed: false,
   balanceConfirmed: false,
+  ownSavedSeed: false,
   ...overrides,
 });
 

@@ -290,6 +290,11 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
         case "ExceedsRemainingSeed":
           return "That seed lot doesn't have enough remaining seed recorded for that sowing. Confirm the balance or record it as unmeasured.";
+        case "NotForSale":
+          if (url.endsWith("/sold")) {
+            return "Display, seed saving and personal use batches cannot be sold. Edit the batch purpose first if you want to offer these plants for sale.";
+          }
+          return "Display, seed saving and personal use batches cannot be marked ready for sale.";
         default:
           return "That has already been corrected.";
       }
@@ -375,6 +380,7 @@ export interface BatchPrefill {
   sowBy?: string | null;
   originCountry?: string | null;
   hasValidPassport?: boolean;
+  ownSavedSeed?: boolean;
 }
 
 const pounds = new Intl.NumberFormat("en-GB", {

@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (with event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays", context.IsOwner ? "Seed store (editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (editable packet counts & stock adjustments)", "Places", "Search" };
+        var production = new List<string> { "Production lifecycles (with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts & stock adjustments)", "Places", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");
@@ -670,7 +670,7 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
-            "Record work (Lifecycle Bench, trays, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "Record work (Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))

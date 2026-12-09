@@ -32,14 +32,15 @@ internal static class BatchCostings
         var answeredStock = SeedStockAccounting.StandingCosts(db.SeedStockCosts).Where(cost => cost.Answer != CostAnswer.Removed);
 
         return (await db.Batches.AsNoTracking()
-            .Where(batch => batchIds.Contains(batch.Id) && batch.Source != BatchSource.Cuttings)
+            .Where(batch => batchIds.Contains(batch.Id) && batch.Purpose == BatchPurpose.ForSale && batch.Source != BatchSource.Cuttings)
             .Where(batch => batch.PurchaseLineId == null
                 || !db.PurchaseLines.Any(line => line.Id == batch.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
             .Where(batch => batch.SeedStockId == null
                 || (!db.SeedStock.Any(stock => stock.Id == batch.SeedStockId
-                        && stock.FinancialVoidedAt == null
-                        && stock.PurchaseLineId != null
-                        && db.PurchaseLines.Any(line => line.Id == stock.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
+                        && (stock.OwnSavedSeed
+                            || (stock.FinancialVoidedAt == null
+                                && stock.PurchaseLineId != null
+                                && db.PurchaseLines.Any(line => line.Id == stock.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))))
                     && !answeredStock.Any(cost => cost.SeedStockId == batch.SeedStockId)))
             .Where(batch => !answered.Any(cost => cost.BatchId == batch.Id))
             // A batch whose start was undone was a mistake, with nothing to cost: it has no work left standing.

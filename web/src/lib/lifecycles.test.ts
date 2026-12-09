@@ -57,6 +57,7 @@ function sampleSummary(
     latestActivityAt: "2026-12-04T10:00:00Z",
     seedRemainingUncertain: false,
     needsSeedPassport: false,
+    ownSavedSeed: false,
     ...overrides,
   };
 }

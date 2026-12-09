@@ -220,6 +220,8 @@
                 originCountry: item.originCountry,
                 supplierDocumentRef: item.supplierDocumentRef ?? null,
                 notes: item.notes ?? null,
+                ownSavedSeed: item.ownSavedSeed ?? false,
+                parentBatchId: item.parentBatchId ?? null,
               },
             });
             if (!response.ok) {
@@ -274,6 +276,8 @@
               originCountry: item.originCountry,
               supplierDocumentRef: item.supplierDocumentRef ?? null,
               notes: item.notes ?? null,
+              ownSavedSeed: item.ownSavedSeed ?? false,
+              parentBatchId: item.parentBatchId ?? null,
             },
           });
           if (!response.ok) {

@@ -524,11 +524,13 @@ internal static class LifecycleEndpoints
         var earliestKnownAt = metrics.FirstAt is { } firstAt && firstAt < stock.CreatedAt ? firstAt : stock.CreatedAt;
         var startedAt = ResolveStartedAt(activePurchase, earliestKnownAt);
         var latestAt = ResolveSeedStockLatestAt(stock, batches, metrics, data, startedAt);
+        var purpose = ResolveGroupPurpose(batches);
         var hasValidSeedPassport = stock.HasValidPassport || batches.Any(b => data.HeldBatchPassportIds.Contains(b.Id));
-        var needsSeedPassport = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description, stock.Notes) == SeedPassportRequirement.Required
+        var needsSeedPassport = !stock.OwnSavedSeed
+            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description, stock.Notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var (provenanceComplete, passportReady) = EvaluateProvenance(
-            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, stock.Notes);
+            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, stock.Notes, stock.OwnSavedSeed, purpose == BatchPurpose.ForSale);
 
         return new LifecycleSummary(
             "seed-stock", stock.Id, plant?.CommonName ?? stock.Description, plant?.Variety, plant?.BotanicalName,
@@ -544,8 +546,17 @@ internal static class LifecycleEndpoints
             totalCost, unitCost,
             batches.Select(b => b.TraceabilityCode).OrderBy(c => c, StringComparer.Ordinal).ToList(),
             metrics.ContainerLabels, startedAt, latestAt, stock.RemainingUncertain, needsSeedPassport,
-            stock.Status.ToString());
+            stock.Status.ToString(), purpose, stock.OwnSavedSeed, stock.ParentBatchId, stock.ParentBatchCode);
     }
+
+    private static BatchPurpose ResolveGroupPurpose(List<Batch> batches) =>
+        batches.Count == 0
+            ? BatchPurpose.ForSale
+            : batches.All(b => b.Purpose == BatchPurpose.PersonalUse)
+                ? BatchPurpose.PersonalUse
+                : batches.All(b => b.Purpose == BatchPurpose.DisplayOrSeedSaving)
+                    ? BatchPurpose.DisplayOrSeedSaving
+                    : BatchPurpose.ForSale;
 
     private static DateTimeOffset ResolveSeedStockLatestAt(
         SeedStockReads.SeedStockResponse stock,
@@ -573,10 +584,11 @@ internal static class LifecycleEndpoints
         var (totalCost, unitCost) = ComputeBatchLifecycleCost(batch.Id, metrics, data, showCosts);
         var hasValidSeedPassport = data.HeldBatchPassportIds.Contains(batch.Id);
         var (provenanceComplete, passportReady) = EvaluateProvenance(
-            batch.Source, plant, null, batch.OriginCountry, gapReason, hasValidSeedPassport, metrics, data);
+            batch.Source, plant, null, batch.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, forSale: batch.Purpose == BatchPurpose.ForSale);
 
         var startedAt = ResolveStartedAt(activePurchase, metrics.FirstAt ?? batch.CreatedAt);
-        var needsSeedPassport = batch.Source == BatchSource.SeedLot
+        var needsSeedPassport = batch.Purpose != BatchPurpose.PersonalUse
+            && batch.Source == BatchSource.SeedLot
             && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, null) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
 
@@ -592,7 +604,7 @@ internal static class LifecycleEndpoints
             null, null, null, null,
             1, metrics.ContainerCount, metrics.GrowingNow, metrics.GerminatedTotal, metrics.LostTotal, metrics.SoldTotal,
             metrics.AnyNotCounted, totalCost, unitCost, [batch.TraceabilityCode], metrics.ContainerLabels,
-            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport);
+            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport, null, batch.Purpose);
     }
 
     private static DateTimeOffset? MaxNullable(DateTimeOffset? a, DateTimeOffset? b) => (a, b) switch
@@ -662,15 +674,18 @@ internal static class LifecycleEndpoints
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
         OverviewData data,
-        string? notes = null)
+        string? notes = null,
+        bool ownSavedSeed = false,
+        bool forSale = true)
     {
-        var missingRegulatedSeedPassport = source == BatchSource.SeedLot
+        var missingRegulatedSeedPassport = !ownSavedSeed
+            && source == BatchSource.SeedLot
             && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var provenanceComplete = gapReason is null
             && !string.IsNullOrWhiteSpace(originCountry)
             && !missingRegulatedSeedPassport;
-        var passportReady = IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes);
+        var passportReady = forSale && IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes, ownSavedSeed);
         return (provenanceComplete, passportReady);
     }
 
@@ -682,7 +697,8 @@ internal static class LifecycleEndpoints
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
         OverviewData data,
-        string? notes = null)
+        string? notes = null,
+        bool ownSavedSeed = false)
     {
         if (!data.HasRegistrationNumber
             || !PassportParts.Botanical(plant?.BotanicalName)
@@ -695,7 +711,7 @@ internal static class LifecycleEndpoints
             return false;
         }
 
-        if (source == BatchSource.SeedLot)
+        if (source == BatchSource.SeedLot && !ownSavedSeed)
         {
             var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description, notes);
             if (requirement != SeedPassportRequirement.NotRequired && !hasValidSeedPassport)
@@ -836,12 +852,13 @@ internal static class LifecycleEndpoints
     private static string? ResolveSeedStockGap(SeedStockReads.SeedStockResponse stock, PurchaseInfo? activePurchase, OverviewData data)
     {
         if (stock.PlantId is null) return "MissingPlant";
-        if (activePurchase is null && stock.SupplierId is not null && !data.AnsweredSeedStockIds.Contains(stock.Id)) return "MissingInvoice";
+        if (!stock.OwnSavedSeed && activePurchase is null && stock.SupplierId is not null && !data.AnsweredSeedStockIds.Contains(stock.Id)) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(stock.OriginCountry) ? "MissingOrigin" : null;
     }
 
     private static string? ResolveBatchGap(Batch batch, PurchaseInfo? activePurchase, OverviewData data)
     {
+        if (batch.Purpose == BatchPurpose.PersonalUse) return null;
         if (batch.Source == BatchSource.BoughtIn && activePurchase is null) return "MissingInvoice";
         if (batch.Source == BatchSource.SeedLot && activePurchase is null && !data.AnsweredBatchIds.Contains(batch.Id)) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
@@ -1004,7 +1021,8 @@ internal static class LifecycleEndpoints
             placement?.LocationId is { } pid ? places.GetValueOrDefault(pid) : null,
             placement?.PotSizeId,
             placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null,
-            rough);
+            rough,
+            batch.Purpose);
 
     private static LifecycleBatch MapBatch(Batch batch, SeedStockReads.SeedStockResponse? parentStock, OverviewData data, bool showCosts)
     {
@@ -1039,6 +1057,7 @@ internal static class LifecycleEndpoints
             batch.SownAmount,
             batch.PacketShare,
             batch.PacketSays,
-            events is { SownQuantity: > 0 } ? events.SownQuantity : null);
+            events is { SownQuantity: > 0 } ? events.SownQuantity : null,
+            batch.Purpose);
     }
 }

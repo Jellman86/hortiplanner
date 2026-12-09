@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import { api } from "../../api/client";
+  import { isBatchForSale } from "../../lib/batchPurpose";
   import { readMoney } from "../../lib/costs";
   import { describeWaiting, recordWork } from "../../lib/queue";
   import { quantityPresets } from "../../lib/tray";
@@ -49,9 +50,12 @@
   let busy = $state(false);
   let priceBox = $state<HTMLInputElement>();
 
+  const saleLines = $derived(
+    container.contents.filter((item) => isBatchForSale(item.purpose)),
+  );
+
   const line = $derived(
-    container.contents.find((item) => item.batchId === chosen) ??
-      container.contents[0],
+    saleLines.find((item) => item.batchId === chosen) ?? saleLines[0],
   );
 
   /** The plant list's price for this plant in this tray's pot size, if there is one. */
@@ -88,7 +92,9 @@
 
   // Looked up again when a mixed tray's other batch is chosen.
   $effect(() => {
-    void lookUpPrice(line.plantId);
+    if (line) {
+      void lookUpPrice(line.plantId);
+    }
   });
 
   const help = $derived(
@@ -143,45 +149,51 @@
 </script>
 
 <ActionFrame title="Sold" {problem} {onCancel} {container}>
-  <BatchChoice lines={container.contents} bind:selected={chosen} />
-  {#if line.notCounted}
-    <p>
-      This tray hasn't been counted yet, so please count it before recording a
-      sale.
+  {#if !line}
+    <p class="muted">
+      None of the batches in this container are marked for sale.
     </p>
   {:else}
-    <form class="stack" onsubmit={record}>
-      <p>How many were sold from this tray?</p>
-      <Stepper
-        bind:value={quantity}
-        max={Number(line.quantity)}
-        presets={quantityPresets(Number(line.quantity))}
-      />
-      <label
-        >Price for each one (£)
-        <input
-          bind:this={priceBox}
-          bind:value={price}
-          oninput={() => {
-            typed = true;
-            problem = "";
-          }}
-          inputmode="decimal"
-          autocomplete="off"
-          aria-describedby={help ? "sale-price-help" : undefined}
-          aria-invalid={problem === priceProblem ? "true" : undefined}
-        /></label
-      >
-      {#if help}<p class="muted" id="sale-price-help">{help}</p>{/if}
-      {#if owner}
-        <p class="muted">
-          This takes the plants off the tray. The day's till total still goes in
-          under Money.
-        </p>
-      {/if}
-      <button type="submit" disabled={busy}
-        ><Check size={18} aria-hidden="true" /> Record the sale</button
-      >
-    </form>
+    <BatchChoice lines={saleLines} bind:selected={chosen} />
+    {#if line.notCounted}
+      <p>
+        This tray hasn't been counted yet, so please count it before recording a
+        sale.
+      </p>
+    {:else}
+      <form class="stack" onsubmit={record}>
+        <p>How many were sold from this tray?</p>
+        <Stepper
+          bind:value={quantity}
+          max={Number(line.quantity)}
+          presets={quantityPresets(Number(line.quantity))}
+        />
+        <label
+          >Price for each one (£)
+          <input
+            bind:this={priceBox}
+            bind:value={price}
+            oninput={() => {
+              typed = true;
+              problem = "";
+            }}
+            inputmode="decimal"
+            autocomplete="off"
+            aria-describedby={help ? "sale-price-help" : undefined}
+            aria-invalid={problem === priceProblem ? "true" : undefined}
+          /></label
+        >
+        {#if help}<p class="muted" id="sale-price-help">{help}</p>{/if}
+        {#if owner}
+          <p class="muted">
+            This takes the plants off the tray. The day's till total still goes
+            in under Money.
+          </p>
+        {/if}
+        <button type="submit" disabled={busy}
+          ><Check size={18} aria-hidden="true" /> Record the sale</button
+        >
+      </form>
+    {/if}
   {/if}
 </ActionFrame>

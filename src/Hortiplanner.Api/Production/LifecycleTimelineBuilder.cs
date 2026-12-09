@@ -189,6 +189,7 @@ internal static class LifecycleTimelineBuilder
         var s = stockDetail.Item;
         var parts = new List<string>();
         var resolvedMedia = s.LocationId is { } locId ? locationMedia.Resolve(locId) : null;
+        if (s.OwnSavedSeed) parts.Add(string.IsNullOrWhiteSpace(s.ParentBatchCode) ? "Own-saved seed" : $"Own-saved seed from batch {s.ParentBatchCode}");
         if (!string.IsNullOrWhiteSpace(s.LocationName)) parts.Add($"Stored in {resolvedMedia?.LocationPath ?? s.LocationName}");
         if (!string.IsNullOrWhiteSpace(s.SourceReference)) parts.Add($"Lot {s.SourceReference}");
         if (s.SowBy is { } sowBy) parts.Add($"Sow by {sowBy:MMM yyyy}");
@@ -202,10 +203,13 @@ internal static class LifecycleTimelineBuilder
                     : null;
 
         var occurredAt = ResolveSeedStockOccurredAt(s, data);
+        var headline = s.OwnSavedSeed
+            ? $"Logged {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)} of own-saved seed"
+            : $"Logged {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)} into seed stock";
         items.Add(new LifecycleTimelineItem(
             $"seed-stock-{s.Id}", LifecycleTimelineKind.SeedStock, LifecycleSegment.Office, occurredAt,
             "Seed store",
-            $"Logged {s.InitialAmount:0.##} {FormatSeedUnit(s.Unit, s.InitialAmount)} into seed stock",
+            headline,
             FormatSeedStockDelta(s),
             parts.Count > 0 ? string.Join(" · ", parts) : s.Description,
             null, null, null, [], null, null, null, null, null, showCosts ? s.NetCost : null,

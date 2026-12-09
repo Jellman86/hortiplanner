@@ -407,6 +407,13 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("purchase_line_id");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ForSale")
+                        .HasColumnName("purpose");
+
                     b.Property<Guid?>("SeedStockId")
                         .HasColumnType("uuid")
                         .HasColumnName("seed_stock_id");
@@ -476,6 +483,8 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("batches", null, t =>
                         {
                             t.HasCheckConstraint("ck_batches_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("ck_batches_purpose", "purpose IN ('ForSale', 'DisplayOrSeedSaving', 'PersonalUse')");
 
                             t.HasCheckConstraint("ck_batches_seed_stock_used", "seed_stock_used IS NULL OR seed_stock_used > 0");
 
@@ -858,7 +867,7 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("containers", null, t =>
                         {
-                            t.HasCheckConstraint("ck_containers_kind", "kind IN ('Tray', 'PotGroup', 'BenchLot')");
+                            t.HasCheckConstraint("ck_containers_kind", "kind IN ('Tray', 'PotGroup', 'BenchLot', 'GardenBed')");
                         });
                 });
 
@@ -2594,9 +2603,19 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("origin_country");
 
+                    b.Property<bool>("OwnSavedSeed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("own_saved_seed");
+
                     b.Property<string>("PacketSays")
                         .HasColumnType("text")
                         .HasColumnName("packet_says");
+
+                    b.Property<Guid?>("ParentBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_batch_id");
 
                     b.Property<Guid?>("PlantId")
                         .HasColumnType("uuid")
@@ -2644,6 +2663,9 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasIndex("LocationId")
                         .HasDatabaseName("ix_seed_stock_location_id");
 
+                    b.HasIndex("ParentBatchId")
+                        .HasDatabaseName("ix_seed_stock_parent_batch_id");
+
                     b.HasIndex("PlantId")
                         .HasDatabaseName("ix_seed_stock_plant_id");
 
@@ -2660,6 +2682,8 @@ namespace Hortiplanner.Api.Data.Migrations
                             t.HasCheckConstraint("ck_seed_stock_initial_amount", "initial_amount > 0");
 
                             t.HasCheckConstraint("ck_seed_stock_origin_country", "origin_country ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("ck_seed_stock_own_saved_no_purchase", "NOT (own_saved_seed AND purchase_line_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_seed_stock_seeds_per_packet", "seeds_per_packet IS NULL OR seeds_per_packet > 0");
 
@@ -4250,6 +4274,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_seed_stock_locations_location_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("ParentBatchId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_seed_stock_batches_parent_batch_id");
 
                     b.HasOne("Hortiplanner.Api.Data.Plant", null)
                         .WithMany()

@@ -2,6 +2,12 @@
   import HubNav from "./HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Plus from "@lucide/svelte/icons/plus";
+  import {
+    batchPurposeBadge,
+    batchPurposeOptions,
+    isBatchForSale,
+    type BatchPurpose,
+  } from "../lib/batchPurpose";
   import { lineAmount, seedOnly } from "../lib/sowing";
   import { onMount } from "svelte";
   import { api } from "../api/client";
@@ -89,16 +95,29 @@
   let text = $state("");
   let place = $state("");
   let supplier = $state("");
+  let purpose = $state<"" | BatchPurpose>("");
 
   // Production reports one stage per tray, even on trays with several batches. Filters don't change its stage.
   const trayStages = $derived(
     new Map(rows.map((row) => [row.containerId, row.stage])),
+  );
+  const trayForSale = $derived.by(() => {
+    const map: Record<string, boolean> = {};
+    for (const row of rows) {
+      map[row.containerId] =
+        (map[row.containerId] ?? true) && isBatchForSale(row.purpose);
+    }
+    return map;
+  });
+  const hasNonSaleRows = $derived(
+    rows.some((row) => !isBatchForSale(row.purpose)),
   );
   const chosenTrays = $derived(
     Object.entries(chosen).map(([id, labelCode]) => ({
       id,
       labelCode,
       sown: trayStages.get(id) === "Sown",
+      forSale: trayForSale[id] ?? true,
     })),
   );
 
@@ -124,6 +143,15 @@
       numeric: true,
     },
     { label: "Stage", value: (row) => stageLabel(row.stage), pill: true },
+    ...(hasNonSaleRows
+      ? [
+          {
+            label: "Purpose",
+            value: (row: ProductionRow) => batchPurposeBadge(row.purpose) ?? "",
+            pill: true,
+          },
+        ]
+      : []),
     {
       label: "Days",
       value: (row) => daysAt(row.stageSince),
@@ -135,7 +163,9 @@
   ]);
 
   // The stage tabs count what the other filters leave, so the numbers match the list.
-  const matching = $derived(filterRows(rows, { text, place, supplier }));
+  const matching = $derived(
+    filterRows(rows, { text, place, supplier, purpose }),
+  );
   const counts = $derived(plantsByStage(matching));
   const uncounted = $derived(uncountedTrays(matching));
   const shown = $derived(
@@ -255,6 +285,15 @@
           >{/each}
       </select>
     </label>
+    <label>
+      Purpose
+      <select bind:value={purpose}>
+        <option value="">All purposes</option>
+        {#each batchPurposeOptions as option (option.value)}
+          <option value={option.value}>{option.shortLabel}</option>
+        {/each}
+      </select>
+    </label>
   </div>
 
   {#if loaded && shown.length === 0 && !problem}
@@ -300,6 +339,9 @@
               >
               <span class="muted production-stage">
                 <span class="pill">{stageLabel(row.stage)}</span>
+                {#if batchPurposeBadge(row.purpose)}
+                  <span class="pill">{batchPurposeBadge(row.purpose)}</span>
+                {/if}
                 {timeAtStage(row.stageSince, now)}
               </span>
             </span>

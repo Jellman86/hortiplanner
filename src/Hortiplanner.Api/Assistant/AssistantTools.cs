@@ -213,6 +213,7 @@ internal static partial class AssistantTools
         return new
         {
             tray = container.LabelCode,
+            containerKind = FormatContainerKind(container.Kind),
             onPlantHealthHold,
             holds = ShapeTrayHolds(rows, provenance, context.ShareBusinessData),
             // Who did the work is left out: it's about the plants, not the people.
@@ -284,6 +285,7 @@ internal static partial class AssistantTools
                 plant = PlantName(row.CommonName, row.Variety),
                 botanicalName = row.BotanicalName,
                 batch = row.TraceabilityCode,
+                purpose = FormatBatchPurpose(row.Purpose),
                 source = batch?.Source.ToString(),
                 supplier = batch?.SupplierId is { } supId && provenance.SupplierNames.TryGetValue(supId, out var supName) ? supName : row.SupplierName,
                 lot = safeLot,
@@ -449,17 +451,34 @@ internal static partial class AssistantTools
 
     private static string PlantName(string commonName, string? variety) => variety is null ? commonName : $"{commonName} '{variety}'";
 
+    internal static string FormatContainerKind(ContainerKind kind) => kind switch
+    {
+        ContainerKind.Tray => "Tray",
+        ContainerKind.PotGroup => "Group of pots",
+        ContainerKind.BenchLot => "Bench lot",
+        ContainerKind.GardenBed => "Garden bed",
+        _ => kind.ToString(),
+    };
+
+    internal static string FormatBatchPurpose(BatchPurpose purpose) => purpose switch
+    {
+        BatchPurpose.ForSale => "For sale",
+        BatchPurpose.DisplayOrSeedSaving => "Display or seed saving",
+        BatchPurpose.PersonalUse => "Personal use",
+        _ => purpose.ToString(),
+    };
+
     private const string DefinitionsJson = """
         [
           {"type":"function","function":{"name":"product_help","description":"Search Hortiplanner's own built-in documentation for how features, screens, workflows, plant passports, seed store, production lifecycles, money, settings or API/MCP work.","parameters":{"type":"object","properties":{"query":{"type":"string","description":"Keywords describing what the user wants to know how to do, e.g. 'print plant passport' or 'how lifecycles work'."},"topic":{"type":"string","enum":["overview","daily-work","passports","purchases-and-seed-stock","printing-and-costs","configuration"],"description":"Optional guide section to focus the search."}},"required":["query"]}}},
           {"type":"function","function":{"name":"places","description":"Every place in the nursery: sites, greenhouses, polytunnels, benches, beds, with which place each sits in.","parameters":{"type":"object","properties":{}}}},
           {"type":"function","function":{"name":"find_plants","description":"Find the nursery's plants by common name, variety or botanical name, with their care notes and how many are growing.","parameters":{"type":"object","properties":{"query":{"type":"string","description":"Part of a name, such as 'lavender'."}},"required":["query"]}}},
           {"type":"function","function":{"name":"plant","description":"Full operational profile of one plant by id from find_plants: care notes, family and genus, seed stock held, and everything growing now.","parameters":{"type":"object","properties":{"plant_id":{"type":"string"}},"required":["plant_id"]}}},
-          {"type":"function","function":{"name":"stock","description":"What is growing now: trays with their plant, botanical name, supplier, batch, quantity (null if not counted yet), sown estimate, stage, days at that stage, place and pot. Passing a parent place_id includes all places inside it.","parameters":{"type":"object","properties":{"stage":{"type":"string","enum":["Sown","Cuttings","BoughtIn","Germinated","PrickedOut","PottedOn","Ready"]},"place_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
-          {"type":"function","function":{"name":"tray","description":"One tray by its label code, such as C000012: what it holds, plant health hold status, batch provenance, and everything recorded on it.","parameters":{"type":"object","properties":{"label":{"type":"string"}},"required":["label"]}}},
+          {"type":"function","function":{"name":"stock","description":"What is growing now: containers (trays, groups of pots, bench lots and garden beds) with their plant, botanical name, supplier, batch, purpose (For sale, Display or seed saving, or Personal use), quantity (null if not counted yet), sown estimate, stage, days at that stage, place and pot. Passing a parent place_id includes all places inside it.","parameters":{"type":"object","properties":{"stage":{"type":"string","enum":["Sown","Cuttings","BoughtIn","Germinated","PrickedOut","PottedOn","Ready"]},"place_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
+          {"type":"function","function":{"name":"tray","description":"One container (tray, group of pots, bench lot or garden bed) by its label code, such as C000012: what kind it is, what it holds with batch purpose, plant health hold status, batch provenance, and everything recorded on it.","parameters":{"type":"object","properties":{"label":{"type":"string"}},"required":["label"]}}},
           {"type":"function","function":{"name":"place","description":"One place by its id from places: what it is, the places inside it, everything growing there and in the places inside it, seed stock stored there, mother plants kept there, its climate and jobs, and the last month's losses and treatments on trays standing there now.","parameters":{"type":"object","properties":{"place_id":{"type":"string"}},"required":["place_id"]}}},
-          {"type":"function","function":{"name":"seed_stock","description":"Seed packets and seed lots held before sowing: remaining quantity, sow-by date, germination checks, origin, storage place and passport status. Pass seed_stock_id for full detail including sown batches and history.","parameters":{"type":"object","properties":{"seed_stock_id":{"type":"string"},"query":{"type":"string","description":"Part of plant name, supplier, lot ref or packet description."},"filter":{"type":"string","enum":["in_stock","needs_checking","finished","all"]},"location_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
-          {"type":"function","function":{"name":"lifecycles","description":"Unified provenance lifecycles linking seed stock, sown batches, propagation, growing stages and missing provenance or compliance gaps. Pass id and kind for the full chronological timeline of one lifecycle.","parameters":{"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string","enum":["seed-stock","batch"]},"query":{"type":"string"},"stage":{"type":"string"},"gaps_only":{"type":"boolean"},"include_finished":{"type":"boolean"}}}}},
+          {"type":"function","function":{"name":"seed_stock","description":"Seed packets and seed lots held before sowing: remaining quantity, sow-by date, germination checks, origin, storage place, own-saved seed flag and parent batch code, and passport status. Pass seed_stock_id for full detail including sown batches and history.","parameters":{"type":"object","properties":{"seed_stock_id":{"type":"string"},"query":{"type":"string","description":"Part of plant name, supplier, lot ref or packet description."},"filter":{"type":"string","enum":["in_stock","needs_checking","finished","all"]},"location_id":{"type":"string"},"plant_id":{"type":"string"}}}}},
+          {"type":"function","function":{"name":"lifecycles","description":"Unified provenance lifecycles linking seed stock (including own-saved seed and parent batches), sown batches with their purpose, propagation, growing stages and missing provenance or compliance gaps. Pass id and kind for the full chronological timeline of one lifecycle.","parameters":{"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string","enum":["seed-stock","batch"]},"query":{"type":"string"},"stage":{"type":"string"},"gaps_only":{"type":"boolean"},"include_finished":{"type":"boolean"}}}}},
           {"type":"function","function":{"name":"mother_plants","description":"Stock mother plants and how many cuttings batches have been taken from each.","parameters":{"type":"object","properties":{"plant_id":{"type":"string"},"query":{"type":"string"},"include_archived":{"type":"boolean"}}}}},
           {"type":"function","function":{"name":"plant_health","description":"Plant health holds, examination findings, registration status and plant passport records.","parameters":{"type":"object","properties":{"scope":{"type":"string","enum":["overview","holds","examinations","received","issued","consignments"]},"days":{"type":"integer","minimum":1,"maximum":1095}}}}},
           {"type":"function","function":{"name":"suppliers","description":"Seed, plug and sundries suppliers with lead times, plant passport registration numbers and active stock counts (contact details included only when financial sharing is turned on).","parameters":{"type":"object","properties":{"supplier_id":{"type":"string"},"query":{"type":"string"},"include_archived":{"type":"boolean"}}}}},

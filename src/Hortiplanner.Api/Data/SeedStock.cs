@@ -39,6 +39,12 @@ internal sealed class SeedStock : IAudited
 
     public string? Notes { get; set; }
 
+    /// <summary>True when this seed was saved from the nursery's own plants rather than bought from a supplier.</summary>
+    public bool OwnSavedSeed { get; set; }
+
+    /// <summary>Optional parent batch the own-saved seed was harvested from, for full seed-to-plant-to-seed traceability.</summary>
+    public Guid? ParentBatchId { get; set; }
+
     /// <summary>Set when the linked purchase was voided without replacing it; distinct from physical discard.</summary>
     public DateTimeOffset? FinancialVoidedAt { get; set; }
 

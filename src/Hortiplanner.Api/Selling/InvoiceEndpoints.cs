@@ -100,6 +100,11 @@ internal static class InvoiceEndpoints
             return string.Equals(problem, "VatRate", StringComparison.Ordinal) ? TypedResults.BadRequest(new IssueRefused("VatRate")) : TypedResults.BadRequest();
         }
 
+        if (await HasNonSaleBatchesAsync(request.Lines, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new IssueRefused("NotForSale", "One or more selected batches are marked for display, seed saving or personal use, so they cannot be added to a trade invoice."));
+        }
+
         var number = await NextNumberAsync(db, cancellationToken);
         var sold = await TakeFromStockAsync(request.Lines, user, store, clock, cancellationToken);
 
@@ -108,7 +113,31 @@ internal static class InvoiceEndpoints
             return TypedResults.Conflict(new IssueRefused("NotEnoughStock"));
         }
 
-        var invoice = new Invoice
+        var invoice = BuildInvoice(requestId, number, request, settings, customer, issuedOn, sold?.EventId, UserId(user));
+        AddLines(invoice, request.Lines);
+
+        db.Invoices.Add(invoice);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Created($"/api/invoices/{invoice.Id}", new InvoiceIssued(invoice.Id, invoice.Number));
+    }
+
+    private static async Task<bool> HasNonSaleBatchesAsync(IReadOnlyList<InvoiceLineRequest> lines, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var batchIds = lines.Select(line => line.BatchId).OfType<Guid>().Distinct().ToArray();
+        return batchIds.Length > 0
+            && await db.Batches.AsNoTracking().AnyAsync(batch => batchIds.Contains(batch.Id) && batch.Purpose != BatchPurpose.ForSale, cancellationToken);
+    }
+
+    private static Invoice BuildInvoice(
+        Guid requestId,
+        int number,
+        InvoiceRequest request,
+        NurserySettings settings,
+        Customer customer,
+        DateOnly issuedOn,
+        Guid? soldEventId,
+        Guid issuedBy) => new()
         {
             Id = requestId,
             RequestFingerprint = RequestFingerprint.For(request),
@@ -126,17 +155,9 @@ internal static class InvoiceEndpoints
             DueOn = issuedOn.AddDays(settings.PaymentTermsDays),
             VatCharged = settings.VatRegistered,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
-            SoldEventId = sold?.EventId,
-            IssuedBy = UserId(user),
+            SoldEventId = soldEventId,
+            IssuedBy = issuedBy,
         };
-
-        AddLines(invoice, request.Lines);
-
-        db.Invoices.Add(invoice);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Created($"/api/invoices/{invoice.Id}", new InvoiceIssued(invoice.Id, invoice.Number));
-    }
 
     private static void AddLines(Invoice invoice, IReadOnlyList<InvoiceLineRequest> lines)
     {
@@ -317,7 +338,7 @@ internal static class InvoiceEndpoints
 
     internal sealed record InvoiceIssued(Guid Id, int Number);
 
-    internal sealed record IssueRefused(string Problem);
+    internal sealed record IssueRefused(string Problem, string? Message = null);
 
     internal sealed record PaidRequest(DateOnly? PaidOn);
 

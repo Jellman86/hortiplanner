@@ -1,3 +1,4 @@
+import { isBatchForSale } from "./batchPurpose";
 import { dayLabel } from "./dates";
 import { seedOnly } from "./sowing";
 import type { Schemas } from "./types";
@@ -29,6 +30,19 @@ export function canGerminate(container: Container): boolean {
   );
 }
 
+/** A container can only be marked ready for sale when every batch in it is for sale. */
+export function canMarkReady(container: Container): boolean {
+  return (
+    container.contents.length > 0 &&
+    container.contents.every((line) => isBatchForSale(line.purpose))
+  );
+}
+
+/** A container can record a tray sale only when it holds at least one batch that is for sale. */
+export function canSellFromContainer(container: Container): boolean {
+  return container.contents.some((line) => isBatchForSale(line.purpose));
+}
+
 /** The one or two things most likely to happen next, shown large. */
 export function likelyNext(container: Container): TrayAction[] {
   if (container.contents.length === 0) {
@@ -45,9 +59,11 @@ export function likelyNext(container: Container): TrayAction[] {
     case "PrickedOut":
       return ["potOn", "lost"];
     case "PottedOn":
-      return ["ready", "potOn"];
+      return canMarkReady(container) ? ["ready", "potOn"] : ["potOn", "move"];
     case "Ready":
-      return ["sold", "move", "count"];
+      return canSellFromContainer(container)
+        ? ["sold", "move", "count"]
+        : ["move", "count"];
     default:
       return ["lost", "move"];
   }
@@ -63,8 +79,8 @@ export function otherActions(container: Container): TrayAction[] {
         "potOn",
         "prickOut",
         ...(canGerminate(container) ? (["germinated"] as const) : []),
-        "ready",
-        "sold",
+        ...(canMarkReady(container) ? (["ready"] as const) : []),
+        ...(canSellFromContainer(container) ? (["sold"] as const) : []),
         "count",
         "move",
         "treat",

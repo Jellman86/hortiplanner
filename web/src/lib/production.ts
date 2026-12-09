@@ -21,6 +21,7 @@ export interface ProductionFilters {
   text: string;
   place: string;
   supplier: string;
+  purpose?: "" | Schemas["BatchPurpose"];
 }
 
 /** Everything the search box looks through. */
@@ -47,7 +48,8 @@ export function filterRows(
     (row) =>
       (!text || searchable(row).includes(text)) &&
       (!filters.place || row.locationName === filters.place) &&
-      (!filters.supplier || row.supplierName === filters.supplier),
+      (!filters.supplier || row.supplierName === filters.supplier) &&
+      (!filters.purpose || (row.purpose ?? "ForSale") === filters.purpose),
   );
 }
 

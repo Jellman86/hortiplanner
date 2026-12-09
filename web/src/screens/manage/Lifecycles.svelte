@@ -11,6 +11,7 @@
   import Search from "@lucide/svelte/icons/search";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { batchPurposeBadge } from "../../lib/batchPurpose";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
   import {
@@ -307,6 +308,7 @@
           detail ? formatLifecycleTitle(detail.summary) : null,
         )}
       {onOpenPurchase}
+      onOpenLifecycle={openLifecycle}
       {onTrace}
       {onAsk}
     />
@@ -565,6 +567,14 @@
                   </div>
                 </div>
                 <div class="row lifecycle-row-badges">
+                  {#if item.ownSavedSeed}
+                    <span class="lifecycle-badge ok">Own-saved seed</span>
+                  {/if}
+                  {#if batchPurposeBadge(item.purpose)}
+                    <span class="lifecycle-badge"
+                      >{batchPurposeBadge(item.purpose)}</span
+                    >
+                  {/if}
                   {#if item.hasProvenanceGap && (hasBatches || item.provenanceGapReason !== "MissingPlant")}
                     <span class="lifecycle-badge warn">
                       {provenanceGapMessage(

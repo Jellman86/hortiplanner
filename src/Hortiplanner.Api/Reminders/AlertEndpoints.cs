@@ -48,6 +48,8 @@ internal static class AlertEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var off = settings.FeaturesOff;
         var liveStock = await store.GetStockAsync(cancellationToken);
+        var purposes = await LoadActiveBatchPurposesAsync(liveStock, db, cancellationToken);
+        var hasNurseryActiveTrays = liveStock.Any(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse);
         var passportsOn = !off.Contains(NurseryFeature.Passports);
 
         if (forOwner)
@@ -55,7 +57,7 @@ internal static class AlertEndpoints
             alerts.AddIfAny(await BackupsAsync(db, clock, cancellationToken));
             if (passportsOn)
             {
-                alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, liveStock.Count > 0, cancellationToken));
+                alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, hasNurseryActiveTrays, cancellationToken));
             }
 
             alerts.AddIfAny(off.Contains(NurseryFeature.Invoices) ? null : await OverdueInvoicesAsync(db, today, cancellationToken));
@@ -67,7 +69,7 @@ internal static class AlertEndpoints
             alerts.AddIfAny(await DueJobsAsync(db, today, cancellationToken));
         }
 
-        var trays = await TraysAsync(liveStock, db, clock, cancellationToken);
+        var trays = await TraysAsync(liveStock, purposes, db, clock, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
 
         alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, cancellationToken));
@@ -85,6 +87,19 @@ internal static class AlertEndpoints
         alerts.AddIfAny(forOwner && !off.Contains(NurseryFeature.Costs) ? await NoCostAsync(db, clock, cancellationToken) : null);
 
         return alerts;
+    }
+
+    private static async Task<Dictionary<Guid, BatchPurpose>> LoadActiveBatchPurposesAsync(
+        List<ContainerStock> liveStock,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var batchIds = liveStock.Select(row => row.BatchId).Distinct().ToArray();
+        return batchIds.Length == 0
+            ? []
+            : await db.Batches.AsNoTracking()
+                .Where(batch => batchIds.Contains(batch.Id))
+                .ToDictionaryAsync(batch => batch.Id, batch => batch.Purpose, cancellationToken);
     }
 
     private static void AddIfAny(this List<Alert> alerts, Alert? alert)
@@ -306,7 +321,12 @@ internal static class AlertEndpoints
     }
 
     /// <summary>Seedlings up for weeks that nobody has counted, then trays ready for a while, which may need selling or potting on.</summary>
-    private static async Task<List<Alert>> TraysAsync(List<ContainerStock> stock, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<List<Alert>> TraysAsync(
+        List<ContainerStock> stock,
+        Dictionary<Guid, BatchPurpose> purposes,
+        HortiplannerDbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var stages = await ProductionEndpoints.FindStagesAsync([.. stock.Select(row => row.ContainerId).Distinct()], db, cancellationToken);
         var now = clock.GetUtcNow();
@@ -330,7 +350,14 @@ internal static class AlertEndpoints
                 "Tidy"));
         }
 
-        var ready = stages.Count(stage => stage.Value.Stage == ProductionStage.Ready && now - stage.Value.Since > TimeSpan.FromDays(ReadyTooLongDays));
+        var forSaleContainers = stock
+            .Where(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) == BatchPurpose.ForSale)
+            .Select(row => row.ContainerId)
+            .ToHashSet();
+        var ready = stages.Count(stage =>
+            forSaleContainers.Contains(stage.Key)
+            && stage.Value.Stage == ProductionStage.Ready
+            && now - stage.Value.Since > TimeSpan.FromDays(ReadyTooLongDays));
 
         if (ready > 0)
         {
@@ -383,7 +410,7 @@ internal static class AlertEndpoints
 
         if (forOwner && checkPassports)
         {
-            var missingPassport = active.Count(item => item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
+            var missingPassport = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
             if (missingPassport > 0)
             {
                 alerts.Add(new Alert(
@@ -433,14 +460,20 @@ internal static class AlertEndpoints
         }
 
         var activeBatchIds = liveStock.Select(row => row.BatchId).Distinct().ToArray();
-        var growingPlantIds = activeBatchIds.Length == 0
-            ? new HashSet<Guid>()
-            : (await db.Batches.AsNoTracking()
+        var activeBatchRows = activeBatchIds.Length == 0
+            ? []
+            : await db.Batches.AsNoTracking()
                 .Where(batch => activeBatchIds.Contains(batch.Id))
-                .Select(batch => batch.PlantId)
-                .Distinct()
-                .ToListAsync(cancellationToken))
-                .ToHashSet();
+                .Select(batch => new { batch.PlantId, batch.Purpose })
+                .ToListAsync(cancellationToken);
+        var growingPlantIds = activeBatchRows
+            .Where(batch => batch.Purpose != BatchPurpose.PersonalUse)
+            .Select(batch => batch.PlantId)
+            .ToHashSet();
+        var personalOnlyPlantIds = activeBatchRows
+            .Where(batch => batch.Purpose == BatchPurpose.PersonalUse && !growingPlantIds.Contains(batch.PlantId))
+            .Select(batch => batch.PlantId)
+            .ToHashSet();
 
         var alerts = new List<Alert>();
         var botanicalMissing = activePlants.Count(p => growingPlantIds.Contains(p.Id) && !PassportParts.Botanical(p.BotanicalName));
@@ -455,7 +488,7 @@ internal static class AlertEndpoints
                 "Soon"));
         }
 
-        var uncheckedXylella = activePlants.Where(p => p.XylellaHost is null).ToList();
+        var uncheckedXylella = activePlants.Where(p => p.XylellaHost is null && !personalOnlyPlantIds.Contains(p.Id)).ToList();
         if (uncheckedXylella.Count > 0)
         {
             var anyGrowing = uncheckedXylella.Any(p => growingPlantIds.Contains(p.Id));

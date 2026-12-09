@@ -16,6 +16,12 @@
   import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import {
+    batchPurposeBadge,
+    parentBatchOptionLabel,
+    sortParentBatchOptions,
+    type ParentBatchOption,
+  } from "../../lib/batchPurpose";
   import { originCountries } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
@@ -78,6 +84,7 @@
     onStartBatch,
     onOpenTray,
     onOpenPurchase,
+    onOpenLifecycle,
     onTrace,
     onAsk,
   }: {
@@ -88,6 +95,9 @@
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenTray: (label: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
+    onOpenLifecycle?: (
+      ref: import("../../lib/lifecycles").LifecycleRef,
+    ) => void;
     onTrace?: (batchId: string) => void;
     onAsk?: (about: AskAbout) => void;
   } = $props();
@@ -108,6 +118,7 @@
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let locations = $state<Schemas["LocationResponse"][]>([]);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
+  let parentBatches = $state<ParentBatchOption[]>([]);
   let lookupsLoaded = $state(false);
   let seedDescription = $state("");
   let seedPlantId = $state("");
@@ -123,6 +134,15 @@
   let seedSowBy = $state("");
   let seedOrigin = $state("GB");
   let seedNotes = $state("");
+  let seedOwnSaved = $state(false);
+  let seedParentBatchId = $state("");
+  const seedHasActivePurchaseLink = $derived(
+    Boolean(detail.seedStock?.purchaseLineId) &&
+      !detail.seedStock?.financialVoided,
+  );
+  const sortedSeedParentBatches = $derived(
+    sortParentBatchOptions(parentBatches, seedPlantId || null),
+  );
   const seedOtherOrigin = $derived(
     !originCountries.some((c) => c.code === seedOrigin),
   );
@@ -269,16 +289,23 @@
   );
 
   onMount(async () => {
-    const [plantsRes, placesRes, suppliersRes] = await Promise.all([
+    const [plantsRes, placesRes, suppliersRes, parentsRes] = await Promise.all([
       api.GET("/api/plants"),
       api.GET("/api/locations"),
       api.GET("/api/suppliers"),
+      api.GET("/api/seed-stock/parent-batches").catch(() => ({
+        response: { ok: false },
+        data: [] as ParentBatchOption[],
+      })),
     ]);
     if (placesRes.response.ok && placesRes.data) {
       locations = placesRes.data;
     }
     if (suppliersRes.response.ok && suppliersRes.data) {
       suppliers = suppliersRes.data;
+    }
+    if (parentsRes.response.ok && parentsRes.data) {
+      parentBatches = parentsRes.data;
     }
     if (plantsRes.response.ok && plantsRes.data) {
       plants = plantsRes.data;
@@ -500,6 +527,8 @@
     seedSowBy = s.sowBy ?? "";
     seedOrigin = s.originCountry || "GB";
     seedNotes = s.notes ?? "";
+    seedOwnSaved = s.ownSavedSeed ?? false;
+    seedParentBatchId = s.parentBatchId ?? "";
   }
 
   function openQuickMatchPlant() {
@@ -618,7 +647,7 @@
               unit: seedUnit,
               initialAmount: parsedInitial,
               plantId: optional(seedPlantId),
-              supplierId: optional(seedSupplierId),
+              supplierId: seedOwnSaved ? null : optional(seedSupplierId),
               locationId: optional(seedLocationId),
               seedsPerPacket:
                 parsedPerPkt !== null &&
@@ -630,9 +659,13 @@
               sourceReference: optional(seedLot),
               sowBy: seedSowBy || null,
               originCountry: seedOrigin.trim().toUpperCase() || "GB",
-              supplierDocumentRef: s.supplierDocumentRef ?? null,
+              supplierDocumentRef: seedOwnSaved
+                ? null
+                : (s.supplierDocumentRef ?? null),
               notes: optional(seedNotes),
               syncPurchaseLineQuantity: shouldSyncInvoice ? true : undefined,
+              ownSavedSeed: seedOwnSaved,
+              parentBatchId: seedOwnSaved ? optional(seedParentBatchId) : null,
             },
           });
           if (!response.ok) {
@@ -1088,7 +1121,36 @@
           <div>
             <h2>{title}</h2>
             <p class="muted lifecycle-hero-sub">
-              {#if summary.supplierName}{summary.supplierName}{/if}
+              {#if summary.ownSavedSeed}
+                Saved from our own plants
+                {#if summary.parentBatchId && summary.parentBatchCode}
+                  · {#if onOpenLifecycle}
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      onclick={() =>
+                        onOpenLifecycle({
+                          kind: "batch",
+                          id: summary.parentBatchId!,
+                        })}
+                    >
+                      From batch {summary.parentBatchCode}
+                    </button>
+                  {:else if onTrace}
+                    <button
+                      type="button"
+                      class="secondary compact-btn"
+                      onclick={() => onTrace(summary.parentBatchId!)}
+                    >
+                      From batch {summary.parentBatchCode}
+                    </button>
+                  {:else}
+                    From batch {summary.parentBatchCode}
+                  {/if}
+                {/if}
+              {:else if summary.supplierName}
+                {summary.supplierName}
+              {/if}
               {#if summary.purchaseReference}
                 · Invoice {summary.purchaseReference}{/if}
               {#if summary.sourceReference}
@@ -1099,6 +1161,14 @@
           </div>
         </div>
         <div class="row lifecycle-hero-pills">
+          {#if summary.ownSavedSeed}
+            <span class="lifecycle-pill ok">Own-saved seed</span>
+          {/if}
+          {#if batchPurposeBadge(summary.purpose)}
+            <span class="lifecycle-pill"
+              >{batchPurposeBadge(summary.purpose)}</span
+            >
+          {/if}
           {#if isUnsownSeedStock}
             <span class="lifecycle-pill ok">Currently in seed store</span>
             {#if summary.hasProvenanceGap && summary.provenanceGapReason !== "MissingPlant"}
@@ -1180,7 +1250,9 @@
       <div class="lifecycle-stats">
         {#if summary.seedInitialAmount != null && summary.seedUnit}
           <div class="lifecycle-stat">
-            <span class="muted">Bought</span>
+            <span class="muted"
+              >{summary.ownSavedSeed ? "Saved" : "Bought"}</span
+            >
             <strong
               >{formatSeedAmount(
                 summary.seedInitialAmount,
@@ -1720,6 +1792,48 @@
                         </p>
                       </div>
                     {/if}
+                    <div class="lifecycle-edit-full stack tight">
+                      <label class="tick">
+                        <input
+                          type="checkbox"
+                          bind:checked={seedOwnSaved}
+                          disabled={seedHasActivePurchaseLink}
+                          onchange={() => {
+                            if (seedOwnSaved) {
+                              seedSupplierId = "";
+                              if (!seedOrigin.trim()) seedOrigin = "GB";
+                            } else {
+                              seedParentBatchId = "";
+                            }
+                          }}
+                        />
+                        Saved from our own plants
+                      </label>
+                      {#if seedHasActivePurchaseLink}
+                        <p class="muted" style="margin: 0">
+                          Seed linked to a supplier purchase invoice cannot be
+                          marked as own-saved seed.
+                        </p>
+                      {:else if seedOwnSaved}
+                        <p class="muted" style="margin: 0">
+                          No received supplier UK Plant Passport is needed for
+                          own-saved seed.
+                        </p>
+                        <label>
+                          Parent batch it was saved from (optional)
+                          <select bind:value={seedParentBatchId}>
+                            <option value=""
+                              >Not linked to a specific batch</option
+                            >
+                            {#each sortedSeedParentBatches as batch (batch.id)}
+                              <option value={batch.id}
+                                >{parentBatchOptionLabel(batch)}</option
+                              >
+                            {/each}
+                          </select>
+                        </label>
+                      {/if}
+                    </div>
                     <label>
                       Storage place
                       <select bind:value={seedLocationId}>
@@ -1731,15 +1845,17 @@
                         {/each}
                       </select>
                     </label>
-                    <label>
-                      Supplier
-                      <select bind:value={seedSupplierId}>
-                        <option value="">Not listed</option>
-                        {#each suppliers as sup (sup.id)}
-                          <option value={sup.id}>{sup.name}</option>
-                        {/each}
-                      </select>
-                    </label>
+                    {#if !seedOwnSaved}
+                      <label>
+                        Supplier
+                        <select bind:value={seedSupplierId}>
+                          <option value="">Not listed</option>
+                          {#each suppliers as sup (sup.id)}
+                            <option value={sup.id}>{sup.name}</option>
+                          {/each}
+                        </select>
+                      </label>
+                    {/if}
                     <label>
                       Lot reference
                       <input type="text" bind:value={seedLot} maxlength="200" />

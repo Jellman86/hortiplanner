@@ -94,7 +94,11 @@ internal static class LifecycleModels
         DateTimeOffset LatestActivityAt,
         bool SeedRemainingUncertain = false,
         bool NeedsSeedPassport = false,
-        string? SeedStatus = null);
+        string? SeedStatus = null,
+        BatchPurpose? Purpose = null,
+        bool OwnSavedSeed = false,
+        Guid? ParentBatchId = null,
+        string? ParentBatchCode = null);
 
     internal sealed record LifecycleContainer(
         Guid ContainerId,
@@ -109,7 +113,8 @@ internal static class LifecycleModels
         string? LocationName,
         Guid? PotSizeId,
         string? PotSizeName,
-        bool Rough = false);
+        bool Rough = false,
+        BatchPurpose Purpose = BatchPurpose.ForSale);
 
     internal sealed record LifecycleBatch(
         Guid BatchId,
@@ -132,7 +137,8 @@ internal static class LifecycleModels
         decimal? SownAmount = null,
         PacketShare? PacketShare = null,
         string? PacketSays = null,
-        int? SownQuantity = null);
+        int? SownQuantity = null,
+        BatchPurpose Purpose = BatchPurpose.ForSale);
 
     internal sealed record LifecycleTimelineItem(
         string Id,

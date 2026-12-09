@@ -5,6 +5,10 @@
   import FileUp from "@lucide/svelte/icons/file-up";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Scissors from "@lucide/svelte/icons/scissors";
+  import {
+    batchPurposeLabel,
+    batchPurposeOptions,
+  } from "../../lib/batchPurpose";
   import { onDestroy, onMount, tick } from "svelte";
   import { dayLabel } from "../../lib/dates";
   import { helpCopy } from "../../lib/helpCopy";
@@ -108,6 +112,7 @@
     Tray: "Tray",
     PotGroup: "Group of pots",
     BenchLot: "Bench lot",
+    GardenBed: "Garden bed",
   };
 
   const photoChoices: { kind: PhotoKind; label: string }[] = [
@@ -171,6 +176,7 @@
     sowBy: string | null;
     originCountry: string;
     hasValidPassport: boolean;
+    ownSavedSeed: boolean;
   } | null>(null);
   let packetCount = $state(1);
 
@@ -188,6 +194,7 @@
   let source = $state<Schemas["BatchSource"]>(
     !prefill && initialOrigin === "cuttings" ? "Cuttings" : "SeedLot",
   );
+  let purpose = $state<Schemas["BatchPurpose"]>("ForSale");
   let sourceReference = $state("");
   let supplierId = $state("");
   let newSupplier = $state("");
@@ -202,8 +209,10 @@
   );
   const showSeedPassport = $derived(
     source === "SeedLot" &&
+      purpose !== "PersonalUse" &&
       isOn("Passports") &&
       !chosenStock?.hasValidPassport &&
+      !chosenStock?.ownSavedSeed &&
       promptForSeedPassport(
         seedBotanical,
         picked?.commonName,
@@ -645,6 +654,7 @@
       sowBy: string | null;
       originCountry: string;
       hasValidPassport: boolean;
+      ownSavedSeed: boolean;
     },
     autoAdvance = true,
   ) {
@@ -716,6 +726,7 @@
       sowBy: item.sowBy ?? null,
       originCountry: item.originCountry,
       hasValidPassport: item.hasValidPassport,
+      ownSavedSeed: item.ownSavedSeed,
     });
   }
 
@@ -899,6 +910,7 @@
           originCountry: live?.originCountry ?? prefill.originCountry ?? "GB",
           hasValidPassport:
             live?.hasValidPassport ?? prefill.hasValidPassport ?? false,
+          ownSavedSeed: live?.ownSavedSeed ?? prefill.ownSavedSeed ?? false,
         });
       } else if (prefill) {
         source = prefill.source ?? "BoughtIn";
@@ -1124,6 +1136,15 @@
         value: onDay(startedOn).replace(/^on /, ""),
         stage: 3,
       },
+      ...(purpose !== "ForSale"
+        ? [
+            {
+              name: "Purpose",
+              value: batchPurposeLabel(purpose),
+              stage: 2,
+            },
+          ]
+        : []),
     ];
 
     if (source !== "Cuttings") {
@@ -1422,6 +1443,7 @@
               costAmount: paid ? paid : null,
               costNothing: paid === 0,
               seedPassport: showSeedPassport ? seedPassport : null,
+              purpose,
             },
             momentOn(startedOn),
           ),
@@ -1846,12 +1868,32 @@
             come up, either when it germinates or when it's pricked out.
           </p>
         {/if}
+        <fieldset class="day-picker">
+          <legend class="field-label">What are these plants for?</legend>
+          <div
+            class="segmented"
+            role="group"
+            aria-label="What are these plants for?"
+          >
+            {#each batchPurposeOptions as option (option.value)}
+              <button
+                type="button"
+                aria-pressed={purpose === option.value}
+                onclick={() => (purpose = option.value)}>{option.label}</button
+              >
+            {/each}
+          </div>
+          <p class="muted">
+            {batchPurposeOptions.find((item) => item.value === purpose)?.hint}
+          </p>
+        </fieldset>
         <label>
           Going into
           <select bind:value={containerKind}>
             <option value="Tray">Tray</option>
             <option value="PotGroup">Group of pots</option>
             <option value="BenchLot">Bench lot</option>
+            <option value="GardenBed">Garden bed</option>
           </select>
         </label>
         <label>

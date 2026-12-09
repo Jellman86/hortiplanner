@@ -89,9 +89,9 @@ export const helpCopy = {
 
   hubPages: {
     lifecycles:
-      "Follow every crop from seed to sale with clear stage icons, multi-packet tracking, place photos and map previews, inline edits and undo.",
+      "Follow every crop from seed to sale (including display, seed saving and personal use batches, plus own-saved seed) with clear stage icons, multi-packet tracking, place photos and map previews, inline edits and undo.",
     production:
-      "View active trays and pot groups by stage, print labels or update several trays together.",
+      "View active trays, pot groups, bench lots and garden beds by stage or purpose, print labels or update several containers together.",
     trace:
       "Look up the complete history of any batch from where it came from to who bought it.",
     "seed-stock":
@@ -199,7 +199,11 @@ export const helpCopy = {
     xylellaHost:
       "Xylella fastidiosa is a serious plant disease. Hortiplanner sets this automatically from clear botanical names against the GB high-risk host rules, and you can override it or confirm ambiguous entries so extra UK Plant Passport checks apply accurately.",
     seedPassportRule:
-      "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier.",
+      "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier. Seed saved from your own plants does not need a received supplier passport, though plants grown from it to sell still follow regular crop health checks and carry your own UK Plant Passport with origin GB.",
+    batchPurpose:
+      "Choose whether a batch is For sale, Display or seed saving (kept on the nursery and included in crop health checks, never marked ready or sold), or Personal use (private garden stock kept out of sales, costs and commercial compliance lists).",
+    ownSavedSeed:
+      "Tick Saved from our own plants for seed harvested on the nursery. It clears any supplier link, defaults origin to GB, optionally links to the parent batch it was saved from, and never triggers received-passport warnings.",
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:

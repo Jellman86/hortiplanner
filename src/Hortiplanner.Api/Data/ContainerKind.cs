@@ -5,4 +5,5 @@ internal enum ContainerKind
     Tray,
     PotGroup,
     BenchLot,
+    GardenBed,
 }

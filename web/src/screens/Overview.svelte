@@ -13,6 +13,7 @@
     type ProductionRow,
     type Stage,
   } from "../lib/production";
+  import { isBatchForSale } from "../lib/batchPurpose";
   import { byContainer } from "../lib/places";
   import type { Schemas } from "../lib/types";
   import { helpCopy } from "../lib/helpCopy";
@@ -67,7 +68,13 @@
   );
   /** How many slow trays are offered to open, so the card stays short. */
   const slowShown = 6;
-  const ready = $derived(trays.filter((lines) => lines[0].stage === "Ready"));
+  const ready = $derived(
+    trays.filter(
+      (lines) =>
+        lines[0].stage === "Ready" &&
+        lines.every((line) => isBatchForSale(line.purpose)),
+    ),
+  );
 
   onMount(async () => {
     try {

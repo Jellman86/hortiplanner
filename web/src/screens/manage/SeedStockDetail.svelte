@@ -13,6 +13,11 @@
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
+  import {
+    parentBatchOptionLabel,
+    sortParentBatchOptions,
+    type ParentBatchOption,
+  } from "../../lib/batchPurpose";
   import { dayLabel, momentLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
@@ -58,6 +63,7 @@
     plants,
     suppliers,
     locations,
+    parentBatches = [],
     onBack,
     onRefresh,
     onStartBatch,
@@ -73,6 +79,7 @@
     plants: Schemas["PlantResponse"][];
     suppliers: Schemas["SupplierResponse"][];
     locations: Schemas["LocationResponse"][];
+    parentBatches?: ParentBatchOption[];
     onBack: () => void;
     onRefresh: () => Promise<void>;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -179,6 +186,14 @@
   let sowBy = $state("");
   let originCountry = $state("GB");
   let notes = $state("");
+  let ownSavedSeed = $state(false);
+  let parentBatchId = $state("");
+  const hasActivePurchaseLink = $derived(
+    Boolean(item.purchaseLineId) && !item.financialVoided,
+  );
+  const sortedParentBatches = $derived(
+    sortParentBatchOptions(parentBatches, plantId || null),
+  );
 
   const canSyncPurchaseQty = $derived(
     canSyncLinkedInvoiceQuantity(isOwner, item, unit, canEditInitialAmount),
@@ -208,6 +223,8 @@
     sowBy = item.sowBy ?? "";
     originCountry = item.originCountry;
     notes = item.notes ?? "";
+    ownSavedSeed = item.ownSavedSeed ?? false;
+    parentBatchId = item.parentBatchId ?? "";
     editing = true;
     showAdjustForm = false;
     problem = "";
@@ -238,7 +255,7 @@
             unit,
             initialAmount: parsedInitial,
             plantId: plantId || null,
-            supplierId: supplierId || null,
+            supplierId: ownSavedSeed ? null : supplierId || null,
             locationId: locationId || null,
             seedsPerPacket: String(seedsPerPacket).trim()
               ? Number(seedsPerPacket)
@@ -246,10 +263,16 @@
             packetSays: optional(packetSays),
             sourceReference: optional(sourceReference),
             sowBy: sowBy || null,
-            originCountry: originCountry.trim().toUpperCase(),
-            supplierDocumentRef: item.supplierDocumentRef ?? null,
+            originCountry: (
+              originCountry.trim() || (ownSavedSeed ? "GB" : "")
+            ).toUpperCase(),
+            supplierDocumentRef: ownSavedSeed
+              ? null
+              : (item.supplierDocumentRef ?? null),
             notes: optional(notes),
             syncPurchaseLineQuantity: shouldSyncInvoice ? true : undefined,
+            ownSavedSeed,
+            parentBatchId: ownSavedSeed ? parentBatchId || null : null,
           },
         });
         if (response.ok) {
@@ -510,6 +533,9 @@
           <span class="status-pill" class:active class:finished={!active}>
             {seedStatusLabel(item.status)}
           </span>
+          {#if item.ownSavedSeed}
+            <span class="status-pill active">Own-saved seed</span>
+          {/if}
         </div>
         {#if item.plantName && item.description !== item.plantName}
           <p class="muted">{item.description}</p>
@@ -669,7 +695,7 @@
           <ReceiptText size={16} aria-hidden="true" />
           Open purchase
         </button>
-      {:else if isOwner && (!item.purchaseLineId || item.financialVoided)}
+      {:else if isOwner && !item.ownSavedSeed && (!item.purchaseLineId || item.financialVoided)}
         <button
           type="button"
           class="secondary"
@@ -704,10 +730,47 @@
         <dt>Stored in</dt>
         <dd>{item.locationName ?? "Not set"}</dd>
       </div>
-      <div>
-        <dt>Supplier</dt>
-        <dd>{item.supplierName ?? "Not set"}</dd>
-      </div>
+      {#if item.ownSavedSeed}
+        <div>
+          <dt>Source</dt>
+          <dd>Saved from our own plants</dd>
+        </div>
+        {#if item.parentBatchId && item.parentBatchCode}
+          <div>
+            <dt>Parent batch</dt>
+            <dd>
+              {#if onOpenLifecycle}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() =>
+                    onOpenLifecycle({
+                      kind: "batch",
+                      id: item.parentBatchId!,
+                    })}
+                >
+                  {item.parentBatchCode}
+                </button>
+              {:else if onTrace}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => onTrace(item.parentBatchId!)}
+                >
+                  {item.parentBatchCode}
+                </button>
+              {:else}
+                {item.parentBatchCode}
+              {/if}
+            </dd>
+          </div>
+        {/if}
+      {:else}
+        <div>
+          <dt>Supplier</dt>
+          <dd>{item.supplierName ?? "Not set"}</dd>
+        </div>
+      {/if}
       <div>
         <dt>Lot or reference</dt>
         <dd>{item.sourceReference ?? "None"}</dd>
@@ -926,6 +989,41 @@
         disabled={busy}
         {onPlantCreated}
       />
+      <label class="tick">
+        <input
+          type="checkbox"
+          bind:checked={ownSavedSeed}
+          disabled={hasActivePurchaseLink}
+          onchange={() => {
+            if (ownSavedSeed) {
+              supplierId = "";
+              if (!originCountry.trim()) originCountry = "GB";
+            } else {
+              parentBatchId = "";
+            }
+          }}
+        />
+        Saved from our own plants
+      </label>
+      {#if hasActivePurchaseLink}
+        <p class="muted">
+          This seed stock is linked to a supplier purchase invoice, so it cannot
+          be marked as own-saved seed.
+        </p>
+      {:else if ownSavedSeed}
+        <p class="muted">
+          No received supplier UK Plant Passport is needed for own-saved seed.
+        </p>
+        <label>
+          Parent batch it was saved from (optional)
+          <select bind:value={parentBatchId}>
+            <option value="">Not linked to a specific batch</option>
+            {#each sortedParentBatches as batch (batch.id)}
+              <option value={batch.id}>{parentBatchOptionLabel(batch)}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <div class="field-row">
         <label>
           Stored in
@@ -936,15 +1034,17 @@
             {/each}
           </select>
         </label>
-        <label>
-          Supplier
-          <select bind:value={supplierId}>
-            <option value="">Not listed</option>
-            {#each suppliers as sup (sup.id)}
-              <option value={sup.id}>{sup.name}</option>
-            {/each}
-          </select>
-        </label>
+        {#if !ownSavedSeed}
+          <label>
+            Supplier
+            <select bind:value={supplierId}>
+              <option value="">Not listed</option>
+              {#each suppliers as sup (sup.id)}
+                <option value={sup.id}>{sup.name}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
       </div>
       <div class="field-row">
         <label>
@@ -1053,7 +1153,9 @@
     <section class="card stack" aria-label="Plant passport">
       <div class="section-head">
         <h2>Received plant passport</h2>
-        {#if item.hasValidPassport}
+        {#if item.ownSavedSeed}
+          <span class="status-pill active">Own-saved seed</span>
+        {:else if item.hasValidPassport}
           <span class="status-pill active">Passport held</span>
         {:else if item.passportRequirement === "Required"}
           <span class="check-pill">Passport required</span>
@@ -1084,7 +1186,12 @@
         </ul>
       {:else}
         <p class="muted">
-          {#if item.passportRequirement === "Required"}
+          {#if item.ownSavedSeed}
+            No received supplier plant passport is needed for seed saved from
+            your own plants. Plants grown from it for trade or distance sale
+            still follow regular crop health checks and carry your own UK Plant
+            Passport with country of origin GB.
+          {:else if item.passportRequirement === "Required"}
             This seed species is on the GB regulated seed list. Record the
             supplier's plant passport here so every batch sown from it inherits
             the record automatically.

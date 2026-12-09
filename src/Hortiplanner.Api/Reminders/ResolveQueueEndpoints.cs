@@ -422,7 +422,7 @@ internal static class ResolveQueueEndpoints
 
     private static List<ResolveQueueItem> BuildMissingPassportItems(QueueContext context) =>
         context.ActiveStock
-            .Where(item => item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport)
+            .Where(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport)
             .OrderBy(item => item.CreatedAt)
             .ThenBy(item => item.Description, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Id)
@@ -608,7 +608,7 @@ internal static class ResolveQueueEndpoints
         HashSet<Guid> answeredSeedStockIds)
     {
         var gapped = new List<(Batch Batch, string GapReason)>();
-        foreach (var batch in activeBatches)
+        foreach (var batch in activeBatches.Where(b => b.Purpose != BatchPurpose.PersonalUse))
         {
             if (batch.SeedStockId is { } stockId
                 && stockById.TryGetValue(stockId, out var linkedStock)
@@ -674,6 +674,11 @@ internal static class ResolveQueueEndpoints
 
         if (batch.SeedStockId is { } stockId && stockById.TryGetValue(stockId, out var stock))
         {
+            if (stock.OwnSavedSeed)
+            {
+                return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
+            }
+
             var stockPurchase = stock.PurchaseLineId is { } stockLineId
                 ? purchaseLines.GetValueOrDefault(stockLineId)
                 : null;
@@ -769,9 +774,14 @@ internal static class ResolveQueueEndpoints
             .ThenBy(plant => plant.Variety)
             .ToListAsync(cancellationToken);
 
-        var growingByPlant = context.ActiveBatches.ToLookup(batch => batch.PlantId, batch => batch.Id);
+        var nurseryBatches = context.ActiveBatches.Where(batch => batch.Purpose != BatchPurpose.PersonalUse).ToList();
+        var growingByPlant = nurseryBatches.ToLookup(batch => batch.PlantId, batch => batch.Id);
+        var personalOnlyPlantIds = context.ActiveBatches
+            .Where(batch => batch.Purpose == BatchPurpose.PersonalUse && !growingByPlant.Contains(batch.PlantId))
+            .Select(batch => batch.PlantId)
+            .ToHashSet();
         var botanicalPlants = activePlants.Where(p => growingByPlant.Contains(p.Id) && !PassportParts.Botanical(p.BotanicalName)).ToList();
-        var xylellaPlants = activePlants.Where(p => p.XylellaHost is null).ToList();
+        var xylellaPlants = activePlants.Where(p => p.XylellaHost is null && !personalOnlyPlantIds.Contains(p.Id)).ToList();
         if (botanicalPlants.Count == 0 && xylellaPlants.Count == 0)
         {
             return ([], []);
