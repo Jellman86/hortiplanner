@@ -30,7 +30,7 @@ internal static class PurchaseLineUse
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // Purchase first, then its seed stock, matching the lock order used when a purchase is changed or voided.
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM purchases WHERE id = {id} FOR UPDATE", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = {id} FOR UPDATE", cancellationToken);
         var purchase = await db.Purchases.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         var line = purchase?.Lines.FirstOrDefault(item => item.Id == lineId);
         if (purchase is not { VoidedAt: null } || line is null)
