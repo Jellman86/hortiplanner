@@ -55,7 +55,8 @@ internal static class NurserySettingsEndpoints
             settings.VatRegistered,
             settings.PaymentTermsDays,
             settings.AuthorisationRenewsOn,
-            SetsRenewal: true);
+            SetsRenewal: true,
+            CountNotForNurserySpending: settings.CountNotForNurserySpending);
     }
 
     private static async Task<IResult> SaveDetailsAsync(NurseryDetails request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -70,6 +71,12 @@ internal static class NurserySettingsEndpoints
         settings.VatNumber = Clean(request.VatNumber);
         settings.VatRegistered = request.VatRegistered;
         settings.PaymentTermsDays = Math.Clamp(request.PaymentTermsDays, 0, MostPaymentDays);
+
+        // An app from before this setting existed sends nothing for it: leave it as it is.
+        if (request.CountNotForNurserySpending is { } countNotForNursery)
+        {
+            settings.CountNotForNurserySpending = countNotForNursery;
+        }
 
         // An app from before the renewal date existed sends nothing for it: leave it as it is.
         if (request.SetsRenewal)
@@ -156,5 +163,6 @@ internal static class NurserySettingsEndpoints
         bool VatRegistered,
         int PaymentTermsDays,
         DateOnly? AuthorisationRenewsOn = null,
-        bool SetsRenewal = false);
+        bool SetsRenewal = false,
+        bool? CountNotForNurserySpending = null);
 }

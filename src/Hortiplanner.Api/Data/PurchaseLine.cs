@@ -16,4 +16,10 @@ internal sealed class PurchaseLine : IAudited
 
     /// <summary>Seed or plants, which can start batches, or sundries such as compost and pots.</summary>
     public PurchaseLineKind Kind { get; init; } = PurchaseLineKind.Plants;
+
+    /// <summary>
+    /// Bought on the invoice but not for the nursery, such as things for the family garden. The only part of a line that
+    /// can change after it is saved: it never becomes stock, and whether it counts in the money figures is a setting.
+    /// </summary>
+    public bool NotForNursery { get; set; }
 }

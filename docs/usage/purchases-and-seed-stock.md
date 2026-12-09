@@ -47,13 +47,35 @@ If the chosen OpenRouter model cannot read images, AI reading is offered for PDF
 
 Opening any purchase opens tabbed **Purchase details**:
 
-- **Overview:** supplier details, paid status, line items with VAT, linked batches or seed stock, and actions (**Mark paid** / **Mark as not paid**, **Change**, **Open supplier**, or **Void**).
+- **Overview:** supplier details, paid status, line items with VAT, linked batches or seed stock, and actions (**Mark paid** / **Mark as not paid**, **Change**, **Open supplier**, or **Void a duplicate**). Each line not yet in use also offers **Not for the nursery**, and a line already marked offers **Count for the nursery**.
 - **Invoice:** view saved PDF receipts or receipt photos beside the purchase record, attach more files with **Add a receipt**, press **Read this invoice** (or **Read with AI**) to re-read an already-uploaded receipt into **Change this purchase**, download or open full screen, or press **Remove receipt** to hide a receipt uploaded by mistake while keeping the underlying database append-only.
 - **New seed** *(shown when the purchase has seed lines)*: review the seed stock entries created from this purchase, set a shared storage place or plant links, save details, or choose **Sow now**.
 
 ![Tabbed Purchase details screen showing Overview and Invoice tabs, line items with Start a batch, and payment and edit controls](../images/purchase-detail-desktop-light.png)
 
 Editing a saved purchase opens the 3-step **Change this purchase** wizard (**Supplier and details**, **Items and costs**, **Check and save**). Step 1 also offers **Read saved invoice** (or **Read saved invoice with AI**) to re-read an attached receipt directly into the form. Saving voids the old record and saves a corrected replacement in its place, keeping the paid date, attached receipts, and batch links intact. When a correction changes the packet quantity on a carried **Seed** line, Hortiplanner also updates the linked **Seed stock** starting packet count (even if sowings have already started) as long as the lot is still open, has no confirmed balance, and still matches the old invoice quantity; if the new quantity is lower than the packets already sown, the correction is refused with the minimum allowed quantity, while closed, balance-confirmed, manually adjusted, or manually changed seed lots stay untouched. Once a batch has been started from a line, the supplier and date stay locked, and re-reading an invoice matches those batch-linked lines one-to-one so existing batch links are preserved while flagging unmatched rows to check.
+
+### Items bought for home or family
+
+Sometimes a nursery invoice includes something that isn't for the nursery, such as a packet of seed for the family garden. Save the whole invoice as normal, then mark that line instead of removing it or voiding the invoice:
+
+- Tick **Not for the nursery** on the line while adding or changing the purchase, or press **Not for the nursery** on the line in **Purchase details**.
+- The line stays on the invoice, so the totals still match the paper copy and the amount owed is still the full invoice.
+- It never goes into **Seed stock** and can't start a batch. Seed already added to the store from that line is set aside, and shows as discarded.
+- A line that has started a batch, or whose seed has been sown, is nursery stock and can't be marked.
+- Changed your mind? Press **Count for the nursery** and the line, and any seed set aside from it, comes back.
+- Every change is recorded in the audit history with who made it and when.
+
+By default, marked lines are left out of spending on **Money**, item costs and supplier spending, and **Money** says how much was left out. To count them, tick **Count spending on items that aren't for the nursery** under **Settings** > **Nursery details**. The Money CSV marks each spending row as for the nursery or not either way.
+
+### Voiding an invoice entered twice
+
+**Void a duplicate** is only for an invoice that was entered twice by mistake. You must give a reason, and Hortiplanner records who voided it, when and why. To keep the paper trail intact, an invoice can't be voided when:
+
+- a batch was started from it, or seed from it has been sown;
+- its seed is still in the store and there is no other live copy of the same invoice (same supplier and reference) to keep that seed's invoice trail.
+
+For something bought for home or family, use **Not for the nursery** on the line instead. Voided invoices stay visible: press the **Voided** filter on **Purchases** to see them, with who voided each one and why. Invoices replaced by **Change** aren't listed there, because the corrected copy takes their place.
 
 ## Tracking seed stock before sowing
 

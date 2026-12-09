@@ -23,9 +23,14 @@ export function hasSeedItems(purchase: Pick<Purchase, "lines">): boolean {
   return purchase.lines.some((line) => line.kind === "Seed");
 }
 
-/** Plain summary for the table and phone cards, e.g. "6 items · 6 seed" or "3 items · 2 plants, 1 sundry". */
+/**
+ * Plain summary for the table and phone cards, e.g. "6 items · 6 seed" or "3 items · 2 plants, 1 sundry", ending
+ * "· 1 not for the nursery" when some lines were bought for personal or family use.
+ */
 export function purchaseItemSummary(
-  lines: ReadonlyArray<Pick<PurchaseLine, "kind">>,
+  lines: ReadonlyArray<
+    Pick<PurchaseLine, "kind"> & { notForNursery?: boolean }
+  >,
 ): string {
   const count = lines.length;
   const totalWord = count === 1 ? "1 item" : `${count} items`;
@@ -47,7 +52,28 @@ export function purchaseItemSummary(
     parts.push(sundries === 1 ? "1 sundry" : `${sundries} sundries`);
   }
 
-  return `${totalWord} · ${parts.join(", ")}`;
+  const personal = lines.filter((line) => line.notForNursery).length;
+  const personalWords =
+    personal > 0 ? ` · ${personal} not for the nursery` : "";
+  return `${totalWord} · ${parts.join(", ")}${personalWords}`;
+}
+
+/** What the lines marked as not for the nursery cost, with VAT. */
+export function notForNurseryTotal(
+  lines: ReadonlyArray<
+    Pick<PurchaseLine, "netCost" | "vat"> & { notForNursery?: boolean }
+  >,
+): number {
+  return lines
+    .filter((line) => line.notForNursery)
+    .reduce((sum, line) => sum + Number(line.netCost) + Number(line.vat), 0);
+}
+
+/** Whether an invoice was voided by hand, rather than replaced by a corrected copy when it was changed. */
+export function voidedByHand(
+  purchase: Pick<Purchase, "voided" | "corrected">,
+): boolean {
+  return purchase.voided && !purchase.corrected;
 }
 
 export function filterAndSortPurchases(

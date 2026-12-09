@@ -91,7 +91,7 @@ internal static class SeedStockLinking
 
         var purchase = await db.Purchases.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == line.PurchaseId && p.VoidedAt == null, cancellationToken);
-        if (purchase is null || line.Kind != PurchaseLineKind.Seed)
+        if (purchase is null || line.Kind != PurchaseLineKind.Seed || line.NotForNursery)
         {
             return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("PurchaseLineUnavailable")));
         }

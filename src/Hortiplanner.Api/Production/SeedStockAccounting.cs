@@ -65,7 +65,8 @@ internal static class SeedStockAccounting
         IReadOnlyList<StandingSeedUsage> batches,
         IReadOnlyList<SeedStockAdjustment> adjustments)
     {
-        var discarded = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Discard);
+        // Set aside because it isn't for the nursery: closed like discarded seed, but undone by clearing the mark.
+        var discarded = item.SetAsideAt is not null || adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Discard);
         var finished = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Finish);
         var confirmed = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Confirm);
         var adjustDelta = adjustments

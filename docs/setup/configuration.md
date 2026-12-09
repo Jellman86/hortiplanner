@@ -3,7 +3,7 @@
 Hortiplanner splits configuration into two layers:
 
 - **Deployment settings** passed as container environment variables (database connection, hostname, timezone, optional OCR sidecar, optional OIDC defaults, Data Protection certificate, and evaluation mode).
-- **Nursery settings** changed inside the app under **Settings** (nursery details, email and alerts, enabled features, sign-in level, staff accounts, printers, label sizes, sensors, maps, and AI assistant).
+- **Nursery settings** changed inside the app under **Settings** (nursery details and whether spending on items not for the nursery counts, email and alerts, enabled features, sign-in level, staff accounts, printers, label sizes, sensors, maps, and AI assistant).
 
 ## Environment variables
 

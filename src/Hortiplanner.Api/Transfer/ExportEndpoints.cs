@@ -257,11 +257,11 @@ internal static class ExportEndpoints
                 .Select(count => new object?[] { count.EventId, count.ContainerId, count.BatchId, count.Counted }));
 
     private static async Task<Sheet> PurchasesAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
-        new("purchases", ["Bought", "Supplier", "Reference", "Item", "Quantity", "Cost before VAT", "VAT", "Paid", "Cancelled", "Notes"],
+        new("purchases", ["Bought", "Supplier", "Reference", "Item", "Quantity", "Cost before VAT", "VAT", "Paid", "Cancelled", "Notes", "Not for the nursery", "Why cancelled"],
             (await db.Purchases.AsNoTracking().Include(purchase => purchase.Lines).OrderBy(purchase => purchase.PurchasedOn).ToListAsync(cancellationToken))
                 .SelectMany(purchase => purchase.Lines.Select(line => new object?[]
                 {
-                    purchase.PurchasedOn, names.Supplier(purchase.SupplierId), purchase.Reference, line.Description, line.Quantity, line.NetCost, line.Vat, purchase.PaidOn, purchase.VoidedAt != null, purchase.Notes,
+                    purchase.PurchasedOn, names.Supplier(purchase.SupplierId), purchase.Reference, line.Description, line.Quantity, line.NetCost, line.Vat, purchase.PaidOn, purchase.VoidedAt != null, purchase.Notes, line.NotForNursery, purchase.VoidReason,
                 })));
 
     private static async Task<Sheet> InvoicesAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>

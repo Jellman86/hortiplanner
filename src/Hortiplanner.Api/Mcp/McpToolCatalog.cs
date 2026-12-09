@@ -57,6 +57,7 @@ internal static class McpToolCatalog
             "update_seed_stock" => McpWriteTools.UpdateSeedStockAsync(args, user, db, cancellationToken),
             "confirm_seed_balance" => McpWriteTools.ConfirmSeedBalanceAsync(args, user, db, store, cancellationToken),
             "link_seed_stock_purchase" => McpWriteTools.LinkSeedStockPurchaseAsync(args, user, db, cancellationToken),
+            "set_purchase_line_not_for_nursery" => McpWriteTools.SetPurchaseLineNotForNurseryAsync(args, user, db, cancellationToken),
             "link_batch_source" => McpWriteTools.LinkBatchSourceAsync(args, user, db, store, cancellationToken),
             _ => Task.FromResult(McpToolResult.Error($"Unknown tool '{name}'.")),
         };
@@ -267,6 +268,19 @@ internal static class McpToolCatalog
             },
             "seedStockId",
             "purchaseLineId"),
+        WriteTool(
+            "set_purchase_line_not_for_nursery",
+            "Mark a purchase line as not for the nursery (bought for personal or family use) or count it for the nursery again, instead of voiding the invoice. A marked line never becomes stock, its seed stock is set aside, and it is left out of spending figures unless the nursery counts it. Refused for a line a batch or sown seed came from.",
+            idempotent: true,
+            new
+            {
+                purchaseId = Prop("string", "Purchase UUID."),
+                purchaseLineId = Prop("string", "Purchase line UUID on that purchase."),
+                notForNursery = Prop("boolean", "True to mark the line as not for the nursery, false to count it for the nursery again."),
+            },
+            "purchaseId",
+            "purchaseLineId",
+            "notForNursery"),
         WriteTool(
             "link_batch_source",
             "Retrospectively link an unlinked batch to either a seed stock item or a purchase line. When linking to seed stock and seedStockUsed is omitted with leaveUnmeasured false, seed usage is derived automatically from sowing details when unambiguous.",

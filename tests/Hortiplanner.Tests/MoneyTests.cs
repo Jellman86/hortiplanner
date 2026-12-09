@@ -117,11 +117,11 @@ public sealed class MoneyTests(PostgresFixture database)
             reference = "VOID-1",
             lines = new[]
             {
-                new { description = "Seeds", netCost = 15m, vat = 3m, kind = "Seed" },
+                new { description = "Plug plants", netCost = 15m, vat = 3m, kind = "Plants" },
                 new { description = "Pots", netCost = 10m, vat = 2m, kind = "Sundries" },
             },
         })).GetProperty("id").GetGuid();
-        await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void");
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void", new { reason = "Entered twice" });
 
         var summary = await GetAsync(nursery.Owner, "/api/money/summary");
 
@@ -189,9 +189,9 @@ public sealed class MoneyTests(PostgresFixture database)
             new { description = "Compost", netCost = 30m, vat = 6m, kind = "Sundries" });
 
         var voidedPurchase = await AddPurchaseLinesAsync(nursery.Owner, supplier, previousMonth, "INV-VOID",
-            new { description = "Voided seed", netCost = 50m, vat = 10m, kind = "Seed" },
+            new { description = "Voided plugs", netCost = 50m, vat = 10m, kind = "Plants" },
             new { description = "Voided pots", netCost = 20m, vat = 4m, kind = "Sundries" });
-        await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchase}/void");
+        await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidedPurchase}/void", new { reason = "Entered twice" });
 
         await AddPurchaseLinesAsync(nursery.Owner, supplier, currentMonth, "INV-12",
             new { description = "Young perennials", netCost = 60m, vat = 12m, kind = "Plants" },
@@ -257,8 +257,8 @@ public sealed class MoneyTests(PostgresFixture database)
         var lines = (await ExportAsync(nursery.Owner)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Contains("Date,Type,Who", lines[0], StringComparison.Ordinal);
-        Assert.Equal("2026-03-14,Income,\"Till takings\",,\"Busy Saturday\",100.00,0.00,100.00,", lines[1]);
-        Assert.Equal("2026-03-15,Spending,\"Hillside Plants\",\"INV-1\",\"Compost\",40.00,8.00,48.00,", lines[2]);
+        Assert.Equal("2026-03-14,Income,\"Till takings\",,\"Busy Saturday\",100.00,0.00,100.00,,", lines[1]);
+        Assert.Equal("2026-03-15,Spending,\"Hillside Plants\",\"INV-1\",\"Compost\",40.00,8.00,48.00,,Yes", lines[2]);
     }
 
     [Fact]

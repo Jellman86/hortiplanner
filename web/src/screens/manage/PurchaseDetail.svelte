@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
+  import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import Coins from "@lucide/svelte/icons/coins";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileDown from "@lucide/svelte/icons/file-down";
@@ -14,6 +15,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import { api } from "../../api/client";
   import {
     aboutPurchase,
@@ -25,6 +27,7 @@
   import { batchSourceFor } from "../../lib/purchaseLines";
   import {
     isImageReceipt,
+    notForNurseryTotal,
     purchaseItemSummary,
     purchaseReceipts,
     purchaseTotal,
@@ -36,6 +39,7 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { sowByWords } from "../../lib/sowBy";
+  import { helpCopy } from "../../lib/helpCopy";
   import { attempt, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { ReadEngine } from "../../lib/upload";
@@ -81,7 +85,7 @@
       engine?: ReadEngine,
     ) => void;
     onRemoveReceipt: (purchaseId: string, receiptId: string) => void;
-    onVoid: (purchase: Purchase) => void;
+    onVoid: (purchase: Purchase, reason: string) => Promise<string | null>;
     onStartBatch: (prefill: BatchPrefill) => void;
     onAsk?: (about: AskAbout) => void;
   } = $props();
@@ -96,6 +100,63 @@
       null,
   );
   const total = $derived(purchaseTotal(purchase));
+  const notForNurseryGross = $derived(notForNurseryTotal(purchase.lines));
+  const voided = $derived(purchase.voided);
+
+  // Marking items as not for the nursery.
+  let lineBusy = $state(false);
+  let lineProblem = $state("");
+
+  const setNotForNursery = (lineId: string, notForNursery: boolean) =>
+    attempt(
+      async () => {
+        lineBusy = true;
+        lineProblem = "";
+        try {
+          const { response, error } = await api.POST(
+            "/api/purchases/{id}/lines/{lineId}/not-for-nursery",
+            {
+              params: { path: { id: purchase.id, lineId } },
+              body: { notForNursery },
+            },
+          );
+          if (response.ok) {
+            await onPurchaseChanged?.();
+            await loadSeedStock();
+          } else {
+            const refused = error as { message?: string } | undefined;
+            lineProblem =
+              refused?.message ??
+              "That item couldn't be changed just now. Please try again.";
+          }
+        } finally {
+          lineBusy = false;
+        }
+      },
+      (message) => (lineProblem = message),
+    );
+
+  // Voiding an invoice that was entered twice.
+  let voidOpen = $state(false);
+  let voidReason = $state("");
+  let voidProblem = $state("");
+
+  const confirmVoid = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const reason = voidReason.trim();
+    if (!reason) {
+      voidProblem = "Please say why this invoice is being voided.";
+      return;
+    }
+    voidProblem = "";
+    const refused = await onVoid(purchase, reason);
+    if (refused) {
+      voidProblem = refused;
+    } else {
+      voidOpen = false;
+      voidReason = "";
+    }
+  };
   const summary = $derived(purchaseItemSummary(purchase.lines));
 
   // Seed stock linked to this purchase ("Check your new seed" & quick actions).
@@ -354,13 +415,19 @@
       <div class="detail-heading-text">
         <div class="detail-heading-line">
           <h1>{purchase.supplierName}</h1>
-          <span
-            class="status-pill"
-            class:paid={!!purchase.paidOn}
-            class:unpaid={!purchase.paidOn}
-          >
-            {purchase.paidOn ? `Paid ${dayLabel(purchase.paidOn)}` : "Not paid"}
-          </span>
+          {#if voided}
+            <span class="status-pill voided">Voided</span>
+          {:else}
+            <span
+              class="status-pill"
+              class:paid={!!purchase.paidOn}
+              class:unpaid={!purchase.paidOn}
+            >
+              {purchase.paidOn
+                ? `Paid ${dayLabel(purchase.paidOn)}`
+                : "Not paid"}
+            </span>
+          {/if}
         </div>
         <p class="muted detail-subline">
           {dayLabel(purchase.purchasedOn)}
@@ -383,6 +450,12 @@
         <span class="muted">VAT</span>
         <strong>{money(Number(purchase.vatTotal))}</strong>
       </div>
+      {#if notForNurseryGross > 0}
+        <div>
+          <span class="muted">Not for the nursery</span>
+          <strong>{money(notForNurseryGross)}</strong>
+        </div>
+      {/if}
       {#if purchase.notes}
         <div class="detail-notes">
           <span class="muted">Notes</span>
@@ -390,6 +463,21 @@
         </div>
       {/if}
     </div>
+    {#if voided}
+      <p class="voided-banner" role="status">
+        {#if purchase.voidedAt}
+          This invoice was voided on {dayLabel(
+            isoDay(new Date(purchase.voidedAt)),
+          )}{purchase.voidedByName ? ` by ${purchase.voidedByName}` : ""}.
+        {:else}
+          This invoice was voided.
+        {/if}
+        {#if purchase.voidReason}
+          The reason given was: {purchase.voidReason}
+        {/if}
+        It no longer counts towards spending or costs.
+      </p>
+    {/if}
   </header>
 
   <nav class="hub-nav purchase-tabs" aria-label="Purchase sections">
@@ -712,6 +800,11 @@
                     <span class="kind-pill kind-{line.kind.toLowerCase()}"
                       >{line.kind}</span
                     >
+                    {#if line.notForNursery}
+                      <span class="kind-pill not-for-nursery"
+                        >Not for the nursery</span
+                      >
+                    {/if}
                   </div>
                   <p class="muted line-meta">
                     {#if line.quantity !== null && line.quantity !== undefined}
@@ -728,8 +821,31 @@
                   </p>
                 </div>
                 <div class="line-action">
-                  {#if line.kind === "Sundries"}
-                    <span class="muted">Supplies</span>
+                  {#if voided}
+                    <span class="muted">Voided</span>
+                  {:else if line.notForNursery}
+                    <button
+                      type="button"
+                      class="secondary"
+                      disabled={lineBusy}
+                      onclick={() => setNotForNursery(line.id, false)}
+                    >
+                      <Undo2 size={16} aria-hidden="true" />
+                      Count for the nursery
+                    </button>
+                  {:else if line.kind === "Sundries"}
+                    <div class="line-action-group">
+                      <span class="muted">Supplies</span>
+                      <button
+                        type="button"
+                        class="secondary"
+                        disabled={lineBusy}
+                        onclick={() => setNotForNursery(line.id, true)}
+                      >
+                        <CircleSlash size={16} aria-hidden="true" />
+                        Not for the nursery
+                      </button>
+                    </div>
                   {:else if line.kind === "Seed" && line.seedStockId}
                     {@const stock = stockByLine.get(line.id)}
                     <div class="line-action-group">
@@ -765,6 +881,17 @@
                         >
                           <PackageOpen size={16} aria-hidden="true" />
                           Seed stock
+                        </button>
+                      {/if}
+                      {#if !stock || stock.status === "Held"}
+                        <button
+                          type="button"
+                          class="secondary"
+                          disabled={lineBusy}
+                          onclick={() => setNotForNursery(line.id, true)}
+                        >
+                          <CircleSlash size={16} aria-hidden="true" />
+                          Not for the nursery
                         </button>
                       {/if}
                     </div>
@@ -803,69 +930,148 @@
                         <Sprout size={16} aria-hidden="true" />
                         Start a batch
                       </button>
+                      <button
+                        type="button"
+                        class="secondary"
+                        disabled={lineBusy}
+                        onclick={() => setNotForNursery(line.id, true)}
+                      >
+                        <CircleSlash size={16} aria-hidden="true" />
+                        Not for the nursery
+                      </button>
                     </div>
                   {/if}
                 </div>
               </li>
             {/each}
           </ul>
+          {#if lineProblem}
+            <p class="problem" role="alert">{lineProblem}</p>
+          {/if}
         </section>
 
-        <div class="card detail-actions">
-          {#if purchase.paidOn}
+        {#if !voided}
+          <div class="card detail-actions">
+            {#if purchase.paidOn}
+              <button
+                type="button"
+                class="secondary"
+                disabled={busy}
+                onclick={() => onSetPaid(purchase.id, null)}
+              >
+                <Coins size={16} aria-hidden="true" />
+                Mark as not paid
+              </button>
+            {:else}
+              <button
+                type="button"
+                disabled={busy}
+                onclick={() => onSetPaid(purchase.id, today())}
+              >
+                <Coins size={16} aria-hidden="true" />
+                Mark paid
+              </button>
+            {/if}
             <button
               type="button"
               class="secondary"
               disabled={busy}
-              onclick={() => onSetPaid(purchase.id, null)}
+              onclick={() => onEdit(purchase)}
             >
-              <Coins size={16} aria-hidden="true" />
-              Mark as not paid
+              <Pencil size={16} aria-hidden="true" />
+              Change
             </button>
-          {:else}
+            {#if onOpenSupplier}
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => onOpenSupplier(purchase.supplierId)}
+              >
+                Open supplier
+              </button>
+            {/if}
             <button
               type="button"
+              class="secondary danger"
               disabled={busy}
-              onclick={() => onSetPaid(purchase.id, today())}
+              aria-expanded={voidOpen}
+              onclick={() => {
+                voidOpen = !voidOpen;
+                voidProblem = "";
+              }}
             >
-              <Coins size={16} aria-hidden="true" />
-              Mark paid
+              <Trash2 size={16} aria-hidden="true" />
+              Void a duplicate
             </button>
+          </div>
+          {#if voidOpen}
+            <form class="card stack void-panel" onsubmit={confirmVoid}>
+              <h2>Void this invoice</h2>
+              <p class="muted">{helpCopy.terms.voidDuplicate}</p>
+              <label>
+                Why is it being voided?
+                <input
+                  bind:value={voidReason}
+                  maxlength="500"
+                  placeholder="For example, it was entered twice"
+                  required
+                />
+              </label>
+              {#if voidProblem}
+                <p class="problem" role="alert">{voidProblem}</p>
+              {/if}
+              <div class="void-actions">
+                <button type="submit" class="danger" disabled={busy}>
+                  <Trash2 size={16} aria-hidden="true" />
+                  Void this invoice
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={busy}
+                  onclick={() => {
+                    voidOpen = false;
+                    voidProblem = "";
+                  }}
+                >
+                  Keep it
+                </button>
+              </div>
+            </form>
           {/if}
-          <button
-            type="button"
-            class="secondary"
-            disabled={busy}
-            onclick={() => onEdit(purchase)}
-          >
-            <Pencil size={16} aria-hidden="true" />
-            Change
-          </button>
-          {#if onOpenSupplier}
-            <button
-              type="button"
-              class="secondary"
-              onclick={() => onOpenSupplier(purchase.supplierId)}
-            >
-              Open supplier
-            </button>
-          {/if}
-          <button
-            type="button"
-            class="link-button danger-link"
-            disabled={busy}
-            onclick={() => onVoid(purchase)}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-            Void
-          </button>
-        </div>
+        {/if}
       {/if}
     </div>
   {/key}
 </div>
 
 <style>
+  .voided-banner {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .kind-pill.not-for-nursery {
+    color: var(--muted);
+  }
+
+  .void-panel h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .void-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .status-pill.voided {
+    color: var(--muted);
+  }
   .detail-top {
     display: flex;
     align-items: center;

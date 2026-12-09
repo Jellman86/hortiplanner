@@ -4,6 +4,7 @@
   import ImageUp from "@lucide/svelte/icons/image-up";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { helpCopy } from "../../lib/helpCopy";
   import { attempt, type Schemas } from "../../lib/types";
   import { isoDay } from "../../lib/days";
   import DayPicker from "../DayPicker.svelte";
@@ -25,6 +26,7 @@
     paymentTermsDays: 30,
     authorisationRenewsOn: null,
     setsRenewal: true,
+    countNotForNurserySpending: false,
   });
   let logoVersion = $state(0);
   // When the plant health authorisation renews, or empty.
@@ -130,6 +132,16 @@
             bind:value={details.paymentTermsDays}
           /></label
         >
+        <label class="tick">
+          <input
+            type="checkbox"
+            bind:checked={details.countNotForNurserySpending}
+          />
+          Count spending on items that aren't for the nursery
+        </label>
+        <p class="muted setting-hint">
+          {helpCopy.terms.countNotForNurserySpending}
+        </p>
         {#if isOn("Passports")}
           {#if renewsOn}
             <DayPicker

@@ -529,6 +529,7 @@
       netCost: number;
       vat: number;
       kind: Schemas["PurchaseLineKind"];
+      notForNursery: boolean;
     }[] = [];
 
     for (const { line, vatText } of indexedLines) {
@@ -563,6 +564,7 @@
         netCost: netInPence / 100,
         vat: vatInPence / 100,
         kind: line.kind,
+        notForNursery: false,
       });
     }
 

@@ -49,6 +49,7 @@ internal static partial class AssistantTools
             owedByCustomers = useNet ? summary.OwedToUsNet : summary.OwedToUs,
             unpaidPurchasesCount = summary.UnpaidPurchases,
             unpaidInvoicesCount = summary.UnpaidInvoices,
+            notForNurseryLeftOut = summary.CountsNotForNursery ? (decimal?)null : useNet ? summary.NotForNurseryLeftOutNet : summary.NotForNurseryLeftOut,
             trough = ledger.Trough is { } t ? new { month = t.Month, runningNet = t.RunningNet } : null,
             breakEven = ledger.BreakEven is { } b ? new { month = b.Month, runningNet = b.RunningNet } : null,
             ledger.SpendingMix,
@@ -224,8 +225,10 @@ internal static partial class AssistantTools
                 netTotal = purchase.NetTotal,
                 vatTotal = purchase.VatTotal,
                 grossTotal = purchase.NetTotal + purchase.VatTotal,
+                voidReason = purchase.VoidReason,
                 lineCount = purchase.Lines.Count,
-                linesPreview = purchase.Lines.Take(5).Select(line => $"{line.Description} ({line.Kind})").ToList(),
+                notForNurseryGrossTotal = purchase.Lines.Where(line => line.NotForNursery).Sum(line => line.NetCost + line.Vat),
+                linesPreview = purchase.Lines.Take(5).Select(line => line.NotForNursery ? $"{line.Description} ({line.Kind}, not for the nursery)" : $"{line.Description} ({line.Kind})").ToList(),
             }).ToList(),
         };
     }
@@ -249,6 +252,8 @@ internal static partial class AssistantTools
             notes = single.Notes,
             paidOn = single.PaidOn?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             voided = single.Voided,
+            voidedBy = single.VoidedByName,
+            voidReason = single.VoidReason,
             netTotal = single.NetTotal,
             vatTotal = single.VatTotal,
             grossTotal = single.NetTotal + single.VatTotal,
@@ -263,6 +268,7 @@ internal static partial class AssistantTools
                 grossCost = line.NetCost + line.Vat,
                 batchCount = line.BatchCount,
                 seedStockId = line.SeedStockId,
+                notForNursery = line.NotForNursery,
             }).ToList(),
         };
     }

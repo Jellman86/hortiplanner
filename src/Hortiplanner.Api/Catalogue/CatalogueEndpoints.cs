@@ -549,6 +549,8 @@ internal static class CatalogueEndpoints
         Guid? supplierId,
         CancellationToken cancellationToken)
     {
+        // Lines not for the nursery count only when the nursery says they should, as in the money figures.
+        var countAll = await db.NurserySettings.AsNoTracking().Select(settings => settings.CountNotForNurserySpending).FirstOrDefaultAsync(cancellationToken);
         var purchaseRows = await db.Purchases
             .AsNoTracking()
             .Where(purchase => purchase.VoidedAt == null && (supplierId == null || purchase.SupplierId == supplierId.Value))
@@ -556,7 +558,7 @@ internal static class CatalogueEndpoints
             {
                 purchase.SupplierId,
                 purchase.PurchasedOn,
-                Total = purchase.Lines.Sum(line => line.NetCost + line.Vat),
+                Total = purchase.Lines.Where(line => countAll || !line.NotForNursery).Sum(line => line.NetCost + line.Vat),
             })
             .ToListAsync(cancellationToken);
 

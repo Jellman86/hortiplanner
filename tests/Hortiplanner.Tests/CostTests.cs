@@ -284,7 +284,8 @@ public sealed class CostTests(PostgresFixture database)
         Assert.True(material.GetProperty("purchase").GetProperty("shared").GetBoolean());
         Assert.Equal(20m, material.GetProperty("superseded").GetProperty("amountPaid").GetDecimal());
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, purchase);
         Assert.Equal("Amount", (await CostingAsync(nursery.Owner, first)).GetProperty("material").GetProperty("state").GetString());
     }
 
@@ -383,7 +384,8 @@ public sealed class CostTests(PostgresFixture database)
         var tray = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/containers/active"), Cancellation))[0].GetProperty("id").GetGuid();
         Assert.False(await CostMissingAsync(nursery.Staff, tray));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, purchase);
 
         Assert.True(await CostMissingAsync(nursery.Staff, tray));
     }
@@ -611,7 +613,8 @@ public sealed class CostTests(PostgresFixture database)
         Assert.DoesNotContain(undone, await MissingIdsAsync(nursery.Owner));
         Assert.DoesNotContain(bought, await MissingIdsAsync(nursery.Owner));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{purchase}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, purchase);
         Assert.Equal([bought], await MissingIdsAsync(nursery.Owner));
     }
 

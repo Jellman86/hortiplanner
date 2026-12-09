@@ -1039,6 +1039,11 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (line.NotForNursery)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("NotForNursery", "This item is marked as not for the nursery, so its seed doesn't go into seed stock."));
+        }
+
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == lineId, cancellationToken))
         {
             return TypedResults.Conflict(new SeedStockRefused("LineHasBatches"));

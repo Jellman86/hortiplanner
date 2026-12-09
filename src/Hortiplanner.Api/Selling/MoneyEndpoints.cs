@@ -83,13 +83,17 @@ internal static class MoneyEndpoints
 
     private static decimal Net(Purchase purchase) => purchase.Lines.Sum(line => line.NetCost);
 
-    private static KindTotals ByKind(IEnumerable<Purchase> purchases, bool gross)
+    /// <summary>What a purchase spent on the nursery: every line, unless lines not for the nursery are left out.</summary>
+    private static IEnumerable<PurchaseLine> Spent(Purchase purchase, bool countNotForNursery) =>
+        purchase.Lines.Where(line => countNotForNursery || !line.NotForNursery);
+
+    private static KindTotals ByKind(IEnumerable<Purchase> purchases, bool gross, bool countNotForNursery)
     {
         decimal seed = 0m;
         decimal plants = 0m;
         decimal sundries = 0m;
 
-        foreach (var line in purchases.SelectMany(purchase => purchase.Lines))
+        foreach (var line in purchases.SelectMany(purchase => Spent(purchase, countNotForNursery)))
         {
             var amount = gross ? line.NetCost + line.Vat : line.NetCost;
             switch (line.Kind)
@@ -109,6 +113,32 @@ internal static class MoneyEndpoints
         return new KindTotals(seed, plants, sundries);
     }
 
+    /// <summary>Each month's money in and out, newest first, leaving out lines not for the nursery unless they count.</summary>
+    private static List<MonthFigures> Months(
+        Dictionary<string, decimal> income,
+        Dictionary<string, decimal> incomeNet,
+        List<Purchase> purchases,
+        bool countAll)
+    {
+        var purchasesByMonth = purchases.GroupBy(purchase => Month(purchase.PurchasedOn), StringComparer.Ordinal).ToList();
+        var spending = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(purchase => Spent(purchase, countAll).Sum(line => line.NetCost + line.Vat)), StringComparer.Ordinal);
+        var spendingNet = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(purchase => Spent(purchase, countAll).Sum(line => line.NetCost)), StringComparer.Ordinal);
+        var spendingByKind = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: true, countAll), StringComparer.Ordinal);
+        var spendingByKindNet = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: false, countAll), StringComparer.Ordinal);
+
+        return income.Keys.Union(spending.Keys, StringComparer.Ordinal)
+            .OrderDescending(StringComparer.Ordinal)
+            .Select(month => new MonthFigures(
+                month,
+                income.GetValueOrDefault(month),
+                spending.GetValueOrDefault(month),
+                incomeNet.GetValueOrDefault(month),
+                spendingNet.GetValueOrDefault(month),
+                spendingByKind.GetValueOrDefault(month, NoKindSpending),
+                spendingByKindNet.GetValueOrDefault(month, NoKindSpending)))
+            .ToList();
+    }
+
     internal static async Task<MoneySummary> GetSummaryAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var takings = await db.TillTakings.AsNoTracking().Where(taking => taking.VoidedAt == null).ToListAsync(cancellationToken);
@@ -116,7 +146,11 @@ internal static class MoneyEndpoints
 
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).ToListAsync(cancellationToken);
         var credited = invoices.Where(invoice => invoice.CreditsInvoiceId is not null).Select(invoice => invoice.CreditsInvoiceId!.Value).ToHashSet();
-        var vatRegistered = await db.NurserySettings.AsNoTracking().Select(settings => settings.VatRegistered).FirstOrDefaultAsync(cancellationToken);
+        var settings = await db.NurserySettings.AsNoTracking()
+            .Select(row => new { row.VatRegistered, row.CountNotForNurserySpending })
+            .FirstOrDefaultAsync(cancellationToken);
+        var vatRegistered = settings?.VatRegistered ?? false;
+        var countAll = settings?.CountNotForNurserySpending ?? false;
 
         // Trade invoices count as income when issued; a credit note takes its invoice back out.
         var invoiceEntries = invoices
@@ -137,24 +171,10 @@ internal static class MoneyEndpoints
             .GroupBy(entry => entry.Month, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Amount), StringComparer.Ordinal);
 
-        var purchasesByMonth = purchases.GroupBy(purchase => Month(purchase.PurchasedOn), StringComparer.Ordinal).ToList();
-        var spending = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(Gross), StringComparer.Ordinal);
-        var spendingNet = purchasesByMonth.ToDictionary(group => group.Key, group => group.Sum(Net), StringComparer.Ordinal);
-        var spendingByKind = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: true), StringComparer.Ordinal);
-        var spendingByKindNet = purchasesByMonth.ToDictionary(group => group.Key, group => ByKind(group, gross: false), StringComparer.Ordinal);
+        var months = Months(income, incomeNet, purchases, countAll);
+        var leftOut = countAll ? [] : purchases.SelectMany(purchase => purchase.Lines).Where(line => line.NotForNursery).ToList();
 
-        var months = income.Keys.Union(spending.Keys, StringComparer.Ordinal)
-            .OrderDescending(StringComparer.Ordinal)
-            .Select(month => new MonthFigures(
-                month,
-                income.GetValueOrDefault(month),
-                spending.GetValueOrDefault(month),
-                incomeNet.GetValueOrDefault(month),
-                spendingNet.GetValueOrDefault(month),
-                spendingByKind.GetValueOrDefault(month, NoKindSpending),
-                spendingByKindNet.GetValueOrDefault(month, NoKindSpending)))
-            .ToList();
-
+        // What is owed to a supplier is the whole invoice, whatever was for the nursery.
         var unpaidPurchasesList = purchases.Where(purchase => purchase.PaidOn is null).ToList();
         var unpaidInvoicesList = invoiceEntries
             .Where(entry => entry.Invoice.Kind == InvoiceKind.Invoice && entry.Invoice.PaidOn is null && !credited.Contains(entry.Invoice.Id))
@@ -168,7 +188,10 @@ internal static class MoneyEndpoints
             unpaidInvoicesList.Sum(entry => entry.Totals.Net),
             unpaidPurchasesList.Count,
             unpaidInvoicesList.Count,
-            vatRegistered);
+            vatRegistered,
+            leftOut.Sum(line => line.NetCost + line.Vat),
+            leftOut.Sum(line => line.NetCost),
+            countAll);
     }
 
     /// <summary>Quotes a value for CSV, and stops a spreadsheet treating text as a formula.</summary>
@@ -196,7 +219,7 @@ internal static class MoneyEndpoints
         var label = invoice.Kind == InvoiceKind.CreditNote ? "Credit note" : "Invoice";
         var vat = totals.Vat.Sum(rate => rate.Vat);
 
-        return $"{Day(invoice.IssuedOn)},Income,{Cell(invoice.CustomerName)},{Cell($"{label} {invoice.Number:D4}")},{Cell(label)},{Amount(sign * totals.Net)},{Amount(sign * vat)},{Amount(sign * totals.Total)},{Day(invoice.PaidOn)}";
+        return $"{Day(invoice.IssuedOn)},Income,{Cell(invoice.CustomerName)},{Cell($"{label} {invoice.Number:D4}")},{Cell(label)},{Amount(sign * totals.Net)},{Amount(sign * vat)},{Amount(sign * totals.Total)},{Day(invoice.PaidOn)},";
     }
 
     private static async Task<IResult> ExportAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -207,15 +230,15 @@ internal static class MoneyEndpoints
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).ToListAsync(cancellationToken);
 
         var rows = takings
-            .Select(taking => (Date: taking.TakenOn, Line: $"{Day(taking.TakenOn)},Income,{Cell("Till takings")},,{Cell(taking.Notes)},{Amount(taking.Amount)},0.00,{Amount(taking.Amount)},"))
+            .Select(taking => (Date: taking.TakenOn, Line: $"{Day(taking.TakenOn)},Income,{Cell("Till takings")},,{Cell(taking.Notes)},{Amount(taking.Amount)},0.00,{Amount(taking.Amount)},,"))
             .Concat(purchases.SelectMany(purchase => purchase.Lines.Select(line => (
                 Date: purchase.PurchasedOn,
-                Line: $"{Day(purchase.PurchasedOn)},Spending,{Cell(suppliers[purchase.SupplierId])},{Cell(purchase.Reference)},{Cell(line.Description)},{Amount(line.NetCost)},{Amount(line.Vat)},{Amount(line.NetCost + line.Vat)},{Day(purchase.PaidOn)}"))))
+                Line: $"{Day(purchase.PurchasedOn)},Spending,{Cell(suppliers[purchase.SupplierId])},{Cell(purchase.Reference)},{Cell(line.Description)},{Amount(line.NetCost)},{Amount(line.Vat)},{Amount(line.NetCost + line.Vat)},{Day(purchase.PaidOn)},{(line.NotForNursery ? "No" : "Yes")}"))))
             .Concat(invoices.Select(invoice => (Date: invoice.IssuedOn, Line: InvoiceRow(invoice))))
             .OrderBy(row => row.Date)
             .Select(row => row.Line);
 
-        var csv = new StringBuilder("Date,Type,Who,Reference,Description,Net,VAT,Total,Paid on\n");
+        var csv = new StringBuilder("Date,Type,Who,Reference,Description,Net,VAT,Total,Paid on,For the nursery\n");
 
         foreach (var row in rows)
         {
@@ -245,6 +268,9 @@ internal static class MoneyEndpoints
 
     /// <param name="Owed">Still owed to suppliers.</param>
     /// <param name="OwedToUs">Still owed by customers on trade invoices.</param>
+    /// <param name="NotForNurseryLeftOut">Spending on lines marked as not for the nursery that the figures leave out, with VAT.</param>
+    /// <param name="NotForNurseryLeftOutNet">The same before VAT.</param>
+    /// <param name="CountsNotForNursery">Whether the nursery counts lines not for the nursery as spending.</param>
     internal sealed record MoneySummary(
         IReadOnlyList<MonthFigures> Months,
         decimal Owed,
@@ -253,5 +279,8 @@ internal static class MoneyEndpoints
         decimal OwedToUsNet,
         int UnpaidPurchases,
         int UnpaidInvoices,
-        bool VatRegistered);
+        bool VatRegistered,
+        decimal NotForNurseryLeftOut = 0m,
+        decimal NotForNurseryLeftOutNet = 0m,
+        bool CountsNotForNursery = false);
 }

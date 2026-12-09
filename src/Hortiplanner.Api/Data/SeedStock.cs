@@ -48,6 +48,12 @@ internal sealed class SeedStock : IAudited
     /// <summary>Set when the linked purchase was voided without replacing it; distinct from physical discard.</summary>
     public DateTimeOffset? FinancialVoidedAt { get; set; }
 
+    /// <summary>
+    /// Set when its invoice line was marked as not for the nursery, or its invoice was voided as a duplicate. The lot is
+    /// treated as closed, and clearing this brings it back exactly as it was.
+    /// </summary>
+    public DateTimeOffset? SetAsideAt { get; set; }
+
     public required Guid CreatedBy { get; init; }
 
     public DateTimeOffset CreatedAt { get; private set; }
