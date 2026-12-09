@@ -89,10 +89,8 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
             containerId = passportBatch.ContainerId,
             batchId = passportBatch.BatchId,
             quantity = 4,
-            customerId = (Guid?)null,
             issuedTo = "Trade Buyer",
             examined = true,
-            findings = (string?)null,
         });
         var passportConflict = await EditBatchPurposeAsync(nursery.Owner, passportBatch.BatchId, plantId, "DisplayOrSeedSaving");
         Assert.Equal(HttpStatusCode.Conflict, passportConflict.StatusCode);
