@@ -1,10 +1,6 @@
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
-import {
-  nurseryId,
-  pretendNursery,
-  type Examination,
-} from "./pretendNursery";
+import { nurseryId, pretendNursery, type Examination } from "./pretendNursery";
 
 // The plant health check wizard on a desk: started from the bell's reminder, two places ticked, one tray with a minor
 // problem, a one-sentence summary, and one examination saved for each tray.
@@ -67,7 +63,9 @@ test("the bell's reminder starts a check of two places, and Save records each tr
   ).toBeVisible();
   // A place with nothing growing in it isn't offered.
   await expect(page.getByText("Cold frame")).toHaveCount(0);
-  await expect(page.getByLabel(/Greenhouse/)).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Greenhouse 2 trays", exact: true }),
+  ).toBeVisible();
   const next = page.getByRole("button", { name: "Next" });
   await expect(next).toBeDisabled();
 
@@ -124,14 +122,18 @@ test("ticking a greenhouse takes in its bench, and the search finds a place", as
   await page.getByRole("button", { name: /Needs a look/ }).click();
   await page.getByRole("button", { name: "Check plant health" }).click();
 
-  await page.getByLabel(/Greenhouse/).check();
+  await page
+    .getByRole("checkbox", { name: "Greenhouse 2 trays", exact: true })
+    .check();
   await expect(page.getByLabel(/Bench 3/)).toBeChecked();
   await expect(page.getByLabel(/Bench 3/)).toBeDisabled();
   await expect(page.getByText("Included with Greenhouse.")).toBeVisible();
   await expect(page.getByText("You're checking 2 trays.")).toBeVisible();
 
   await page.getByLabel("Find a place").fill("tunnel");
-  await expect(page.getByLabel(/Greenhouse/)).toHaveCount(0);
+  await expect(
+    page.getByRole("checkbox", { name: "Greenhouse 2 trays", exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByLabel(/Tunnel 1/)).toBeVisible();
   await page.getByLabel("Find a place").fill("nowhere");
   await expect(page.getByText("No place matches “nowhere”.")).toBeVisible();

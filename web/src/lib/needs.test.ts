@@ -152,7 +152,7 @@ describe("alert presentation helpers", () => {
         "Soon",
         "register",
         "clipboard-check",
-        "Open plant health register",
+        "Check plant health",
         true,
       ],
       [

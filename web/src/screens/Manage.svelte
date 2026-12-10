@@ -45,6 +45,7 @@
     onStartBatch,
     onOpenTray,
     onMoveTraysHere,
+    onCheckHealth,
     onOpenNurseryDetails,
     onOpenEmailSettings,
     onAsk,
@@ -69,6 +70,7 @@
       lifecycleStage?: LifecycleStageFilter | null,
       lifecycleLabel?: string | null,
     ) => void;
+    onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
@@ -211,7 +213,13 @@
     {onAsk}
   />
 {:else if open === "places"}
-  <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />
+  <Locations
+    onBack={back}
+    {onOpenTray}
+    {onMoveTraysHere}
+    {onCheckHealth}
+    {onAsk}
+  />
 {:else if open === "mothers"}
   <MotherPlants onBack={back} {onTrace} />
 {:else if open === "climate"}

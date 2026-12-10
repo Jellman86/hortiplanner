@@ -91,7 +91,7 @@ export function alertMeta(alert: Alert): AlertVisualMeta {
       return {
         icon: "clipboard-check",
         kicker: "Plant health",
-        actionLabel: "Open plant health register",
+        actionLabel: "Check plant health",
         urgent,
       };
     case "SeedPassportMissing":

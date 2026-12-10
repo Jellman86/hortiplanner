@@ -95,6 +95,7 @@
     type Alert,
   } from "../lib/needs";
   import { loadNeeds, needs, watchNeeds } from "../lib/needs.svelte";
+  import HealthCheckWizard from "./work/HealthCheckWizard.svelte";
   import PlaceView from "./work/PlaceView.svelte";
   import { findPlaceByCode, isPlaceCode, type Place } from "../lib/places";
   import { rememberedPlaces } from "../lib/offline";
@@ -146,6 +147,7 @@
     home: "Record work",
     container: "Tray",
     start: "New batch",
+    healthCheck: "Plant health check",
     camera: "Scan",
     settings: "Settings",
     production: "Production",
@@ -186,7 +188,8 @@
     | { name: "settings"; page: SettingsPage | null }
     | { name: "production"; stage?: Stage | null }
     | { name: "needs"; tab?: "alerts" | "resolve" }
-    | { name: "place"; id: string }
+    | { name: "place"; id: string; said?: string }
+    | { name: "healthCheck"; placeIds?: string[]; fromPlace?: string }
     | { name: "moveMany"; destination?: string | null }
     | { name: "labelSheets"; trays?: string[] }
     | { name: "plants"; plantId?: string | null }
@@ -210,6 +213,8 @@
         return { name: "settings", page: "data" };
       case "nursery":
         return { name: "settings", page: "nursery" };
+      case "health-check":
+        return isOn("Passports") ? { name: "healthCheck" } : { name: "home" };
       case "register":
         return { name: "manage", section: "register" };
       case "plants":
@@ -369,6 +374,8 @@
         }
         return [recordWorkCrumb];
       }
+      case "healthCheck":
+        return [recordWorkCrumb, { label: "Plant health check" }];
       case "start":
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
@@ -682,6 +689,10 @@
       scanBox?.focus();
     }
     void sendWaiting();
+  }
+
+  function checkHealthHere(id: string) {
+    view = { name: "healthCheck", placeIds: [id], fromPlace: id };
   }
 
   function finishWork(message: string, eventId: string, newLabel?: string) {
@@ -1034,6 +1045,7 @@
             : false,
         )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+      onCheckHealth={checkHealthHere}
       onOpenNurseryDetails={() =>
         (view = { name: "settings", page: "nursery" })}
       onOpenEmailSettings={() => (view = { name: "settings", page: "email" })}
@@ -1054,10 +1066,28 @@
     {/key}
   {:else if view.name === "camera"}
     <Camera onScan={open} onCancel={goHome} />
+  {:else if view.name === "healthCheck"}
+    {@const fromPlace = view.fromPlace}
+    <HealthCheckWizard
+      placeIds={view.placeIds}
+      onDone={(message) => {
+        if (fromPlace) view = { name: "place", id: fromPlace, said: message };
+        else {
+          notice = message;
+          void goHome();
+        }
+      }}
+      onCancel={() => {
+        if (fromPlace) view = { name: "place", id: fromPlace };
+        else void goHome();
+      }}
+    />
   {:else if view.name === "place"}
     {#key view.id}
       <PlaceView
         placeId={view.id}
+        said={view.said}
+        onCheckHealth={checkHealthHere}
         canManage={me.isOwner}
         onBack={goHome}
         onOpenTray={(code) => open(code)}

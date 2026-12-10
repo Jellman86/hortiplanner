@@ -21,12 +21,14 @@
     onBack,
     onOpenTray,
     onMoveTraysHere,
+    onCheckHealth,
     onAsk,
   }: {
     /** Asks Ask Hortiplanner about a place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     onBack: () => void;
     onOpenTray: (label: string) => void;
+    onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
   } = $props();
 
@@ -108,6 +110,7 @@
       {onOpenTray}
       onOpenPlace={(id) => (openId = id)}
       {onMoveTraysHere}
+      {onCheckHealth}
       {onAsk}
     />
   {/key}
