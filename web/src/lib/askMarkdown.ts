@@ -42,7 +42,7 @@ const escape = (text: string) =>
   );
 
 const recordButton = (record: AskRecord, inner: string) =>
-  `<button type="button" class="ask-record" data-record="${record.kind}:${escape(record.key)}">${inner}</button>`;
+  `<button type="button" class="ask-record link-button" data-record="${record.kind}:${escape(record.key)}">${inner}</button>`;
 
 const markdown = new Marked({
   gfm: true,
@@ -65,7 +65,7 @@ const markdown = new Marked({
       }
 
       return /^https:\/\//i.test(token.href)
-        ? `<a href="${escape(token.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+        ? `<a class="small-button" href="${escape(token.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
         : inner;
     },
     // A table scrolls sideways inside the answer rather than widening the page.
@@ -132,7 +132,7 @@ function linkTrayCodes(root: DocumentFragment) {
       replacement.append(words.slice(from, code.index));
       const button = page.createElement("button");
       button.type = "button";
-      button.className = "ask-record";
+      button.className = "ask-record link-button";
       button.dataset.record = `tray:${code[0]}`;
       button.textContent = code[0];
       replacement.append(button);

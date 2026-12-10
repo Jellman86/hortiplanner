@@ -1046,7 +1046,10 @@
   // Ask Hortiplanner about something on screen, when this person can ask and isn't at a shared bench.
   const askAbout = $derived(
     assistant.canAsk && !atBench
-      ? (about: AskAbout) => (view = { name: "ask", about })
+      ? (about: AskAbout) => {
+          askSession.pin(about);
+          view = { name: "ask" };
+        }
       : undefined,
   );
 </script>

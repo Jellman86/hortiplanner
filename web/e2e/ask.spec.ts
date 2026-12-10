@@ -75,7 +75,15 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
     .click();
   const answer = page.locator(".ask-answer").first();
   await expect(answer).toContainText("C000012 has been sown 21 days");
-  // The model's words are shown as text, never as markup.
+  await expect(
+    answer.getByRole("heading", { name: "Worth a look", level: 2 }),
+  ).toBeVisible();
+  await expect(
+    answer
+      .locator("strong")
+      .getByRole("button", { name: "C000012", exact: true }),
+  ).toBeVisible();
+  // Raw HTML from the model remains visible as text.
   await expect(answer).toContainText("<img src=x onerror=alert(1)>");
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(

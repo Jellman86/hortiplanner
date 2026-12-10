@@ -966,17 +966,72 @@ button.production-row.chosen:hover:not(:disabled) {
   flex-direction: column;
   gap: 0.6rem;
   margin: 0;
-  white-space: pre-wrap;
+  min-width: 0;
 }
 
-.ask-answer p,
-.ask-answer ul {
-  margin: 0;
+.ask-asked-from {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
 }
 
-.ask-answer ul {
-  padding-left: 1.25rem;
+.ask-markdown {
+  display: flow-root;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ask-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ask-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ask-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1rem;
+  margin: 1em 0 0.35em;
+}
+
+.ask-markdown :is(ol, ul) {
+  padding-inline-start: 1.3em;
+}
+
+.ask-markdown li + li {
+  margin-top: 0.3em;
+}
+
+.ask-markdown pre,
+.ask-table {
+  overflow-x: auto;
+}
+
+.ask-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ask-table :is(th, td) {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  text-align: start;
+}
+
+.ask-table th {
+  background: var(--surface-subtle);
+}
+
+.ask-markdown :is(.ask-record, a.small-button) {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0.15rem 0.5rem;
+  vertical-align: middle;
+  max-width: 100%;
   white-space: normal;
+}
+
+.ask-answer .ask-sources {
+  padding: 0;
 }
 
 .ask-looked {
