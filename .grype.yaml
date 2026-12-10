@@ -1,0 +1,11 @@
+# Container scan exceptions. Keep each one as narrow as possible.
+ignore:
+  # CVE-2026-136270 in glibc is fixed in Ubuntu's libc6 2.39-0ubuntu8.13, but
+  # Microsoft's newest aspnet 10.0-noble-chiseled-extra image (8 December 2026)
+  # still ships 2.39-0ubuntu8.12, and a chiseled image cannot be patched in
+  # place. Matching this exact version lets the rule lapse by itself once a
+  # rebuilt base arrives. Delete this entry when the Dockerfile moves past it.
+  - vulnerability: CVE-2026-136270
+    package:
+      name: libc6
+      version: 2.39-0ubuntu8.12
