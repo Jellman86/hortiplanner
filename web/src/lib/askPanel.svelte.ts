@@ -1,4 +1,4 @@
-import type { AskAbout } from "./assistant.svelte";
+// Whether the Ask Hortiplanner panel is open beside or over the page, remembered on this device.
 
 const key = "hortiplanner.ask.panel";
 
@@ -12,11 +12,13 @@ function wasOpen() {
 
 export const askPanel = $state({
   open: wasOpen(),
-  about: null as AskAbout | null,
+  /** Whether the person has just opened it, so it takes the focus. Reopened with the app, it leaves the page alone. */
+  justOpened: false,
 });
 
 function setOpen(open: boolean) {
   askPanel.open = open;
+  askPanel.justOpened = open;
   try {
     if (open) localStorage.setItem(key, "open");
     else localStorage.removeItem(key);
@@ -25,21 +27,11 @@ function setOpen(open: boolean) {
   }
 }
 
-export function openAskPanel(about?: AskAbout) {
-  askPanel.about = about ?? null;
-  setOpen(true);
-}
+export const openAskPanel = () => setOpen(true);
+export const closeAskPanel = () => setOpen(false);
+export const toggleAskPanel = () => setOpen(!askPanel.open);
 
-export function closeAskPanel() {
-  askPanel.about = null;
-  setOpen(false);
-}
-
-export function toggleAskPanel() {
-  if (askPanel.open) closeAskPanel();
-  else openAskPanel();
-}
-
+/** Ctrl+J, or Command+J on a Mac. */
 export function isAskShortcut(event: KeyboardEvent): boolean {
   return (
     !event.altKey &&

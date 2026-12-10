@@ -880,9 +880,11 @@
 
   onMount(() => {
     const reveal = (field: Element) => {
-      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone.
+      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone. So is
+      // anything already gone, such as a suggested question once it's pressed.
       if (
         !topbar ||
+        !field.isConnected ||
         topbar.contains(field) ||
         field.closest("dialog, .ask-panel") ||
         getComputedStyle(topbar).display === "none"
@@ -1069,13 +1071,6 @@
   );
   const showingAskPanel = $derived(canShowAskPanel && askPanel.open);
 
-  $effect(() => {
-    if (canShowAskPanel && askPanel.about) {
-      askSession.pin(askPanel.about);
-      askPanel.about = null;
-    }
-  });
-
   function askKey(event: KeyboardEvent) {
     if (!canShowAskPanel || event.defaultPrevented) return;
     if (isAskShortcut(event)) {
@@ -1084,7 +1079,7 @@
     } else if (
       event.key === "Escape" &&
       showingAskPanel &&
-      !document.querySelector("dialog[open]")
+      !document.querySelector("dialog[open], :popover-open")
     ) {
       closeAskPanel();
     }
@@ -1703,6 +1698,7 @@
     </div>
     {#if showingAskPanel}
       <AskPanel
+        {me}
         session={askSession}
         openers={askOpeners}
         onFullPage={openFullAskPage}

@@ -1505,7 +1505,13 @@
   };
   describePage(() => ({
     page: "Buying",
-    showing: purchasesShowing({ query, unpaidOnly, seedOnly, showVoided }),
+    showing: purchasesShowing({
+      shared: assistant.canAskBusinessData,
+      query,
+      unpaidOnly,
+      seedOnly,
+      showVoided,
+    }),
   }));
 </script>
 

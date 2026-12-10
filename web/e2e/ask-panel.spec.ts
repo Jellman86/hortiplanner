@@ -180,3 +180,81 @@ test("a tray code opens the tray and closes the phone panel", async ({
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "C000012" })).toBeVisible();
 });
+
+test("a panel left open comes back beside the page without taking the focus", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name === "iphone",
+    "The desk layout is exercised in Chromium.",
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await pretend(page);
+  await page.goto("/");
+  await askButton(page).click();
+  const dock = page.getByRole("complementary", { name: "Ask Hortiplanner" });
+  await expect(dock.getByLabel("Your question")).toBeFocused();
+
+  await page.reload();
+  await expect(dock).toBeVisible();
+  const scan = page.getByLabel("Scan a label");
+  await expect(scan).toBeVisible();
+  await expect(dock.locator(":focus")).toHaveCount(0);
+
+  // Closed while typing on the page, the focus and the words stay put.
+  await scan.fill("C0000");
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(dock).toHaveCount(0);
+  await expect(scan).toBeFocused();
+  await expect(scan).toHaveValue("C0000");
+});
+
+test("the panel says once that conversations are kept, and where to read more", async ({
+  page,
+}) => {
+  await pretend(page);
+  await page.goto("/");
+  await askButton(page).click();
+  const panel = panelDialog(page);
+  await expect(
+    panel.getByText("Hortiplanner now keeps your conversations"),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "I understand" }).click();
+  await panel.getByRole("button", { name: "Close Ask Hortiplanner" }).click();
+  await askButton(page).click();
+  await expect(panel.getByLabel("Your question")).toBeVisible();
+  await expect(
+    panel.getByText("Hortiplanner now keeps your conversations"),
+  ).toHaveCount(0);
+});
+
+test("what the next question is about follows the page beside it", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name === "iphone",
+    "The desk layout is exercised in Chromium.",
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const asked = await pretend(page);
+  await page.goto("/");
+  await askButton(page).click();
+  const dock = page.getByRole("complementary", { name: "Ask Hortiplanner" });
+  const about = dock.getByText("About tray C000012", { exact: true });
+  const sidebar = page.locator(".sidebar");
+  await expect(about).toHaveCount(0);
+
+  await page.getByLabel("Scan a label").fill("C000012");
+  await page.getByRole("button", { name: "Open this label" }).click();
+  await expect(about).toBeVisible();
+
+  // Moving off the tray takes it off the next question, without an error.
+  await sidebar
+    .getByRole("button", { name: "Record work", exact: true })
+    .click();
+  await expect(page.getByLabel("Scan a label")).toBeVisible();
+  await expect(about).toHaveCount(0);
+  await dock.getByRole("button", { name: suggestion }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toMatchObject({ page: "Record work", about: null });
+});

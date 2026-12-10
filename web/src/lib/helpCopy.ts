@@ -51,10 +51,11 @@ export const helpCopy = {
       "Check who is signed in, switch between light and dark colours, or sign out.",
   },
 
-  askPanel: {
-    newConversation: "Start a new conversation with Ask Hortiplanner.",
-    conversations: "See the conversations that Hortiplanner has kept for you.",
-    fullPage: "Open the full page to see costs, privacy information and conversation options.",
+  ask: {
+    panelIntro:
+      "Ask about this screen, your plants or the nursery's records. Ask Hortiplanner never changes a record, and it can be wrong, so check before you act on an answer.",
+    notKept:
+      "Your conversations aren't kept here, because other people can sign in this way on this device. Sign in with your own password, passkey or staff login to keep them.",
   },
 
   home: {

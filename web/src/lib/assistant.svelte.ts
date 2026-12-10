@@ -94,7 +94,7 @@ export const aboutBatch = (batchId: string, code: string): AskAbout => ({
 /** Asking about the Money ledger. */
 export const aboutMoney = (): AskAbout => ({
   kind: "money",
-  title: "Money ledger",
+  title: "the Money ledger",
   topic: "money",
 });
 

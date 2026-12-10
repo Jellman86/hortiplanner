@@ -971,6 +971,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .ask-asked-from {
   margin: 0.25rem 0 0;
+  text-align: end;
   font-size: 0.85rem;
 }
 
@@ -1008,6 +1009,32 @@ button.production-row.chosen:hover:not(:disabled) {
 .ask-markdown pre,
 .ask-table {
   overflow-x: auto;
+}
+
+.ask-markdown code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--line) 55%, var(--surface));
+  font-size: 0.92em;
+}
+
+.ask-markdown pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+}
+
+/* An arrow marks a link to a page outside Hortiplanner, as elsewhere. */
+.ask-markdown a.small-button::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .ask-table table {

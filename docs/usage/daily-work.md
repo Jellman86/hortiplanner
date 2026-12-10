@@ -79,12 +79,11 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 - **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors.
 - **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.
 
-
 ## Ask Hortiplanner
 
-Choose **Ask Hortiplanner** in the top bar, or press **Ctrl+J** or **⌘+J** on a Mac. The panel sits beside your work on a wide screen, opens over it on a tablet and fills the screen on a phone. Close it or press **Esc** to return to what you were doing.
+Choose **Ask Hortiplanner** in the top bar, or press **Ctrl+J** or **⌘+J** on a Mac. The panel sits beside your work on a wide screen, opens over it on a tablet and fills the screen on a phone. Close it or press **Esc** to return to what you were doing. If you leave the panel open, it comes back the next time you open Hortiplanner on that device.
 
-When you ask, Hortiplanner includes the page name and a short description of any filters it knows about. If the page is about a record, the chip above the question box names it. **Ask about this tray** and similar buttons set the subject for your next question and keep the conversation open. Use the chip's remove button to leave the subject and filters off your next question.
+When you ask, Hortiplanner includes the page name and a short description of any filters it knows about. If the page is about a record, the chip above the question box names it. **Ask about this tray** and similar buttons set the subject for your next question and keep the conversation open. Use the chip's remove button to leave the subject and filters off your next question. Unless the owner shares nursery finances and buying records with Ask Hortiplanner, a question asked from a purchase doesn't say which purchase it is, and a question asked from the list of purchases doesn't say how the list is filtered.
 
 Answers can include lists, tables and buttons that open trays, plants, places or seed stock. Opening a record closes the panel on phones and tablets. On a wide screen, the panel stays beside the record.
 

@@ -208,6 +208,7 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
     trayLabel: "C000001",
   });
   asked.length = 0;
+  await page.getByRole("button", { name: "Close Ask Hortiplanner" }).click();
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("link", { name: "Record work" })
@@ -303,9 +304,10 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
   await expect(page.getByText("About a photo of Foxglove")).toBeVisible();
   await page.getByLabel("Your question").fill("What is this?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
+  // It joins the conversation already open, under the earlier answer.
   await expect(
     page.getByText("That looks like a foxglove flower."),
-  ).toBeVisible();
+  ).toHaveCount(2);
   expect(asked[0].about?.plantPhotoId).toBe(photos[0].id);
 
   expect(

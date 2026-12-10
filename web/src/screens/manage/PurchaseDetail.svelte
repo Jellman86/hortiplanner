@@ -1,5 +1,6 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
+  import { purchasePage } from "../../lib/pageShowing";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
@@ -392,7 +393,11 @@
       `${purchase.supplierName} (${dayLabel(purchase.purchasedOn)})`,
     ),
   );
-  describePage(() => ({ page: subject.title, about: subject, showing: null }));
+  describePage(() => ({
+    page: purchasePage(subject.title, assistant.canAskBusinessData),
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 <div class="purchase-detail stack">

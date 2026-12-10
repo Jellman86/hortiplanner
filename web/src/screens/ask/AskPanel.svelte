@@ -6,20 +6,27 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import X from "@lucide/svelte/icons/x";
-  import { closeAskPanel } from "../../lib/askPanel.svelte";
+  import { askPanel, closeAskPanel } from "../../lib/askPanel.svelte";
   import { suggestionsFor, type AskSession } from "../../lib/askSession.svelte";
+  import { helpCopy } from "../../lib/helpCopy";
   import { wideEnoughForLayouts } from "../../lib/productionLayout";
   import AskConversations from "../AskConversations.svelte";
   import AskComposer from "./AskComposer.svelte";
+  import AskKeptNotice from "./AskKeptNotice.svelte";
   import AskLines from "./AskLines.svelte";
+  import AskSubjectNote from "./AskSubjectNote.svelte";
   import { deleteAllConversations } from "./askKept";
   import type { AskOpeners } from "./askOpen";
 
+  // Ask Hortiplanner beside the page on a desk, over it on a tablet and filling a phone's screen. The page underneath
+  // stays as it was. The full page shows the same conversation.
   let {
+    me,
     session,
     openers,
     onFullPage,
   }: {
+    me: { id: string; isOwner?: boolean };
     session: AskSession;
     openers: AskOpeners;
     onFullPage: () => void;
@@ -31,6 +38,7 @@
   let box = $state<HTMLTextAreaElement | null>(null);
   let history = $state(false);
   let keepDestinationFocus = false;
+  let presented = false;
 
   onMount(() => {
     const previous = document.activeElement;
@@ -40,7 +48,9 @@
     return () => {
       desktop.removeEventListener("change", changed);
       void tick().then(() => {
-        if (keepDestinationFocus) return;
+        // Closed while working on the page beside it, the panel leaves the focus there.
+        if (keepDestinationFocus || document.activeElement !== document.body)
+          return;
         const fallback = document.querySelector<HTMLElement>(".topbar-ask");
         const target =
           previous instanceof HTMLElement &&
@@ -60,6 +70,11 @@
     void tick().then(() => {
       if (!node.isConnected) return;
       modal?.showModal();
+      // Beside the page as the app opens, it mustn't take the focus from a box someone is about to scan into.
+      const takesFocus = modal || presented || askPanel.justOpened;
+      presented = true;
+      askPanel.justOpened = false;
+      if (!takesFocus) return;
       const target = matchMedia("(pointer: fine)").matches
         ? (box ?? heading)
         : heading;
@@ -67,6 +82,11 @@
     });
 
     return { destroy: () => modal?.close() };
+  }
+
+  function openFullPage() {
+    keepDestinationFocus = true;
+    onFullPage();
   }
 
   function openedRecord() {
@@ -111,12 +131,8 @@
           }}><History size={16} aria-hidden="true" />Your conversations</button
         >
       {/if}
-      <button
-        class="link-button"
-        onclick={() => {
-          keepDestinationFocus = true;
-          onFullPage();
-        }}><ArrowUpRight size={16} aria-hidden="true" />Open full page</button
+      <button class="link-button" onclick={openFullPage}
+        ><ArrowUpRight size={16} aria-hidden="true" />Open full page</button
       >
     </div>
   </header>
@@ -124,10 +140,12 @@
   <div class="ask-panel-scroll" data-ask-scroll>
     {#if history}
       <section class="stack" aria-labelledby="ask-panel-history">
-        <h3 id="ask-panel-history">Your conversations</h3>
-        <button class="link-button" onclick={() => (history = false)}>
-          <ArrowLeft size={16} aria-hidden="true" />Back to asking
-        </button>
+        <div class="title-row">
+          <h3 id="ask-panel-history">Your conversations</h3>
+          <button class="link-button" onclick={() => (history = false)}>
+            <ArrowLeft size={16} aria-hidden="true" />Back to asking
+          </button>
+        </div>
         <AskConversations
           conversations={session.conversations}
           current={session.conversationId}
@@ -144,10 +162,11 @@
     {:else}
       {#if !session.lines.length}
         <div class="ask-panel-empty">
-          <p>
-            Ask about plants or the nursery’s records. Hortiplanner reads the
-            records and leaves them as they are.
-          </p>
+          <p>{helpCopy.ask.panelIntro}</p>
+          {#if !session.saving}
+            <p>{helpCopy.ask.notKept}</p>
+          {/if}
+          <AskSubjectNote {me} {session} {openers} />
           <div class="ask-suggestions">
             {#each suggestionsFor(session.subject) as suggestion (suggestion)}
               <button class="secondary" onclick={() => session.ask(suggestion)}
@@ -158,9 +177,15 @@
         </div>
       {/if}
       <AskLines {session} {openers} compact onOpened={openedRecord} />
+      {#if session.lines.length}
+        <AskSubjectNote {me} {session} {openers} />
+      {/if}
     {/if}
     {#if session.problem}
       <p class="problem" role="alert">{session.problem}</p>
+    {/if}
+    {#if session.saving && !history}
+      <AskKeptNotice {me} onMore={openFullPage} />
     {/if}
   </div>
   {#if !history}

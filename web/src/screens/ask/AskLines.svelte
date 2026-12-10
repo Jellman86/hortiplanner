@@ -40,12 +40,20 @@
       const scroller = compact ? list?.closest("[data-ask-scroll]") : null;
 
       if (scroller) {
+        // The question stays in view above its answer, unless it's so long it would hide it.
         const newest = list?.lastElementChild;
-        if (newest) {
+        const question = newest?.previousElementSibling;
+        const first =
+          newest?.classList.contains("assistant") &&
+          question &&
+          question.clientHeight < scroller.clientHeight / 3
+            ? question
+            : newest;
+        if (first) {
           const top =
-            newest.getBoundingClientRect().top -
+            first.getBoundingClientRect().top -
             scroller.getBoundingClientRect().top;
-          scroller.scrollTo({ top: scroller.scrollTop + top - 16, behavior });
+          scroller.scrollTo({ top: scroller.scrollTop + top - 14, behavior });
         }
       } else if (session.lines.length > 0) {
         list?.lastElementChild?.scrollIntoView({ block: "end", behavior });

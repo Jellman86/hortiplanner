@@ -81,17 +81,31 @@ export function productionShowing({
   );
 }
 
+/**
+ * A purchase's name, its supplier and date, is a buying record: it goes with a question only when the owner shares
+ * those with Ask Hortiplanner.
+ */
+export const purchasePage = (title: string, shared: boolean) =>
+  shared ? title : "Buying";
+
+/** How purchases are filtered, or null when the owner doesn't share buying records with Ask Hortiplanner. */
 export function purchasesShowing({
+  shared,
   query,
   unpaidOnly,
   seedOnly,
   showVoided,
 }: {
+  shared: boolean;
   query: string;
   unpaidOnly: boolean;
   seedOnly: boolean;
   showVoided: boolean;
 }) {
+  if (!shared) {
+    return null;
+  }
+
   return filtersShowing(
     [
       unpaidOnly && "unpaid purchases",
@@ -102,7 +116,5 @@ export function purchasesShowing({
   );
 }
 
-export const plantsShowing = ({ query }: { query: string }) =>
-  filtersShowing([], query);
-export const placesShowing = ({ query }: { query: string }) =>
+export const suppliersShowing = ({ query }: { query: string }) =>
   filtersShowing([], query);

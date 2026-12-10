@@ -32,7 +32,7 @@ describe("AskAbout constructors and assistant state", () => {
     });
     expect(aboutMoney()).toEqual({
       kind: "money",
-      title: "Money ledger",
+      title: "the Money ledger",
       topic: "money",
     });
     expect(aboutFigures()).toEqual({

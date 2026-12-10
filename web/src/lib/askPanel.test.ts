@@ -5,6 +5,7 @@ import {
   closeAskPanel,
   isAskShortcut,
   openAskPanel,
+  toggleAskPanel,
 } from "./askPanel.svelte";
 
 it("recognises unmodified Ctrl or Command J", () => {
@@ -25,4 +26,13 @@ it("remembers whether the panel is open", () => {
   closeAskPanel();
   expect(askPanel.open).toBe(false);
   expect(localStorage.getItem("hortiplanner.ask.panel")).toBeNull();
+});
+
+it("takes the focus only when someone opens it", () => {
+  closeAskPanel();
+  expect(askPanel.justOpened).toBe(false);
+  toggleAskPanel();
+  expect(askPanel).toMatchObject({ open: true, justOpened: true });
+  toggleAskPanel();
+  expect(askPanel).toMatchObject({ open: false, justOpened: false });
 });

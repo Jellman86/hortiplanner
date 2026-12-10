@@ -874,7 +874,7 @@ dialog.ask-panel:not([open]) {
 
 .ask-panel-title {
   justify-content: space-between;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.5rem;
 }
 
 .ask-panel-title h2 {
@@ -883,17 +883,17 @@ dialog.ask-panel:not([open]) {
 }
 
 .ask-panel-actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
 }
 
+/* As wide as their words, sharing what's left, so all three stay on one line of words on most phones. */
 .ask-panel-actions .link-button {
+  flex: 1 1 auto;
   flex-direction: column;
+  align-self: stretch;
   gap: 0.25rem;
-  min-height: 56px;
-  padding: 0.35rem 0.25rem;
+  min-height: 52px;
+  padding: 0.35rem 0.3rem;
   font-size: 0.8rem;
   line-height: 1.2;
   white-space: normal;
@@ -914,6 +914,22 @@ dialog.ask-panel:not([open]) {
 
 .ask-panel .ask-context .icon-button:hover {
   background: var(--accent-surface);
+}
+
+.ask-panel .ask-input :is(.ask-camera, .ask-send) {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+}
+
+/* Grows with the question rather than being dragged, and never crowds out the answer above it. */
+.ask-panel .ask-input textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 48px;
+  max-height: 30dvh;
+  resize: none;
 }
 
 .ask-panel .ask-composer {
@@ -950,6 +966,19 @@ dialog.ask-panel:not([open]) {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ask-panel-scroll > * {
+  flex: none;
+  margin: 0;
+}
+
+.ask-panel .ask-notice .row {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .ask-panel-empty {
@@ -964,6 +993,19 @@ dialog.ask-panel:not([open]) {
 
 .ask-panel .ask-answer {
   padding: 0.8rem;
+}
+
+/* With a mouse, buttons inside an answer are smaller, so they sit in a sentence or a table without pushing it apart. */
+@media (pointer: fine) {
+  .ask-panel .ask-markdown :is(.ask-record, a.small-button) {
+    min-height: 2rem;
+  }
+}
+
+/* While the panel is open, the button that opened it shows it. */
+.topbar-ask[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
 }
 
 .ask-panel .ask-line {
@@ -992,5 +1034,13 @@ dialog.ask-panel:not([open]) {
 
   aside.ask-panel {
     width: var(--ask-panel-width);
+  }
+}
+
+/* Beside the panel on a smaller desk the bar is as narrow as a tablet's, so its buttons go back to icons and leave the
+   breadcrumbs room. */
+@media (min-width: 1100px) and (max-width: 1399.98px) {
+  .with-sidebar.ask-docked :is(.topbar-words, .topbar-search-kbd) {
+    display: none;
   }
 }

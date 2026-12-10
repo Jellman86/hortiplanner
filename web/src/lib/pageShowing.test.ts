@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   lifecyclesShowing,
   productionShowing,
+  purchasePage,
   purchasesShowing,
   seedStockShowing,
 } from "./pageShowing";
@@ -39,10 +40,27 @@ it("uses the words on the screen for stages and filters", () => {
   ).toBe("Filtered to potted on, in Bench 2");
   expect(
     purchasesShowing({
+      shared: true,
       query: " compost ",
       unpaidOnly: true,
       seedOnly: true,
       showVoided: false,
     }),
   ).toBe("Filtered to unpaid purchases, seed purchases, searching 'compost'");
+});
+
+it("says nothing about a purchase the owner doesn't share with Ask Hortiplanner", () => {
+  expect(purchasePage("Example Seeds (3 Mar 2026)", true)).toBe(
+    "Example Seeds (3 Mar 2026)",
+  );
+  expect(purchasePage("Example Seeds (3 Mar 2026)", false)).toBe("Buying");
+  expect(
+    purchasesShowing({
+      shared: false,
+      query: "INV-0042",
+      unpaidOnly: true,
+      seedOnly: false,
+      showVoided: false,
+    }),
+  ).toBeNull();
 });

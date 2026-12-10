@@ -62,15 +62,18 @@ export function describePage(get: () => PageShows) {
         parts.push(part);
       }
     });
+  });
 
-    return () =>
-      untrack(() => {
-        const at = parts.findIndex((item) => item.id === id);
+  // Forgotten just after the screen has gone, not while it's going: the panel beside it would otherwise lose its
+  // subject halfway through being drawn.
+  $effect(() => () => {
+    queueMicrotask(() => {
+      const at = parts.findIndex((item) => item.id === id);
 
-        if (at >= 0) {
-          parts.splice(at, 1);
-        }
-      });
+      if (at >= 0) {
+        parts.splice(at, 1);
+      }
+    });
   });
 }
 

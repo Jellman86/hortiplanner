@@ -12,16 +12,13 @@
   import { suggestionsFor, type AskSession } from "../lib/askSession.svelte";
   import { assistant, dollars, type AskSource } from "../lib/assistant.svelte";
   import { isOn } from "../lib/features.svelte";
+  import { helpCopy } from "../lib/helpCopy";
   import AskComposer from "./ask/AskComposer.svelte";
   import AskLines from "./ask/AskLines.svelte";
   import AskSubjectNote from "./ask/AskSubjectNote.svelte";
   import { canOpenSource, openSource, type AskOpeners } from "./ask/askOpen";
-  import {
-    deleteAllConversations,
-    deleteConversation,
-    dismissKeptNotice,
-    keptNoticeSeen,
-  } from "./ask/askKept";
+  import { deleteAllConversations, deleteConversation } from "./ask/askKept";
+  import AskKeptNotice from "./ask/AskKeptNotice.svelte";
   import AskConversations from "./AskConversations.svelte";
 
   // Ask Hortiplanner on a page of its own: questions about plants, the nursery's records and photos of plants, with the
@@ -45,8 +42,6 @@
   let newTitle = $state("");
   let showingPrivacy = $state(false);
   let privacyCard = $state<HTMLDivElement>();
-  // svelte-ignore state_referenced_locally
-  let noticeSeen = $state(keptNoticeSeen(me.id));
 
   // Asked from the list on a phone, the conversation comes back into view to show the answer arriving.
   $effect(() => {
@@ -105,9 +100,10 @@
 {#snippet privacy()}
   <p class="muted">
     Your question goes to the model the owner chose through OpenRouter, asking
-    for providers that keep nothing. With it go plants, places, trays, seed
-    store, lifecycles, mother plants, work, losses, treatments, climate, plant
-    health checks, notes as they were typed, and the photos you add or ask
+    for providers that keep nothing. With it go the name of the screen you asked
+    from, any filters and search words on that screen, plants, places, trays,
+    seed store, lifecycles, mother plants, work, losses, treatments, climate,
+    plant health checks, notes as they were typed, and the photos you add or ask
     about. {assistant.canAskBusinessData
       ? "For this owner session, financial sharing is turned on, so Money ledgers, purchases, trade invoice summaries, batch costs, supplier contact details and issued passports can also go with your question. Staff names, map coordinates, and customer emails, phone numbers or postal addresses are never sent."
       : "It is never sent customers, money, purchases, invoices, batch costs, where places are on the map, or who recorded the work."}{saving
@@ -295,11 +291,7 @@
           {/if}
         {/if}
         {#if !saving && assistant.canAsk}
-          <p class="muted">
-            Your conversations aren't kept here, because other people can sign
-            in this way on this device. Sign in with your own password, passkey
-            or staff login to keep them.
-          </p>
+          <p class="muted">{helpCopy.ask.notKept}</p>
         {/if}
 
         {#if session.lines.length === 0}
@@ -328,32 +320,16 @@
           {session.problem}
         </p>{/if}
 
-      {#if saving && !noticeSeen}
-        <div class="card stack tight ask-notice">
-          <p>
-            Hortiplanner now keeps your conversations so you can come back to
-            them. Only you can open them, and you can delete them whenever you
-            like.
-          </p>
-          <div class="row">
-            <button
-              onclick={() => {
-                dismissKeptNotice(me.id);
-                noticeSeen = true;
-              }}>I understand</button
-            >
-            <button
-              class="secondary mobile-only"
-              onclick={async () => {
-                showingPrivacy = true;
-                dismissKeptNotice(me.id);
-                noticeSeen = true;
-                await tick();
-                privacyCard?.scrollIntoView({ block: "start" });
-              }}>What is sent and what is kept</button
-            >
-          </div>
-        </div>
+      {#if saving}
+        <AskKeptNotice
+          {me}
+          moreOnPhonesOnly
+          onMore={async () => {
+            showingPrivacy = true;
+            await tick();
+            privacyCard?.scrollIntoView({ block: "start" });
+          }}
+        />
       {/if}
 
       <AskComposer {session} />

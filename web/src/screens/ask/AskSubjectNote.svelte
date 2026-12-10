@@ -24,7 +24,7 @@
   );
 </script>
 
-{#if subject && session.lines.length === 0}
+{#if subject && !needsFinances && session.lines.length === 0}
   <p class="muted">
     {subject.kind === "photo"
       ? `Hortiplanner sends this photo, and what it knows about ${subject.subject ?? subject.title}, with your question.`
