@@ -1,5 +1,6 @@
 import { sessionEnded } from "../api/client";
 import { trayPlaces } from "./places";
+import { trayLayoutText } from "./trayLayout";
 import type { Schemas } from "./types";
 
 /** A piece of work ready to send. Plain data, so it can wait in a queue. */
@@ -416,15 +417,21 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   const where = action.locationName ? `, ${action.locationName}` : "";
   const details = action.details as Record<string, string> | null;
 
+  const layout = trayLayoutText(
+    action.trays == null ? null : Number(action.trays),
+    action.cellsPerTray == null ? null : Number(action.cellsPerTray),
+  );
+  const inTrays = layout ? `. ${layout}.` : "";
+
   switch (action.type) {
     case "Sown":
       return quantity === 0
-        ? `Sowed ${plant}${where}`
-        : `Sowed ${quantity} ${plant}${where}`;
+        ? `Sowed ${plant}${where}${inTrays}`
+        : `Sowed ${quantity} ${plant}${where}${inTrays}`;
     case "Received":
-      return `Received ${quantity} ${plant}${where}`;
+      return `Received ${quantity} ${plant}${where}${inTrays}`;
     case "CuttingsTaken":
-      return `Took ${quantity} cuttings of ${plant}${where}`;
+      return `Took ${quantity} cuttings of ${plant}${where}${inTrays}`;
     case "Lost": {
       const all = (action.details as { all?: boolean } | null)?.all;
       const how = all === true ? "all the" : all === false ? "some" : quantity;
@@ -433,9 +440,9 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
     case "Moved":
       return `Moved ${action.labelCode}${where}`;
     case "PottedOn":
-      return `Potted on ${quantity} ${plant}`;
+      return `Potted on ${quantity} ${plant}${inTrays}`;
     case "PrickedOut":
-      return `Pricked out ${quantity} ${plant}`;
+      return `Pricked out ${quantity} ${plant}${inTrays}`;
     case "StockCounted":
       return `Counted ${action.labelCode}`;
     case "Germinated":

@@ -13,11 +13,19 @@
 
   let {
     trays = $bindable(1),
+    traysChosen = $bindable(false),
+    modules = $bindable(false),
+    customCellSize = $bindable(null),
     cellsPerTray = $bindable(null),
     complete = $bindable(true),
     plants = null,
   }: {
     trays: number;
+    /** Whether the person has overridden the tray suggestion. */
+    traysChosen: boolean;
+    modules: boolean;
+    /** The typed answer, or null when Another size is not selected. */
+    customCellSize: string | null;
     /** Null for seed trays. */
     cellsPerTray: number | null;
     /** Whether everything asked has an answer. */
@@ -26,6 +34,7 @@
     plants?: number | null;
   } = $props();
 
+  const id = $props.id();
   const rememberedKey = "hortiplanner.cellsPerTray";
 
   function remembered(): number | null {
@@ -49,14 +58,6 @@
     }
   }
 
-  let modules = $state(cellsPerTray != null);
-  let otherSize = $state(
-    cellsPerTray != null &&
-      !(commonCellSizes as readonly number[]).includes(cellsPerTray),
-  );
-  // Until the person sets the trays themselves, they follow the plants and the cells.
-  let traysChosen = $state(false);
-
   $effect(() => {
     complete = !modules || cellsPerTray != null;
   });
@@ -67,29 +68,33 @@
   });
 
   function chooseModules(value: boolean) {
+    if (modules === value) return;
     modules = value;
-    if (value) {
-      cellsPerTray ??= remembered();
-      otherSize =
-        cellsPerTray != null &&
-        !(commonCellSizes as readonly number[]).includes(cellsPerTray);
-    } else {
-      cellsPerTray = null;
-      otherSize = false;
-    }
+    cellsPerTray = value ? remembered() : null;
+    customCellSize =
+      cellsPerTray != null &&
+      !(commonCellSizes as readonly number[]).includes(cellsPerTray)
+        ? String(cellsPerTray)
+        : null;
   }
 
   function chooseCells(value: number) {
-    otherSize = false;
+    customCellSize = null;
     cellsPerTray = value;
     remember(value);
   }
 
+  function chooseCustomSize() {
+    if (customCellSize != null) return;
+    customCellSize = "";
+    cellsPerTray = null;
+  }
+
   function typedCells(event: Event) {
-    const value = Math.round(
-      Number((event.currentTarget as HTMLInputElement).value),
-    );
-    if (Number.isFinite(value) && value >= fewestCells && value <= mostCells) {
+    const input = (event.currentTarget as HTMLInputElement).value;
+    customCellSize = input;
+    const value = Number(input);
+    if (/^\d+$/.test(input) && value >= fewestCells && value <= mostCells) {
       cellsPerTray = value;
       remember(value);
     } else {
@@ -133,33 +138,35 @@
       {#each commonCellSizes as size (size)}
         <button
           type="button"
-          aria-pressed={!otherSize && cellsPerTray === size}
+          aria-pressed={customCellSize == null && cellsPerTray === size}
           onclick={() => chooseCells(size)}>{size}</button
         >
       {/each}
       <button
         type="button"
-        aria-pressed={otherSize}
-        onclick={() => {
-          otherSize = true;
-          cellsPerTray = null;
-        }}>Another size</button
+        aria-pressed={customCellSize != null}
+        onclick={chooseCustomSize}>Another size</button
       >
     </div>
-    {#if otherSize}
+    {#if customCellSize != null}
       <label>
         Cells in each tray
         <input
-          type="number"
           inputmode="numeric"
-          min={fewestCells}
-          max={mostCells}
-          value={cellsPerTray ?? ""}
+          value={customCellSize}
+          aria-invalid={cellsPerTray == null}
+          aria-describedby={cellsPerTray == null
+            ? `${id}-cell-size`
+            : undefined}
           oninput={typedCells}
         />
       </label>
-    {/if}
-    {#if cellsPerTray == null}
+      {#if cellsPerTray == null}
+        <p class="muted" id={`${id}-cell-size`}>
+          Enter a whole number from 2 to 1,000.
+        </p>
+      {/if}
+    {:else if cellsPerTray == null}
       <p class="muted">Choose how many cells each tray has.</p>
     {/if}
   {/if}

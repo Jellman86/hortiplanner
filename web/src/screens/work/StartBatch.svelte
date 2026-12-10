@@ -314,6 +314,9 @@
   let potSizeId = $state("");
   let containerKind = $state<Schemas["ContainerKind"]>("Tray");
   let trays = $state(1);
+  let traysChosen = $state(false);
+  let moduleTrays = $state(false);
+  let customCellSize = $state<string | null>(null);
   let cellsPerTray = $state<number | null>(null);
   let layoutComplete = $state(true);
   // Grown here starts as Great Britain; bought-in plants must have their origin chosen.
@@ -1910,6 +1913,9 @@
         {#if containerKind === "Tray"}
           <TrayLayoutPicker
             bind:trays
+            bind:traysChosen
+            bind:modules={moduleTrays}
+            bind:customCellSize
             bind:cellsPerTray
             bind:complete={layoutComplete}
             plants={counting ? quantity : null}

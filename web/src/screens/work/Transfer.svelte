@@ -38,6 +38,9 @@
   let potSizeId = $state("");
   let kind = $state<Schemas["ContainerKind"]>("PotGroup");
   let trays = $state(1);
+  let traysChosen = $state(false);
+  let moduleTrays = $state(false);
+  let customCellSize = $state<string | null>(null);
   let cellsPerTray = $state<number | null>(null);
   let layoutComplete = $state(true);
   let problem = $state("");
@@ -191,6 +194,9 @@
       {#if kind === "Tray"}
         <TrayLayoutPicker
           bind:trays
+          bind:traysChosen
+          bind:modules={moduleTrays}
+          bind:customCellSize
           bind:cellsPerTray
           bind:complete={layoutComplete}
           plants={quantity}

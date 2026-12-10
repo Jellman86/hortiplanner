@@ -86,6 +86,29 @@ test("pricking out into module trays records the trays and their cells", async (
   // Until a cell size is chosen, module trays can't be recorded.
   await page.getByRole("button", { name: "Module trays", exact: true }).click();
   await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  await page.getByRole("button", { name: "Another size" }).click();
+  const cells = page.getByRole("textbox", { name: "Cells in each tray" });
+  await cells.fill("2.5");
+  await expect(cells).toHaveValue("2.5");
+  await expect(
+    page.getByText("Enter a whole number from 2 to 1,000."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("hortiplanner.cellsPerTray"),
+    ),
+  ).toBeNull();
+  const destination = page.getByLabel("Going into");
+  await destination.selectOption("BenchLot");
+  await destination.selectOption("Tray");
+  await expect(cells).toHaveValue("2.5");
+  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  await cells.fill("103");
+  await page.getByRole("button", { name: "Another size" }).click();
+  await expect(cells).toHaveValue("103");
+  await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
+
   await page
     .getByRole("group", { name: "Cells in each tray" })
     .getByRole("button", { name: "104", exact: true })
@@ -93,6 +116,11 @@ test("pricking out into module trays records the trays and their cells", async (
 
   // 150 plants in trays of 104 cells fill one and a half.
   await expect(page.getByTestId("trays")).toHaveText("1½");
+  await page.getByRole("button", { name: "Half a tray more" }).click();
+  await destination.selectOption("BenchLot");
+  await destination.selectOption("Tray");
+  await expect(page.getByTestId("trays")).toHaveText("2");
+  await page.getByRole("button", { name: "Half a tray fewer" }).click();
   await page.getByRole("button", { name: "Done" }).click();
 
   await expect.poll(() => sent).not.toBeNull();

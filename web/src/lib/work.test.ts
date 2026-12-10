@@ -377,3 +377,15 @@ describe("retry identities", () => {
     expect(retainIdentity(later, null)).toEqual(later);
   });
 });
+
+it.each([
+  "Sown",
+  "Received",
+  "CuttingsTaken",
+  "PottedOn",
+  "PrickedOut",
+] as const)("describes the tray layout for %s", (type) => {
+  expect(
+    describeRecent(action({ type, trays: "1.5", cellsPerTray: 104 })),
+  ).toMatch(/\. In 1½ module trays of 104 cells\.$/);
+});

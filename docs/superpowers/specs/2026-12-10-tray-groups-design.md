@@ -46,5 +46,5 @@ What the nursery told us:
 ## Left to the builder
 
 - Exact wording beyond what is above, following "Words on screen" in CONTRIBUTING.md.
-- Whether the repeat shortcuts in recent work carry the layout across: they should keep the cell size and start the trays at 1.
+- Repeat shortcuts in recent work fill the same trays again, using the same number of trays and, for module trays, the same number of cells in each.
 - Where the layout appears in the CSV export, if containers are exported.
