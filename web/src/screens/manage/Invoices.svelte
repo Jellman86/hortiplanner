@@ -26,7 +26,8 @@
   import { money, plantName } from "../../lib/work";
   import DataTable from "../DataTable.svelte";
 
-  let { onBack }: { onBack: () => void } = $props();
+  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
+    $props();
 
   let invoices = $state<InvoiceSummary[]>([]);
   let customers = $state<Schemas["CustomerResponse"][]>([]);
@@ -101,7 +102,13 @@
     loaded = true;
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(
+    () =>
+      void attempt(async () => {
+        await load();
+        if (startNew) start();
+      }, setProblem),
+  );
 
   /**
    * The rates changed, or the nursery stopped being registered for VAT, while this invoice was being written. The

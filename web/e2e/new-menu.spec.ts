@@ -1,0 +1,112 @@
+import { expect, test } from "./fixtures";
+import { nurseryId, pretendNursery, type Examination } from "./pretendNursery";
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("the New menu opens by click and by N, and closes by keyboard and outside click", async ({
+  page,
+}) => {
+  await pretendNursery(page);
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "+ New", exact: true });
+  const menu = page.getByRole("menu", { name: "Start something new" });
+  const batch = menu.getByRole("menuitem", { name: /^Batch Sow seed/ });
+  await trigger.click();
+  await expect(batch).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("menuitem", { name: "Job" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(batch).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("n");
+  await expect(batch).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.mouse.click(8, 400);
+  await expect(menu).toBeHidden();
+  const scan = page.locator("main input").first();
+  await scan.press("n");
+  await expect(scan).toHaveValue("n");
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const search = page.getByRole("combobox", { name: /Search for a tray/ });
+  await search.press("n");
+  await expect(search).toHaveValue("n");
+  await expect(menu).toBeHidden();
+});
+
+test("Batch and Supplier invoice open their first new step", async ({
+  page,
+}) => {
+  await pretendNursery(page);
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "+ New", exact: true });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: /^Batch Sow seed/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Where is this batch from?" }),
+  ).toBeVisible();
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Supplier invoice" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Add a purchase" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Fill in from an invoice" }),
+  ).toBeVisible();
+});
+
+test("the health check wizard, from + New to saved", async ({ page }) => {
+  const sent: Examination[] = [];
+  const places = [
+    { id: nurseryId(1), name: "Bench 3" },
+    { id: nurseryId(2), name: "Bay A" },
+  ];
+  await pretendNursery(page, {
+    sent,
+    places,
+    trays: places.map((place, i) => ({
+      id: nurseryId(101 + i),
+      labelCode: `C00010${i + 1}`,
+      commonName: "Basil",
+      placeId: place.id,
+    })),
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "+ New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Plant health check" }).click();
+  await page.getByLabel(/Bench 3/).check();
+  await page.getByLabel(/Bay A/).check();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page
+    .getByRole("group", { name: "What you found on C000102" })
+    .getByRole("button", { name: "Minor problem" })
+    .click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Please write down what you found on C000102.",
+  );
+  await page.getByLabel("What did you see on C000102?").fill("Aphids.");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByText(
+      "2 trays checked: 1 with no concerns and 1 minor problem (aphids on C000102).",
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Save the check for 2 trays" })
+    .click();
+  await expect(
+    page.getByText(
+      "The plant health check is saved for 2 trays. A minor problem was noted.",
+    ),
+  ).toBeVisible();
+  expect(sent.map(({ body }) => body.outcome).sort()).toEqual([
+    "Clear",
+    "MinorProblem",
+  ]);
+});

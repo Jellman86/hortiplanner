@@ -1,12 +1,13 @@
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
   import { showForm } from "../../lib/showForm";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import FormPanel from "../FormPanel.svelte";
 
-  let { onBack }: { onBack: () => void } = $props();
+  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
+    $props();
 
   type Customer = Schemas["CustomerResponse"];
 
@@ -14,7 +15,7 @@
 
   let customers = $state<Customer[]>([]);
   let form = $state({ ...blank });
-  let formOpen = $state(false);
+  let formOpen = $state(untrack(() => startNew));
   let editing = $state<string | null>(null);
   let problem = $state("");
 

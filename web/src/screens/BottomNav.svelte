@@ -1,7 +1,8 @@
 <script lang="ts">
   import Flower2 from "@lucide/svelte/icons/flower-2";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-  import Plus from "@lucide/svelte/icons/plus";
+  import NewMenu from "./NewMenu.svelte";
+  import type { NewItem, NewItemId } from "../lib/newItems";
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import Settings from "@lucide/svelte/icons/settings";
   import Sprout from "@lucide/svelte/icons/sprout";
@@ -12,7 +13,8 @@
     me,
     current,
     onHome,
-    onNewBatch,
+    newItems,
+    onPickNew,
     onProduction,
     onPlants,
     onManage,
@@ -22,7 +24,8 @@
     current:
       "home" | "start" | "production" | "plants" | "manage" | "settings" | null;
     onHome: () => void;
-    onNewBatch: () => void;
+    newItems: NewItem[];
+    onPickNew: (id: NewItemId) => void;
     onProduction: () => void;
     onPlants: () => void;
     onManage: () => void;
@@ -40,10 +43,7 @@
     >
     <span>Record</span>
   </button>
-  <button aria-current={here("start")} onclick={onNewBatch}>
-    <span class="bottom-nav-icon" aria-hidden="true"><Plus size={21} /></span>
-    <span>New batch</span>
-  </button>
+  <NewMenu items={newItems} onPick={onPickNew} variant="dock" />
   <button aria-current={here("production")} onclick={onProduction}>
     <span class="bottom-nav-icon" aria-hidden="true"><Sprout size={21} /></span>
     <span>Production</span>

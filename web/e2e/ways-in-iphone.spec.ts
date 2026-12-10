@@ -21,14 +21,14 @@ async function standIn(page: Page, isOwner: boolean) {
 }
 
 const button = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+  page.getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("a new batch starts from the top of Production and from Record work", async ({
   page,
 }) => {
   await standIn(page, false);
   await page.goto("/");
-  await button(page, "Start a new batch").click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await expect(
     page.getByRole("heading", { name: "Find the plant" }),
   ).toBeVisible();

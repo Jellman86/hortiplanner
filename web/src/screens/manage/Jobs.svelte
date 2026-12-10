@@ -1,7 +1,7 @@
 <script lang="ts">
   import { showForm } from "../../lib/showForm";
   import FormPanel from "../FormPanel.svelte";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
@@ -10,7 +10,8 @@
   import DayPicker from "../DayPicker.svelte";
 
   // Repeating jobs: watering, feeding and spraying rotas. Anyone ticks them off on Record work; they're set up here.
-  let { onBack }: { onBack: () => void } = $props();
+  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
+    $props();
 
   type Job = Schemas["JobSummary"];
 
@@ -28,7 +29,7 @@
   let form = $state(empty());
   let editing = $state<string | null>(null);
   // On a phone the form waits behind a button, and Change opens it.
-  let formOpen = $state(false);
+  let formOpen = $state(untrack(() => startNew));
   let problem = $state("");
   let saved = $state("");
 

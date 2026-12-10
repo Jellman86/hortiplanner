@@ -947,7 +947,7 @@ async function runUpgradedScreenAudit(
     await expectInsideViewport(topbar, width, height, `Topbar (${tag})`);
     const tools = [
       topbar.getByRole("button", { name: "Search", exact: true }),
-      topbar.getByRole("button", { name: "New batch", exact: true }),
+      topbar.getByRole("button", { name: "+ New", exact: true }),
       topbar.getByRole("button", { name: "Ask Hortiplanner", exact: true }),
       topbar.getByRole("button", { name: /^Needs a look/ }),
       topbar.getByRole("button", { name: /^Your account/ }),

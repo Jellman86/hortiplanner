@@ -9,7 +9,7 @@
     type BatchPurpose,
   } from "../lib/batchPurpose";
   import { lineAmount, seedOnly } from "../lib/sowing";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../api/client";
   import {
     choicesOf,
@@ -33,6 +33,7 @@
 
   let {
     initialStage = null,
+    startWith,
     onOpen,
     onBack,
     onLabels,
@@ -40,6 +41,7 @@
   }: {
     /** Optional stage to filter by when opened from an overview tile. */
     initialStage?: Stage | null;
+    startWith?: "treat";
     onOpen: (label: string, currentStage?: Stage | null) => void;
     onBack: () => void;
     onLabels: (labelCodes: string[]) => void;
@@ -48,7 +50,7 @@
   } = $props();
 
   // Choosing several trays to work on at once, instead of opening one.
-  let choosing = $state(false);
+  let choosing = $state(untrack(() => startWith === "treat"));
   let chosen = $state<Record<string, string>>({});
   let notice = $state("");
   // While work is being recorded on the chosen trays, the choice stays as it is.
@@ -361,6 +363,7 @@
   {#if choosing && chosenTrays.length > 0}
     <ManyTrays
       trays={chosenTrays}
+      {startWith}
       bind:busy={recording}
       onDone={finished}
       {onLabels}

@@ -450,23 +450,18 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
     benchBar.getByRole("button", { name: /Ready\s*1\s*tray ready to sell/ }),
   ).toBeVisible();
 
-  await expect(
-    page.getByRole("button", { name: /Sow from Seed store\s*2/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", {
-      name: /Start from a supplier invoice\s*1 waiting/,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Take cuttings", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Log a supplier invoice", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Start a new batch", exact: true }),
-  ).toBeVisible();
+  const launchers = page.getByRole("region", { name: "Start something new" });
+  for (const name of [
+    "Batch",
+    "Plant health check",
+    "Treatment",
+    "Move trays",
+    "Supplier invoice",
+  ]) {
+    await expect(
+      launchers.getByRole("button", { name: new RegExp(`^${name}`) }),
+    ).toBeVisible();
+  }
 
   await expectNoOverflow(page, "Owner Record work desktop");
   await expectAccessible(page, "Owner Lifecycle Bench Record work");
@@ -508,10 +503,9 @@ test("staff see only 3 non-financial stages and never request /api/purchases", a
   await expect(benchBar.getByRole("button", { name: /Ready/ })).toBeVisible();
 
   await expect(
-    page.getByRole("button", { name: /Start from a supplier invoice/ }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /Log a supplier invoice/ }),
+    page
+      .getByRole("region", { name: "Start something new" })
+      .getByRole("button", { name: "Supplier invoice" }),
   ).toHaveCount(0);
 
   await expectNoOverflow(page, "Staff Record work desktop");
@@ -520,9 +514,7 @@ test("staff see only 3 non-financial stages and never request /api/purchases", a
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoOverflow(page, "Staff Record work phone");
 
-  await page
-    .getByRole("button", { name: "Start a new batch", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await expect(
     page.getByRole("heading", { name: "Find the plant" }),
   ).toBeVisible();
@@ -550,6 +542,7 @@ test("Sow from Seed store opens searchable packet picker and sends seedStockId",
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await page.getByRole("button", { name: /Sow from Seed store/ }).click();
 
   await expect(
@@ -593,12 +586,11 @@ test("supplier invoice picker starts Plants via purchaseLineId and Seed via seed
   const sentBatches: Record<string, unknown>[] = [];
   await mockBenchServer(page, { isOwner: true, sentBatches });
 
-  // 1. From Record work -> Start from a supplier invoice (Bought-in Plants line).
+  // 1. Start a batch from a bought-in plants line.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /Start from a supplier invoice/ })
-    .click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
+  await page.getByRole("button", { name: /From a supplier invoice/ }).click();
 
   const invoiceSearch = page.getByPlaceholder(
     "Search by supplier, invoice reference, plant or date...",
@@ -661,11 +653,12 @@ test("supplier invoice picker starts Plants via purchaseLineId and Seed via seed
     seedStockId: null,
   });
 
-  // 2. From topbar New batch -> From a supplier invoice -> Seed line sends seedStockId.
+  // 2. Start a batch from a seed invoice line in the New menu.
   await page
     .locator(".topbar")
-    .getByRole("button", { name: "New batch", exact: true })
+    .getByRole("button", { name: "+ New", exact: true })
     .click();
+  await page.getByRole("menuitem", { name: /^Batch Sow seed/ }).click();
   await page.getByRole("button", { name: /From a supplier invoice/ }).click();
   await page
     .locator(".origin-list")
@@ -687,13 +680,12 @@ test("supplier invoice picker starts Plants via purchaseLineId and Seed via seed
   });
 });
 
-test("Take cuttings launcher pre-selects Cuttings source in New batch", async ({
-  page,
-}) => {
+test("New batch can start from cuttings", async ({ page }) => {
   await mockBenchServer(page, { isOwner: false });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await page
     .getByRole("button", { name: "Take cuttings", exact: true })
     .click();

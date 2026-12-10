@@ -18,12 +18,14 @@
   import PlaceOnMap from "./PlaceOnMap.svelte";
 
   let {
+    startNew = false,
     onBack,
     onOpenTray,
     onMoveTraysHere,
     onCheckHealth,
     onAsk,
   }: {
+    startNew?: boolean;
     /** Asks Ask Hortiplanner about a place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     onBack: () => void;
@@ -127,7 +129,7 @@
 
     <div class="split">
       <section>
-        <FormPanel label="Add a place">
+        <FormPanel label="Add a place" open={startNew}>
           <div class="form-card stack">
             <h2 class="form-heading">Add a place</h2>
             <AddPlaces

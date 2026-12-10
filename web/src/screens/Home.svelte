@@ -65,6 +65,9 @@
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { helpCopy } from "../lib/helpCopy";
   import { tooltip } from "../lib/tooltip.svelte";
+  import { newItems, type NewItemId } from "../lib/newItems";
+  import NewMenu from "./NewMenu.svelte";
+  import StartSomethingNew from "./work/StartSomethingNew.svelte";
   import BottomNav from "./BottomNav.svelte";
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
@@ -111,14 +114,9 @@
   } from "../lib/lifecycleBench";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import CameraIcon from "@lucide/svelte/icons/camera";
-  import FileText from "@lucide/svelte/icons/file-text";
-  import FileUp from "@lucide/svelte/icons/file-up";
   import Move from "@lucide/svelte/icons/move";
-  import PackageOpen from "@lucide/svelte/icons/package-open";
-  import Plus from "@lucide/svelte/icons/plus";
   import Printer from "@lucide/svelte/icons/printer";
   import Repeat from "@lucide/svelte/icons/repeat";
-  import Scissors from "@lucide/svelte/icons/scissors";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import {
     assistant,
@@ -186,7 +184,7 @@
       }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
-    | { name: "production"; stage?: Stage | null }
+    | { name: "production"; stage?: Stage | null; startWith?: "treat" }
     | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string; said?: string }
     | { name: "healthCheck"; placeIds?: string[]; fromPlace?: string }
@@ -197,6 +195,7 @@
     | {
         name: "manage";
         section: ManageSection | null;
+        startNew?: boolean;
         batchId?: string | null;
         plantId?: string | null;
         seedStockId?: string | null;
@@ -238,6 +237,38 @@
 
   // Bumped to show a screen afresh, from the top, when its breadcrumb is tapped.
   let fresh = $state(0);
+
+  const starters = $derived(newItems({ isOwner: me.isOwner, atBench }, isOn));
+  const newSections = {
+    "supplier-invoice": "purchases",
+    sale: "invoices",
+    consignment: "consignments",
+    plant: "plants",
+    place: "places",
+    supplier: "suppliers",
+    customer: "customers",
+    job: "jobs",
+  } satisfies Record<string, ManageSection>;
+
+  function startNew(id: NewItemId) {
+    if (!starters.some((item) => item.id === id)) return;
+    switch (id) {
+      case "batch":
+        return again({ name: "start" });
+      case "health-check":
+        return again({ name: "healthCheck" });
+      case "treatment":
+        return again({ name: "production", startWith: "treat" });
+      case "move-trays":
+        return again({ name: "moveMany" });
+      default:
+        return again({
+          name: "manage",
+          section: newSections[id],
+          startNew: true,
+        });
+    }
+  }
 
   function again(next: View) {
     view = next;
@@ -1020,6 +1051,7 @@
   {#if view.name === "manage"}
     <Manage
       section={view.section}
+      startNew={view.startNew}
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
@@ -1172,6 +1204,7 @@
   {:else if view.name === "production"}
     <Production
       initialStage={view.stage ?? null}
+      startWith={view.startWith}
       onOpen={(code, stage) =>
         open(code, { kind: "trays", stage: stage ?? null })}
       onBack={() => (view = { name: "manage", section: "lifecycles" })}
@@ -1417,89 +1450,7 @@
         </section>
 
         <section class="home-start-col">
-          <div class="card stack tight home-launchers">
-            <h2 class="home-col-heading">Start something new</h2>
-            <p class="muted home-launchers-intro">
-              Begin from a seed packet, supplier invoice, cuttings or a blank
-              batch.
-            </p>
-            <div class="home-launcher-list">
-              <button
-                type="button"
-                class="secondary home-launcher-btn"
-                use:tooltip={helpCopy.home.sowFromSeedStore}
-                onclick={() =>
-                  (view = { name: "start", initialOrigin: "seed-stock" })}
-              >
-                <span class="home-launcher-label">
-                  <PackageOpen size={18} aria-hidden="true" />
-                  <span>Sow from Seed store</span>
-                </span>
-                {#if !atBench && benchCounts.seedStoreCount > 0}
-                  <span class="home-launcher-badge"
-                    >{benchCounts.seedStoreCount}</span
-                  >
-                {/if}
-              </button>
-
-              {#if me.isOwner && !atBench && isOn("Purchases")}
-                <button
-                  type="button"
-                  class="secondary home-launcher-btn"
-                  use:tooltip={helpCopy.home.startFromInvoice}
-                  onclick={() =>
-                    (view = { name: "start", initialOrigin: "invoice" })}
-                >
-                  <span class="home-launcher-label">
-                    <FileText size={18} aria-hidden="true" />
-                    <span>Start from a supplier invoice</span>
-                  </span>
-                  {#if benchCounts.buyingWaitingCount > 0}
-                    <span class="home-launcher-badge"
-                      >{benchCounts.buyingWaitingCount} waiting</span
-                    >
-                  {/if}
-                </button>
-              {/if}
-
-              <button
-                type="button"
-                class="secondary home-launcher-btn"
-                use:tooltip={helpCopy.home.takeCuttings}
-                onclick={() =>
-                  (view = { name: "start", initialOrigin: "cuttings" })}
-              >
-                <span class="home-launcher-label">
-                  <Scissors size={18} aria-hidden="true" />
-                  <span>Take cuttings</span>
-                </span>
-              </button>
-
-              {#if me.isOwner && !atBench && isOn("Purchases")}
-                <button
-                  type="button"
-                  class="secondary home-launcher-btn"
-                  use:tooltip={helpCopy.home.logSupplierInvoice}
-                  onclick={() =>
-                    (view = { name: "manage", section: "purchases" })}
-                >
-                  <span class="home-launcher-label">
-                    <FileUp size={18} aria-hidden="true" />
-                    <span>Log a supplier invoice</span>
-                  </span>
-                </button>
-              {/if}
-
-              <button
-                type="button"
-                class="secondary home-launcher-btn home-launcher-lead"
-                use:tooltip={helpCopy.home.startBatch}
-                onclick={() => (view = { name: "start" })}
-                ><Plus size={18} aria-hidden="true" /> Start a new batch</button
-              >
-            </div>
-          </div>
-
+          <StartSomethingNew items={starters} onPick={startNew} />
           {#if !atBench}
             <JobsDue
               onGo={(where) => (view = needsView(where))}
@@ -1601,17 +1552,7 @@
             canAsk={assistant.canAsk}
             onGo={goTo}
           />
-          <button
-            class="icon-button topbar-new-batch"
-            aria-label="New batch"
-            use:tooltip={helpCopy.topbar.newBatch}
-            aria-current={view.name === "start" ? "page" : undefined}
-            onclick={() => again({ name: "start" })}
-          >
-            <Plus size={17} aria-hidden="true" /><span class="topbar-words"
-              >New batch</span
-            >
-          </button>
+          <NewMenu items={starters} onPick={startNew} variant="bar" />
           {#if assistant.canAsk}
             <button
               class="icon-button topbar-ask"
@@ -1673,7 +1614,8 @@
           ? view.name
           : null}
       onHome={goHome}
-      onNewBatch={() => again({ name: "start" })}
+      newItems={starters}
+      onPickNew={startNew}
       onManage={() => (view = { name: "manage", section: null })}
       onProduction={() => again({ name: "manage", section: "lifecycles" })}
       onPlants={() => again({ name: "plants" })}

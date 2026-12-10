@@ -15,7 +15,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { untrack, onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { assistant } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -91,6 +91,7 @@
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
+    startNew = false,
     purchaseId = null,
     onBack,
     onStartBatch,
@@ -100,6 +101,7 @@
     onOpenLifecycle,
     onAsk,
   }: {
+    startNew?: boolean;
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -159,7 +161,9 @@
   });
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
-  let view = $state<"list" | "form" | "detail">("list");
+  let view = $state<"list" | "form" | "detail">(
+    untrack(() => (startNew ? "form" : "list")),
+  );
   let selectedId = $state<string | null>(null);
   let checkNewSeed = $state(false);
   let editing = $state<Purchase | null>(null);

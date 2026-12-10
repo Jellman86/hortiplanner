@@ -19,7 +19,7 @@ async function addPasskeySupport(page: Page) {
 }
 
 const button = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+  page.getByRole("button", { name: new RegExp(`^${name}`) });
 
 // A drop-down's accessible name includes its options, so find it by the label's start.
 const chooser = (page: Page, name: string) =>
@@ -808,7 +808,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "Bench home");
 
   // Start a batch.
-  await button(page, "Start a new batch").click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await expectAccessible(page, "New batch: plant");
   await page.locator(".plant-card", { hasText: "Lavender 'Munstead'" }).click();
   await button(page, "40").click();
@@ -1140,7 +1140,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Back").click();
 
   // A plant not on any list can be added by hand, in the same steps.
-  await button(page, "Start a new batch").click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await page.getByLabel("What are you planting?").fill("Cosmos");
   await button(page, "Not listed? Add it by hand").click();
   await expect(page.getByLabel("Common name")).toHaveValue("Cosmos");

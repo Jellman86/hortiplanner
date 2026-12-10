@@ -31,6 +31,7 @@
 
   let {
     section,
+    startNew = false,
     isOwner = true,
     batchId = null,
     plantId = null,
@@ -51,6 +52,7 @@
     onAsk,
   }: {
     section: ManageSection | null;
+    startNew?: boolean;
     isOwner?: boolean;
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
@@ -194,6 +196,7 @@
   <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
+    startNew={startNew && open === section}
     purchaseId={linkedPurchaseId ?? purchaseId}
     onBack={back}
     {onStartBatch}
@@ -204,9 +207,15 @@
     {onAsk}
   />
 {:else if open === "plants"}
-  <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
+  <Plants
+    startNew={startNew && open === section}
+    onBack={back}
+    plantId={linkedPlantId ?? plantId}
+    {onAsk}
+  />
 {:else if open === "suppliers"}
   <Suppliers
+    startNew={startNew && open === section}
     supplierId={linkedSupplierId ?? supplierId}
     onBack={back}
     onOpenPurchase={openPurchase}
@@ -214,6 +223,7 @@
   />
 {:else if open === "places"}
   <Locations
+    startNew={startNew && open === section}
     onBack={back}
     {onOpenTray}
     {onMoveTraysHere}
@@ -225,7 +235,7 @@
 {:else if open === "climate"}
   <Climate onBack={back} {onAsk} />
 {:else if open === "jobs"}
-  <Jobs onBack={back} />
+  <Jobs startNew={startNew && open === section} onBack={back} />
 {:else if open === "trace"}
   <Trace {batchId} onChoose={onTrace} onBack={back} {onOpenTray} {onAsk} />
 {:else if open === "register"}
@@ -248,11 +258,11 @@
     {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
-  <Invoices onBack={back} />
+  <Invoices startNew={startNew && open === section} onBack={back} />
 {:else if open === "consignments"}
-  <Consignments onBack={back} />
+  <Consignments startNew={startNew && open === section} onBack={back} />
 {:else if open === "customers"}
-  <Customers onBack={back} />
+  <Customers startNew={startNew && open === section} onBack={back} />
 {:else}
   <main>
     <h1>More</h1>
