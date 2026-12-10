@@ -371,6 +371,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Text).HasMaxLength(AssistantMessage.LongestText);
             entity.Property(e => e.Sources).HasColumnType("jsonb");
             entity.Property(e => e.Cost).HasPrecision(12, 6);
+            entity.Property(e => e.AskedFrom).HasMaxLength(Assistant.AssistantEndpoints.LongestPage);
             entity.HasIndex(e => new { e.ConversationId, e.CreatedAt });
             entity.HasOne<AssistantConversation>().WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });

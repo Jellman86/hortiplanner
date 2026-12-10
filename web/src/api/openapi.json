@@ -9225,6 +9225,18 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "page": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showing": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19915,6 +19927,12 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "askedFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

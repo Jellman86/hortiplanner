@@ -10676,6 +10676,8 @@ export interface components {
             about: null | components["schemas"]["AskAbout"];
             /** Format: uuid */
             conversationId?: null | string;
+            page?: null | string;
+            showing?: null | string;
         };
         AskSource: {
             kind: string;
@@ -13177,6 +13179,7 @@ export interface components {
             cost: null | number | string;
             /** Format: date-time */
             at: string;
+            askedFrom?: null | string;
         };
         SaveEmailSettingsRequest: {
             smtpHost: null | string;
