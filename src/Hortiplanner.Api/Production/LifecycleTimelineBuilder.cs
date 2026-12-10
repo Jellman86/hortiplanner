@@ -631,6 +631,7 @@ internal static class LifecycleTimelineBuilder
             "Suspected" => ("Health hold", $"Suspected pest or disease on {label ?? batchCode}", "On hold", findings, "Suspected"),
             "Released" => ("Hold cleared", $"Plant health hold cleared on {label ?? batchCode}", "Cleared", findings, "Released"),
             "Clear" => ("Health check", $"Plant health check clear on {label ?? batchCode}", "Clear", findings, "Clear"),
+            "MinorProblem" => ("Health check", $"Minor plant health problem on {label ?? batchCode}", "Minor problem", findings, "MinorProblem"),
             _ => ("Health check", $"Plant health check on {label ?? batchCode}", null, findings, health),
         };
     }

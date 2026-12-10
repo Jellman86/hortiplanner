@@ -100,6 +100,29 @@ public sealed class PassportTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
     }
 
+    [Fact]
+    public async Task A_minor_problem_needs_a_note_is_registered_as_not_notifiable_and_leaves_holds_alone()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var (_, tray) = await BuyInAsync(nursery);
+        var path = $"/api/containers/{tray}/plant-health";
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem", findings = "A few aphids on the new growth." }));
+        var status = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(path), Cancellation);
+        Assert.False(status.GetProperty("onHold").GetBoolean());
+
+        var register = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/passport-register"), Cancellation);
+        var examination = Assert.Single(register.GetProperty("examinations").EnumerateArray());
+        Assert.Equal("Minor problem noted, not notifiable. A few aphids on the new growth.", examination.GetProperty("findings").GetString());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "Suspected", findings = "Leaf scorch on the edges." }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem", findings = "Mildew starting." }));
+        status = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(path), Cancellation);
+        Assert.True(status.GetProperty("onHold").GetBoolean());
+    }
+
     [Theory]
     [InlineData(1, false, false, "NL")]
     [InlineData(15, false, true, "GB")]

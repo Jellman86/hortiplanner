@@ -26,7 +26,7 @@ internal static partial class WorkEndpoints
     {
         var findings = Clean(request.Findings);
         if (request.EventId == Guid.Empty || request.Outcome is not { } outcome || !Enum.IsDefined(outcome) || findings?.Length > LongestNote
-            || (outcome is PlantHealthOutcome.Suspected or PlantHealthOutcome.Released && findings is null))
+            || (outcome is not PlantHealthOutcome.Clear && findings is null))
         {
             return TypedResults.BadRequest();
         }
@@ -52,7 +52,7 @@ internal static partial class WorkEndpoints
             return TypedResults.NotFound();
         }
 
-        var existing = outcome == PlantHealthOutcome.Clear ? null : (await PlantHealth.HoldsAsync(db, cancellationToken)).Find(hold => hold.ContainerId == id);
+        var existing = outcome is PlantHealthOutcome.Clear or PlantHealthOutcome.MinorProblem ? null : (await PlantHealth.HoldsAsync(db, cancellationToken)).Find(hold => hold.ContainerId == id);
         if (outcome == PlantHealthOutcome.Released && (existing is null || request.HoldId != existing.Id))
         {
             return Refused("PlantHealthHoldChanged");
@@ -87,6 +87,9 @@ internal static partial class WorkEndpoints
         Clear,
         Suspected,
         Released,
+
+        // An everyday problem, such as aphids or mildew, that isn't notifiable. It never starts, extends or ends a hold.
+        MinorProblem,
     }
 
     internal sealed record PlantHealthRequest(Guid EventId, PlantHealthOutcome? Outcome, string? Findings, Guid? HoldId = null);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
+  import Bug from "@lucide/svelte/icons/bug";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Droplets from "@lucide/svelte/icons/droplets";
   import FileText from "@lucide/svelte/icons/file-text";
@@ -65,6 +66,8 @@
   <Droplets {size} aria-hidden="true" />
 {:else if icon === "health-hold"}
   <ShieldAlert {size} aria-hidden="true" />
+{:else if icon === "health-problem"}
+  <Bug {size} aria-hidden="true" />
 {:else if icon === "health-clear"}
   <SearchCheck {size} aria-hidden="true" />
 {:else if icon === "health-released" || icon === "passport-received"}

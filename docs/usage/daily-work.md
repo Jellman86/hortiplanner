@@ -57,7 +57,7 @@ If a tray was sown or potted before its seed stock or supplier invoice was enter
 - **Move:** scan or pick the destination place (or scan the tray then scan the place's QR label).
 - **Count:** record an actual stock count on a tray.
 - **Lost:** record how many were lost (or **All of them** to close the tray) and why (failed to germinate, damping off, pest, disease, frost, or other).
-- **Treat / Note / Plant health:** log treatments, notes, batch photos, or plant health examinations.
+- **Treat / Note / Plant health:** log treatments, notes, batch photos, or plant health examinations (all clear, a minor problem such as aphids or mildew, or a suspected notifiable pest or disease). To check every tray on a bench at once, use **Check plant health here** on the place's page.
 - **Sell:** record a direct tray sale, or invoice trade customers under **Selling** > **Invoices**.
 
 ## Production lifecycles, trays, and bulk actions
@@ -74,6 +74,6 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 
 ## Places, climate, and repeating jobs
 
-- **Places:** build any nested layout (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo.
+- **Places:** build any nested layout (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with a minor problem or a report to APHA noted on any single tray.
 - **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors.
 - **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.

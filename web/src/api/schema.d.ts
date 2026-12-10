@@ -12633,7 +12633,7 @@ export interface components {
             commonName?: null | string;
         };
         /** @enum {unknown} */
-        PlantHealthOutcome: "Clear" | "Suspected" | "Released" | null;
+        PlantHealthOutcome: "Clear" | "Suspected" | "Released" | "MinorProblem" | null;
         PlantHealthRequest: {
             /** Format: uuid */
             eventId: string;

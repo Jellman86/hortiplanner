@@ -188,6 +188,8 @@ export const helpCopy = {
       "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
+    benchHealthCheck:
+      "Check every tray in this place in one go. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose Report to APHA only for a suspected notifiable pest or disease: that tray goes on a plant health hold until an inspector clears it.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:

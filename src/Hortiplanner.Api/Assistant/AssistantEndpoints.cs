@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts & stock adjustments)", "Places", "Search" };
+        var production = new List<string> { "Production lifecycles (with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health checks with minor problems told apart from notifiable reports, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts & stock adjustments)", "Places (with a whole-bench plant health check while Plant passports is on)", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");

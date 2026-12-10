@@ -51,9 +51,11 @@
         onSaved(
           outcome === "Suspected"
             ? "The examination is saved and the plants are on hold."
-            : outcome === "Released"
-              ? "The clearance is saved and this tray’s hold has ended."
-              : "The examination is saved.",
+            : outcome === "MinorProblem"
+              ? "The examination and the problem you noted are saved."
+              : outcome === "Released"
+                ? "The clearance is saved and this tray’s hold has ended."
+                : "The examination is saved.",
         );
       } else {
         problem =
@@ -82,6 +84,10 @@
       <label class="row"
         ><input type="radio" bind:group={outcome} value="Clear" /> I found no plant
         health concerns.</label
+      >
+      <label class="row"
+        ><input type="radio" bind:group={outcome} value="MinorProblem" /> I found
+        a minor problem, such as aphids or mildew, that doesn't need reporting.</label
       >
       <label class="row"
         ><input type="radio" bind:group={outcome} value="Suspected" /> I suspect a
