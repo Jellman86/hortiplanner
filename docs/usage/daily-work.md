@@ -78,3 +78,14 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 - **Places:** build any nested layout (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with **Minor problem** or **I suspect a notifiable pest or disease** available for each tray. For a suspected notifiable problem, follow the separate instructions to report it to APHA.
 - **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors.
 - **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.
+
+
+## Ask Hortiplanner
+
+Choose **Ask Hortiplanner** in the top bar, or press **Ctrl+J** or **⌘+J** on a Mac. The panel sits beside your work on a wide screen, opens over it on a tablet and fills the screen on a phone. Close it or press **Esc** to return to what you were doing.
+
+When you ask, Hortiplanner includes the page name and a short description of any filters it knows about. If the page is about a record, the chip above the question box names it. **Ask about this tray** and similar buttons set the subject for your next question and keep the conversation open. Use the chip's remove button to leave the subject and filters off your next question.
+
+Answers can include lists, tables and buttons that open trays, plants, places or seed stock. Opening a record closes the panel on phones and tablets. On a wide screen, the panel stays beside the record.
+
+Use **New conversation** to start again. If you signed in as yourself, choose **Your conversations** to reopen a kept conversation. Choose **Open full page** to see what your questions cost, manage an individual conversation, or read what is sent and kept.

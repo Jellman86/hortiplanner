@@ -27,7 +27,6 @@
 
   const desktop = matchMedia(wideEnoughForLayouts);
   let docked = $state(desktop.matches);
-  let dialog = $state<HTMLDialogElement>();
   let heading = $state<HTMLHeadingElement>();
   let box = $state<HTMLTextAreaElement | null>(null);
   let history = $state(false);
@@ -56,19 +55,19 @@
     };
   });
 
-  $effect(() => {
-    const activeDialog = dialog;
-    const title = heading;
-    if (activeDialog && !activeDialog.open) activeDialog.showModal();
+  function present(node: HTMLElement) {
+    const modal = node instanceof HTMLDialogElement ? node : null;
     void tick().then(() => {
+      if (!node.isConnected) return;
+      modal?.showModal();
       const target = matchMedia("(pointer: fine)").matches
-        ? (box ?? title)
-        : title;
+        ? (box ?? heading)
+        : heading;
       target?.focus({ preventScroll: true });
     });
 
-    return () => activeDialog?.close();
-  });
+    return { destroy: () => modal?.close() };
+  }
 
   function openedRecord() {
     if (!docked) closeAskPanel();
@@ -172,7 +171,12 @@
 {/snippet}
 
 {#if docked}
-  <aside id="ask-panel" class="ask-panel" aria-labelledby="ask-panel-title">
+  <aside
+    id="ask-panel"
+    class="ask-panel"
+    aria-labelledby="ask-panel-title"
+    use:present
+  >
     {@render panel()}
   </aside>
 {:else}
@@ -180,10 +184,14 @@
     id="ask-panel"
     class="ask-panel"
     aria-labelledby="ask-panel-title"
-    bind:this={dialog}
+    use:present
     closedby="any"
-    onclose={() => {
-      if (dialog?.isConnected && !dialog.open) closeAskPanel();
+    oncancel={(event) => {
+      event.preventDefault();
+      closeAskPanel();
+    }}
+    onclose={(event) => {
+      if (event.currentTarget.isConnected) closeAskPanel();
     }}
   >
     {@render panel()}

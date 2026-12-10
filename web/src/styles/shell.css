@@ -883,16 +883,37 @@ dialog.ask-panel:not([open]) {
 }
 
 .ask-panel-actions {
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
 }
 
 .ask-panel-actions .link-button {
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 56px;
+  padding: 0.35rem 0.25rem;
   font-size: 0.8rem;
-  padding-inline: 0.5rem;
+  line-height: 1.2;
+  white-space: normal;
 }
 
 .ask-panel :is(button, .ask-camera, a.small-button) {
+  min-width: 44px;
   min-height: 44px;
+}
+
+.ask-panel .ask-context .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ask-panel .ask-context .icon-button:hover {
+  background: var(--accent-surface);
 }
 
 .ask-panel .ask-composer {
@@ -902,9 +923,25 @@ dialog.ask-panel:not([open]) {
   box-shadow: none;
 }
 
+.ask-panel .ask-context {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
 .ask-panel .ask-context .pill {
+  padding: 0.3rem 0.25rem 0.3rem 0.65rem;
+  border: 0;
+  background: transparent;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.ask-panel .ask-context-photo {
+  margin-inline-start: 0.3rem;
 }
 
 .ask-panel .ask-panel-scroll {

@@ -45,10 +45,16 @@ export const helpCopy = {
       "Find any tray, batch, plant, bench or page by typing a few letters or a label code.",
     newBatch:
       "Start a new batch of plants from seed, cuttings or bought-in plugs.",
-    ask: "Ask a question in plain English about your plants, trays, places or recent nursery work.",
+    ask: "Open Ask Hortiplanner alongside your work. Press Ctrl+J, or ⌘+J on a Mac, to open or close the panel.",
     bell: "See anything that needs a look today, including overdue jobs, plant health checks, botanical names, Xylella checks, low seed dates or missing costs.",
     account:
       "Check who is signed in, switch between light and dark colours, or sign out.",
+  },
+
+  askPanel: {
+    newConversation: "Start a new conversation with Ask Hortiplanner.",
+    conversations: "See the conversations that Hortiplanner has kept for you.",
+    fullPage: "Open the full page to see costs, privacy information and conversation options.",
   },
 
   home: {

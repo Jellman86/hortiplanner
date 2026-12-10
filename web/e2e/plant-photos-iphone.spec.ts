@@ -297,7 +297,7 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
   await expect(strip.locator("li")).toHaveCount(1);
   await expect(strip).toContainText("Flower · Main picture");
 
-  // Asked about, it goes to Ask Hortiplanner with the photo.
+  // Asking about the photo opens the panel over the plant.
   await strip.locator("li").first().getByRole("button").click();
   await viewer.getByRole("button", { name: "Ask about this photo" }).click();
   await expect(page.getByText("About a photo of Foxglove")).toBeVisible();

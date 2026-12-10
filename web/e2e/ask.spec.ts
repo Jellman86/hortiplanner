@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
-// Ask Hortiplanner against a pretend server: offered on Record and in the bar along the top, answers shown as plain text with the
+// Ask Hortiplanner against a pretend server: offered from the bar along the top, with Markdown answers and the
 // records they looked at, and a desk using its width for them.
 async function pretend(page: Page, asked: unknown[]) {
   await page.route("**/api/**", async (route) => {
@@ -60,6 +60,7 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
     .locator(".topbar")
     .getByRole("button", { name: "Ask Hortiplanner" })
     .click();
+  await page.getByRole("button", { name: "Open full page" }).click();
   await expect(
     page.getByRole("heading", { name: "Ask Hortiplanner" }),
   ).toBeVisible();

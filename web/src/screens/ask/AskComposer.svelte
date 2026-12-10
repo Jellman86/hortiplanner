@@ -98,8 +98,14 @@
     {#if assistant.readsImages && session.photos.length < mostPhotos}
       <label class="icon-button ask-camera" title="Add a photo">
         <Camera size={22} aria-hidden="true" />
-        <span class="visually-hidden">Add a photo</span>
-        <input type="file" accept="image/*" multiple onchange={addPhoto} />
+        <input
+          class="visually-hidden"
+          aria-label="Add a photo"
+          type="file"
+          accept="image/*"
+          multiple
+          onchange={addPhoto}
+        />
       </label>
     {/if}
     <label class="grow">

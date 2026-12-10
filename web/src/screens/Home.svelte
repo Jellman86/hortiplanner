@@ -884,7 +884,7 @@
       if (
         !topbar ||
         topbar.contains(field) ||
-        field.closest("dialog") ||
+        field.closest("dialog, .ask-panel") ||
         getComputedStyle(topbar).display === "none"
       ) {
         return;

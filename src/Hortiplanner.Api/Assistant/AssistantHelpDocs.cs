@@ -29,6 +29,8 @@ internal static partial class AssistantHelpDocs
         ["index"] = "overview",
         ["navigation"] = "overview",
         ["daily-work"] = "daily-work",
+        ["ask"] = "daily-work",
+        ["assistant"] = "daily-work",
         ["production"] = "daily-work",
         ["trays"] = "daily-work",
         ["batches"] = "daily-work",
