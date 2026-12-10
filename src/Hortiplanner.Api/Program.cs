@@ -41,6 +41,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PictureSizes>();
 builder.Services.AddSingleton<CatalogueAuditInterceptor>();
 builder.Services.AddDbContext<HortiplannerDbContext>((services, options) =>
 {

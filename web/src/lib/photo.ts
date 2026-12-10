@@ -42,3 +42,22 @@ export async function shrinkPhoto(
     URL.revokeObjectURL(url);
   }
 }
+
+/** The sizes the server makes copies at: Small for thumbnails, Medium for the faint photo behind a card. */
+export type PictureSize = "Small" | "Medium";
+
+/**
+ * A plant's main picture as a thumbnail. Lists show dozens at once, each a few centimetres across, so they ask for a
+ * small copy rather than the photo as it was taken.
+ */
+export const plantThumbUrl = (plantId: string): string =>
+  `/api/plants/${plantId}/photo?size=Small`;
+
+/** A photo of a place or pot size, whole, or as a smaller copy for a thumbnail or a card's background. */
+export const cataloguePhotoUrl = (
+  photoId: string,
+  size?: PictureSize,
+): string =>
+  size
+    ? `/api/catalogue-photos/${photoId}?size=${size}`
+    : `/api/catalogue-photos/${photoId}`;

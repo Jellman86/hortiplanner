@@ -1,6 +1,7 @@
 <script lang="ts">
   import MapPin from "@lucide/svelte/icons/map-pin";
   import X from "@lucide/svelte/icons/x";
+  import { cataloguePhotoUrl } from "../../lib/photo";
   import { outlineStyle } from "../../lib/placeMap";
   import type { Schemas } from "../../lib/types";
 
@@ -57,11 +58,13 @@
 </script>
 
 {#if !stripOnly && media.photoId}
+  <!-- A faint background, so a medium-sized copy looks the same as the whole photo. -->
   <img
     class="timeline-place-wash"
-    src="/api/catalogue-photos/{media.photoId}"
+    src={cataloguePhotoUrl(media.photoId, "Medium")}
     alt=""
     loading="lazy"
+    decoding="async"
     aria-hidden="true"
   />
 {/if}
@@ -87,9 +90,10 @@
           aria-label="Enlarge photo of {media.locationPath}"
         >
           <img
-            src="/api/catalogue-photos/{media.photoId}"
+            src={cataloguePhotoUrl(media.photoId, "Small")}
             alt="Place photo for {media.locationPath}"
             loading="lazy"
+            decoding="async"
           />
         </button>
       {/if}
@@ -153,7 +157,7 @@
           </button>
         </div>
         <img
-          src="/api/catalogue-photos/{media.photoId}"
+          src={cataloguePhotoUrl(media.photoId)}
           alt="Full photo of {media.locationPath}"
         />
       </div>
