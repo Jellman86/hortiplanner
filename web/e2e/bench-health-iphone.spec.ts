@@ -150,7 +150,28 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   const chilli = page.getByRole("group", {
     name: "What you found on C000103",
   });
-  await chilli.getByRole("button", { name: "Report to APHA" }).click();
+  const suspected = chilli.getByRole("button", {
+    name: "I suspect a notifiable pest or disease",
+  });
+  const wordsThatDoNotFit = await suspected.evaluate((button) => {
+    const label = button.firstChild!;
+    const range = document.createRange();
+    const bounds = button.getBoundingClientRect();
+    return [...(label.textContent ?? "").matchAll(/\S+/g)]
+      .filter(({ 0: word, index }) => {
+        range.setStart(label, index);
+        range.setEnd(label, index + word.length);
+        const wordBounds = range.getBoundingClientRect();
+        return (
+          range.getClientRects().length > 1 ||
+          wordBounds.left < bounds.left ||
+          wordBounds.right > bounds.right
+        );
+      })
+      .map(([word]) => word);
+  });
+  expect(wordsThatDoNotFit).toEqual([]);
+  await suspected.click();
   await expect(page.getByText(/Report what you found to APHA/)).toBeVisible();
   await expectAccessible(page, "A bench plant health check");
 
@@ -221,7 +242,9 @@ test("every tray can be marked at once, given one note, and the odd one changed 
   await page.getByRole("button", { name: "Check plant health here" }).click();
 
   await page
-    .getByRole("group", { name: "Mark every tray as" })
+    .getByRole("group", {
+      name: "Give every tray the same answer, then change any that differ.",
+    })
     .getByRole("button", { name: "Minor problem" })
     .click();
   await page

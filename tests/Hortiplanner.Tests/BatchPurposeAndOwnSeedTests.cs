@@ -137,6 +137,53 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
         Assert.NotEmpty((await GetJsonAsync(nursery.Owner, "/api/costs/missing")).EnumerateArray());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Own_saved_seed_cannot_name_a_batch_grown_from_it_as_its_parent(bool useDescendant)
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var owner = nursery.Owner;
+        var plantId = await AddPlantAsync(owner, "Basil", "Genovese", "Ocimum basilicum");
+        var placeId = await AddPlaceAsync(owner);
+        var lot = new { description = "Saved basil seed", unit = "Packets", initialAmount = 2m, plantId, originCountry = "GB", ownSavedSeed = true, parentBatchId = (Guid?)null };
+        var stockId = Json(await PostForTextAsync(owner, "/api/seed-stock", lot)).GetProperty("id").GetGuid();
+        var sown = await StartBatchAsync(owner, plantId, placeId, quantity: 6, seedStockId: stockId);
+        var parentId = useDescendant
+            ? (await StartBatchAsync(owner, plantId, placeId, quantity: 6, parentBatchId: sown.BatchId)).BatchId
+            : sown.BatchId;
+
+        using var refused = await owner.PutAsJsonAsync(Route($"/api/seed-stock/{stockId}"), lot with { parentBatchId = parentId }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("SeedProvenanceCycle", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        var stock = (await GetJsonAsync(owner, $"/api/seed-stock/{stockId}")).GetProperty("item");
+        Assert.Equal(JsonValueKind.Null, stock.GetProperty("parentBatchId").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Retrospective_linking_refuses_seed_saved_from_the_batch_or_its_descendant(bool useDescendant)
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var owner = nursery.Owner;
+        var plantId = await AddPlantAsync(owner, "Basil", "Genovese", "Ocimum basilicum");
+        var placeId = await AddPlaceAsync(owner);
+        var sown = await StartBatchAsync(owner, plantId, placeId, quantity: 6);
+        var parentBatchId = useDescendant
+            ? (await StartBatchAsync(owner, plantId, placeId, quantity: 6, parentBatchId: sown.BatchId)).BatchId
+            : sown.BatchId;
+        var stockId = Json(await PostForTextAsync(owner, "/api/seed-stock",
+            new { description = "Saved basil seed", unit = "Packets", initialAmount = 2m, plantId, originCountry = "GB", ownSavedSeed = true, parentBatchId }))
+            .GetProperty("id").GetGuid();
+
+        using var refused = await PostAsync(owner, $"/api/batches/{sown.BatchId}/link-source", new { seedStockId = stockId });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("SeedProvenanceCycle", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("reason").GetString());
+        var batch = await GetJsonAsync(owner, $"/api/batches/{sown.BatchId}");
+        Assert.Equal(JsonValueKind.Null, batch.GetProperty("seedStockId").ValueKind);
+    }
+
     [Fact]
     public async Task Own_saved_regulated_seed_suppresses_passport_warnings_exposes_parent_batch_and_blocks_purchase_links()
     {
@@ -301,7 +348,9 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
         Guid locationId,
         int quantity,
         string purpose = "ForSale",
-        string containerKind = "Tray")
+        string containerKind = "Tray",
+        Guid? seedStockId = null,
+        Guid? parentBatchId = null)
     {
         var started = Json(await PostForTextAsync(client, "/api/batches", new
         {
@@ -314,6 +363,8 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
             containerKind,
             locationId,
             purpose,
+            seedStockId,
+            parentBatchId,
         }));
         var batchId = started.GetProperty("batchId").GetGuid();
         var labelCode = started.GetProperty("labelCode").GetString()!;

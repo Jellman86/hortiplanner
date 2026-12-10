@@ -169,7 +169,7 @@ export const helpCopy = {
     provenanceGaps:
       "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
     productionLayout:
-      "List shows each crop in full, with where it's growing, place photos and how far it has come. Cards fit two or three crops across. Table puts one crop on each line, and you can sort it by any column. This device remembers your choice, and phones always show the list.",
+      "List shows each crop in full, with where it's growing, place photos and how far it has come. Cards fit two or three crops across. Table puts one crop on each line, and you can sort it by any column. Choose a layout on a desk or large tablet held sideways when the window is at least 1,100 pixels wide. Narrower windows show the list, and this device remembers your choice.",
     includeFinished:
       "Show older crops that have already been sold, used up or finished alongside what is growing now.",
     openAphaTrace:
@@ -191,7 +191,7 @@ export const helpCopy = {
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     benchHealthCheck:
-      "Check every tray in this place in one go, marking them all at once if most share a finding. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose Report to APHA only for a suspected notifiable pest or disease: that tray goes on a plant health hold until an inspector clears it.",
+      "Check every tray in this place in one go, marking them all at once if most share a finding. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose I suspect a notifiable pest or disease to record what you suspect and place the tray on a plant health hold. Follow the separate instructions to report it to APHA.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:
@@ -207,7 +207,7 @@ export const helpCopy = {
     batchPurpose:
       "Choose whether a batch is For sale, Display or seed saving (kept on the nursery and included in crop health checks, never marked ready or sold), or Personal use (private garden stock kept out of sales, costs and commercial compliance lists).",
     ownSavedSeed:
-      "Tick Saved from our own plants for seed harvested on the nursery. It clears any supplier link, defaults origin to GB, optionally links to the parent batch it was saved from, and never triggers received-passport warnings.",
+      "Tick Saved from our own plants for seed harvested on the nursery. It clears any supplier link, defaults origin to GB, optionally links to the parent batch it was saved from, and never triggers received-passport warnings. Choose a parent batch that comes from a different seed source.",
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
@@ -219,7 +219,7 @@ export const helpCopy = {
     notForNursery:
       "Tick this for something on a nursery invoice that was bought for home, family or anything else outside the nursery. It stays on the invoice, so the totals still match the paper, but it never goes into seed stock or starts a batch. Untick it if you change your mind.",
     voidDuplicate:
-      "Only void an invoice that was entered twice by mistake. An invoice with batches started from it or seed already sown can't be voided, and for anything bought for home or family, tick Not for the nursery on the line instead.",
+      "Only void an invoice that was entered twice by mistake. An invoice with batches started from it or seed already sown can't be voided. Each open seed lot needs matching stock on another live copy of the invoice, on a line for the nursery. For anything bought for home or family, tick Not for the nursery on the line.",
     countNotForNurserySpending:
       "When this is off, items ticked Not for the nursery are left out of spending totals, item costs and supplier spending. The amount owed on each invoice is always the full invoice total.",
     lineKind: {

@@ -132,9 +132,9 @@ internal static class BatchSourceLinking
             return TypedResults.NotFound();
         }
 
-        if (stock.PlantId is { } stockPlantId && stockPlantId != batch.PlantId)
+        if (await RejectSeedStockLinkAsync(batch, stock, db, cancellationToken) is { } stockRefused)
         {
-            return TypedResults.Conflict(new LinkBatchRefused("PlantMismatch"));
+            return stockRefused;
         }
 
         var usage = await SeedStockAccounting.LoadStandingUsageAsync(db, [stockId], cancellationToken);
@@ -156,6 +156,23 @@ internal static class BatchSourceLinking
         await db.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok(new BatchLinkResult(batch.Id, batch.SeedStockId, batch.SeedStockUsed, null));
+    }
+
+    private static async Task<IResult?> RejectSeedStockLinkAsync(
+        Batch batch, SeedStock stock, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (stock.ParentBatchId is { } parentBatchId
+            && await BatchAncestry.AncestorIds(db, [parentBatchId]).ContainsAsync(batch.Id, cancellationToken))
+        {
+            return TypedResults.Conflict(new LinkBatchRefused("SeedProvenanceCycle"));
+        }
+
+        if (stock.PlantId is { } stockPlantId && stockPlantId != batch.PlantId)
+        {
+            return TypedResults.Conflict(new LinkBatchRefused("PlantMismatch"));
+        }
+
+        return null;
     }
 
     private static async Task<(decimal? Used, IResult? Error)> ResolveDerivedSeedUsedAsync(

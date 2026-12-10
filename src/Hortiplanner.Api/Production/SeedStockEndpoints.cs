@@ -386,6 +386,15 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (request.ParentBatchId is { } parentBatchId)
+        {
+            var ancestors = BatchAncestry.AncestorIds(db, [parentBatchId]);
+            if (await db.Batches.AnyAsync(batch => batch.SeedStockId == stock.Id && ancestors.Contains(batch.Id), cancellationToken))
+            {
+                return TypedResults.Conflict(new SeedStockRefused("SeedProvenanceCycle", "Choose a parent batch that did not grow from this seed stock or from a batch sown from it."));
+            }
+        }
+
         var syncPlan = request.SyncPurchaseLineQuantity == true
             ? await PreparePurchaseSyncAsync(stock, request.Unit, roundedInitial, lockedPurchaseId, db, cancellationToken)
             : default;

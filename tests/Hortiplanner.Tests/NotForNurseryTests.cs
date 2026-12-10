@@ -200,6 +200,35 @@ public sealed class NotForNurseryTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{sundries}/void", new { reason = "Wrong supplier" }));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Voiding_refuses_a_matching_invoice_reference_without_matching_nursery_seed(bool setAsideMatchingStock)
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var owner = nursery.Owner;
+        var supplier = await AddSupplierAsync(owner);
+        var seed = new { description = "Chilli Jalapeno", quantity = 4, netCost = 3.66m, vat = 0m, kind = "Seed" };
+        var original = await AddPurchaseAsync(owner, supplier, "SS299422", seed);
+        if (setAsideMatchingStock)
+        {
+            var copy = await AddPurchaseAsync(owner, supplier, "ss299422 ", seed);
+            var line = Line(await PurchaseAsync(owner, copy), seed.description);
+            Assert.Equal(HttpStatusCode.NoContent, await MarkAsync(owner, copy, line.GetProperty("id").GetGuid(), true));
+        }
+        else
+        {
+            await AddPurchaseAsync(owner, supplier, "ss299422 ", new { description = "Compost", netCost = 5m, vat = 1m, kind = "Sundries" });
+        }
+
+        using var refused = await PostAsync(owner, $"/api/purchases/{original}/void", new { reason = "Entered twice" });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("SeedHeld", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("reason").GetString());
+        var purchase = await PurchaseAsync(owner, original);
+        Assert.False(purchase.GetProperty("voided").GetBoolean());
+        Assert.Equal("Held", await SeedStatusAsync(owner, Line(purchase, seed.description).GetProperty("seedStockId").GetGuid()));
+    }
+
     [Fact]
     public async Task Changing_an_invoice_keeps_the_mark_records_why_and_refuses_marking_stock_in_use()
     {

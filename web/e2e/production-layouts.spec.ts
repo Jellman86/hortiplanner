@@ -240,6 +240,15 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   ).toBeVisible();
   await expectAccessible(page, "Production as a table");
 
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(page.getByRole("group", { name: "Layout" })).toHaveCount(0);
+  await expect(table).toHaveCount(0);
+  await expect(basil).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(layout(page, "Table")).toHaveAttribute("aria-pressed", "true");
+  await expect(table).toBeVisible();
+
   // The table stays chosen on this device.
   await openProduction(page);
   await expect(layout(page, "Table")).toHaveAttribute("aria-pressed", "true");

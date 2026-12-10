@@ -325,6 +325,10 @@ internal static class PurchaseEndpoints
             return TypedResults.NoContent();
         }
 
+        // Serialise voids from this supplier so two copies cannot both turn each other into the last live copy.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended('purchase-void:' || {purchase.SupplierId.ToString()}, 0))", cancellationToken);
+
         var (linkedStock, openStock, refused) = await CheckVoidAsync(purchase, db, cancellationToken);
         if (refused is not null)
         {
@@ -386,24 +390,33 @@ internal static class PurchaseEndpoints
             .ToListAsync(cancellationToken)).ToHashSet();
         var open = linked.Where(stock => stock.SetAsideAt is null && !closedIds.Contains(stock.Id)).ToList();
 
-        return open.Count > 0 && !await HasLiveCopyAsync(purchase, db, cancellationToken)
-            ? (linked, open, new PurchaseRefused("SeedHeld", "Seed from this invoice is still in the seed store, and there's no other copy of this invoice. Mark the items that aren't for the nursery instead, or change the invoice if it's wrong."))
+        return open.Count > 0 && !await HasLiveCopiesAsync(purchase, open, db, cancellationToken)
+            ? (linked, open, new PurchaseRefused("SeedHeld", "Seed from this invoice is still in the seed store, and there is no matching stock on another copy of the invoice. Mark the items that aren't for the nursery instead, or change the invoice if it's wrong."))
             : (linked, open, null);
     }
 
-    /// <summary>Whether another live purchase from the same supplier has the same invoice reference, so this one is a copy.</summary>
-    private static async Task<bool> HasLiveCopyAsync(Purchase purchase, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<bool> HasLiveCopiesAsync(Purchase purchase, List<SeedStock> open, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (Clean(purchase.Reference) is not { } reference)
         {
             return false;
         }
 
-        var others = await db.Purchases.AsNoTracking()
-            .Where(other => other.Id != purchase.Id && other.VoidedAt == null && other.SupplierId == purchase.SupplierId && other.Reference != null)
-            .Select(other => other.Reference!)
-            .ToListAsync(cancellationToken);
-        return others.Any(other => string.Equals(other.Trim(), reference, StringComparison.OrdinalIgnoreCase));
+        var candidates = await (
+            from other in db.Purchases.AsNoTracking()
+            where other.Id != purchase.Id && other.VoidedAt == null && other.SupplierId == purchase.SupplierId && other.Reference != null
+            join line in db.PurchaseLines.AsNoTracking().Where(line => !line.NotForNursery) on other.Id equals line.PurchaseId
+            join stock in db.SeedStock.AsNoTracking().Where(stock => stock.SetAsideAt == null) on (Guid?)line.Id equals stock.PurchaseLineId
+            select new { Reference = other.Reference!, Stock = stock }
+        ).ToListAsync(cancellationToken);
+
+        static (Guid? Plant, string? Description) SeedKey(SeedStock stock) =>
+            (stock.PlantId, stock.PlantId is null ? stock.Description.Trim().ToUpperInvariant() : null);
+
+        var matchingStock = candidates
+            .Where(candidate => string.Equals(candidate.Reference.Trim(), reference, StringComparison.OrdinalIgnoreCase))
+            .ToLookup(candidate => SeedKey(candidate.Stock));
+        return open.GroupBy(SeedKey).All(group => matchingStock[group.Key].Count() >= group.Count());
     }
 
     private static async Task<IResult> ParseSeedLinesAsync(ParseSeedLinesRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
