@@ -11860,6 +11860,15 @@ export interface components {
             containers: components["schemas"]["LifecycleContainer"][];
             timeline: components["schemas"]["LifecycleTimelineItem"][];
         };
+        LifecyclePlace: {
+            /** Format: uuid */
+            locationId: string;
+            name: string;
+            path: string;
+            /** Format: int32 */
+            trays: number | string;
+            media: null | components["schemas"]["TimelineLocationMedia"];
+        };
         /** @enum {unknown} */
         LifecycleSegment: "Office" | "Growing";
         /** @enum {unknown} */
@@ -11935,6 +11944,9 @@ export interface components {
             /** Format: uuid */
             parentBatchId?: null | string;
             parentBatchCode?: null | string;
+            places?: null | components["schemas"]["LifecyclePlace"][];
+            /** @default false */
+            onPlantHealthHold: boolean;
         };
         LifecycleTimelineItem: {
             id: string;

@@ -276,6 +276,12 @@ internal static class McpReadTools
             lifecycles = lifecycles.Take(limit).ToList();
         }
 
+        // Places keep their names and tray counts; the photos and map outlines are for the screen.
+        lifecycles = [.. lifecycles.Select(item => item with
+        {
+            Places = item.Places?.Select(place => place with { Media = null }).ToList(),
+        })];
+
         return McpToolResult.Ok(new { lifecycles, totalCount, truncated });
     }
 

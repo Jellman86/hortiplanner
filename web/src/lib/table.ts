@@ -1,3 +1,5 @@
+import type { Snippet } from "svelte";
+
 /** One column of a table: what it sorts by, and what it shows if that differs. */
 export interface Column<T> {
   label: string;
@@ -14,6 +16,10 @@ export interface Column<T> {
   thumb?: (row: T) => string | null;
   /** Optional plain-English tooltip shown on hover or keyboard focus of the column heading. */
   tooltip?: string;
+  /** Kept on one line, such as a date. */
+  nowrap?: boolean;
+  /** A richer cell, such as badges or a thumbnail with a second line. `value` still decides how it sorts. */
+  cell?: Snippet<[T]>;
 }
 
 export function cellText<T>(column: Column<T>, row: T): string {

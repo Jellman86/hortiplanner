@@ -14274,6 +14274,46 @@
           }
         }
       },
+      "LifecyclePlace": {
+        "required": [
+          "locationId",
+          "name",
+          "path",
+          "trays",
+          "media"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "media": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineLocationMedia"
+              }
+            ]
+          }
+        }
+      },
       "LifecycleSegment": {
         "enum": [
           "Office",
@@ -14616,6 +14656,19 @@
               "null",
               "string"
             ]
+          },
+          "places": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LifecyclePlace"
+            }
+          },
+          "onPlantHealthHold": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

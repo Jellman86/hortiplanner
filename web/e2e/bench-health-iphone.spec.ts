@@ -24,8 +24,9 @@ type Examination = {
 async function pretend(
   page: Page,
   sent: { tray: string; body: Examination }[],
+  failFirst = true,
 ) {
-  let failedOnce = false;
+  let failedOnce = !failFirst;
 
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -202,4 +203,58 @@ test("a whole bench is checked at once, with problems noted on single trays", as
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("every tray can be marked at once, given one note, and the odd one changed back", async ({
+  page,
+}) => {
+  const sent: { tray: string; body: Examination }[] = [];
+  await pretend(page, sent, false);
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "More" })
+    .click();
+  await page.getByRole("button", { name: "Places" }).click();
+  await page.locator(".place-row", { hasText: "Bench 3" }).click();
+  await page.getByRole("button", { name: "Check plant health here" }).click();
+
+  await page
+    .getByRole("group", { name: "Mark every tray as" })
+    .getByRole("button", { name: "Minor problem" })
+    .click();
+  await page
+    .getByLabel("A note for every tray still without one")
+    .fill("Aphids seen across the bench.");
+  await page.getByRole("button", { name: "Use this note on 3 trays" }).click();
+  await expect(
+    page.getByLabel("A note for every tray still without one"),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("What did you see on C000101?")).toHaveValue(
+    "Aphids seen across the bench.",
+  );
+
+  // The chilli in the bay was fine after all.
+  await page
+    .getByRole("group", { name: "What you found on C000103" })
+    .getByRole("button", { name: "All clear" })
+    .click();
+  await expectAccessible(page, "A bench check with every tray marked at once");
+  await page
+    .getByRole("button", { name: "Save the check for 3 trays" })
+    .click();
+  await expect(
+    page.getByText(
+      "The plant health check is saved for 3 trays. 2 minor problems were noted.",
+    ),
+  ).toBeVisible();
+
+  expect(
+    sent.map(({ tray, body }) => [tray, body.outcome, body.findings]),
+  ).toEqual([
+    [trays[0], "MinorProblem", "Aphids seen across the bench."],
+    [trays[1], "MinorProblem", "Aphids seen across the bench."],
+    [trays[2], "Clear", null],
+  ]);
 });

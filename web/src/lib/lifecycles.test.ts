@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  badgeSortKey,
   elapsedDayLabel,
+  lifecycleBadges,
+  lifecycleStageOrder,
   formatLifecycleTitle,
   isGrowingLifecycleStage,
   lifecycleStageLabel,
@@ -58,6 +61,7 @@ function sampleSummary(
     seedRemainingUncertain: false,
     needsSeedPassport: false,
     ownSavedSeed: false,
+    onPlantHealthHold: false,
     ...overrides,
   };
 }
@@ -223,5 +227,46 @@ describe("lifecycles helpers", () => {
       }),
     );
     expect(partialUncountedStops[4].sub).toBe("24+ live");
+  });
+
+  it("gives every layout the same badges, with a hold and warnings first when sorted", () => {
+    const held = sampleSummary({ onPlantHealthHold: true, ownSavedSeed: true });
+    expect(lifecycleBadges(held, "Personal use", true)).toEqual([
+      { label: "On plant health hold", tone: "warn" },
+      { label: "Own-saved seed", tone: "ok" },
+      { label: "Personal use", tone: "plain" },
+      { label: "Passport ready", tone: "ok" },
+    ]);
+
+    const gap = sampleSummary({
+      hasProvenanceGap: true,
+      provenanceGapReason: "MissingOrigin",
+      passportReady: false,
+    });
+    expect(lifecycleBadges(gap, null, true)).toEqual([
+      { label: "Add country of origin for passports", tone: "warn" },
+    ]);
+
+    const needsPassport = sampleSummary({ needsSeedPassport: true });
+    expect(
+      lifecycleBadges(needsPassport, null, false).map((badge) => badge.label),
+    ).not.toContain("Needs seed passport");
+
+    const keys = [
+      badgeSortKey(lifecycleBadges(sampleSummary(), null, true)),
+      badgeSortKey([]),
+      badgeSortKey(lifecycleBadges(gap, null, true)),
+    ].sort();
+    expect(keys[0]).toMatch(/^0 /);
+    expect(keys[2]).toMatch(/^2 /);
+  });
+
+  it("orders stages as a crop lives them", () => {
+    expect(lifecycleStageOrder("SeedStore")).toBeLessThan(
+      lifecycleStageOrder("Sown"),
+    );
+    expect(lifecycleStageOrder("Ready")).toBeLessThan(
+      lifecycleStageOrder("Sold"),
+    );
   });
 });

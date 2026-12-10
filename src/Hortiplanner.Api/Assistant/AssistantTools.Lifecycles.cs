@@ -191,6 +191,8 @@ internal static partial class AssistantTools
             soldTotal = summary.SoldTotal,
             notCounted = summary.NotCounted,
             trays = summary.ContainerLabels,
+            growingIn = summary.Places?.Select(place => new { place = place.Path, trays = place.Trays }),
+            onPlantHealthHold = passportsOn ? summary.OnPlantHealthHold : (bool?)null,
             batches = summary.TraceabilityCodes,
             startedAt = summary.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             latestActivityAt = summary.LatestActivityAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),

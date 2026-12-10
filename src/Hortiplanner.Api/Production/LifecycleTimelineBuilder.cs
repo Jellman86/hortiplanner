@@ -1081,7 +1081,7 @@ internal static class LifecycleTimelineBuilder
         _ => unit.ToString().ToLowerInvariant(),
     };
 
-    private sealed class LocationMediaResolver
+    internal sealed class LocationMediaResolver
     {
         private const double CanvasWidth = 80.0;
         private const double CanvasHeight = 60.0;
@@ -1160,6 +1160,11 @@ internal static class LifecycleTimelineBuilder
             cache[locationId] = resolved;
             return resolved;
         }
+
+        /// <summary>The place's full path, such as "Croft View, Polytunnel 1, Bench 3", or null if it isn't a live place.</summary>
+        internal string? PathOf(Guid locationId) => byId.ContainsKey(locationId) ? BuildPath(locationId) : null;
+
+        internal string? NameOf(Guid locationId) => byId.TryGetValue(locationId, out var row) ? row.Name : null;
 
         private string BuildPath(Guid locationId)
         {

@@ -76,6 +76,65 @@ export function lifecycleStageLabel(stage: LifecycleStage): string {
   }
 }
 
+/** Where a stage comes in a crop's life, so a table sorts stages in that order rather than alphabetically. */
+export function lifecycleStageOrder(stage: LifecycleStage): number {
+  return [
+    "SeedStore",
+    "Sown",
+    "Germinated",
+    "Growing",
+    "Ready",
+    "Sold",
+    "Finished",
+  ].indexOf(stage);
+}
+
+export interface LifecycleBadge {
+  label: string;
+  tone: "ok" | "warn" | "plain";
+}
+
+/** The badges a crop wears in every layout: own-saved seed, purpose, provenance and passport state. */
+export function lifecycleBadges(
+  item: LifecycleSummary,
+  purposeBadge: string | null,
+  passportsOn: boolean,
+): LifecycleBadge[] {
+  const badges: LifecycleBadge[] = [];
+  const hasBatches = asNum(item.batchCount) > 0;
+  if (passportsOn && item.onPlantHealthHold)
+    badges.push({ label: "On plant health hold", tone: "warn" });
+  if (item.ownSavedSeed) badges.push({ label: "Own-saved seed", tone: "ok" });
+  if (purposeBadge) badges.push({ label: purposeBadge, tone: "plain" });
+  if (
+    item.hasProvenanceGap &&
+    (hasBatches || item.provenanceGapReason !== "MissingPlant")
+  ) {
+    badges.push({
+      label: provenanceGapMessage(item.provenanceGapReason, item.source),
+      tone: "warn",
+    });
+  } else if (item.passportReady) {
+    badges.push({ label: "Passport ready", tone: "ok" });
+  } else if (item.provenanceComplete) {
+    badges.push({ label: "Provenance complete", tone: "ok" });
+  }
+  if (passportsOn && item.needsSeedPassport) {
+    badges.push({ label: "Needs seed passport", tone: "warn" });
+  }
+  return badges;
+}
+
+/** Sorts what needs attention first: crops with a warning, then those with nothing said, then those in good order. */
+export function badgeSortKey(badges: LifecycleBadge[]): string {
+  const rank = badges.some((badge) => badge.tone === "warn")
+    ? 0
+    : badges.some((badge) => badge.tone === "ok")
+      ? 2
+      : 1;
+  return `${rank} ${badges.map((badge) => badge.label).join(" ")}`;
+}
+
 export function provenanceGapMessage(
   reason: string | null | undefined,
   source?: Schemas["BatchSource"] | null,
