@@ -11057,6 +11057,10 @@ export interface components {
             stageSince: null | string;
             /** Format: date-time */
             startedAt?: null | string;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         ConversationDetails: {
             /** Format: uuid */
@@ -12965,6 +12969,10 @@ export interface components {
             details: components["schemas"]["JsonElement"];
             lines: components["schemas"]["RecentLine"][];
             recordedBy: null | string;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         RecentLine: {
             /** Format: uuid */
@@ -13592,6 +13600,10 @@ export interface components {
             /** @default false */
             leaveSeedStockUnmeasured: boolean;
             purpose?: components["schemas"]["BatchPurpose"];
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";
@@ -13867,6 +13879,10 @@ export interface components {
             leftRough: boolean;
             /** @default false */
             keepUncounted: boolean;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         TreatmentChoices: {
             products: string[];

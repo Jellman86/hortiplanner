@@ -72,6 +72,7 @@
   import PlantHealth from "./PlantHealth.svelte";
   import Transfer from "./Transfer.svelte";
   import Treat from "./Treat.svelte";
+  import { trayLayoutText } from "../../lib/trayLayout";
 
   let {
     label,
@@ -98,6 +99,16 @@
   } = $props();
 
   let container = $state<Schemas["ContainerResponse"] | null>(null);
+  const layoutText = $derived(
+    container
+      ? trayLayoutText(
+          container.trays == null ? null : Number(container.trays),
+          container.cellsPerTray == null
+            ? null
+            : Number(container.cellsPerTray),
+        )
+      : null,
+  );
   let history = $state<HistoryEntry[]>([]);
   let health = $state<Schemas["PlantHealthStatus"] | null>(null);
   let action = $state<TrayAction | null>(null);
@@ -551,6 +562,9 @@
             ? ` · ${container.potSizeName}`
             : ""}
         </p>
+        {#if layoutText}
+          <p class="muted" data-testid="tray-layout">{layoutText}.</p>
+        {/if}
       </div>
       {#if container.stage && container.contents.length > 0}
         <ul class="tags">

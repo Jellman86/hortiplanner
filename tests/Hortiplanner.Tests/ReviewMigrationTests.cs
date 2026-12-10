@@ -87,9 +87,12 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
 
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Backfill tester" };
         var plant = new Plant { CommonName = "Cornflower" };
-        var tray = new Container { LabelCode = "C-MIG", Kind = ContainerKind.Tray };
-        db.AddRange(person, plant, tray);
+        db.AddRange(person, plant);
         await db.SaveChangesAsync(Cancellation);
+
+        // Inserted as the schema stood then: today's model has container columns this migration hasn't got yet.
+        var tray = new { Id = Guid.CreateVersion7() };
+        await db.Database.ExecuteSqlAsync($"INSERT INTO containers (id, label_code, kind) VALUES ({tray.Id}, 'C-MIG', 'Tray')", Cancellation);
 
         var wholeStockId = await InsertLegacySeedStockAsync(db, "Whole lot", plant.Id, person.Id);
         var partStockId = await InsertLegacySeedStockAsync(db, "Part lot", plant.Id, person.Id);

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hortiplanner.Api.Data.Migrations
 {
     [DbContext(typeof(HortiplannerDbContext))]
-    [Migration("20261210195018_AskedFromOnAssistantMessages")]
+    [Migration("20261210223552_AskedFromOnAssistantMessages")]
     partial class AskedFromOnAssistantMessages
     {
         /// <inheritdoc />
@@ -850,6 +850,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("CellsPerTray")
+                        .HasColumnType("integer")
+                        .HasColumnName("cells_per_tray");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -866,6 +870,11 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("label_code");
 
+                    b.Property<decimal?>("Trays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("trays");
+
                     b.HasKey("Id")
                         .HasName("pk_containers");
 
@@ -875,7 +884,13 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("containers", null, t =>
                         {
+                            t.HasCheckConstraint("ck_containers_cells_per_tray", "cells_per_tray IS NULL OR cells_per_tray BETWEEN 2 AND 1000");
+
                             t.HasCheckConstraint("ck_containers_kind", "kind IN ('Tray', 'PotGroup', 'BenchLot', 'GardenBed')");
+
+                            t.HasCheckConstraint("ck_containers_layout", "(trays IS NULL AND cells_per_tray IS NULL) OR (kind = 'Tray' AND trays IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_containers_trays", "trays IS NULL OR (trays BETWEEN 0.5 AND 99 AND trays * 2 = floor(trays * 2))");
                         });
                 });
 

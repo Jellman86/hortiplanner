@@ -15,6 +15,8 @@
   import ActionFrame from "./ActionFrame.svelte";
   import BatchChoice from "./BatchChoice.svelte";
   import Stepper from "./Stepper.svelte";
+  import TrayLayoutPicker from "./TrayLayoutPicker.svelte";
+  import { layoutForRequest } from "../../lib/trayLayout";
 
   let {
     container,
@@ -35,6 +37,12 @@
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let potSizeId = $state("");
   let kind = $state<Schemas["ContainerKind"]>("PotGroup");
+  let trays = $state(1);
+  let traysChosen = $state(false);
+  let moduleTrays = $state(false);
+  let customCellSize = $state<string | null>(null);
+  let cellsPerTray = $state<number | null>(null);
+  let layoutComplete = $state(true);
   let problem = $state("");
   let busy = $state(false);
 
@@ -91,6 +99,7 @@
           leftRough,
           keepUncounted,
           countEventId: counting ? countEventId : null,
+          ...layoutForRequest(kind, trays, cellsPerTray),
         },
         when,
       ),
@@ -182,11 +191,25 @@
           <option value="GardenBed">Garden bed</option>
         </select>
       </label>
+      {#if kind === "Tray"}
+        <TrayLayoutPicker
+          bind:trays
+          bind:traysChosen
+          bind:modules={moduleTrays}
+          bind:customCellSize
+          bind:cellsPerTray
+          bind:complete={layoutComplete}
+          plants={quantity}
+        />
+      {/if}
       {#if missingTrayAnswer}
         <p class="muted">Say whether any are left in the tray.</p>
       {/if}
       <button
-        disabled={busy || potSizesUnavailable || missingTrayAnswer}
+        disabled={busy ||
+          potSizesUnavailable ||
+          missingTrayAnswer ||
+          (kind === "Tray" && !layoutComplete)}
         onclick={record}>Done</button
       >
     </div>

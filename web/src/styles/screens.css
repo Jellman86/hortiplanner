@@ -880,6 +880,14 @@ button.production-row.chosen:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/* A gentle tint on hover rather than a green fill, which would hide the dark icon. The bars along the top give
+   their own icon buttons their own hover. */
+button.icon-button:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  color: var(--primary);
+}
+
 /* A pill that can be pressed, such as a record an answer looked at. It keeps its own colours when hovered. */
 .pill-button,
 .pill-button:hover:not(:disabled) {

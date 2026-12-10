@@ -721,6 +721,20 @@ public sealed class AssistantTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_tray_says_how_it_was_laid_out()
+    {
+        var openRouter = new PretendOpenRouter { Tool = "tray" };
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Cosmos", xylellaHost = false, protectedVariety = false });
+        var label = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-2), plantId = plant, quantity = 150, source = "SeedLot", originCountry = "GB", containerKind = "Tray", trays = 1.5m, cellsPerTray = 104 })).GetProperty("labelCode").GetString();
+
+        openRouter.ToolArguments = $$"""{"label":"{{label}}"}""";
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(nursery.Owner, "How is this tray laid out?")).StatusCode);
+        Assert.Equal("In 1½ module trays of 104 cells", Json(ToolResult(openRouter.Questions[1].Body)).GetProperty("laidOut").GetString());
+    }
+
+    [Fact]
     public async Task Climate_flags_silent_sensors_clamps_days_and_rounds_humidity()
     {
         var openRouter = new PretendOpenRouter { Tool = "climate" };
