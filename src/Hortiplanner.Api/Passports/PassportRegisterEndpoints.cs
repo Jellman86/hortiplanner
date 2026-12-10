@@ -122,6 +122,7 @@ internal static class PassportRegisterEndpoints
         {
             "Suspected" => $"Plant health hold recorded. {findings}",
             "Released" => $"Plant health hold released. {findings}",
+            "MinorProblem" => $"Minor problem noted, not notifiable. {findings}",
             "Clear" => findings ?? "No plant health concerns were found.",
             _ => findings ?? "No findings were written down.",
         };

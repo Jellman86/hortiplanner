@@ -130,6 +130,17 @@ describe("timeline icon and tone resolution", () => {
       resolveTimelineVisual({
         kind: "WorkEvent",
         segment: "Growing",
+        eventType: "Examined",
+        healthOutcome: "MinorProblem",
+        adjustmentKind: null,
+        actionNeeded: null,
+      }),
+    ).toEqual({ icon: "health-problem", tone: "care" });
+
+    expect(
+      resolveTimelineVisual({
+        kind: "WorkEvent",
+        segment: "Growing",
         eventType: "Lost",
         healthOutcome: null,
         adjustmentKind: null,

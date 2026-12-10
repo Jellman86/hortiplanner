@@ -449,6 +449,8 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
         return `Put ${action.labelCode} on a plant health hold`;
       if (details?.plantHealth === "Released")
         return `Released the plant health hold on ${action.labelCode}`;
+      if (details?.plantHealth === "MinorProblem")
+        return `Noted a minor plant health problem on ${action.labelCode}`;
       return details?.forPassport
         ? `Examined ${action.labelCode} for a plant passport`
         : `Examined ${action.labelCode}`;

@@ -18,6 +18,7 @@ export type TimelineIconKey =
   | "treated"
   | "health-clear"
   | "health-hold"
+  | "health-problem"
   | "health-released"
   | "counted"
   | "note"
@@ -69,6 +70,9 @@ export function resolveTimelineVisual(
     }
     if (item.healthOutcome === "Released" || item.healthOutcome === "Clear") {
       return { icon, tone: "health-clear" };
+    }
+    if (item.healthOutcome === "MinorProblem") {
+      return { icon, tone: "care" };
     }
   }
   if (item.eventType === "Lost" || item.adjustmentKind === "Discard") {
@@ -149,6 +153,7 @@ function resolveWorkIcon(
     case "Examined":
       if (healthOutcome === "Suspected") return "health-hold";
       if (healthOutcome === "Released") return "health-released";
+      if (healthOutcome === "MinorProblem") return "health-problem";
       return "health-clear";
     case "StockCounted":
       return "counted";
