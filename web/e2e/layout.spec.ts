@@ -20,9 +20,7 @@ function expectWithinPixel(actual: number, expected: number) {
 }
 
 const sidebar = (page: Page, name: string) =>
-  page
-    .locator(".sidebar")
-    .getByRole("button", { name: new RegExp(`^${name}`) });
+  page.locator(".sidebar").getByRole("button", { name, exact: true });
 
 test.use({ actionTimeout: 10_000 });
 
@@ -298,7 +296,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
 
   await sidebar(page, "Production").click();
   await page.getByRole("button", { name: "Trays & bulk work" }).click();
-  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
+  await page.getByRole("button", { name: "Start a new batch" }).click();
   await expect(page.locator("main h1").first()).toBeVisible();
   await check("new-batch");
   await sidebar(page, "Record work").click();
@@ -374,9 +372,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     if (!name || name === "Sign out") {
       continue;
     }
-    await settings
-      .getByRole("button", { name: new RegExp(`^${name}`) })
-      .click();
+    await settings.getByRole("button", { name, exact: true }).click();
     await expect(page.locator("main h1").last()).toBeVisible();
     await check(`settings-${name.toLowerCase().replaceAll(" ", "-")}`);
   }

@@ -793,12 +793,13 @@
       : recordWork(item));
 
     if (isRecorded(outcome)) {
+      const description = describeRecent(action);
       const suffix =
         outcome.kind === "stored" && outcome.labelCode
-          ? `. Label: ${outcome.labelCode}`
+          ? `${description.endsWith(".") ? "" : "."} Label: ${outcome.labelCode}`
           : "";
       finishWork(
-        `Again: ${describeRecent(action)}${suffix}`,
+        `Again: ${description}${suffix}`,
         outcome.eventId,
         outcome.kind === "stored" ? outcome.labelCode : undefined,
       );

@@ -9,5 +9,11 @@ internal sealed class Container
 
     public required ContainerKind Kind { get; init; }
 
+    /// <summary>For a tray: how many physical trays it was filled into, in halves. Null when nobody said.</summary>
+    public decimal? Trays { get; init; }
+
+    /// <summary>For module trays: how many cells each tray has. Null for seed trays.</summary>
+    public int? CellsPerTray { get; init; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 }

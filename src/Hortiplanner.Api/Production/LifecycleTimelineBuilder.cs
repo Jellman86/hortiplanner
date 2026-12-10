@@ -278,6 +278,7 @@ internal static class LifecycleTimelineBuilder
         Dictionary<Guid, Batch> Batches,
         Dictionary<Guid, string> Actors,
         Dictionary<Guid, string> ContainerLabels,
+        Dictionary<Guid, string> ContainerLayouts,
         Dictionary<Guid, string> Places,
         Dictionary<Guid, string> PotSizes,
         ILookup<Guid, StandingLine> LinesByEvent,
@@ -342,9 +343,12 @@ internal static class LifecycleTimelineBuilder
             ? []
             : await db.Users.AsNoTracking().Where(u => actorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName ?? "Staff", cancellationToken);
         var allContainerIds = touchedContainerIds.Concat(events.Select(e => e.ContainerId).OfType<Guid>()).Distinct().ToList();
-        var labels = allContainerIds.Count == 0
+        var containers = allContainerIds.Count == 0
             ? []
-            : await db.Containers.AsNoTracking().Where(c => allContainerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.LabelCode, cancellationToken);
+            : await db.Containers.AsNoTracking().Where(c => allContainerIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.LabelCode, c.Trays, c.CellsPerTray }).ToListAsync(cancellationToken);
+        var labels = containers.ToDictionary(c => c.Id, c => c.LabelCode);
+        var layouts = containers.Where(c => c.Trays is not null).ToDictionary(c => c.Id, c => TrayLayout.Describe(c.Trays, c.CellsPerTray)!);
         var places = await PlacePaths.LoadAsync(db, cancellationToken);
         var potSizes = await db.PotSizes.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
 
@@ -375,7 +379,7 @@ internal static class LifecycleTimelineBuilder
         var liveByContainer = liveContainers.GroupBy(c => c.ContainerId).ToDictionary(g => g.Key, g => g.First());
 
         return (
-            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, places, potSizes, standingLines.ToLookup(l => l.EventId), containerHistory, liveByPair, liveByContainer, originals, linkedCounts, passportExamIds, locationMedia),
+            new EventLookups(batches.ToDictionary(b => b.Id), actors, labels, layouts, places, potSizes, standingLines.ToLookup(l => l.EventId), containerHistory, liveByPair, liveByContainer, originals, linkedCounts, passportExamIds, locationMedia),
             absorbed);
     }
 
@@ -416,6 +420,11 @@ internal static class LifecycleTimelineBuilder
         var locationMedia = ev.LocationId is { } mediaLid ? lookups.Media.Resolve(mediaLid) : null;
         var potSizeName = ev.PotSizeId is { } pid ? lookups.PotSizes.GetValueOrDefault(pid) : null;
         var (stageLabel, headline, delta, extraDetail, healthOutcome) = DescribeWorkEvent(effectiveType, displayQty, primaryLabel, locationName, potSizeName, batch, ev.Payload);
+        // Work that fills a new tray says how it was laid out.
+        var layout = effectiveType is EventType.Sown or EventType.Received or EventType.CuttingsTaken or EventType.PottedOn or EventType.PrickedOut
+            && ev.ContainerId is { } filled
+                ? lookups.ContainerLayouts.GetValueOrDefault(filled)
+                : null;
         var isLive = primaryContainerId is { } liveCid
             && lookups.LiveByPair.TryGetValue((liveCid, batch.Id), out var live)
             && (live.Quantity > 0 || live.NotCounted);
@@ -438,7 +447,7 @@ internal static class LifecycleTimelineBuilder
             stageLabel,
             headline,
             delta,
-            string.Join(" · ", BuildEventDetailParts(batchIds, batch, primaryLabel, locationName, potSizeName, extraDetail, lookups.Batches)),
+            string.Join(" · ", BuildEventDetailParts(batchIds, batch, primaryLabel, locationName, potSizeName, layout, extraDetail, lookups.Batches)),
             lookups.Actors.GetValueOrDefault(ev.RecordedBy),
             batch.Id,
             batch.TraceabilityCode,
@@ -534,6 +543,7 @@ internal static class LifecycleTimelineBuilder
         string? primaryLabel,
         string? locationName,
         string? potSizeName,
+        string? layout,
         string? extraDetail,
         Dictionary<Guid, Batch> batches)
     {
@@ -542,6 +552,7 @@ internal static class LifecycleTimelineBuilder
         if (!string.IsNullOrWhiteSpace(primaryLabel)) details.Add($"Container {primaryLabel}");
         if (!string.IsNullOrWhiteSpace(locationName)) details.Add(locationName);
         if (!string.IsNullOrWhiteSpace(potSizeName)) details.Add(potSizeName);
+        if (layout is not null) details.Add(layout);
         if (!string.IsNullOrWhiteSpace(extraDetail)) details.Add(extraDetail);
         return details;
     }

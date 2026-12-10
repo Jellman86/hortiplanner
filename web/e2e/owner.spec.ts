@@ -19,7 +19,7 @@ async function addPasskeySupport(page: Page) {
 }
 
 const button = (page: Page, name: string) =>
-  page.getByRole("button", { name: new RegExp(`^${name}`) });
+  page.getByRole("button", { name, exact: true });
 
 // A drop-down's accessible name includes its options, so find it by the label's start.
 const chooser = (page: Page, name: string) =>
@@ -855,14 +855,14 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
-  await expect(check).toContainText("50, in a tray");
+  await expect(check).toContainText("50, in 1 seed tray");
   await page.getByRole("button", { name: "Change how many" }).click();
   await button(page, "40").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
-  await expect(check).toContainText("40, in a tray, 9cm");
+  await expect(check).toContainText("40, in 1 seed tray, 9cm");
   await button(page, "Start batch").click();
   const started = page.getByRole("status");
   await expect(started).toContainText("Started 40 Lavender 'Munstead'");
