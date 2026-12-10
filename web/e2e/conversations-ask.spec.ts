@@ -1,49 +1,7 @@
-import type { Locator } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
-// How a conversation in the list looks with the pointer on it: whether it has taken a green button's hover fill,
-// and how well its title and date stand out from what is behind them.
-async function hovered(row: Locator) {
-  await row.hover();
-  return row.evaluate((element) => {
-    for (const animation of element.getAnimations()) animation.finish();
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d", { willReadFrequently: true })!;
-    const rgb = (colour: string) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = colour;
-      context.fillRect(0, 0, 1, 1);
-      return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-    };
-    const luminance = (channels: number[]) => {
-      const [r, g, b] = channels.map((channel) => {
-        const c = channel / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const background = rgb(getComputedStyle(element).backgroundColor);
-    const contrast = (selector: string) => {
-      const text = luminance(
-        rgb(getComputedStyle(element.querySelector(selector)!).color),
-      );
-      const behind = luminance(background);
-      return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
-    };
-    const probe = document.createElement("span");
-    probe.style.color = "var(--primary-hover)";
-    document.body.append(probe);
-    const primaryHover = rgb(getComputedStyle(probe).color);
-    probe.remove();
-    return {
-      greenFill: background.join() === primaryHover.join(),
-      title: contrast("strong"),
-      date: contrast(".muted"),
-    };
-  });
-}
+import { hovered } from "./hover-contrast";
 
 // Kept conversations against a pretend server: asked, carried on with only the new question sent, renamed, reopened
 // from the list, and deleted one at a time or all at once.

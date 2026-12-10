@@ -850,6 +850,7 @@
   .pick-row.selected:hover:not(:disabled) {
     border-color: var(--primary);
     background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+    color: var(--text);
     box-shadow: inset 0 0 0 1px
       color-mix(in srgb, var(--primary) 30%, transparent);
   }
