@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
@@ -1041,6 +1042,14 @@
     if (state === "gap") return "Provenance gap";
     return "Upcoming";
   }
+  const subject = $derived(
+    aboutLifecycle(
+      summary.kind === "seed-stock" ? "seed-stock" : "batch",
+      summary.id,
+      title,
+    ),
+  );
+  describePage(() => ({ page: title, about: subject, showing: null }));
 </script>
 
 <div class="stack lifecycle-detail">
@@ -1049,14 +1058,7 @@
       <ArrowLeft size={16} aria-hidden="true" />
       Back to production
     </button>
-    <AskAboutButton
-      about={aboutLifecycle(
-        summary.kind === "seed-stock" ? "seed-stock" : "batch",
-        summary.id,
-        title,
-      )}
-      {onAsk}
-    />
+    <AskAboutButton about={subject} {onAsk} />
     {#if isOwner && activeBatch && onTrace}
       <div class="action-with-help">
         <button

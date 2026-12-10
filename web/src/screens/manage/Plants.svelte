@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -373,6 +374,7 @@
       trail = [];
       await load();
     }, setProblem);
+  describePage(() => ({ page: "Plants", showing: null }));
 </script>
 
 {#if cardId}

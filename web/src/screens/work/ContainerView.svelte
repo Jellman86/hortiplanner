@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Clock from "@lucide/svelte/icons/clock";
@@ -494,6 +495,12 @@
       problem = outcomeProblem(outcome);
     }
   }
+  const subject = $derived(container ? aboutTray(container.labelCode) : null);
+  describePage(() => ({
+    page: container ? `Tray ${container.labelCode}` : undefined,
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 {#if !container}
@@ -875,7 +882,7 @@
                 )}"
                 label="Print label"
               />
-              <AskAboutButton about={aboutTray(container.labelCode)} {onAsk} />
+              <AskAboutButton about={subject!} {onAsk} />
             </section>
 
             {#if history.length > 0}

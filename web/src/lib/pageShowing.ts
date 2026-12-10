@@ -1,0 +1,108 @@
+import { batchPurposeOptions } from "./batchPurpose";
+import type { LifecycleStageFilter } from "./lifecycles";
+import { filtersShowing } from "./pageContext.svelte";
+import { stageLabel, type Stage } from "./production";
+import type { SeedStockFilter } from "./seedStock";
+
+const lifecycleStages: Record<LifecycleStageFilter, string | null> = {
+  all: null,
+  seed: "in the seed store",
+  sown: "sown",
+  germinated: "germinated",
+  growing: "growing",
+  ready: "ready to sell",
+  sold: "sold",
+};
+
+export function lifecyclesShowing({
+  stage,
+  gapsOnly,
+  includeFinished,
+  query,
+}: {
+  stage: LifecycleStageFilter;
+  gapsOnly: boolean;
+  includeFinished: boolean;
+  query: string;
+}) {
+  return filtersShowing(
+    [
+      lifecycleStages[stage],
+      gapsOnly && "with gaps in their records",
+      includeFinished && "including finished crops",
+    ],
+    query,
+  );
+}
+
+export function seedStockShowing({
+  filter,
+  location,
+  query,
+}: {
+  filter: SeedStockFilter;
+  location: string;
+  query: string;
+}) {
+  return filtersShowing(
+    [
+      filter === "needs-checking" && "needs checking",
+      filter === "finished" && "finished seed",
+      location && `in ${location}`,
+    ],
+    query,
+  );
+}
+
+export function productionShowing({
+  text,
+  place,
+  supplier,
+  purpose,
+  stage,
+}: {
+  text: string;
+  place: string;
+  supplier: string;
+  purpose: string;
+  stage: Stage | null;
+}) {
+  const purposeLabel = batchPurposeOptions.find(
+    (option) => option.value === purpose,
+  )?.shortLabel;
+  return filtersShowing(
+    [
+      stage && stageLabel(stage).toLowerCase(),
+      place && `in ${place}`,
+      supplier && `from ${supplier}`,
+      purposeLabel && `for ${purposeLabel.toLowerCase()}`,
+    ],
+    text,
+  );
+}
+
+export function purchasesShowing({
+  query,
+  unpaidOnly,
+  seedOnly,
+  showVoided,
+}: {
+  query: string;
+  unpaidOnly: boolean;
+  seedOnly: boolean;
+  showVoided: boolean;
+}) {
+  return filtersShowing(
+    [
+      unpaidOnly && "unpaid purchases",
+      seedOnly && "seed purchases",
+      showVoided && "including voided purchases",
+    ],
+    query,
+  );
+}
+
+export const plantsShowing = ({ query }: { query: string }) =>
+  filtersShowing([], query);
+export const placesShowing = ({ query }: { query: string }) =>
+  filtersShowing([], query);

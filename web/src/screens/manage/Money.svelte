@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import FileDown from "@lucide/svelte/icons/file-down";
   import Plus from "@lucide/svelte/icons/plus";
@@ -202,6 +203,8 @@
       await load();
     }, setProblem);
   };
+  const subject = $derived(aboutMoney());
+  describePage(() => ({ page: "Money", about: subject, showing: null }));
 </script>
 
 {#snippet takingActions(taking: Taking)}
@@ -233,7 +236,7 @@
       Track what the nursery has taken, spent and still owes across the seasons.
     </p>
     <div class="money-toolbar-actions">
-      <AskAboutButton about={aboutMoney()} {onAsk} />
+      <AskAboutButton about={subject} {onAsk} />
       <button
         type="button"
         aria-expanded={takingFormOpen}

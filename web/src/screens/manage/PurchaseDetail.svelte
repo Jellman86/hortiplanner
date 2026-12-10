@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
@@ -385,6 +386,13 @@
       },
       (message) => (seedProblem = message),
     );
+  const subject = $derived(
+    aboutPurchase(
+      purchase.id,
+      `${purchase.supplierName} (${dayLabel(purchase.purchasedOn)})`,
+    ),
+  );
+  describePage(() => ({ page: subject.title, about: subject, showing: null }));
 </script>
 
 <div class="purchase-detail stack">
@@ -393,13 +401,7 @@
       <ArrowLeft size={16} aria-hidden="true" />
       Back to purchases
     </button>
-    <AskAboutButton
-      about={aboutPurchase(
-        purchase.id,
-        `${purchase.supplierName} (${dayLabel(purchase.purchasedOn)})`,
-      )}
-      {onAsk}
-    />
+    <AskAboutButton about={subject} {onAsk} />
   </div>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}

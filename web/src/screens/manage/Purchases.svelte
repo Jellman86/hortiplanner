@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { purchasesShowing } from "../../lib/pageShowing";
   import HubNav from "../HubNav.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -1501,6 +1503,10 @@
       busy = false;
     }
   };
+  describePage(() => ({
+    page: "Buying",
+    showing: purchasesShowing({ query, unpaidOnly, seedOnly, showVoided }),
+  }));
 </script>
 
 <main>
