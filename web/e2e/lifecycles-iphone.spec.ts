@@ -1,3 +1,4 @@
+import { expectSelectedHoverContrast } from "./hover-contrast";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -1263,6 +1264,22 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
         },
       ],
       "/api/locations": [],
+      "/api/purchases": [
+        {
+          id: "invoice",
+          supplierName: "Moles Seeds",
+          reference: "INV-123",
+          purchasedOn: "2026-11-20",
+          lines: [
+            {
+              id: "seed-line",
+              kind: "Seed",
+              description: "50 seeds",
+              netCost: 5,
+            },
+          ],
+        },
+      ],
       "/api/lifecycles": [makeSummary()],
     };
     const body = routes[path];
@@ -1280,6 +1297,18 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
     page.getByText("Link invoice or confirm own seed"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Open timeline" }).click();
+
+  await page
+    .getByRole("button", { name: "Link invoice or lot", exact: true })
+    .click();
+  const source = page.getByRole("button", { name: /Purchase invoice line/ });
+  await source.click();
+  await expectSelectedHoverContrast(source);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const line = page.getByRole("button", { name: /50 seeds/ });
+  await line.click();
+  await expectSelectedHoverContrast(line);
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Own or leftover seed" }).click();
   await expect(
