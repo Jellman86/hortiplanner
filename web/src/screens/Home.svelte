@@ -715,8 +715,8 @@
     showQueue();
     await refresh();
     await tick();
-    // Unless someone has opened Search meanwhile, as they can while Record work loads.
-    if (!document.querySelector(".search-panel:popover-open")) {
+    // Unless someone has opened Search or + New meanwhile, as they can while Record work loads.
+    if (!document.querySelector(":is(.search-panel, .new-menu):popover-open")) {
       scanBox?.focus();
     }
     void sendWaiting();

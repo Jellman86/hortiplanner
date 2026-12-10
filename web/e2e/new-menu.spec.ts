@@ -166,3 +166,26 @@ test("benches that share a name are told apart", async ({ page }) => {
     page.getByRole("heading", { name: "Greenhouse 2, Bench 1" }),
   ).toBeVisible();
 });
+
+test("the menu stays open when Record work finishes loading behind it", async ({
+  page,
+}) => {
+  await pretendNursery(page);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    // Who is signed in and what's turned on show the screen; everything it lists waits.
+    if (!/account|features|bench|assistant/.test(path)) await held;
+    await route.fallback();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "+ New", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Start something new" });
+  await expect(menu).toBeVisible();
+  const loaded = page.waitForResponse("**/api/production");
+  answer();
+  await loaded;
+  await page.waitForTimeout(500);
+  await expect(menu).toBeVisible();
+});

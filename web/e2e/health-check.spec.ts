@@ -78,7 +78,9 @@ test("the bell's reminder starts a check of two places, and Save records each tr
   await expect(
     page.getByRole("heading", { name: "What did you find?" }),
   ).toBeVisible();
-  await expect(page.getByText("Checking Bench 3 and Tunnel 1.")).toBeVisible();
+  await expect(
+    page.getByText(/^You're checking \d+ trays in Bench 3 and Tunnel 1\.$/),
+  ).toBeVisible();
   await page
     .getByRole("group", { name: "What you found on C000102" })
     .getByRole("button", { name: "Minor problem" })
@@ -136,5 +138,7 @@ test("ticking a greenhouse takes in its bench, and the search finds a place", as
   ).toHaveCount(0);
   await expect(page.getByLabel(/Tunnel 1/)).toBeVisible();
   await page.getByLabel("Find a place").fill("nowhere");
-  await expect(page.getByText("No place matches “nowhere”.")).toBeVisible();
+  await expect(
+    page.getByText("No place with trays matches “nowhere”."),
+  ).toBeVisible();
 });

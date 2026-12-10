@@ -141,7 +141,9 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   await expect(
     page.getByRole("heading", { name: "What did you find?" }),
   ).toBeVisible();
-  await expect(page.getByText("Checking Bench 3.")).toBeVisible();
+  await expect(
+    page.getByText("You're checking 3 trays in Bench 3."),
+  ).toBeVisible();
   // A tray in a place inside the bench is checked too, under that place's name.
   await expect(page.getByRole("heading", { name: "Bay A" })).toBeVisible();
 
