@@ -203,22 +203,48 @@ internal static class PlantPhotoEndpoints
             ? SpeciesEndpoints.Picture(context, photo.Content, photo.ContentType, permanent: true)
             : TypedResults.NotFound();
 
-    /// <summary>The plant's main picture, or failing that the species picture from the online plant details.</summary>
-    private static async Task<IResult> GetMainAsync(Guid id, HttpContext context, HortiplannerDbContext db, SpeciesSources sources, CancellationToken cancellationToken)
+    /// <summary>
+    /// The plant's main picture, or failing that the species picture from the online plant details, whole or as a
+    /// smaller copy. Which picture that is can change, so browsers check each time, and are told when theirs is still
+    /// right without it being sent again.
+    /// </summary>
+    private static async Task<IResult> GetMainAsync(Guid id, PictureSize? size, HttpContext context, HortiplannerDbContext db, SpeciesSources sources, PictureSizes sizes, CancellationToken cancellationToken)
     {
-        if (await db.PlantPhotos.AsNoTracking()
+        if (await db.PlantPhotos
                 .Where(photo => photo.PlantId == id)
                 .OrderByDescending(photo => photo.IsMain)
                 .ThenByDescending(photo => photo.CreatedAt)
+                .Select(photo => (Guid?)photo.Id)
                 .FirstOrDefaultAsync(cancellationToken) is { } own)
         {
-            return SpeciesEndpoints.Picture(context, own.Content, own.ContentType, permanent: false);
+            return await sizes.ServeAsync(
+                context,
+                $"plant-photo-{own}",
+                size,
+                permanent: false,
+                token => db.PlantPhotos.AsNoTracking().Where(photo => photo.Id == own).Select(photo => new ImageFile(photo.Content, photo.ContentType)).FirstOrDefaultAsync(token),
+                cancellationToken);
         }
 
-        var speciesId = await db.Plants.Where(plant => plant.Id == id).Select(plant => plant.SpeciesId).FirstOrDefaultAsync(cancellationToken);
+        if (await db.Plants.Where(plant => plant.Id == id).Select(plant => plant.SpeciesId).FirstOrDefaultAsync(cancellationToken) is not { } species)
+        {
+            return TypedResults.NotFound();
+        }
 
-        return speciesId is { } species && await SpeciesEndpoints.FindOrFetchPhotoAsync(species, db, sources, cancellationToken) is { } photo
-            ? SpeciesEndpoints.Picture(context, photo.Content, photo.ContentType, permanent: false)
+        // A species picture already saved is served like the plant's own; one not yet fetched is fetched first.
+        if (await db.SpeciesPhotos.AnyAsync(photo => photo.SpeciesId == species, cancellationToken))
+        {
+            return await sizes.ServeAsync(
+                context,
+                $"species-{species}",
+                size,
+                permanent: false,
+                token => db.SpeciesPhotos.AsNoTracking().Where(photo => photo.SpeciesId == species).Select(photo => new ImageFile(photo.Content, photo.ContentType)).FirstOrDefaultAsync(token),
+                cancellationToken);
+        }
+
+        return await SpeciesEndpoints.FindOrFetchPhotoAsync(species, db, sources, cancellationToken) is { } fetched
+            ? await sizes.ServeAsync(context, $"species-{species}", size, permanent: false, _ => Task.FromResult<ImageFile?>(new ImageFile(fetched.Content, fetched.ContentType)), cancellationToken)
             : TypedResults.NotFound();
     }
 

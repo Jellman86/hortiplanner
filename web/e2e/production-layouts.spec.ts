@@ -145,6 +145,11 @@ async function pretend(page: Page) {
       await route.fulfill({ contentType: "image/png", body: png });
       return;
     }
+    // Only the list is pretended: a crop's own timeline is someone else's test, so it is not found here.
+    if (path.startsWith("/api/lifecycles/")) {
+      await route.fulfill({ status: 404 });
+      return;
+    }
     const data: Record<string, unknown> = {
       "/api/account/me": {
         id: "owner",
@@ -202,6 +207,28 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
       name: "Place photo for Croft View, Polytunnel 1, Bench 3",
     }),
   ).toBeVisible();
+  // Photos a few centimetres across come as small copies, and the faint one behind the card as a medium one, so the
+  // screen stays quick with hundreds of crops. Opening the photo still shows it whole.
+  await expect(
+    basil.getByRole("img", {
+      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+    }),
+  ).toHaveAttribute("src", `/api/catalogue-photos/${benchPhoto}?size=Small`);
+  await expect(page.locator(".timeline-place-wash").first()).toHaveAttribute(
+    "src",
+    `/api/catalogue-photos/${benchPhoto}?size=Medium`,
+  );
+  await basil
+    .getByRole("button", {
+      name: "Enlarge photo of Croft View, Polytunnel 1, Bench 3",
+    })
+    .click();
+  await expect(
+    page.getByRole("img", {
+      name: "Full photo of Croft View, Polytunnel 1, Bench 3",
+    }),
+  ).toHaveAttribute("src", `/api/catalogue-photos/${benchPhoto}`);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     page.getByRole("list", { name: "How far it has come" }).first(),
   ).toBeVisible();
@@ -257,11 +284,19 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   ).toBeVisible();
 
   // Opening a crop from the table goes to its timeline.
+  const opened = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname ===
+      "/api/lifecycles/batch/0193a6f0-0000-7000-8000-000000000003",
+  );
   await page
     .getByRole("table", { name: "Every crop, one row each" })
     .getByRole("button", { name: "Lavender 'Hidcote'" })
     .click();
-  await expect(page).toHaveURL(/./);
+  await opened;
+  await expect(
+    page.getByText("That plant lifecycle could not be found."),
+  ).toBeVisible();
 
   expect(
     await page.evaluate(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
@@ -1115,7 +1116,7 @@
         <div class="lifecycle-hero-id">
           <PlantThumb
             url={summary.hasPhoto && summary.plantId
-              ? `/api/plants/${summary.plantId}/photo`
+              ? plantThumbUrl(summary.plantId)
               : null}
           />
           <div>

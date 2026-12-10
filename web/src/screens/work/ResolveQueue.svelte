@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
@@ -1167,7 +1168,7 @@
           <div class="resolve-card-head">
             <PlantThumb
               url={item.hasPhoto && item.plantId
-                ? `/api/plants/${item.plantId}/photo`
+                ? plantThumbUrl(item.plantId)
                 : null}
             />
             <div class="resolve-card-copy">
