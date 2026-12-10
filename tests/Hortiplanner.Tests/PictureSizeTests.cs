@@ -43,6 +43,62 @@ public sealed class PictureSizeTests(PostgresFixture database)
         return [jpeg[0], jpeg[1], 0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. exif, .. jpeg[2..]];
     }
 
+    /// <summary>A black and white PNG of one colour, written by hand so the test never holds the whole picture.</summary>
+    private static byte[] PlainPng(int width, int height)
+    {
+        using var file = new MemoryStream();
+        file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+        var header = new byte[13];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header, width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 1; // one bit for each pixel, greyscale
+        WriteChunk(file, "IHDR"u8, header);
+
+        using (var pixels = new MemoryStream())
+        {
+            using (var squeezed = new System.IO.Compression.ZLibStream(pixels, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            {
+                var row = new byte[1 + ((width + 7) / 8)];
+                for (var line = 0; line < height; line++)
+                {
+                    squeezed.Write(row);
+                }
+            }
+
+            WriteChunk(file, "IDAT"u8, pixels.ToArray());
+        }
+
+        WriteChunk(file, "IEND"u8, []);
+        return file.ToArray();
+    }
+
+    private static void WriteChunk(Stream file, ReadOnlySpan<byte> type, ReadOnlySpan<byte> body)
+    {
+        Span<byte> number = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(number, body.Length);
+        file.Write(number);
+        byte[] checkedPart = [.. type, .. body];
+        file.Write(checkedPart);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(number, Crc32(checkedPart));
+        file.Write(number);
+    }
+
+    private static uint Crc32(byte[] bytes)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+        }
+
+        return ~crc;
+    }
+
     private static (int Width, int Height) SizeOf(byte[] picture)
     {
         using var codec = SKCodec.Create(new MemoryStream(picture));
@@ -85,6 +141,37 @@ public sealed class PictureSizeTests(PostgresFixture database)
     }
 
     [Fact]
+    public void A_long_thin_photo_is_shrunk_along_its_length_too()
+    {
+        var copy = PictureSizes.Shrink(new ImageFile(Photo(8000, 400), "image/jpeg"), PictureSize.Small);
+
+        Assert.NotNull(copy);
+        Assert.Equal((960, 48), SizeOf(copy.Content));
+    }
+
+    [Fact]
+    public void A_small_file_holding_a_vast_picture_is_sent_as_it_is_rather_than_read()
+    {
+        // A plain 20,000 pixel square: under a megabyte as a PNG, 1.6 GB once read.
+        var png = PlainPng(20_000, 20_000);
+        Assert.True(png.Length < 1_000_000);
+        Assert.Equal((20_000, 20_000), SizeOf(png));
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(PictureSizes.Shrink(new ImageFile(png, "image/png"), PictureSize.Small));
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void A_photo_cut_short_is_sent_as_it_is_rather_than_as_a_part_drawn_copy()
+    {
+        var whole = Photo();
+        var cut = whole[..(whole.Length / 2)];
+
+        Assert.Null(PictureSizes.Shrink(new ImageFile(cut, "image/jpeg"), PictureSize.Small));
+    }
+
+    [Fact]
     public async Task A_place_photo_comes_whole_or_as_a_smaller_copy_and_each_is_kept_for_a_year()
     {
         await using var app = await CreateAppAsync(database);
@@ -118,6 +205,8 @@ public sealed class PictureSizeTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         using var unknown = await owner.GetAsync(Route($"/api/catalogue-photos/{id}?size=Huge"), Cancellation);
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        using var numbered = await owner.GetAsync(Route($"/api/catalogue-photos/{id}?size=42"), Cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, numbered.StatusCode);
     }
 
     [Fact]
@@ -149,6 +238,11 @@ public sealed class PictureSizeTests(PostgresFixture database)
         }
 
         await AddAsync(Photo());
+        using (var numbered = await owner.GetAsync(Route($"/api/plants/{plant}/photo?size=42"), Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, numbered.StatusCode);
+        }
+
         using var first = await ThumbAsync();
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.True(first.Headers.CacheControl?.NoCache);

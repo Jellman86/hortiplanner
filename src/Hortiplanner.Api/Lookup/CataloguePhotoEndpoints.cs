@@ -72,7 +72,8 @@ internal static class CataloguePhotoEndpoints
 
     /// <summary>The photo, or a smaller copy of it for a list or a card's background.</summary>
     private static async Task<IResult> GetAsync(Guid id, PictureSize? size, HttpContext context, HortiplannerDbContext db, PictureSizes sizes, CancellationToken cancellationToken) =>
-        await db.CatalogueEntryPhotos.AnyAsync(photo => photo.Id == id, cancellationToken)
+        !PictureSizes.IsKnown(size) ? TypedResults.BadRequest()
+        : await db.CatalogueEntryPhotos.AnyAsync(photo => photo.Id == id, cancellationToken)
             ? await sizes.ServeAsync(
                 context,
                 $"catalogue-{id}",

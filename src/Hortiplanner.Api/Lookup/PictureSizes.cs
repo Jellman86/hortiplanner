@@ -12,8 +12,15 @@ namespace Hortiplanner.Api.Lookup;
 internal sealed class PictureSizes : IDisposable
 {
     private const int SmallShorterSide = 240;
+    private const int SmallLongerSide = 960;
     private const int MediumLongerSide = 800;
     private const int Quality = 80;
+
+    // A picture is read whole before it is shrunk, and a small file can hold a vast picture: a plain 20,000 pixel
+    // square PNG is a few kilobytes on disk but 1.6 GB once read. Anything that would take more than this many pixels
+    // to read is sent as it is instead. JPEGs, which phones take, are read at a fraction of their size and stay well
+    // under it.
+    internal const long MostPixelsRead = 16_000_000;
 
     // Roughly two thousand thumbnails, or five hundred backgrounds.
     private readonly MemoryCache copies = new(new MemoryCacheOptions { SizeLimit = 48L * 1024 * 1024 });
@@ -52,6 +59,12 @@ internal sealed class PictureSizes : IDisposable
             ? TypedResults.NotFound()
             : TypedResults.File(image.Content, image.ContentType, entityTag: tag);
     }
+
+    /// <summary>
+    /// Whether the size asked for is one this serves. A number such as 42 reads as a size but names none, and would
+    /// otherwise be shrunk and kept as a copy of its own, so it is turned away before any photo is looked up.
+    /// </summary>
+    public static bool IsKnown(PictureSize? size) => size is not { } asked || Enum.IsDefined(asked);
 
     private static bool AlreadyHas(HttpRequest request, EntityTagHeaderValue tag) =>
         EntityTagHeaderValue.TryParseList(request.Headers.IfNoneMatch, out var tags)
@@ -107,7 +120,7 @@ internal sealed class PictureSizes : IDisposable
         var shownWidth = turned ? codec.Info.Height : codec.Info.Width;
         var shownHeight = turned ? codec.Info.Width : codec.Info.Height;
         var scale = size == PictureSize.Small
-            ? (double)SmallShorterSide / Math.Min(shownWidth, shownHeight)
+            ? Math.Min((double)SmallShorterSide / Math.Min(shownWidth, shownHeight), (double)SmallLongerSide / Math.Max(shownWidth, shownHeight))
             : (double)MediumLongerSide / Math.Max(shownWidth, shownHeight);
 
         if (scale >= 1)
@@ -154,11 +167,17 @@ internal sealed class PictureSizes : IDisposable
     {
         var scaled = codec.GetScaledDimensions((float)Math.Max((double)neededWidth / codec.Info.Width, (double)neededHeight / codec.Info.Height));
         var dimensions = scaled.Width >= neededWidth && scaled.Height >= neededHeight ? scaled : codec.Info.Size;
+
+        if ((long)dimensions.Width * dimensions.Height > MostPixelsRead)
+        {
+            return null;
+        }
+
         var info = new SKImageInfo(dimensions.Width, dimensions.Height, SKImageInfo.PlatformColorType, alpha, colorSpace);
         var bitmap = new SKBitmap(info);
-        var result = codec.GetPixels(info, bitmap.GetPixels());
 
-        if (result is SKCodecResult.Success or SKCodecResult.IncompleteInput)
+        // A picture cut short would make a copy with a grey or missing part, so only a whole one is shrunk.
+        if (bitmap.GetPixels() != IntPtr.Zero && codec.GetPixels(info, bitmap.GetPixels()) == SKCodecResult.Success)
         {
             return bitmap;
         }

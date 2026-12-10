@@ -210,6 +210,11 @@ internal static class PlantPhotoEndpoints
     /// </summary>
     private static async Task<IResult> GetMainAsync(Guid id, PictureSize? size, HttpContext context, HortiplannerDbContext db, SpeciesSources sources, PictureSizes sizes, CancellationToken cancellationToken)
     {
+        if (!PictureSizes.IsKnown(size))
+        {
+            return TypedResults.BadRequest();
+        }
+
         if (await db.PlantPhotos
                 .Where(photo => photo.PlantId == id)
                 .OrderByDescending(photo => photo.IsMain)
