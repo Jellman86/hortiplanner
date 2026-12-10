@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -479,9 +480,7 @@
 {#snippet plantCell(item: LifecycleSummary)}
   <span class="table-plant lifecycle-table-plant">
     <PlantThumb
-      url={item.hasPhoto && item.plantId
-        ? `/api/plants/${item.plantId}/photo`
-        : null}
+      url={item.hasPhoto && item.plantId ? plantThumbUrl(item.plantId) : null}
     />
     <span>
       <button
@@ -847,7 +846,7 @@
                 <div class="lifecycle-row-id">
                   <PlantThumb
                     url={item.hasPhoto && item.plantId
-                      ? `/api/plants/${item.plantId}/photo`
+                      ? plantThumbUrl(item.plantId)
                       : null}
                   />
                   <div class="lifecycle-row-text">

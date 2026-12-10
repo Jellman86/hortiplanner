@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
@@ -176,17 +177,13 @@
         class="link-button ftree-leaf"
         onclick={() => onOpenPlant?.(item.plantId)}
       >
-        <PlantThumb
-          url={item.hasPhoto ? `/api/plants/${item.plantId}/photo` : null}
-        />
+        <PlantThumb url={item.hasPhoto ? plantThumbUrl(item.plantId) : null} />
         <span class="ftree-leaf-name">{item.name}</span>
         <ArrowRight size={16} aria-hidden="true" />
       </button>
     {:else}
       <div class="ftree-leaf">
-        <PlantThumb
-          url={item.hasPhoto ? `/api/plants/${item.plantId}/photo` : null}
-        />
+        <PlantThumb url={item.hasPhoto ? plantThumbUrl(item.plantId) : null} />
         <span class="ftree-leaf-name">{item.name}</span>
       </div>
     {/if}

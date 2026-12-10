@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../lib/photo";
   import HubNav from "./HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Plus from "@lucide/svelte/icons/plus";
@@ -134,8 +135,7 @@
     {
       label: "Plant",
       value: (row) => plantName(row.commonName, row.variety),
-      thumb: (row) =>
-        row.hasPhoto ? `/api/plants/${row.plantId}/photo` : null,
+      thumb: (row) => (row.hasPhoto ? plantThumbUrl(row.plantId) : null),
     },
     {
       label: "Plants",
@@ -330,9 +330,7 @@
           disabled={recording}
           onclick={() => tap(row)}
         >
-          <PlantThumb
-            url={row.hasPhoto ? `/api/plants/${row.plantId}/photo` : null}
-          />
+          <PlantThumb url={row.hasPhoto ? plantThumbUrl(row.plantId) : null} />
           <span class="plant-names">
             <span class="production-title">
               <strong
