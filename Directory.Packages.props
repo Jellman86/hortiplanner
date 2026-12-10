@@ -23,6 +23,9 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="QRCoder" Version="1.8.1" />
+    <!-- Makes the small copies of photos that lists and cards show. MIT. The Linux assets need nothing from the chiseled image. -->
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageVersion Include="System.Formats.Cbor" Version="10.0.16" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />

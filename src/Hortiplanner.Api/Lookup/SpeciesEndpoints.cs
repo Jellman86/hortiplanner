@@ -41,9 +41,12 @@ internal static class SpeciesEndpoints
     internal static IResult Picture(HttpContext context, byte[] content, string contentType, bool permanent)
     {
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        context.Response.Headers.CacheControl = permanent ? "private, max-age=31536000, immutable" : "private, no-cache";
+        context.Response.Headers.CacheControl = CacheControl(permanent);
         return TypedResults.File(content, contentType);
     }
+
+    /// <summary>A photo whose address names it for good is kept for a year; one that can change, such as a plant's main picture, is checked each time.</summary>
+    internal static string CacheControl(bool permanent) => permanent ? "private, max-age=31536000, immutable" : "private, no-cache";
 
     internal static async Task<SpeciesPhoto?> FindOrFetchPhotoAsync(Guid speciesId, HortiplannerDbContext db, SpeciesSources sources, CancellationToken cancellationToken)
     {

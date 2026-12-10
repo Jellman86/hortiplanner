@@ -504,7 +504,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4019,7 +4021,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -12535,6 +12539,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {unknown} */
+        PictureSize: "Small" | "Medium" | null;
         PlaceClimate: {
             /** Format: uuid */
             locationId: string;

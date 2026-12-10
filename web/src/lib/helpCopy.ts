@@ -178,7 +178,7 @@ export const helpCopy = {
     provenanceGaps:
       "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
     productionLayout:
-      "List shows each crop in full, with where it's growing, place photos and how far it has come. Cards fit two or three crops across. Table puts one crop on each line, and you can sort it by any column. Choose a layout on a desk or large tablet held sideways when the window is at least 1,100 pixels wide. Narrower windows show the list, and this device remembers your choice.",
+      "List shows each crop in full, with where it's growing, place photos and how far it has come. Cards fit two or three crops across. Table puts one crop on each line, and you can sort it by any column. Choose a layout on a desk or large tablet held sideways when the window is at least 1,100 pixels wide. Narrower windows show the list, and this device remembers your choice. The photos are small copies so the page opens quickly, and tapping a place's photo shows it whole.",
     includeFinished:
       "Show older crops that have already been sold, used up or finished alongside what is growing now.",
     openAphaTrace:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleHelp from "@lucide/svelte/icons/circle-help";
@@ -255,7 +256,7 @@
         {@const words = missingCostWords(batch)}
         <li class="card cost-row">
           <PlantThumb
-            url={batch.hasPhoto ? `/api/plants/${batch.plantId}/photo` : null}
+            url={batch.hasPhoto ? plantThumbUrl(batch.plantId) : null}
           />
           <div class="cost-who">
             <h2 class="form-heading" id="cost-{batch.batchId}" tabindex="-1">

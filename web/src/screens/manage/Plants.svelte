@@ -1,5 +1,6 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
+  import { plantThumbUrl } from "../../lib/photo";
   import HubNav from "../HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -711,9 +712,7 @@
           passportRequirement !== "Required" &&
           promptForSeedPassport(plant.botanicalName, plant.commonName)}
         <button class="plant-card" onclick={() => (cardId = plant.id)}>
-          <PlantThumb
-            url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
-          />
+          <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>
             {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}

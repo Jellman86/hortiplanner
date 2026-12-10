@@ -466,6 +466,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
           }
         ],
         "responses": {
@@ -2914,6 +2921,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
             }
           }
         ],
@@ -17105,6 +17119,13 @@
             "format": "uuid"
           }
         }
+      },
+      "PictureSize": {
+        "enum": [
+          "Small",
+          "Medium",
+          null
+        ]
       },
       "PlaceClimate": {
         "required": [

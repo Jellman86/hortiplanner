@@ -622,7 +622,10 @@ test("enriched desktop seed stock table renders plant thumbnails, calm unmatched
   await expect(tomatoRow).toBeVisible();
   const thumb = tomatoRow.locator("img.plant-thumb");
   await expect(thumb).toBeVisible();
-  await expect(thumb).toHaveAttribute("src", `/api/plants/${plantId}/photo`);
+  await expect(thumb).toHaveAttribute(
+    "src",
+    `/api/plants/${plantId}/photo?size=Small`,
+  );
   await expect(tomatoRow.getByText("In stock")).toBeVisible();
   await expect(tomatoRow.getByText("2 packets left")).toBeVisible();
   await expect(tomatoRow.getByText("Meadowbank Seeds")).toBeVisible();

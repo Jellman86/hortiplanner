@@ -1,6 +1,7 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
   import { seedStockShowing } from "../../lib/pageShowing";
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Flower2 from "@lucide/svelte/icons/flower-2";
@@ -109,9 +110,7 @@
     const active = isActiveSeedStock(item);
     const plant = item.plantId ? plantById.get(item.plantId) : undefined;
     const photoUrl =
-      plant?.hasPhoto && item.plantId
-        ? `/api/plants/${item.plantId}/photo`
-        : null;
+      plant?.hasPhoto && item.plantId ? plantThumbUrl(item.plantId) : null;
     const botanical = item.botanicalName ?? plant?.botanicalName ?? null;
     const extraDescription =
       item.plantName && item.description !== item.plantName
