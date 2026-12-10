@@ -1,0 +1,132 @@
+import type { BenchChoice } from "./benchHealth";
+import { listWords } from "./familyTree";
+import { nestLocations } from "./locations";
+import { byContainer, withEverythingInside, type Place } from "./places";
+import type { ProductionRow } from "./production";
+import { lineAmount } from "./sowing";
+import { plantName } from "./work";
+
+// The plant health check wizard: which places can be checked, which trays that means, and what was found, in words.
+
+/** A place that can be checked, with how deep it sits and how many trays are in it, including places inside it. */
+export type CheckablePlace = { place: Place; depth: number; trays: number };
+
+/** A tray on the check list: its label and what grows in it. */
+export type TrayToCheck = { id: string; labelCode: string; plants: string[] };
+
+/** Every place holding trays, here or inside it, in the order they're kept in. Put-away places are left out. */
+export function checkablePlaces(
+  places: Place[],
+  rows: ProductionRow[],
+): CheckablePlace[] {
+  const kept = places.filter((place) => !place.archived);
+
+  return nestLocations(kept)
+    .map(({ place, depth }) => {
+      const inside = withEverythingInside(place.id, kept);
+      const trays = new Set(
+        rows
+          .filter((row) => row.locationId && inside.has(row.locationId))
+          .map((row) => row.containerId),
+      );
+      return { place, depth, trays: trays.size };
+    })
+    .filter((item) => item.trays > 0);
+}
+
+/** The ticked place that already takes in this one, so ticking it again would add nothing. */
+export function coveredBy(
+  id: string,
+  ticked: string[],
+  places: Place[],
+): Place | undefined {
+  return places.find(
+    (place) =>
+      place.id !== id &&
+      ticked.includes(place.id) &&
+      withEverythingInside(place.id, places).has(id),
+  );
+}
+
+/** The trays in the ticked places, each once, under the place it stands in, in the order places are kept in. */
+export function traysInPlaces(
+  ticked: string[],
+  places: Place[],
+  rows: ProductionRow[],
+): { placeId: string; placeName: string; trays: TrayToCheck[] }[] {
+  const inside = new Set(
+    ticked.flatMap((id) => [...withEverythingInside(id, places)]),
+  );
+  const trays = byContainer(
+    rows.filter((row) => row.locationId && inside.has(row.locationId)),
+  );
+
+  return nestLocations(places)
+    .map(({ place }) => ({
+      placeId: place.id,
+      placeName: place.name,
+      trays: trays
+        .filter((lines) => lines[0].locationId === place.id)
+        .map((lines) => ({
+          id: lines[0].containerId,
+          labelCode: lines[0].labelCode,
+          plants: lines.map(
+            (line) =>
+              `${lineAmount(line)} ${plantName(line.commonName, line.variety)}`,
+          ),
+        })),
+    }))
+    .filter((group) => group.trays.length > 0);
+}
+
+/** A note as part of a sentence: no full stop at the end, and lower case unless it starts with a name like BCMV. */
+function inSentence(note: string): string {
+  const bare = note.trim().replace(/\.+$/u, "");
+  return /^.\p{Lu}/u.test(bare)
+    ? bare
+    : bare.charAt(0).toLowerCase() + bare.slice(1);
+}
+
+/** What was found, with the trays that share a note named together: "aphids on C2 and C3; scorch on C4". */
+function whatWasFound(checks: { labelCode: string; findings: string }[]) {
+  const byNote = new Map<string, string[]>();
+
+  for (const check of checks) {
+    const note = inSentence(check.findings);
+    byNote.set(note, [...(byNote.get(note) ?? []), check.labelCode]);
+  }
+
+  return [...byNote]
+    .map(([note, labels]) =>
+      labels.length > 3
+        ? `${note} on ${labels.length} trays`
+        : `${note} on ${listWords(labels)}`,
+    )
+    .join("; ");
+}
+
+/** The whole check in one sentence, such as "23 trays checked: 22 with no concerns and 1 minor problem (aphids on C000041)." */
+export function checkSummary(
+  checks: { labelCode: string; outcome: BenchChoice; findings: string }[],
+): string {
+  const count = `${checks.length} ${checks.length === 1 ? "tray" : "trays"} checked`;
+  const clear = checks.filter((check) => check.outcome === "Clear").length;
+  const minor = checks.filter((check) => check.outcome === "MinorProblem");
+  const suspected = checks.filter((check) => check.outcome === "Suspected");
+
+  if (clear === checks.length) {
+    return `${count}: ${checks.length === 1 ? "no concerns" : "all with no concerns"}.`;
+  }
+
+  const parts = [
+    clear > 0 ? `${clear} with no concerns` : "",
+    minor.length > 0
+      ? `${minor.length} minor ${minor.length === 1 ? "problem" : "problems"} (${whatWasFound(minor)})`
+      : "",
+    suspected.length > 0
+      ? `${suspected.length} suspected notifiable ${suspected.length === 1 ? "pest or disease" : "pests or diseases"} (${whatWasFound(suspected)})`
+      : "",
+  ].filter(Boolean);
+
+  return `${count}: ${listWords(parts)}.`;
+}
