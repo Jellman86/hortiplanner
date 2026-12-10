@@ -1,6 +1,8 @@
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
+import { hovered } from "./hover-contrast";
+
 // Kept conversations against a pretend server: asked, carried on with only the new question sent, renamed, reopened
 // from the list, and deleted one at a time or all at once.
 test("conversations are kept, carried on, renamed, reopened and deleted on a phone", async ({
@@ -182,6 +184,22 @@ test("conversations are kept, carried on, renamed, reopened and deleted on a pho
   await expect(list).toContainText("Weekly jobs");
   await expect(list).toContainText("About Heuchera 'Palace Purple'");
   await expectAccessible(page, "Ask Hortiplanner, your conversations");
+
+  // Still readable with the pointer on it, in light and dark, rather than dark words on a green fill.
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const name of [/Vine weevil/, /Weekly jobs/]) {
+      const look = await hovered(list.getByRole("button", { name }));
+      expect(look.greenFill, `${colorScheme}, ${name}`).toBe(false);
+      expect(look.title, `${colorScheme}, ${name}`).toBeGreaterThanOrEqual(4.5);
+      expect(look.date, `${colorScheme}, ${name}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  await page.emulateMedia({ colorScheme: null });
+  await expect(
+    list.getByRole("button", { name: /Weekly jobs/ }),
+  ).toHaveAttribute("aria-current", "true");
+
   await list.getByRole("button", { name: /Vine weevil/ }).click();
   await expect(
     page.getByText("That looks like vine weevil grubs."),
