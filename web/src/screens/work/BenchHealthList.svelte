@@ -6,15 +6,13 @@
   } from "../../lib/benchHealth";
 
   let { checks }: { checks: BenchCheck[] } = $props();
-  const groups = $derived.by(() => {
-    const grouped = new Map<string, BenchCheck[]>();
-    for (const check of checks) {
-      const group = grouped.get(check.placeName);
-      if (group) group.push(check);
-      else grouped.set(check.placeName, [check]);
-    }
-    return grouped;
-  });
+  // Trays arrive in the order their places are kept in, so each place's trays are already together.
+  const groups = $derived(
+    [...new Set(checks.map((check) => check.placeName))].map((place) => ({
+      place,
+      trays: checks.filter((check) => check.placeName === place),
+    })),
+  );
 
   const choices: { outcome: BenchChoice; label: string }[] = [
     { outcome: "Clear", label: "No concerns" },
@@ -84,7 +82,7 @@
 
   <fieldset class="stack bench-health-trays">
     <legend class="visually-hidden">What you found on each tray</legend>
-    {#each [...groups] as [place, trays] (place)}
+    {#each groups as { place, trays } (place)}
       <h2>{place}</h2>
       {#each trays as check (check.id)}
         <div
@@ -139,6 +137,17 @@
     hyphens: none;
     overflow-wrap: anywhere;
     min-height: 44px;
+  }
+
+  /* On a phone the long answer takes a line of its own, rather than four short ones beside the other two. */
+  @media (max-width: 39.99rem) {
+    .segmented {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .segmented button:last-child {
+      grid-column: 1 / -1;
+    }
   }
 
   .bench-health-names {

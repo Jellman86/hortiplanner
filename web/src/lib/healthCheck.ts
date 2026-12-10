@@ -48,6 +48,19 @@ export function coveredBy(
   );
 }
 
+/** What to call each of these places: its name, or its whole path where two share a name, such as a "Bench 1" in each greenhouse. */
+export function placeLabels(places: Place[]): Map<string, string> {
+  const named = (name: string) =>
+    places.filter((place) => place.name === name).length;
+
+  return new Map(
+    places.map((place) => [
+      place.id,
+      named(place.name) > 1 ? (place.path ?? place.name) : place.name,
+    ]),
+  );
+}
+
 /** The trays in the ticked places, each once, under the place it stands in, in the order places are kept in. */
 export function traysInPlaces(
   ticked: string[],
@@ -61,10 +74,12 @@ export function traysInPlaces(
     rows.filter((row) => row.locationId && inside.has(row.locationId)),
   );
 
+  const labels = placeLabels(places);
+
   return nestLocations(places)
     .map(({ place }) => ({
       placeId: place.id,
-      placeName: place.name,
+      placeName: labels.get(place.id) ?? place.name,
       trays: trays
         .filter((lines) => lines[0].locationId === place.id)
         .map((lines) => ({

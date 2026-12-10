@@ -90,6 +90,7 @@ test("the health check wizard, from + New to saved", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(
     "Please write down what you found on C000102.",
   );
+  await expect(page.getByLabel("What did you see on C000102?")).toBeFocused();
   await page.getByLabel("What did you see on C000102?").fill("Aphids.");
   await page.getByRole("button", { name: "Next" }).click();
   await expect(
@@ -109,4 +110,59 @@ test("the health check wizard, from + New to saved", async ({ page }) => {
     "Clear",
     "MinorProblem",
   ]);
+});
+
+test("staff see the growing work in one column, and N leaves an open dialog alone", async ({
+  page,
+}) => {
+  await pretendNursery(page, { owner: false });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "+ New", exact: true });
+  const menu = page.getByRole("menu", { name: "Start something new" });
+  await trigger.click();
+  await expect(menu.getByRole("menuitem")).toHaveCount(4);
+  await expect(menu.getByRole("group")).toHaveCount(1);
+  expect((await menu.boundingBox())!.width).toBeLessThan(400);
+  await page.keyboard.press("Escape");
+
+  await page.evaluate(() => {
+    const dialog = document.createElement("dialog");
+    dialog.innerHTML = "<button>Close</button>";
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  await page.keyboard.press("n");
+  await expect(menu).toBeHidden();
+});
+
+test("benches that share a name are told apart", async ({ page }) => {
+  const places = [
+    { id: nurseryId(1), name: "Greenhouse 1" },
+    { id: nurseryId(2), name: "Bench 1", parentId: nurseryId(1) },
+    { id: nurseryId(3), name: "Greenhouse 2" },
+    { id: nurseryId(4), name: "Bench 1", parentId: nurseryId(3) },
+  ];
+  await pretendNursery(page, {
+    places,
+    trays: [places[1], places[3]].map((place, index) => ({
+      id: nurseryId(101 + index),
+      labelCode: `C00010${index + 1}`,
+      commonName: "Basil",
+      placeId: place.id,
+    })),
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "+ New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Plant health check" }).click();
+  await page.getByRole("checkbox", { name: /^Greenhouse 1/ }).check();
+  await page
+    .getByRole("checkbox", { name: /^Bench 1 In Greenhouse 2/ })
+    .check();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Greenhouse 1, Bench 1" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Greenhouse 2, Bench 1" }),
+  ).toBeVisible();
 });

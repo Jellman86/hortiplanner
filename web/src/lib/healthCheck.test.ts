@@ -141,6 +141,23 @@ describe("traysInPlaces", () => {
       ),
     ).toEqual(["C00003"]);
   });
+
+  it("says which is which when two places share a name", () => {
+    const twoBenchOnes = [
+      place("1", "Greenhouse 1"),
+      { ...place("2", "Bench 1", "1"), path: "Greenhouse 1, Bench 1" },
+      place("3", "Greenhouse 2"),
+      { ...place("4", "Bench 1", "3"), path: "Greenhouse 2, Bench 1" },
+      place("5", "Bench 2", "3"),
+    ];
+    expect(
+      traysInPlaces(["1", "3"], twoBenchOnes, [
+        row("1", "2"),
+        row("2", "4"),
+        row("3", "5"),
+      ]).map((group) => group.placeName),
+    ).toEqual(["Greenhouse 1, Bench 1", "Greenhouse 2, Bench 1", "Bench 2"]);
+  });
 });
 
 describe("checkSummary", () => {

@@ -10,10 +10,7 @@
   const groups = $derived(groupNewItems(items));
 </script>
 
-<section
-  class="card stack home-launchers"
-  aria-labelledby="start-something-new"
->
+<section class="card home-launchers" aria-labelledby="start-something-new">
   <h2 class="home-col-heading" id="start-something-new">Start something new</h2>
   {#each groups as { group, items: groupItems } (group)}
     <div class="new-item-group" class:new-item-lists={group === "Lists"}>

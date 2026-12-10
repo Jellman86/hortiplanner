@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { expect, test } from "./fixtures";
 import { nurseryId, pretendNursery, type PretendPlace } from "./pretendNursery";
 
-const destination = resolve("../docs/superpowers/screenshots/new-menu");
+// Takes pictures of + New and the plant health check for a design review: SCREENS=<folder> npx playwright test
+// new-menu-screens. The pictures are for looking at, not for the repository.
+const destination = process.env.SCREENS ?? "";
 const normalPlaces = [
   { id: nurseryId(1), name: "Greenhouse 2", kind: "Greenhouse" },
   { id: nurseryId(2), name: "Bench 3", parentId: nurseryId(1) },
@@ -17,8 +19,8 @@ for (const [device, size] of [
   for (const theme of ["light", "dark"] as const) {
     test(`${device} in ${theme}`, async ({ page }) => {
       test.skip(
-        process.env.SCREENS !== "1",
-        "Only run when taking screenshots.",
+        !destination,
+        "Only run when SCREENS names a folder for the screenshots.",
       );
       await mkdir(destination, { recursive: true });
       await page.setViewportSize(size);
@@ -34,7 +36,7 @@ for (const [device, size] of [
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(size.width);
         const targets = page.locator(
-          ".new-menu:popover-open .new-item, .home-launchers .new-item, .health-wizard button, .place-option",
+          ".new-menu:popover-open .new-item, .home-launchers .new-item, .health-wizard button:not(.help-tip), .place-option",
         );
         for (const target of await targets.all()) {
           const bounds = await target.boundingBox();
@@ -90,7 +92,9 @@ for (const [device, size] of [
       });
       await launcher
         .getByRole("heading", { name: "Start something new" })
-        .scrollIntoViewIfNeeded();
+        .evaluate((heading) =>
+          window.scrollTo(0, heading.getBoundingClientRect().top - 90),
+        );
       await shot("launchers");
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole("button", { name: "+ New", exact: true }).click();
@@ -148,7 +152,7 @@ for (const [device, size] of [
       await open([]);
       await startCheck();
       await expect(
-        page.getByText("There are no places with trays to check."),
+        page.getByText(/^None of your places has any trays/),
       ).toBeVisible();
       await shot("empty");
     });

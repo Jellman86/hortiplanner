@@ -2,6 +2,7 @@
   import { helpCopy } from "../lib/helpCopy";
   import { tooltip } from "../lib/tooltip.svelte";
   import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
   import { groupNewItems, type NewItem, type NewItemId } from "../lib/newItems";
 
   let {
@@ -79,6 +80,7 @@
       event.shiftKey ||
       event.repeat ||
       event.isComposing ||
+      document.querySelector("dialog:modal") ||
       (target instanceof HTMLElement &&
         (target.isContentEditable ||
           target.closest("input, textarea, select, [role=textbox]")))
@@ -94,30 +96,30 @@
 <button
   type="button"
   bind:this={trigger}
-  class="new-trigger"
-  class:topbar-new={variant === "bar"}
-  class:dock-new={variant === "dock"}
+  class={variant === "bar" ? "icon-button topbar-new" : "dock-new"}
   aria-label="+ New"
   aria-haspopup="menu"
   aria-expanded={expanded}
   aria-controls={id}
+  aria-keyshortcuts="N"
   use:tooltip={variant === "bar" ? helpCopy.topbar.new : ""}
   onclick={toggle}
 >
-  <span class:bottom-nav-icon={variant === "dock"} aria-hidden="true"
-    ><Plus size={variant === "dock" ? 21 : 18} /></span
-  >
-  <span>New</span>
+  {#if variant === "bar"}
+    <Plus size={17} aria-hidden="true" /><span class="topbar-words">New</span>
+    <kbd class="topbar-search-kbd" aria-hidden="true" data-shortcut="N"></kbd>
+  {:else}
+    <span class="bottom-nav-icon" aria-hidden="true"><Plus size={21} /></span>
+    <span>New</span>
+  {/if}
 </button>
 
 <div
   bind:this={panel}
-  {id}
   popover="auto"
   class="new-menu"
   class:new-sheet={variant === "dock"}
-  role="menu"
-  aria-labelledby={`${id}-title`}
+  data-groups={groups.length}
   ontoggle={() => {
     const open = panel?.matches(":popover-open") ?? false;
     if (expanded && !open && document.activeElement === document.body)
@@ -130,8 +132,18 @@
       close(false);
   }}
 >
-  <h2 id={`${id}-title`} role="presentation">Start something new</h2>
-  <div class="new-menu-groups" role="none">
+  <div class="new-menu-head">
+    <h2 id={`${id}-title`}>Start something new</h2>
+    {#if variant === "dock"}
+      <button
+        type="button"
+        class="icon-button new-menu-close"
+        aria-label="Close this menu"
+        onclick={() => close()}><X size={20} aria-hidden="true" /></button
+      >
+    {/if}
+  </div>
+  <div {id} class="new-menu-groups" role="menu" aria-labelledby={`${id}-title`}>
     {#each groups as { group, items: groupItems } (group)}
       <div
         role="group"

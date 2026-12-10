@@ -1,7 +1,7 @@
 <script lang="ts">
   import CameraIcon from "@lucide/svelte/icons/camera";
   import ExternalLink from "@lucide/svelte/icons/external-link";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
   import {
     benchCheckResult,
@@ -14,6 +14,7 @@
     checkablePlaces,
     checkSummary,
     coveredBy,
+    placeLabels,
     traysInPlaces,
   } from "../../lib/healthCheck";
   import { findPlaceByCode, type Place } from "../../lib/places";
@@ -26,6 +27,7 @@
   } from "../../lib/steps";
   import type { Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
+  import { tooltip } from "../../lib/tooltip.svelte";
   import HelpTip from "../HelpTip.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import BenchHealthList from "./BenchHealthList.svelte";
@@ -76,6 +78,7 @@
   const trayCount = $derived(
     groups.reduce((count, group) => count + group.trays.length, 0),
   );
+  const labels = $derived(placeLabels(places));
   const names = $derived(
     listWords(
       places
@@ -84,11 +87,14 @@
             selected.includes(place.id) &&
             !coveredBy(place.id, selected, places),
         )
-        .map((place) => place.name),
+        .map((place) => labels.get(place.id) ?? place.name),
     ),
   );
   const count = $derived(
     `${checks.length} ${checks.length === 1 ? "tray" : "trays"}`,
+  );
+  const problems = $derived(
+    checks.filter((check) => check.outcome !== "Clear" || check.problem),
   );
   const reporting = $derived(
     checks.filter((check) => check.outcome === "Suspected").length,
@@ -112,6 +118,12 @@
     } catch {
       loadFailed = true;
     }
+  }
+
+  /** Where a place inside another one sits, without saying its own name again: "Greenhouse 2" for Bench 3. */
+  function sitsIn(place: Place): string {
+    const end = `, ${place.name}`;
+    return place.path?.endsWith(end) ? place.path.slice(0, -end.length) : "";
   }
 
   onMount(() => {
@@ -187,6 +199,12 @@
     }
     if (missing.length) {
       problem = `Please write down what you found on ${listWords(missing.map((check) => check.labelCode))}.`;
+      // Next is at the foot of what may be a long list, so go to the first tray that still needs a note.
+      void tick().then(() =>
+        document
+          .querySelector<HTMLElement>(".health-wizard [aria-invalid='true']")
+          ?.focus(),
+      );
       return;
     }
     visit(3);
@@ -215,13 +233,15 @@
     checks = checks.filter((check) => !done.has(check.id));
     busy = false;
     const message = benchCheckResult(saved, checks.length);
-    if (checks.length) problem = message;
-    else onDone(message);
+    if (checks.length) {
+      problem = message;
+      window.scrollTo(0, 0);
+    } else onDone(message);
   }
 </script>
 
 {#snippet aphaNotice()}
-  <div class="card notice stack">
+  <div class="card caution stack report-notice">
     <p>
       {reporting === 1 ? "The tray" : `The ${reporting} trays`} you are reporting
       will go on a plant health hold. Keep the plants isolated. Do not move, sell
@@ -264,44 +284,70 @@
     <p class="muted" role="status">We're looking up the places and trays.</p>
   {:else if step === 1}
     {#if options.length === 0}
-      <p class="card muted">There are no places with trays to check.</p>
+      <p class="muted note-empty">
+        None of your places has any trays in it, so there's nothing to check
+        yet. Move a tray to a place, then start the check again.
+      </p>
     {:else}
-      <form
-        class="card scan-place"
-        onsubmit={(event) => {
-          event.preventDefault();
-          scan(code);
-        }}
-      >
+      <p>
+        Choose the places you're checking. Each one includes the trays in any
+        places inside it.
+      </p>
+      <div class="card find-places">
+        <form
+          class="stack tight"
+          onsubmit={(event) => {
+            event.preventDefault();
+            scan(code);
+          }}
+        >
+          <label for="health-place-code">Scan a place's label</label>
+          <div class="scan-row">
+            <input
+              id="health-place-code"
+              bind:value={code}
+              autocomplete="off"
+              autocapitalize="characters"
+              placeholder="Place code"
+            />
+            {#if typeof navigator.mediaDevices?.getUserMedia === "function"}
+              <button
+                type="button"
+                class="secondary scan-camera"
+                aria-label="Use camera"
+                use:tooltip={helpCopy.home.camera}
+                onclick={() => (camera = true)}
+                ><CameraIcon size={20} aria-hidden="true" /></button
+              >
+            {/if}
+            <button type="submit" class="secondary" disabled={!code.trim()}
+              >Add this place</button
+            >
+          </div>
+        </form>
         <label
-          >Scan a place's label <input
-            bind:value={code}
-            autocomplete="off"
-            autocapitalize="characters"
+          >No label? Find a place
+          <input
+            type="search"
+            bind:value={query}
+            placeholder="Place name"
           /></label
         >
-        <button type="submit" class="secondary" disabled={!code.trim()}
-          >Add this place</button
-        >
-        {#if typeof navigator.mediaDevices?.getUserMedia === "function"}
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => (camera = true)}
-            ><CameraIcon size={16} aria-hidden="true" />Use camera</button
-          >
-        {/if}
-      </form>
+      </div>
       {#if camera}<Camera
           onScan={scan}
           onCancel={() => (camera = false)}
         />{/if}
-      <label>Find a place <input type="search" bind:value={query} /></label>
       <fieldset class="place-options">
         <legend class="visually-hidden">Places with trays</legend>
         {#each filtered as { place, depth, trays } (place.id)}
           {@const parent = coveredBy(place.id, selected, places)}
-          <label class="card place-option" style:--depth={Math.min(depth, 3)}>
+          {@const within = sitsIn(place)}
+          <label
+            class="card place-option"
+            class:covered={!!parent}
+            style:--depth={query.trim() ? 0 : Math.min(depth, 3)}
+          >
             <input
               type="checkbox"
               checked={!!parent || selected.includes(place.id)}
@@ -311,25 +357,21 @@
             />
             <span
               ><strong>{place.name}</strong>
-              {#if place.path && place.path !== place.name}<small
-                  class="muted"
-                  aria-hidden="true">{place.path}</small
-                >{/if}
-              {#if parent}<small class="muted"
-                  >Included with {parent.name}.</small
-                >{/if}
+              {#if parent}<small>Included with {parent.name}.</small>
+              {:else if within}<small>In {within}</small>{/if}
             </span>
-            <small class="muted">{trays} {trays === 1 ? "tray" : "trays"}</small
-            >
+            <small>{trays} {trays === 1 ? "tray" : "trays"}</small>
           </label>
         {:else}
-          <p class="muted">No place matches “{query.trim()}”.</p>
+          <p class="muted note-empty">
+            No place with trays matches “{query.trim()}”.
+          </p>
         {/each}
       </fieldset>
     {/if}
   {:else if step === 2}
     {#if checks.length}
-      <p>Checking {names}.</p>
+      <p>You're checking {count} in {names}.</p>
       <p class="muted">
         A tray already on a plant health hold stays on hold until the owner
         records the inspector’s clearance on that tray’s own page.
@@ -337,117 +379,236 @@
       <BenchHealthList {checks} />
       {#if reporting}{@render aphaNotice()}{/if}
     {:else}
-      <p class="card muted">
+      <p class="muted note-empty">
         There are no trays to check in the chosen places.
       </p>
     {/if}
   {:else}
-    <p class="card check-summary">{checkSummary(checks)}</p>
-    {#if checks.some((check) => check.outcome !== "Clear" || check.problem)}
-      <ul class="stack check-findings">
-        {#each checks.filter((check) => check.outcome !== "Clear" || check.problem) as check (check.id)}
-          <li class="card stack">
-            <strong>{check.labelCode}</strong>
-            {#if check.outcome !== "Clear"}<p>{check.findings}</p>{/if}
-            {#if check.problem}<p class="problem">{check.problem}</p>{/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if reporting}{@render aphaNotice()}{/if}
+    <div class="stack check-review">
+      <section class="card" aria-label="What you found">
+        <p class="check-summary">{checkSummary(checks)}</p>
+        {#if problems.length}
+          <ul class="check-findings">
+            {#each problems as check (check.id)}
+              <li class:report={check.outcome === "Suspected"}>
+                <strong>{check.labelCode}</strong>
+                <span class="muted">{check.placeName}</span>
+                {#if check.outcome !== "Clear"}
+                  <span class="finding"
+                    ><b
+                      >{check.outcome === "Suspected"
+                        ? "Suspected notifiable pest or disease:"
+                        : "Minor problem:"}</b
+                    >
+                    {check.findings}</span
+                  >
+                {/if}
+                {#if check.problem}<span class="finding problem"
+                    >{check.problem}</span
+                  >{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+      {#if reporting}{@render aphaNotice()}{/if}
+    </div>
   {/if}
 
-  <div class="row wizard-actions">
-    {#if loaded && step < 3}
-      <button onclick={next} disabled={step === 1 ? !trayCount : !checks.length}
-        >Next</button
-      >
-    {:else if loaded}
-      <button onclick={save} disabled={busy || !checks.length}
-        >Save the check for {count}</button
-      >
+  <!-- Kept in view at the foot of the screen, as the list of places or trays above it can be long. -->
+  <div
+    class="card wizard-actions"
+    class:review={step === 3}
+    class:quiet={!loaded || (step === 1 && !options.length)}
+  >
+    {#if busy}
+      <p role="status">We're saving the check.</p>
+    {:else if loaded && step === 1 && options.length}
+      <p role="status">
+        {trayCount
+          ? `You're checking ${trayCount} ${trayCount === 1 ? "tray" : "trays"}.`
+          : "Choose at least one place to carry on."}
+      </p>
     {/if}
-    <button class="secondary" onclick={onCancel} disabled={busy}>Cancel</button>
-    {#if step === 1 && trayCount}
-      <span role="status"
-        >You're checking {trayCount} {trayCount === 1 ? "tray" : "trays"}.</span
+    <div class="row">
+      {#if loaded && step === 1 && options.length}
+        <button onclick={next} disabled={!trayCount}>Next</button>
+      {:else if loaded && step === 2}
+        <button onclick={next} disabled={!checks.length}>Next</button>
+      {:else if loaded && step === 3}
+        <button onclick={save} disabled={busy || !checks.length}
+          >Save the check for {count}</button
+        >
+      {/if}
+      <button class="secondary" onclick={onCancel} disabled={busy}
+        >Cancel</button
       >
-    {:else if busy}
-      <span role="status">We're saving the check.</span>
-    {/if}
+    </div>
   </div>
 </main>
 
 <style>
   .health-heading {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
   }
+
+  /* The longest question stays on one line beside its help, even on a narrow phone. */
   .health-heading h1 {
-    margin: 0;
+    min-width: 0;
+    font-size: min(1.7rem, 6.9vw);
   }
-  .health-heading :global(button) {
-    min-width: 44px;
-    min-height: 44px;
-  }
+
   .health-wizard {
     overflow-wrap: anywhere;
   }
+
   .health-wizard button,
   .health-wizard :global(.wizard-stepper-chip),
   .health-wizard a {
     min-height: 44px;
   }
-  .scan-place {
-    display: flex;
-    align-items: end;
-    flex-wrap: wrap;
-    gap: 0.65rem;
+
+  /* Moving through the fields by keyboard never leaves one hidden behind the bar at the foot of the screen. */
+  .health-wizard :global(:is(input, textarea, button)) {
+    scroll-margin-block: 5rem 12rem;
   }
-  .scan-place label {
-    flex: 1 1 14rem;
+
+  .find-places {
+    gap: 0.85rem;
   }
+
+  .scan-row button[type="submit"] {
+    flex: none;
+    padding-inline: 0.8rem;
+  }
+
   .place-options {
     display: grid;
     gap: 0.45rem;
-    padding: 0;
-    border: 0;
-    min-inline-size: 0;
   }
+
   .place-option {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.7rem;
-    min-height: 44px;
-    margin-inline-start: calc(var(--depth) * 0.75rem);
-    padding: 0.65rem 0.8rem;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    margin-inline-start: calc(var(--depth) * 1.25rem);
+    padding: 0.55rem 0.85rem;
     cursor: pointer;
   }
+
   .place-option span {
     display: grid;
-    gap: 0.2rem;
+    gap: 0.1rem;
   }
+
+  .place-option small {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
   .place-option input {
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 1.35rem;
+    height: 1.35rem;
+    min-height: 0;
     margin: 0;
+    accent-color: var(--accent);
   }
-  .place-option:has(input:checked) {
+
+  .place-option:hover:not(.covered),
+  .place-option:has(input:checked:not(:disabled)) {
     border-color: var(--primary);
   }
+
+  .place-option:has(input:checked) {
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  }
+
+  .place-option.covered {
+    box-shadow: none;
+    cursor: default;
+  }
+
+  .check-review,
+  .wizard-actions.review {
+    max-width: var(--page-focused);
+  }
+
   .check-summary {
     font-weight: 650;
   }
+
   .check-findings {
-    list-style: none;
     margin: 0;
     padding: 0;
+    list-style: none;
   }
-  .wizard-actions {
-    align-items: center;
+
+  .check-findings li {
+    display: flex;
     flex-wrap: wrap;
+    gap: 0.15rem 0.6rem;
+    padding-block: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .check-findings li:last-child {
+    padding-block-end: 0;
+  }
+
+  .finding {
+    flex-basis: 100%;
+  }
+
+  .report-notice p {
+    font-weight: 400;
+  }
+
+  .wizard-actions {
+    position: sticky;
+    /* Above the phone's bottom bar; at the foot of the page on a desk. */
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+    z-index: 4;
+    padding: 0.7rem 0.8rem;
+    box-shadow: var(--paper-edge);
+  }
+
+  .wizard-actions.quiet {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* Cancel keeps to its own word beside the main button, and moves beneath it when that one's words need the width. */
+  .wizard-actions .row > button {
+    flex: 999 0 auto;
+  }
+
+  .wizard-actions .row > .secondary {
+    flex: 1 0 auto;
+  }
+
+  .wizard-actions.quiet .row > .secondary {
+    flex: 0 0 auto;
+  }
+
+  @media (min-width: 900px) {
+    .wizard-actions {
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 1rem;
+      bottom: 1rem;
+    }
+
+    .wizard-actions .row > button,
+    .wizard-actions .row > .secondary {
+      flex: 0 0 auto;
+    }
   }
 </style>
