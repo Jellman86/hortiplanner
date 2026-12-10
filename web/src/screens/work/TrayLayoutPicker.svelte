@@ -114,12 +114,12 @@
   }
 </script>
 
-<div class="stack tray-layout">
-  <div class="heading-with-help">
-    <p>What sort of trays?</p>
+<div class="layout-picker">
+  <div class="question">
+    <span class="question-text" id={`${id}-sort`}>What sort of trays?</span>
     <HelpTip topic="seed and module trays" text={helpCopy.terms.trayLayout} />
   </div>
-  <div class="segmented" role="group" aria-label="What sort of trays">
+  <div class="segmented two" role="group" aria-labelledby={`${id}-sort`}>
     <button
       type="button"
       aria-pressed={!modules}
@@ -133,8 +133,12 @@
   </div>
 
   {#if modules}
-    <p>How many cells does each tray have?</p>
-    <div class="row wrap" role="group" aria-label="Cells in each tray">
+    <div class="question">
+      <span class="question-text" id={`${id}-cells`}
+        >How many cells does each tray have?</span
+      >
+    </div>
+    <div class="chips" role="group" aria-label="Cells in each tray">
       {#each commonCellSizes as size (size)}
         <button
           type="button"
@@ -144,12 +148,13 @@
       {/each}
       <button
         type="button"
+        class="wide"
         aria-pressed={customCellSize != null}
         onclick={chooseCustomSize}>Another size</button
       >
     </div>
     {#if customCellSize != null}
-      <label>
+      <label class="custom-size">
         Cells in each tray
         <input
           inputmode="numeric"
@@ -162,42 +167,118 @@
         />
       </label>
       {#if cellsPerTray == null}
-        <p class="muted" id={`${id}-cell-size`}>
+        <p class="muted hint" id={`${id}-cell-size`}>
           Enter a whole number from 2 to 1,000.
         </p>
       {/if}
     {:else if cellsPerTray == null}
-      <p class="muted">Choose how many cells each tray has.</p>
+      <p class="muted hint">Choose how many cells each tray has.</p>
     {/if}
   {/if}
 
-  <p>How many trays?</p>
-  <div class="stepper">
-    <p class="stepper-value" aria-live="polite" data-testid="trays">
-      {asHalves(trays)}
-    </p>
-    <div class="stepper-buttons">
+  <div class="question">
+    <span class="question-text" id={`${id}-trays`}>How many trays?</span>
+  </div>
+  <div class="tray-count">
+    <button
+      type="button"
+      class="secondary"
+      aria-label="Half a tray fewer"
+      disabled={trays <= 0.5}
+      onclick={() => setTrays(trays - 0.5)}>−½</button
+    >
+    <output
+      class="tray-count-value"
+      aria-live="polite"
+      aria-labelledby={`${id}-trays`}
+      data-testid="trays">{asHalves(trays)}</output
+    >
+    <button
+      type="button"
+      class="secondary"
+      aria-label="Half a tray more"
+      disabled={trays >= mostTrays}
+      onclick={() => setTrays(trays + 0.5)}>+½</button
+    >
+  </div>
+  <div class="chips" role="group" aria-label="How many trays">
+    {#each [0.5, 1, 1.5, 2, 3, 4] as preset (preset)}
       <button
         type="button"
-        class="secondary"
-        aria-label="Half a tray fewer"
-        disabled={trays <= 0.5}
-        onclick={() => setTrays(trays - 0.5)}>−½</button
+        aria-pressed={trays === preset}
+        onclick={() => setTrays(preset)}>{asHalves(preset)}</button
       >
-      <button
-        type="button"
-        class="secondary"
-        aria-label="Half a tray more"
-        disabled={trays >= mostTrays}
-        onclick={() => setTrays(trays + 0.5)}>+½</button
-      >
-    </div>
-    <div class="row wrap" role="group" aria-label="How many trays">
-      {#each [0.5, 1, 1.5, 2, 3, 4] as preset (preset)}
-        <button type="button" class="secondary" onclick={() => setTrays(preset)}
-          >{asHalves(preset)}</button
-        >
-      {/each}
-    </div>
+    {/each}
   </div>
 </div>
+
+<style>
+  /* Its own grid, so it reads as one block of questions wherever it sits. */
+  .layout-picker {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .question {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+
+  .question:first-child {
+    margin-top: 0;
+  }
+
+  /* Asked in the same weight as the form's other questions, such as "Going into". */
+  .question-text {
+    font-weight: 600;
+  }
+
+  /* Small numbers sit several to a row rather than one huge button each. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .chips button {
+    flex: 0 0 auto;
+    min-width: 3.4rem;
+    min-height: 2.75rem;
+    padding-inline: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chips button.wide {
+    padding-inline: 1rem;
+  }
+
+  .custom-size input {
+    max-width: 10rem;
+  }
+
+  .hint {
+    margin: 0;
+  }
+
+  .tray-count {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .tray-count button {
+    min-width: 3.4rem;
+    min-height: 2.75rem;
+  }
+
+  .tray-count-value {
+    min-width: 3ch;
+    font-size: 1.9rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
