@@ -843,8 +843,11 @@
     text-align: left;
   }
 
+  /* The chosen card or row keeps its tint when hovered, rather than turning the solid blue of a chosen button. */
   .choice-card.selected,
-  .pick-row.selected {
+  .pick-row.selected,
+  .choice-card.selected:hover:not(:disabled),
+  .pick-row.selected:hover:not(:disabled) {
     border-color: var(--primary);
     background: color-mix(in srgb, var(--primary) 10%, var(--surface));
     box-shadow: inset 0 0 0 1px

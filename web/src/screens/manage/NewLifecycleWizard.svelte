@@ -1893,7 +1893,9 @@
     height: 100%;
   }
 
-  .origin-option[aria-pressed="true"] {
+  /* The chosen option keeps its look when hovered, rather than turning the solid blue of a chosen button. */
+  .origin-option[aria-pressed="true"],
+  .origin-option[aria-pressed="true"]:hover:not(:disabled) {
     border-color: var(--primary);
     box-shadow: 0 0 0 1px var(--primary);
     background: var(--surface);
