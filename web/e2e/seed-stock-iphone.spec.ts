@@ -1,3 +1,4 @@
+import { expectSelectedHoverContrast } from "./hover-contrast";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -144,6 +145,26 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
         ],
       });
     }
+    if (path === "/api/purchases" && method === "GET") {
+      return route.fulfill({
+        json: [
+          {
+            id: "invoice",
+            supplierName: "Moles Seeds",
+            reference: "INV-123",
+            purchasedOn: "2026-11-20",
+            lines: [
+              {
+                id: "seed-line",
+                kind: "Seed",
+                description: "50 seeds",
+                netCost: 5,
+              },
+            ],
+          },
+        ],
+      });
+    }
     if (path === "/api/seed-stock" && method === "GET") {
       return route.fulfill({ json: [currentStock()] });
     }
@@ -228,6 +249,18 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await expect(
     page.getByText("2 packets left", { exact: true }).last(),
   ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Link to a purchase invoice" })
+    .click();
+  const invoice = page.getByRole("button", { name: /INV-123/ });
+  await invoice.click();
+  await expectSelectedHoverContrast(invoice);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expectSelectedHoverContrast(
+    page.getByRole("button", { name: /50 seeds/ }),
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Record received passport" }).click();
   await page.getByRole("button", { name: "Save passport" }).click();
