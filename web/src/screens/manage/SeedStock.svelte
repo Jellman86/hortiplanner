@@ -41,7 +41,6 @@
   import ReadLabel from "../work/ReadLabel.svelte";
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
-  import LifecyclePathway from "./LifecyclePathway.svelte";
   import SeedStockDetail from "./SeedStockDetail.svelte";
 
   let {
@@ -51,7 +50,6 @@
     onStartBatch,
     onTrace,
     onOpenPurchase,
-    onOpenPurchases,
     onOpenLifecycle,
     onOpenPlant,
     onAsk,
@@ -62,7 +60,6 @@
     onStartBatch: (prefill: BatchPrefill) => void;
     onTrace?: (batchId: string) => void;
     onOpenPurchase?: (purchaseId: string) => void;
-    onOpenPurchases?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onOpenPlant?: (plantId: string) => void;
     onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
@@ -762,12 +759,6 @@
     </div>
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-    <LifecyclePathway
-      current={2}
-      summary="Seed from saved invoices lands here automatically. Check the plant, storage place and sow-by date, then sow straight from stock so balance and costs stay linked."
-      {onOpenPurchases}
-    />
 
     <div class="card toolbar">
       <div class="search-field">

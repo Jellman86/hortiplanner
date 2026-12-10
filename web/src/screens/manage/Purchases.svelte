@@ -85,7 +85,6 @@
   import HelpTip from "../HelpTip.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
   import WizardSteps from "../WizardSteps.svelte";
-  import LifecyclePathway from "./LifecyclePathway.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
   import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
@@ -97,7 +96,6 @@
     onStartBatch,
     onOpenSupplier,
     onOpenSeedStock,
-    onOpenSeedStockList,
     onOpenLifecycle,
     onAsk,
   }: {
@@ -107,7 +105,6 @@
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
-    onOpenSeedStockList?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
@@ -2360,11 +2357,6 @@
     <HubNav page="purchases" />
 
     <div class="stack">
-      <LifecyclePathway
-        current={1}
-        summary="Upload a supplier invoice to read and check it. The original file is kept automatically, and every seed line moves straight into Seed stock ready for sowing."
-        onOpenSeedStock={onOpenSeedStockList}
-      />
       <div class="purchases-hero card">
         <div class="purchases-hero-copy">
           <strong>

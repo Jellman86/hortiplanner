@@ -1080,33 +1080,6 @@ async function runUpgradedScreenAudit(
     `Seed In stock pill (${tag})`,
   );
 
-  // LifecyclePathway walkthrough toggle and grid check
-  const pathway = page.getByRole("region", {
-    name: "How stock moves through the nursery",
-  });
-  await expectInsideWidth(pathway, width, `Pathway (${tag})`);
-  const guideBtn = page.getByRole("button", {
-    name: helpCopy.pathway.toggleLabel,
-    exact: true,
-  });
-  await expectTouchHeight(guideBtn, `Pathway toggle (${tag})`);
-  await guideBtn.click();
-  const guideSteps = pathway.locator(".pathway-guide-step");
-  await expect(guideSteps).toHaveCount(4);
-  const [step0, step1, step2] = await Promise.all([
-    guideSteps.nth(0).boundingBox(),
-    guideSteps.nth(1).boundingBox(),
-    guideSteps.nth(2).boundingBox(),
-  ]);
-  expect(step0 && step1 && step2).not.toBeNull();
-  if (isPhone) {
-    expect(step1!.y).toBeGreaterThan(step0!.y + step0!.height - 2);
-  } else {
-    expect(Math.abs(step0!.y - step1!.y)).toBeLessThanOrEqual(2);
-    expect(step2!.y).toBeGreaterThan(step0!.y + step0!.height - 2);
-  }
-  await guideBtn.click();
-
   // Seed stock uses cards below container 56rem (375, 390, 768, 1024 with sidebar)
   const card0 = await expectInsideWidth(
     stockCards.nth(0),

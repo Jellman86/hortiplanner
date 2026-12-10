@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "Places (with a whole-bench plant health check that records suspected notifiable issues and places holds while Plant passports is on)", "Search" };
+        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "Places", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");
@@ -670,11 +670,13 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
+            "+ New menu (top bar on a desk, bottom bar on a phone, also Start something new on Record work, N outside fields; Growing offers Batch, Treatment and Move trays; the owner away from a bench station also sees available Office and Lists forms)",
             "Record work (Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))
         {
+            parts.Add("Plant health check wizard (+ New or the crop health alert starts with Where are you checking?; scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
             parts.Add(context.IsOwner
                 ? "Plant passports (Plant health register with Inspection readiness, Received passports, Issued passports, Consignments)"
                 : "Plant passports (Plant health register, Received passports)");

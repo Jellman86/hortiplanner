@@ -181,9 +181,6 @@
     onOpenPurchase={isOwner && isManageSectionOn("purchases")
       ? openPurchase
       : undefined}
-    onOpenPurchases={isOwner && isManageSectionOn("purchases")
-      ? () => onSection("purchases")
-      : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
     {onAsk}
@@ -202,7 +199,6 @@
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
-    onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenLifecycle={openLifecycle}
     {onAsk}
   />

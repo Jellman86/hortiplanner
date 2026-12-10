@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { helpCopy } from "../lib/helpCopy";
+  import { tooltip } from "../lib/tooltip.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import { groupNewItems, type NewItem, type NewItemId } from "../lib/newItems";
 
@@ -99,6 +101,7 @@
   aria-haspopup="menu"
   aria-expanded={expanded}
   aria-controls={id}
+  use:tooltip={variant === "bar" ? helpCopy.topbar.new : ""}
   onclick={toggle}
 >
   <span class:bottom-nav-icon={variant === "dock"} aria-hidden="true"
@@ -127,7 +130,7 @@
       close(false);
   }}
 >
-  <h2 id={`${id}-title`}>Start something new</h2>
+  <h2 id={`${id}-title`} role="presentation">Start something new</h2>
   <div class="new-menu-groups" role="none">
     {#each groups as { group, items: groupItems } (group)}
       <div
@@ -143,7 +146,7 @@
             class="secondary new-item"
             role="menuitem"
             tabindex="-1"
-              onclick={() => {
+            onclick={() => {
               close();
               onPick(item.id);
             }}

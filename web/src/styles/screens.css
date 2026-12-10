@@ -1214,54 +1214,6 @@ button.scan-camera {
   gap: 0.65rem;
 }
 
-.home-launchers-intro {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.home-launcher-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.home-launcher-btn {
-  justify-content: space-between;
-  width: 100%;
-  min-width: 0;
-  padding: 0.6rem 0.85rem;
-  text-align: left;
-}
-
-.home-launcher-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.home-launcher-label > svg {
-  flex: none;
-  color: var(--primary);
-}
-
-.home-launcher-lead {
-  justify-content: flex-start;
-}
-
-.home-launcher-badge {
-  flex: none;
-  padding: 0.14rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* Record work: Ask Hortiplanner, offered as a card when this person can ask. */
 .ask-card {
   display: flex;

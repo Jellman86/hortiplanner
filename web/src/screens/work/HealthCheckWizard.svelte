@@ -25,6 +25,8 @@
     stepOf,
   } from "../../lib/steps";
   import type { Schemas } from "../../lib/types";
+  import { helpCopy } from "../../lib/helpCopy";
+  import HelpTip from "../HelpTip.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import BenchHealthList from "./BenchHealthList.svelte";
   import Camera from "./Camera.svelte";
@@ -237,7 +239,13 @@
 {/snippet}
 
 <main class="stack health-wizard">
-  <h1>{titles[step - 1]}</h1>
+  <div class="health-heading">
+    <h1>{titles[step - 1]}</h1>
+    <HelpTip
+      topic="the plant health check"
+      text={helpCopy.terms.healthCheckWizard}
+    />
+  </div>
   <WizardSteps
     steps={titles}
     current={step}
@@ -371,6 +379,19 @@
 </main>
 
 <style>
+  .health-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .health-heading h1 {
+    margin: 0;
+  }
+  .health-heading :global(button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .health-wizard {
     overflow-wrap: anywhere;
   }

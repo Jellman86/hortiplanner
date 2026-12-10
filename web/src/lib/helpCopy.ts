@@ -2,13 +2,6 @@ import type { LifecycleStageFilter } from "./lifecycles";
 import type { PurchaseLineKind } from "./purchaseLines";
 import type { HubName, HubPage } from "./sections";
 
-export interface PathwayStepCopy {
-  id: 1 | 2 | 3 | 4;
-  title: string;
-  tooltip: string;
-  guide: string;
-}
-
 export const helpCopy = {
   sidebar: {
     brand: "Go back to Record work so you can scan a label or log a job.",
@@ -43,8 +36,7 @@ export const helpCopy = {
   topbar: {
     search:
       "Find any tray, batch, plant, bench or page by typing a few letters or a label code.",
-    newBatch:
-      "Start a new batch of plants from seed, cuttings or bought-in plugs.",
+    new: "Press N or choose New to start growing work or open a form you can use.",
     ask: "Ask a question in plain English about your plants, trays, places or recent nursery work.",
     bell: "See anything that needs a look today, including overdue jobs, plant health checks, botanical names, Xylella checks, low seed dates or missing costs.",
     account:
@@ -54,8 +46,6 @@ export const helpCopy = {
   home: {
     camera:
       "Use your phone or tablet camera to scan the code on a tray or bench label.",
-    startBatch:
-      "Sow seed, pot up bought-in plugs or strike cuttings and print the first tray label.",
     moveMany: "Move a group of trays to a new bench, tunnel or bed in one go.",
     printSheets:
       "Print a full A4 sheet of blank tray or place labels ready for the potting bench.",
@@ -67,14 +57,6 @@ export const helpCopy = {
       "Open Production to follow every crop currently growing across your benches.",
     benchReady:
       "Open Production filtered to trays that are marked ready to sell.",
-    sowFromSeedStore:
-      "Pick a packet from Seed store so the plant, supplier, lot number and seed cost fill in automatically.",
-    startFromInvoice:
-      "Choose a bought-in plant or seed line from a supplier invoice so its supplier, date and cost stay linked.",
-    takeCuttings:
-      "Start a new tray of cuttings and record which mother plant they came from.",
-    logSupplierInvoice:
-      "Open Purchases to upload a supplier invoice PDF or photo and log its items.",
   },
 
   overview: {
@@ -125,46 +107,6 @@ export const helpCopy = {
     jobs: "See nursery tasks due today or coming up, and tick them off when done.",
   } satisfies Record<HubPage, string>,
 
-  pathway: {
-    toggleLabel: "How the nursery flow works",
-    intro:
-      "Every crop follows the same four steps in Hortiplanner, so your costs, tray labels and UK Plant Passports stay joined up without typing things twice.",
-    steps: [
-      {
-        id: 1,
-        title: "Upload invoice",
-        tooltip:
-          "Step 1: Upload a supplier invoice or photo. Hortiplanner saves the receipt and sends seed lines into your seed store automatically.",
-        guide:
-          "Start in Buying by uploading a PDF, scan or photo of a supplier invoice. Hortiplanner keeps the receipt and automatically puts seed items into your Seed store.",
-      },
-      {
-        id: 2,
-        title: "Check seed stock",
-        tooltip:
-          "Step 2: Match seed packets to your plant list, check how many packets are left and fill in lot numbers or sow-by dates.",
-        guide:
-          "Open Seed store to check what is on the shelf, match each packet to a plant on your list and note the lot number, origin and sow-by date.",
-      },
-      {
-        id: 3,
-        title: "Sow and grow",
-        tooltip:
-          "Step 3: Sow a batch from seed or cuttings, print the tray label and record potting on, moves and losses as the crop grows.",
-        guide:
-          "Choose Sow from this seed or New batch to print tray labels. As staff pot on, move trays or note losses, Hortiplanner updates live counts and batch costs.",
-      },
-      {
-        id: 4,
-        title: "Sell and passport",
-        tooltip:
-          "Step 4: Record sales or build trade consignments. All batch details and plant health checks flow straight onto your UK Plant Passports.",
-        guide:
-          "When plants are ready to sell, create consignments or trade invoices. Because everything is linked back to the supplier invoice, UK Plant Passports and the plant health register fill in automatically.",
-      },
-    ] as readonly PathwayStepCopy[],
-  },
-
   terms: {
     provenanceGaps:
       "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
@@ -190,8 +132,8 @@ export const helpCopy = {
       "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
-    benchHealthCheck:
-      "Check every tray in this place in one go, marking them all at once if most share a finding. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose I suspect a notifiable pest or disease to record what you suspect and place the tray on a plant health hold. Follow the separate instructions to report it to APHA.",
+    healthCheckWizard:
+      "Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:
@@ -322,13 +264,6 @@ export const helpCopy = {
       "Send the live inspection checklist by email to yourself or a colleague so they know which trays, seeds or invoices need sorting.",
   },
 } as const;
-
-export function pathwayStep(id: 1 | 2 | 3 | 4): PathwayStepCopy {
-  return (
-    helpCopy.pathway.steps.find((step) => step.id === id) ??
-    helpCopy.pathway.steps[0]
-  );
-}
 
 export function milestoneStopHelp(label: string): string {
   return (helpCopy.terms.milestoneStops as Record<string, string>)[label] ?? "";
