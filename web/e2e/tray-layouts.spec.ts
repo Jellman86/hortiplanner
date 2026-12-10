@@ -84,7 +84,7 @@ test("pricking out into module trays records the trays and their cells", async (
   await page.getByRole("spinbutton", { name: "How many" }).blur();
 
   // Until a cell size is chosen, module trays can't be recorded.
-  await page.getByRole("button", { name: "Module trays" }).click();
+  await page.getByRole("button", { name: "Module trays", exact: true }).click();
   await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
   await page
     .getByRole("group", { name: "Cells in each tray" })

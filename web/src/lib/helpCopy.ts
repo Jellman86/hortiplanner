@@ -166,6 +166,8 @@ export const helpCopy = {
   },
 
   terms: {
+    trayLayout:
+      "Seed trays are open trays you sow into. Module trays have separate cells, and seedlings are pricked out into them before going into their own pots. Say how many trays the plants fill, in halves, and for module trays how many cells each one has. All of a variety's trays share one label and stay together, and this is kept as a record of how they were filled.",
     provenanceGaps:
       "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
     productionLayout:

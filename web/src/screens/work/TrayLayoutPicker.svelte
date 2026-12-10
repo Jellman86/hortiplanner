@@ -8,6 +8,8 @@
     mostTrays,
     suggestedTrays,
   } from "../../lib/trayLayout";
+  import { helpCopy } from "../../lib/helpCopy";
+  import HelpTip from "../HelpTip.svelte";
 
   let {
     trays = $bindable(1),
@@ -108,6 +110,10 @@
 </script>
 
 <div class="stack tray-layout">
+  <div class="heading-with-help">
+    <p>What sort of trays?</p>
+    <HelpTip topic="seed and module trays" text={helpCopy.terms.trayLayout} />
+  </div>
   <div class="segmented" role="group" aria-label="What sort of trays">
     <button
       type="button"
