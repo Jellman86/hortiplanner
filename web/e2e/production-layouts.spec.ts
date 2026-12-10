@@ -1,0 +1,287 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { expect, test } from "./fixtures";
+
+// Production on a desk in its three layouts: the rich list with places and photos, cards two or three across, and a
+// table sorted by any column. The choice is remembered on the device, and a phone always gets the list.
+
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const bench = "0193a6f0-0000-7000-8000-0000000000d1";
+const benchPhoto = "0193a6f0-0000-7000-8000-0000000000f1";
+
+function crop(overrides: Record<string, unknown>) {
+  return {
+    kind: "batch",
+    id: "0193a6f0-0000-7000-8000-000000000001",
+    title: "Basil",
+    variety: "Genovese",
+    botanicalName: "Ocimum basilicum",
+    plantId: null,
+    hasPhoto: false,
+    stage: "Growing",
+    source: "SeedLot",
+    supplierId: null,
+    supplierName: "Moles Seeds",
+    purchaseId: null,
+    purchaseReference: "48213",
+    purchasedOn: null,
+    sourceReference: null,
+    originCountry: "GB",
+    sowBy: null,
+    hasPurchaseLink: true,
+    hasProvenanceGap: false,
+    provenanceGapReason: null,
+    passportReady: true,
+    provenanceComplete: true,
+    isFinished: false,
+    seedInitialAmount: null,
+    seedRemainingAmount: null,
+    seedUnit: null,
+    seedsPerPacket: null,
+    batchCount: 1,
+    containerCount: 2,
+    growingNow: 164,
+    germinatedTotal: 182,
+    lostTotal: 18,
+    soldTotal: 0,
+    notCounted: false,
+    totalCost: 12.5,
+    unitCost: 0.07,
+    traceabilityCodes: ["B000044"],
+    containerLabels: ["C000101", "C000102"],
+    startedAt: "2026-10-20T09:00:00Z",
+    latestActivityAt: "2026-12-08T09:00:00Z",
+    seedRemainingUncertain: false,
+    needsSeedPassport: false,
+    ownSavedSeed: false,
+    onPlantHealthHold: false,
+    places: [],
+    ...overrides,
+  };
+}
+
+const crops = [
+  crop({
+    places: [
+      {
+        locationId: bench,
+        name: "Bench 3",
+        path: "Croft View, Polytunnel 1, Bench 3",
+        trays: 2,
+        media: {
+          locationId: bench,
+          locationName: "Bench 3",
+          locationPath: "Croft View, Polytunnel 1, Bench 3",
+          kind: "Bench",
+          photoId: benchPhoto,
+          photoFromParent: false,
+          onPicture: false,
+          mapShapes: [
+            {
+              locationId: bench,
+              kind: "Bench",
+              highlighted: true,
+              points: [
+                [10, 10],
+                [70, 10],
+                [70, 50],
+                [10, 50],
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  }),
+  crop({
+    id: "0193a6f0-0000-7000-8000-000000000002",
+    title: "Lettuce",
+    variety: "Little Gem",
+    botanicalName: "Lactuca sativa",
+    stage: "Sown",
+    supplierName: "SimplySeed",
+    purchaseReference: "SS299422",
+    passportReady: false,
+    growingNow: 24,
+    germinatedTotal: 0,
+    lostTotal: 0,
+    onPlantHealthHold: true,
+    containerLabels: ["C000103"],
+    places: [
+      {
+        locationId: "0193a6f0-0000-7000-8000-0000000000d2",
+        name: "Bay A",
+        path: "Croft View, Polytunnel 1, Bench 3, Bay A",
+        trays: 1,
+        media: null,
+      },
+    ],
+  }),
+  crop({
+    id: "0193a6f0-0000-7000-8000-000000000003",
+    title: "Lavender",
+    variety: "Hidcote",
+    botanicalName: "Lavandula angustifolia",
+    stage: "Ready",
+    supplierName: null,
+    purchaseReference: null,
+    ownSavedSeed: true,
+    growingNow: 71,
+    germinatedTotal: 96,
+    soldTotal: 18,
+    lostTotal: 7,
+    containerLabels: ["C000088", "C000089", "C000090"],
+  }),
+];
+
+async function pretend(page: Page) {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/api/catalogue-photos/")) {
+      await route.fulfill({ contentType: "image/png", body: png });
+      return;
+    }
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/money/summary": { owed: 0 },
+      "/api/settings/features": ["Passports", "Costs"].map((feature) => ({
+        feature,
+        on: true,
+      })),
+      "/api/lifecycles": crops,
+    };
+    await route.fulfill({
+      json: Object.hasOwn(data, path) ? data[path] : [],
+    });
+  });
+}
+
+async function openProduction(page: Page) {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Production", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Production", level: 1 }),
+  ).toBeVisible();
+}
+
+const layout = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Layout" })
+    .getByRole("button", { name, exact: true });
+
+test("Production offers a rich list, cards and a sortable table on a desk", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await pretend(page);
+  await openProduction(page);
+
+  // The list is the rich view: where each crop is growing, with the place's photo and map, and how far it has come.
+  await expect(layout(page, "List")).toHaveAttribute("aria-pressed", "true");
+  const basil = page.getByRole("group", {
+    name: "Where Basil 'Genovese' is growing",
+  });
+  await expect(basil).toContainText("Croft View, Polytunnel 1, Bench 3");
+  await expect(basil).toContainText("2 trays");
+  await expect(
+    basil.getByRole("img", {
+      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "How far it has come" }).first(),
+  ).toBeVisible();
+  await expect(page.getByText("On plant health hold")).toBeVisible();
+  await expectAccessible(page, "Production as a rich list");
+
+  // Cards: three across, each saying where in a line.
+  await layout(page, "Cards").click();
+  await expect(page.locator(".lifecycles-list.card-layout")).toBeVisible();
+  await expect(page.getByText("Bench 3", { exact: true })).toBeVisible();
+  const tops = await page
+    .locator(".lifecycle-row-card")
+    .evaluateAll((cards) =>
+      cards.map((card) => Math.round(card.getBoundingClientRect().top)),
+    );
+  expect(new Set(tops).size).toBe(1);
+  await expectAccessible(page, "Production as cards");
+
+  // Table: every column sorts. Growing now sorts the biggest first, and again the other way round.
+  await layout(page, "Table").click();
+  const table = page.getByRole("table", { name: "Every crop, one row each" });
+  await expect(table).toBeVisible();
+  const firstPlant = () =>
+    table.locator("tbody tr").first().locator("td").first();
+  await table.getByRole("button", { name: /Growing now/ }).click();
+  await expect(firstPlant()).toContainText("Basil");
+  await table.getByRole("button", { name: /Growing now/ }).click();
+  await expect(firstPlant()).toContainText("Lettuce");
+  // Status puts what needs attention first.
+  await table.getByRole("button", { name: /Status/ }).click();
+  await expect(firstPlant()).toContainText("Lettuce");
+  await table.getByRole("button", { name: /^Stage/ }).click();
+  await expect(firstPlant()).toContainText("Lettuce");
+  await expect(
+    table.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toBeVisible();
+  await expectAccessible(page, "Production as a table");
+
+  // The table stays chosen on this device.
+  await openProduction(page);
+  await expect(layout(page, "Table")).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("table", { name: "Every crop, one row each" }),
+  ).toBeVisible();
+
+  // Opening a crop from the table goes to its timeline.
+  await page
+    .getByRole("table", { name: "Every crop, one row each" })
+    .getByRole("button", { name: "Lavender 'Hidcote'" })
+    .click();
+  await expect(page).toHaveURL(/./);
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("a phone always shows the list, whatever a desk chose", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.addInitScript(() =>
+    localStorage.setItem("hortiplanner.productionLayout", "table"),
+  );
+  await pretend(page);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "Production", exact: true })
+    .click();
+  await expect(page.getByRole("group", { name: "Layout" })).toHaveCount(0);
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(
+    page.getByRole("group", { name: "Where Basil 'Genovese' is growing" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

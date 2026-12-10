@@ -5,6 +5,7 @@
   import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
   import Layers from "@lucide/svelte/icons/layers";
   import Link2 from "@lucide/svelte/icons/link-2";
+  import MapPin from "@lucide/svelte/icons/map-pin";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Plus from "@lucide/svelte/icons/plus";
   import RouteIcon from "@lucide/svelte/icons/route";
@@ -16,9 +17,13 @@
   import { isOn } from "../../lib/features.svelte";
   import {
     asNum,
+    badgeSortKey,
     formatLifecycleTitle,
     isGrowingLifecycleStage,
+    lifecycleBadges,
     lifecycleStageLabel,
+    lifecycleStageOrder,
+    milestoneStops,
     provenanceGapMessage,
     stageCounts,
     type LifecycleDetail,
@@ -33,9 +38,21 @@
   import { tooltip } from "../../lib/tooltip.svelte";
   import { money, type BatchPrefill } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
+  import DataTable from "../DataTable.svelte";
+  import type { Column } from "../../lib/table";
+  import { dayLabel } from "../../lib/dates";
+  import {
+    productionLayouts,
+    readProductionLayout,
+    shownLayout,
+    wideEnoughForLayouts,
+    writeProductionLayout,
+    type ProductionLayout,
+  } from "../../lib/productionLayout";
   import HubNav from "../HubNav.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
   import LifecycleTimeline from "./LifecycleTimeline.svelte";
+  import TimelinePlacePreview from "./TimelinePlacePreview.svelte";
   import NewLifecycleWizard from "./NewLifecycleWizard.svelte";
 
   let {
@@ -87,6 +104,15 @@
   let query = $state("");
   let wizardOpen = $state(false);
   let mobileToolsOpen = $state(false);
+  // List, cards or table, as this device last chose. A narrow screen always shows the list.
+  let layout = $state<ProductionLayout>(readProductionLayout());
+  let pageWidth = $state(0);
+  const shown = $derived(shownLayout(layout, pageWidth));
+
+  function chooseLayout(next: ProductionLayout) {
+    layout = next;
+    writeProductionLayout(next);
+  }
 
   let selected = $state<LifecycleRef | null>(null);
   let detail = $state<LifecycleDetail | null>(null);
@@ -282,9 +308,257 @@
     { key: "ready", label: "Ready", growing: true },
     { key: "sold", label: "Sold", growing: false },
   ];
+
+  const openItem = (item: LifecycleSummary) =>
+    openLifecycle({
+      kind: item.kind === "seed-stock" ? "seed-stock" : "batch",
+      id: item.id,
+    });
+
+  const placesOf = (item: LifecycleSummary) => item.places ?? [];
+  // The first place with a photo paints a faint wash behind the crop's card, as on the timeline.
+  const washOf = (item: LifecycleSummary) =>
+    placesOf(item).find((place) => place.media?.photoId)?.media ?? null;
+  const trays = (count: number | string) =>
+    `${count} ${asNum(count) === 1 ? "tray" : "trays"}`;
+  const placeWords = (item: LifecycleSummary) => {
+    const places = placesOf(item);
+    if (places.length === 0) return "";
+    return places.length === 1
+      ? places[0].name
+      : `${places[0].name} and ${places.length - 1} more`;
+  };
+
+  const badgesOf = (item: LifecycleSummary) =>
+    lifecycleBadges(item, batchPurposeBadge(item.purpose), isOn("Passports"));
+
+  /** A moment as the day it fell on, such as "Mon 8 Dec". */
+  function onDay(moment: string | null | undefined): string {
+    if (!moment) return "";
+    const at = new Date(moment);
+    if (Number.isNaN(at.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return dayLabel(
+      `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+    );
+  }
+
+  const counted = (value: number | string, notCounted: boolean) =>
+    notCounted && asNum(value) === 0
+      ? "Not counted"
+      : notCounted
+        ? `${value}+`
+        : String(value);
+
+  const seedLeft = (item: LifecycleSummary) =>
+    item.seedInitialAmount != null && item.seedUnit
+      ? formatSeedRemainingCompact(
+          item.seedRemainingAmount ?? 0,
+          item.seedUnit as Schemas["SeedStockUnit"],
+          item.seedRemainingUncertain,
+          item.seedStatus as Schemas["SeedStockStatus"] | null | undefined,
+        )
+      : "";
+
+  // Every column sorts: by what it says, or for stages and status by what matters most.
+  const tableColumns: Column<LifecycleSummary>[] = $derived([
+    {
+      label: "Plant",
+      value: (item) => formatLifecycleTitle(item),
+      cell: plantCell,
+    },
+    {
+      label: "Stage",
+      value: (item) => lifecycleStageOrder(item.stage),
+      text: (item) => lifecycleStageLabel(item.stage),
+      cell: stageCell,
+    },
+    {
+      label: "Growing now",
+      value: (item) => asNum(item.growingNow),
+      text: (item) =>
+        asNum(item.batchCount) === 0
+          ? ""
+          : counted(item.growingNow, item.notCounted),
+      numeric: true,
+      strong: true,
+    },
+    {
+      label: "Emerged",
+      value: (item) => asNum(item.germinatedTotal),
+      text: (item) =>
+        asNum(item.batchCount) === 0
+          ? ""
+          : asNum(item.germinatedTotal) > 0
+            ? String(item.germinatedTotal)
+            : item.notCounted
+              ? "Not counted"
+              : "None yet",
+      numeric: true,
+    },
+    { label: "Sold", value: (item) => asNum(item.soldTotal), numeric: true },
+    { label: "Lost", value: (item) => asNum(item.lostTotal), numeric: true },
+    {
+      label: "Where",
+      value: (item) => placesOf(item)[0]?.path ?? null,
+      text: placeWords,
+    },
+    {
+      label: "Status",
+      value: (item) => badgeSortKey(badgesOf(item)),
+      cell: statusCell,
+      tooltip: "Sorts crops needing attention first.",
+    },
+    {
+      label: "Seed left",
+      value: (item) =>
+        item.seedInitialAmount != null ? asNum(item.seedRemainingAmount) : null,
+      text: seedLeft,
+      numeric: true,
+    },
+    {
+      label: "Batches",
+      value: (item) => asNum(item.batchCount),
+      numeric: true,
+    },
+    {
+      label: "Trays",
+      value: (item) => asNum(item.containerCount),
+      numeric: true,
+    },
+    { label: "Supplier", value: (item) => item.supplierName },
+    { label: "Invoice", value: (item) => item.purchaseReference },
+    ...(isOwner
+      ? [
+          {
+            label: "Unit cost",
+            value: (item: LifecycleSummary) =>
+              item.unitCost == null ? null : asNum(item.unitCost),
+            text: (item: LifecycleSummary) =>
+              item.unitCost == null ? "" : money(asNum(item.unitCost)),
+            numeric: true,
+          },
+          {
+            label: "Total cost",
+            value: (item: LifecycleSummary) =>
+              item.totalCost == null ? null : asNum(item.totalCost),
+            text: (item: LifecycleSummary) =>
+              item.totalCost == null ? "" : money(asNum(item.totalCost)),
+            numeric: true,
+          },
+        ]
+      : []),
+    {
+      label: "Started",
+      value: (item) => item.startedAt,
+      nowrap: true,
+      text: (item) => onDay(item.startedAt),
+    },
+    {
+      label: "Last work",
+      value: (item) => item.latestActivityAt,
+      nowrap: true,
+      text: (item) => onDay(item.latestActivityAt),
+    },
+    {
+      label: "Trays and batches",
+      value: (item) =>
+        item.containerLabels[0] ?? item.traceabilityCodes[0] ?? null,
+      cell: codesCell,
+    },
+  ]);
 </script>
 
-<main class="page-wide stack lifecycles-screen">
+{#snippet plantCell(item: LifecycleSummary)}
+  <span class="table-plant lifecycle-table-plant">
+    <PlantThumb
+      url={item.hasPhoto && item.plantId
+        ? `/api/plants/${item.plantId}/photo`
+        : null}
+    />
+    <span>
+      <button
+        type="button"
+        class="link-button"
+        onclick={(event) => {
+          event.stopPropagation();
+          openItem(item);
+        }}>{formatLifecycleTitle(item)}</button
+      >
+      {#if item.botanicalName}<em class="muted lifecycle-table-sub"
+          >{item.botanicalName}</em
+        >{/if}
+    </span>
+  </span>
+{/snippet}
+
+{#snippet placesStrip(item: LifecycleSummary)}
+  <div
+    class="lifecycle-places"
+    role="group"
+    aria-label="Where {formatLifecycleTitle(item)} is growing"
+  >
+    {#each placesOf(item).slice(0, 3) as place (place.locationId)}
+      {#if place.media && (place.media.photoId || place.media.mapShapes.length > 0)}
+        <div class="lifecycle-place">
+          <TimelinePlacePreview media={place.media} stripOnly={true} />
+          <span class="muted lifecycle-place-trays">{trays(place.trays)}</span>
+        </div>
+      {:else}
+        <div class="lifecycle-place lifecycle-place-plain">
+          <span class="lifecycle-place-name">
+            <MapPin size={13} aria-hidden="true" />
+            {place.path}
+          </span>
+          <span class="muted lifecycle-place-trays">{trays(place.trays)}</span>
+        </div>
+      {/if}
+    {/each}
+    {#if placesOf(item).length > 3}
+      <span class="muted lifecycle-row-meta"
+        >And {placesOf(item).length - 3} more places.</span
+      >
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet stageCell(item: LifecycleSummary)}
+  <span
+    class="lifecycle-badge"
+    class:growing-badge={isGrowingLifecycleStage(item.stage)}
+    >{lifecycleStageLabel(item.stage)}</span
+  >
+{/snippet}
+
+{#snippet statusCell(item: LifecycleSummary)}
+  <span class="lifecycle-table-badges">
+    {#each badgesOf(item) as badge (badge.label)}
+      <span
+        class="lifecycle-badge"
+        class:ok={badge.tone === "ok"}
+        class:warn={badge.tone === "warn"}>{badge.label}</span
+      >
+    {/each}
+  </span>
+{/snippet}
+
+{#snippet codesCell(item: LifecycleSummary)}
+  <span class="lifecycle-code-chips">
+    {#each item.containerLabels.slice(0, 2) as label (label)}
+      <code class="lifecycle-code-chip">{label}</code>
+    {/each}
+    {#if item.containerLabels.length > 2}
+      <span class="muted">+{item.containerLabels.length - 2}</span>
+    {/if}
+    {#if item.containerLabels.length === 0}
+      {#each item.traceabilityCodes.slice(0, 1) as code (code)}
+        <code class="lifecycle-code-chip batch-chip">{code}</code>
+      {/each}
+    {/if}
+  </span>
+{/snippet}
+
+<main class="page-wide stack lifecycles-screen" bind:clientWidth={pageWidth}>
   <HubNav page="lifecycles" />
 
   {#if wizardOpen}
@@ -439,6 +713,22 @@
         />
       </div>
       <div class="lifecycles-toggles">
+        {#if pageWidth >= wideEnoughForLayouts}
+          <div class="segmented layout-switch" role="group" aria-label="Layout">
+            {#each productionLayouts as option (option.layout)}
+              <button
+                type="button"
+                aria-pressed={layout === option.layout}
+                onclick={() => chooseLayout(option.layout)}
+                >{option.label}</button
+              >
+            {/each}
+          </div>
+          <HelpTip
+            topic="the Production layouts"
+            text={helpCopy.terms.productionLayout}
+          />
+        {/if}
         <div class="toggle-with-help">
           <button
             type="button"
@@ -516,10 +806,21 @@
           </button>
         {/if}
       </section>
+    {:else if shown === "table"}
+      <div class="lifecycles-table">
+        <DataTable
+          rows={visibleItems}
+          columns={tableColumns}
+          key={(item) => `${item.kind}:${item.id}`}
+          caption="Every crop, one row each"
+          onSelect={openItem}
+        />
+      </div>
     {:else}
-      <ul class="lifecycles-list">
+      <ul class="lifecycles-list" class:card-layout={shown === "cards"}>
         {#each visibleItems as item (`${item.kind}:${item.id}`)}
           {@const growingStage = isGrowingLifecycleStage(item.stage)}
+          {@const wash = shown === "list" ? washOf(item) : null}
           {@const hasBatches = asNum(item.batchCount) > 0}
           {@const hasRemainingSeed =
             item.seedInitialAmount != null &&
@@ -530,7 +831,11 @@
             <article
               class="card lifecycle-row-card"
               class:growing-card={growingStage}
+              class:rich={shown === "list"}
             >
+              {#if wash}
+                <TimelinePlacePreview media={wash} washOnly={true} />
+              {/if}
               <div class="lifecycle-row-top">
                 <div class="lifecycle-row-id">
                   <PlantThumb
@@ -567,30 +872,13 @@
                   </div>
                 </div>
                 <div class="row lifecycle-row-badges">
-                  {#if item.ownSavedSeed}
-                    <span class="lifecycle-badge ok">Own-saved seed</span>
-                  {/if}
-                  {#if batchPurposeBadge(item.purpose)}
-                    <span class="lifecycle-badge"
-                      >{batchPurposeBadge(item.purpose)}</span
+                  {#each badgesOf(item) as badge (badge.label)}
+                    <span
+                      class="lifecycle-badge"
+                      class:ok={badge.tone === "ok"}
+                      class:warn={badge.tone === "warn"}>{badge.label}</span
                     >
-                  {/if}
-                  {#if item.hasProvenanceGap && (hasBatches || item.provenanceGapReason !== "MissingPlant")}
-                    <span class="lifecycle-badge warn">
-                      {provenanceGapMessage(
-                        item.provenanceGapReason,
-                        item.source,
-                      )}
-                    </span>
-                  {:else if item.passportReady}
-                    <span class="lifecycle-badge ok">Passport ready</span>
-                  {:else if item.provenanceComplete}
-                    <span class="lifecycle-badge ok">Provenance complete</span>
-                  {/if}
-                  {#if isOn("Passports") && item.needsSeedPassport}
-                    <span class="lifecycle-badge warn">Needs seed passport</span
-                    >
-                  {/if}
+                  {/each}
                   <span
                     class="lifecycle-badge"
                     class:growing-badge={growingStage}
@@ -598,6 +886,22 @@
                   >
                 </div>
               </div>
+
+              {#if shown === "list"}
+                <ol class="lifecycle-path" aria-label="How far it has come">
+                  {#each milestoneStops(item) as stop, index (index)}
+                    <li class="lifecycle-path-stop {stop.state}">
+                      <span class="lifecycle-path-dot" aria-hidden="true"
+                      ></span>
+                      {stop.label}{#if stop.state === "now"}<span
+                          class="visually-hidden">, where it is now</span
+                        >{:else if stop.state === "gap"}<span
+                          class="visually-hidden">, details missing</span
+                        >{/if}
+                    </li>
+                  {/each}
+                </ol>
+              {/if}
 
               {#if !hasBatches}
                 <dl class="seed-store-strip">
@@ -657,8 +961,24 @@
                   {/if}
                 </dl>
 
+                {#if shown === "list" && placesOf(item).length > 0}
+                  {@render placesStrip(item)}
+                {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
+                    {#if shown === "list"}
+                      <span class="muted lifecycle-row-meta"
+                        >Last work {onDay(item.latestActivityAt)}</span
+                      >
+                    {/if}
+                    {#if shown === "cards" && placeWords(item)}
+                      <span
+                        class="muted lifecycle-row-meta lifecycle-place-line"
+                      >
+                        <MapPin size={13} aria-hidden="true" />
+                        {placeWords(item)}
+                      </span>
+                    {/if}
                     {#if item.provenanceGapReason === "MissingPlant"}
                       <span class="seed-inline-prompt">
                         <Link2 size={14} aria-hidden="true" />
@@ -759,8 +1079,24 @@
                   {/if}
                 </div>
 
+                {#if shown === "list" && placesOf(item).length > 0}
+                  {@render placesStrip(item)}
+                {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
+                    {#if shown === "list"}
+                      <span class="muted lifecycle-row-meta"
+                        >Last work {onDay(item.latestActivityAt)}</span
+                      >
+                    {/if}
+                    {#if shown === "cards" && placeWords(item)}
+                      <span
+                        class="muted lifecycle-row-meta lifecycle-place-line"
+                      >
+                        <MapPin size={13} aria-hidden="true" />
+                        {placeWords(item)}
+                      </span>
+                    {/if}
                     {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
                       <div class="lifecycle-code-chips">
                         {#each item.containerLabels.slice(0, 4) as label (label)}
@@ -986,6 +1322,193 @@
     padding: 0;
     display: grid;
     gap: 0.75rem;
+  }
+
+  /* Two or three cards across, each the same height with its actions along the bottom. */
+  .lifecycles-list.card-layout {
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  }
+
+  .card-layout > li {
+    display: grid;
+  }
+
+  .card-layout .lifecycle-row-card {
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .card-layout .lifecycle-row-top {
+    flex-direction: column;
+  }
+
+  .card-layout .lifecycle-row-foot {
+    align-self: end;
+  }
+
+  .layout-switch {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  /* The list is the rich view: a larger photo, a faint wash of where the crop grows, and its places with photos and
+     map positions, as on the timeline. */
+  .lifecycle-row-card.rich {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .lifecycle-row-card.rich > :global(*:not(.timeline-place-wash):not(dialog)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .lifecycle-row-card.rich :global(.lifecycle-row-id .plant-thumb) {
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 0.7rem;
+  }
+
+  .lifecycle-path {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .lifecycle-path-stop {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .lifecycle-path-stop + .lifecycle-path-stop::before {
+    content: "";
+    width: 1.1rem;
+    height: 2px;
+    margin: 0 0.35rem;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .lifecycle-path-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+  }
+
+  .lifecycle-path-stop.done .lifecycle-path-dot {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+
+  .lifecycle-path-stop.now {
+    color: var(--text);
+  }
+
+  .lifecycle-path-stop.now .lifecycle-path-dot {
+    border-color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+  }
+
+  .lifecycle-path-stop.gap {
+    color: var(--warning);
+  }
+
+  .lifecycle-path-stop.gap .lifecycle-path-dot {
+    border-color: currentColor;
+    border-style: dashed;
+  }
+
+  .lifecycle-places {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .lifecycle-place {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .lifecycle-place > :global(.timeline-place-strip) {
+    flex: 1 1 18rem;
+  }
+
+  .lifecycle-place-plain {
+    justify-content: space-between;
+    padding-top: 0.35rem;
+    border-top: 1px dashed var(--line);
+  }
+
+  .lifecycle-place-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  .lifecycle-place-trays {
+    font-size: 0.8rem;
+  }
+
+  .lifecycle-place-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* The table is the compact view: tight rows, small photos and plain names, so more crops fit on screen. */
+  .lifecycles-table :global(.data-table th),
+  .lifecycles-table :global(.data-table td) {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.86rem;
+  }
+
+  .lifecycle-table-plant {
+    min-width: 12rem;
+  }
+
+  .lifecycle-table-plant :global(.plant-thumb) {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.4rem;
+  }
+
+  .lifecycle-table-plant .link-button {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text);
+    font-weight: 700;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .lifecycle-table-plant .link-button:hover {
+    text-decoration: underline;
+  }
+
+  .lifecycle-table-sub {
+    display: block;
+    font-size: 0.8rem;
+  }
+
+  .lifecycle-table-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    min-width: 9rem;
   }
 
   .lifecycle-row-card {

@@ -98,7 +98,12 @@ internal static class LifecycleModels
         BatchPurpose? Purpose = null,
         bool OwnSavedSeed = false,
         Guid? ParentBatchId = null,
-        string? ParentBatchCode = null);
+        string? ParentBatchCode = null,
+        IReadOnlyList<LifecyclePlace>? Places = null,
+        bool OnPlantHealthHold = false);
+
+    /// <summary>A place where some of a crop's trays are now, with its photo and map position when it has them.</summary>
+    internal sealed record LifecyclePlace(Guid LocationId, string Name, string Path, int Trays, TimelineLocationMedia? Media);
 
     internal sealed record LifecycleContainer(
         Guid ContainerId,
@@ -200,7 +205,9 @@ internal static class LifecycleModels
         HashSet<Guid> AnsweredSeedStockIds,
         HashSet<Guid> HeldBatchPassportIds,
         Dictionary<Guid, DateTimeOffset> LatestSeedAdjustmentAt,
-        bool PlacesMapEnabled = false);
+        bool PlacesMapEnabled = false,
+        Dictionary<Guid, Guid>? LocationByContainer = null,
+        LifecycleTimelineBuilder.LocationMediaResolver? PlaceMedia = null);
 
     internal sealed record PlantInfo(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool HasPhoto, bool IsArchived);
 

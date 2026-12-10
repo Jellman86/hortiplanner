@@ -279,6 +279,16 @@ public sealed class LifecycleTests(PostgresFixture database)
             .GetProperty("timeline").EnumerateArray().ToList();
 
         AssertRichTimeline(ownerTimeline, staffTimeline, purchaseId, receiptId, benchId, siteId, otherSiteId);
+
+        // The Production list says where the crop's trays are now, with the same photo and map as the timeline.
+        var listed = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation)).EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == stockId);
+        var bench = listed.GetProperty("places").EnumerateArray().Single(place => place.GetProperty("locationId").GetGuid() == benchId);
+        Assert.Equal("Bench A", bench.GetProperty("name").GetString());
+        Assert.Equal("Glasshouse 1, Bench A", bench.GetProperty("path").GetString());
+        Assert.Equal(1, bench.GetProperty("trays").GetInt32());
+        Assert.NotEqual(JsonValueKind.Null, bench.GetProperty("media").GetProperty("photoId").ValueKind);
+        Assert.False(listed.GetProperty("onPlantHealthHold").GetBoolean());
     }
 
     private static async Task<(Guid BatchId, Guid ContainerId)> SowWholePacketAsync(HttpClient owner, Guid plantId, Guid stockId, int daysAgo)

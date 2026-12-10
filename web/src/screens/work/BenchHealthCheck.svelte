@@ -65,6 +65,33 @@
   const count = $derived(
     `${checks.length} tray${checks.length === 1 ? "" : "s"}`,
   );
+  // Setting every tray at once, then changing the odd ones out, is quicker on a bench where most trays share a finding.
+  let sharedNote = $state("");
+  const needingNotes = $derived(
+    checks.filter(
+      (check) => check.outcome !== "Clear" && !check.findings.trim(),
+    ),
+  );
+  const allAre = (outcome: BenchChoice) =>
+    checks.length > 0 && checks.every((check) => check.outcome === outcome);
+
+  function markAll(outcome: BenchChoice) {
+    for (const check of checks) {
+      check.outcome = outcome;
+      check.problem = "";
+    }
+    problem = "";
+  }
+
+  function useSharedNote() {
+    const note = sharedNote.trim();
+    if (!note) return;
+    for (const check of needingNotes) {
+      check.findings = note;
+      check.problem = "";
+    }
+    problem = "";
+  }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -88,7 +115,9 @@
     const done: string[] = [];
 
     for (const check of checks) {
-      const findings = check.findings.trim() || null;
+      // An all-clear tray hides its note box, so a note left from an earlier choice isn't kept.
+      const findings =
+        check.outcome === "Clear" ? null : check.findings.trim() || null;
       let request = pending[check.id];
       if (
         request?.outcome !== check.outcome ||
@@ -145,8 +174,8 @@
     />
   </div>
   <p>
-    Every tray starts as all clear. Change any tray where you found something,
-    then save the check for them all at once.
+    Every tray starts as all clear. Mark them all at once if most share a
+    finding, change any tray that differs, then save the check for them all.
   </p>
   <p class="muted">
     A tray already on a plant health hold stays on hold until the owner records
@@ -155,6 +184,43 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   <form class="stack" onsubmit={save}>
+    <fieldset class="card stack bench-health-all" disabled={busy}>
+      <legend class="visually-hidden">Every tray at once</legend>
+      <span class="field-caption" id="bench-health-all-label"
+        >Mark every tray as</span
+      >
+      <div
+        class="segmented"
+        role="group"
+        aria-labelledby="bench-health-all-label"
+      >
+        {#each choices as choice (choice.outcome)}
+          <button
+            type="button"
+            aria-pressed={allAre(choice.outcome)}
+            onclick={() => markAll(choice.outcome)}>{choice.label}</button
+          >
+        {/each}
+      </div>
+      {#if needingNotes.length > 0}
+        <label>
+          A note for every tray still without one
+          <textarea
+            bind:value={sharedNote}
+            maxlength="1000"
+            placeholder="For example, aphids seen across the bench"></textarea>
+        </label>
+        <button
+          type="button"
+          class="secondary"
+          disabled={!sharedNote.trim()}
+          onclick={useSharedNote}
+          >Use this note on {needingNotes.length}
+          {needingNotes.length === 1 ? "tray" : "trays"}</button
+        >
+      {/if}
+    </fieldset>
+
     <fieldset class="stack bench-health-trays" disabled={busy}>
       <legend class="visually-hidden">What you found on each tray</legend>
       {#each checks as check (check.id)}

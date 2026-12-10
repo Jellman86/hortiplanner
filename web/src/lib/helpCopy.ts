@@ -168,6 +168,8 @@ export const helpCopy = {
   terms: {
     provenanceGaps:
       "This filters the list to crops missing a supplier invoice, a matched plant or a country of origin, which you need for UK Plant Passports.",
+    productionLayout:
+      "List shows each crop in full, with where it's growing, place photos and how far it has come. Cards fit two or three crops across. Table puts one crop on each line, and you can sort it by any column. This device remembers your choice, and phones always show the list.",
     includeFinished:
       "Show older crops that have already been sold, used up or finished alongside what is growing now.",
     openAphaTrace:
@@ -189,7 +191,7 @@ export const helpCopy = {
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     benchHealthCheck:
-      "Check every tray in this place in one go. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose Report to APHA only for a suspected notifiable pest or disease: that tray goes on a plant health hold until an inspector clears it.",
+      "Check every tray in this place in one go, marking them all at once if most share a finding. Choose Minor problem for everyday trouble such as aphids, mildew or damping off: it's noted on that tray and nothing is held. Choose Report to APHA only for a suspected notifiable pest or disease: that tray goes on a plant health hold until an inspector clears it.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:

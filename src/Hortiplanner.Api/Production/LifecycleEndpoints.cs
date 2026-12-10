@@ -178,12 +178,18 @@ internal static class LifecycleEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var placesMapEnabled = await db.IsOnAsync(NurseryFeature.PlacesMap, cancellationToken);
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
+        var locationByContainer = placements
+            .Where(pair => pair.Value.LocationId is not null)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.LocationId!.Value);
+        var placeMedia = locationByContainer.Count == 0 ? null : await LifecycleTimelineBuilder.LocationMediaResolver.LoadAsync(placesMapEnabled, db, cancellationToken);
 
         return new OverviewData(
             shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, costings,
             settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
             holds.Select(h => h.ContainerId).ToHashSet(), holds.SelectMany(h => h.BatchIds).ToHashSet(), activeBatchIds,
-            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled);
+            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled,
+            locationByContainer, placeMedia);
     }
 
     internal static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
@@ -546,7 +552,7 @@ internal static class LifecycleEndpoints
             totalCost, unitCost,
             batches.Select(b => b.TraceabilityCode).OrderBy(c => c, StringComparer.Ordinal).ToList(),
             metrics.ContainerLabels, startedAt, latestAt, stock.RemainingUncertain, needsSeedPassport,
-            stock.Status.ToString(), purpose, stock.OwnSavedSeed, stock.ParentBatchId, stock.ParentBatchCode);
+            stock.Status.ToString(), purpose, stock.OwnSavedSeed, stock.ParentBatchId, stock.ParentBatchCode, metrics.Places, metrics.HasHealthHold);
     }
 
     private static BatchPurpose ResolveGroupPurpose(List<Batch> batches) =>
@@ -604,7 +610,7 @@ internal static class LifecycleEndpoints
             null, null, null, null,
             1, metrics.ContainerCount, metrics.GrowingNow, metrics.GerminatedTotal, metrics.LostTotal, metrics.SoldTotal,
             metrics.AnyNotCounted, totalCost, unitCost, [batch.TraceabilityCode], metrics.ContainerLabels,
-            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport, null, batch.Purpose);
+            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport, null, batch.Purpose, Places: metrics.Places, OnPlantHealthHold: metrics.HasHealthHold);
     }
 
     private static DateTimeOffset? MaxNullable(DateTimeOffset? a, DateTimeOffset? b) => (a, b) switch
@@ -805,7 +811,8 @@ internal static class LifecycleEndpoints
         bool HasHealthHold,
         List<string> ContainerLabels,
         DateTimeOffset? FirstAt,
-        DateTimeOffset? LatestAt);
+        DateTimeOffset? LatestAt,
+        List<LifecyclePlace> Places);
 
     private static BatchGroupMetrics ComputeBatchGroupMetrics(List<Batch> batches, OverviewData data)
     {
@@ -831,7 +838,27 @@ internal static class LifecycleEndpoints
             hasHold,
             labels,
             firstAt == default ? null : firstAt,
-            latestAt == default ? null : latestAt);
+            latestAt == default ? null : latestAt,
+            PlacesOf(containerIds, data));
+    }
+
+    // Where the crop's trays are now, the place holding most trays first.
+    private static List<LifecyclePlace> PlacesOf(List<Guid> containerIds, OverviewData data)
+    {
+        if (data.LocationByContainer is not { } locations || data.PlaceMedia is not { } media)
+        {
+            return [];
+        }
+
+        return [.. containerIds
+            .Select(id => locations.TryGetValue(id, out var location) ? (Guid?)location : null)
+            .OfType<Guid>()
+            .GroupBy(location => location)
+            .Select(group => (Id: group.Key, Path: media.PathOf(group.Key), Trays: group.Count()))
+            .Where(place => place.Path is not null)
+            .OrderByDescending(place => place.Trays)
+            .ThenBy(place => place.Path, StringComparer.Ordinal)
+            .Select(place => new LifecyclePlace(place.Id, media.NameOf(place.Id)!, place.Path!, place.Trays, media.Resolve(place.Id)))];
     }
 
     private static LifecycleStage ResolveStage(bool hasActiveSeedRemaining, BatchGroupMetrics metrics)
