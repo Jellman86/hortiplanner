@@ -15,6 +15,7 @@
     session,
     openers,
     onOpened,
+    compact = false,
     sourcesOnPhonesOnly = false,
   }: {
     session: AskSession;
@@ -23,6 +24,7 @@
     onOpened?: () => void;
     /** Whether the records an answer looked at are listed elsewhere on a desk. */
     sourcesOnPhonesOnly?: boolean;
+    compact?: boolean;
   } = $props();
 
   let list = $state<HTMLOListElement | null>(null);
@@ -35,10 +37,16 @@
     const behavior = settled ? "smooth" : "auto";
     settled = true;
     void tick().then(() => {
-      const scroller = list?.closest("[data-ask-scroll]");
+      const scroller = compact ? list?.closest("[data-ask-scroll]") : null;
 
       if (scroller) {
-        scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+        const newest = list?.lastElementChild;
+        if (newest) {
+          const top =
+            newest.getBoundingClientRect().top -
+            scroller.getBoundingClientRect().top;
+          scroller.scrollTo({ top: scroller.scrollTop + top - 16, behavior });
+        }
       } else if (session.lines.length > 0) {
         list?.lastElementChild?.scrollIntoView({ block: "end", behavior });
       }

@@ -814,3 +814,146 @@ button.danger:hover:not(:disabled) {
 .calendar-grid button:disabled {
   opacity: 0.35;
 }
+
+.ask-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+dialog.ask-panel:not([open]) {
+  display: none;
+}
+
+.ask-panel::backdrop {
+  background: rgb(15 27 20 / 24%);
+}
+
+:root:has(dialog.ask-panel[open]) {
+  overflow: hidden;
+}
+
+.ask-panel-header,
+.ask-panel-footer {
+  flex: none;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface);
+}
+
+.ask-panel-header {
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+}
+
+.ask-panel-footer {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.ask-panel-title,
+.ask-panel-title h2,
+.ask-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ask-panel-title {
+  justify-content: space-between;
+  margin-bottom: 0.3rem;
+}
+
+.ask-panel-title h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.ask-panel-actions {
+  flex-wrap: wrap;
+}
+
+.ask-panel-actions .link-button {
+  font-size: 0.8rem;
+  padding-inline: 0.5rem;
+}
+
+.ask-panel :is(button, .ask-camera, a.small-button) {
+  min-height: 44px;
+}
+
+.ask-panel .ask-composer {
+  position: static;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.ask-panel .ask-context .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ask-panel .ask-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.85rem;
+}
+
+.ask-panel-empty {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ask-panel-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ask-panel .ask-answer {
+  padding: 0.8rem;
+}
+
+.ask-panel .ask-line {
+  scroll-margin-bottom: 0;
+}
+
+@media (max-width: 639.98px) {
+  .ask-panel {
+    width: 100%;
+    border: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .with-sidebar.ask-docked {
+    --ask-panel-width: clamp(340px, 30vw, 420px);
+  }
+
+  .with-sidebar.ask-docked .content {
+    margin-inline-end: var(--ask-panel-width);
+  }
+
+  .with-sidebar.ask-docked .topbar {
+    right: var(--ask-panel-width);
+  }
+
+  aside.ask-panel {
+    width: var(--ask-panel-width);
+  }
+}

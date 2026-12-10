@@ -101,6 +101,15 @@
   import StartBatch from "./work/StartBatch.svelte";
   import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
   import Ask from "./Ask.svelte";
+  import AskPanel from "./ask/AskPanel.svelte";
+  import {
+    askPanel,
+    closeAskPanel,
+    isAskShortcut,
+    openAskPanel,
+    toggleAskPanel,
+  } from "../lib/askPanel.svelte";
+  import { describePage } from "../lib/pageContext.svelte";
   import type { AskOpeners } from "./ask/askOpen";
   import { AskSession } from "../lib/askSession.svelte";
   import Search from "./Search.svelte";
@@ -627,6 +636,11 @@
 
   /** Goes where a search result leads, afresh even if that screen is already open. */
   function goTo(target: SearchTarget) {
+    if (target.kind === "action" && target.action === "ask") {
+      if (view.name !== "ask") openAskPanel();
+      return;
+    }
+
     done = null;
     notice = "";
     problem = "";
@@ -1043,16 +1057,57 @@
       : {}),
   });
 
+  describePage(() => ({
+    page:
+      view.name === "manage" && view.section
+        ? sectionLabel(view.section)
+        : screenTitles[view.name],
+  }));
+
+  const canShowAskPanel = $derived(
+    assistant.canAsk && !atBench && view.name !== "ask",
+  );
+  const showingAskPanel = $derived(canShowAskPanel && askPanel.open);
+
+  $effect(() => {
+    if (canShowAskPanel && askPanel.about) {
+      askSession.pin(askPanel.about);
+      askPanel.about = null;
+    }
+  });
+
+  function askKey(event: KeyboardEvent) {
+    if (!canShowAskPanel || event.defaultPrevented) return;
+    if (isAskShortcut(event)) {
+      event.preventDefault();
+      if (!event.repeat) toggleAskPanel();
+    } else if (
+      event.key === "Escape" &&
+      showingAskPanel &&
+      !document.querySelector("dialog[open]")
+    ) {
+      closeAskPanel();
+    }
+  }
+
+  async function openFullAskPage() {
+    view = { name: "ask" };
+    await tick();
+    document.querySelector<HTMLElement>(".ask h1")?.focus();
+  }
+
   // Ask Hortiplanner about something on screen, when this person can ask and isn't at a shared bench.
   const askAbout = $derived(
     assistant.canAsk && !atBench
       ? (about: AskAbout) => {
           askSession.pin(about);
-          view = { name: "ask" };
+          openAskPanel();
         }
       : undefined,
   );
 </script>
+
+<svelte:window onkeydown={askKey} />
 
 <!-- Ask Hortiplanner about what's on screen, wherever it can be asked: one way in for trays, plants and photos. -->
 {#snippet screen()}
@@ -1548,7 +1603,7 @@
     {#key fresh}{@render screen()}{/key}
   </div>
 {:else}
-  <div class="with-sidebar" class:collapsed>
+  <div class="with-sidebar" class:collapsed class:ask-docked={showingAskPanel}>
     <Sidebar
       {me}
       {collapsed}
@@ -1599,7 +1654,11 @@
               aria-label="Ask Hortiplanner"
               use:tooltip={helpCopy.topbar.ask}
               aria-current={view.name === "ask" ? "page" : undefined}
-              onclick={() => (view = { name: "ask" })}
+              aria-expanded={showingAskPanel}
+              aria-controls={showingAskPanel ? "ask-panel" : undefined}
+              onclick={() => {
+                if (canShowAskPanel) toggleAskPanel();
+              }}
             >
               <Sparkles size={17} aria-hidden="true" /><span
                 class="topbar-words">Ask Hortiplanner</span
@@ -1642,6 +1701,13 @@
       {/if}
       {#key fresh}{@render screen()}{/key}
     </div>
+    {#if showingAskPanel}
+      <AskPanel
+        session={askSession}
+        openers={askOpeners}
+        onFullPage={openFullAskPage}
+      />
+    {/if}
     <BottomNav
       {me}
       current={currentHub === "production"

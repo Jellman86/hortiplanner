@@ -192,7 +192,9 @@
   <div class="ask-layout">
     <section class="ask-conversation" aria-label="Conversation">
       <div class="title-row">
-        <h1><Sparkles size={26} aria-hidden="true" /> Ask Hortiplanner</h1>
+        <h1 tabindex="-1">
+          <Sparkles size={26} aria-hidden="true" /> Ask Hortiplanner
+        </h1>
         {#if saving}
           <div class="row">
             {#if session.lines.length > 0 || session.conversationId}
