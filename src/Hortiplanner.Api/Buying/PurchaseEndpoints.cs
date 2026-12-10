@@ -326,7 +326,7 @@ internal static class PurchaseEndpoints
         }
 
         // Serialise voids from this supplier so two copies cannot both turn each other into the last live copy.
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended('purchase-void:' || {purchase.SupplierId.ToString()}, 0))", cancellationToken);
 
         var (linkedStock, openStock, refused) = await CheckVoidAsync(purchase, db, cancellationToken);
