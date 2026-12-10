@@ -3,7 +3,6 @@ import {
   parseProductionLayout,
   readProductionLayout,
   shownLayout,
-  wideEnoughForLayouts,
   writeProductionLayout,
 } from "./productionLayout";
 
@@ -18,8 +17,8 @@ describe("production layout", () => {
   });
 
   it("shows the list when there isn't room for cards or a table", () => {
-    expect(shownLayout("table", wideEnoughForLayouts - 1)).toBe("list");
-    expect(shownLayout("cards", wideEnoughForLayouts)).toBe("cards");
+    expect(shownLayout("table", false)).toBe("list");
+    expect(shownLayout("cards", true)).toBe("cards");
   });
 
   it("remembers the choice on this device, and copes when storage is refused", () => {

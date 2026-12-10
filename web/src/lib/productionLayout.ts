@@ -10,8 +10,12 @@ export const productionLayouts: { layout: ProductionLayout; label: string }[] =
 
 const storageKey = "hortiplanner.productionLayout";
 
-/** Below this width there's room for one card, and a table would need scrolling, so it's always the list. */
-export const wideEnoughForLayouts = 896;
+/**
+ * Narrower than this (a phone, or a tablet held upright) there's room for one card beside the sidebar, and a table
+ * would need scrolling, so it's always the list. It's a media query on the window rather than a measurement of the
+ * page: measuring the page fed back into itself when a new layout brought a scrollbar in or out.
+ */
+export const wideEnoughForLayouts = "(min-width: 1100px)";
 
 export function parseProductionLayout(value: unknown): ProductionLayout {
   return value === "cards" || value === "table" ? value : "list";
@@ -37,7 +41,7 @@ export function writeProductionLayout(layout: ProductionLayout) {
 /** What the page shows: the chosen layout when there's room, otherwise the list. */
 export function shownLayout(
   chosen: ProductionLayout,
-  width: number,
+  wide: boolean,
 ): ProductionLayout {
-  return width >= wideEnoughForLayouts ? chosen : "list";
+  return wide ? chosen : "list";
 }

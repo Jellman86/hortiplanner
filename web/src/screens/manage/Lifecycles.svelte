@@ -106,8 +106,15 @@
   let mobileToolsOpen = $state(false);
   // List, cards or table, as this device last chose. A narrow screen always shows the list.
   let layout = $state<ProductionLayout>(readProductionLayout());
-  let pageWidth = $state(0);
-  const shown = $derived(shownLayout(layout, pageWidth));
+  let wide = $state(matchMedia(wideEnoughForLayouts).matches);
+  const shown = $derived(shownLayout(layout, wide));
+
+  onMount(() => {
+    const query = matchMedia(wideEnoughForLayouts);
+    const changed = () => (wide = query.matches);
+    query.addEventListener("change", changed);
+    return () => query.removeEventListener("change", changed);
+  });
 
   function chooseLayout(next: ProductionLayout) {
     layout = next;
@@ -558,7 +565,7 @@
   </span>
 {/snippet}
 
-<main class="page-wide stack lifecycles-screen" bind:clientWidth={pageWidth}>
+<main class="page-wide stack lifecycles-screen">
   <HubNav page="lifecycles" />
 
   {#if wizardOpen}
@@ -713,7 +720,7 @@
         />
       </div>
       <div class="lifecycles-toggles">
-        {#if pageWidth >= wideEnoughForLayouts}
+        {#if wide}
           <div class="segmented layout-switch" role="group" aria-label="Layout">
             {#each productionLayouts as option (option.layout)}
               <button
