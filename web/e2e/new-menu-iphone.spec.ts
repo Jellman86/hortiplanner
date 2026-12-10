@@ -1,3 +1,4 @@
+import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { pretendNursery } from "./pretendNursery";
 
@@ -18,6 +19,7 @@ test("the bottom bar's New button opens a sheet", async ({ page }) => {
   ).toHaveCount(0);
   const sheet = await menu.boundingBox();
   expect(sheet!.y + sheet!.height).toBeGreaterThan(810);
+  await expectAccessible(page, "The New menu's sheet on a phone");
   await page.getByRole("button", { name: "Close this menu" }).click();
   await expect(menu).toBeHidden();
   await trigger.click();

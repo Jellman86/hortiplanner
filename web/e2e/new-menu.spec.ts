@@ -1,3 +1,4 @@
+import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { nurseryId, pretendNursery, type Examination } from "./pretendNursery";
 
@@ -13,6 +14,8 @@ test("the New menu opens by click and by N, and closes by keyboard and outside c
   const batch = menu.getByRole("menuitem", { name: /^Batch Sow seed/ });
   await trigger.click();
   await expect(batch).toBeFocused();
+  await expectAccessible(page, "The New menu on a desk");
+  await expect(menu).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await expect(menu.getByRole("menuitem", { name: "Job" })).toBeFocused();
   await page.keyboard.press("Home");
