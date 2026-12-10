@@ -189,6 +189,19 @@ test("a seed packet photo fills in New batch, to check before starting", async (
   await expect(
     page.getByText("The packet says it holds approx. 25 seeds."),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Module trays", exact: true }).click();
+  await page.getByRole("button", { name: "104", exact: true }).click();
+  await page
+    .getByRole("group", { name: "How many trays" })
+    .getByRole("button", { name: "1½", exact: true })
+    .click();
+  await expect(page.getByTestId("trays")).toHaveText("1½");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.goBack();
+  await expect(page.getByTestId("trays")).toHaveText("1½");
+  await expect(
+    page.getByRole("button", { name: "Module trays", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Next" }).click();
 
   // Where from: filled in and marked, until changed.

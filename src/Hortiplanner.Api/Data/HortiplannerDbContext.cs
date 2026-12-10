@@ -680,7 +680,14 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
         modelBuilder.Entity<Container>(entity =>
         {
-            entity.ToTable(table => table.HasCheckConstraint("ck_containers_kind", $"kind IN ({containerKinds})"));
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("ck_containers_kind", $"kind IN ({containerKinds})");
+                table.HasCheckConstraint("ck_containers_trays", "trays IS NULL OR (trays BETWEEN 0.5 AND 99 AND trays * 2 = floor(trays * 2))");
+                table.HasCheckConstraint("ck_containers_cells_per_tray", "cells_per_tray IS NULL OR cells_per_tray BETWEEN 2 AND 1000");
+                table.HasCheckConstraint("ck_containers_layout", "(trays IS NULL AND cells_per_tray IS NULL) OR (kind = 'Tray' AND trays IS NOT NULL)");
+            });
+            entity.Property(e => e.Trays).HasPrecision(4, 1);
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.LabelCode).HasColumnType("citext");
             entity.Property(e => e.Kind).HasConversion<string>();

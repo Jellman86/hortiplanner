@@ -56,6 +56,8 @@
   import PlantThumb from "./PlantThumb.svelte";
   import ReadLabel from "./ReadLabel.svelte";
   import Stepper from "./Stepper.svelte";
+  import TrayLayoutPicker from "./TrayLayoutPicker.svelte";
+  import { layoutForRequest, trayLayoutText } from "../../lib/trayLayout";
   import SowByPicker from "./SowByPicker.svelte";
   import SupplierRegistrations from "./SupplierRegistrations.svelte";
   import SeedPassportFields from "./SeedPassportFields.svelte";
@@ -311,6 +313,12 @@
   let locationId = $state("");
   let potSizeId = $state("");
   let containerKind = $state<Schemas["ContainerKind"]>("Tray");
+  let trays = $state(1);
+  let traysChosen = $state(false);
+  let moduleTrays = $state(false);
+  let customCellSize = $state<string | null>(null);
+  let cellsPerTray = $state<number | null>(null);
+  let layoutComplete = $state(true);
   // Grown here starts as Great Britain; bought-in plants must have their origin chosen.
   let originCountry = $state("GB");
   let otherCountry = $state(false);
@@ -572,7 +580,8 @@
         : sownAs === "About"
           ? aboutSeeds >= 1
           : true) &&
-      (!usedExceedsRemaining || leaveOverdrawUnmeasured),
+      (!usedExceedsRemaining || leaveOverdrawUnmeasured) &&
+      (containerKind !== "Tray" || layoutComplete),
   );
 
   $effect(() => {
@@ -1121,7 +1130,11 @@
       { name: "Plant", value: chosenName, stage: 1 },
       {
         name: counting ? "How many" : "Seed sown",
-        value: `${counting ? quantity : sowing}, in a ${containerKinds[containerKind].toLowerCase()}${potSize ? `, ${potSize}` : ""}`,
+        value: `${counting ? quantity : sowing}, ${
+          (containerKind === "Tray"
+            ? trayLayoutText(trays, cellsPerTray)?.replace(/^In /, "in ")
+            : null) ?? `in a ${containerKinds[containerKind].toLowerCase()}`
+        }${potSize ? `, ${potSize}` : ""}`,
         stage: 2,
         field: !seed
           ? undefined
@@ -1423,6 +1436,7 @@
                 source === "Cuttings" && motherId ? motherId : null,
               originCountry,
               containerKind,
+              ...layoutForRequest(containerKind, trays, cellsPerTray),
               locationId: locationId || null,
               potSizeId: potSizeId || null,
               purchaseLineId: chosenStock
@@ -1896,6 +1910,17 @@
             <option value="GardenBed">Garden bed</option>
           </select>
         </label>
+        {#if containerKind === "Tray"}
+          <TrayLayoutPicker
+            bind:trays
+            bind:traysChosen
+            bind:modules={moduleTrays}
+            bind:customCellSize
+            bind:cellsPerTray
+            bind:complete={layoutComplete}
+            plants={counting ? quantity : null}
+          />
+        {/if}
         <label>
           Pot size
           <select bind:value={potSizeId}>

@@ -670,7 +670,7 @@ internal static partial class AssistantEndpoints
         var parts = new List<string>
         {
             $"Production ({string.Join(", ", production)})",
-            "Record work (Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "Record work (Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose, trays recorded as seed or module trays with a whole number of cells from 2 to 1,000 for module trays and a tray count in halves, also asked when pricking out or potting on into a tray, with manual tray counts kept when returning to those questions and the layout shown in recent work" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))

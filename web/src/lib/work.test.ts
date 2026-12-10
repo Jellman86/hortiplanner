@@ -206,6 +206,19 @@ describe("repeatOf", () => {
     expect(repeat?.body.eventId).not.toBe("e1");
   });
 
+  it("fills the same trays again", () => {
+    const repeat = repeatOf(action({ trays: 1.5, cellsPerTray: 104 }));
+
+    expect(repeat?.body).toMatchObject({ trays: 1.5, cellsPerTray: 104 });
+  });
+
+  it("leaves the trays out when none were recorded", () => {
+    const repeat = repeatOf(action({}));
+
+    expect(repeat?.body).not.toHaveProperty("trays");
+    expect(repeat?.body).not.toHaveProperty("cellsPerTray");
+  });
+
   it("repeats a loss on the same container with a positive quantity", () => {
     const repeat = repeatOf(loss);
 
@@ -363,4 +376,16 @@ describe("retry identities", () => {
     expect(retainIdentity(later, first)).toEqual(first);
     expect(retainIdentity(later, null)).toEqual(later);
   });
+});
+
+it.each([
+  "Sown",
+  "Received",
+  "CuttingsTaken",
+  "PottedOn",
+  "PrickedOut",
+] as const)("describes the tray layout for %s", (type) => {
+  expect(
+    describeRecent(action({ type, trays: "1.5", cellsPerTray: 104 })),
+  ).toMatch(/\. In 1½ module trays of 104 cells\.$/);
 });
