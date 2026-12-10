@@ -102,7 +102,9 @@
     container
       ? trayLayoutText(
           container.trays == null ? null : Number(container.trays),
-          container.cellsPerTray == null ? null : Number(container.cellsPerTray),
+          container.cellsPerTray == null
+            ? null
+            : Number(container.cellsPerTray),
         )
       : null,
   );

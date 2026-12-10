@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trayLayoutText } from "./trayLayout";
+import { layoutForRequest, suggestedTrays, trayLayoutText } from "./trayLayout";
 
 describe("trayLayoutText", () => {
   it.each([
@@ -12,5 +12,37 @@ describe("trayLayoutText", () => {
     [null, null, null],
   ])("reads %s trays of %s cells as a sentence", (trays, cells, expected) => {
     expect(trayLayoutText(trays, cells)).toBe(expected);
+  });
+});
+
+describe("suggestedTrays", () => {
+  it.each([
+    [200, 104, 2],
+    [150, 104, 1.5],
+    [30, 60, 0.5],
+    [null, 60, 1],
+    [200, null, 1],
+  ])(
+    "puts %s plants in %s-cell trays as %s trays",
+    (plants, cells, expected) => {
+      expect(suggestedTrays(plants, cells)).toBe(expected);
+    },
+  );
+});
+
+describe("layoutForRequest", () => {
+  it("sends nothing unless the plants go into a tray", () => {
+    expect(layoutForRequest("PotGroup", 2, 60)).toEqual({});
+  });
+
+  it("sends seed trays without cells", () => {
+    expect(layoutForRequest("Tray", 1.5, null)).toEqual({ trays: 1.5 });
+  });
+
+  it("sends module trays with their cells", () => {
+    expect(layoutForRequest("Tray", 2, 104)).toEqual({
+      trays: 2,
+      cellsPerTray: 104,
+    });
   });
 });
