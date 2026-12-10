@@ -215,7 +215,13 @@ internal static partial class WorkEndpoints
 
             db.Add(passport);
         }
-        var container = new Container { LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken), Kind = request.ContainerKind };
+        var container = new Container
+        {
+            LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
+            Kind = request.ContainerKind,
+            Trays = request.Trays,
+            CellsPerTray = request.CellsPerTray,
+        };
 
         var type = request.Source switch
         {
@@ -239,6 +245,7 @@ internal static partial class WorkEndpoints
         (!counted || IsValidQuantity(request.Quantity))
         && Enum.IsDefined(request.Purpose)
         && Enum.IsDefined(request.ContainerKind)
+        && TrayLayout.IsValid(request.ContainerKind, request.Trays, request.CellsPerTray)
         && (request.Source != BatchSource.BoughtIn || request.SupplierId is not null)
         && IsSensibleSowing(request)
         && CostEndpoints.IsValidStartingCost(request.CostAmount, request.CostNothing)
@@ -496,7 +503,9 @@ internal static partial class WorkEndpoints
             potSizeName,
             stage?.Stage,
             stage?.Since,
-            (await StartsAsync([container.Id], db, cancellationToken)).TryGetValue(container.Id, out var startedAt) ? startedAt : null));
+            (await StartsAsync([container.Id], db, cancellationToken)).TryGetValue(container.Id, out var startedAt) ? startedAt : null,
+            container.Trays,
+            container.CellsPerTray));
     }
 
     /// <summary>When each container was started: its earliest work that still stands. Work can't be dated before it.</summary>
@@ -561,7 +570,9 @@ internal static partial class WorkEndpoints
                 placement?.PotSizeId is { } potSizeId ? potSizeNames[potSizeId] : null,
                 stage?.Stage,
                 stage?.Since,
-                starts.TryGetValue(container.Id, out var startedAt) ? startedAt : null);
+                starts.TryGetValue(container.Id, out var startedAt) ? startedAt : null,
+                container.Trays,
+                container.CellsPerTray);
         });
     }
 
@@ -740,7 +751,13 @@ internal static partial class WorkEndpoints
             return countingError;
         }
 
-        var target = new Container { LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken), Kind = request.ContainerKind };
+        var target = new Container
+        {
+            LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
+            Kind = request.ContainerKind,
+            Trays = request.Trays,
+            CellsPerTray = request.CellsPerTray,
+        };
         var work = BuildTransferEvent(id, request, user, target.Id, locationId, isNotCounted);
         db.Add(target);
 
@@ -756,7 +773,9 @@ internal static partial class WorkEndpoints
 
     private static bool IsValidTransferRequest(TransferRequest request)
     {
-        if (!IsValidQuantity(request.Quantity) || !Enum.IsDefined(request.ContainerKind))
+        if (!IsValidQuantity(request.Quantity)
+            || !Enum.IsDefined(request.ContainerKind)
+            || !TrayLayout.IsValid(request.ContainerKind, request.Trays, request.CellsPerTray))
         {
             return false;
         }
@@ -1109,7 +1128,10 @@ internal static partial class WorkEndpoints
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SeedStockId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? SeedStockUsed = null,
         bool LeaveSeedStockUnmeasured = false,
-        BatchPurpose Purpose = BatchPurpose.ForSale);
+        BatchPurpose Purpose = BatchPurpose.ForSale,
+        // Omitted when empty so work queued before trays were recorded keeps its fingerprint.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Trays = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null);
 
     internal sealed record GerminatedRequest(
         Guid EventId,
@@ -1138,7 +1160,9 @@ internal static partial class WorkEndpoints
         int? LeftInTray = null,
         Guid? CountEventId = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftRough = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KeepUncounted = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KeepUncounted = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Trays = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null);
 
     // LeftInTray and CountEventId are needed only from a tray nobody has counted: what's taken plus what's left
     // becomes its first count, recorded under CountEventId just before the move.
@@ -1172,7 +1196,9 @@ internal static partial class WorkEndpoints
         string? PotSizeName,
         ProductionStage? Stage,
         DateTimeOffset? StageSince,
-        DateTimeOffset? StartedAt = null);
+        DateTimeOffset? StartedAt = null,
+        decimal? Trays = null,
+        int? CellsPerTray = null);
 
     internal sealed record RecentLine(
         Guid ContainerId,
