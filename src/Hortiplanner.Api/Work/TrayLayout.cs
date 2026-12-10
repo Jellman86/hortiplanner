@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hortiplanner.Api.Data;
 
 namespace Hortiplanner.Api.Work;
@@ -19,4 +20,21 @@ internal static class TrayLayout
             && count * 2 == decimal.Floor(count * 2)
             && cellsPerTray is null or (>= FewestCells and <= MostCells),
     };
+
+    /// <summary>"In 1½ module trays of 104 cells", "In 3 seed trays" or "In half a module tray of 60 cells"; null with no layout.</summary>
+    internal static string? Describe(decimal? trays, int? cellsPerTray)
+    {
+        if (trays is not { } count)
+        {
+            return null;
+        }
+
+        var whole = decimal.Floor(count);
+        var half = count != whole;
+        var amount = whole == 0 ? "half a" : whole.ToString("0", CultureInfo.InvariantCulture) + (half ? "½" : "");
+        var kind = cellsPerTray is null ? "seed tray" : "module tray";
+        var plural = count > 1 ? "s" : "";
+        var cells = cellsPerTray is { } each ? $" of {each.ToString(CultureInfo.InvariantCulture)} cells" : "";
+        return $"In {amount} {kind}{plural}{cells}";
+    }
 }

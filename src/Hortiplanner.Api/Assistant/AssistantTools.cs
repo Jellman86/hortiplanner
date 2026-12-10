@@ -214,6 +214,7 @@ internal static partial class AssistantTools
         {
             tray = container.LabelCode,
             containerKind = FormatContainerKind(container.Kind),
+            laidOut = TrayLayout.Describe(container.Trays, container.CellsPerTray),
             onPlantHealthHold,
             holds = ShapeTrayHolds(rows, provenance, context.ShareBusinessData),
             // Who did the work is left out: it's about the plants, not the people.

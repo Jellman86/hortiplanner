@@ -1034,6 +1034,8 @@ internal static partial class WorkEndpoints
                 RecordedBy = db.Users.Where(person => person.Id == e.RecordedBy).Select(person => person.UserName).FirstOrDefault(),
                 LabelCode = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.LabelCode).FirstOrDefault(),
                 ContainerKind = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => (ContainerKind?)c.Kind).FirstOrDefault(),
+                Trays = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.Trays).FirstOrDefault(),
+                CellsPerTray = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.CellsPerTray).FirstOrDefault(),
                 e.LocationId,
                 LocationName = db.Locations.Where(l => l.Id == e.LocationId).Select(l => l.Name).FirstOrDefault(),
                 e.PotSizeId,
@@ -1059,7 +1061,9 @@ internal static partial class WorkEndpoints
                 row.PotSizeName,
                 JsonSerializer.Deserialize<JsonElement>(row.Payload),
                 lines[row.Id].ToList(),
-                row.RecordedBy));
+                row.RecordedBy,
+                row.Trays,
+                row.CellsPerTray));
     }
 
     private static async Task<ILookup<Guid, RecentLine>> LoadRecentLinesAsync(List<Guid> eventIds, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -1227,5 +1231,7 @@ internal static partial class WorkEndpoints
         string? PotSizeName,
         JsonElement Details,
         IReadOnlyList<RecentLine> Lines,
-        string? RecordedBy);
+        string? RecordedBy,
+        decimal? Trays = null,
+        int? CellsPerTray = null);
 }

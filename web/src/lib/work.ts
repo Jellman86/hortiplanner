@@ -498,6 +498,11 @@ export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
       // Each batch's cost is its own, so doing it again doesn't copy one.
       costNothing: false,
       leaveSeedStockUnmeasured: false,
+      // The same amount again fills the same trays.
+      ...(action.trays != null ? { trays: Number(action.trays) } : {}),
+      ...(action.cellsPerTray != null
+        ? { cellsPerTray: Number(action.cellsPerTray) }
+        : {}),
     });
   }
 

@@ -95,4 +95,41 @@ public sealed class TrayLayoutTests(PostgresFixture database)
         Assert.Equal(JsonValueKind.Null, tray.GetProperty("trays").ValueKind);
         Assert.Equal(JsonValueKind.Null, tray.GetProperty("cellsPerTray").ValueKind);
     }
+
+    [Fact]
+    public async Task The_timeline_says_how_the_trays_were_laid_out()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await PlantAsync(nursery);
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 2)));
+        var batch = started.GetProperty("batchId").GetGuid();
+        await PostForTextAsync(nursery.Staff, $"/api/containers/{started.GetProperty("containerId").GetGuid()}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-1),
+            type = "PrickedOut",
+            batchId = batch,
+            quantity = 90,
+            containerKind = "Tray",
+            trays = 1.5m,
+            cellsPerTray = 60,
+        });
+
+        var timeline = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batch}"), Cancellation)).GetProperty("timeline").EnumerateArray().ToList();
+        string Detail(string type) => timeline.Single(item => string.Equals(item.GetProperty("eventType").GetString(), type, StringComparison.Ordinal)).GetProperty("detail").GetString()!;
+
+        Assert.Contains("In 2 seed trays", Detail("Sown"), StringComparison.Ordinal);
+        Assert.Contains("In 1½ module trays of 60 cells", Detail("PrickedOut"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1.5, 104, "In 1½ module trays of 104 cells")]
+    [InlineData(3.0, null, "In 3 seed trays")]
+    [InlineData(1.0, null, "In 1 seed tray")]
+    [InlineData(0.5, 60, "In half a module tray of 60 cells")]
+    [InlineData(1.0, 60, "In 1 module tray of 60 cells")]
+    [InlineData(2.5, null, "In 2½ seed trays")]
+    [InlineData(null, null, null)]
+    public void A_layout_reads_as_a_sentence(double? trays, int? cellsPerTray, string? expected) =>
+        Assert.Equal(expected, Hortiplanner.Api.Work.TrayLayout.Describe((decimal?)trays, cellsPerTray));
 }
