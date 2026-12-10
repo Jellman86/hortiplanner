@@ -101,6 +101,33 @@ public sealed class PassportTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Production_shows_an_inherited_health_hold_in_a_separate_tray()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var owner = nursery.Owner;
+        await RegisterAsync(owner, "GB 123456");
+        var plantId = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia" });
+        var start = new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId, quantity = 20, source = "Cuttings", originCountry = "GB", containerKind = "Tray", parentBatchId = (Guid?)null };
+        var parent = Json(await PostForTextAsync(owner, "/api/batches", start));
+        var parentTray = parent.GetProperty("containerId").GetGuid();
+        var child = Json(await PostForTextAsync(owner, "/api/batches", start with { eventId = Guid.CreateVersion7(), parentBatchId = parent.GetProperty("batchId").GetGuid() }));
+        var childId = child.GetProperty("batchId").GetGuid();
+        Assert.NotEqual(parentTray, child.GetProperty("containerId").GetGuid());
+
+        async Task<JsonElement> ChildLifecycleAsync() =>
+            (await owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation))
+                .EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == childId);
+
+        Assert.True((await ChildLifecycleAsync()).GetProperty("passportReady").GetBoolean());
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{parentTray}/plant-health",
+            new { eventId = Guid.CreateVersion7(), outcome = "Suspected", findings = "Unusual leaf damage." }));
+
+        var lifecycle = await ChildLifecycleAsync();
+        Assert.True(lifecycle.GetProperty("onPlantHealthHold").GetBoolean());
+        Assert.False(lifecycle.GetProperty("passportReady").GetBoolean());
+    }
+
+    [Fact]
     public async Task A_minor_problem_needs_a_note_is_registered_as_not_notifiable_and_leaves_holds_alone()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

@@ -661,7 +661,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health checks with minor problems told apart from notifiable reports, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link, editable packet counts & stock adjustments)", "Places (with a whole-bench plant health check while Plant passports is on)", "Search" };
+        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews, treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "Places (with a whole-bench plant health check that records suspected notifiable issues and places holds while Plant passports is on)", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");
@@ -709,7 +709,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            money.Add("Purchases (with structured seed-line plant suggestions, inline Create new plant, e-commerce tag stripping, plant matching, invoice-to-seed-stock packet quantity sync, items marked Not for the nursery instead of voiding, and Void a duplicate with a reason)");
+            money.Add("Purchases (with structured seed-line plant suggestions, inline Create new plant, e-commerce tag stripping, plant matching, invoice-to-seed-stock packet quantity sync, items marked Not for the nursery instead of voiding, and Void a duplicate with a reason when any open seed has matching stock on another live copy)");
         }
 
         if (!off.Contains(NurseryFeature.Invoices))

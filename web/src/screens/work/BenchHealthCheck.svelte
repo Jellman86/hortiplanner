@@ -39,7 +39,7 @@
   const choices: { outcome: BenchChoice; label: string }[] = [
     { outcome: "Clear", label: "All clear" },
     { outcome: "MinorProblem", label: "Minor problem" },
-    { outcome: "Suspected", label: "Report to APHA" },
+    { outcome: "Suspected", label: "I suspect a notifiable pest or disease" },
   ];
 
   let checks = $state<Check[]>(
@@ -174,8 +174,8 @@
     />
   </div>
   <p>
-    Every tray starts as all clear. Mark them all at once if most share a
-    finding, change any tray that differs, then save the check for them all.
+    Every tray starts as all clear. Save the check once you have entered what
+    you found.
   </p>
   <p class="muted">
     A tray already on a plant health hold stays on hold until the owner records
@@ -187,7 +187,7 @@
     <fieldset class="card stack bench-health-all" disabled={busy}>
       <legend class="visually-hidden">Every tray at once</legend>
       <span class="field-caption" id="bench-health-all-label"
-        >Mark every tray as</span
+        >Give every tray the same answer, then change any that differ.</span
       >
       <div
         class="segmented"
@@ -307,6 +307,15 @@
 
   .heading-with-help h2 {
     margin: 0;
+  }
+
+  .segmented {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+
+  .segmented button {
+    hyphens: none;
+    overflow-wrap: normal;
   }
 
   .bench-health-names {

@@ -178,6 +178,15 @@ internal static class LifecycleEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var placesMapEnabled = await db.IsOnAsync(NurseryFeature.PlacesMap, cancellationToken);
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        var heldRoots = holds.SelectMany(hold => hold.BatchIds).Distinct().ToArray();
+        var heldBatchIds = heldRoots.Length == 0 ? [] : (await db.Database.SqlQuery<Guid>($"""
+            WITH RECURSIVE held AS (
+                SELECT id FROM batches WHERE id = ANY({heldRoots})
+                UNION
+                SELECT batch.id FROM batches batch JOIN held ON batch.parent_batch_id = held.id
+            )
+            SELECT id AS "Value" FROM held
+            """).ToListAsync(cancellationToken)).ToHashSet();
         var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
         var locationByContainer = placements
             .Where(pair => pair.Value.LocationId is not null)
@@ -187,7 +196,7 @@ internal static class LifecycleEndpoints
         return new OverviewData(
             shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, costings,
             settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
-            holds.Select(h => h.ContainerId).ToHashSet(), holds.SelectMany(h => h.BatchIds).ToHashSet(), activeBatchIds,
+            holds.Select(h => h.ContainerId).ToHashSet(), heldBatchIds, activeBatchIds,
             answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled,
             locationByContainer, placeMedia);
     }

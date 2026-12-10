@@ -395,6 +395,8 @@
         return "This batch is already linked to a source.";
       case "CuttingsCannotLink":
         return "Cuttings batches come from a mother plant and can't be linked to seed stock or a purchase.";
+      case "SeedProvenanceCycle":
+        return "Choose seed stock that was saved from a different batch. This stock was saved from this batch or one that grew from it.";
       case "PlantMismatch":
         return "That seed stock entry is set to a different plant than this batch.";
       case "SeedStockDiscarded":
