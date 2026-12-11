@@ -93,7 +93,12 @@
     onPurchases?: () => void;
     /** Only for the owner: opens Settings, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
-    onDone: (message: string, eventId: string, newLabel?: string) => void;
+    onDone: (
+      message: string,
+      eventId: string,
+      newLabel?: string,
+      otherSizes?: { eventId: string; labelCode: string }[],
+    ) => void;
     onCancel: () => void;
     onNotFound: (message: string) => void;
   } = $props();

@@ -16,6 +16,8 @@ export type Outcome =
       kind: "stored";
       eventId: string;
       labelCode?: string;
+      /** The labels made for the other sizes of tray, when there was more than one. */
+      otherSizes?: { eventId: string; labelCode: string }[];
       batchId?: string;
       /** Dated before the tray's latest count, which still stands. */
       countedSince?: boolean;
@@ -160,6 +162,7 @@ export async function submit(
     try {
       const result = (await response.json()) as {
         labelCode?: string;
+        otherSizes?: { eventId: string; labelCode: string }[];
         batchId?: string;
         countedSince?: boolean;
       };
@@ -167,6 +170,7 @@ export async function submit(
         kind: "stored",
         eventId: item.body.eventId,
         labelCode: result.labelCode,
+        otherSizes: result.otherSizes,
         batchId: result.batchId,
         countedSince: result.countedSince,
       };

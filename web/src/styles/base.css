@@ -356,6 +356,11 @@ a {
   color: var(--accent-text);
 }
 
+/* A long message, as on a phone, never squeezes its tick. */
+.done-heading > svg {
+  flex: none;
+}
+
 .card.problem {
   border-color: var(--callout-problem-border);
   background: var(--callout-problem);

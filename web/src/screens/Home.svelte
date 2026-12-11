@@ -571,6 +571,8 @@
     message: string;
     eventId: string;
     newLabel?: string;
+    /** When plants went into several sizes of tray at once, the work and label for each of the others. */
+    otherSizes?: { eventId: string; labelCode: string }[];
   } | null>(null);
   let problem = $state(queueProblem);
   let offline = $state(false);
@@ -801,7 +803,8 @@
     await tick();
     // Unless someone has opened Search or + New meanwhile, as they can while Record work loads.
     if (!document.querySelector(":is(.search-panel, .new-menu):popover-open")) {
-      scanBox?.focus();
+      // What was just recorded, and its labels to print, stay in view above the box.
+      scanBox?.focus({ preventScroll: done != null });
     }
     void sendWaiting();
   }
@@ -811,7 +814,12 @@
     view = { name: "healthCheck", placeIds: [id], fromPlace: id };
   }
 
-  function finishWork(message: string, eventId: string, newLabel?: string) {
+  function finishWork(
+    message: string,
+    eventId: string,
+    newLabel?: string,
+    otherSizes?: { eventId: string; labelCode: string }[],
+  ) {
     notice = "";
     const saved = queue.has(eventId);
 
@@ -823,9 +831,12 @@
       message: saved ? `${message}. Saved on this device for now.` : message,
       eventId,
       newLabel,
+      otherSizes,
     };
     problem = "";
     void goHome();
+    // A long form leaves the page scrolled down, which would hide what was just said and its labels to print.
+    void tick().then(() => window.scrollTo({ top: 0 }));
   }
 
   async function openPlace(code: string) {
@@ -916,6 +927,24 @@
     } else {
       problem = undoProblem(outcome);
     }
+  }
+
+  /** Plants put into several sizes of tray at once come back together, the last size first. */
+  async function undoDone() {
+    while (done?.otherSizes?.length) {
+      const last = done.otherSizes[done.otherSizes.length - 1];
+      const outcome = await recordWork(work.undo(last.eventId));
+
+      if (!isRecorded(outcome)) {
+        problem = undoProblem(outcome);
+        await refresh();
+        return;
+      }
+
+      done = { ...done, otherSizes: done.otherSizes.slice(0, -1) };
+    }
+
+    if (done) await undo(done.eventId, done.message);
   }
 
   function undoRecent(action: Schemas["RecentAction"]) {
@@ -1291,7 +1320,8 @@
         onLogInvoice={me.isOwner && !atBench && isOn("Purchases")
           ? () => (view = { name: "manage", section: "purchases" })
           : undefined}
-        onDone={finishWork}
+        onDone={(message, eventId, newLabel) =>
+          finishWork(message, eventId, newLabel)}
         onCancel={goHome}
       />
     {/key}
@@ -1505,19 +1535,14 @@
                 aria-hidden="true"
               />{done.message}</strong
             >
-            {#if done.newLabel}
+            {#each [...(done.newLabel ? [done.newLabel] : []), ...(done.otherSizes ?? []).map((size) => size.labelCode)] as code (code)}
               <PrintButton
-                href="/api/labels/containers/{encodeURIComponent(
-                  done.newLabel,
-                )}"
-                label="Print label"
+                href="/api/labels/containers/{encodeURIComponent(code)}"
+                label={done.otherSizes ? `Print label ${code}` : "Print label"}
                 onPrinted={() => scanBox?.focus()}
               />
-            {/if}
-            <button
-              class="secondary"
-              onclick={() => undo(done!.eventId, done!.message)}>Undo</button
-            >
+            {/each}
+            <button class="secondary" onclick={undoDone}>Undo</button>
           </div>
         {/if}
         {#if notice}<p class="card notice" role="status">{notice}</p>{/if}

@@ -10678,6 +10678,15 @@
           "countedSince": {
             "type": "boolean",
             "default": false
+          },
+          "otherSizes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OtherSizeCreated"
+            }
           }
         }
       },
@@ -16294,6 +16303,66 @@
           "Costs",
           "TraySales"
         ]
+      },
+      "OtherSizeCreated": {
+        "required": [
+          "eventId",
+          "containerId",
+          "labelCode"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          }
+        }
+      },
+      "OtherTraySize": {
+        "required": [
+          "eventId",
+          "quantity",
+          "trays"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "OutlineRequest": {
         "required": [
@@ -22902,6 +22971,15 @@
               "string"
             ],
             "format": "int32"
+          },
+          "otherSizes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OtherTraySize"
+            }
           }
         }
       },

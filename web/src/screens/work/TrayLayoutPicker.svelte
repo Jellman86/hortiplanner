@@ -188,7 +188,7 @@
     <button
       type="button"
       class="secondary"
-      aria-label="Half a tray fewer"
+      aria-label="−½, half a tray fewer"
       disabled={trays <= 0.5}
       onclick={() => setTrays(trays - 0.5)}>−½</button
     >
@@ -201,7 +201,7 @@
     <button
       type="button"
       class="secondary"
-      aria-label="Half a tray more"
+      aria-label="+½, half a tray more"
       disabled={trays >= mostTrays}
       onclick={() => setTrays(trays + 0.5)}>+½</button
     >

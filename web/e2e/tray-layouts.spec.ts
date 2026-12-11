@@ -1,3 +1,4 @@
+import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
 const trayId = "0193a6f0-0000-7000-8000-0000000000c1";
@@ -148,4 +149,127 @@ test("pricking out into module trays records the trays and their cells", async (
   await expect(page.getByTestId("tray-layout")).toHaveText(
     "150 cells used in 1½ module trays of 104.",
   );
+});
+
+// The same seedlings often fill a big module tray and part of a small one: one go, with a label for each size.
+test("pricking out into two sizes of module tray makes a label for each", async ({
+  page,
+}) => {
+  const sent: Record<string, unknown>[] = [];
+  const undone: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === `/api/containers/${trayId}/transfer`) {
+      const body = route.request().postDataJSON() as {
+        eventId: string;
+        otherSizes: { eventId: string }[];
+      };
+      sent.push(body);
+      await route.fulfill({
+        status: 201,
+        json: {
+          eventId: body.eventId,
+          containerId: "0193a6f0-0000-7000-8000-0000000000c2",
+          labelCode: "C000002",
+          otherSizes: body.otherSizes.map((size) => ({
+            eventId: size.eventId,
+            containerId: "0193a6f0-0000-7000-8000-0000000000c3",
+            labelCode: "C000003",
+          })),
+        },
+      });
+      return;
+    }
+    if (url.pathname.endsWith("/correct")) {
+      undone.push(url.pathname.split("/")[3] ?? "");
+      await route.fulfill({ status: 201, json: { eventId: "undo" } });
+      return;
+    }
+    const counted = tray();
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/containers/by-label/C000001": {
+        ...counted,
+        contents: [{ ...counted.contents[0], quantity: 128 }],
+      },
+      "/api/pot-sizes": [],
+    };
+    await route.fulfill({
+      json: Object.hasOwn(data, url.pathname) ? data[url.pathname] : [],
+    });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Scan a label").fill("C000001");
+  await page.getByLabel("Scan a label").press("Enter");
+  await page.getByRole("button", { name: "Prick out", exact: true }).click();
+  const cells = page.getByRole("group", { name: "Cells in each tray" });
+  const done = page.getByRole("button", { name: "Done" });
+  const another = page.getByRole("button", { name: "Add another tray size" });
+  await page.getByRole("button", { name: "Module trays", exact: true }).click();
+  await expect(another).toBeDisabled();
+  await cells.getByRole("button", { name: "104", exact: true }).click();
+
+  // All 128 were going into trays of 104: the full tray keeps its 104 and the other 24 start the next size.
+  await another.click();
+  const sizes = page.getByRole("group", { name: "Tray sizes" });
+  await expect(sizes.getByText("104 plants")).toBeVisible();
+  await expect(sizes.getByText("1 module tray of 104")).toBeVisible();
+  const second = sizes.getByRole("region", { name: "Tray size 2" });
+  await expect(second.getByRole("heading")).toBeFocused();
+  await expect(second.getByTestId("quantity")).toHaveText("24");
+  await expect(done).toBeDisabled();
+  await cells.getByRole("button", { name: "30", exact: true }).click();
+  await expect(second.getByText("24 cells used out of 30")).toBeVisible();
+  await expect(
+    page.getByText("You'll get 2 new labels, one for each tray size."),
+  ).toBeVisible();
+  await expectAccessible(page, "Pricking out into two sizes of tray");
+
+  // More than the tray holds is said, and can't be recorded.
+  await second.getByRole("button", { name: "+10", exact: true }).click();
+  await expect(
+    page.getByText(
+      "That's 10 more than the 128 here. Take some off one of the sizes.",
+    ),
+  ).toBeVisible();
+  await expect(done).toBeDisabled();
+  await second.getByRole("button", { name: "The rest (24)" }).click();
+
+  // Either size can be opened again, and the one left behind keeps its answers.
+  await page.getByRole("button", { name: "Change tray size 1" }).click();
+  await expect(sizes.getByText("24 plants")).toBeVisible();
+  await expect(sizes.getByText("1 module tray of 30")).toBeVisible();
+  await done.click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    type: "PrickedOut",
+    quantity: 104,
+    containerKind: "Tray",
+    trays: 1,
+    cellsPerTray: 104,
+    otherSizes: [{ quantity: 24, trays: 1, cellsPerTray: 30 }],
+  });
+  await expect(page.getByRole("status")).toContainText(
+    "Pricked out 128 Cosmos 'Purity': 104 in C000002 (1 module tray of 104) and 24 in C000003 (1 module tray of 30).",
+  );
+  await expect(page.getByRole("status")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("Print label C000002")).toBeVisible();
+  await expect(page.getByText("Print label C000003")).toBeVisible();
+
+  // One Undo brings back both.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => undone.length).toBe(2);
+  expect(undone).toEqual([
+    (sent[0] as { otherSizes: { eventId: string }[] }).otherSizes[0]?.eventId,
+    (sent[0] as { eventId: string }).eventId,
+  ]);
 });

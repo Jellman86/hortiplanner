@@ -29,6 +29,7 @@ public sealed class TrayLayoutFingerprintTests
         using var web = JsonDocument.Parse(webJson);
         Assert.False(web.RootElement.TryGetProperty("trays", out _));
         Assert.False(web.RootElement.TryGetProperty("cellsPerTray", out _));
+        Assert.False(web.RootElement.TryGetProperty("otherSizes", out _));
 
         Assert.Equal(originalFingerprint, RequestFingerprint.For(new { Path = path, Request = request }));
     }
