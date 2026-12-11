@@ -52,8 +52,11 @@
     if (event.defaultPrevented || !trigger?.getClientRects().length) return;
     const target = event.target;
     if (panel?.matches(":popover-open")) {
-      if (event.key === "Escape" || event.key === "Tab") {
+      if (event.key === "Escape") {
         event.preventDefault();
+        close();
+      } else if (event.key === "Tab") {
+        // Let the browser move from the trigger in the requested direction.
         close();
       } else if (target instanceof Node && panel.contains(target)) {
         const buttons = entries();

@@ -135,7 +135,7 @@ export const helpCopy = {
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     healthCheckWizard:
-      "Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
+      "Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:

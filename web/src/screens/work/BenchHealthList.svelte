@@ -139,14 +139,9 @@
     min-height: 44px;
   }
 
-  /* On a phone the long answer takes a line of its own, rather than four short ones beside the other two. */
   @media (max-width: 39.99rem) {
     .segmented {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .segmented button:last-child {
-      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

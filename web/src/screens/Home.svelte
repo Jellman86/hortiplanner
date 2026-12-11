@@ -213,7 +213,7 @@
       case "nursery":
         return { name: "settings", page: "nursery" };
       case "health-check":
-        return isOn("Passports") ? { name: "healthCheck" } : { name: "home" };
+        return canCheckHealth ? { name: "healthCheck" } : { name: "home" };
       case "register":
         return { name: "manage", section: "register" };
       case "plants":
@@ -239,6 +239,9 @@
   let fresh = $state(0);
 
   const starters = $derived(newItems({ isOwner: me.isOwner, atBench }, isOn));
+  const canCheckHealth = $derived(
+    starters.some((item) => item.id === "health-check"),
+  );
   const newSections = {
     "supplier-invoice": "purchases",
     sale: "invoices",
@@ -485,6 +488,15 @@
 
   const keptView = upgrade((history.state as { view?: unknown } | null)?.view);
   let view = $state<View>(keptView ?? { name: "home" });
+  let featuresLoaded = $state(false);
+
+  // Wait for the current feature switches before opening a check kept in history.
+  $effect.pre(() => {
+    if (view.name === "healthCheck" && featuresLoaded && !canCheckHealth) {
+      history.replaceState({ view: { name: "home" } }, "");
+      view = { name: "home" };
+    }
+  });
   let notice = $state("");
   let lastStockRefresh = 0;
   let label = $state("");
@@ -547,6 +559,7 @@
   // Each screen is a step in the browser's history, so the phone's Back button goes back a screen.
   $effect(() => {
     const current = $state.snapshot(view);
+    if (current.name === "healthCheck" && !featuresLoaded) return;
     const kept = (history.state as { view?: View } | null)?.view;
 
     if (fromHistory) {
@@ -723,6 +736,7 @@
   }
 
   function checkHealthHere(id: string) {
+    if (!canCheckHealth) return;
     view = { name: "healthCheck", placeIds: [id], fromPlace: id };
   }
 
@@ -979,6 +993,7 @@
 
   onMount(() => {
     void loadFeatures().then(() => {
+      featuresLoaded = true;
       void loadAssistant();
       void refreshBenchCounts();
     });
@@ -1099,7 +1114,7 @@
     {/key}
   {:else if view.name === "camera"}
     <Camera onScan={open} onCancel={goHome} />
-  {:else if view.name === "healthCheck"}
+  {:else if view.name === "healthCheck" && featuresLoaded && canCheckHealth}
     {@const fromPlace = view.fromPlace}
     <HealthCheckWizard
       placeIds={view.placeIds}

@@ -676,7 +676,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Passports))
         {
-            parts.Add("Plant health check wizard (+ New or the crop health alert starts with Where are you checking?; scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
+            parts.Add("Plant health check wizard (Staff and owners can start from + New or a place’s page. Only the owner can start from the crop health reminder. + New and the owner’s reminder open Where are you checking? Scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
             parts.Add(context.IsOwner
                 ? "Plant passports (Plant health register with Inspection readiness, Received passports, Issued passports, Consignments)"
                 : "Plant passports (Plant health register, Received passports)");

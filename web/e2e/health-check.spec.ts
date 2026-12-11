@@ -142,3 +142,42 @@ test("ticking a greenhouse takes in its bench, and the search finds a place", as
     page.getByText("No place with trays matches “nowhere”."),
   ).toBeVisible();
 });
+
+test("reload, Back and Forward return to Record work when Plant passports is off", async ({
+  page,
+}) => {
+  const features: string[] = [];
+  await pretendNursery(page, { ...nursery, features });
+  await page.goto("/");
+  await page.getByRole("button", { name: "+ New", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Plant health check" }).click();
+  await page.getByLabel(/Bench 3/).check();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What did you find?" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Check and save" }),
+  ).toBeVisible();
+
+  features.push("Passports");
+  const switches = page.waitForResponse("**/api/settings/features");
+  await page.reload();
+  await switches;
+  await expect(page).toHaveTitle("Record work · Hortiplanner");
+
+  await page.goBack();
+  await expect(page).toHaveTitle("Record work · Hortiplanner");
+  await expect(page.getByRole("heading", { name: "Hello, Sam" })).toBeVisible();
+
+  // Skip step 1 on the way back, then reach its saved wizard entry via Forward.
+  await page.evaluate(() => history.go(-2));
+  await expect
+    .poll(() => page.evaluate(() => history.state.view.name))
+    .toBe("home");
+  await page.goForward();
+  await expect(page).toHaveTitle("Record work · Hortiplanner");
+  await expect(page.getByRole("heading", { name: "Hello, Sam" })).toBeVisible();
+});

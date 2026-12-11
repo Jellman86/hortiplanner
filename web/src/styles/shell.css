@@ -1003,9 +1003,16 @@ button.new-item {
   font-size: inherit;
 }
 
-.with-sidebar .bottom-nav .new-menu button.new-item:hover {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+@media (hover: hover) {
+  .with-sidebar .bottom-nav .new-menu button.new-item:hover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  }
+}
+
+.with-sidebar .bottom-nav .new-menu button.new-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .with-sidebar .bottom-nav button.new-menu-close {

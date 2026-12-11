@@ -27,7 +27,14 @@ test("the New menu opens by click and by N, and closes by keyboard and outside c
   await expect(batch).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("button", { name: /Needs a look/ })).toBeFocused();
+  await page.keyboard.press("n");
+  await expect(batch).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Search", exact: true }),
+  ).toBeFocused();
   await trigger.click();
   await page.mouse.click(8, 400);
   await expect(menu).toBeHidden();
