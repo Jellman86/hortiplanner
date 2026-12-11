@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -20,7 +19,6 @@ internal static class PassportEndpoints
     private static readonly string[] PropagatingWords = ["plug", "liner", "seed", "cutting", "rootstock"];
     private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut, EventType.Split];
     private static readonly LocationKind[] Covered = [LocationKind.Greenhouse, LocationKind.Polytunnel, LocationKind.ColdFrame];
-    private static readonly Regex GbPrefix = new(@"^\s*GB[\s\-]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     public static void MapPassportEndpoints(this IEndpointRouteBuilder app)
     {
@@ -31,9 +29,20 @@ internal static class PassportEndpoints
         passports.MapPost("/", IssueAsync).Produces<PassportIssued>(StatusCodes.Status201Created).Produces<PassportRefused>(StatusCodes.Status409Conflict);
     }
 
-    /// <summary>Part B is the registration number alone: a "GB" before it is left off.</summary>
-    internal static string? PartB(string? registration) =>
-        string.IsNullOrWhiteSpace(registration) ? null : GbPrefix.Replace(registration, string.Empty).Trim() is { Length: > 0 } number ? number : null;
+    /// <summary>
+    /// Part B is the registration number alone: a "GB" before it, and any spaces or dash after that, is left off.
+    /// Plain string work rather than a regex, so a busy server can never time out and fail a passport.
+    /// </summary>
+    internal static string? PartB(string? registration)
+    {
+        var number = registration?.Trim() ?? string.Empty;
+        if (number.StartsWith("GB", StringComparison.OrdinalIgnoreCase))
+        {
+            number = string.Concat(number[2..].SkipWhile(c => char.IsWhiteSpace(c) || c == '-'));
+        }
+
+        return number.Length > 0 ? number : null;
+    }
 
     /// <summary>Everything a passport would say for plants of this batch in this tray, and anything stopping it.</summary>
     private static async Task<IResult> DraftAsync(Guid id, Guid containerId, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
