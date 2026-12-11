@@ -241,7 +241,9 @@ describe("kept conversations", () => {
 
       finishOld();
       expect(await pending).toBe(false);
-      expect(asking.conversationId).toBe(action === "open another" ? next.id : null);
+      expect(asking.conversationId).toBe(
+        action === "open another" ? next.id : null,
+      );
       expect(asking.lines.map((line) => line.text)).toEqual(
         action === "ask" ? ["A new question?", answer.answer] : [],
       );

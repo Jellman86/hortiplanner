@@ -92,7 +92,9 @@
   async function returnToAsking() {
     history = false;
     await tick();
-    const target = matchMedia("(pointer: fine)").matches ? (box ?? heading) : heading;
+    const target = matchMedia("(pointer: fine)").matches
+      ? (box ?? heading)
+      : heading;
     target?.focus({ preventScroll: true });
   }
 

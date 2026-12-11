@@ -233,7 +233,11 @@ test("keyboard focus returns to asking from history or a saved conversation", as
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await pretend(page);
-  const saved = { id: "saved", title: "Checking lavender", updatedAt: "2026-03-03T10:00:00Z" };
+  const saved = {
+    id: "saved",
+    title: "Checking lavender",
+    updatedAt: "2026-03-03T10:00:00Z",
+  };
   await page.route("**/api/assistant/conversations", (route) =>
     route.fulfill({ json: [saved] }),
   );
@@ -244,9 +248,10 @@ test("keyboard focus returns to asking from history or a saved conversation", as
   await askButton(page).press("Enter");
   const panel = panelDialog(page);
   const history = panel.getByRole("button", { name: "Your conversations" });
-  const target = info.project.name === "iphone"
-    ? panel.getByRole("heading", { name: "Ask Hortiplanner" })
-    : panel.getByRole("textbox", { name: "Your question" });
+  const target =
+    info.project.name === "iphone"
+      ? panel.getByRole("heading", { name: "Ask Hortiplanner" })
+      : panel.getByRole("textbox", { name: "Your question" });
 
   await history.press("Enter");
   await panel.getByRole("button", { name: "Back to asking" }).press("Enter");
