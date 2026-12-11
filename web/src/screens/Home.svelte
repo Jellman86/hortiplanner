@@ -177,12 +177,15 @@
         ref: LifecycleRef | null;
         label: string | null;
         stage: LifecycleStageFilter | null;
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
       }
     | {
         kind: "trays";
         stage: Stage | null;
         placeId?: string | null;
         fromPlace?: PlaceOrigin;
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
       }
     | false;
 
@@ -209,6 +212,8 @@
         startWith?: "treat";
         placeId?: string | null;
         fromPlace?: PlaceOrigin;
+        /** Production, filtered to a place, to return to when it opened this. */
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
       }
     | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string; said?: string }
@@ -229,6 +234,9 @@
         placeId?: string | null;
         lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
+        /** Production filtered to a place, and the place's page that asked for it. */
+        lifecyclePlaceId?: string | null;
+        fromPlace?: PlaceOrigin;
       };
 
   /** Trays & bulk work as it was when a tray was opened from it. */
@@ -237,6 +245,7 @@
     stage: origin.stage,
     placeId: origin.placeId,
     fromPlace: origin.fromPlace,
+    fromLifecycles: origin.fromLifecycles,
   });
 
   const placeView = ({ id, inList }: PlaceOrigin): View =>
@@ -244,15 +253,33 @@
       ? { name: "manage", section: "places", placeId: id }
       : { name: "place", id };
 
-  /** Trays & bulk work, showing what's in a place and everywhere inside it. Back leads to the place again. */
+  /** Production, showing the crops growing in a place and everywhere inside it. Back leads to the place again. */
   function seeInProduction(fromPlace: PlaceOrigin) {
     // The list of places opens a place without a step in the browser's history, so its Back button needs telling.
     if (fromPlace.inList) {
       history.replaceState({ view: placeView(fromPlace) }, "");
     }
 
-    view = { name: "production", placeId: fromPlace.id, fromPlace };
+    view = {
+      name: "manage",
+      section: "lifecycles",
+      lifecyclePlaceId: fromPlace.id,
+      fromPlace,
+    };
   }
+
+  /** Production as it was when a tray was opened from it. */
+  const lifecyclesView = (
+    origin: Extract<TrayOrigin, { kind: "lifecycles" }>,
+    ref: LifecycleRef | null = null,
+  ): View => ({
+    name: "manage",
+    section: "lifecycles",
+    lifecycleRef: ref,
+    lifecycleStage: origin.stage,
+    lifecyclePlaceId: origin.placeId ?? null,
+    fromPlace: origin.fromPlace,
+  });
 
   /** Where an item that needs a look is dealt with. */
   function needsView(where: string): View {
@@ -433,24 +460,13 @@
           const trail: Crumb[] = [
             {
               label: "Production",
-              go: () =>
-                again({
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleStage: origin.stage,
-                }),
+              go: () => again(lifecyclesView(origin)),
             },
           ];
           if (origin.ref && origin.label) {
             trail.push({
               label: origin.label,
-              go: () =>
-                again({
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleRef: origin.ref,
-                  lifecycleStage: origin.stage,
-                }),
+              go: () => again(lifecyclesView(origin, origin.ref)),
             });
           }
           return trail;
@@ -1218,11 +1234,34 @@
       onSeeInProduction={(id) => seeInProduction({ id, inList: true })}
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
+      lifecyclePlaceId={view.lifecyclePlaceId ?? null}
+      backToPlaceId={view.fromPlace?.id ?? null}
+      onBackToPlace={view.fromPlace
+        ? () => {
+            if (view.name === "manage" && view.fromPlace)
+              view = placeView(view.fromPlace);
+          }
+        : undefined}
+      onOpenTraysIn={(placeId) =>
+        (view = {
+          name: "production",
+          placeId,
+          fromLifecycles: {
+            placeId,
+            fromPlace: view.name === "manage" ? view.fromPlace : undefined,
+          },
+        })}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code, lifecycleRef, lifecycleStage, lifecycleLabel) =>
+      onOpenTray={(
+        code,
+        lifecycleRef,
+        lifecycleStage,
+        lifecycleLabel,
+        placeId,
+      ) =>
         open(
           code,
           view.name === "manage" && view.section === "lifecycles"
@@ -1231,6 +1270,8 @@
                 ref: lifecycleRef ?? null,
                 label: lifecycleLabel ?? null,
                 stage: lifecycleStage ?? null,
+                placeId: placeId ?? null,
+                fromPlace: view.fromPlace,
               }
             : false,
         )}
@@ -1324,17 +1365,29 @@
     />
   {:else if view.name === "production"}
     {@const fromPlace = view.fromPlace}
+    {@const fromLifecycles = view.fromLifecycles}
     <Production
       initialStage={view.stage ?? null}
       initialPlaceId={view.placeId ?? null}
       fromPlaceId={fromPlace?.id ?? null}
       startWith={view.startWith}
       onOpen={(code, stage, placeId) =>
-        open(code, { kind: "trays", stage, placeId, fromPlace })}
+        open(code, {
+          kind: "trays",
+          stage,
+          placeId,
+          fromPlace,
+          fromLifecycles,
+        })}
       onBack={() =>
         (view = fromPlace
           ? placeView(fromPlace)
-          : { name: "manage", section: "lifecycles" })}
+          : {
+              name: "manage",
+              section: "lifecycles",
+              lifecyclePlaceId: fromLifecycles?.placeId ?? null,
+              fromPlace: fromLifecycles?.fromPlace,
+            })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
     />
@@ -1374,23 +1427,17 @@
               }
             }
           : view.fromProduction && view.fromProduction.kind === "lifecycles"
-            ? () =>
-                (view = {
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleRef:
-                    view.name === "container" &&
-                    view.fromProduction &&
-                    view.fromProduction.kind === "lifecycles"
-                      ? view.fromProduction.ref
-                      : null,
-                  lifecycleStage:
-                    view.name === "container" &&
-                    view.fromProduction &&
-                    view.fromProduction.kind === "lifecycles"
-                      ? view.fromProduction.stage
-                      : null,
-                })
+            ? () => {
+                if (
+                  view.name === "container" &&
+                  view.fromProduction &&
+                  view.fromProduction.kind === "lifecycles"
+                )
+                  view = lifecyclesView(
+                    view.fromProduction,
+                    view.fromProduction.ref,
+                  );
+              }
             : goHome}
         onNotFound={(message) => {
           problem = message;

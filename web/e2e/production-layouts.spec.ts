@@ -235,10 +235,19 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await expect(page.getByText("On plant health hold")).toBeVisible();
   await expectAccessible(page, "Production as a rich list");
 
-  // Cards: three across, each saying where in a line.
+  // Cards: three across, as rich as the list, with where each crop grows and how far it has come, but no faint photo
+  // behind them.
   await layout(page, "Cards").click();
   await expect(page.locator(".lifecycles-list.card-layout")).toBeVisible();
-  await expect(page.getByText("Bench 3", { exact: true })).toBeVisible();
+  await expect(
+    basil.getByRole("img", {
+      name: "Place photo for Croft View, Polytunnel 1, Bench 3",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "How far it has come" }).first(),
+  ).toBeVisible();
+  await expect(page.locator(".timeline-place-wash")).toHaveCount(0);
   const tops = await page
     .locator(".lifecycle-row-card")
     .evaluateAll((cards) =>

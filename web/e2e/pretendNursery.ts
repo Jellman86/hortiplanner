@@ -86,6 +86,85 @@ export async function pretendNursery(
     "BenchStations",
   ];
 
+  const lifecycleStage = (stage: string | undefined) =>
+    stage === "Sown" || stage === "Ready" || stage === "Germinated"
+      ? stage
+      : stage
+        ? "Growing"
+        : "Germinated";
+  const crops = () => {
+    const byPlant = new Map<string, PretendTray[]>();
+    trays.forEach((tray, index) => {
+      const plantId = tray.plantId ?? nurseryId(9000 + index);
+      byPlant.set(plantId, [...(byPlant.get(plantId) ?? []), tray]);
+    });
+    return [...byPlant].map(([plantId, held], index) => {
+      const where = new Map<string, number>();
+      for (const tray of held) {
+        if (byId.has(tray.placeId)) {
+          where.set(tray.placeId, (where.get(tray.placeId) ?? 0) + 1);
+        }
+      }
+      const growing = held.reduce(
+        (sum, tray) => sum + (tray.quantity ?? 24),
+        0,
+      );
+      return {
+        kind: "batch",
+        id: nurseryId(7000 + index),
+        title: held[0].commonName,
+        variety: held[0].variety ?? null,
+        botanicalName: null,
+        plantId,
+        hasPhoto: held[0].hasPhoto ?? false,
+        stage: lifecycleStage(held[0].stage),
+        source: "SeedLot",
+        supplierId: null,
+        supplierName: held[0].supplierName ?? null,
+        purchaseId: null,
+        purchaseReference: null,
+        purchasedOn: null,
+        sourceReference: null,
+        originCountry: "GB",
+        sowBy: null,
+        hasPurchaseLink: false,
+        hasProvenanceGap: false,
+        provenanceGapReason: null,
+        passportReady: false,
+        provenanceComplete: true,
+        isFinished: false,
+        seedInitialAmount: null,
+        seedRemainingAmount: null,
+        seedUnit: null,
+        seedsPerPacket: null,
+        batchCount: 1,
+        containerCount: held.length,
+        growingNow: growing,
+        germinatedTotal: growing,
+        lostTotal: 0,
+        soldTotal: 0,
+        notCounted: held.some((tray) => tray.notCounted),
+        totalCost: null,
+        unitCost: null,
+        traceabilityCodes: [`B-${held[0].labelCode}`],
+        containerLabels: [...new Set(held.map((tray) => tray.labelCode))],
+        startedAt: "2026-11-01T09:00:00Z",
+        latestActivityAt: "2026-12-01T09:00:00Z",
+        seedRemainingUncertain: false,
+        needsSeedPassport: false,
+        ownSavedSeed: false,
+        onPlantHealthHold: false,
+        places: [...where].map(([locationId, count]) => ({
+          locationId,
+          name: byId.get(locationId)!.name,
+          path: pathOf(byId.get(locationId)!),
+          trays: count,
+          media: null,
+        })),
+      };
+    });
+  };
+
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -154,6 +233,8 @@ export async function pretendNursery(
         trays: tray.trays ?? null,
         cellsPerTray: tray.cellsPerTray ?? null,
       })),
+      // Production's crops: one for each plant, growing wherever its trays stand.
+      "/api/lifecycles": crops(),
     };
 
     await route.fulfill({
