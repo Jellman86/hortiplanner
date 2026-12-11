@@ -174,6 +174,8 @@ public sealed class PassportTests(PostgresFixture database)
     [InlineData("GB 123456", "123456")]
     [InlineData("gb-123456", "123456")]
     [InlineData("123456", "123456")]
+    [InlineData(" GB - 123456 ", "123456")]
+    [InlineData("GB", null)]
     [InlineData("  ", null)]
     public void Part_B_leaves_off_GB(string registration, string? partB) =>
         Assert.Equal(partB, PassportEndpoints.PartB(registration));

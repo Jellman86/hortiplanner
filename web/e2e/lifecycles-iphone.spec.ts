@@ -1326,7 +1326,8 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
   await page
     .getByRole("button", { name: "Saved or leftover seed (£0)" })
     .click();
-  expect(postedCost?.kind).toBe("Material");
+  // The cost is sent after the press, so wait for it rather than reading it straight away.
+  await expect.poll(() => postedCost?.kind).toBe("Material");
   expect(postedCost?.answer).toBe("Free");
   await expect(
     page.getByRole("status").filter({

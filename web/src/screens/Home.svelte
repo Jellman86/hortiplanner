@@ -725,7 +725,7 @@
       if (done && !queue.has(done.eventId)) {
         done = {
           ...done,
-          message: done.message.replace(". Saved on this device for now.", ""),
+          message: done.message.replace(/ Saved on this device for now\.$/, ""),
         };
       }
 
@@ -832,7 +832,10 @@
     }
 
     done = {
-      message: saved ? `${message}. Saved on this device for now.` : message,
+      // One full stop between the sentences, whether or not the message ends with its own.
+      message: saved
+        ? `${message.replace(/\.$/, "")}. Saved on this device for now.`
+        : message,
       eventId,
       newLabel,
       madeTrays,

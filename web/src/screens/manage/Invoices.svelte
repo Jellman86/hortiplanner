@@ -544,7 +544,8 @@
           <fieldset class="form-card invoice-line">
             <legend>Line {index + 1}</legend>
             <div class="stack">
-              <div class="field-grid">
+              <!-- One above the other, so the tray's pot size, count and place all show. -->
+              <div class="stack">
                 <label class="line-plant">
                   From the plant list (optional)
                   <select
@@ -567,7 +568,9 @@
                       <option value="">Not from a tray</option>
                       {#each traysOf(line.plantId) as tray (tray.containerId)}
                         <option value="{tray.containerId}|{tray.batchId}"
-                          >{tray.labelCode} · {tray.quantity} there{tray.locationName
+                          >{tray.labelCode}{tray.potSizeName
+                            ? ` · ${tray.potSizeName}`
+                            : ""} · {tray.quantity} in the tray{tray.locationName
                             ? ` · ${tray.locationName}`
                             : ""}</option
                         >

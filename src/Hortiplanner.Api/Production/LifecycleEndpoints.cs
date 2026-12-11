@@ -207,10 +207,12 @@ internal static class LifecycleEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        // Only "it cost nothing" or "nobody knows" says the seed had no supplier invoice. A price typed from a packet
+        // says what it cost, not where it came from, so a missing supplier or invoice is still flagged.
         var answeredBatchIds = batchIds.Length == 0
             ? []
             : (await BatchCostings.Standing(db.BatchCosts.AsNoTracking())
-                .Where(cost => batchIds.Contains(cost.BatchId) && cost.Kind == CostKind.Material && cost.Answer != CostAnswer.Removed)
+                .Where(cost => batchIds.Contains(cost.BatchId) && cost.Kind == CostKind.Material && (cost.Answer == CostAnswer.Free || cost.Answer == CostAnswer.NotKnown))
                 .Select(cost => cost.BatchId)
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet();
@@ -218,7 +220,7 @@ internal static class LifecycleEndpoints
         var answeredSeedStockIds = stockIds.Length == 0
             ? []
             : (await SeedStockAccounting.StandingCosts(db.SeedStockCosts.AsNoTracking())
-                .Where(cost => stockIds.Contains(cost.SeedStockId) && cost.Answer != CostAnswer.Removed)
+                .Where(cost => stockIds.Contains(cost.SeedStockId) && (cost.Answer == CostAnswer.Free || cost.Answer == CostAnswer.NotKnown))
                 .Select(cost => cost.SeedStockId)
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet();

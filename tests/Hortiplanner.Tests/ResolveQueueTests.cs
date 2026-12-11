@@ -495,6 +495,35 @@ public sealed class ResolveQueueTests(PostgresFixture database)
         Assert.DoesNotContain(linkedBatchId, remainingGapIds);
     }
 
+    [Fact]
+    public async Task A_typed_seed_price_answers_the_cost_but_leaves_the_missing_supplier_and_invoice_flagged()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (noSupplierBatchId, _, unlinkedStockId, _) = await SeedUnlinkedScabiosaLotsAsync(nursery.Owner);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/batches/{noSupplierBatchId}/costs", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            kind = "Material",
+            answer = "Amount",
+            amount = 2.99m,
+        }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{unlinkedStockId}/cost", new
+        {
+            eventId = Guid.CreateVersion7(),
+            answer = "Amount",
+            acquiredOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            amount = 3.49m,
+            vatBand = "Zero",
+            includesVat = true,
+        }));
+
+        var after = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/resolve"), Cancellation);
+        Assert.Equal(3, after.GetProperty("counts").GetProperty("batchProvenanceGap").GetInt32());
+        Assert.Equal(1, after.GetProperty("counts").GetProperty("batchCostMissing").GetInt32());
+    }
+
     private static async Task<(Guid NoSupplierBatchId, Guid WithSupplierBatchId, Guid UnlinkedStockId, Guid LinkedBatchId)> SeedUnlinkedScabiosaLotsAsync(HttpClient owner)
     {
         var scabiosa = await AddPlantAsync(owner, "Scabiosa", "Blue Note", "Scabiosa columbaria");

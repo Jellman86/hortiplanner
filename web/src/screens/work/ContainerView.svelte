@@ -546,7 +546,14 @@
 {:else if action === "note"}
   <Note {container} {when} {onDone} onCancel={back} />
 {:else if action === "sold" && isOn("TraySales")}
-  <Sell {container} {when} owner={!!onTrace} {onDone} onCancel={back} />
+  <Sell
+    {container}
+    {when}
+    owner={!!onTrace}
+    {onDone}
+    onCancel={back}
+    onCount={() => choose("count")}
+  />
 {:else}
   <main class="tray">
     <div class="detail-top">
