@@ -69,7 +69,7 @@ export function cellsUsedLine(
 
 /** Module tray sizes you can buy, smallest first. Any other size can be typed. */
 export const commonCellSizes = [
-  15, 24, 28, 40, 45, 54, 60, 77, 84, 104, 126, 150, 200,
+  15, 24, 28, 30, 40, 45, 54, 60, 77, 84, 104, 126, 150, 200,
 ] as const;
 
 export const fewestCells = 2;

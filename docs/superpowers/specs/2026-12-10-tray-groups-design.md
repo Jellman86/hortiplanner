@@ -17,7 +17,7 @@ What the nursery told us:
 
 - When a batch is started into a **Tray**, or plants are pricked out or potted on into a **Tray**, the screen also asks:
   - **What sort of trays?** **Seed trays** or **Module trays**.
-  - For module trays, **How many cells does each tray have?** A choice of common sizes (15, 24, 28, 40, 45, 54, 60, 77, 84, 104, 126, 150 and 200) or **Another size**, which takes any number from 2 to 1,000. The last size chosen is remembered on the device.
+  - For module trays, **How many cells does each tray have?** A choice of common sizes (15, 24, 28, 30, 40, 45, 54, 60, 77, 84, 104, 126, 150 and 200) or **Another size**, which takes any number from 2 to 1,000. The last size chosen is remembered on the device.
   - **How many trays?** In halves, from a half to 99, with buttons for −½, +½ and presets. For module trays with a known count of plants it starts at the plants divided by the cells, rounded up to the nearest half. Otherwise it starts at 1.
 - The group keeps one label and one place, as a tray does now. Plants are counted exactly as now.
 - The tray's page says how it was laid out when it was filled: "In 1½ module trays of 104 cells" or "In 3 seed trays". The check step of a new batch, the Production timeline, recent work and Ask Hortiplanner say the same.
@@ -53,3 +53,19 @@ What the nursery told us:
 ## Cells used
 
 Filling module trays with an exact count records the number of cells used, one plant per cell. Hortiplanner says "210 cells used in 2½ module trays of 104". When the original count is unknown, the layout reads "In 2½ module trays of 104 cells". Seed trays keep their existing wording. Taking plants out later leaves the original cells used as recorded.
+
+## Several sizes at once (added 11 December 2026)
+
+**Why.** The nursery pricked one variety out into a big module tray and part of a small one, each with its own name tag, and could record only one size at a time. Going through Prick out twice worked but was clumsy.
+
+**What it does.** Prick out and Pot on have **Add another tray size**. Each size has its own count, layout, container and label, in the same batch. Everything is saved together or not at all, and one Undo straight afterwards takes back every size. 30 cells joins the common sizes, because the nursery uses it.
+
+**Approaches.**
+
+1. **A label for each size (chosen).** Says how many plants are in each, and lets one be potted on, counted or moved without the other. It matches the name tag on each tray.
+2. **One label covering both sizes.** One less label to print, but it can't say how many plants are in each, and both would have to be handled together.
+3. **Several separate transfers sent by the screen.** No server change, but a lost connection half way would record only some of them.
+
+**Decisions.** Trays of the same size still share a label. One event is stored for each size, so history, figures, corrections and undo need no new rules. The request gains an optional `otherSizes`, omitted when empty, so existing requests keep their fingerprint.
+
+**Not doing.** Several sizes when starting a new batch: the trays seen were pricked out, not sown.

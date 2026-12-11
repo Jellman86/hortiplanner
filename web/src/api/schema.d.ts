@@ -11021,6 +11021,7 @@ export interface components {
             labelCode: string;
             /** @default false */
             countedSince: boolean;
+            otherSizes?: null | components["schemas"]["OtherSizeCreated"][];
         };
         /** @enum {unknown} */
         ContainerKind: "Tray" | "PotGroup" | "BenchLot" | "GardenBed";
@@ -12341,6 +12342,23 @@ export interface components {
         };
         /** @enum {unknown} */
         NurseryFeature: "Climate" | "PlacesMap" | "Passports" | "MotherPlants" | "Jobs" | "Invoices" | "Purchases" | "BatchPhotos" | "BenchStations" | "Assistant" | "Costs" | "TraySales";
+        OtherSizeCreated: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+        };
+        OtherTraySize: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: int32 */
+            quantity: number | string;
+            /** Format: double */
+            trays: number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+        };
         OutlineRequest: {
             points: null | (number | string)[][];
             /** @default false */
@@ -13900,6 +13918,7 @@ export interface components {
             trays?: null | number | string;
             /** Format: int32 */
             cellsPerTray?: null | number | string;
+            otherSizes?: null | components["schemas"]["OtherTraySize"][];
         };
         TreatmentChoices: {
             products: string[];

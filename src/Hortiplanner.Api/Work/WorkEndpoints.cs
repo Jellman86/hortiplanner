@@ -19,6 +19,10 @@ internal static partial class WorkEndpoints
 {
     private const int MaxQuantity = 1_000_000;
     private const int MaxRecent = 50;
+
+    /// <summary>How many more sizes of tray one batch can go into at once, beside the first.</summary>
+    private const int MostOtherSizes = 5;
+
     private const int LongestNote = 1000;
     private const int LongestShortText = 200;
 
@@ -738,7 +742,7 @@ internal static partial class WorkEndpoints
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
         {
             return repeated == AppendResult.AlreadyStored
-                ? TypedResults.Ok(await db.Events.Where(e => e.Id == request.EventId).Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new ContainerCreated(e.Id, container.Id, container.LabelCode, false)).SingleAsync(cancellationToken))
+                ? TypedResults.Ok(await TransferCreatedAsync(request, countedSince: false, db, cancellationToken))
                 : Refused("IdInUse");
         }
         if (!IsValidTransferRequest(request))
@@ -754,20 +758,26 @@ internal static partial class WorkEndpoints
             return countingError;
         }
 
-        var target = new Container
+        // One piece of work and one label for each size of tray, all kept or none.
+        List<Event> works = [];
+        foreach (var part in TransferParts(request))
         {
-            LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
-            Kind = request.ContainerKind,
-            Trays = request.Trays,
-            CellsPerTray = request.CellsPerTray,
-            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, request.Quantity),
-        };
-        var work = BuildTransferEvent(id, request, user, target.Id, locationId, isNotCounted);
-        db.Add(target);
+            var target = new Container
+            {
+                LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
+                Kind = request.ContainerKind,
+                Trays = part.Trays,
+                CellsPerTray = part.CellsPerTray,
+                CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, part.Trays, part.CellsPerTray, part.Quantity),
+            };
+            db.Add(target);
+            works.Add(BuildTransferEvent(id, request, part, user, target.Id, locationId, isNotCounted));
+        }
 
+        // Taken from a tray counted after the time it's dated, which keeps its count.
         var result = await StoreAsync(
-            () => StoreTransferEventsAsync(id, request, user, work, isNotCounted, store, cancellationToken),
-            () => TransferCreatedAsync(request.EventId, id, work, db, cancellationToken));
+            () => StoreTransferEventsAsync(id, request, user, works, isNotCounted, store, cancellationToken),
+            async () => await TransferCreatedAsync(request, works.Exists(work => work.Adjustments.Any(adjustment => adjustment.ContainerId == id)), db, cancellationToken));
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -779,7 +789,8 @@ internal static partial class WorkEndpoints
     {
         if (!IsValidQuantity(request.Quantity)
             || !Enum.IsDefined(request.ContainerKind)
-            || !TrayLayout.IsValid(request.ContainerKind, request.Trays, request.CellsPerTray))
+            || !TrayLayout.IsValid(request.ContainerKind, request.Trays, request.CellsPerTray)
+            || !AreValidOtherSizes(request))
         {
             return false;
         }
@@ -797,6 +808,30 @@ internal static partial class WorkEndpoints
         return !request.LeftRough || request.LeftInTray is > 0;
     }
 
+    /// <summary>Other sizes go only with trays that say how they're laid out, each under its own identifier.</summary>
+    private static bool AreValidOtherSizes(TransferRequest request)
+    {
+        if (request.OtherSizes is not { } others)
+        {
+            return true;
+        }
+
+        Guid[] ids = [request.EventId, .. request.CountEventId is { } count ? [count] : Array.Empty<Guid>(), .. others.Select(other => other?.EventId ?? Guid.Empty)];
+        return request.Trays is not null
+            && others.Count is > 0 and <= MostOtherSizes
+            && others.All(other => other is not null
+                && other.EventId != Guid.Empty
+                && IsValidQuantity(other.Quantity)
+                && TrayLayout.IsValid(request.ContainerKind, other.Trays, other.CellsPerTray))
+            && ids.Distinct().Count() == ids.Length
+            && TransferParts(request).Sum(part => (long)part.Quantity) <= MaxQuantity;
+    }
+
+    /// <summary>Every size of tray the plants went into, the request's own first.</summary>
+    private static IEnumerable<TransferPart> TransferParts(TransferRequest request) =>
+        [new TransferPart(request.EventId, request.Quantity, request.Trays, request.CellsPerTray),
+            .. (request.OtherSizes ?? []).Select(other => new TransferPart(other.EventId, other.Quantity, other.Trays, other.CellsPerTray))];
+
     private static Conflict<WorkRefused>? ValidateTransferCounting(TransferRequest request, bool isNotCounted, bool isRough)
     {
         if (request.KeepUncounted)
@@ -812,50 +847,71 @@ internal static partial class WorkEndpoints
             : null;
     }
 
-    private static Event BuildTransferEvent(Guid sourceId, TransferRequest request, ClaimsPrincipal user, Guid targetId, Guid? locationId, bool isNotCounted)
+    private static Event BuildTransferEvent(Guid sourceId, TransferRequest request, TransferPart part, ClaimsPrincipal user, Guid targetId, Guid? locationId, bool isNotCounted)
     {
         var details = request.KeepUncounted
             ? isNotCounted
-                ? (object)new { uncountedSource = true, moved = request.Quantity }
-                : new { uncountedRemaining = true, moved = request.Quantity }
+                ? (object)new { uncountedSource = true, moved = part.Quantity }
+                : new { uncountedRemaining = true, moved = part.Quantity }
             : null;
-        var work = NewEvent(request.EventId, request.Type, request.OccurredAt, user, targetId, locationId, request.PotSizeId, details);
-        AddLine(work, sourceId, request.BatchId, request.KeepUncounted && isNotCounted ? 0 : -request.Quantity);
-        AddLine(work, targetId, request.BatchId, request.Quantity);
+        var work = NewEvent(part.EventId, request.Type, request.OccurredAt, user, targetId, locationId, request.PotSizeId, details);
+        AddLine(work, sourceId, request.BatchId, request.KeepUncounted && isNotCounted ? 0 : -part.Quantity);
+        AddLine(work, targetId, request.BatchId, part.Quantity);
         return work;
     }
 
-    private static Task<AppendResult> StoreTransferEventsAsync(
+    private static async Task<AppendResult> StoreTransferEventsAsync(
         Guid sourceId,
         TransferRequest request,
         ClaimsPrincipal user,
-        Event work,
+        List<Event> works,
         bool isNotCounted,
         EventStore store,
         CancellationToken cancellationToken)
     {
-        if (request.KeepUncounted)
+        // A count made on the way covers everything taken, so it goes in before the first size.
+        var taken = TransferParts(request).Sum(part => part.Quantity);
+        var countFirst = request.KeepUncounted ? !isNotCounted : request.LeftInTray is not null;
+        var stored = countFirst
+            ? await store.AppendCountThenAsync(
+                NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, sourceId),
+                request.BatchId,
+                taken + (request.LeftInTray ?? 0),
+                works[0],
+                cancellationToken,
+                rough: request.LeftRough)
+            : await store.AppendAsync(works[0], cancellationToken);
+
+        foreach (var other in works.Skip(1))
         {
-            return isNotCounted
-                ? store.AppendAsync(work, cancellationToken)
-                : store.AppendCountThenAsync(NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, sourceId), request.BatchId, request.Quantity, work, cancellationToken, rough: false);
+            if (stored != AppendResult.Stored)
+            {
+                return stored;
+            }
+
+            // The first may have been put on the server's clock, or moved to just after its tray's start.
+            other.OccurredAt = works[0].OccurredAt;
+            stored = await store.AppendAsync(other, cancellationToken, alreadyOnServerClock: true);
+            if (stored == AppendResult.AlreadyStored)
+            {
+                return AppendResult.IdInUse;
+            }
         }
 
-        return request.LeftInTray is { } left
-            ? store.AppendCountThenAsync(NewEvent(request.CountEventId!.Value, EventType.StockCounted, request.OccurredAt, user, sourceId), request.BatchId, request.Quantity + left, work, cancellationToken, rough: request.LeftRough)
-            : store.AppendAsync(work, cancellationToken);
+        return stored;
     }
 
-    private static async Task<object> TransferCreatedAsync(Guid eventId, Guid sourceContainerId, Event work, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await db.Events
+    private static async Task<ContainerCreated> TransferCreatedAsync(TransferRequest request, bool countedSince, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var ids = TransferParts(request).Select(part => part.EventId).ToArray();
+        var made = await db.Events
             .AsNoTracking()
-            .Where(e => e.Id == eventId)
-            .Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new ContainerCreated(e.Id, container.Id, container.LabelCode, false))
-            .SingleAsync(cancellationToken) with
-        {
-            // Taken from a tray counted after the time it's dated, which keeps its count.
-            CountedSince = work.Adjustments.Any(adjustment => adjustment.ContainerId == sourceContainerId),
-        };
+            .Where(e => ids.Contains(e.Id))
+            .Join(db.Containers, e => e.ContainerId, container => container.Id, (e, container) => new OtherSizeCreated(e.Id, container.Id, container.LabelCode))
+            .ToDictionaryAsync(created => created.EventId, cancellationToken);
+        var first = made[request.EventId];
+        return new ContainerCreated(first.EventId, first.ContainerId, first.LabelCode, countedSince, request.OtherSizes is null ? null : [.. ids.Skip(1).Select(id => made[id])]);
+    }
 
     private static async Task<IResult> CountAsync(Guid id, CountRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)
     {
@@ -1110,7 +1166,15 @@ internal static partial class WorkEndpoints
 
     internal sealed record BatchStarted(Guid EventId, Guid BatchId, string TraceabilityCode, Guid ContainerId, string LabelCode);
 
-    internal sealed record ContainerCreated(Guid EventId, Guid ContainerId, string LabelCode, bool CountedSince = false);
+    /// <param name="OtherSizes">The label made for each other size of tray, in the order they were sent.</param>
+    internal sealed record ContainerCreated(
+        Guid EventId,
+        Guid ContainerId,
+        string LabelCode,
+        bool CountedSince = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<OtherSizeCreated>? OtherSizes = null);
+
+    internal sealed record OtherSizeCreated(Guid EventId, Guid ContainerId, string LabelCode);
 
     internal sealed record StartBatchRequest(
         Guid EventId,
@@ -1173,7 +1237,17 @@ internal static partial class WorkEndpoints
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LeftRough = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KeepUncounted = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Trays = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<OtherTraySize>? OtherSizes = null);
+
+    /// <summary>More of the same plants going into another size of tray at the same time, under a label of their own.</summary>
+    internal sealed record OtherTraySize(
+        Guid EventId,
+        int Quantity,
+        decimal Trays,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null);
+
+    private sealed record TransferPart(Guid EventId, int Quantity, decimal? Trays, int? CellsPerTray);
 
     // LeftInTray and CountEventId are needed only from a tray nobody has counted: what's taken plus what's left
     // becomes its first count, recorded under CountEventId just before the move.

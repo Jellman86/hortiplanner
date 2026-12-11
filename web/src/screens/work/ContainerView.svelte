@@ -71,6 +71,7 @@
   import Passports from "./Passports.svelte";
   import PlantHealth from "./PlantHealth.svelte";
   import Transfer from "./Transfer.svelte";
+  import type { MadeTray } from "../../lib/traySizes";
   import Treat from "./Treat.svelte";
   import { trayLayoutText } from "../../lib/trayLayout";
 
@@ -93,7 +94,12 @@
     onPurchases?: () => void;
     /** Only for the owner: opens Settings, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
-    onDone: (message: string, eventId: string, newLabel?: string) => void;
+    onDone: (
+      message: string,
+      eventId: string,
+      newLabel?: string,
+      madeTrays?: MadeTray[],
+    ) => void;
     onCancel: () => void;
     onNotFound: (message: string) => void;
   } = $props();

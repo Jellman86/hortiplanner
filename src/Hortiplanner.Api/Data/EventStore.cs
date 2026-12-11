@@ -694,12 +694,12 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .Where(row => row.Quantity > 0)
             .ToList();
 
-        // Sown without a count: there, but how many nobody knows yet.
-        var notCounted = (await NotCountedAsync(containerId, batchIds, cancellationToken))
-            .Where(key => !counted.Any(row => row.ContainerId == key.ContainerId && row.BatchId == key.BatchId))
-            .Select(key => new ContainerStock(key.ContainerId, key.BatchId, 0, NotCounted: true));
+        // Sown without a count, or the rest left uncounted: there, but how many nobody knows yet. Plants put back since,
+        // as when one of two sizes of tray is undone, join those nobody has counted rather than standing for them all.
+        var notCounted = await NotCountedAsync(containerId, batchIds, cancellationToken);
 
-        return [.. counted, .. notCounted];
+        return [.. counted.Where(row => !notCounted.Contains(new StockKey(row.ContainerId, row.BatchId))),
+            .. notCounted.Select(key => new ContainerStock(key.ContainerId, key.BatchId, 0, NotCounted: true))];
     }
 
     /// <summary>
