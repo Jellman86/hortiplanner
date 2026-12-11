@@ -19,6 +19,7 @@
   import { stopUsing } from "../../lib/archive";
   import { cataloguePhotoUrl } from "../../lib/photo";
   import {
+    containersFigure,
     containersWords,
     cropsIn,
     formatCount,
@@ -128,6 +129,7 @@
   const growing = $derived(rowsIn(placeId, places, rows));
   const trays = $derived(byContainer(growing));
   const totals = $derived(growingTotals(growing));
+  const containerFigure = $derived(containersFigure(growing));
   const crops = $derived(cropsIn(growing));
   const growingInside = $derived(rowsByPlace(places, rows));
   const photoId = $derived(place?.photoIds.at(-1));
@@ -428,8 +430,8 @@
               <dd>{formatCount(totals.plants)}</dd>
             </div>
             <div>
-              <dt>Containers</dt>
-              <dd class="place-container-count">{containersWords(growing)}</dd>
+              <dt>{containerFigure.label}</dt>
+              <dd>{formatCount(containerFigure.count)}</dd>
             </div>
             <div>
               <dt>{totals.crops === 1 ? "Crop" : "Crops"}</dt>

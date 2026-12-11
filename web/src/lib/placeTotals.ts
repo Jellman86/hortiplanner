@@ -101,6 +101,34 @@ export function containersWords(rows: ProductionRow[]): string {
   );
 }
 
+/** The container figure for a summary: the number of trays, beds and pot groups, and a label naming the kinds there, such as 8 "Trays", 1 "Garden bed" or 4 "Trays and garden beds". */
+export function containersFigure(rows: ProductionRow[]): {
+  count: number;
+  label: string;
+} {
+  const kinds = new Map<string, ContainerKind>(
+    rows.map((row) => [row.containerId, row.containerKind ?? "Tray"]),
+  );
+  const present = [...new Set(kinds.values())];
+  const count = kinds.size;
+  const label =
+    present.length === 1
+      ? count === 1
+        ? containerKindLabel(present[0])
+        : containerKindPlural(present[0])
+      : present.length === 2 &&
+          present.includes("Tray") &&
+          present.includes("PotGroup")
+        ? "trays and pots"
+        : new Intl.ListFormat("en-GB").format(
+            present.map((kind) => containerKindPlural(kind)),
+          );
+  return {
+    count,
+    label: label.charAt(0).toUpperCase() + label.slice(1).toLowerCase(),
+  };
+}
+
 export const plantsWords = (count: number) =>
   `${formatCount(count)} ${count === 1 ? "plant" : "plants"}`;
 

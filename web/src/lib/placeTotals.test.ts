@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  containersFigure,
   cropsIn,
   growingPlaces,
   growingTotals,
@@ -152,6 +153,38 @@ describe("totalsWords", () => {
     ],
   ])("says %s", (words, rows) => {
     expect(totalsWords(rows)).toBe(words);
+  });
+});
+
+describe("containersFigure", () => {
+  it.each<[string, Partial<ProductionRow>[], number, string]>([
+    ["one tray", [{}], 1, "Tray"],
+    ["several trays", [{}, {}, {}], 3, "Trays"],
+    ["one garden bed", [{ containerKind: "GardenBed" }], 1, "Garden bed"],
+    [
+      "trays and pots",
+      [{}, { containerKind: "PotGroup" }],
+      2,
+      "Trays and pots",
+    ],
+    [
+      "trays and garden beds",
+      [{}, { containerKind: "GardenBed" }, { containerKind: "GardenBed" }],
+      3,
+      "Trays and garden beds",
+    ],
+  ])("names %s by what is there", (_, rows, count, label) => {
+    expect(containersFigure(rows.map(row))).toEqual({ count, label });
+  });
+
+  it("counts a tray holding two crops once", () => {
+    const shared = row({});
+    expect(
+      containersFigure([
+        shared,
+        { ...shared, batchId: "b-other", plantId: "salvia" },
+      ]),
+    ).toEqual({ count: 1, label: "Tray" });
   });
 });
 

@@ -1534,11 +1534,6 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
-.place-figures .place-container-count {
-  font-size: 1rem;
-  overflow-wrap: anywhere;
-}
-
 .place-uncounted {
   font-size: 0.875rem;
 }
