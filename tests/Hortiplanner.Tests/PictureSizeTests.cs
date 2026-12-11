@@ -150,16 +150,28 @@ public sealed class PictureSizeTests(PostgresFixture database)
     }
 
     [Fact]
-    public void A_small_file_holding_a_vast_picture_is_sent_as_it_is_rather_than_read()
+    public async Task A_small_file_holding_a_vast_picture_is_sent_as_it_is_rather_than_read()
     {
         // A plain 20,000 pixel square: under a megabyte as a PNG, 1.6 GB once read.
         var png = PlainPng(20_000, 20_000);
         Assert.True(png.Length < 1_000_000);
         Assert.Equal((20_000, 20_000), SizeOf(png));
 
-        var started = System.Diagnostics.Stopwatch.StartNew();
-        Assert.Null(PictureSizes.Shrink(new ImageFile(png, "image/png"), PictureSize.Small));
-        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5));
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+        var bench = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Bench 3", kind = "Site" })).GetProperty("id").GetGuid();
+        using var content = new ByteArrayContent(png);
+        using var added = await owner.PostAsync(Route($"/api/catalogue-photos/Location/{bench}"), content, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        using var response = await owner.GetAsync(Route($"{added.Headers.Location}?size=Small"), deadline.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await response.Content.ReadAsByteArrayAsync(deadline.Token));
     }
 
     [Fact]
@@ -168,6 +180,7 @@ public sealed class PictureSizeTests(PostgresFixture database)
         var whole = Photo();
         var cut = whole[..(whole.Length / 2)];
 
+        Assert.Equal((1600, 1200), SizeOf(cut));
         Assert.Null(PictureSizes.Shrink(new ImageFile(cut, "image/jpeg"), PictureSize.Small));
     }
 

@@ -16,16 +16,15 @@ internal sealed class PictureSizes : IDisposable
     private const int MediumLongerSide = 800;
     private const int Quality = 80;
 
-    // A picture is read whole before it is shrunk, and a small file can hold a vast picture: a plain 20,000 pixel
-    // square PNG is a few kilobytes on disk but 1.6 GB once read. Anything that would take more than this many pixels
-    // to read is sent as it is instead. JPEGs, which phones take, are read at a fraction of their size and stay well
-    // under it.
-    internal const long MostPixelsRead = 16_000_000;
+    // A small file can hold a vast picture. Bound the source dimensions and the decoded 32-bit bitmap separately,
+    // since JPEGs can be read at a fraction of their original size.
+    private const long MostSourcePixels = 40_000_000;
+    private const long MostPixelsRead = 16_000_000;
 
     // Roughly two thousand thumbnails, or five hundred backgrounds.
     private readonly MemoryCache copies = new(new MemoryCacheOptions { SizeLimit = 48L * 1024 * 1024 });
 
-    // Each photo being shrunk holds its full picture in memory, so only a few are shrunk at once.
+    // Each photo being shrunk holds a decoded picture in memory, so only a few are shrunk at once.
     private readonly SemaphoreSlim shrinking = new(Math.Clamp(Environment.ProcessorCount, 1, 4));
 
     /// <summary>
@@ -110,7 +109,8 @@ internal sealed class PictureSizes : IDisposable
         using var data = SKData.CreateCopy(original.Content);
         using var codec = SKCodec.Create(data);
 
-        if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
+        if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0
+            || (long)codec.Info.Width * codec.Info.Height > MostSourcePixels)
         {
             return null;
         }
@@ -165,8 +165,12 @@ internal sealed class PictureSizes : IDisposable
     /// <summary>Reads the picture, at a fraction of its size where the format allows (as JPEG does) without going below what is needed.</summary>
     private static SKBitmap? Decode(SKCodec codec, int neededWidth, int neededHeight, SKAlphaType alpha, SKColorSpace colorSpace)
     {
-        var scaled = codec.GetScaledDimensions((float)Math.Max((double)neededWidth / codec.Info.Width, (double)neededHeight / codec.Info.Height));
-        var dimensions = scaled.Width >= neededWidth && scaled.Height >= neededHeight ? scaled : codec.Info.Size;
+        var scale = (float)Math.Max((double)neededWidth / codec.Info.Width, (double)neededHeight / codec.Info.Height);
+        var dimensions = codec.GetScaledDimensions(scale);
+        if (dimensions.Width < neededWidth || dimensions.Height < neededHeight)
+        {
+            dimensions = codec.GetScaledDimensions(Math.Min(1, scale * 2));
+        }
 
         if ((long)dimensions.Width * dimensions.Height > MostPixelsRead)
         {
