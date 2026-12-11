@@ -45,14 +45,12 @@ export const growingTotals = (rows: ProductionRow[]): GrowingTotals => ({
 });
 
 /** The rows in each place, places inside it included, for showing many places at once. */
-export function rowsByPlace(
+export function rowsByPlace<Row extends { locationId?: string | null }>(
   places: Place[],
-  rows: ProductionRow[],
-): Map<string, ProductionRow[]> {
+  rows: Row[],
+): Map<string, Row[]> {
   const parents = new Map(places.map((place) => [place.id, place.parentId]));
-  const found = new Map<string, ProductionRow[]>(
-    places.map((place) => [place.id, []]),
-  );
+  const found = new Map<string, Row[]>(places.map((place) => [place.id, []]));
 
   for (const row of rows) {
     const seen = new Set<string>();
@@ -182,7 +180,7 @@ export function stageTotals(
 /** The places Production can be filtered to: those with something growing in them or inside them, and the one chosen. */
 export function growingPlaces(
   places: Place[],
-  rows: ProductionRow[],
+  rows: { locationId?: string | null }[],
   chosen?: string,
 ): { id: string; label: string }[] {
   const inside = rowsByPlace(places, rows);

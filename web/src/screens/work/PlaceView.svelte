@@ -82,7 +82,7 @@
     onOpenPlace: (id: string) => void;
     onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
-    /** Opens Trays & bulk work showing only what's in this place and the places inside it. */
+    /** Opens Production showing only the crops in this place and the places inside it. */
     onSeeInProduction: (placeId: string) => void;
   } = $props();
 
@@ -131,6 +131,15 @@
   const totals = $derived(growingTotals(growing));
   const containerFigure = $derived(containersFigure(growing));
   const crops = $derived(cropsIn(growing));
+  // A busy place shows its biggest crops and places first; the rest wait behind a button, or in Production.
+  const fewestCrops = 4;
+  const fewestInside = 6;
+  let allCrops = $state(false);
+  let allInside = $state(false);
+  const shownCrops = $derived(allCrops ? crops : crops.slice(0, fewestCrops));
+  const shownInside = $derived(
+    allInside ? inside : inside.slice(0, fewestInside),
+  );
   const growingInside = $derived(rowsByPlace(places, rows));
   const photoId = $derived(place?.photoIds.at(-1));
   const destinations = $derived(
@@ -455,12 +464,6 @@
       <div class="stack fill place-page-actions">
         {#if trays.length > 0}
           <div class="place-buttons">
-            <button onclick={() => onSeeInProduction(placeId)}
-              >See in Production <ArrowRight
-                size={16}
-                aria-hidden="true"
-              /></button
-            >
             {#if place.kind !== "Site"}
               <button onclick={() => onMoveTraysHere(placeId)}
                 ><Move size={16} aria-hidden="true" /> Move trays here</button
@@ -504,11 +507,52 @@
         <AskAboutButton about={subject!} {onAsk} />
       </div>
       <div class="place-page-main">
-        <section class="stack">
-          <h2>What's here</h2>
+        {#if inside.length > 0}
+          <section class="stack tight" aria-labelledby="place-inside">
+            <h2 id="place-inside" class="form-heading">
+              {inside.length === 1
+                ? "1 place inside"
+                : `${formatCount(inside.length)} places inside`}
+            </h2>
+            <div class="inside-grid">
+              {#each shownInside as child (child.id)}
+                <InsidePlaceCard
+                  place={child}
+                  rows={growingInside.get(child.id) ?? []}
+                  onOpen={() => onOpenPlace(child.id)}
+                />
+              {/each}
+            </div>
+            {#if inside.length > fewestInside}
+              <button
+                class="secondary place-show-more"
+                aria-expanded={allInside}
+                onclick={() => (allInside = !allInside)}
+                >{allInside
+                  ? "Show fewer places"
+                  : `Show all ${formatCount(inside.length)} places`}</button
+              >
+            {/if}
+          </section>
+        {/if}
+
+        <section class="stack" aria-labelledby="place-whats-here">
+          <div class="section-head">
+            <h2 id="place-whats-here">What's here</h2>
+            {#if trays.length > 0}
+              <button
+                class="secondary"
+                onclick={() => onSeeInProduction(placeId)}
+                >Open in Production <ArrowRight
+                  size={16}
+                  aria-hidden="true"
+                /></button
+              >
+            {/if}
+          </div>
           {#if crops.length > 0}
             <div class="crop-grid">
-              {#each crops as crop (crop.plantId)}
+              {#each shownCrops as crop (crop.plantId)}
                 <CropCard
                   {crop}
                   here={place}
@@ -518,6 +562,29 @@
                 />
               {/each}
             </div>
+            {#if crops.length > fewestCrops}
+              <div class="crops-more">
+                <p class="muted">
+                  {allCrops
+                    ? `Showing all ${formatCount(crops.length)} crops.`
+                    : `Showing ${fewestCrops} of ${formatCount(crops.length)} crops.`}
+                </p>
+                <div class="row">
+                  <button
+                    class="secondary"
+                    aria-expanded={allCrops}
+                    onclick={() => (allCrops = !allCrops)}
+                    >{allCrops ? "Show fewer" : "Show all here"}</button
+                  >
+                  <button onclick={() => onSeeInProduction(placeId)}
+                    >Open in Production <ArrowRight
+                      size={16}
+                      aria-hidden="true"
+                    /></button
+                  >
+                </div>
+              </div>
+            {/if}
           {:else}
             <div class="note-empty place-empty">
               <p class="muted">Nothing is growing here at the moment.</p>
@@ -529,21 +596,6 @@
             </div>
           {/if}
         </section>
-
-        {#if inside.length > 0}
-          <section class="stack">
-            <h2>Inside</h2>
-            <div class="card-grid">
-              {#each inside as child (child.id)}
-                <InsidePlaceCard
-                  place={child}
-                  rows={growingInside.get(child.id) ?? []}
-                  onOpen={() => onOpenPlace(child.id)}
-                />
-              {/each}
-            </div>
-          </section>
-        {/if}
       </div>
 
       <div class="place-page-media">

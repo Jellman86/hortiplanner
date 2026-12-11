@@ -1477,6 +1477,70 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
+/* A section's heading with its one action at the far end. */
+.place-page-main .section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.place-page-main .section-head > button {
+  width: auto;
+  min-height: 2.5rem;
+  padding-block: 0.35rem;
+  font-size: 0.92rem;
+}
+
+/* The places inside, small and side by side, above what's growing. */
+.inside-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.6rem;
+}
+
+.place-show-more {
+  align-self: flex-start;
+  width: auto;
+}
+
+/* Under a shortened list: how much of it shows, and the ways to see the rest. */
+.crops-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+.crops-more p {
+  margin: 0;
+}
+
+.crops-more .row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.crops-more button {
+  width: auto;
+}
+
+@media (max-width: 599px) {
+  .crops-more .row {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .crops-more button {
+    width: 100%;
+  }
+}
+
 /* The place's newest photo beside its name. */
 .place-title {
   display: flex;
@@ -1567,7 +1631,7 @@ button.link-button.ftree-leaf:focus-visible {
 }
 
 @media (max-width: 599px) {
-  .place-page-actions .place-buttons > button.secondary {
+  .place-page-actions .place-buttons > button {
     grid-column: 1 / -1;
   }
 }
