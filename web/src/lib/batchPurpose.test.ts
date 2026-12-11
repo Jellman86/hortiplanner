@@ -145,7 +145,7 @@ describe("batch purpose, garden bed and own-saved seed helpers", () => {
     expect(
       filterRows(rows, {
         text: "",
-        place: "",
+        within: null,
         supplier: "",
         purpose: "DisplayOrSeedSaving",
       }).map((r) => r.batchId),

@@ -1,19 +1,31 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
+  import Archive from "@lucide/svelte/icons/archive";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+  import FolderInput from "@lucide/svelte/icons/folder-input";
+  import Move from "@lucide/svelte/icons/move";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Shapes from "@lucide/svelte/icons/shapes";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
-  import { lineAmount } from "../../lib/sowing";
   import PrintButton from "../PrintButton.svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
+  import { cataloguePhotoUrl } from "../../lib/photo";
   import {
-    batchPurposeBadge,
-    containerKindLabel,
-  } from "../../lib/batchPurpose";
-  import { stageLabel } from "../../lib/production";
+    containersWords,
+    cropsIn,
+    formatCount,
+    growingTotals,
+    rowsByPlace,
+    rowsIn,
+  } from "../../lib/placeTotals";
   import {
     kindLabel,
     placeKinds,
@@ -26,10 +38,13 @@
   } from "../../lib/places";
   import { recordWork } from "../../lib/queue";
   import { attempt, type Schemas } from "../../lib/types";
-  import { isRecorded, plantName, work } from "../../lib/work";
+  import { isRecorded, work } from "../../lib/work";
   import AddPlaces from "../manage/AddPlaces.svelte";
   import EntryPhotos from "../manage/EntryPhotos.svelte";
+  import CropCard from "./CropCard.svelte";
+  import InsidePlaceCard from "./InsidePlaceCard.svelte";
   import Loading from "./Loading.svelte";
+  import StageTotals from "./StageTotals.svelte";
   import {
     aboutPhoto,
     aboutPlace,
@@ -46,7 +61,9 @@
     onBack,
     onOpenTray,
     onOpenPlace,
+    onOpenPlant,
     onMoveTraysHere,
+    onSeeInProduction,
     onDrawOnMap,
     onAsk,
   }: {
@@ -62,7 +79,10 @@
     onBack: () => void;
     onOpenTray: (label: string) => void;
     onOpenPlace: (id: string) => void;
+    onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
+    /** Opens Trays & bulk work showing only what's in this place and the places inside it. */
+    onSeeInProduction: (placeId: string) => void;
   } = $props();
 
   type Row = Schemas["ProductionRow"];
@@ -104,14 +124,12 @@
       .sort((a, b) => a.name.localeCompare(b.name, "en-GB", { numeric: true })),
   );
   const here = $derived(withEverythingInside(placeId, places));
-  const trays = $derived(
-    byContainer(
-      rows.filter((row) => row.locationId && here.has(row.locationId)),
-    ),
-  );
-  const plantCount = $derived(
-    trays.flat().reduce((total, row) => total + Number(row.quantity), 0),
-  );
+  const growing = $derived(rowsIn(placeId, places, rows));
+  const trays = $derived(byContainer(growing));
+  const totals = $derived(growingTotals(growing));
+  const crops = $derived(cropsIn(growing));
+  const growingInside = $derived(rowsByPlace(places, rows));
+  const photoId = $derived(place?.photoIds.at(-1));
   const destinations = $derived(
     trayPlaces(places).filter((option) => !here.has(option.id)),
   );
@@ -119,8 +137,12 @@
   const setProblem = (text: string) => (problem = text);
 
   async function load() {
-    places = (await api.GET("/api/locations")).data ?? [];
-    rows = (await api.GET("/api/production")).data ?? [];
+    const [locations, production] = await Promise.all([
+      api.GET("/api/locations"),
+      api.GET("/api/production"),
+    ]);
+    places = locations.data ?? [];
+    rows = production.data ?? [];
     loaded = true;
   }
 
@@ -362,13 +384,23 @@
   {:else if !place}
     <p class="problem" role="alert">That place couldn't be found.</p>
   {:else}
-    <header class="plant-title">
-      <h1>{place.name}</h1>
-      <p class="muted">
-        {kindLabel(place.kind)}{place.path !== place.name
-          ? ` in ${place.path.slice(0, place.path.lastIndexOf(","))}`
-          : ""} · {place.labelCode}
-      </p>
+    <header class="place-title">
+      {#if photoId}
+        <img
+          class="plant-thumb"
+          src={cataloguePhotoUrl(photoId, "Small")}
+          alt=""
+          decoding="async"
+        />
+      {/if}
+      <div class="plant-title">
+        <h1>{place.name}</h1>
+        <p class="muted">
+          {kindLabel(place.kind)}{place.path !== place.name
+            ? ` in ${place.path.slice(0, place.path.lastIndexOf(","))}`
+            : ""} · {place.labelCode}
+        </p>
+      </div>
     </header>
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -383,31 +415,75 @@
       </div>
     {/if}
 
-    <!-- On a phone: what you do here, the facts, what's inside and growing here, then the map and photos, then
-         changing the place. On a desk the actions, facts, map and photos sit beside what's here. -->
+    <!-- On a phone: how much is growing, what you do here, what's growing and what's inside, then the map and photos,
+         then changing the place. On a desk the actions, map, photos and changes sit beside what's here. -->
     <div class="place-page">
+      {#if trays.length > 0}
+        <section
+          class="card place-summary"
+          aria-label="What's growing here, including in the places inside"
+        >
+          <dl class="place-figures">
+            <div>
+              <dt>{totals.plants === 1 ? "Plant" : "Plants"}</dt>
+              <dd>{formatCount(totals.plants)}</dd>
+            </div>
+            <div>
+              <dt>Trays and pots</dt>
+              <dd>{formatCount(totals.trays)}</dd>
+            </div>
+            <div>
+              <dt>{totals.crops === 1 ? "Crop" : "Crops"}</dt>
+              <dd>{formatCount(totals.crops)}</dd>
+            </div>
+            <div>
+              <dt>{inside.length === 1 ? "Place inside" : "Places inside"}</dt>
+              <dd>{formatCount(inside.length)}</dd>
+            </div>
+          </dl>
+          <StageTotals rows={growing} label="Plants at each stage" />
+          {#if totals.uncounted > 0}
+            <p class="muted place-uncounted">
+              {totals.uncounted === 1
+                ? "1 tray hasn't been counted yet, so its plants aren't in these figures."
+                : `${formatCount(totals.uncounted)} trays haven't been counted yet, so their plants aren't in these figures.`}
+            </p>
+          {/if}
+        </section>
+      {/if}
       <div class="stack fill place-page-actions">
-        {#if place.kind !== "Site"}
-          <button onclick={() => onMoveTraysHere(place!.id)}
-            >Move trays here</button
-          >
-        {/if}
-        {#if trays.length > 0 && isOn("Passports")}
-          <button onclick={() => onCheckHealth(placeId)}
-            >Check plant health here</button
-          >
-        {/if}
         {#if trays.length > 0}
-          <button
-            class="secondary"
-            onclick={() => (task = task === "moveAll" ? null : "moveAll")}
-            >Move all of this somewhere else…</button
-          >
+          <div class="place-buttons">
+            <button onclick={() => onSeeInProduction(placeId)}
+              >See in Production <ArrowRight
+                size={16}
+                aria-hidden="true"
+              /></button
+            >
+            {#if place.kind !== "Site"}
+              <button onclick={() => onMoveTraysHere(placeId)}
+                ><Move size={16} aria-hidden="true" /> Move trays here</button
+              >
+            {/if}
+            {#if isOn("Passports")}
+              <button class="secondary" onclick={() => onCheckHealth(placeId)}
+                ><ClipboardCheck size={16} aria-hidden="true" /> Check plant health
+                here</button
+              >
+            {/if}
+            <button
+              class="secondary"
+              aria-expanded={task === "moveAll"}
+              onclick={() => (task = task === "moveAll" ? null : "moveAll")}
+              ><FolderInput size={16} aria-hidden="true" /> Move everything…</button
+            >
+          </div>
         {/if}
         {#if task === "moveAll"}
           <div class="card stack">
             <label>
-              Move all {trays.length} to
+              Move {trays.length === 1 ? "the" : "all"}
+              {containersWords(growing)} to
               <select bind:value={destination}>
                 <option value="">Choose…</option>
                 {#each destinations as option (option.id)}
@@ -416,7 +492,7 @@
               </select>
             </label>
             <button disabled={busy || !destination} onclick={moveEverything}
-              >Move them</button
+              >{trays.length === 1 ? "Move it" : "Move them"}</button
             >
           </div>
         {/if}
@@ -426,78 +502,47 @@
         />
         <AskAboutButton about={subject!} {onAsk} />
       </div>
-      <dl class="facts card place-page-facts">
-        <dt>Trays and pots</dt>
-        <dd>{trays.length}</dd>
-        <dt>Plants</dt>
-        <dd>{plantCount}</dd>
-        <dt>Places inside</dt>
-        <dd>{inside.length}</dd>
-      </dl>
       <div class="place-page-main">
+        <section class="stack">
+          <h2>What's here</h2>
+          {#if crops.length > 0}
+            <div class="crop-grid">
+              {#each crops as crop (crop.plantId)}
+                <CropCard
+                  {crop}
+                  here={place}
+                  {places}
+                  {onOpenPlant}
+                  {onOpenTray}
+                />
+              {/each}
+            </div>
+          {:else}
+            <div class="note-empty place-empty">
+              <p class="muted">Nothing is growing here at the moment.</p>
+              {#if place.kind !== "Site"}
+                <button onclick={() => onMoveTraysHere(placeId)}
+                  ><Move size={18} aria-hidden="true" /> Move trays here</button
+                >
+              {/if}
+            </div>
+          {/if}
+        </section>
+
         {#if inside.length > 0}
           <section class="stack">
             <h2>Inside</h2>
             <div class="card-grid">
               {#each inside as child (child.id)}
-                <button
-                  class="plant-card"
-                  onclick={() => onOpenPlace(child.id)}
-                >
-                  <span class="plant-names">
-                    <strong>{child.name}</strong>
-                    <em>{kindLabel(child.kind)}</em>
-                  </span>
-                </button>
+                <InsidePlaceCard
+                  place={child}
+                  rows={growingInside.get(child.id) ?? []}
+                  onOpen={() => onOpenPlace(child.id)}
+                />
               {/each}
             </div>
           </section>
         {/if}
-
-        <section class="stack">
-          <h2>What's here</h2>
-          {#if trays.length > 0}
-            <div class="card-grid place-trays">
-              {#each trays as lines (lines[0].containerId)}
-                <button
-                  class="plant-card"
-                  onclick={() => onOpenTray(lines[0].labelCode)}
-                >
-                  <span class="plant-names">
-                    <strong>
-                      {lines[0].labelCode}
-                      {#if lines[0].containerKind === "GardenBed"}
-                        <span class="badge"
-                          >{containerKindLabel(lines[0].containerKind)}</span
-                        >
-                      {/if}
-                    </strong>
-                    {#each lines as line (line.batchId)}
-                      <span
-                        >{lineAmount(line)}
-                        {plantName(line.commonName, line.variety)} · {stageLabel(
-                          line.stage,
-                        )}
-                        {#if batchPurposeBadge(line.purpose)}
-                          · <span class="badge"
-                            >{batchPurposeBadge(line.purpose)}</span
-                          >
-                        {/if}</span
-                      >
-                    {/each}
-                    {#if lines[0].locationId !== place.id}
-                      <em>{lines[0].locationName}</em>
-                    {/if}
-                  </span>
-                </button>
-              {/each}
-            </div>
-          {:else}
-            <p class="note-empty muted">
-              Nothing is growing here at the moment.
-            </p>
-          {/if}
-        </section>
       </div>
 
       <div class="place-page-media">
@@ -540,40 +585,50 @@
           />
         </section>
       </div>
-      <div class="place-page-manage stack">
-        {#if canManage}
-          <div class="row plant-actions">
+      {#if canManage}
+        <section class="place-page-manage stack">
+          <h2 class="form-heading">Change this place</h2>
+          <div class="place-buttons">
             <button
               class="secondary"
+              aria-expanded={task === "rename"}
               onclick={() => {
                 task = "rename";
                 newName = place!.name;
-              }}>Rename</button
+              }}><Pencil size={16} aria-hidden="true" /> Rename</button
             >
             {#if place.kind !== "Site"}
               <button
                 class="secondary"
+                aria-expanded={task === "move"}
                 onclick={() => {
                   task = "move";
                   newParent = place!.parentId ?? "";
-                }}>Move into…</button
+                }}
+                ><FolderInput size={16} aria-hidden="true" /> Move into…</button
               >
             {/if}
-            <button class="secondary" onclick={() => (task = "add")}
-              >Add inside</button
+            <button
+              class="secondary"
+              aria-expanded={task === "add"}
+              onclick={() => (task = "add")}
+              ><Plus size={16} aria-hidden="true" /> Add inside</button
             >
             <button
               class="secondary"
+              aria-expanded={task === "kind"}
               onclick={() => {
                 task = "kind";
                 newKind = place!.kind;
                 newParent = place!.parentId ?? "";
-              }}>Change type</button
+              }}><Shapes size={16} aria-hidden="true" /> Change type</button
             >
-            <button class="secondary" onclick={retire}>Stop using</button>
+            <button class="secondary" onclick={retire}
+              ><Archive size={16} aria-hidden="true" /> Stop using</button
+            >
             {#if mightDelete}
               <button class="secondary destructive" onclick={remove}
-                >Delete</button
+                ><Trash2 size={16} aria-hidden="true" /> Delete</button
               >
             {/if}
           </div>
@@ -675,8 +730,8 @@
               />
             </div>
           {/if}
-        {/if}
-      </div>
+        </section>
+      {/if}
     </div>
   {/if}
 </main>

@@ -5,14 +5,26 @@ export function trayLayoutText(
   trays: number | null | undefined,
   cellsPerTray: number | null | undefined,
 ): string | null {
+  const layout = trayLayoutShort(trays, cellsPerTray);
+  if (layout == null) return null;
+  const cells = cellsPerTray == null ? "" : " cells";
+  return `In ${layout.replace(/^Half/, "half")}${cells}`;
+}
+
+/** The same on a tray's own line in a list, where there's less room: "1½ module trays of 104", or "Half a seed tray". */
+export function trayLayoutShort(
+  trays: number | string | null | undefined,
+  cellsPerTray: number | string | null | undefined,
+): string | null {
   if (trays == null) return null;
-  const whole = Math.floor(trays);
-  const half = trays !== whole;
-  const amount = whole === 0 ? "half a" : `${whole}${half ? "½" : ""}`;
+  const count = Number(trays);
+  const whole = Math.floor(count);
+  const half = count !== whole;
+  const amount = whole === 0 ? "Half a" : `${whole}${half ? "½" : ""}`;
   const kind = cellsPerTray == null ? "seed tray" : "module tray";
-  const plural = trays > 1 ? "s" : "";
-  const cells = cellsPerTray == null ? "" : ` of ${cellsPerTray} cells`;
-  return `In ${amount} ${kind}${plural}${cells}`;
+  const plural = count > 1 ? "s" : "";
+  const cells = cellsPerTray == null ? "" : ` of ${cellsPerTray}`;
+  return `${amount} ${kind}${plural}${cells}`;
 }
 
 /** Module tray sizes you can buy, smallest first. Any other size can be typed. */

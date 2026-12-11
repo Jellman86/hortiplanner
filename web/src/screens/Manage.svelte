@@ -38,6 +38,7 @@
     seedStockId = null,
     purchaseId = null,
     supplierId = null,
+    placeId = null,
     lifecycleRef = null,
     lifecycleStage = null,
     onSection,
@@ -46,6 +47,7 @@
     onStartBatch,
     onOpenTray,
     onMoveTraysHere,
+    onSeeInProduction,
     onCheckHealth,
     onOpenNurseryDetails,
     onOpenEmailSettings,
@@ -60,6 +62,8 @@
     seedStockId?: string | null;
     purchaseId?: string | null;
     supplierId?: string | null;
+    /** A place to open on Places, such as the one Production was opened from. */
+    placeId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
     onSection: (section: ManageSection | null) => void;
@@ -74,6 +78,8 @@
     ) => void;
     onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
+    /** Opens Trays & bulk work showing what's in a place. */
+    onSeeInProduction: (placeId: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
     /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
@@ -220,8 +226,11 @@
 {:else if open === "places"}
   <Locations
     startNew={startNew && open === section}
+    {placeId}
     onBack={back}
     {onOpenTray}
+    onOpenPlant={openPlant}
+    {onSeeInProduction}
     {onMoveTraysHere}
     {onCheckHealth}
     {onAsk}

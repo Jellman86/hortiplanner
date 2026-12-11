@@ -13,7 +13,7 @@ export const helpCopy = {
     plants:
       "Look up the plants you grow, with care notes, photos, pot prices and plant health rules.",
     places:
-      "See your glasshouses, polytunnels, benches and beds, and find out which trays are sitting in each spot.",
+      "See your glasshouses, polytunnels, benches and beds, and find out what is growing in each and how much of it.",
     selling:
       "Write trade invoices for customers and keep track of who you sell plants to.",
     buying:
@@ -82,7 +82,7 @@ export const helpCopy = {
     lifecycles:
       "Follow every crop from seed to sale (including display, seed saving and personal use batches, plus own-saved seed) with clear stage icons, multi-packet tracking, place photos and map previews, inline edits and undo.",
     production:
-      "View active trays, pot groups, bench lots and garden beds by stage or purpose, print labels or update several containers together.",
+      "View active trays, pot groups, bench lots and garden beds by stage, purpose or place, print labels or update several containers together.",
     trace:
       "Look up the complete history of any batch from where it came from to who bought it.",
     "seed-stock":
@@ -92,7 +92,7 @@ export const helpCopy = {
     mothers:
       "Keep track of the stock plants you take cuttings from and where they live.",
     places:
-      "Organise your glasshouses, tunnels, benches and beds, and see what sits in each spot.",
+      "Organise your glasshouses, tunnels, benches and beds, and see the crops, stages and trays in each one.",
     climate:
       "Check temperature and humidity readings from your glasshouses and tunnels.",
     invoices:
@@ -164,7 +164,7 @@ export const helpCopy = {
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
-      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label.",
+      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything in the places inside it.",
     invoiceReading:
       "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
     lineKindSummary:

@@ -5,10 +5,12 @@
   import { isOn } from "../../lib/features.svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import FormPanel from "../FormPanel.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../../api/client";
   import { nestLocations } from "../../lib/locations";
+  import { rowsByPlace, totalsWords } from "../../lib/placeTotals";
   import { kindLabel, type AddedPlace, type Place } from "../../lib/places";
+  import type { ProductionRow } from "../../lib/production";
   import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
   import type { AskAbout } from "../../lib/assistant.svelte";
@@ -20,23 +22,32 @@
 
   let {
     startNew = false,
+    placeId = null,
     onBack,
     onOpenTray,
+    onOpenPlant,
     onMoveTraysHere,
+    onSeeInProduction,
     onCheckHealth,
     onAsk,
   }: {
     startNew?: boolean;
+    /** A place to open straight away, such as the one Production was opened from. */
+    placeId?: string | null;
     /** Asks Ask Hortiplanner about a place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     onBack: () => void;
     onOpenTray: (label: string) => void;
     onCheckHealth: (id: string) => void;
+    onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
+    onSeeInProduction: (placeId: string) => void;
   } = $props();
 
   let places = $state<Place[]>([]);
-  let openId = $state<string | null>(null);
+  // What's growing, for each place's totals. Until it arrives the list shows the places on their own.
+  let rows = $state<ProductionRow[] | null>(null);
+  let openId = $state<string | null>(untrack(() => placeId));
   // A place being drawn on the map, just added or opened from its own screen, and where to go back to after.
   let drawing = $state<AddedPlace | null>(null);
   let backTo = $state<string | null>(null);
@@ -70,10 +81,14 @@
   let problem = $state("");
 
   const nested = $derived(nestLocations(places));
+  const growing = $derived(rows && rowsByPlace(places, rows));
   const setProblem = (message: string) => (problem = message);
 
   async function load() {
+    // The list doesn't wait for the totals, or go without its places if they can't be fetched.
+    const production = api.GET("/api/production").catch(() => null);
     places = (await api.GET("/api/locations")).data ?? [];
+    rows = (await production)?.data ?? null;
   }
 
   onMount(() => void attempt(load, setProblem));
@@ -113,7 +128,9 @@
       }}
       {onOpenTray}
       onOpenPlace={(id) => (openId = id)}
+      {onOpenPlant}
       {onMoveTraysHere}
+      {onSeeInProduction}
       {onCheckHealth}
       {onAsk}
     />
@@ -153,12 +170,20 @@
 
         <ul class="place-tree place-list">
           {#each nested as { place, depth } (place.id)}
+            {@const here = growing?.get(place.id)}
             <li style:--depth={depth}>
-              <button class="place-row" onclick={() => (openId = place.id)}>
+              <button
+                class="place-row"
+                class:quiet={here?.length === 0}
+                onclick={() => (openId = place.id)}
+              >
                 <span class="plant-names">
                   <strong>{place.name}</strong>
                   <em>{kindLabel(place.kind)} · {place.labelCode}</em>
                 </span>
+                {#if here}
+                  <span class="place-row-totals">{totalsWords(here)}</span>
+                {/if}
                 {#if place.photoIds.length > 0}
                   {@const stack = place.photoIds.slice(-3).reverse()}
                   {@const peek = place.photoIds.slice(-4).reverse()}

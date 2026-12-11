@@ -19,7 +19,8 @@ export function stageLabel(stage: Stage | null | undefined): string {
 
 export interface ProductionFilters {
   text: string;
-  place: string;
+  /** The chosen place and every place inside it, by id, or null for everywhere. */
+  within: ReadonlySet<string> | null;
   supplier: string;
   purpose?: "" | Schemas["BatchPurpose"];
 }
@@ -47,7 +48,8 @@ export function filterRows(
   return rows.filter(
     (row) =>
       (!text || searchable(row).includes(text)) &&
-      (!filters.place || row.locationName === filters.place) &&
+      (!filters.within ||
+        (!!row.locationId && filters.within.has(row.locationId))) &&
       (!filters.supplier || row.supplierName === filters.supplier) &&
       (!filters.purpose || (row.purpose ?? "ForSale") === filters.purpose),
   );
@@ -79,25 +81,32 @@ export function uncountedTrays(rows: ProductionRow[]): {
   byStage: Map<Stage, number>;
 } {
   const byStage = new Map<Stage, number>();
-  const uncounted = rows.filter((row) => row.notCounted);
+  // A tray counts once, however many batches share it, and is at one stage.
+  const uncounted = new Map(
+    rows
+      .filter((row) => row.notCounted)
+      .map((row) => [row.containerId, row.stage]),
+  );
 
-  for (const row of uncounted) {
-    if (row.stage) {
-      byStage.set(row.stage, (byStage.get(row.stage) ?? 0) + 1);
+  for (const stage of uncounted.values()) {
+    if (stage) {
+      byStage.set(stage, (byStage.get(stage) ?? 0) + 1);
     }
   }
 
-  return { all: uncounted.length, byStage };
+  return { all: uncounted.size, byStage };
 }
 
 /** A stage's total for its chip: the plants counted, and any trays of seed with only a measure of what went in. */
 export function chipTotal(plants: number, uncounted: number): string {
+  const counted = plants.toLocaleString("en-GB");
+
   if (uncounted === 0) {
-    return String(plants);
+    return counted;
   }
 
   const trays = `${uncounted} tray${uncounted === 1 ? "" : "s"}`;
-  return plants > 0 ? `${plants} + ${trays}` : trays;
+  return plants > 0 ? `${counted} + ${trays}` : trays;
 }
 
 /** Longest at their stage first, since those are likely to need doing next. */

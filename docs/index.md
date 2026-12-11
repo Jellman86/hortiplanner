@@ -36,10 +36,10 @@ On a desktop screen, top-level places sit in the left sidebar and open onto a ro
 | Place | Pages inside it | Who sees it |
 | --- | --- | --- |
 | **Record work** | Daily **Lifecycle Bench**, scanning and work shortcuts, recent activity with seed and module tray layouts, **Do it again**, **Undo**, **Needs a look** (**Alerts** and **Missing details**), and **Jobs** (reached from jobs due or the top-bar bell) | Everyone (**Buying** on the bench and **Jobs** list: owner) |
-| **Production** | **Production** (unified plant lifecycles with provenance gaps and plant health holds, plus a choice of **List**, **Cards** and **Table** in windows at least 1,100 pixels wide), **Trays & bulk work** (trays grouped by stage and bulk actions), and **Trace a batch** | Everyone (**Trace a batch**: owner) |
+| **Production** | **Production** (unified plant lifecycles with provenance gaps and plant health holds, plus a choice of **List**, **Cards** and **Table** in windows at least 1,100 pixels wide), **Trays & bulk work** (trays grouped by stage, filtered to a place and everything inside it, and bulk actions), and **Trace a batch** | Everyone (**Trace a batch**: owner) |
 | **Seed store** | **Seed stock** ledger (packets, seeds, and grams held before sowing, with **In stock**, **Needs checking**, **Finished**, and **Add seed stock**) | Everyone (costs stay owner-only) |
 | **Plants** | **Plants** catalogue and **Mother plants** | Everyone (**Mother plants**: owner) |
-| **Places** | **Places** (nested sites, greenhouses, benches, maps) and **Climate** (greenhouse sensor charts) | Owner |
+| **Places** | **Places** (nested sites, greenhouses, benches and maps, with how much is growing in each; a place's page shows its crops, stages and trays, and opens them in **Production**) and **Climate** (greenhouse sensor charts) | Owner |
 | **Selling** | **Invoices** and **Customers** | Owner |
 | **Buying** | **Purchases** and **Suppliers** | Owner |
 | **Plant passports** | **Plant health register** (including **Inspection readiness** and email checklists) and **Consignments** | Owner |

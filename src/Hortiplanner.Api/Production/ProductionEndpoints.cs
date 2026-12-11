@@ -28,7 +28,7 @@ internal static class ProductionEndpoints
 
         var containers = await db.Containers
             .Where(container => containerIds.Contains(container.Id))
-            .ToDictionaryAsync(container => container.Id, container => (container.LabelCode, container.Kind), cancellationToken);
+            .ToDictionaryAsync(container => container.Id, container => (container.LabelCode, container.Kind, container.Trays, container.CellsPerTray), cancellationToken);
         var batches = await FindBatchesAsync(batchIds, db, cancellationToken);
         var stages = await FindStagesAsync(containerIds, db, cancellationToken);
         var places = await store.GetPlacementsAsync(containerIds, cancellationToken);
@@ -62,7 +62,9 @@ internal static class ProductionEndpoints
                 row.NotCounted,
                 SeedSown.For(row.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
                 batch.Purpose,
-                container.Kind);
+                container.Kind,
+                container.Trays,
+                container.CellsPerTray);
         })];
     }
 
@@ -142,6 +144,8 @@ internal static class ProductionEndpoints
 
     private sealed record BatchFacts(Guid Id, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, string? BotanicalName, string? SupplierName, bool HasPhoto, SownMeasure? SownAs, decimal? SownAmount, PacketShare? PacketShare, string? PacketSays, BatchPurpose Purpose);
 
+    /// <param name="Trays">How many seed or module trays it was laid out in, when that was recorded.</param>
+    /// <param name="CellsPerTray">The cells in each module tray, or null for seed trays.</param>
     internal sealed record ProductionRow(
         Guid ContainerId,
         string LabelCode,
@@ -162,5 +166,7 @@ internal static class ProductionEndpoints
         bool NotCounted,
         SeedSown? Sown = null,
         BatchPurpose Purpose = BatchPurpose.ForSale,
-        ContainerKind ContainerKind = ContainerKind.Tray);
+        ContainerKind ContainerKind = ContainerKind.Tray,
+        decimal? Trays = null,
+        int? CellsPerTray = null);
 }

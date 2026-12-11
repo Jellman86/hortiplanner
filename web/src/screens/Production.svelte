@@ -28,6 +28,8 @@
     type ProductionRow,
     type Stage,
   } from "../lib/production";
+  import { growingPlaces } from "../lib/placeTotals";
+  import { withEverythingInside, type Place } from "../lib/places";
   import { plantName } from "../lib/work";
   import type { Column } from "../lib/table";
   import DataTable from "./DataTable.svelte";
@@ -36,6 +38,8 @@
 
   let {
     initialStage = null,
+    initialPlaceId = null,
+    fromPlaceId = null,
     startWith,
     onOpen,
     onBack,
@@ -44,8 +48,17 @@
   }: {
     /** Optional stage to filter by when opened from an overview tile. */
     initialStage?: Stage | null;
+    /** A place to show when opened from its page: only what's in it and in the places inside it. */
+    initialPlaceId?: string | null;
+    /** The place Back returns to, when its page opened this. */
+    fromPlaceId?: string | null;
     startWith?: "treat";
-    onOpen: (label: string, currentStage?: Stage | null) => void;
+    /** Opens a tray, with the stage and place being shown, so coming back shows the same trays. */
+    onOpen: (
+      label: string,
+      currentStage: Stage | null,
+      currentPlaceId: string | null,
+    ) => void;
     onBack: () => void;
     onLabels: (labelCodes: string[]) => void;
     /** Starts a new batch, from the top of Production. */
@@ -61,7 +74,7 @@
 
   function tap(row: ProductionRow) {
     if (!choosing) {
-      onOpen(row.labelCode, stage);
+      onOpen(row.labelCode, stage, placeId || null);
       return;
     }
 
@@ -94,11 +107,12 @@
   }
 
   let rows = $state<ProductionRow[]>([]);
+  let places = $state<Place[]>([]);
   let loaded = $state(false);
   let problem = $state("");
   let stage = $derived<Stage | null>(initialStage);
   let text = $state("");
-  let place = $state("");
+  let placeId = $derived(initialPlaceId ?? "");
   let supplier = $state("");
   let purpose = $state<"" | BatchPurpose>("");
 
@@ -166,9 +180,18 @@
     { label: "Supplier", value: (row) => row.supplierName },
   ]);
 
+  const place = $derived(places.find((item) => item.id === placeId));
+  const fromPlace = $derived(places.find((item) => item.id === fromPlaceId));
+  const placeChoices = $derived(growingPlaces(places, rows, placeId));
+
   // The stage tabs count what the other filters leave, so the numbers match the list.
   const matching = $derived(
-    filterRows(rows, { text, place, supplier, purpose }),
+    filterRows(rows, {
+      text,
+      within: placeId ? withEverythingInside(placeId, places) : null,
+      supplier,
+      purpose,
+    }),
   );
   const counts = $derived(plantsByStage(matching));
   const uncounted = $derived(uncountedTrays(matching));
@@ -185,12 +208,22 @@
         uncounted.byStage.has(item.stage),
     ),
   );
-  const places = $derived(choicesOf(rows.map((row) => row.locationName)));
   const suppliers = $derived(choicesOf(rows.map((row) => row.supplierName)));
 
   async function load() {
     try {
-      rows = (await api.GET("/api/production")).data ?? [];
+      const [production, locations] = await Promise.all([
+        api.GET("/api/production"),
+        api.GET("/api/locations"),
+      ]);
+      rows = production.data ?? [];
+      places = locations.data ?? [];
+
+      // Without the places there's no telling what's inside the chosen one, so a partial list must say so.
+      if (placeId && !locations.data) {
+        problem =
+          "The places couldn't be loaded, so this may not show everything in the chosen place. Please try again.";
+      }
     } catch {
       problem =
         "This device can't reach Hortiplanner. Please check the connection and try again.";
@@ -202,7 +235,13 @@
   onMount(load);
   describePage(() => ({
     page: "Trays & bulk work",
-    showing: productionShowing({ text, place, supplier, purpose, stage }),
+    showing: productionShowing({
+      text,
+      place: place?.path ?? "",
+      supplier,
+      purpose,
+      stage,
+    }),
   }));
 </script>
 
@@ -210,7 +249,7 @@
   <div class="detail-top">
     <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
-      Back to Production
+      Back to {fromPlaceId ? (fromPlace?.name ?? "the place") : "Production"}
     </button>
   </div>
   <div class="title-row">
@@ -280,9 +319,11 @@
     </label>
     <label>
       Place
-      <select bind:value={place}>
+      <select bind:value={placeId}>
         <option value="">All places</option>
-        {#each places as name (name)}<option value={name}>{name}</option>{/each}
+        {#each placeChoices as choice (choice.id)}
+          <option value={choice.id}>{choice.label}</option>
+        {/each}
       </select>
     </label>
     <label>

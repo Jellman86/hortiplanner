@@ -130,7 +130,9 @@
                   <span>{cellText(column, row)}</span>
                 </span>
               {:else if column.pill}
-                <span class="pill">{cellText(column, row)}</span>
+                {#if cellText(column, row)}
+                  <span class="pill">{cellText(column, row)}</span>
+                {/if}
               {:else if column.strong}
                 <strong>{cellText(column, row)}</strong>
               {:else}

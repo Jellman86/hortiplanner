@@ -1406,65 +1406,377 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
-/* A place's page. On a phone: what you do here, the facts, what's inside and growing here, the map and photos, then
-   changing the place. With room for two columns the actions, facts, map, photos and changes sit beside what's here. */
+/* A place's page. On a phone: how much is growing, what you do here, what's growing and what's inside, the map and
+   photos, then changing the place. With room for two columns the actions, map, photos and changes sit beside it. */
 .place-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "actions" "facts" "main" "media" "manage";
-  gap: 1.25rem;
+  gap: 1.5rem;
   align-items: start;
-}
-
-.place-page-actions {
-  grid-area: actions;
-}
-
-.place-page-facts {
-  grid-area: facts;
 }
 
 .place-page-main,
 .place-page-media {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-width: 0;
 }
 
-.place-page-main {
-  grid-area: main;
-}
-
-.place-page-media {
-  grid-area: media;
-}
-
-.place-page-manage {
-  grid-area: manage;
+.place-page-actions,
+.place-page-manage,
+.place-summary {
   min-width: 0;
 }
 
-.place-page-manage:not(:has(*)) {
-  display: none;
-}
-
-/* What's here: trays side by side, two across on a desk and three on a wide one. */
-.place-trays {
-  --card-min: 16rem;
+.place-page h2 {
+  margin: 0;
 }
 
 @container page (min-width: 56rem) {
   .place-page {
-    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
+    /* The actions stand beside the summary and the start of what's here. The summary's row never stretches to fit
+       them: its largest size isn't a size of its content, so the next row takes what's left over. */
+    grid-template-rows: minmax(min-content, 0) auto auto 1fr;
     grid-template-areas:
+      "actions summary"
       "actions main"
-      "facts main"
       "media main"
       "manage main";
     column-gap: 2.5rem;
   }
+
+  /* With nothing growing there's no summary, and what's here starts level with the actions. */
+  .place-page:not(:has(> .place-summary)) {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "actions main"
+      "media main"
+      "manage main";
+  }
+
+  .place-summary {
+    grid-area: summary;
+  }
+
+  .place-page-actions {
+    grid-area: actions;
+  }
+
+  .place-page-main {
+    grid-area: main;
+  }
+
+  .place-page-media {
+    grid-area: media;
+  }
+
+  .place-page-manage {
+    grid-area: manage;
+  }
+}
+
+/* The place's newest photo beside its name. */
+.place-title {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.place-title > .plant-title {
+  min-width: 0;
+}
+
+.place-title > .plant-thumb {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+}
+
+/* How much is growing here: four figures in a row, then the plants at each stage. */
+.place-summary {
+  gap: 0.85rem;
+}
+
+.place-figures {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.place-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.place-figures dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.place-figures dd {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+@container page (min-width: 36rem) {
+  .place-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.place-uncounted {
+  font-size: 0.875rem;
+}
+
+.stage-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A place's buttons, two to a row where they fit. One left over runs the full width. */
+.place-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.5rem;
+}
+
+.place-buttons > button {
+  gap: 0.35rem;
+  padding-inline: 0.3rem;
+  font-size: 0.94rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.place-buttons > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.place-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1rem;
+  padding: 0.85rem;
+}
+
+/* What's growing in a place: a card for each crop, most plants first, with its trays side by side where they fit. */
+.crop-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.crop-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.crop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.7rem;
+}
+
+button:is(.crop-head, .crop-tray, .crop-more) {
+  width: 100%;
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--text);
+}
+
+button:is(.crop-head, .crop-tray) {
+  justify-content: flex-start;
+  font-weight: 400;
+  text-align: start;
+}
+
+button:is(.crop-head, .crop-tray, .crop-more):hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--text);
+}
+
+:is(.crop-head, .crop-tray, .inside-place) > svg {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
+/* The crop's name runs across the top of its card, and opens the plant. */
+button.crop-head {
+  gap: 0.75rem;
+  margin: -1px -1px 0;
+  width: calc(100% + 2px);
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.8rem 0.8rem 0 0;
+  background: var(--surface-subtle);
+}
+
+.crop-head strong {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.crop-trays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crop-trays > li {
+  display: flex;
+  min-width: 0;
+}
+
+button.crop-tray {
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+}
+
+.crop-tray-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.crop-tray-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+}
+
+.crop-tray-about {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.crop-tray-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-top: 0.2rem;
+}
+
+button.crop-more {
+  border-style: dashed;
+  border-color: var(--border);
+  font-size: 0.94rem;
+}
+
+/* Not for sale: a mark of its own colour, told apart from the stages. */
+.purpose-pill {
+  border-color: transparent;
+  background: var(--badge-surface);
+  color: var(--badge-text);
+}
+
+.purpose-pill::before {
+  content: none;
+}
+
+.crop-tray-stage {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* The list of places: what's growing sits under the name, or in a column of its own where there's room. */
+.place-list {
+  container: place-list / inline-size;
+}
+
+.place-list button.place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 0.75rem;
+}
+
+.place-list .place-row > :is(.plant-names, .place-row-totals) {
+  grid-column: 1;
+}
+
+.place-list .place-row > :is(.photo-stack, svg) {
+  grid-row: 1 / span 2;
+}
+
+.place-list .place-row > .photo-stack {
+  grid-column: 2;
+}
+
+.place-list .place-row > svg {
+  grid-column: 3;
+}
+
+.place-row-totals {
+  font-size: 0.94rem;
+  text-wrap: pretty;
+}
+
+@container place-list (min-width: 28rem) {
+  .place-list button.place-row {
+    /* Room kept for the photos on every row, so the figures line up down the list. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem) 4.4rem auto;
+  }
+
+  .place-list .place-row > * {
+    grid-row: 1;
+  }
+
+  .place-list .place-row > .place-row-totals {
+    grid-column: 2;
+    text-align: end;
+    text-wrap: balance;
+  }
+
+  .place-list .place-row > .photo-stack {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .place-list .place-row > svg {
+    grid-row: 1;
+    grid-column: 4;
+  }
+}
+
+/* A place with nothing growing in it stands back, so the ones in use are found first. */
+button.place-row.quiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+.place-row.quiet strong {
+  font-weight: 500;
+}
+
+.place-row.quiet .place-row-totals {
+  color: var(--muted);
 }
 
 /* A column of a page's everyday actions, such as on Record work or a place's page: on a desk they line up at the
@@ -1479,17 +1791,15 @@ button.link-button.ftree-leaf:focus-visible {
   min-width: 0;
 }
 
-/* Below two columns, a place's actions, facts and forms keep a comfortable width rather than the page's. */
+/* Below two columns, a place's actions and forms keep a comfortable width rather than the page's. */
 .place-page-actions,
-.place-page-facts,
-.place-page-manage > :is(form, .card) {
-  max-width: 30rem;
+.place-page-manage {
+  max-width: 34rem;
 }
 
 @container page (min-width: 56rem) {
   .place-page-actions,
-  .place-page-facts,
-  .place-page-manage > :is(form, .card) {
+  .place-page-manage {
     max-width: none;
   }
 }

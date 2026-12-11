@@ -5,6 +5,7 @@ using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Reminders;
 using Hortiplanner.Api.Settings;
+using Hortiplanner.Api.Work;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Assistant;
@@ -370,6 +371,7 @@ internal static partial class AssistantTools
                     daysAtStage = row.StageSince is { } since ? (int)(now - since).TotalDays : (int?)null,
                     place = row.LocationName,
                     pot = row.PotSizeName,
+                    laidOut = TrayLayout.Describe(row.Trays, row.CellsPerTray),
                 };
             }).ToList(),
             shown = Math.Min(rows.Count, MostRows),

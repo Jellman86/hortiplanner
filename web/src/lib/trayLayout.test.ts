@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { layoutForRequest, suggestedTrays, trayLayoutText } from "./trayLayout";
+import {
+  layoutForRequest,
+  suggestedTrays,
+  trayLayoutShort,
+  trayLayoutText,
+} from "./trayLayout";
 
 describe("trayLayoutText", () => {
   it.each([
@@ -12,6 +17,18 @@ describe("trayLayoutText", () => {
     [null, null, null],
   ])("reads %s trays of %s cells as a sentence", (trays, cells, expected) => {
     expect(trayLayoutText(trays, cells)).toBe(expected);
+  });
+});
+
+describe("trayLayoutShort", () => {
+  it.each([
+    [1.5, 104, "1½ module trays of 104"],
+    ["1", "60", "1 module tray of 60"],
+    [0.5, null, "Half a seed tray"],
+    [3, null, "3 seed trays"],
+    [null, null, null],
+  ])("reads %s trays of %s cells in a list", (trays, cells, expected) => {
+    expect(trayLayoutShort(trays, cells)).toBe(expected);
   });
 });
 
