@@ -3,7 +3,7 @@
   import { stopTune } from "../lib/tune";
   import { isOn, loadFeatures, watchFeatures } from "../lib/features.svelte";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { focusHeading } from "../lib/steps";
   import { api, sessionEnded } from "../api/client";
   import {
@@ -101,6 +101,17 @@
   import StartBatch from "./work/StartBatch.svelte";
   import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
   import Ask from "./Ask.svelte";
+  import AskPanel from "./ask/AskPanel.svelte";
+  import {
+    askPanel,
+    closeAskPanel,
+    isAskShortcut,
+    openAskPanel,
+    toggleAskPanel,
+  } from "../lib/askPanel.svelte";
+  import { describePage } from "../lib/pageContext.svelte";
+  import type { AskOpeners } from "./ask/askOpen";
+  import { AskSession } from "../lib/askSession.svelte";
   import Search from "./Search.svelte";
   import type { SearchTarget } from "../lib/search";
   import {
@@ -190,7 +201,7 @@
     | { name: "moveMany"; destination?: string | null }
     | { name: "labelSheets"; trays?: string[] }
     | { name: "plants"; plantId?: string | null }
-    | { name: "ask"; about?: AskAbout | null }
+    | { name: "ask" }
     | {
         name: "manage";
         section: ManageSection | null;
@@ -478,8 +489,9 @@
   let sending = false;
   let fromHistory = false;
 
+  // The app takes `me` away as the person signs out, which can happen while this was waiting its turn.
   async function refreshBenchCounts() {
-    if (atBench) {
+    if (atBench || !(me as typeof me | undefined)) {
       return;
     }
 
@@ -625,6 +637,11 @@
 
   /** Goes where a search result leads, afresh even if that screen is already open. */
   function goTo(target: SearchTarget) {
+    if (target.kind === "action" && target.action === "ask") {
+      if (view.name !== "ask") openAskPanel();
+      return;
+    }
+
     done = null;
     notice = "";
     problem = "";
@@ -865,11 +882,13 @@
 
   onMount(() => {
     const reveal = (field: Element) => {
-      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone.
+      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone. So is
+      // anything already gone, such as a suggested question once it's pressed.
       if (
         !topbar ||
+        !field.isConnected ||
         topbar.contains(field) ||
-        field.closest("dialog") ||
+        field.closest("dialog, .ask-panel") ||
         getComputedStyle(topbar).display === "none"
       ) {
         return;
@@ -997,13 +1016,95 @@
     };
   });
 
+  // One conversation with Ask Hortiplanner for the panel and its page, kept while the person moves between screens.
+  // svelte-ignore state_referenced_locally
+  const askSession = new AskSession(me);
+  onMount(() => () => askSession.dispose());
+  $effect(() => {
+    if (assistant.savesConversations) {
+      untrack(() => void askSession.start());
+    }
+  });
+
+  // Where the records in an answer open, for the ones this person can open.
+  const ownerHere = $derived(me.isOwner && !atBench);
+  const askOpeners = $derived<AskOpeners>({
+    onOpenTray: (code) => open(code),
+    onOpenPlace: (id) => (view = { name: "place", id }),
+    onOpenPlant: (id) =>
+      (view = ownerHere
+        ? { name: "manage", section: "plants", plantId: id }
+        : { name: "plants", plantId: id }),
+    onOpenSeedStock: (id) =>
+      (view = { name: "manage", section: "seed-stock", seedStockId: id }),
+    onOpenLifecycle: (ref) =>
+      (view = { name: "manage", section: "lifecycles", lifecycleRef: ref }),
+    ...(ownerHere
+      ? {
+          onOpenMoney: (target: string) =>
+            (view = {
+              name: "manage",
+              section:
+                target === "figures" ||
+                target === "purchases" ||
+                target === "invoices"
+                  ? target
+                  : "money",
+            }),
+          onOpenPurchase: (id: string) =>
+            (view = { name: "manage", section: "purchases", purchaseId: id }),
+          onOpenSupplier: (id: string) =>
+            (view = { name: "manage", section: "suppliers", supplierId: id }),
+          onOpenSettings: (page: SettingsPage) =>
+            (view = { name: "settings", page }),
+        }
+      : {}),
+  });
+
+  describePage(() => ({
+    page:
+      view.name === "manage" && view.section
+        ? sectionLabel(view.section)
+        : screenTitles[view.name],
+  }));
+
+  const canShowAskPanel = $derived(
+    assistant.canAsk && !atBench && view.name !== "ask",
+  );
+  const showingAskPanel = $derived(canShowAskPanel && askPanel.open);
+
+  function askKey(event: KeyboardEvent) {
+    if (!canShowAskPanel || event.defaultPrevented) return;
+    if (isAskShortcut(event)) {
+      event.preventDefault();
+      if (!event.repeat) toggleAskPanel();
+    } else if (
+      event.key === "Escape" &&
+      showingAskPanel &&
+      !document.querySelector("dialog[open], :popover-open")
+    ) {
+      closeAskPanel();
+    }
+  }
+
+  async function openFullAskPage() {
+    view = { name: "ask" };
+    await tick();
+    document.querySelector<HTMLElement>(".ask h1")?.focus();
+  }
+
   // Ask Hortiplanner about something on screen, when this person can ask and isn't at a shared bench.
   const askAbout = $derived(
     assistant.canAsk && !atBench
-      ? (about: AskAbout) => (view = { name: "ask", about })
+      ? (about: AskAbout) => {
+          askSession.pin(about);
+          openAskPanel();
+        }
       : undefined,
   );
 </script>
+
+<svelte:window onkeydown={askKey} />
 
 <!-- Ask Hortiplanner about what's on screen, wherever it can be asked: one way in for trays, plants and photos. -->
 {#snippet screen()}
@@ -1079,46 +1180,7 @@
       onAsk={askAbout}
     />
   {:else if view.name === "ask"}
-    <Ask
-      {me}
-      about={view.about ?? null}
-      onOpenTray={(code) => open(code)}
-      onOpenPlace={(id) => (view = { name: "place", id })}
-      onOpenPlant={(id) =>
-        (view =
-          me.isOwner && !atBench
-            ? { name: "manage", section: "plants", plantId: id }
-            : { name: "plants", plantId: id })}
-      onOpenSeedStock={(id) =>
-        (view = { name: "manage", section: "seed-stock", seedStockId: id })}
-      onOpenLifecycle={(ref) =>
-        (view = { name: "manage", section: "lifecycles", lifecycleRef: ref })}
-      onOpenMoney={me.isOwner && !atBench
-        ? (target) =>
-            (view = {
-              name: "manage",
-              section:
-                target === "figures"
-                  ? "figures"
-                  : target === "purchases"
-                    ? "purchases"
-                    : target === "invoices"
-                      ? "invoices"
-                      : "money",
-            })
-        : undefined}
-      onOpenPurchase={me.isOwner && !atBench
-        ? (id) =>
-            (view = { name: "manage", section: "purchases", purchaseId: id })
-        : undefined}
-      onOpenSupplier={me.isOwner && !atBench
-        ? (id) =>
-            (view = { name: "manage", section: "suppliers", supplierId: id })
-        : undefined}
-      onOpenSettings={me.isOwner && !atBench
-        ? (page) => (view = { name: "settings", page })
-        : undefined}
-    />
+    <Ask {me} session={askSession} openers={askOpeners} />
   {:else if view.name === "needs"}
     <NeedsALook
       alerts={allNeeds}
@@ -1538,7 +1600,7 @@
     {#key fresh}{@render screen()}{/key}
   </div>
 {:else}
-  <div class="with-sidebar" class:collapsed>
+  <div class="with-sidebar" class:collapsed class:ask-docked={showingAskPanel}>
     <Sidebar
       {me}
       {collapsed}
@@ -1589,7 +1651,11 @@
               aria-label="Ask Hortiplanner"
               use:tooltip={helpCopy.topbar.ask}
               aria-current={view.name === "ask" ? "page" : undefined}
-              onclick={() => (view = { name: "ask" })}
+              aria-expanded={showingAskPanel}
+              aria-controls={showingAskPanel ? "ask-panel" : undefined}
+              onclick={() => {
+                if (canShowAskPanel) toggleAskPanel();
+              }}
             >
               <Sparkles size={17} aria-hidden="true" /><span
                 class="topbar-words">Ask Hortiplanner</span
@@ -1632,6 +1698,14 @@
       {/if}
       {#key fresh}{@render screen()}{/key}
     </div>
+    {#if showingAskPanel}
+      <AskPanel
+        {me}
+        session={askSession}
+        openers={askOpeners}
+        onFullPage={openFullAskPage}
+      />
+    {/if}
     <BottomNav
       {me}
       current={currentHub === "production"

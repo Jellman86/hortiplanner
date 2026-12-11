@@ -111,6 +111,10 @@ Before keeping real nursery records in Hortiplanner:
 3. **Schedule regular PostgreSQL backups.** Use `pg_dump --format=custom` against the `db` container and copy dumps off the host. Hortiplanner's append-only event log makes consistent database dumps straightforward to test and restore.
 4. **Export CSV copies when needed.** You can also export nursery data as CSV files from **Settings** > **Data and backups** at any time.
 
+## Optional: enable Ask Hortiplanner
+
+In **Settings** > **AI assistant**, add an OpenRouter API key and choose a model. Check that **AI assistant** is on in **Settings** > **Features**. To verify the setup, choose **Ask Hortiplanner** in the top bar. It opens a panel on the page you are using. The panel’s **Open full page** button takes you to the conversation, spend and privacy information. [Read the daily work guide](../usage/daily-work.md#ask-hortiplanner). Finance sharing is off by default. When it is off, questions from the purchases list or a purchase use only “Buying” as their page context.
+
 ## Next steps
 
 - Review [Configuration and settings](configuration.md) for sign-in options, OIDC, thermal printers, and sensors.

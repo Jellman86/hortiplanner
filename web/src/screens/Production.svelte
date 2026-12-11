@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../lib/pageContext.svelte";
+  import { productionShowing } from "../lib/pageShowing";
   import { plantThumbUrl } from "../lib/photo";
   import HubNav from "./HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -196,6 +198,10 @@
   }
 
   onMount(load);
+  describePage(() => ({
+    page: "Trays & bulk work",
+    showing: productionShowing({ text, place, supplier, purpose, stage }),
+  }));
 </script>
 
 <main class="page-wide">

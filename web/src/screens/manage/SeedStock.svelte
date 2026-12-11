@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { seedStockShowing } from "../../lib/pageShowing";
   import { plantThumbUrl } from "../../lib/photo";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
@@ -494,6 +496,17 @@
     }
     return saveDraft();
   };
+  const storage = $derived(
+    locations.find((location) => location.id === locationFilter),
+  );
+  describePage(() => ({
+    page: "Seed store",
+    showing: seedStockShowing({
+      filter,
+      location: storage?.path ?? storage?.name ?? "",
+      query,
+    }),
+  }));
 </script>
 
 <main class="page-wide">

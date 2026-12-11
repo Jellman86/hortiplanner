@@ -814,3 +814,270 @@ button.danger:hover:not(:disabled) {
 .calendar-grid button:disabled {
   opacity: 0.35;
 }
+
+.ask-panel {
+  container: ask-panel / inline-size;
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+dialog.ask-panel:not([open]) {
+  display: none;
+}
+
+.ask-panel::backdrop {
+  background: rgb(15 27 20 / 24%);
+}
+
+:root:has(dialog.ask-panel[open]) {
+  overflow: hidden;
+}
+
+.ask-panel-header,
+.ask-panel-footer {
+  flex: none;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface);
+}
+
+.ask-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+}
+
+.ask-panel-footer {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.ask-panel-header h2,
+.ask-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ask-panel-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.ask-panel-actions {
+  margin-inline-start: auto;
+}
+
+.ask-panel-actions .link-button {
+  width: auto;
+  align-self: center;
+  padding-inline: 0.4rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.ask-panel-actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 639px) {
+  .ask-panel-actions span,
+  .ask-panel-header h2 svg {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
+}
+
+@container ask-panel (width < 365px) {
+  .ask-panel-actions span {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
+}
+
+.ask-panel :is(button, .ask-camera, a.small-button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ask-panel .ask-context .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ask-panel .ask-context .icon-button:hover {
+  background: var(--accent-surface);
+}
+
+.ask-panel .ask-input :is(.ask-camera, .ask-send) {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+}
+
+/* Grows with the question rather than being dragged, and never crowds out the answer above it. */
+.ask-panel .ask-input textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 48px;
+  max-height: 30dvh;
+  resize: none;
+}
+
+.ask-panel .ask-composer {
+  position: static;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .ask-panel .ask-composer:has(.ask-context) {
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context):focus-within {
+    border-color: var(--focus);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context) textarea {
+    border-color: transparent;
+  }
+}
+
+.ask-panel .ask-context {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.ask-panel .ask-context .pill {
+  padding: 0.3rem 0.25rem 0.3rem 0.65rem;
+  border: 0;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ask-panel .ask-context-photo {
+  margin-inline-start: 0.3rem;
+}
+
+.ask-panel .ask-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ask-panel-scroll > * {
+  flex: none;
+  margin: 0;
+}
+
+.ask-panel .ask-notice .row {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ask-panel-empty {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ask-panel-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ask-panel .ask-answer {
+  padding: 0.8rem;
+}
+
+/* With a mouse, buttons inside an answer are smaller, so they sit in a sentence or a table without pushing it apart. */
+@media (pointer: fine) {
+  .ask-panel .ask-markdown :is(.ask-record, a.small-button) {
+    min-height: 2rem;
+  }
+}
+
+/* While the panel is open, the button that opened it shows it. */
+.topbar-ask[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+
+.ask-panel .ask-line {
+  scroll-margin-bottom: 0;
+}
+
+@media (max-width: 639.98px) {
+  .ask-panel {
+    width: 100%;
+    border: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .with-sidebar.ask-docked {
+    --ask-panel-width: clamp(340px, 30vw, 420px);
+  }
+
+  .with-sidebar.ask-docked .content {
+    margin-inline-end: var(--ask-panel-width);
+  }
+
+  .with-sidebar.ask-docked .topbar {
+    right: var(--ask-panel-width);
+  }
+
+  aside.ask-panel {
+    width: var(--ask-panel-width);
+  }
+}
+
+/* Beside the panel on a smaller desk the bar is as narrow as a tablet's, so its buttons go back to icons and leave the
+   breadcrumbs room. */
+@media (min-width: 1100px) and (max-width: 1399.98px) {
+  .with-sidebar.ask-docked :is(.topbar-words, .topbar-search-kbd) {
+    display: none;
+  }
+}

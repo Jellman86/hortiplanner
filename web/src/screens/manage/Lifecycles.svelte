@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { lifecyclesShowing } from "../../lib/pageShowing";
   import { plantThumbUrl } from "../../lib/photo";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
@@ -475,6 +477,15 @@
       cell: codesCell,
     },
   ]);
+  describePage(() => ({
+    page: "Production",
+    showing: lifecyclesShowing({
+      stage: stageFilter,
+      gapsOnly,
+      includeFinished,
+      query,
+    }),
+  }));
 </script>
 
 {#snippet plantCell(item: LifecycleSummary)}

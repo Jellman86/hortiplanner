@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import Archive from "@lucide/svelte/icons/archive";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -74,6 +75,8 @@
       (message) => (loadProblem = message),
     );
   });
+  const subject = $derived(aboutSupplier(supplier.id, supplier.name));
+  describePage(() => ({ page: supplier.name, about: subject, showing: null }));
 </script>
 
 <div class="stack">
@@ -102,10 +105,7 @@
         </div>
       </div>
       <div class="supplier-actions">
-        <AskAboutButton
-          about={aboutSupplier(supplier.id, supplier.name)}
-          {onAsk}
-        />
+        <AskAboutButton about={subject} {onAsk} />
         <button
           type="button"
           class="secondary"

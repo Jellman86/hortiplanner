@@ -142,6 +142,7 @@ test("conversations are kept, carried on, renamed, reopened and deleted on a pho
     .locator(".topbar")
     .getByRole("button", { name: "Ask Hortiplanner" })
     .click();
+  await page.getByRole("button", { name: "Open full page" }).click();
 
   // Told once that conversations are now kept.
   await expect(
