@@ -64,6 +64,7 @@ test("pricking out into module trays records the trays and their cells", async (
         labelCode: "C000002",
         trays: 1.5,
         cellsPerTray: 104,
+        cellsUsed: 150,
       }),
       "/api/pot-sizes": [],
     };
@@ -114,8 +115,18 @@ test("pricking out into module trays records the trays and their cells", async (
     .getByRole("button", { name: "104", exact: true })
     .click();
 
-  // 150 plants in trays of 104 cells fill one and a half.
+  // 150 plants in trays of 104 cells fill one and a half, and the picker says how many cells that uses.
   await expect(page.getByTestId("trays")).toHaveText("1½");
+  await expect(
+    page.getByText("150 cells used out of 156 in 1½ trays."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Half a tray fewer" }).click();
+  await expect(
+    page.getByText(
+      "150 plants need more cells than the 104 in 1 tray. Add trays, or check the count.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Half a tray more" }).click();
   await page.getByRole("button", { name: "Half a tray more" }).click();
   await destination.selectOption("BenchLot");
   await destination.selectOption("Tray");
@@ -135,6 +146,6 @@ test("pricking out into module trays records the trays and their cells", async (
   await page.getByLabel("Scan a label").fill("C000002");
   await page.getByLabel("Scan a label").press("Enter");
   await expect(page.getByTestId("tray-layout")).toHaveText(
-    "In 1½ module trays of 104 cells.",
+    "150 cells used in 1½ module trays of 104.",
   );
 });

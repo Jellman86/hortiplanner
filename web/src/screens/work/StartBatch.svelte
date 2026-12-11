@@ -1130,11 +1130,17 @@
       { name: "Plant", value: chosenName, stage: 1 },
       {
         name: counting ? "How many" : "Seed sown",
-        value: `${counting ? quantity : sowing}, ${
-          (containerKind === "Tray"
-            ? trayLayoutText(trays, cellsPerTray)?.replace(/^In /, "in ")
-            : null) ?? `in a ${containerKinds[containerKind].toLowerCase()}`
-        }${potSize ? `, ${potSize}` : ""}`,
+        // Module trays with a count lead with the cells used, as the tray's page will: "210 cells used in 2½ module
+        // trays of 104".
+        value:
+          containerKind === "Tray" && counting && cellsPerTray != null
+            ? `${trayLayoutText(trays, cellsPerTray, quantity)}${potSize ? `, ${potSize}` : ""}`
+            : `${counting ? quantity : sowing}, ${
+                (containerKind === "Tray"
+                  ? trayLayoutText(trays, cellsPerTray)?.replace(/^In /, "in ")
+                  : null) ??
+                `in a ${containerKinds[containerKind].toLowerCase()}`
+              }${potSize ? `, ${potSize}` : ""}`,
         stage: 2,
         field: !seed
           ? undefined

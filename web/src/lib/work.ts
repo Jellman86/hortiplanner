@@ -420,6 +420,7 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   const layout = trayLayoutText(
     action.trays == null ? null : Number(action.trays),
     action.cellsPerTray == null ? null : Number(action.cellsPerTray),
+    action.cellsUsed,
   );
   const inTrays = layout ? `. ${layout}.` : "";
 

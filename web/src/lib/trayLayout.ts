@@ -4,17 +4,23 @@
 export function trayLayoutText(
   trays: number | null | undefined,
   cellsPerTray: number | null | undefined,
+  cellsUsed?: number | string | null,
 ): string | null {
-  const layout = trayLayoutShort(trays, cellsPerTray);
+  const layout = trayLayoutShort(trays, cellsPerTray, cellsUsed);
   if (layout == null) return null;
+  if (cellsPerTray != null && cellsUsed != null) return layout;
   const cells = cellsPerTray == null ? "" : " cells";
   return `In ${layout.replace(/^Half/, "half")}${cells}`;
 }
 
-/** The same on a tray's own line in a list, where there's less room: "1½ module trays of 104", or "Half a seed tray". */
+/**
+ * The same on a tray's own line in a list, where there's less room: "210 cells used in 2½ module trays of 104",
+ * "1½ module trays of 104" when the count isn't known, or "Half a seed tray".
+ */
 export function trayLayoutShort(
   trays: number | string | null | undefined,
   cellsPerTray: number | string | null | undefined,
+  cellsUsed?: number | string | null,
 ): string | null {
   if (trays == null) return null;
   const count = Number(trays);
@@ -24,7 +30,41 @@ export function trayLayoutShort(
   const kind = cellsPerTray == null ? "seed tray" : "module tray";
   const plural = count > 1 ? "s" : "";
   const cells = cellsPerTray == null ? "" : ` of ${cellsPerTray}`;
-  return `${amount} ${kind}${plural}${cells}`;
+  const trayWords = `${amount} ${kind}${plural}${cells}`;
+  if (cellsPerTray == null || cellsUsed == null) return trayWords;
+  const used = Number(cellsUsed);
+  return `${used} ${used === 1 ? "cell" : "cells"} used in ${trayWords.replace(/^Half/, "half")}`;
+}
+
+/**
+ * While module trays are being chosen: how many of their cells the plants fill, such as "210 cells used out of 260 in
+ * 2½ trays.", or how many trays it would take when they don't fit. Null for seed trays or without a count.
+ */
+export function cellsUsedLine(
+  plants: number | null | undefined,
+  trays: number,
+  cellsPerTray: number | null | undefined,
+): { text: string; fits: boolean } | null {
+  if (!plants || plants < 1 || !cellsPerTray) return null;
+  const capacity = Math.floor(trays * cellsPerTray);
+  const whole = Math.floor(trays);
+  const inTrays =
+    whole === 0
+      ? "half a tray"
+      : `${whole}${trays !== whole ? "½" : ""} ${trays > 1 ? "trays" : "tray"}`;
+  const cells = plants === 1 ? "cell" : "cells";
+  const capacityText = capacity.toLocaleString("en-GB");
+  const plantsText = plants.toLocaleString("en-GB");
+  if (plants <= capacity) {
+    return {
+      text: `${plantsText} ${cells} used out of ${capacityText} in ${inTrays}.`,
+      fits: true,
+    };
+  }
+  return {
+    text: `${plantsText} plants need more cells than the ${capacityText} in ${inTrays}. Add trays, or check the count.`,
+    fits: false,
+  };
 }
 
 /** Module tray sizes you can buy, smallest first. Any other size can be typed. */

@@ -389,3 +389,16 @@ it.each([
     describeRecent(action({ type, trays: "1.5", cellsPerTray: 104 })),
   ).toMatch(/\. In 1½ module trays of 104 cells\.$/);
 });
+
+it("leads a module tray layout with the cells used, when they're known", () => {
+  expect(
+    describeRecent(
+      action({
+        type: "PrickedOut",
+        trays: "2.5",
+        cellsPerTray: 104,
+        cellsUsed: 210,
+      }),
+    ),
+  ).toMatch(/\. 210 cells used in 2½ module trays of 104\.$/);
+});
