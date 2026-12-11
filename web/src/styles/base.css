@@ -782,18 +782,21 @@ button.link-button:disabled {
   gap: 0.35rem;
 }
 
-/* A full-size target under its photo. */
-button.photo-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.2rem;
-  padding: 0.25rem 0.5rem;
-  border-color: color-mix(in srgb, var(--problem) 35%, var(--line));
-  background: color-mix(in srgb, var(--problem) 6%, var(--surface));
-  box-shadow: none;
-  color: var(--problem);
+.entry-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.entry-photo-actions > button.link-button {
+  gap: 0.2rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.entry-photo-actions:empty {
+  display: none;
 }
 
 .stack-tight {

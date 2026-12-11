@@ -695,7 +695,7 @@ internal static partial class AssistantEndpoints
     private static string ProductMap(ToolContext context)
     {
         var off = context.FeaturesOff;
-        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews (shown as small copies so the screen loads quickly, with the whole photo a tap away), treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays (trays, groups of pots, bench lots and garden beds)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "Places", "Search" };
+        var production = new List<string> { "Production lifecycles (in a rich list, cards or a sortable table, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews (shown as small copies so the screen loads quickly, with the whole photo a tap away), treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays & bulk work (trays, groups of pots, bench lots and garden beds, filtered by stage, supplier, purpose or place, where a place includes every place inside it, with relative place names in the table, label codes for duplicate paths, and bulk actions on the chosen containers; changing place clears that choice)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "A place’s page (plants, containers by kind, crops and stages for the place and everything inside it; What’s here lists each crop with its trays and how they were laid out; Inside shows the places in it; See in Production opens Trays & bulk work showing only that place; also Move trays here and Move everything; staff reach it by scanning a place label or with Search)", "Search" };
         if (context.IsOwner)
         {
             production.Add("Figures");
@@ -733,7 +733,7 @@ internal static partial class AssistantEndpoints
             nursery.Add("Mother plants");
         }
 
-        nursery.Add("Places");
+        nursery.Add("Places (the list says how many plants and trays are in each place, counting the places inside it; Change this place on a place’s page renames it, moves it, adds places inside, changes its type or stops using it)");
         nursery.Add("Suppliers");
         nursery.Add("Pot sizes");
         parts.Add($"Nursery & More ({string.Join(", ", nursery)})");

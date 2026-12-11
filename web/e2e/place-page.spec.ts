@@ -1,0 +1,471 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible } from "./accessibility";
+import { expect, test } from "./fixtures";
+import {
+  nurseryId,
+  pretendNursery,
+  type PretendPlace,
+  type PretendTray,
+} from "./pretendNursery";
+
+// A place's page, the list of places and Trays & bulk work filtered to a place, on a made-up nursery with a Bench 1 in
+// each of two greenhouses.
+
+const farm = nurseryId(1);
+const greenhouse1 = nurseryId(2);
+const greenhouse2 = nurseryId(3);
+const bench1in1 = nurseryId(4);
+const bench1in2 = nurseryId(5);
+const bench2 = nurseryId(6);
+const bay = nurseryId(7);
+const coldFrame = nurseryId(8);
+
+const places: PretendPlace[] = [
+  { id: farm, name: "Example Farm", kind: "Site" },
+  { id: greenhouse1, name: "Greenhouse 1", kind: "Greenhouse", parentId: farm },
+  {
+    id: greenhouse2,
+    name: "Greenhouse 2",
+    kind: "Greenhouse",
+    parentId: farm,
+    photoIds: [nurseryId(501), nurseryId(502)],
+  },
+  { id: bench1in1, name: "Bench 1", parentId: greenhouse1 },
+  { id: bench1in2, name: "Bench 1", parentId: greenhouse2 },
+  { id: bench2, name: "Bench 2", parentId: greenhouse2 },
+  { id: bay, name: "Bay A", kind: "Bay", parentId: bench1in2 },
+  { id: coldFrame, name: "Cold frame", kind: "ColdFrame", parentId: farm },
+];
+
+const lavender = {
+  plantId: nurseryId(201),
+  commonName: "Lavender",
+  variety: "Hidcote",
+  hasPhoto: true,
+};
+const thyme = { plantId: nurseryId(202), commonName: "Creeping thyme" };
+
+let nextTray = 0;
+const tray = (
+  placeId: string,
+  crop: Partial<PretendTray> & { commonName: string },
+  over: Partial<PretendTray> = {},
+): PretendTray => {
+  nextTray += 1;
+  return {
+    id: nurseryId(300 + nextTray),
+    labelCode: `C${String(nextTray).padStart(6, "0")}`,
+    placeId,
+    ...crop,
+    ...over,
+  };
+};
+
+const trays: PretendTray[] = [
+  // C000001 to C000007: lavender in and around Greenhouse 2.
+  tray(greenhouse2, lavender, { quantity: 30, stage: "Ready" }),
+  tray(bench1in2, lavender, {
+    quantity: 150,
+    stage: "PrickedOut",
+    trays: 1.5,
+    cellsPerTray: 104,
+  }),
+  ...[1, 2, 3].map(() =>
+    tray(bench1in2, lavender, { quantity: 40, stage: "Germinated" }),
+  ),
+  tray(bay, lavender, {
+    quantity: 20,
+    stage: "Germinated",
+    potSizeName: "9 cm pot",
+    supplierName: "Example Seeds",
+  }),
+  tray(bench2, lavender, { quantity: 10, stage: "Sown" }),
+  // C000008: thyme nobody has counted yet.
+  tray(bench2, thyme, {
+    quantity: 0,
+    notCounted: true,
+    stage: "Sown",
+    sown: { sownAs: "About", sownAmount: 200 },
+    purpose: "DisplayOrSeedSaving",
+  }),
+  // C000009: the other Bench 1.
+  tray(bench1in1, { commonName: "Basil" }, { quantity: 500 }),
+];
+
+async function openPlaces(page: Page, atPhone = false) {
+  await page.goto("/");
+
+  if (atPhone) {
+    await page
+      .getByRole("navigation", { name: "Phone" })
+      .getByRole("button", { name: "More" })
+      .click();
+    await page.getByRole("button", { name: "Places", exact: true }).click();
+  } else {
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: "Places", exact: true })
+      .click();
+  }
+
+  await expect(
+    page.getByRole("heading", { name: "Places", exact: true }),
+  ).toBeVisible();
+}
+
+const placeRow = (page: Page, name: string) =>
+  page.locator(".place-row", {
+    has: page.getByText(name, { exact: true }),
+  });
+
+const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test.beforeEach(async ({ page }) => {
+  await pretendNursery(page, { places, trays });
+  await page.route("**/photo?size=Small", (route) =>
+    route.fulfill({ path: "public/logo-96.png" }),
+  );
+  await page.route("**/api/catalogue-photos/**", (route) =>
+    route.fulfill({ path: "public/logo-96.png" }),
+  );
+});
+
+for (const width of [390, 1280]) {
+  test(`a place's page shows each crop, its trays and where they are, at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPlaces(page, width < 900);
+    await placeRow(page, "Greenhouse 2").click();
+
+    const summary = page.getByRole("region", {
+      name: "What's growing here, including in the places inside",
+    });
+    await expect(summary.locator("dl")).toContainText("330");
+    await expect(
+      summary.getByRole("list", { name: "Plants at each stage" }),
+    ).toHaveText(
+      /Sown 10 \+ 1 tray\s*Germinated 140\s*Pricked out 150\s*Ready 30/,
+    );
+    await expect(summary).toContainText(
+      "1 tray hasn't been counted yet, so its plants aren't in these figures.",
+    );
+
+    const crop = page.getByRole("article", { name: "Lavender 'Hidcote'" });
+    await expect(crop).toContainText("330 plants in 7 trays");
+    await expect(crop.getByRole("img")).toHaveCount(0);
+    await expect(crop.locator("img")).toHaveAttribute(
+      "src",
+      `/api/plants/${lavender.plantId}/photo?size=Small`,
+    );
+    const inModules = crop.getByRole("button", { name: /C000002/ });
+    await expect(inModules).toContainText("150 plants");
+    await expect(inModules).toContainText("1½ module trays of 104 · Bench 1");
+    await expect(inModules).toContainText("Pricked out");
+
+    // The rest of a long list waits behind a button.
+    await expect(crop.locator(".crop-tray")).toHaveCount(5);
+    await crop.getByRole("button", { name: "Show 2 more" }).click();
+    await expect(crop.locator(".crop-tray")).toHaveCount(7);
+    await expect(crop.getByRole("button", { name: /C000006/ })).toContainText(
+      "Bench 1, Bay A",
+    );
+
+    const seedSaving = page.getByRole("article", { name: "Creeping thyme" });
+    await expect(seedSaving).toContainText("1 tray, not counted yet");
+    await expect(seedSaving).toContainText("About 200 seeds");
+    await expect(seedSaving).toContainText("Display or seed saving");
+
+    await expect(page.locator(".inside-place")).toHaveText([
+      /Bench 1\s*Bench\s*290 plants in 5 trays/,
+      /Bench 2\s*Bench\s*10 plants in 2 trays, 1 not counted yet/,
+    ]);
+    await expect(
+      page.getByRole("heading", { name: "Change this place" }),
+    ).toBeVisible();
+
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectAccessible(page, `A place's page, at ${width} pixels`);
+  });
+}
+
+/** A tray's own screen, for opening one from a list. */
+const stubTray = (page: Page) =>
+  page.route("**/api/containers/by-label/C000002", (route) =>
+    route.fulfill({
+      json: {
+        id: trays[1].id,
+        labelCode: "C000002",
+        kind: "Tray",
+        contents: [
+          {
+            batchId: nurseryId(601),
+            traceabilityCode: "B000001",
+            ...lavender,
+            quantity: 150,
+            source: "SeedLot",
+            notCounted: false,
+            rough: false,
+          },
+        ],
+        locationId: bench1in2,
+        locationName: "Greenhouse 2, Bench 1",
+        potSizeId: null,
+        potSizeName: null,
+        stage: "PrickedOut",
+        stageSince: "2026-11-20T09:00:00Z",
+        startedAt: "2026-11-10T09:00:00Z",
+        trays: 1.5,
+        cellsPerTray: 104,
+      },
+    }),
+  );
+
+test("See in Production shows that place and what's inside it, and Back returns", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await stubTray(page);
+  await openPlaces(page);
+  // Two greenhouses each have a Bench 1: this is the second one's.
+  await placeRow(page, "Bench 1").nth(1).click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+
+  const picker = page
+    .locator(".filters label")
+    .filter({ hasText: /^\s*Place/ })
+    .locator("select");
+  await expect(picker).toHaveValue(bench1in2);
+  await expect(picker.locator("option")).toHaveText([
+    "All places",
+    "Example Farm",
+    "Greenhouse 1",
+    "Greenhouse 1, Bench 1",
+    "Greenhouse 2",
+    "Greenhouse 2, Bench 1",
+    "Greenhouse 2, Bench 1, Bay A",
+    "Greenhouse 2, Bench 2",
+  ]);
+  const table = page.locator(".data-table");
+  await expect(table.locator("tbody tr")).toHaveCount(5);
+  await expect(table).not.toContainText("Basil");
+  await expect(table.getByRole("row", { name: /C000006/ })).toContainText(
+    "Bay A",
+  );
+  await expect(table.getByRole("row", { name: /C000006/ })).not.toContainText(
+    "Greenhouse 2",
+  );
+  await expect(
+    table.getByRole("cell", { name: "Here", exact: true }),
+  ).toHaveCount(4);
+  await expect(table.getByRole("cell", { name: "9 cm pot" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    table.getByRole("cell", { name: "Example Seeds" }),
+  ).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await expect(page.getByRole("group", { name: "Stage" })).toContainText(
+    "All 290",
+  );
+  await expectAccessible(page, "Trays & bulk work, filtered to a place");
+
+  // Bulk work applies to exactly what's shown.
+  await page.getByRole("button", { name: "Choose several" }).click();
+  await page.getByRole("button", { name: "Choose all 5 shown" }).click();
+  await expect(page.getByText("5 trays chosen")).toBeVisible();
+  await picker.selectOption(bench1in1);
+  await expect(page.getByText("5 trays chosen")).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose all 1 shown" }).click();
+  await expect(page.getByText("1 tray chosen")).toBeVisible();
+  await picker.selectOption(bench1in2);
+  await expect(page.getByText("1 tray chosen")).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop choosing" }).click();
+
+  // A tray opened from here comes back to the same place, and Back then still leads to the place's page.
+  await table.getByRole("row", { name: /C000002/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "C000002" }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Trays & bulk work" })
+    .click();
+  await expect(picker).toHaveValue(bench1in2);
+
+  await page.getByRole("button", { name: "Back to Bench 1" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 1");
+  await expect(page.getByText("in Greenhouse 2")).toBeVisible();
+  await page.getByRole("button", { name: "Back to places" }).click();
+  await expect(placeRow(page, "Cold frame")).toBeVisible();
+});
+
+test("the browser's own Back returns from Production to the place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await placeRow(page, "Greenhouse 2").click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+  await expect(page.locator(".production-row")).toHaveCount(8);
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Greenhouse 2",
+  );
+});
+
+test("a place with nothing growing says so, and offers to move trays there", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await placeRow(page, "Cold frame").click();
+  await expect(
+    page.getByText("Nothing is growing here at the moment."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "See in Production" }),
+  ).toHaveCount(0);
+  await expectAccessible(page, "A place with nothing growing");
+  await page.getByRole("button", { name: "Move trays here" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Move several" }),
+  ).toBeVisible();
+});
+
+test("the list of places says how much is growing in each", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await expect(placeRow(page, "Example Farm")).toContainText(
+    "830 plants in 9 trays, 1 not counted yet",
+  );
+  await expect(placeRow(page, "Greenhouse 2")).toContainText(
+    "330 plants in 8 trays, 1 not counted yet",
+  );
+  await expect(placeRow(page, "Cold frame")).toContainText("Nothing growing");
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await expectAccessible(page, "The list of places, with totals");
+});
+
+test("staff open a crop's plant from a place, without the controls for changing the place", async ({
+  page,
+}) => {
+  await pretendNursery(page, { owner: false, places, trays });
+  const opened: string[] = [];
+  page.on("request", (request) => opened.push(request.url()));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByLabel("Scan a label").fill("P0003");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Greenhouse 2",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Change this place" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove photo" })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole("article", { name: "Creeping thyme" })
+    .getByRole("button", { name: /^Creeping thyme/ })
+    .click();
+  await expect
+    .poll(() => opened.some((url) => url.includes(thyme.plantId)))
+    .toBe(true);
+});
+
+test("choosing everything shown counts a tray with two batches once", async ({
+  page,
+}) => {
+  await pretendNursery(page, {
+    places,
+    trays: [trays[0], { ...trays[0], quantity: 2 }],
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlaces(page);
+  await placeRow(page, "Greenhouse 2").click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(2);
+  await page.getByRole("button", { name: "Choose several" }).click();
+  await page.getByRole("button", { name: "Choose all 1 shown" }).click();
+  await expect(page.getByText("1 tray chosen")).toBeVisible();
+});
+
+test("a saved place filter keeps an empty place and clears an unavailable one", async ({
+  page,
+}) => {
+  await page.addInitScript((placeId) => {
+    if (!history.state)
+      history.replaceState({ view: { name: "production", placeId } }, "");
+  }, coldFrame);
+  await page.goto("/");
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
+  await expect(picker).toHaveValue(coldFrame);
+  await expect(page.getByText("Nothing matches that.")).toBeVisible();
+
+  await pretendNursery(page, {
+    places: places.filter(({ id }) => id !== coldFrame),
+    trays,
+  });
+  await page.reload();
+  await expect(
+    page.getByText("That place is no longer in use, so all places are shown."),
+  ).toBeVisible();
+  await expect(picker).toHaveValue("");
+  await expect(page.locator(".production-row")).toHaveCount(trays.length);
+});
+
+test("Production qualifies identical place paths in the picker and in Ask Hortiplanner", async ({
+  page,
+}) => {
+  const secondSite = nurseryId(20);
+  const otherGreenhouse = nurseryId(21);
+  await pretendNursery(page, {
+    places: [
+      ...places,
+      { id: secondSite, name: "Another Farm", kind: "Site" },
+      {
+        id: otherGreenhouse,
+        name: "Greenhouse 2",
+        kind: "Greenhouse",
+        parentId: secondSite,
+      },
+    ],
+    trays: [
+      ...trays,
+      { ...trays[0], id: nurseryId(390), placeId: otherGreenhouse },
+    ],
+  });
+  await page.route("**/api/assistant/status", (route) =>
+    route.fulfill({ json: { canAsk: true, setUp: true, readsImages: true } }),
+  );
+  await page.route("**/api/assistant/ask", (route) =>
+    route.fulfill({
+      json: { answer: "Check the vents.", sources: [], cost: 0 },
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlaces(page);
+  await placeRow(page, "Greenhouse 2").first().click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
+  await expect(
+    picker.getByRole("option", { name: "Greenhouse 2 (P0003)", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    picker.getByRole("option", { name: "Greenhouse 2 (P0010)", exact: true }),
+  ).toHaveCount(1);
+  await picker.selectOption(otherGreenhouse);
+  await page
+    .getByRole("button", { name: "Ask Hortiplanner", exact: true })
+    .click();
+  await page.getByLabel("Your question").fill("What is growing here?");
+  const sent = page.waitForRequest("**/api/assistant/ask");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  expect((await sent).postDataJSON().showing).toContain("Greenhouse 2 (P0010)");
+});

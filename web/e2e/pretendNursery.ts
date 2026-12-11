@@ -8,6 +8,7 @@ export type PretendPlace = {
   name: string;
   kind?: string;
   parentId?: string | null;
+  photoIds?: string[];
 };
 
 export type PretendTray = {
@@ -16,6 +17,18 @@ export type PretendTray = {
   commonName: string;
   variety?: string | null;
   placeId: string;
+  plantId?: string;
+  quantity?: number;
+  stage?: string;
+  hasPhoto?: boolean;
+  notCounted?: boolean;
+  sown?: object;
+  purpose?: string;
+  containerKind?: string;
+  potSizeName?: string;
+  supplierName?: string;
+  trays?: number;
+  cellsPerTray?: number;
 };
 
 export type Examination = {
@@ -51,9 +64,12 @@ export async function pretendNursery(
   } = {},
 ) {
   const byId = new Map(places.map((place) => [place.id, place]));
+  // As the server does, the site is left out of the places inside it.
   const pathOf = (place: PretendPlace): string => {
     const parent = place.parentId ? byId.get(place.parentId) : undefined;
-    return parent ? `${pathOf(parent)}, ${place.name}` : place.name;
+    return parent && parent.kind !== "Site"
+      ? `${pathOf(parent)}, ${place.name}`
+      : place.name;
   };
   const allFeatures = [
     "Climate",
@@ -106,8 +122,8 @@ export async function pretendNursery(
         kind: place.kind ?? "Bench",
         parentId: place.parentId ?? null,
         archived: false,
-        photoIds: [],
-        askablePhotoIds: [],
+        photoIds: place.photoIds ?? [],
+        askablePhotoIds: place.photoIds ?? [],
         path: pathOf(place),
         labelCode: `P${String(index + 1).padStart(4, "0")}`,
         lastUsedAt: null,
@@ -117,21 +133,26 @@ export async function pretendNursery(
         labelCode: tray.labelCode,
         batchId: nurseryId(5000 + index),
         traceabilityCode: `B-${tray.labelCode}`,
-        plantId: nurseryId(9000 + index),
+        plantId: tray.plantId ?? nurseryId(9000 + index),
         commonName: tray.commonName,
         variety: tray.variety ?? null,
         botanicalName: null,
-        quantity: 24,
-        stage: "Germinated",
+        quantity: tray.quantity ?? 24,
+        stage: tray.stage ?? "Germinated",
         stageSince: "2026-12-01",
-        locationName: byId.get(tray.placeId)?.name ?? null,
-        potSizeName: null,
-        supplierName: null,
-        hasPhoto: false,
+        locationName: byId.has(tray.placeId)
+          ? pathOf(byId.get(tray.placeId)!)
+          : null,
+        potSizeName: tray.potSizeName ?? null,
+        supplierName: tray.supplierName ?? null,
+        hasPhoto: tray.hasPhoto ?? false,
         locationId: tray.placeId,
-        notCounted: false,
-        purpose: "ForSale",
-        containerKind: "Tray",
+        notCounted: tray.notCounted ?? false,
+        sown: tray.sown ?? null,
+        purpose: tray.purpose ?? "ForSale",
+        containerKind: tray.containerKind ?? "Tray",
+        trays: tray.trays ?? null,
+        cellsPerTray: tray.cellsPerTray ?? null,
       })),
     };
 

@@ -178,8 +178,16 @@
         label: string | null;
         stage: LifecycleStageFilter | null;
       }
-    | { kind: "trays"; stage: Stage | null }
+    | {
+        kind: "trays";
+        stage: Stage | null;
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
+      }
     | false;
+
+  /** The place page that opened Production, and whether it was reached from the list of places. */
+  type PlaceOrigin = { id: string; inList: boolean };
 
   type View =
     | { name: "home" }
@@ -195,7 +203,13 @@
       }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
-    | { name: "production"; stage?: Stage | null; startWith?: "treat" }
+    | {
+        name: "production";
+        stage?: Stage | null;
+        startWith?: "treat";
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
+      }
     | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string; said?: string }
     | { name: "healthCheck"; placeIds?: string[]; fromPlace?: string }
@@ -212,9 +226,33 @@
         seedStockId?: string | null;
         purchaseId?: string | null;
         supplierId?: string | null;
+        placeId?: string | null;
         lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
       };
+
+  /** Trays & bulk work as it was when a tray was opened from it. */
+  const traysView = (origin: Extract<TrayOrigin, { kind: "trays" }>): View => ({
+    name: "production",
+    stage: origin.stage,
+    placeId: origin.placeId,
+    fromPlace: origin.fromPlace,
+  });
+
+  const placeView = ({ id, inList }: PlaceOrigin): View =>
+    inList
+      ? { name: "manage", section: "places", placeId: id }
+      : { name: "place", id };
+
+  /** Trays & bulk work, showing what's in a place and everywhere inside it. Back leads to the place again. */
+  function seeInProduction(fromPlace: PlaceOrigin) {
+    // The list of places opens a place without a step in the browser's history, so its Back button needs telling.
+    if (fromPlace.inList) {
+      history.replaceState({ view: placeView(fromPlace) }, "");
+    }
+
+    view = { name: "production", placeId: fromPlace.id, fromPlace };
+  }
 
   /** Where an item that needs a look is dealt with. */
   function needsView(where: string): View {
@@ -387,7 +425,7 @@
             },
             {
               label: "Trays & bulk work",
-              go: () => again({ name: "production", stage: origin.stage }),
+              go: () => again(traysView(origin)),
             },
           ];
         }
@@ -1085,13 +1123,14 @@
 
   // Where the records in an answer open, for the ones this person can open.
   const ownerHere = $derived(me.isOwner && !atBench);
+  const openPlant = (id: string) =>
+    (view = ownerHere
+      ? { name: "manage", section: "plants", plantId: id }
+      : { name: "plants", plantId: id });
   const askOpeners = $derived<AskOpeners>({
     onOpenTray: (code) => open(code),
     onOpenPlace: (id) => (view = { name: "place", id }),
-    onOpenPlant: (id) =>
-      (view = ownerHere
-        ? { name: "manage", section: "plants", plantId: id }
-        : { name: "plants", plantId: id }),
+    onOpenPlant: openPlant,
     onOpenSeedStock: (id) =>
       (view = { name: "manage", section: "seed-stock", seedStockId: id }),
     onOpenLifecycle: (ref) =>
@@ -1175,6 +1214,8 @@
       seedStockId={view.seedStockId ?? null}
       purchaseId={view.purchaseId ?? null}
       supplierId={view.supplierId ?? null}
+      placeId={view.placeId ?? null}
+      onSeeInProduction={(id) => seeInProduction({ id, inList: true })}
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
       onSection={(section) => (view = { name: "manage", section })}
@@ -1242,6 +1283,8 @@
         onOpenTray={(code) => open(code)}
         onOpenPlace={(id) => (view = { name: "place", id })}
         onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+        onSeeInProduction={(id) => seeInProduction({ id, inList: false })}
+        onOpenPlant={openPlant}
         onAsk={askAbout}
       />
     {/key}
@@ -1280,12 +1323,18 @@
         })}
     />
   {:else if view.name === "production"}
+    {@const fromPlace = view.fromPlace}
     <Production
       initialStage={view.stage ?? null}
+      initialPlaceId={view.placeId ?? null}
+      fromPlaceId={fromPlace?.id ?? null}
       startWith={view.startWith}
-      onOpen={(code, stage) =>
-        open(code, { kind: "trays", stage: stage ?? null })}
-      onBack={() => (view = { name: "manage", section: "lifecycles" })}
+      onOpen={(code, stage, placeId) =>
+        open(code, { kind: "trays", stage, placeId, fromPlace })}
+      onBack={() =>
+        (view = fromPlace
+          ? placeView(fromPlace)
+          : { name: "manage", section: "lifecycles" })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
     />
@@ -1315,16 +1364,15 @@
           : undefined}
         onDone={finishWork}
         onCancel={view.fromProduction && view.fromProduction.kind === "trays"
-          ? () =>
-              (view = {
-                name: "production",
-                stage:
-                  view.name === "container" &&
-                  view.fromProduction &&
-                  view.fromProduction.kind === "trays"
-                    ? view.fromProduction.stage
-                    : null,
-              })
+          ? () => {
+              if (
+                view.name === "container" &&
+                view.fromProduction &&
+                view.fromProduction.kind === "trays"
+              ) {
+                view = traysView(view.fromProduction);
+              }
+            }
           : view.fromProduction && view.fromProduction.kind === "lifecycles"
             ? () =>
                 (view = {

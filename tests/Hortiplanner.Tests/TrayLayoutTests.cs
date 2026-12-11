@@ -97,6 +97,24 @@ public sealed class TrayLayoutTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Production_says_how_each_tray_was_laid_out()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await PlantAsync(nursery);
+        await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 1.5m, cellsPerTray: 104));
+        await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 2));
+        await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, "PotGroup"));
+
+        var production = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation)).EnumerateArray();
+        var layouts = production.Select(row => (Trays: row.GetProperty("trays").ToString(), Cells: row.GetProperty("cellsPerTray").ToString())).ToList();
+
+        Assert.Equal(3, layouts.Count);
+        Assert.Contains(("1.5", "104"), layouts);
+        Assert.Contains(("", ""), layouts);
+        Assert.Contains(layouts, layout => layout.Trays.StartsWith('2') && layout.Cells.Length == 0);
+    }
+
+    [Fact]
     public async Task The_timeline_says_how_the_trays_were_laid_out()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

@@ -292,8 +292,13 @@
   gap: 0.15rem 0.6rem;
 }
 
+/* A long purpose badge goes onto a line of its own on a phone, rather than off the screen. */
 .production-stage {
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.35rem;
+  min-width: 0;
 }
 
 /* The code, the place and the pot on one line: if it's too long, the place is shortened, never the code or pot. */
@@ -310,6 +315,14 @@
 
 .production-where > * + *::before {
   content: "· ";
+}
+
+.production-table .data-table :is(th, td) {
+  padding-inline: 0.5rem;
+}
+
+.production-table .data-table td:not(.nowrap) {
+  overflow-wrap: anywhere;
 }
 
 .production-where > .production-place {

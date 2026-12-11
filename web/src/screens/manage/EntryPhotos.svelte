@@ -10,6 +10,7 @@
     id,
     photoIds,
     gallery = false,
+    canRemove,
     onChanged,
     onProblem,
     askAbout,
@@ -21,6 +22,7 @@
     photoIds: string[];
     /** Large photos in a grid, for a page about the place, rather than small ones in a row. */
     gallery?: boolean;
+    canRemove: boolean;
     onChanged: () => Promise<void>;
     onProblem: (message: string) => void;
     /** What a question about one of the photos is, for a place's photos; pot sizes have none. */
@@ -100,25 +102,31 @@
         />
       </a>
       <!-- Below the photo, not on it, so a tap meant for one never lands on the other. -->
-      <button
-        type="button"
-        class="secondary photo-remove"
-        title="Remove photo"
-        onclick={() => remove(photoId)}
-        ><Trash2 size={18} aria-hidden="true" /><span
-          class={gallery ? undefined : "visually-hidden"}>Remove photo</span
-        ></button
-      >
-      {#if askAbout}
-        <AskAboutButton
-          about={askAbout(photoId)}
-          askable={askable.includes(photoId)}
-          {onAsk}
-          name={photoIds.length > 1
-            ? `Ask about photo ${index + 1} of ${photoIds.length}`
-            : undefined}
-        />
-      {/if}
+      <span class="entry-photo-actions">
+        {#if canRemove}
+          <button
+            type="button"
+            class="link-button danger-link"
+            aria-label="Remove photo"
+            title="Remove photo"
+            onclick={() => remove(photoId)}
+            ><Trash2 size={16} aria-hidden="true" /><span
+              class={gallery ? undefined : "visually-hidden"}>Remove</span
+            ></button
+          >
+        {/if}
+        {#if askAbout}
+          <AskAboutButton
+            about={askAbout(photoId)}
+            askable={askable.includes(photoId)}
+            {onAsk}
+            compact
+            name={photoIds.length > 1
+              ? `Ask about photo ${index + 1} of ${photoIds.length}`
+              : undefined}
+          />
+        {/if}
+      </span>
     </span>
   {/each}
   <label class="file-link photo-add">

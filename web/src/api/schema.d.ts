@@ -12871,6 +12871,10 @@ export interface components {
             sown?: null | components["schemas"]["SeedSown"];
             purpose?: components["schemas"]["BatchPurpose"];
             containerKind?: components["schemas"]["ContainerKind"];
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         /** @enum {unknown} */
         ProductionStage: "Sown" | "Cuttings" | "BoughtIn" | "Germinated" | "PrickedOut" | "PottedOn" | "Ready" | null;

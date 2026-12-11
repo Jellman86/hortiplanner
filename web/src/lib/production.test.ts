@@ -26,13 +26,14 @@ const row = (over: Partial<ProductionRow>): ProductionRow =>
     stage: "Sown",
     stageSince: "2026-11-01T10:00:00Z",
     locationName: "Bench 1",
+    locationId: "bench1",
     potSizeName: "9cm",
     supplierName: "Hillside",
     hasPhoto: false,
     ...over,
   }) as ProductionRow;
 
-const noFilters = { text: "", place: "", supplier: "" };
+const noFilters = { text: "", within: null, supplier: "" };
 
 describe("filterRows", () => {
   const rows = [
@@ -43,6 +44,7 @@ describe("filterRows", () => {
       variety: null,
       botanicalName: "Digitalis purpurea",
       locationName: "Bench 2",
+      locationId: "bench2",
       supplierName: null,
     }),
   ];
@@ -57,9 +59,23 @@ describe("filterRows", () => {
     ).toEqual(["C000001"]);
   });
 
+  it("goes by the place itself, not its name, and leaves out trays with no place", () => {
+    const benches = [
+      row({ labelCode: "A", locationId: "one" }),
+      row({ labelCode: "B", locationId: "two" }),
+      row({ labelCode: "C", locationId: null, locationName: null }),
+    ];
+    const within = new Set(["two", "two-bay"]);
+    expect(
+      filterRows(benches, { ...noFilters, within }).map(
+        (item) => item.labelCode,
+      ),
+    ).toEqual(["B"]);
+  });
+
   it("filters by place and by supplier", () => {
     expect(
-      filterRows(rows, { ...noFilters, place: "Bench 2" }).map(
+      filterRows(rows, { ...noFilters, within: new Set(["bench2"]) }).map(
         (item) => item.commonName,
       ),
     ).toEqual(["Foxglove"]);
@@ -132,8 +148,21 @@ describe("labels and choices", () => {
   it("counts trays nobody has counted apart from the plants", () => {
     const rows = [
       row({ quantity: 40, stage: "Sown" }),
-      row({ quantity: 0, stage: "Sown", notCounted: true }),
-      row({ quantity: 0, stage: null, notCounted: true }),
+      row({
+        containerId: "d",
+        quantity: 0,
+        stage: "Sown",
+        notCounted: true,
+      }),
+      // A second batch in the same tray doesn't make it two trays.
+      row({
+        containerId: "d",
+        batchId: "b2",
+        quantity: 0,
+        stage: "Sown",
+        notCounted: true,
+      }),
+      row({ containerId: "e", quantity: 0, stage: null, notCounted: true }),
     ];
     const uncounted = uncountedTrays(rows);
     expect(uncounted.all).toBe(2);
@@ -141,5 +170,6 @@ describe("labels and choices", () => {
     expect(chipTotal(40, 1)).toBe("40 + 1 tray");
     expect(chipTotal(0, 2)).toBe("2 trays");
     expect(chipTotal(12, 0)).toBe("12");
+    expect(chipTotal(1250, 0)).toBe("1,250");
   });
 });
