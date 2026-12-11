@@ -182,6 +182,7 @@ test("pricking out into two sizes of module tray makes a label for each", async 
     }
     if (url.pathname.endsWith("/correct")) {
       undone.push(url.pathname.split("/")[3] ?? "");
+      await new Promise((resolve) => setTimeout(resolve, 400));
       await route.fulfill({ status: 201, json: { eventId: "undo" } });
       return;
     }
@@ -226,6 +227,16 @@ test("pricking out into two sizes of module tray makes a label for each", async 
   await expect(second.getByRole("heading")).toBeFocused();
   await expect(second.getByTestId("quantity")).toHaveText("24");
   await expect(done).toBeDisabled();
+  await expect(
+    page.getByText("Choose how many cells each tray has for tray size 2."),
+  ).toBeVisible();
+
+  // Taking the new size out again gives its plants back, so none are left behind unnoticed.
+  await page.getByRole("button", { name: "Remove tray size 2" }).click();
+  await expect(page.getByTestId("quantity")).toHaveText("128");
+  await expect(page.getByTestId("trays")).toHaveText("1½");
+  await expect(another).toBeFocused();
+  await another.click();
   await cells.getByRole("button", { name: "30", exact: true }).click();
   await expect(second.getByText("24 cells used out of 30")).toBeVisible();
   await expect(
@@ -236,9 +247,11 @@ test("pricking out into two sizes of module tray makes a label for each", async 
   // More than the tray holds is said, and can't be recorded.
   await second.getByRole("button", { name: "+10", exact: true }).click();
   await expect(
-    page.getByText(
-      "That's 10 more than the 128 here. Take some off one of the sizes.",
-    ),
+    page
+      .getByText(
+        "That's 10 more than the 128 here. Take some plants off one of the tray sizes.",
+      )
+      .first(),
   ).toBeVisible();
   await expect(done).toBeDisabled();
   await second.getByRole("button", { name: "The rest (24)" }).click();
@@ -258,15 +271,20 @@ test("pricking out into two sizes of module tray makes a label for each", async 
     cellsPerTray: 104,
     otherSizes: [{ quantity: 24, trays: 1, cellsPerTray: 30 }],
   });
-  await expect(page.getByRole("status")).toContainText(
-    "Pricked out 128 Cosmos 'Purity': 104 in C000002 (1 module tray of 104) and 24 in C000003 (1 module tray of 30).",
+  const said = page.getByRole("status");
+  await expect(said).toContainText(
+    "Pricked out 128 Cosmos 'Purity' into 2 tray sizes.",
   );
+  await expect(said).toContainText("104 plants in 1 module tray of 104");
+  await expect(said).toContainText("24 plants in 1 module tray of 30");
   await expect(page.getByRole("status")).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("Print label C000002")).toBeVisible();
   await expect(page.getByText("Print label C000003")).toBeVisible();
 
-  // One Undo brings back both.
+  // One Undo brings back both, even if another label is scanned before it has finished.
   await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByLabel("Scan a label").fill("C000001");
+  await page.getByLabel("Scan a label").press("Enter");
   await expect.poll(() => undone.length).toBe(2);
   expect(undone).toEqual([
     (sent[0] as { otherSizes: { eventId: string }[] }).otherSizes[0]?.eventId,

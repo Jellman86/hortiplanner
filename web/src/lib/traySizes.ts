@@ -1,5 +1,10 @@
 // Plants pricked out or potted on into more than one size of tray at once: each size has its own count and label.
-import { cellsUsedLine, trayLayoutShort } from "./trayLayout";
+import {
+  cellsUsedLine,
+  mostTrays,
+  suggestedTrays,
+  trayLayoutShort,
+} from "./trayLayout";
 
 export interface TraySize {
   /** Sent with the work, so sending it again after a lost connection makes nothing more. */
@@ -13,6 +18,15 @@ export interface TraySize {
   customCellSize: string | null;
   /** Null for seed trays, or until a cell size is chosen. */
   cellsPerTray: number | null;
+  /** The size these plants were moved from when this one was added, and how it was left, so removing this gives them back. */
+  takenFrom?: { eventId: string; quantity: number; left: number };
+}
+
+/** A tray just made, with its label and what went into it. */
+export interface MadeTray {
+  eventId: string;
+  labelCode: string;
+  words: string;
 }
 
 /** As many sizes as one piece of work takes, matching the server. */
@@ -70,8 +84,8 @@ export function withAnotherSize(
   filling: number,
   available: number | null,
 ): TraySize[] {
-  const another = (quantity: number) =>
-    newTraySize({ modules: true, quantity });
+  const another = (quantity: number, takenFrom?: TraySize["takenFrom"]) =>
+    newTraySize({ modules: true, quantity, takenFrom });
   if (available == null) return [...sizes, another(0)];
   const unplaced = available - plantsIn(sizes);
   if (unplaced > 0) return [...sizes, another(unplaced)];
@@ -81,15 +95,39 @@ export function withAnotherSize(
   if (!current || !cells) return [...sizes, another(0)];
   const trays = current.traysChosen
     ? current.trays
-    : Math.floor(current.quantity / cells);
+    : Math.min(mostTrays, Math.floor(current.quantity / cells));
   const holds = Math.floor(trays * cells);
   if (holds < 1 || holds >= current.quantity) return [...sizes, another(0)];
   return [
     ...sizes.map((size, index) =>
-      index === filling
-        ? { ...size, quantity: holds, trays, traysChosen: true }
-        : size,
+      index === filling ? { ...size, quantity: holds, trays } : size,
     ),
-    another(current.quantity - holds),
+    another(current.quantity - holds, {
+      eventId: current.eventId,
+      quantity: current.quantity - holds,
+      left: holds,
+    }),
   ];
+}
+
+/** The sizes without one of them. Plants that adding it moved from another size go back there, unless that has changed. */
+export function withoutSize(
+  sizes: readonly TraySize[],
+  index: number,
+): TraySize[] {
+  const from = sizes[index]?.takenFrom;
+  return sizes
+    .filter((_, at) => at !== index)
+    .map((size) => {
+      if (size.eventId !== from?.eventId || size.quantity !== from.left)
+        return size;
+      const quantity = size.quantity + from.quantity;
+      return {
+        ...size,
+        quantity,
+        trays: size.traysChosen
+          ? size.trays
+          : suggestedTrays(quantity, size.modules ? size.cellsPerTray : null),
+      };
+    });
 }

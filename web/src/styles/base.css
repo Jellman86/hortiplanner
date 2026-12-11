@@ -356,9 +356,38 @@ a {
   color: var(--accent-text);
 }
 
-/* A long message, as on a phone, never squeezes its tick. */
+/* A long message, as on a phone, never squeezes its tick, which stays beside the first line. */
+.done-heading {
+  align-items: flex-start;
+}
+
 .done-heading > svg {
   flex: none;
+  margin-top: 0.1em;
+}
+
+.card.done .print-button {
+  max-width: 26rem;
+}
+
+/* Each tray just made, and its label to print. */
+.made-trays {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.made-trays li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+@media (max-width: 359px) {
+  .card.done .print-button {
+    flex-wrap: wrap;
+  }
 }
 
 .card.problem {

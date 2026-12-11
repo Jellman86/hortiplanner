@@ -151,6 +151,16 @@ public sealed class OtherTraySizesTests(PostgresFixture database)
         Assert.Equal((80, 104, 80), await HeldAsync(nursery, made));
         Assert.Equal((24, 30, 24), await HeldAsync(nursery, made.GetProperty("otherSizes")[0]));
         Assert.True((await ContainerAsync(nursery, label)).GetProperty("contents")[0].GetProperty("notCounted").GetBoolean());
+
+        // Undoing one size puts its plants back among those nobody has counted, and pricking out still works the same way.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/events/{made.GetProperty("otherSizes")[0].GetProperty("eventId").GetGuid()}/correct", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow }));
+        var left = (await ContainerAsync(nursery, label)).GetProperty("contents")[0];
+        Assert.Equal((true, 0), (left.GetProperty("notCounted").GetBoolean(), left.GetProperty("quantity").GetInt32()));
+        var again = PrickOut(batch, 12, [Other(6, 1m, 30)]);
+        again["leftInTray"] = 3;
+        again["countEventId"] = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/transfer", again));
+        Assert.Equal(3, (await ContainerAsync(nursery, label)).GetProperty("contents")[0].GetProperty("quantity").GetInt32());
     }
 
     [Fact]

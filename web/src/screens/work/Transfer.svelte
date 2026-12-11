@@ -1,5 +1,7 @@
 <script lang="ts">
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
   import { nextPotSize, quantityPresets } from "../../lib/tray";
@@ -11,6 +13,8 @@
     plantsIn,
     traySizeWords,
     withAnotherSize,
+    withoutSize,
+    type MadeTray,
     type TraySize,
   } from "../../lib/traySizes";
   import type { Schemas } from "../../lib/types";
@@ -43,7 +47,7 @@
       message: string,
       eventId: string,
       newLabel?: string,
-      otherSizes?: { eventId: string; labelCode: string }[],
+      madeTrays?: MadeTray[],
     ) => void;
     onCancel: () => void;
   } = $props();
@@ -58,6 +62,10 @@
 
   const verb = $derived(type === "PottedOn" ? "Potted on" : "Pricked out");
   const verbing = $derived(type === "PottedOn" ? "pot on" : "prick out");
+  // Over a total of several sizes, which is added up rather than asked for.
+  const allTaken = $derived(
+    `Plants ${type === "PottedOn" ? "potted on" : "pricked out"} altogether`,
+  );
   const line = $derived(
     container.contents.find((item) => item.batchId === chosen) ??
       container.contents[0],
@@ -80,6 +88,17 @@
   const incomplete = $derived(
     kind === "Tray" && sizes.some((size) => missingFromSize(size) != null),
   );
+  const tooManyWords = $derived(
+    `That's ${tooMany} more than the ${line.quantity} here. Take some plants off one of the tray sizes.`,
+  );
+  /** Why several sizes can't be recorded yet, naming the one to look at. */
+  const unfinished = $derived.by(() => {
+    const index = sizes.findIndex((size) => missingFromSize(size) != null);
+    if (!severalSizes || index < 0) return null;
+    return sizes[index].modules && sizes[index].cellsPerTray == null
+      ? `Choose how many cells each tray has for tray size ${index + 1}.`
+      : `Tray size ${index + 1} has no plants yet. Say how many go into it.`;
+  });
 
   // Choosing another plant from a mixed tray starts its count again.
   $effect(() => {
@@ -141,19 +160,20 @@
   }
 
   async function removeSize(index: number) {
-    sizes = sizes.filter((_, at) => at !== index);
+    sizes = withoutSize(sizes, index);
     filling = Math.min(
       filling > index ? filling - 1 : filling,
       sizes.length - 1,
     );
     await tick();
-    document.getElementById(`${id}-sizes`)?.focus();
+    document.getElementById(`${id}-${severalSizes ? "sizes" : "add"}`)?.focus();
   }
 
   // Only trays come in several sizes: anything else takes all the plants together.
   function kindChanged() {
     if (kind === "Tray" || !severalSizes) return;
-    sizes = [{ ...sizes[0], quantity: Math.max(1, quantity) }];
+    const most = counting ? quantity : Number(line.quantity);
+    sizes = [{ ...sizes[0], quantity: Math.max(1, Math.min(most, quantity)) }];
     filling = 0;
   }
 
@@ -199,25 +219,23 @@
     if (outcome.kind === "stored") {
       const plants = plantName(line.commonName, line.variety);
       const labels = [
-        outcome.labelCode,
+        outcome.labelCode ?? "",
         ...(outcome.otherSizes ?? []).map((size) => size.labelCode),
       ];
-      const where = severalSizes
-        ? `${sizes
-            .map(
-              (size, index) =>
-                `${size.quantity} in ${labels[index]} (${traySizeWords(size).trays.replace(/^Half/, "half")})`,
-            )
-            .join(", ")
-            .replace(/, ([^,]*)$/, " and $1")}.`
-        : "";
+      const message = `${verb} ${quantity} ${plants}`;
       onDone(
         severalSizes
-          ? `${verb} ${quantity} ${plants}: ${where}${countedSinceNote(outcome)}`
-          : `${verb} ${quantity} ${plants}. New label: ${outcome.labelCode}.${countedSinceNote(outcome)}`,
+          ? `${message} into ${sizes.length} tray sizes.${countedSinceNote(outcome)}`
+          : `${message}. New label: ${outcome.labelCode}.${countedSinceNote(outcome)}`,
         outcome.eventId,
         outcome.labelCode,
-        outcome.otherSizes,
+        severalSizes
+          ? sizes.map((size, index) => ({
+              eventId: index === 0 ? outcome.eventId : size.eventId,
+              labelCode: labels[index] ?? "",
+              words: `${size.quantity} ${size.quantity === 1 ? "plant" : "plants"} in ${traySizeWords(size).trays.replace(/^Half/, "half")}`,
+            }))
+          : undefined,
       );
     } else {
       problem = outcomeProblem(outcome);
@@ -248,8 +266,9 @@
 {#snippet allSizes()}
   <p class="all-sizes" aria-live="polite">
     <strong data-testid="quantity">{quantity}</strong>
-    <span
-      >in {sizes.length} tray sizes{#if !counting && tooMany === 0}{quantity ===
+    <span class:over={tooMany > 0}
+      >in {sizes.length} tray sizes{#if tooMany > 0}, which is {tooMany} more than
+        the {line.quantity} here{:else if !counting}{quantity ===
         Number(line.quantity)
           ? ", with none left here"
           : `, leaving ${Number(line.quantity) - quantity} here`}{/if}</span
@@ -268,7 +287,8 @@
       <BatchChoice lines={container.contents} bind:selected={chosen} />
       {#if counting}
         <p>
-          How many did you {verbing}? {line.rough
+          {severalSizes ? `${allTaken}.` : `How many did you ${verbing}?`}
+          {line.rough
             ? `There were about ${line.quantity} here, and those taken are now counted.`
             : "Count those you moved as you go."}
         </p>
@@ -300,7 +320,7 @@
           <Stepper bind:value={leftCount} min={1} presets={[5, 10, 20]} />
         {/if}
       {:else}
-        <p>How many?</p>
+        <p>{severalSizes ? allTaken : "How many?"}</p>
         {#if severalSizes}
           {@render allSizes()}
         {:else}
@@ -345,7 +365,8 @@
                       type="button"
                       class="secondary"
                       aria-label="Remove tray size {index + 1}"
-                      onclick={() => removeSize(index)}>Remove</button
+                      onclick={() => removeSize(index)}
+                      ><Trash2 size={16} aria-hidden="true" /> Remove</button
                     >
                   </div>
                   <p class="size-question">How many plants go into these?</p>
@@ -355,6 +376,14 @@
                     max={counting ? undefined : Number(line.quantity)}
                     presets={presetsFor(index)}
                   />
+                  {#if tooMany > 0}
+                    <p class="size-warning">{tooManyWords}</p>
+                  {:else if size.quantity === 0 && !counting && presetsFor(index).length === 0}
+                    <p class="muted">
+                      All {line.quantity} plants already have a tray. Take some off
+                      another size first.
+                    </p>
+                  {/if}
                   <TrayLayoutPicker
                     bind:trays={size.trays}
                     bind:traysChosen={size.traysChosen}
@@ -368,6 +397,7 @@
                 <div class="size">
                   <div class="size-top">
                     <p class="size-words">
+                      <span class="muted">Tray size {index + 1}</span>
                       <strong
                         >{size.quantity}
                         {size.quantity === 1 ? "plant" : "plants"}</strong
@@ -378,7 +408,8 @@
                       type="button"
                       class="secondary"
                       aria-label="Change tray size {index + 1}"
-                      onclick={() => openSize(index)}>Change</button
+                      onclick={() => openSize(index)}
+                      ><Pencil size={16} aria-hidden="true" /> Change</button
                     >
                   </div>
                   {#if words.warning}<p class="size-warning">
@@ -401,7 +432,8 @@
         {#if sizes.length < mostTraySizes}
           <button
             type="button"
-            class="secondary add-size"
+            class="secondary"
+            id={`${id}-add`}
             disabled={incomplete}
             onclick={addSize}
             ><Plus size={18} aria-hidden="true" /> Add another tray size</button
@@ -413,11 +445,10 @@
       {/if}
       <div class="sizes-summary" aria-live="polite">
         {#if severalSizes && tooMany > 0}
-          <p class="size-warning">
-            That's {tooMany} more than the {line.quantity} here. Take some off one
-            of the sizes.
-          </p>
-        {:else if severalSizes && !incomplete}
+          <p class="size-warning">{tooManyWords}</p>
+        {:else if unfinished}
+          <p class="muted">{unfinished}</p>
+        {:else if severalSizes}
           <p class="muted">
             You'll get {sizes.length} new labels, one for each tray size.
           </p>
@@ -493,8 +524,25 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .size :global(.stepper .row) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  .size :global(.stepper .row button) {
+    width: auto;
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+
   .size :global(.stepper-buttons button) {
     padding-inline: 0.25rem;
+  }
+
+  .all-sizes .over {
+    color: var(--warning);
+    font-weight: 600;
   }
 
   .size-question {

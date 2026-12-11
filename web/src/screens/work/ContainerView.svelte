@@ -71,6 +71,7 @@
   import Passports from "./Passports.svelte";
   import PlantHealth from "./PlantHealth.svelte";
   import Transfer from "./Transfer.svelte";
+  import type { MadeTray } from "../../lib/traySizes";
   import Treat from "./Treat.svelte";
   import { trayLayoutText } from "../../lib/trayLayout";
 
@@ -97,7 +98,7 @@
       message: string,
       eventId: string,
       newLabel?: string,
-      otherSizes?: { eventId: string; labelCode: string }[],
+      madeTrays?: MadeTray[],
     ) => void;
     onCancel: () => void;
     onNotFound: (message: string) => void;

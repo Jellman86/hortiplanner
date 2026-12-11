@@ -5,6 +5,7 @@ import {
   plantsIn,
   traySizeWords,
   withAnotherSize,
+  withoutSize,
 } from "./traySizes";
 
 const modules = (
@@ -25,6 +26,25 @@ describe("another size of tray", () => {
     const sizes = withAnotherSize([modules(232, 104, 2.5)], 0, 232);
     expect(sizes[0]).toMatchObject({ quantity: 208, trays: 2 });
     expect(sizes[1]?.quantity).toBe(24);
+  });
+
+  it("never asks for more trays than can be recorded", () => {
+    const sizes = withAnotherSize([modules(3010, 30, 99)], 0, 3010);
+    expect(sizes[0]).toMatchObject({ quantity: 2970, trays: 99 });
+    expect(sizes[1]?.quantity).toBe(40);
+  });
+
+  it("gives back what it took when it is removed", () => {
+    const sizes = withAnotherSize([modules(232, 104, 2.5)], 0, 232);
+    expect(withoutSize(sizes, 1)).toMatchObject([
+      { quantity: 232, trays: 2.5, traysChosen: false },
+    ]);
+    // Someone has changed the first size since, so its count is theirs.
+    const changed = sizes.map((size, index) =>
+      index === 0 ? { ...size, quantity: 200 } : size,
+    );
+    expect(withoutSize(changed, 1)).toMatchObject([{ quantity: 200 }]);
+    expect(withoutSize(sizes, 0)).toMatchObject([{ quantity: 24 }]);
   });
 
   it("keeps the number of trays someone chose", () => {

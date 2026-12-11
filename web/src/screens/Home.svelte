@@ -116,6 +116,7 @@
   import { describePage } from "../lib/pageContext.svelte";
   import type { AskOpeners } from "./ask/askOpen";
   import { AskSession } from "../lib/askSession.svelte";
+  import type { MadeTray } from "../lib/traySizes";
   import Search from "./Search.svelte";
   import type { SearchTarget } from "../lib/search";
   import {
@@ -571,8 +572,8 @@
     message: string;
     eventId: string;
     newLabel?: string;
-    /** When plants went into several sizes of tray at once, the work and label for each of the others. */
-    otherSizes?: { eventId: string; labelCode: string }[];
+    /** When plants went into several sizes of tray at once, the work and label for each. */
+    madeTrays?: MadeTray[];
   } | null>(null);
   let problem = $state(queueProblem);
   let offline = $state(false);
@@ -818,7 +819,7 @@
     message: string,
     eventId: string,
     newLabel?: string,
-    otherSizes?: { eventId: string; labelCode: string }[],
+    madeTrays?: MadeTray[],
   ) {
     notice = "";
     const saved = queue.has(eventId);
@@ -831,7 +832,7 @@
       message: saved ? `${message}. Saved on this device for now.` : message,
       eventId,
       newLabel,
-      otherSizes,
+      madeTrays,
     };
     problem = "";
     void goHome();
@@ -930,21 +931,34 @@
   }
 
   /** Plants put into several sizes of tray at once come back together, the last size first. */
+  let undoing = $state(false);
   async function undoDone() {
-    while (done?.otherSizes?.length) {
-      const last = done.otherSizes[done.otherSizes.length - 1];
-      const outcome = await recordWork(work.undo(last.eventId));
-
-      if (!isRecorded(outcome)) {
-        problem = undoProblem(outcome);
-        await refresh();
-        return;
-      }
-
-      done = { ...done, otherSizes: done.otherSizes.slice(0, -1) };
+    const undone = done;
+    if (!undone || undoing) return;
+    if (!undone.madeTrays) {
+      await undo(undone.eventId, undone.message);
+      return;
     }
 
-    if (done) await undo(done.eventId, done.message);
+    undoing = true;
+    notice = "";
+    const trays = [...undone.madeTrays];
+    let trouble = "";
+    // Held separately from the message on screen, which goes as soon as someone scans another label.
+    for (let last = trays.at(-1); last && !trouble; last = trays.at(-1)) {
+      const outcome = await recordWork(work.undo(last.eventId));
+      if (isRecorded(outcome)) trays.pop();
+      else
+        trouble = `${last.labelCode} hasn't been undone. ${undoProblem(outcome)}`;
+    }
+    undoing = false;
+
+    const stillShown = done?.eventId === undone.eventId;
+    if (stillShown) done = trouble ? { ...undone, madeTrays: trays } : null;
+    problem = trouble || (stillShown ? "" : problem);
+    if (!trouble) notice = `Undone: ${undone.message}`;
+    showQueue();
+    await refresh();
   }
 
   function undoRecent(action: Schemas["RecentAction"]) {
@@ -1535,14 +1549,33 @@
                 aria-hidden="true"
               />{done.message}</strong
             >
-            {#each [...(done.newLabel ? [done.newLabel] : []), ...(done.otherSizes ?? []).map((size) => size.labelCode)] as code (code)}
+            {#if done.madeTrays}
+              <ul class="made-trays">
+                {#each done.madeTrays as made (made.eventId)}
+                  <li>
+                    <span>{made.words}</span>
+                    <PrintButton
+                      href="/api/labels/containers/{encodeURIComponent(
+                        made.labelCode,
+                      )}"
+                      label={`Print label ${made.labelCode}`}
+                      onPrinted={() => scanBox?.focus({ preventScroll: true })}
+                    />
+                  </li>
+                {/each}
+              </ul>
+            {:else if done.newLabel}
               <PrintButton
-                href="/api/labels/containers/{encodeURIComponent(code)}"
-                label={done.otherSizes ? `Print label ${code}` : "Print label"}
+                href="/api/labels/containers/{encodeURIComponent(
+                  done.newLabel,
+                )}"
+                label="Print label"
                 onPrinted={() => scanBox?.focus()}
               />
-            {/each}
-            <button class="secondary" onclick={undoDone}>Undo</button>
+            {/if}
+            <button class="secondary" disabled={undoing} onclick={undoDone}
+              >Undo</button
+            >
           </div>
         {/if}
         {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
