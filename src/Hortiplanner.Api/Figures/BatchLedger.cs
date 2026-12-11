@@ -162,9 +162,15 @@ internal static class BatchLedger
         var sownUncounted = rows
             .Where(row => row.Type == EventType.Sown && row.Line.QuantityChange == 0)
             .ToLookup(row => row.Line.BatchId, row => row.Line.ContainerId);
+        // Plants pricked out of an uncounted tray were counted on the way, even if the sowing itself was later undone.
+        var filledFromUncounted = rows
+            .Where(row => row.Type is EventType.PrickedOut or EventType.PottedOn && row.Line.QuantityChange > 0 && EventStore.IsUncountedSource(row.Event.Payload))
+            .Select(row => (row.Line.BatchId, row.Line.ContainerId))
+            .ToHashSet();
         var earliestStockCount = rows
             .Where(row => row.Type == EventType.StockCounted && batches[row.Line.BatchId].SownAs is not (null or SownMeasure.Counted))
             .Where(row => !sownUncounted.Contains(row.Line.BatchId) || sownUncounted[row.Line.BatchId].Contains(row.Line.ContainerId))
+            .Where(row => !filledFromUncounted.Contains((row.Line.BatchId, row.Line.ContainerId)))
             .GroupBy(row => row.Line.BatchId)
             .Select(group => group.OrderBy(row => EffectiveAt(row, events)).ThenBy(row => row.Event.RecordedAt).ThenBy(row => row.Event.Id).First())
             .ToDictionary(row => row.Line.BatchId);

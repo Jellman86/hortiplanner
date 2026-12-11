@@ -120,7 +120,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: 3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 42");
+    ).toBe("Returned 3 Lavender 'Hidcote' when invoice 0042 was cancelled");
     expect(
       describeRecent(
         action({
@@ -129,7 +129,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: 3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by a credit note");
+    ).toBe("Returned 3 Lavender 'Hidcote' when an invoice was cancelled");
     expect(
       describeRecent(
         action({
@@ -138,7 +138,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: -3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 7");
+    ).toBe("Returned 3 Lavender 'Hidcote' when invoice 0007 was cancelled");
     expect(canUndo("Sold", { sale: "tray" })).toBe(true);
     expect(canUndo("Sold", {})).toBe(false);
     expect(canUndo("Sold", { creditNote: true, invoiceNumber: 42 })).toBe(
@@ -401,4 +401,20 @@ it("leads a module tray layout with the cells used, when they're known", () => {
       }),
     ),
   ).toMatch(/\. 210 cells used in 2½ module trays of 104\.$/);
+});
+
+describe("plants moved out of a tray nobody has counted", () => {
+  it("says how many moved, though the tray's own count didn't change", () => {
+    const moved = (type: "PrickedOut" | "PottedOn", change: number) =>
+      describeRecent(
+        action({
+          type,
+          details: { uncountedSource: true, moved: 12 },
+          lines: [{ ...line, quantityChange: change }],
+        }),
+      );
+
+    expect(moved("PrickedOut", 0)).toMatch(/^Pricked out 12 /);
+    expect(moved("PottedOn", 0)).toMatch(/^Potted on 12 /);
+  });
 });

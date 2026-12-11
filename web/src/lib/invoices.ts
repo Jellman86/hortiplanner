@@ -88,7 +88,7 @@ export function standing(
   if (invoice.kind === "CreditNote") {
     return cancels == null
       ? "Credit note"
-      : `Cancels invoice ${invoiceNumber(cancels)}`;
+      : `Credit note for invoice ${invoiceNumber(cancels)}`;
   }
 
   if (invoice.credited) {
@@ -104,6 +104,32 @@ export function standing(
 
 export function invoiceNumber(number: number | string): string {
   return String(number).padStart(4, "0");
+}
+
+/**
+ * What an invoice has to show that Nursery details doesn't have yet, as a sentence, or empty when it's all there. An
+ * issued invoice can't be changed, so this is said before it's written.
+ */
+export function missingFromInvoices(
+  nursery: {
+    nurseryName?: string | null;
+    address?: string | null;
+    vatNumber?: string | null;
+  },
+  vatRegistered: boolean,
+): string {
+  const missing = [
+    nursery.nurseryName?.trim() ? "" : "name",
+    nursery.address?.trim() ? "" : "address",
+    vatRegistered && !nursery.vatNumber?.trim() ? "VAT number" : "",
+  ].filter((what) => what !== "");
+
+  if (missing.length === 0) {
+    return "";
+  }
+
+  const several = missing.length > 1;
+  return `The nursery's ${new Intl.ListFormat("en-GB").format(missing)} ${several ? "aren't" : "isn't"} filled in yet. An invoice has to show ${several ? "them" : "it"}, and an issued invoice can't be changed, so please add ${several ? "them" : "it"} first.`;
 }
 
 /** Said once an invoice has been cancelled: the credit note that cancels it, and where its plants went. */

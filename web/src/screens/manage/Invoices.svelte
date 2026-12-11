@@ -1,3 +1,17 @@
+<script module lang="ts">
+  import type { DraftLine } from "../../lib/invoices";
+
+  /** An invoice left half written to fill in something it needs, kept until Invoices is opened again. */
+  let kept: {
+    requestId: string;
+    customerId: string;
+    notes: string;
+    lines: DraftLine[];
+    standardRate: number;
+    reducedRate: number;
+  } | null = null;
+</script>
+
 <script lang="ts">
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
@@ -10,7 +24,7 @@
   import { isoDay } from "../../lib/days";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
-  import { dayLabel } from "../../lib/dates";
+  import { dayLabel, shortDayLabel } from "../../lib/dates";
   import {
     invoiceNumber,
     catalogueNet,
@@ -20,7 +34,7 @@
     totals,
     plantRate,
     vatChoices,
-    type DraftLine,
+    missingFromInvoices,
     type InvoiceSummary,
   } from "../../lib/invoices";
   import { isBatchForSale } from "../../lib/batchPurpose";
@@ -50,7 +64,8 @@
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let stock = $state<Schemas["ProductionRow"][]>([]);
   let vatRegistered = $state(false);
-  let vatNumber = $state("");
+  // What an invoice must show that Nursery details doesn't have yet, in words.
+  let missing = $state("");
   // The rates set under Settings, Nursery details, for a new line's choices.
   let standardRate = $state(20);
   let reducedRate = $state(5);
@@ -69,7 +84,7 @@
     number: number;
     cancels?: number | string;
   } | null>(null);
-  let requestId = crypto.randomUUID();
+  let requestId: string = crypto.randomUUID();
   let busy = $state(false);
 
   // Worked out when it's asked for, as this screen can be left open past midnight.
@@ -101,7 +116,8 @@
     {
       label: "Date",
       value: (row) => row.issuedOn,
-      text: (row) => dayLabel(row.issuedOn),
+      text: (row) => shortDayLabel(row.issuedOn),
+      nowrap: true,
     },
     { label: "Customer", value: (row) => row.customerName },
     {
@@ -121,7 +137,7 @@
     stock = (await api.GET("/api/production")).data ?? [];
     const nursery = (await api.GET("/api/settings/nursery")).data;
     vatRegistered = nursery?.vatRegistered ?? false;
-    vatNumber = nursery?.vatNumber?.trim() ?? "";
+    missing = nursery ? missingFromInvoices(nursery, vatRegistered) : "";
 
     if (vatRegistered) {
       const rates = (await api.GET("/api/settings/vat-rates")).data;
@@ -136,7 +152,8 @@
     () =>
       void attempt(async () => {
         await load();
-        if (startNew) start();
+        if (kept) carryOn(kept);
+        else if (startNew) start();
       }, setProblem),
   );
 
@@ -148,20 +165,47 @@
     const oldStandard = standardRate;
     const oldReduced = reducedRate;
     await load();
+    moveToNewRates(oldStandard, oldReduced);
 
-    if (!vatRegistered) {
-      lines = lines.map((line) => changeRate(line, 0, false));
-      return "The nursery is no longer registered for VAT, so the VAT has been taken off each line. Please check the invoice and issue it again.";
-    }
+    return vatRegistered
+      ? "The VAT rates changed while you were writing this invoice. Please check the VAT on each line and issue it again."
+      : "The nursery is no longer registered for VAT, so the VAT has been taken off each line. Please check the invoice and issue it again.";
+  }
 
+  function moveToNewRates(oldStandard: number, oldReduced: number) {
     lines = lines.map((line) =>
-      line.vatRate === oldStandard
-        ? changeRate(line, standardRate, true)
-        : line.vatRate === oldReduced
-          ? changeRate(line, reducedRate, true)
-          : line,
+      !vatRegistered
+        ? changeRate(line, 0, false)
+        : line.vatRate === oldStandard
+          ? changeRate(line, standardRate, true)
+          : line.vatRate === oldReduced
+            ? changeRate(line, reducedRate, true)
+            : line,
     );
-    return "The VAT rates changed while you were writing this invoice. Please check the VAT on each line and issue it again.";
+  }
+
+  /** Goes to fill in something this invoice needs, keeping what's been written. */
+  function leaveFor(go: () => void) {
+    kept = {
+      requestId,
+      customerId,
+      notes,
+      lines: $state.snapshot(lines),
+      standardRate,
+      reducedRate,
+    };
+    go();
+  }
+
+  /** Opens the invoice that was left half written. */
+  function carryOn(draft: NonNullable<typeof kept>) {
+    kept = null;
+    requestId = draft.requestId;
+    writing = true;
+    customerId = draft.customerId;
+    notes = draft.notes;
+    lines = draft.lines;
+    moveToNewRates(draft.standardRate, draft.reducedRate);
   }
 
   const emptyLine = (): DraftLine => ({
@@ -285,7 +329,8 @@
           body: {
             id: requestId,
             customerId,
-            issuedOn: today(),
+            // The server dates it, so a wrong clock on this device can't misdate an invoice nobody can change.
+            issuedOn: null,
             notes: notes || null,
             lines: lines.map((line) => {
               const sent = { ...line };
@@ -308,6 +353,11 @@
             return;
           }
 
+          if (refused === "IdInUse") {
+            await showAlreadyIssued();
+            return;
+          }
+
           if (refused === "NotForSale") {
             problem =
               (error as { message?: string } | undefined)?.message ??
@@ -317,9 +367,7 @@
 
           problem =
             response.status === 409
-              ? refused === "IdInUse"
-                ? "This invoice may already have been issued. Please look for it in the list of invoices before issuing it again."
-                : "One of the trays doesn't have that many plants. Please check how many you are taking from each tray."
+              ? "One of the trays doesn't have that many plants. Please check how many you are taking from each tray."
               : "Please check every line has a description, a quantity and a price.";
         }
       } finally {
@@ -327,6 +375,28 @@
       }
     }, setProblem);
   };
+
+  /** The invoice was issued the first time, though the reply never arrived, and has been changed here since. */
+  async function showAlreadyIssued() {
+    await load();
+    const first = invoices.find((invoice) => invoice.id === requestId);
+
+    if (!first) {
+      problem =
+        "This invoice may already have been issued. Please cancel, and look for it in the list of invoices before writing it again.";
+      return;
+    }
+
+    issued = { id: first.id, number: Number(first.number) };
+    writing = false;
+    problem = `Invoice ${invoiceNumber(first.number)} was already issued the first time, before your latest changes, so they aren't on it. Please open it and check it. If it's wrong, cancel it and write a new one.`;
+  }
+
+  /** Back to the list, read again in case this invoice was issued but the reply never arrived. */
+  function stopWriting() {
+    writing = false;
+    return attempt(load, setProblem);
+  }
 
   const setPaid = (invoice: InvoiceSummary, paid: boolean) =>
     attempt(async () => {
@@ -421,19 +491,20 @@
 
   {#if writing}
     <form class="stack" onsubmit={issue}>
-      {#if vatRegistered && !vatNumber}
+      {#if missing}
         <div class="card caution stack tight" role="status">
-          <p>
-            The nursery is registered for VAT but its VAT number isn't filled
-            in. An invoice that charges VAT has to show it, and an issued
-            invoice can't be changed, so please add it first.
-          </p>
+          <p>{missing}</p>
           {#if onOpenNurseryDetails}
+            {#if customers.length > 0}
+              <p>
+                What you've written is kept for when you come back to Invoices.
+              </p>
+            {/if}
             <div>
               <button
                 type="button"
                 class="secondary"
-                onclick={onOpenNurseryDetails}
+                onclick={() => leaveFor(onOpenNurseryDetails)}
                 >Go to Nursery details <ArrowRight
                   size={16}
                   aria-hidden="true"
@@ -447,11 +518,11 @@
         {#if loaded && customers.length === 0}
           <p>
             You need a customer before you can write an invoice, and there are
-            none yet.
+            none yet. Add one, then come back to Invoices to write it.
           </p>
           {#if onNewCustomer}
             <div>
-              <button type="button" onclick={onNewCustomer}
+              <button type="button" onclick={() => leaveFor(onNewCustomer)}
                 ><Plus size={16} aria-hidden="true" />Add a customer</button
               >
             </div>
@@ -468,136 +539,138 @@
         {/if}
       </div>
 
-      {#each lines as line, index (index)}
-        <fieldset class="form-card invoice-line">
-          <legend>Line {index + 1}</legend>
-          <div class="stack">
-            <div class="field-grid">
-              <label class="line-plant">
-                From the plant list (optional)
-                <select
-                  onchange={(event) =>
-                    choosePlant(index, event.currentTarget.value)}
-                >
-                  <option value="">Something else</option>
-                  {#each plantChoices as choice (choice.value)}
-                    <option value={choice.value}>{choice.label}</option>
-                  {/each}
-                </select>
-              </label>
-              {#if traysOf(line.plantId).length > 0}
-                <label>
-                  Take from a tray (optional)
+      {#if !loaded || customers.length > 0}
+        {#each lines as line, index (index)}
+          <fieldset class="form-card invoice-line">
+            <legend>Line {index + 1}</legend>
+            <div class="stack">
+              <div class="field-grid">
+                <label class="line-plant">
+                  From the plant list (optional)
                   <select
                     onchange={(event) =>
-                      chooseTray(index, event.currentTarget.value)}
+                      choosePlant(index, event.currentTarget.value)}
                   >
-                    <option value="">Not from a tray</option>
-                    {#each traysOf(line.plantId) as tray (tray.containerId)}
-                      <option value="{tray.containerId}|{tray.batchId}"
-                        >{tray.labelCode} · {tray.quantity} there{tray.locationName
-                          ? ` · ${tray.locationName}`
-                          : ""}</option
-                      >
+                    <option value="">Something else</option>
+                    {#each plantChoices as choice (choice.value)}
+                      <option value={choice.value}>{choice.label}</option>
                     {/each}
                   </select>
                 </label>
-              {/if}
-            </div>
-            <label
-              >Description <input
-                bind:value={line.description}
-                required
-              /></label
-            >
-            <div class="field-grid line-amounts">
+                {#if traysOf(line.plantId).length > 0}
+                  <label>
+                    Take from a tray (optional)
+                    <select
+                      onchange={(event) =>
+                        chooseTray(index, event.currentTarget.value)}
+                    >
+                      <option value="">Not from a tray</option>
+                      {#each traysOf(line.plantId) as tray (tray.containerId)}
+                        <option value="{tray.containerId}|{tray.batchId}"
+                          >{tray.labelCode} · {tray.quantity} there{tray.locationName
+                            ? ` · ${tray.locationName}`
+                            : ""}</option
+                        >
+                      {/each}
+                    </select>
+                  </label>
+                {/if}
+              </div>
               <label
-                >Quantity <input
-                  type="number"
-                  min="1"
-                  bind:value={line.quantity}
+                >Description <input
+                  bind:value={line.description}
                   required
                 /></label
               >
-              <label
-                >Price each (£) <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  bind:value={line.unitPrice}
-                  oninput={() => (line.catalogueGross = null)}
-                  required
-                /></label
-              >
-              {#if vatRegistered}
-                <label class="line-vat">
-                  VAT
-                  <select
-                    value={line.vatRate}
-                    onchange={(event) =>
-                      (lines[index] = changeRate(
-                        line,
-                        Number(event.currentTarget.value),
-                        vatRegistered,
-                      ))}
-                  >
-                    {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
-                        value={choice.rate}>{choice.label}</option
-                      >{/each}
-                  </select>
-                </label>
-              {/if}
-            </div>
-            <p class="muted line-total">
-              <span>{money(line.quantity * line.unitPrice)}</span>
-              {#if lines.length > 1}
-                <button
-                  type="button"
-                  class="link-button"
-                  onclick={() =>
-                    (lines = lines.filter((_, at) => at !== index))}
-                  ><Trash2 size={16} aria-hidden="true" />Remove this line</button
+              <div class="field-grid line-amounts">
+                <label
+                  >Quantity <input
+                    type="number"
+                    min="1"
+                    bind:value={line.quantity}
+                    required
+                  /></label
                 >
-              {/if}
-            </p>
-          </div>
-        </fieldset>
-      {/each}
+                <label
+                  >Price each (£) <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    bind:value={line.unitPrice}
+                    oninput={() => (line.catalogueGross = null)}
+                    required
+                  /></label
+                >
+                {#if vatRegistered}
+                  <label class="line-vat">
+                    VAT
+                    <select
+                      value={line.vatRate}
+                      onchange={(event) =>
+                        (lines[index] = changeRate(
+                          line,
+                          Number(event.currentTarget.value),
+                          vatRegistered,
+                        ))}
+                    >
+                      {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
+                          value={choice.rate}>{choice.label}</option
+                        >{/each}
+                    </select>
+                  </label>
+                {/if}
+              </div>
+              <p class="muted line-total">
+                <span>{money(line.quantity * line.unitPrice)}</span>
+                {#if lines.length > 1}
+                  <button
+                    type="button"
+                    class="link-button"
+                    onclick={() =>
+                      (lines = lines.filter((_, at) => at !== index))}
+                    ><Trash2 size={16} aria-hidden="true" />Remove this line</button
+                  >
+                {/if}
+              </p>
+            </div>
+          </fieldset>
+        {/each}
 
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => (lines = [...lines, emptyLine()])}
-        >Add another line</button
-      >
-      <label
-        >Notes on the invoice (optional) <textarea bind:value={notes} rows="2"
-        ></textarea></label
-      >
-
-      <div class="card">
-        {#if vatRegistered}
-          <p>Net {money(sums.net)}</p>
-          {#each sums.vat as rate (rate.rate)}<p>
-              VAT at {rate.rate}%: {money(rate.vat)}
-            </p>{/each}
-        {:else}
-          <p class="muted">
-            No VAT is charged, because the nursery isn't registered for VAT. You
-            can change this under Settings, Nursery details.
-          </p>
-        {/if}
-        <strong>Total {money(sums.total)}</strong>
-      </div>
-
-      <div class="form-actions">
-        <button type="submit" disabled={busy || !customerId}
-          >Issue invoice</button
-        >
         <button
           type="button"
           class="secondary"
-          onclick={() => (writing = false)}>Cancel</button
+          onclick={() => (lines = [...lines, emptyLine()])}
+          >Add another line</button
+        >
+        <label
+          >Notes on the invoice (optional) <textarea bind:value={notes} rows="2"
+          ></textarea></label
+        >
+
+        <div class="card">
+          {#if vatRegistered}
+            <p>Net {money(sums.net)}</p>
+            {#each sums.vat as rate (rate.rate)}<p>
+                VAT at {rate.rate}%: {money(rate.vat)}
+              </p>{/each}
+          {:else}
+            <p class="muted">
+              No VAT is charged, because the nursery isn't registered for VAT.
+              You can change this under Settings, Nursery details.
+            </p>
+          {/if}
+          <strong>Total {money(sums.total)}</strong>
+        </div>
+      {/if}
+
+      <div class="form-actions">
+        {#if !loaded || customers.length > 0}
+          <button type="submit" disabled={busy || !customerId}
+            >Issue invoice</button
+          >
+        {/if}
+        <button type="button" class="secondary" onclick={stopWriting}
+          >Cancel</button
         >
       </div>
     </form>
@@ -641,3 +714,14 @@
 
   <button class="back mobile-only" onclick={onBack}>Back</button>
 </main>
+
+<style>
+  /* Room for three actions beside every column on a laptop, without scrolling sideways. */
+  .wide-only :global(.data-table :is(th, td)) {
+    padding-inline: 0.6rem;
+  }
+
+  .wide-only :global(.data-table td.row-actions > * + *) {
+    margin-left: 0.4rem;
+  }
+</style>

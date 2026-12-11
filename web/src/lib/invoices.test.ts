@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   creditedSentence,
   invoiceNumber,
+  missingFromInvoices,
   standing,
   totals,
   type DraftLine,
@@ -80,7 +81,9 @@ describe("invoice standing", () => {
 
   it("says which invoice a credit note cancels", () => {
     const note = { ...base, kind: "CreditNote" } as const;
-    expect(standing(note, "2026-10-15", 2)).toBe("Cancels invoice 0002");
+    expect(standing(note, "2026-10-15", 2)).toBe(
+      "Credit note for invoice 0002",
+    );
     expect(standing(note, "2026-10-15")).toBe("Credit note");
   });
 
@@ -146,5 +149,23 @@ describe("a plant's line", () => {
   it("works a zero-rated plant's price back to the whole catalogue price", () => {
     expect(catalogueNet(6, plantRate("Zero", 20, 5, true), true)).toBe(6);
     expect(catalogueNet(6, plantRate("Standard", 20, 5, true), true)).toBe(5);
+  });
+});
+
+describe("what Nursery details doesn't have yet", () => {
+  const full = { nurseryName: "Fern Lane", address: "1 Lane", vatNumber: null };
+
+  it("says nothing when an invoice has all it must show", () => {
+    expect(missingFromInvoices(full, false)).toBe("");
+    expect(missingFromInvoices({ ...full, vatNumber: "GB1" }, true)).toBe("");
+  });
+
+  it("asks for what's missing before an invoice is issued", () => {
+    expect(missingFromInvoices(full, true)).toBe(
+      "The nursery's VAT number isn't filled in yet. An invoice has to show it, and an issued invoice can't be changed, so please add it first.",
+    );
+    expect(missingFromInvoices({ nurseryName: " ", address: null }, true)).toBe(
+      "The nursery's name, address and VAT number aren't filled in yet. An invoice has to show them, and an issued invoice can't be changed, so please add them first.",
+    );
   });
 });

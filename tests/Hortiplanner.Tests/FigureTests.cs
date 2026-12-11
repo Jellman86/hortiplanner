@@ -278,6 +278,30 @@ public sealed class FigureTests(PostgresFixture database)
         Assert.Equal((130, -2, 128), (Number(figures, "started"), Number(figures, "adjusted"), Number(figures, "alive")));
     }
 
+    [Fact]
+    public async Task A_starting_quantity_put_right_later_still_counts_in_the_month_it_started()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        var started = Now.AddDays(-45);
+        var sowing = Guid.NewGuid();
+        await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = sowing,
+            occurredAt = started,
+            plantId = plant,
+            quantity = 40,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+        });
+        Assert.Equal(HttpStatusCode.Created, await CorrectAsync(nursery.Staff, sowing, 25));
+
+        var season = (await FiguresAsync(nursery.Owner)).GetProperty("bySeason").EnumerateArray().Single();
+        Assert.Equal(started.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), season.GetProperty("name").GetString());
+        Assert.Equal(25, Number(season, "started"));
+    }
+
     private static async Task CountAsync(HttpClient client, Guid tray, Guid batch, int counted, DateTimeOffset at) =>
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(client, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = at, batchId = batch, counted }));
 

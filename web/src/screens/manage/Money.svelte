@@ -673,11 +673,4 @@
       gap: 1rem;
     }
   }
-
-  /* Side by side only where every column of the ledger fits beside what the money went on. */
-  @container page (min-width: 74rem) {
-    .money-analytics:has(> :nth-child(2)) {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    }
-  }
 </style>

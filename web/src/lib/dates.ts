@@ -1,3 +1,9 @@
+/** A calendar date such as 2026-11-08 without its weekday, for a narrow column: "8 Nov", or "8 Nov 2025". */
+export function shortDayLabel(date: string, now = new Date()): string {
+  const words = dayLabel(date, now);
+  return words === date ? date : words.slice(words.indexOf(" ") + 1);
+}
+
 /** A calendar date such as 2026-11-08 as people say it: "Sun 8 Nov", with the year if it isn't this year. */
 export function dayLabel(date: string, now = new Date()): string {
   const [year, month, day] = date.split("-").map(Number);
