@@ -41,6 +41,10 @@
     placeId = null,
     lifecycleRef = null,
     lifecycleStage = null,
+    lifecyclePlaceId = null,
+    backToPlaceId = null,
+    onBackToPlace,
+    onOpenTraysIn,
     onSection,
     onTrace,
     onBack,
@@ -66,6 +70,14 @@
     placeId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
+    /** A place to filter Production to, such as the one whose page opened it. */
+    lifecyclePlaceId?: string | null;
+    /** The place whose page opened Production. */
+    backToPlaceId?: string | null;
+    /** Returns to the place whose page opened Production. */
+    onBackToPlace?: () => void;
+    /** Opens Trays & bulk work showing what's in a place. */
+    onOpenTraysIn?: (placeId: string) => void;
     onSection: (section: ManageSection | null) => void;
     onTrace: (batchId: string | null) => void;
     onBack: () => void;
@@ -75,10 +87,11 @@
       lifecycleRef?: LifecycleRef | null,
       lifecycleStage?: LifecycleStageFilter | null,
       lifecycleLabel?: string | null,
+      placeId?: string | null,
     ) => void;
     onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
-    /** Opens Trays & bulk work showing what's in a place. */
+    /** Opens Production showing the crops growing in a place. */
     onSeeInProduction: (placeId: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
@@ -163,10 +176,16 @@
     {isOwner}
     initialLifecycle={linkedLifecycle ?? lifecycleRef}
     initialStage={lifecycleStage}
+    initialPlaceId={lifecyclePlaceId}
+    {backToPlaceId}
+    {onBackToPlace}
     onBack={back}
     {onStartBatch}
     {onOpenTray}
-    onOpenTrays={() => nav?.open("production")}
+    onOpenTrays={(placeId) =>
+      placeId && onOpenTraysIn
+        ? onOpenTraysIn(placeId)
+        : nav?.open("production")}
     onOpenPurchase={isOwner && isManageSectionOn("purchases")
       ? openPurchase
       : undefined}

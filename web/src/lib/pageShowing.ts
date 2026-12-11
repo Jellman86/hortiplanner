@@ -19,15 +19,18 @@ export function lifecyclesShowing({
   gapsOnly,
   includeFinished,
   query,
+  place = "",
 }: {
   stage: LifecycleStageFilter;
   gapsOnly: boolean;
   includeFinished: boolean;
   query: string;
+  place?: string;
 }) {
   return filtersShowing(
     [
       lifecycleStages[stage],
+      place && `growing in ${place} and the places inside it`,
       gapsOnly && "with gaps in their records",
       includeFinished && "including finished crops",
     ],

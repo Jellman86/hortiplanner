@@ -2,6 +2,7 @@
   import { describePage } from "../../lib/pageContext.svelte";
   import { lifecyclesShowing } from "../../lib/pageShowing";
   import { plantThumbUrl } from "../../lib/photo";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -52,6 +53,8 @@
     writeProductionLayout,
     type ProductionLayout,
   } from "../../lib/productionLayout";
+  import { growingPlaces } from "../../lib/placeTotals";
+  import { withEverythingInside, type Place } from "../../lib/places";
   import HubNav from "../HubNav.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
   import LifecycleTimeline from "./LifecycleTimeline.svelte";
@@ -62,6 +65,9 @@
     isOwner = false,
     initialLifecycle = null,
     initialStage = null,
+    initialPlaceId = null,
+    backToPlaceId = null,
+    onBackToPlace,
     onBack,
     onStartBatch,
     onOpenTray,
@@ -76,6 +82,12 @@
     isOwner?: boolean;
     initialLifecycle?: LifecycleRef | null;
     initialStage?: LifecycleStageFilter | null;
+    /** A place to show when opened from its page: only crops growing in it and in the places inside it. */
+    initialPlaceId?: string | null;
+    /** The place whose page opened this, which Back returns to: not always the place being shown. */
+    backToPlaceId?: string | null;
+    /** Returns to the place's page, when that page opened this. */
+    onBackToPlace?: () => void;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenTray: (
@@ -83,8 +95,10 @@
       lifecycleRef?: LifecycleRef | null,
       lifecycleStage?: LifecycleStageFilter | null,
       lifecycleLabel?: string | null,
+      placeId?: string | null,
     ) => void;
-    onOpenTrays?: () => void;
+    /** Opens Trays & bulk work, showing the chosen place when there is one. */
+    onOpenTrays?: (placeId: string | null) => void;
     onOpenPurchase?: (purchaseId: string) => void;
     onOpenPurchases?: () => void;
     onOpenSeedStockList?: () => void;
@@ -105,6 +119,10 @@
   let gapsOnly = $state(false);
   let includeFinished = $state(false);
   let query = $state("");
+  // svelte-ignore state_referenced_locally
+  let placeId = $state(initialPlaceId ?? "");
+  let places = $state<Place[]>([]);
+  let placesLoaded = $state(false);
   let wizardOpen = $state(false);
   let mobileToolsOpen = $state(false);
   // List, cards or table, as this device last chose. A narrow screen always shows the list.
@@ -137,15 +155,49 @@
         : [],
   );
 
-  const counts = $derived(stageCounts(items));
-  const gapCount = $derived(items.filter((i) => i.hasProvenanceGap).length);
+  const placesById = $derived(new Map(places.map((item) => [item.id, item])));
+  const place = $derived(placeId ? placesById.get(placeId) : undefined);
+  const cameFrom = $derived(
+    backToPlaceId ? placesById.get(backToPlaceId) : undefined,
+  );
+  // A crop is in a place when any of its trays stands there or in a place inside it. Until the places are known there's
+  // no telling what's inside the chosen one, so the list waits unfiltered rather than showing too little.
+  const within = $derived(
+    placeId && placesLoaded ? withEverythingInside(placeId, places) : null,
+  );
+
+  // A place no longer in use, or gone, can't be shown: say so and show every place.
+  $effect(() => {
+    if (!placesLoaded || !placeId) return;
+    const chosen = placesById.get(placeId);
+    if (!chosen || chosen.archived) {
+      placeId = "";
+      notice = "That place is no longer in use, so all places are shown.";
+    }
+  });
+  const inPlace = $derived(
+    within
+      ? items.filter((item) =>
+          placesOf(item).some((at) => within.has(at.locationId)),
+        )
+      : items,
+  );
+  const placeChoices = $derived(
+    growingPlaces(
+      places,
+      items.flatMap((item) => placesOf(item)),
+      placeId,
+    ),
+  );
+  const counts = $derived(stageCounts(inPlace));
+  const gapCount = $derived(inPlace.filter((i) => i.hasProvenanceGap).length);
   const hasTools = $derived(
     !!onOpenTrays || !!onOpenSeedStockList || !!onOpenTrace || !!onOpenRegister,
   );
 
   const visibleItems = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((item) => {
+    return inPlace.filter((item) => {
       if (gapsOnly && !item.hasProvenanceGap) return false;
       if (
         stageFilter === "seed" &&
@@ -181,6 +233,15 @@
       return hay.includes(q);
     });
   });
+
+  // The places, for telling what's inside the chosen one. Without them the list still shows, unfiltered by place.
+  async function loadPlaces() {
+    const { data } = await api.GET("/api/locations");
+    if (data) {
+      places = data;
+      placesLoaded = true;
+    }
+  }
 
   async function loadList(forStage: LifecycleStageFilter = stageFilter) {
     const seq = ++listRequestSeq;
@@ -286,6 +347,7 @@
   let lastInitialStage: LifecycleStageFilter | null = initialStage ?? null;
   onMount(() => {
     void loadList();
+    void loadPlaces().catch(() => {});
   });
 
   $effect(() => {
@@ -484,6 +546,7 @@
       gapsOnly,
       includeFinished,
       query,
+      place: place?.path || place?.name || "",
     }),
   }));
 </script>
@@ -509,13 +572,13 @@
   </span>
 {/snippet}
 
-{#snippet placesStrip(item: LifecycleSummary)}
+{#snippet placesStrip(item: LifecycleSummary, most: number)}
   <div
     class="lifecycle-places"
     role="group"
     aria-label="Where {formatLifecycleTitle(item)} is growing"
   >
-    {#each placesOf(item).slice(0, 3) as place (place.locationId)}
+    {#each placesOf(item).slice(0, most) as place (place.locationId)}
       {#if place.media && (place.media.photoId || place.media.mapShapes.length > 0)}
         <div class="lifecycle-place">
           <TimelinePlacePreview media={place.media} stripOnly={true} />
@@ -531,9 +594,11 @@
         </div>
       {/if}
     {/each}
-    {#if placesOf(item).length > 3}
+    {#if placesOf(item).length > most}
       <span class="muted lifecycle-row-meta"
-        >And {placesOf(item).length - 3} more places.</span
+        >{placesOf(item).length - most === 1
+          ? "And 1 more place."
+          : `And ${placesOf(item).length - most} more places.`}</span
       >
     {/if}
   </div>
@@ -597,6 +662,7 @@
           selected,
           stageFilter,
           detail ? formatLifecycleTitle(detail.summary) : null,
+          placeId || null,
         )}
       {onOpenPurchase}
       onOpenLifecycle={openLifecycle}
@@ -606,6 +672,18 @@
   {:else if loadingDetail}
     <p class="muted">Loading lifecycle timeline…</p>
   {:else}
+    {#if onBackToPlace}
+      <div class="detail-top">
+        <button
+          type="button"
+          class="secondary detail-back"
+          onclick={onBackToPlace}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to {cameFrom?.name ?? "the place"}
+        </button>
+      </div>
+    {/if}
     <div class="lifecycles-head">
       <div class="lifecycles-head-title">
         <div>
@@ -643,7 +721,7 @@
                 use:tooltip={helpCopy.hubPages.production}
                 onclick={() => {
                   mobileToolsOpen = false;
-                  onOpenTrays?.();
+                  onOpenTrays?.(placeId || null);
                 }}
               >
                 <Layers size={14} aria-hidden="true" />
@@ -719,34 +797,30 @@
       <p class="error-banner" role="alert">{problem}</p>
     {/if}
 
-    <div class="lifecycles-filter-bar">
-      <div class="lifecycles-search">
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Look up by plant, invoice reference, batch or tray ID"
-          bind:value={query}
-          placeholder="Search plant, supplier, invoice ref, batch B000…, or tray C000…"
-        />
-      </div>
-      <div class="lifecycles-toggles">
-        {#if wide}
-          <div class="segmented layout-switch" role="group" aria-label="Layout">
-            {#each productionLayouts as option (option.layout)}
-              <button
-                type="button"
-                aria-pressed={layout === option.layout}
-                onclick={() => chooseLayout(option.layout)}
-                >{option.label}</button
-              >
-            {/each}
-          </div>
-          <HelpTip
-            topic="the Production layouts"
-            text={helpCopy.terms.productionLayout}
+    <div class="lifecycles-filters">
+      <div class="lifecycles-filter-row">
+        <div class="lifecycles-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Look up by plant, invoice reference, batch or tray ID"
+            bind:value={query}
+            placeholder="Search plants, invoices, batches or trays"
           />
+        </div>
+        {#if placeChoices.length > 0 || placeId}
+          <label class="lifecycles-place">
+            <MapPin size={16} aria-hidden="true" />
+            <span class="visually-hidden">Place</span>
+            <select bind:value={placeId}>
+              <option value="">All places</option>
+              {#each placeChoices as choice (choice.id)}
+                <option value={choice.id}>{choice.label}</option>
+              {/each}
+            </select>
+          </label>
         {/if}
-        <div class="toggle-with-help">
+        <div class="lifecycles-toggles">
           <button
             type="button"
             class="secondary filter-toggle-btn"
@@ -761,40 +835,77 @@
             topic="Provenance gaps"
             text={helpCopy.terms.provenanceGaps}
           />
+          <button
+            type="button"
+            class="secondary filter-toggle-btn"
+            aria-pressed={includeFinished}
+            use:tooltip={helpCopy.terms.includeFinished}
+            onclick={async () => {
+              includeFinished = !includeFinished;
+              await loadList();
+            }}
+          >
+            {includeFinished ? "Showing finished" : "Include finished"}
+          </button>
         </div>
-        <button
-          type="button"
-          class="secondary filter-toggle-btn"
-          aria-pressed={includeFinished}
-          use:tooltip={helpCopy.terms.includeFinished}
-          onclick={async () => {
-            includeFinished = !includeFinished;
-            await loadList();
-          }}
-        >
-          {includeFinished ? "Showing finished" : "Include finished"}
-        </button>
       </div>
-    </div>
 
-    <div
-      class="lifecycles-stage-pills"
-      role="group"
-      aria-label="Filter by lifecycle stage"
-    >
-      {#each stageButtons as btn (btn.key)}
-        <button
-          type="button"
-          class="secondary stage-pill"
-          class:growing-pill={btn.growing}
-          aria-pressed={stageFilter === btn.key}
-          use:tooltip={helpCopy.terms.stageFilter[btn.key]}
-          onclick={() => void selectStage(btn.key)}
+      <div class="lifecycles-filter-row">
+        <div
+          class="lifecycles-stage-pills"
+          role="group"
+          aria-label="Filter by lifecycle stage"
         >
-          <span>{btn.label}</span>
-          <strong>{counts[btn.key]}</strong>
-        </button>
-      {/each}
+          {#each stageButtons as btn (btn.key)}
+            <button
+              type="button"
+              class="secondary stage-pill"
+              class:growing-pill={btn.growing}
+              aria-pressed={stageFilter === btn.key}
+              use:tooltip={helpCopy.terms.stageFilter[btn.key]}
+              onclick={() => void selectStage(btn.key)}
+            >
+              <span>{btn.label}</span>
+              <strong>{counts[btn.key]}</strong>
+            </button>
+          {/each}
+        </div>
+        {#if wide}
+          <div class="lifecycles-layout">
+            <div
+              class="segmented layout-switch"
+              role="group"
+              aria-label="Layout"
+            >
+              {#each productionLayouts as option (option.layout)}
+                <button
+                  type="button"
+                  aria-pressed={layout === option.layout}
+                  onclick={() => chooseLayout(option.layout)}
+                  >{option.label}</button
+                >
+              {/each}
+            </div>
+            <HelpTip
+              topic="the Production layouts"
+              text={helpCopy.terms.productionLayout}
+            />
+          </div>
+        {/if}
+      </div>
+
+      {#if place}
+        <p class="lifecycles-place-note">
+          <span
+            >Showing crops growing in {place.name} and the places inside it.</span
+          >
+          <button
+            type="button"
+            class="secondary compact-btn"
+            onclick={() => (placeId = "")}>Show every place</button
+          >
+        </p>
+      {/if}
     </div>
 
     {#if loading}
@@ -802,20 +913,21 @@
     {:else if visibleItems.length === 0}
       <section class="card stack lifecycles-empty">
         <p class="muted">
-          {#if query.trim() || gapsOnly || stageFilter !== "all"}
+          {#if query.trim() || gapsOnly || stageFilter !== "all" || placeId}
             No plant lifecycles match those filters.
           {:else}
             No plant lifecycles have been started yet. Start a new plant
             lifecycle from a supplier invoice, seed packet, or cuttings.
           {/if}
         </p>
-        {#if query.trim() || gapsOnly || stageFilter !== "all"}
+        {#if query.trim() || gapsOnly || stageFilter !== "all" || placeId}
           <button
             type="button"
             class="secondary compact-btn"
             onclick={() => {
               query = "";
               gapsOnly = false;
+              placeId = "";
               void selectStage("all");
             }}
           >
@@ -846,9 +958,8 @@
               item.seedRemainingUncertain)}
           <li>
             <article
-              class="card lifecycle-row-card"
+              class="card lifecycle-row-card rich"
               class:growing-card={growingStage}
-              class:rich={shown === "list"}
             >
               {#if wash}
                 <TimelinePlacePreview media={wash} washOnly={true} />
@@ -904,21 +1015,18 @@
                 </div>
               </div>
 
-              {#if shown === "list"}
-                <ol class="lifecycle-path" aria-label="How far it has come">
-                  {#each milestoneStops(item) as stop, index (index)}
-                    <li class="lifecycle-path-stop {stop.state}">
-                      <span class="lifecycle-path-dot" aria-hidden="true"
-                      ></span>
-                      {stop.label}{#if stop.state === "now"}<span
-                          class="visually-hidden">, where it is now</span
-                        >{:else if stop.state === "gap"}<span
-                          class="visually-hidden">, details missing</span
-                        >{/if}
-                    </li>
-                  {/each}
-                </ol>
-              {/if}
+              <ol class="lifecycle-path" aria-label="How far it has come">
+                {#each milestoneStops(item) as stop, index (index)}
+                  <li class="lifecycle-path-stop {stop.state}">
+                    <span class="lifecycle-path-dot" aria-hidden="true"></span>
+                    {stop.label}{#if stop.state === "now"}<span
+                        class="visually-hidden">, where it is now</span
+                      >{:else if stop.state === "gap"}<span
+                        class="visually-hidden">, details missing</span
+                      >{/if}
+                  </li>
+                {/each}
+              </ol>
 
               {#if !hasBatches}
                 <dl class="seed-store-strip">
@@ -978,24 +1086,14 @@
                   {/if}
                 </dl>
 
-                {#if shown === "list" && placesOf(item).length > 0}
-                  {@render placesStrip(item)}
+                {#if placesOf(item).length > 0}
+                  {@render placesStrip(item, shown === "cards" ? 2 : 3)}
                 {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
-                    {#if shown === "list"}
-                      <span class="muted lifecycle-row-meta"
-                        >Last work {onDay(item.latestActivityAt)}</span
-                      >
-                    {/if}
-                    {#if shown === "cards" && placeWords(item)}
-                      <span
-                        class="muted lifecycle-row-meta lifecycle-place-line"
-                      >
-                        <MapPin size={13} aria-hidden="true" />
-                        {placeWords(item)}
-                      </span>
-                    {/if}
+                    <span class="muted lifecycle-row-meta"
+                      >Last work {onDay(item.latestActivityAt)}</span
+                    >
                     {#if item.provenanceGapReason === "MissingPlant"}
                       <span class="seed-inline-prompt">
                         <Link2 size={14} aria-hidden="true" />
@@ -1096,24 +1194,14 @@
                   {/if}
                 </div>
 
-                {#if shown === "list" && placesOf(item).length > 0}
-                  {@render placesStrip(item)}
+                {#if placesOf(item).length > 0}
+                  {@render placesStrip(item, shown === "cards" ? 2 : 3)}
                 {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
-                    {#if shown === "list"}
-                      <span class="muted lifecycle-row-meta"
-                        >Last work {onDay(item.latestActivityAt)}</span
-                      >
-                    {/if}
-                    {#if shown === "cards" && placeWords(item)}
-                      <span
-                        class="muted lifecycle-row-meta lifecycle-place-line"
-                      >
-                        <MapPin size={13} aria-hidden="true" />
-                        {placeWords(item)}
-                      </span>
-                    {/if}
+                    <span class="muted lifecycle-row-meta"
+                      >Last work {onDay(item.latestActivityAt)}</span
+                    >
                     {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
                       <div class="lifecycle-code-chips">
                         {#each item.containerLabels.slice(0, 4) as label (label)}
@@ -1164,7 +1252,9 @@
       </ul>
     {/if}
 
-    <button type="button" class="back" onclick={onBack}>Back</button>
+    {#if !onBackToPlace}
+      <button type="button" class="back" onclick={onBack}>Back</button>
+    {/if}
   {/if}
 </main>
 
@@ -1216,20 +1306,95 @@
     width: auto;
   }
 
-  .lifecycles-filter-bar {
+  /* Two tidy rows: what to look for and where, then which stage and which extras. */
+  .lifecycles-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .lifecycles-filter-row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.55rem;
     align-items: center;
-    justify-content: space-between;
   }
 
-  .lifecycles-search {
+  .lifecycles-search,
+  .lifecycles-place {
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 0.55rem;
-    flex: 1 1 18rem;
+    min-height: 2.75rem;
+    padding: 0 0.85rem;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
+    background: var(--surface);
+  }
+
+  .lifecycles-place {
+    flex: 1 1 12rem;
+    max-width: 16rem;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .lifecycles-place :global(svg) {
+    flex: none;
+    color: var(--muted);
+  }
+
+  .lifecycles-place select {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.6rem;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+    padding-left: 0;
+  }
+
+  .lifecycles-place:focus-within {
+    border-color: var(--accent);
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .lifecycles-place select:focus-visible {
+    outline: none;
+  }
+
+  .lifecycles-layout {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+  }
+
+  .lifecycles-place-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0;
+    padding: 0.55rem 0.55rem 0.55rem 0.85rem;
+    border-radius: var(--radius);
+    background: var(--accent-surface);
+    color: var(--accent-text);
+    font-size: 0.92rem;
+  }
+
+  .lifecycles-place-note span {
+    flex: 1 1 14rem;
+  }
+
+  .lifecycles-place-note button {
+    width: auto;
+  }
+
+  .lifecycles-search {
+    flex: 2 1 18rem;
     min-height: 2.75rem;
     padding: 0 0.85rem;
     border-radius: var(--radius);
@@ -1273,11 +1438,10 @@
     gap: 0.45rem;
   }
 
-  .toggle-with-help {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    max-width: 100%;
+  @media (min-width: 1100px) {
+    .lifecycles-toggles {
+      margin-left: auto;
+    }
   }
 
   .filter-toggle-btn {
@@ -1304,6 +1468,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+    flex: 1 1 24rem;
+    min-width: 0;
   }
 
   .stage-pill {
@@ -1350,8 +1516,10 @@
     display: grid;
   }
 
+  /* Spare height goes above the foot, so the figures stay their own size and the actions line up along the bottom. */
   .card-layout .lifecycle-row-card {
-    grid-template-rows: auto auto 1fr;
+    display: flex;
+    flex-direction: column;
   }
 
   .card-layout .lifecycle-row-top {
@@ -1359,15 +1527,38 @@
   }
 
   .card-layout .lifecycle-row-foot {
-    align-self: end;
+    margin-top: auto;
+  }
+
+  /* In a card, or across a phone, the stops go three to a line rather than breaking after a dash. */
+  .card-layout .lifecycle-path {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    gap: 0.3rem 0;
+  }
+
+  .card-layout .lifecycle-path-stop:nth-child(3n + 1)::before {
+    display: none;
+  }
+
+  @media (max-width: 599px) {
+    .lifecycle-path {
+      display: grid;
+      grid-template-columns: repeat(3, max-content);
+      gap: 0.3rem 0;
+    }
+
+    .lifecycle-path-stop:nth-child(3n + 1)::before {
+      display: none;
+    }
   }
 
   .layout-switch {
     grid-template-columns: repeat(3, auto);
   }
 
-  /* The list is the rich view: a larger photo, a faint wash of where the crop grows, and its places with photos and
-     map positions, as on the timeline. */
+  /* The list and the cards are the rich views: a larger photo, how far the crop has come, and its places with photos and
+     map positions, as on the timeline. Only the list, with room to spare, adds a faint wash of where the crop grows. */
   .lifecycle-row-card.rich {
     position: relative;
     overflow: hidden;
@@ -1833,10 +2024,39 @@
 
     .new-lifecycle-cta {
       width: 100%;
+      flex: none;
+    }
+
+    .lifecycles-search,
+    .lifecycles-place {
+      flex: 1 1 100%;
+    }
+
+    /* The stages stay on one line that scrolls sideways, rather than piling up. */
+    .lifecycles-stage-pills {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      flex-basis: 100%;
+      scrollbar-width: none;
+      padding-block: 0.15rem;
+    }
+
+    .stage-pill {
+      flex: none;
     }
 
     .lifecycles-toggles {
       width: 100%;
+      flex-wrap: nowrap;
+      margin-left: 0;
+    }
+
+    .lifecycles-toggles .filter-toggle-btn {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: center;
+      padding-inline: 0.6rem;
+      white-space: nowrap;
     }
 
     .lifecycle-mini-funnel {

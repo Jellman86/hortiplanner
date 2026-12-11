@@ -30,6 +30,15 @@ it("uses the words on the screen for stages and filters", () => {
     }),
   ).toBe("Filtered to ready to sell, with gaps in their records");
   expect(
+    lifecyclesShowing({
+      stage: "all",
+      gapsOnly: false,
+      includeFinished: false,
+      query: "",
+      place: "Greenhouse 2",
+    }),
+  ).toBe("Filtered to growing in Greenhouse 2 and the places inside it");
+  expect(
     productionShowing({
       text: "",
       place: "Bench 2",
