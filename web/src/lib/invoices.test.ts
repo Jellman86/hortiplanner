@@ -153,7 +153,7 @@ describe("a plant's line", () => {
 });
 
 describe("what Nursery details doesn't have yet", () => {
-  const full = { nurseryName: "Fern Lane", address: "1 Lane", vatNumber: null };
+  const full = { name: "Fern Lane", address: "1 Lane", vatNumber: null };
 
   it("says nothing when an invoice has all it must show", () => {
     expect(missingFromInvoices(full, false)).toBe("");
@@ -164,7 +164,9 @@ describe("what Nursery details doesn't have yet", () => {
     expect(missingFromInvoices(full, true)).toBe(
       "The nursery's VAT number isn't filled in yet. An invoice has to show it, and an issued invoice can't be changed, so please add it first.",
     );
-    expect(missingFromInvoices({ nurseryName: " ", address: null }, true)).toBe(
+    expect(
+      missingFromInvoices({ name: " ", address: null, vatNumber: null }, true),
+    ).toBe(
       "The nursery's name, address and VAT number aren't filled in yet. An invoice has to show them, and an issued invoice can't be changed, so please add them first.",
     );
   });

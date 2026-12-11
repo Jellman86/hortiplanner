@@ -93,12 +93,19 @@ async function standIn(page: Page, overrides: Partial<Server> = {}) {
       "/api/bench/people": null,
       "/api/backups/status": { known: true, healthy: true },
       "/api/settings/nursery": {
-        nurseryName: "Fern Lane Nursery",
+        name: "Fern Lane Nursery",
         address: "Fern Lane",
-        vatRegistered: true,
+        phone: null,
+        email: null,
+        website: null,
+        registrationNumber: null,
         vatNumber: server.vatNumber,
+        hasLogo: false,
+        vatRegistered: true,
+        paymentTermsDays: 30,
+        authorisationRenewsOn: null,
       },
-      "/api/settings/vat-rates": { standard: 20, reduced: 5 },
+      "/api/settings/vat-rates": { standard: 20, reduced: 5, changes: [] },
       "/api/customers": server.customers,
       "/api/invoices": server.invoices,
     };
@@ -132,6 +139,8 @@ test("an invoice whose reply was lost is never issued twice", async ({
   });
   await openInvoices(page);
   await writeInvoice(page);
+  // Nursery details has all an invoice must show, so nothing is asked for.
+  await expect(page.getByText(/filled in yet/)).toHaveCount(0);
   await page.getByRole("button", { name: "Issue invoice" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
 

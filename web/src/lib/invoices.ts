@@ -111,15 +111,11 @@ export function invoiceNumber(number: number | string): string {
  * issued invoice can't be changed, so this is said before it's written.
  */
 export function missingFromInvoices(
-  nursery: {
-    nurseryName?: string | null;
-    address?: string | null;
-    vatNumber?: string | null;
-  },
+  nursery: Pick<Schemas["NurseryDetails"], "name" | "address" | "vatNumber">,
   vatRegistered: boolean,
 ): string {
   const missing = [
-    nursery.nurseryName?.trim() ? "" : "name",
+    nursery.name?.trim() ? "" : "name",
     nursery.address?.trim() ? "" : "address",
     vatRegistered && !nursery.vatNumber?.trim() ? "VAT number" : "",
   ].filter((what) => what !== "");
