@@ -946,9 +946,10 @@ button.new-item {
   gap: 1rem;
 }
 
+/* Two across where each name fits on its line, and one on the narrowest phones, so no word is broken in two. */
 .home-launchers .new-item-lists,
 .new-sheet .new-item-lists {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
 }
 
 .home-launchers .new-item-lists .new-group-title,

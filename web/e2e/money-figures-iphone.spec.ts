@@ -448,7 +448,7 @@ test("Money shows the seasonal ledger on a desk with VAT switching, chart inspec
   );
   await expect(
     page.getByText(
-      "The nursery is registered for VAT, so the figures below leave out reclaimable VAT on trade invoices and purchases.",
+      "The nursery is registered for VAT, so the figures below leave out the VAT on trade invoices and purchases.",
       { exact: false },
     ),
   ).toBeVisible();

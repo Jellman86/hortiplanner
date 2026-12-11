@@ -802,8 +802,11 @@
     showQueue();
     await refresh();
     await tick();
-    // Unless someone has opened Search or + New meanwhile, as they can while Record work loads.
-    if (!document.querySelector(":is(.search-panel, .new-menu):popover-open")) {
+    // Unless someone has opened Search or + New, or begun typing to Ask Hortiplanner, while Record work loaded.
+    if (
+      !document.querySelector(":is(.search-panel, .new-menu):popover-open") &&
+      !document.activeElement?.matches("input, textarea, select")
+    ) {
       // What was just recorded, and its labels to print, stay in view above the box.
       scanBox?.focus({ preventScroll: done != null });
     }
@@ -1320,6 +1323,8 @@
         )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
       onCheckHealth={checkHealthHere}
+      onNewCustomer={() =>
+        (view = { name: "manage", section: "customers", startNew: true })}
       onOpenNurseryDetails={() =>
         (view = { name: "settings", page: "nursery" })}
       onOpenEmailSettings={() => (view = { name: "settings", page: "email" })}

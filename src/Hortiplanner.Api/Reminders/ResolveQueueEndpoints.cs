@@ -738,8 +738,8 @@ internal static class ResolveQueueEndpoints
                 HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
                     || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
                 StartedAt = db.EventLines
-                    .Where(line => line.BatchId == batch.Id)
-                    .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => (DateTimeOffset?)e.OccurredAt)
+                    .Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+                    .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => (DateTimeOffset?)(line.EffectiveAt ?? e.OccurredAt))
                     .Min(),
             })
             .ToListAsync(cancellationToken);
@@ -914,8 +914,8 @@ internal static class ResolveQueueEndpoints
         batchIds.Length == 0
             ? Task.FromResult(new Dictionary<Guid, DateTimeOffset>())
             : db.EventLines.AsNoTracking()
-                .Where(line => batchIds.Contains(line.BatchId))
-                .Join(db.Events.AsNoTracking(), line => line.EventId, ev => ev.Id, (line, ev) => new { line.BatchId, ev.OccurredAt })
+                .Where(line => batchIds.Contains(line.BatchId) && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+                .Join(db.Events.AsNoTracking(), line => line.EventId, ev => ev.Id, (line, ev) => new { line.BatchId, OccurredAt = line.EffectiveAt ?? ev.OccurredAt })
                 .GroupBy(row => row.BatchId)
                 .Select(group => new { BatchId = group.Key, FirstAt = group.Min(row => row.OccurredAt) })
                 .ToDictionaryAsync(row => row.BatchId, row => row.FirstAt, cancellationToken);

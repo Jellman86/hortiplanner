@@ -116,12 +116,12 @@ describe("history", () => {
       describeHistory(
         entry("Sold", 6, { creditNote: true, invoiceNumber: 42 }),
       ),
-    ).toBe("Returned 6 by credit note 42");
+    ).toBe("Returned 6 when invoice 0042 was cancelled");
     expect(describeHistory(entry("Sold", 6, { creditNote: true }))).toBe(
-      "Returned 6 by a credit note",
+      "Returned 6 when an invoice was cancelled",
     );
     expect(describeHistory(entry("Sold", 4, {}))).toBe(
-      "Returned 4 by a credit note",
+      "Returned 4 when an invoice was cancelled",
     );
     expect(describeHistory(entry("Sold", -6, {}))).toBe("Sold 6 on an invoice");
     expect(describeHistory(entry("Sold", -3, { sale: "tray" }))).toBe(

@@ -1,4 +1,5 @@
 import { sessionEnded } from "../api/client";
+import { invoiceNumber } from "./invoices";
 import { trayPlaces } from "./places";
 import { trayLayoutText } from "./trayLayout";
 import type { Schemas } from "./types";
@@ -238,7 +239,7 @@ export function isCreditReturn(
   return Number(quantity ?? 0) > 0 || Boolean(said?.creditNote);
 }
 
-/** Plain words for plants returned to stock by a credit note. */
+/** Plain words for plants returned to stock when a credit note cancelled their invoice. The number is the invoice's. */
 export function creditReturnWords(
   quantity: number,
   details: unknown,
@@ -249,8 +250,8 @@ export function creditReturnWords(
     number === null || number === undefined ? "" : String(number).trim();
   const what = plant ? `${quantity} ${plant}` : `${quantity}`;
   return text
-    ? `Returned ${what} by credit note ${text}`
-    : `Returned ${what} by a credit note`;
+    ? `Returned ${what} when invoice ${invoiceNumber(text)} was cancelled`
+    : `Returned ${what} when an invoice was cancelled`;
 }
 
 /** Plain words for an outcome that didn't record anything. */
@@ -413,6 +414,12 @@ function lossLabel(reason: unknown): string {
   return lossReasons.find((item) => item.reason === reason)?.label ?? "";
 }
 
+/** How many plants moved: a tray left uncounted loses none on paper, so the number that moved is kept beside it. */
+function movedCount(details: unknown, quantity: number): number {
+  const moved = (details as { moved?: unknown } | null)?.moved;
+  return moved == null ? quantity : Number(moved);
+}
+
 /** One line a person can read about something they recorded. */
 export function describeRecent(action: Schemas["RecentAction"]): string {
   const line = action.lines[0];
@@ -445,9 +452,9 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
     case "Moved":
       return `Moved ${action.labelCode}${where}`;
     case "PottedOn":
-      return `Potted on ${quantity} ${plant}${inTrays}`;
+      return `Potted on ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
     case "PrickedOut":
-      return `Pricked out ${quantity} ${plant}${inTrays}`;
+      return `Pricked out ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
     case "StockCounted":
       return `Counted ${action.labelCode}`;
     case "Germinated":

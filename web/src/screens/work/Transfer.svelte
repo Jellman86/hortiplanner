@@ -298,7 +298,11 @@
           <Stepper bind:value={sizes[0].quantity} presets={[24, 40, 60, 84]} />
         {/if}
         <p>Any left in the tray?</p>
-        <div class="segmented" role="group" aria-label="Any left in the tray">
+        <div
+          class="segmented left-in-tray"
+          role="group"
+          aria-label="Any left in the tray"
+        >
           <button
             type="button"
             aria-pressed={answer === "none"}

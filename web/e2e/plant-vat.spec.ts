@@ -130,6 +130,17 @@ test("an invoice line for a plant starts at the plant's own VAT rate", async ({
         plant("0193a6f0-0000-7000-8000-0000000000b2", "Lavender", "Standard"),
         plant("0193a6f0-0000-7000-8000-0000000000b3", "Compost", "Reduced"),
       ],
+      "/api/customers": [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000c1",
+          name: "Hilltop",
+          address: null,
+          email: null,
+          phone: null,
+          vatNumber: null,
+          archived: false,
+        },
+      ],
       "/api/pot-sizes": [
         {
           id: potSize,

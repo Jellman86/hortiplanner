@@ -1,6 +1,13 @@
 import { catalogueNet, changeRate, plantRate, vatChoices } from "./invoices";
 import { describe, expect, it } from "vitest";
-import { invoiceNumber, standing, totals, type DraftLine } from "./invoices";
+import {
+  creditedSentence,
+  invoiceNumber,
+  missingFromInvoices,
+  standing,
+  totals,
+  type DraftLine,
+} from "./invoices";
 
 const line = (quantity: number, unitPrice: number, vatRate = 0): DraftLine => ({
   description: "Lavender",
@@ -21,8 +28,29 @@ describe("invoice totals", () => {
     });
   });
 
-  it("rounds to the penny", () => {
-    expect(totals([line(3, 0.333, 20)]).total).toBe(1.2);
+  it("takes each price to the penny first, as the invoice does", () => {
+    expect(totals([line(3, 0.333, 20)]).total).toBe(1.19);
+  });
+
+  it("rounds a half penny of VAT up, as the printed invoice does", () => {
+    // 5% of £2.90 is 14.5p, which pounds held as fractions made 14p.
+    expect(totals([line(1, 2.9, 5)])).toEqual({
+      net: 2.9,
+      vat: [{ rate: 5, vat: 0.15 }],
+      total: 3.05,
+    });
+  });
+
+  it("agrees with exact sums for every price up to £20", () => {
+    for (let pence = 1; pence <= 2000; pence += 1) {
+      const exact = Number((BigInt(pence) * 500n + 5000n) / 10000n);
+      expect(totals([line(1, pence / 100, 5)]).vat[0].vat).toBe(exact / 100);
+    }
+  });
+
+  it("counts a box left empty as nothing", () => {
+    const empty = { ...line(1, 2), unitPrice: null as unknown as number };
+    expect(totals([empty, line(1, 2)]).total).toBe(2);
   });
 });
 
@@ -48,6 +76,20 @@ describe("invoice standing", () => {
     );
     expect(standing({ ...base, credited: true }, "2026-11-10")).toBe(
       "Cancelled",
+    );
+  });
+
+  it("says which invoice a credit note cancels", () => {
+    const note = { ...base, kind: "CreditNote" } as const;
+    expect(standing(note, "2026-10-15", 2)).toBe(
+      "Credit note for invoice 0002",
+    );
+    expect(standing(note, "2026-10-15")).toBe("Credit note");
+  });
+
+  it("says what a credit note did", () => {
+    expect(creditedSentence(3, 2)).toBe(
+      "Credit note 0003 cancels invoice 0002. Any plants it took from trays have been put back.",
     );
   });
 
@@ -107,5 +149,25 @@ describe("a plant's line", () => {
   it("works a zero-rated plant's price back to the whole catalogue price", () => {
     expect(catalogueNet(6, plantRate("Zero", 20, 5, true), true)).toBe(6);
     expect(catalogueNet(6, plantRate("Standard", 20, 5, true), true)).toBe(5);
+  });
+});
+
+describe("what Nursery details doesn't have yet", () => {
+  const full = { name: "Fern Lane", address: "1 Lane", vatNumber: null };
+
+  it("says nothing when an invoice has all it must show", () => {
+    expect(missingFromInvoices(full, false)).toBe("");
+    expect(missingFromInvoices({ ...full, vatNumber: "GB1" }, true)).toBe("");
+  });
+
+  it("asks for what's missing before an invoice is issued", () => {
+    expect(missingFromInvoices(full, true)).toBe(
+      "The nursery's VAT number isn't filled in yet. An invoice has to show it, and an issued invoice can't be changed, so please add it first.",
+    );
+    expect(
+      missingFromInvoices({ name: " ", address: null, vatNumber: null }, true),
+    ).toBe(
+      "The nursery's name, address and VAT number aren't filled in yet. An invoice has to show them, and an issued invoice can't be changed, so please add them first.",
+    );
   });
 });

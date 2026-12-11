@@ -526,7 +526,7 @@ export function vatModeSentence(
 ): string {
   if (vatRegistered) {
     return vatMode === "ex"
-      ? "The nursery is registered for VAT, so the figures below leave out reclaimable VAT on trade invoices and purchases. Till takings are shown as entered."
+      ? "The nursery is registered for VAT, so the figures below leave out the VAT on trade invoices and purchases. Till takings are shown as entered, because they don't record how much VAT is in them."
       : "The nursery is registered for VAT, and you are viewing figures with VAT included to compare cash flow. Switch to Excluding VAT for figures without VAT.";
   }
 

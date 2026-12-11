@@ -209,9 +209,9 @@ export const helpCopy = {
     addTakings:
       "Record a single total for what the shop or market till took on a day.",
     exportCsv:
-      "Download a spreadsheet with net, VAT and total columns for every taking, bill and trade invoice.",
+      "Download a spreadsheet with net, VAT and total columns for every taking, bill and trade invoice. Once the nursery is registered for VAT, takings show only their total, because a till total doesn't say how much VAT is in it.",
     vatToggle:
-      "Switch between amounts before VAT and full totals with VAT. Hortiplanner starts on whichever fits your VAT registration.",
+      "Switch between amounts before VAT and full totals with VAT. Hortiplanner starts on whichever fits your VAT registration. Till takings stay as entered either way.",
     cashCurve:
       "Bars show monthly income and spending, while the dark line tracks your running net total across winter stock buying and spring sales.",
     spendingMix:

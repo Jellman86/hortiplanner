@@ -111,6 +111,10 @@ describe("money figures", () => {
       words: "more spent than taken so far",
     });
 
+    expect(tiles(figures({ ...incomplete, unanswered: 1 }))[2].compare).toBe(
+      "counting only batches with a known cost",
+    );
+
     const nothingKnown = figures({
       totals: { ...figures().totals, spent: null, made: null, lost: null },
     });

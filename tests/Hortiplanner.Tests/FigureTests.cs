@@ -239,4 +239,94 @@ public sealed class FigureTests(PostgresFixture database)
         Assert.Equal("No place recorded", figures.GetProperty("byPlace").EnumerateArray().Single().GetProperty("name").GetString());
         Assert.Equal(Now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), figures.GetProperty("bySeason").EnumerateArray().Single().GetProperty("name").GetString());
     }
+
+    [Fact]
+    public async Task Counting_a_new_tray_first_does_not_make_it_the_start_of_the_batch()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        var sown = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-20),
+            plantId = plant,
+            quantity = 0,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            sownAs = "About",
+            sownAmount = 150m,
+        }));
+        var batch = sown.GetProperty("batchId").GetGuid();
+        var seedTray = sown.GetProperty("containerId").GetGuid();
+        var moved = Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{seedTray}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = Now.AddDays(-5),
+            type = "PrickedOut",
+            batchId = batch,
+            quantity = 30,
+            containerKind = "Tray",
+            keepUncounted = true,
+        }));
+
+        // The new tray is counted before anyone counts the seed tray: two fewer than were pricked out.
+        await CountAsync(nursery.Staff, moved.GetProperty("containerId").GetGuid(), batch, 28, Now.AddDays(-3));
+        await CountAsync(nursery.Staff, seedTray, batch, 100, Now.AddDays(-1));
+
+        var figures = await PlantFiguresAsync(nursery.Owner);
+        Assert.Equal((130, -2, 128), (Number(figures, "started"), Number(figures, "adjusted"), Number(figures, "alive")));
+    }
+
+    [Fact]
+    public async Task A_starting_quantity_put_right_later_still_counts_in_the_month_it_started()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        var started = Now.AddDays(-45);
+        var sowing = Guid.NewGuid();
+        await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = sowing,
+            occurredAt = started,
+            plantId = plant,
+            quantity = 40,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+        });
+        Assert.Equal(HttpStatusCode.Created, await CorrectAsync(nursery.Staff, sowing, 25));
+
+        var season = (await FiguresAsync(nursery.Owner)).GetProperty("bySeason").EnumerateArray().Single();
+        Assert.Equal(started.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), season.GetProperty("name").GetString());
+        Assert.Equal(25, Number(season, "started"));
+    }
+
+    private static async Task CountAsync(HttpClient client, Guid tray, Guid batch, int counted, DateTimeOffset at) =>
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(client, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = at, batchId = batch, counted }));
+
+    [Fact]
+    public async Task A_batch_whose_start_day_was_put_right_counts_in_the_year_it_really_started()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        var batch = await StartAsync(nursery.Staff, plant, 40);
+        var lastYear = new DateTimeOffset(Now.Year - 1, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var details = new { plantId = plant, source = "SeedLot", originCountry = "GB", startedAt = lastYear };
+
+        // Put back a year by mistake, then put right again.
+        using var mistake = await nursery.Staff.PutAsJsonAsync(Route($"/api/batches/{batch.BatchId}"), details, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, mistake.StatusCode);
+        Assert.Equal((0, 1), (await PlantsStartedAsync(nursery.Owner, "ThisYear"), await PlantsStartedAsync(nursery.Owner, "LastYear")));
+
+        using var corrected = await nursery.Staff.PutAsJsonAsync(Route($"/api/batches/{batch.BatchId}"), details with { startedAt = Now.AddMinutes(-1) }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, corrected.StatusCode);
+        Assert.Equal((1, 0), (await PlantsStartedAsync(nursery.Owner, "ThisYear"), await PlantsStartedAsync(nursery.Owner, "LastYear")));
+
+        var waiting = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/costs/missing"), Cancellation);
+        Assert.Equal(Now.Year, waiting.EnumerateArray().Single().GetProperty("startedAt").GetDateTimeOffset().Year);
+    }
+
+    private static async Task<int> PlantsStartedAsync(HttpClient owner, string started) =>
+        (await owner.GetFromJsonAsync<JsonElement>(Route($"/api/figures/money?started={started}"), Cancellation)).GetProperty("plants").GetArrayLength();
 }

@@ -166,7 +166,11 @@ export function tiles(figures: MoneyFigures): {
           key: "made",
           amount: money(Math.abs(made)),
           words: made < 0 ? `more spent than taken${sofar}` : `made${sofar}`,
-          compare: "",
+          // Otherwise it doesn't look like what was taken less what was spent.
+          compare:
+            Number(figures.unanswered) + Number(figures.notKnown) > 0
+              ? "counting only batches with a known cost"
+              : "",
         },
     totals.lost
       ? {

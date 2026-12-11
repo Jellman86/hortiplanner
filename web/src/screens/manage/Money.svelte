@@ -673,10 +673,4 @@
       gap: 1rem;
     }
   }
-
-  @container page (min-width: 60rem) {
-    .money-analytics:has(> :nth-child(2)) {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    }
-  }
 </style>
