@@ -1,7 +1,7 @@
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -22,11 +22,13 @@
   type Supplier = Schemas["SupplierResponse"];
 
   let {
+    startNew = false,
     supplierId = null,
     onBack,
     onOpenPurchase,
     onAsk,
   }: {
+    startNew?: boolean;
     supplierId?: string | null;
     onBack: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
@@ -34,7 +36,9 @@
   } = $props();
 
   let suppliers = $state<Supplier[]>([]);
-  let view = $state<"list" | "wizard" | "detail">("list");
+  let view = $state<"list" | "wizard" | "detail">(
+    untrack(() => (startNew ? "wizard" : "list")),
+  );
   let selectedId = $state<string | null>(null);
   let editing = $state<Supplier | null>(null);
   let query = $state("");

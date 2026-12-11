@@ -125,7 +125,7 @@
       tab = "resolve";
       return;
     }
-    onGo(alert.where);
+    onGo(alert.kind === "CropHealthCheckDue" ? "health-check" : alert.where);
   }
 
   const urgentAlerts = $derived(

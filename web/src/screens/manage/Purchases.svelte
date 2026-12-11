@@ -17,7 +17,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { untrack, onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { assistant } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -87,27 +87,26 @@
   import HelpTip from "../HelpTip.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
   import WizardSteps from "../WizardSteps.svelte";
-  import LifecyclePathway from "./LifecyclePathway.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
   import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
+    startNew = false,
     purchaseId = null,
     onBack,
     onStartBatch,
     onOpenSupplier,
     onOpenSeedStock,
-    onOpenSeedStockList,
     onOpenLifecycle,
     onAsk,
   }: {
+    startNew?: boolean;
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
-    onOpenSeedStockList?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
@@ -161,7 +160,9 @@
   });
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
-  let view = $state<"list" | "form" | "detail">("list");
+  let view = $state<"list" | "form" | "detail">(
+    untrack(() => (startNew ? "form" : "list")),
+  );
   let selectedId = $state<string | null>(null);
   let checkNewSeed = $state(false);
   let editing = $state<Purchase | null>(null);
@@ -2369,11 +2370,6 @@
     <HubNav page="purchases" />
 
     <div class="stack">
-      <LifecyclePathway
-        current={1}
-        summary="Upload a supplier invoice to read and check it. The original file is kept automatically, and every seed line moves straight into Seed stock ready for sowing."
-        onOpenSeedStock={onOpenSeedStockList}
-      />
       <div class="purchases-hero card">
         <div class="purchases-hero-copy">
           <strong>

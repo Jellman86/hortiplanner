@@ -137,11 +137,15 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   await expect(page.getByRole("heading", { name: "Bench 3" })).toBeVisible();
 
   await page.getByRole("button", { name: "Check plant health here" }).click();
+  // The wizard opens at its second step, with this place already chosen.
   await expect(
-    page.getByRole("heading", { name: "Plant health check: Bench 3" }),
+    page.getByRole("heading", { name: "What did you find?" }),
   ).toBeVisible();
-  // A tray in a place inside the bench is checked too, and says where it is.
-  await expect(page.getByText("Bay A")).toBeVisible();
+  await expect(
+    page.getByText("You're checking 3 trays in Bench 3."),
+  ).toBeVisible();
+  // A tray in a place inside the bench is checked too, under that place's name.
+  await expect(page.getByRole("heading", { name: "Bay A" })).toBeVisible();
 
   const lettuce = page.getByRole("group", {
     name: "What you found on C000102",
@@ -175,12 +179,10 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   await expect(page.getByText(/Report what you found to APHA/)).toBeVisible();
   await expectAccessible(page, "A bench plant health check");
 
-  // A problem needs a note before anything is saved.
-  await page
-    .getByRole("button", { name: "Save the check for 3 trays" })
-    .click();
+  // A problem needs a note before going on.
+  await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "Please write down what you found on C000102, C000103.",
+    "Please write down what you found on C000102 and C000103.",
   );
   expect(sent).toHaveLength(0);
 
@@ -190,6 +192,14 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   await page
     .getByLabel("What did you see on C000103?")
     .fill("Leaf scorch on several plants.");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByText(
+      "3 trays checked: 1 with no concerns, 1 minor problem (aphids on the new growth on C000102) and 1 suspected notifiable pest or disease (leaf scorch on several plants on C000103).",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Report what you found to APHA/)).toBeVisible();
+  await expectAccessible(page, "A bench plant health check, before saving");
   await page
     .getByRole("button", { name: "Save the check for 3 trays" })
     .click();
@@ -261,9 +271,10 @@ test("every tray can be marked at once, given one note, and the odd one changed 
   // The chilli in the bay was fine after all.
   await page
     .getByRole("group", { name: "What you found on C000103" })
-    .getByRole("button", { name: "All clear" })
+    .getByRole("button", { name: "No concerns" })
     .click();
   await expectAccessible(page, "A bench check with every tray marked at once");
+  await page.getByRole("button", { name: "Next" }).click();
   await page
     .getByRole("button", { name: "Save the check for 3 trays" })
     .click();

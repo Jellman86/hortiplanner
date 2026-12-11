@@ -94,6 +94,8 @@ Once signed in, work through these quick initial settings under **Settings**:
 
 Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.
 
+The **+ New** menu is in the top bar on a desk and the bottom bar on a phone. The menu and **Start something new** on **Record work** show the forms available to the signed-in person. Bench stations show growing work. Turn on **Plant passports** to make the plant health check wizard available.
+
 ## 4. Optional: try Hortiplanner with example data
 
 If you are evaluating Hortiplanner on a test instance, set `Demo__Enabled: "true"` in the `app` environment and restart the container.

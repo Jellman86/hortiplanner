@@ -132,8 +132,9 @@ async function startNewBatch(page: Page) {
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Phone" })
-    .getByRole("button", { name: "New batch" })
+    .getByRole("button", { name: "+ New", exact: true })
     .click();
+  await page.getByRole("menuitem", { name: /^Batch Sow seed/ }).click();
 }
 
 test("a seed packet photo fills in New batch, to check before starting", async ({

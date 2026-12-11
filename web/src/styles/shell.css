@@ -815,6 +815,214 @@ button.danger:hover:not(:disabled) {
   opacity: 0.35;
 }
 
+/* + New: one grouped list of things to start, as a menu under the bar along the top on a desk, a sheet from the bottom
+   on a phone, and a card on Record work. The button in the bar is for a desk: a phone has + New in its bottom bar. */
+.topbar-tools > .topbar-new {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .topbar-tools > .topbar-new {
+    display: inline-flex;
+    padding: 0 0.52rem 0 0.7rem;
+  }
+
+  .topbar-tools > .topbar-new[aria-expanded="true"],
+  .topbar-tools > .topbar-new[aria-expanded="true"]:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    color: var(--primary);
+  }
+}
+
+/* As wide as its groups need, so each hint stays on one line and someone who only sees Growing gets one column. */
+.new-menu {
+  position: fixed;
+  inset: var(--new-top) max(0.75rem, var(--new-right)) auto auto;
+  width: min(58rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - var(--new-top) - 0.75rem);
+  margin: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 22%),
+    0 2px 6px rgb(0 0 0 / 10%);
+}
+
+.new-menu[data-groups="2"] {
+  width: min(42rem, calc(100vw - 1.5rem));
+}
+
+.new-menu[data-groups="1"] {
+  width: min(23rem, calc(100vw - 1.5rem));
+}
+
+.new-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.new-menu-head h2 {
+  margin: 0;
+}
+
+.new-menu-groups {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.new-menu[data-groups="2"] .new-menu-groups {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.new-menu[data-groups="3"] .new-menu-groups {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 0.75fr);
+}
+
+.new-item-group {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.new-group-title {
+  margin: 0 0 0.05rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+button.new-item {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0.6rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.new-item svg {
+  flex: none;
+  margin-block-start: 0.15rem;
+  color: var(--primary);
+}
+
+.new-item span {
+  display: grid;
+  gap: 0.1rem;
+  line-height: 1.35;
+}
+
+.new-item small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.new-item-lists > .new-item {
+  align-items: center;
+}
+
+.new-item-lists > .new-item svg {
+  margin: 0;
+}
+
+.home-launchers {
+  gap: 1rem;
+}
+
+.home-launchers .new-item-lists,
+.new-sheet .new-item-lists {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-launchers .new-item-lists .new-group-title,
+.new-sheet .new-item-lists .new-group-title {
+  grid-column: 1 / -1;
+}
+
+.new-menu.new-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0 1rem calc(0.9rem + env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.new-sheet::backdrop {
+  background: rgb(10 18 12 / 55%);
+}
+
+/* The sheet's name and its way out stay in view while the list scrolls on a short phone. */
+.new-sheet .new-menu-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -1rem;
+  padding: 0.6rem 0.6rem 0.4rem 1rem;
+  background: var(--surface);
+}
+
+.new-menu.new-sheet .new-menu-groups {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+/* The sheet sits inside the bottom bar, whose own buttons are small, stacked and flat. */
+.with-sidebar .bottom-nav .new-menu button.new-item {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 0.36rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  box-shadow: var(--shadow);
+}
+
+.bottom-nav .new-item span {
+  white-space: normal;
+  font-size: inherit;
+}
+
+@media (hover: hover) {
+  .with-sidebar .bottom-nav .new-menu button.new-item:hover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  }
+}
+
+.with-sidebar .bottom-nav .new-menu button.new-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.with-sidebar .bottom-nav button.new-menu-close {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--text);
+}
+
 .ask-panel {
   container: ask-panel / inline-size;
   position: fixed;

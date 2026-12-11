@@ -1939,10 +1939,8 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
-/* The person's picture and quick New batch button at the right of the bar along the top, on a desk only: a phone has
-   New batch and Settings in its bottom bar. */
-.topbar-person,
-.topbar-new-batch {
+/* The person's picture is only shown on a desk. */
+.topbar-person {
   display: none;
 }
 
@@ -2026,7 +2024,6 @@ button.link-button.ftree-leaf:focus-visible {
     padding: 0 0.52rem 0 0.7rem;
   }
 
-  .topbar-tools .topbar-new-batch,
   .topbar-tools .topbar-person {
     display: inline-flex;
   }

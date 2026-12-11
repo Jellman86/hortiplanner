@@ -141,17 +141,11 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
   ).toHaveCount(1);
 
   // Edit batch uses a 4-step numbered wizard with Back, Next and Skip optional details.
-  await expect(
-    page.getByText("Step 1 of 4 · Core batch details"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 1 of 4", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(
-    page.getByText("Step 2 of 4 · Starting date and count"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(
-    page.getByText("Step 3 of 4 · Supplier, lot and origin"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 3 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("Lot or reference").fill("PKT-88");
   await page
     .getByRole("button", { name: "Check the changes", exact: true })
@@ -161,9 +155,7 @@ test("Edit batch adds a seed packet photo on a phone", async ({ page }) => {
     .getByRole("button", { name: "Change something else", exact: true })
     .click();
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
-  await expect(
-    page.getByText("Step 2 of 4 · Starting date and count"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Skip optional details", exact: true })
     .click();
@@ -270,9 +262,7 @@ test("Tray Overview collapses secondary actions on a phone and keeps them expand
 
   // Tab switching: Edit batch -> History -> Overview returns cleanly to Overview.
   await page.getByRole("button", { name: "Edit batch" }).click();
-  await expect(
-    page.getByText("Step 1 of 4 · Core batch details"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 1 of 4", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^History/ }).click();
   await expect(
     page.getByRole("heading", { name: "What's happened" }),

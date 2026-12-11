@@ -7,7 +7,7 @@
   import PrintButton from "../PrintButton.svelte";
   import type { AskAbout } from "../../lib/assistant.svelte";
   import { crumbs, type Crumb } from "../../lib/crumbs.svelte";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import ArchivedEntries from "./ArchivedEntries.svelte";
@@ -38,11 +38,13 @@
   import PlantThumb from "../work/PlantThumb.svelte";
 
   let {
+    startNew = false,
     onBack,
     canManage = true,
     plantId = null,
     onAsk,
   }: {
+    startNew?: boolean;
     onBack: () => void;
     /** A plant to open straight away, such as one chosen in Search. */
     plantId?: string | null;
@@ -76,7 +78,7 @@
   let details = $state<Schemas["SpeciesDetailsResponse"] | null>(null);
   let suggestedXylella = $state(false);
   let gathering = $state(false);
-  let showForm = $state(false);
+  let showForm = $state(untrack(() => startNew));
   // svelte-ignore state_referenced_locally
   let cardId = $state<string | null>(plantId);
   let problem = $state("");

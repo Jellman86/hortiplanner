@@ -1,6 +1,6 @@
 # Purchases, invoices, and seed stock
 
-Hortiplanner links supplier buying straight to **Seed stock**, batch costing, and received UK Plant Passports so you only enter an invoice once. Both **Purchases** and **Seed stock** show the four-stage nursery pathway at the top (**Upload invoice** -> **Check seed stock** -> **Sow and grow** -> **Sell and passport**) so anyone can move between buying and held seed with one press.
+Hortiplanner links supplier buying straight to **Seed stock**, batch costing, and received UK Plant Passports so you only enter an invoice once. Choose **+ New**, then **Supplier invoice** to upload a PDF or photo. After checking and saving the invoice, go to **Seed store** to match any packets to plants and check their lot, balance and sow-by date. Start batches from those packets or bought-in plants and record the work as they grow. When the plants are ready, **+ New** opens a sale or a consignment if your nursery uses those features.
 
 ## Managing suppliers
 

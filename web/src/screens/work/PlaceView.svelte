@@ -30,7 +30,6 @@
   import AddPlaces from "../manage/AddPlaces.svelte";
   import EntryPhotos from "../manage/EntryPhotos.svelte";
   import Loading from "./Loading.svelte";
-  import BenchHealthCheck from "./BenchHealthCheck.svelte";
   import {
     aboutPhoto,
     aboutPlace,
@@ -40,6 +39,8 @@
 
   let {
     placeId,
+    said,
+    onCheckHealth,
     canManage = false,
     backLabel = "Back",
     onBack,
@@ -50,6 +51,8 @@
     onAsk,
   }: {
     placeId: string;
+    said?: string;
+    onCheckHealth: (placeId: string) => void;
     /** Asks Ask Hortiplanner about this place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     canManage?: boolean;
@@ -77,9 +80,6 @@
   let newName = $state("");
   let newParent = $state("");
   let destination = $state("");
-  // Checking the plant health of every tray here at once.
-  let checking = $state(false);
-
   const place = $derived(places.find((item) => item.id === placeId));
 
   // The place and the places it sits in, each one tap away.
@@ -117,27 +117,6 @@
   );
 
   const setProblem = (text: string) => (problem = text);
-
-  const traysToCheck = $derived(
-    trays.map((lines) => ({
-      id: lines[0].containerId,
-      labelCode: lines[0].labelCode,
-      plants: lines.map(
-        (line) =>
-          `${lineAmount(line)} ${plantName(line.commonName, line.variety)}`,
-      ),
-      where:
-        lines[0].locationId !== placeId
-          ? (lines[0].locationName ?? undefined)
-          : undefined,
-    })),
-  );
-
-  function checked(text: string) {
-    checking = false;
-    lastMove = [];
-    message = text;
-  }
 
   async function load() {
     places = (await api.GET("/api/locations")).data ?? [];
@@ -393,9 +372,9 @@
     </header>
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if message}
+    {#if message || said}
       <div class="card done" role="status">
-        <strong class="done-heading">{message}</strong>
+        <strong class="done-heading">{message || said}</strong>
         {#if lastMove.length > 0}
           <button class="secondary" disabled={busy} onclick={undoMove}
             >Undo this move</button
@@ -406,310 +385,298 @@
 
     <!-- On a phone: what you do here, the facts, what's inside and growing here, then the map and photos, then
          changing the place. On a desk the actions, facts, map and photos sit beside what's here. -->
-    {#if checking}
-      <BenchHealthCheck
-        placeName={place.name}
-        trays={traysToCheck}
-        onDone={checked}
-        onCancel={() => (checking = false)}
-      />
-    {:else}
-      <div class="place-page">
-        <div class="stack fill place-page-actions">
-          {#if place.kind !== "Site"}
-            <button onclick={() => onMoveTraysHere(place!.id)}
-              >Move trays here</button
+    <div class="place-page">
+      <div class="stack fill place-page-actions">
+        {#if place.kind !== "Site"}
+          <button onclick={() => onMoveTraysHere(place!.id)}
+            >Move trays here</button
+          >
+        {/if}
+        {#if trays.length > 0 && isOn("Passports")}
+          <button onclick={() => onCheckHealth(placeId)}
+            >Check plant health here</button
+          >
+        {/if}
+        {#if trays.length > 0}
+          <button
+            class="secondary"
+            onclick={() => (task = task === "moveAll" ? null : "moveAll")}
+            >Move all of this somewhere else…</button
+          >
+        {/if}
+        {#if task === "moveAll"}
+          <div class="card stack">
+            <label>
+              Move all {trays.length} to
+              <select bind:value={destination}>
+                <option value="">Choose…</option>
+                {#each destinations as option (option.id)}
+                  <option value={option.id}>{option.label}</option>
+                {/each}
+              </select>
+            </label>
+            <button disabled={busy || !destination} onclick={moveEverything}
+              >Move them</button
             >
-          {/if}
-          {#if trays.length > 0 && isOn("Passports")}
-            <button
-              onclick={() => {
-                message = "";
-                checking = true;
-              }}>Check plant health here</button
-            >
-          {/if}
+          </div>
+        {/if}
+        <PrintButton
+          href="/api/labels/places/{place.id}"
+          label="Print place label"
+        />
+        <AskAboutButton about={subject!} {onAsk} />
+      </div>
+      <dl class="facts card place-page-facts">
+        <dt>Trays and pots</dt>
+        <dd>{trays.length}</dd>
+        <dt>Plants</dt>
+        <dd>{plantCount}</dd>
+        <dt>Places inside</dt>
+        <dd>{inside.length}</dd>
+      </dl>
+      <div class="place-page-main">
+        {#if inside.length > 0}
+          <section class="stack">
+            <h2>Inside</h2>
+            <div class="card-grid">
+              {#each inside as child (child.id)}
+                <button
+                  class="plant-card"
+                  onclick={() => onOpenPlace(child.id)}
+                >
+                  <span class="plant-names">
+                    <strong>{child.name}</strong>
+                    <em>{kindLabel(child.kind)}</em>
+                  </span>
+                </button>
+              {/each}
+            </div>
+          </section>
+        {/if}
+
+        <section class="stack">
+          <h2>What's here</h2>
           {#if trays.length > 0}
+            <div class="card-grid place-trays">
+              {#each trays as lines (lines[0].containerId)}
+                <button
+                  class="plant-card"
+                  onclick={() => onOpenTray(lines[0].labelCode)}
+                >
+                  <span class="plant-names">
+                    <strong>
+                      {lines[0].labelCode}
+                      {#if lines[0].containerKind === "GardenBed"}
+                        <span class="badge"
+                          >{containerKindLabel(lines[0].containerKind)}</span
+                        >
+                      {/if}
+                    </strong>
+                    {#each lines as line (line.batchId)}
+                      <span
+                        >{lineAmount(line)}
+                        {plantName(line.commonName, line.variety)} · {stageLabel(
+                          line.stage,
+                        )}
+                        {#if batchPurposeBadge(line.purpose)}
+                          · <span class="badge"
+                            >{batchPurposeBadge(line.purpose)}</span
+                          >
+                        {/if}</span
+                      >
+                    {/each}
+                    {#if lines[0].locationId !== place.id}
+                      <em>{lines[0].locationName}</em>
+                    {/if}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <p class="note-empty muted">
+              Nothing is growing here at the moment.
+            </p>
+          {/if}
+        </section>
+      </div>
+
+      <div class="place-page-media">
+        {#if canManage && isOn("PlacesMap")}
+          {#key place.id}
+            <PlaceMiniMap
+              {place}
+              {places}
+              onDraw={onDrawOnMap
+                ? () =>
+                    onDrawOnMap({
+                      id: place!.id,
+                      name: place!.name,
+                      kind: place!.kind,
+                      parentId: place!.parentId ?? null,
+                    })
+                : undefined}
+            />
+          {/key}
+        {/if}
+        <section class="stack tight" aria-label="Photos">
+          {#if place.photoIds.length > 0}
+            <h2 class="form-heading">Photos</h2>
+          {/if}
+          <EntryPhotos
+            entry="Location"
+            id={place.id}
+            photoIds={place.photoIds as string[]}
+            gallery
+            onChanged={load}
+            onProblem={setProblem}
+            askAbout={(photoId) =>
+              aboutPhoto(place!.name, {
+                placeId: place!.id,
+                placePhotoId: photoId,
+                photoUrl: `/api/catalogue-photos/${photoId}`,
+              })}
+            askable={place.askablePhotoIds as string[]}
+            {onAsk}
+          />
+        </section>
+      </div>
+      <div class="place-page-manage stack">
+        {#if canManage}
+          <div class="row plant-actions">
             <button
               class="secondary"
-              onclick={() => (task = task === "moveAll" ? null : "moveAll")}
-              >Move all of this somewhere else…</button
+              onclick={() => {
+                task = "rename";
+                newName = place!.name;
+              }}>Rename</button
             >
-          {/if}
-          {#if task === "moveAll"}
-            <div class="card stack">
+            {#if place.kind !== "Site"}
+              <button
+                class="secondary"
+                onclick={() => {
+                  task = "move";
+                  newParent = place!.parentId ?? "";
+                }}>Move into…</button
+              >
+            {/if}
+            <button class="secondary" onclick={() => (task = "add")}
+              >Add inside</button
+            >
+            <button
+              class="secondary"
+              onclick={() => {
+                task = "kind";
+                newKind = place!.kind;
+                newParent = place!.parentId ?? "";
+              }}>Change type</button
+            >
+            <button class="secondary" onclick={retire}>Stop using</button>
+            {#if mightDelete}
+              <button class="secondary destructive" onclick={remove}
+                >Delete</button
+              >
+            {/if}
+          </div>
+          {#if task === "rename"}
+            <form class="card stack" onsubmit={rename}>
+              <label>Name <input bind:value={newName} required /></label>
+              <div class="row">
+                <button type="submit">Save</button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (task = null)}>Cancel</button
+                >
+              </div>
+            </form>
+          {:else if task === "kind"}
+            <form class="card stack" onsubmit={changeKind}>
               <label>
-                Move all {trays.length} to
-                <select bind:value={destination}>
-                  <option value="">Choose…</option>
-                  {#each destinations as option (option.id)}
-                    <option value={option.id}>{option.label}</option>
+                Type
+                <select bind:value={newKind}>
+                  {#each placeKinds as option (option.kind)}
+                    <option value={option.kind}>{option.label}</option>
                   {/each}
                 </select>
               </label>
-              <button disabled={busy || !destination} onclick={moveEverything}
-                >Move them</button
-              >
-            </div>
-          {/if}
-          <PrintButton
-            href="/api/labels/places/{place.id}"
-            label="Print place label"
-          />
-          <AskAboutButton about={subject!} {onAsk} />
-        </div>
-        <dl class="facts card place-page-facts">
-          <dt>Trays and pots</dt>
-          <dd>{trays.length}</dd>
-          <dt>Plants</dt>
-          <dd>{plantCount}</dd>
-          <dt>Places inside</dt>
-          <dd>{inside.length}</dd>
-        </dl>
-        <div class="place-page-main">
-          {#if inside.length > 0}
-            <section class="stack">
-              <h2>Inside</h2>
-              <div class="card-grid">
-                {#each inside as child (child.id)}
-                  <button
-                    class="plant-card"
-                    onclick={() => onOpenPlace(child.id)}
-                  >
-                    <span class="plant-names">
-                      <strong>{child.name}</strong>
-                      <em>{kindLabel(child.kind)}</em>
-                    </span>
-                  </button>
-                {/each}
-              </div>
-            </section>
-          {/if}
-
-          <section class="stack">
-            <h2>What's here</h2>
-            {#if trays.length > 0}
-              <div class="card-grid place-trays">
-                {#each trays as lines (lines[0].containerId)}
-                  <button
-                    class="plant-card"
-                    onclick={() => onOpenTray(lines[0].labelCode)}
-                  >
-                    <span class="plant-names">
-                      <strong>
-                        {lines[0].labelCode}
-                        {#if lines[0].containerKind === "GardenBed"}
-                          <span class="badge"
-                            >{containerKindLabel(lines[0].containerKind)}</span
-                          >
-                        {/if}
-                      </strong>
-                      {#each lines as line (line.batchId)}
-                        <span
-                          >{lineAmount(line)}
-                          {plantName(line.commonName, line.variety)} · {stageLabel(
-                            line.stage,
-                          )}
-                          {#if batchPurposeBadge(line.purpose)}
-                            · <span class="badge"
-                              >{batchPurposeBadge(line.purpose)}</span
-                            >
-                          {/if}</span
-                        >
-                      {/each}
-                      {#if lines[0].locationId !== place.id}
-                        <em>{lines[0].locationName}</em>
-                      {/if}
-                    </span>
-                  </button>
-                {/each}
-              </div>
-            {:else}
-              <p class="note-empty muted">
-                Nothing is growing here at the moment.
-              </p>
-            {/if}
-          </section>
-        </div>
-
-        <div class="place-page-media">
-          {#if canManage && isOn("PlacesMap")}
-            {#key place.id}
-              <PlaceMiniMap
-                {place}
-                {places}
-                onDraw={onDrawOnMap
-                  ? () =>
-                      onDrawOnMap({
-                        id: place!.id,
-                        name: place!.name,
-                        kind: place!.kind,
-                        parentId: place!.parentId ?? null,
-                      })
-                  : undefined}
-              />
-            {/key}
-          {/if}
-          <section class="stack tight" aria-label="Photos">
-            {#if place.photoIds.length > 0}
-              <h2 class="form-heading">Photos</h2>
-            {/if}
-            <EntryPhotos
-              entry="Location"
-              id={place.id}
-              photoIds={place.photoIds as string[]}
-              gallery
-              onChanged={load}
-              onProblem={setProblem}
-              askAbout={(photoId) =>
-                aboutPhoto(place!.name, {
-                  placeId: place!.id,
-                  placePhotoId: photoId,
-                  photoUrl: `/api/catalogue-photos/${photoId}`,
-                })}
-              askable={place.askablePhotoIds as string[]}
-              {onAsk}
-            />
-          </section>
-        </div>
-        <div class="place-page-manage stack">
-          {#if canManage}
-            <div class="row plant-actions">
-              <button
-                class="secondary"
-                onclick={() => {
-                  task = "rename";
-                  newName = place!.name;
-                }}>Rename</button
-              >
-              {#if place.kind !== "Site"}
-                <button
-                  class="secondary"
-                  onclick={() => {
-                    task = "move";
-                    newParent = place!.parentId ?? "";
-                  }}>Move into…</button
-                >
-              {/if}
-              <button class="secondary" onclick={() => (task = "add")}
-                >Add inside</button
-              >
-              <button
-                class="secondary"
-                onclick={() => {
-                  task = "kind";
-                  newKind = place!.kind;
-                  newParent = place!.parentId ?? "";
-                }}>Change type</button
-              >
-              <button class="secondary" onclick={retire}>Stop using</button>
-              {#if mightDelete}
-                <button class="secondary destructive" onclick={remove}
-                  >Delete</button
-                >
-              {/if}
-            </div>
-            {#if task === "rename"}
-              <form class="card stack" onsubmit={rename}>
-                <label>Name <input bind:value={newName} required /></label>
-                <div class="row">
-                  <button type="submit">Save</button>
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => (task = null)}>Cancel</button
-                  >
-                </div>
-              </form>
-            {:else if task === "kind"}
-              <form class="card stack" onsubmit={changeKind}>
-                <label>
-                  Type
-                  <select bind:value={newKind}>
-                    {#each placeKinds as option (option.kind)}
-                      <option value={option.kind}>{option.label}</option>
-                    {/each}
-                  </select>
-                </label>
-                {#if needsParent && possibleParents(place.id, places).length === 0}
-                  <p class="muted">
-                    Add another site first: it needs somewhere to sit.
-                  </p>
-                {:else if needsParent}
-                  <label>
-                    Put it inside
-                    <select bind:value={newParent} required>
-                      <option value="" disabled>Choose…</option>
-                      {#each possibleParents(place.id, places) as option (option.id)}
-                        <option value={option.id}>{option.path}</option>
-                      {/each}
-                    </select>
-                  </label>
-                {:else if newKind === "Site" && place.parentId}
-                  <p class="muted">
-                    A site stands on its own, so it will no longer sit inside
-                    another place. What's inside it stays put.
-                  </p>
-                {/if}
+              {#if needsParent && possibleParents(place.id, places).length === 0}
                 <p class="muted">
-                  Its label number stays the same, so labels already printed
-                  still work.
+                  Add another site first: it needs somewhere to sit.
                 </p>
-                {#if coverChanges}
-                  <p class="muted">
-                    This changes whether trays here, or in places inside it,
-                    count as under cover for plant passports.
-                  </p>
-                {/if}
-                <div class="row">
-                  <button type="submit" disabled={newKind === place.kind}
-                    >Save</button
-                  >
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => (task = null)}>Cancel</button
-                  >
-                </div>
-              </form>
-            {:else if task === "move"}
-              <form class="card stack" onsubmit={moveInto}>
+              {:else if needsParent}
                 <label>
                   Put it inside
                   <select bind:value={newParent} required>
+                    <option value="" disabled>Choose…</option>
                     {#each possibleParents(place.id, places) as option (option.id)}
                       <option value={option.id}>{option.path}</option>
                     {/each}
                   </select>
                 </label>
-                <div class="row">
-                  <button type="submit">Move it</button>
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => (task = null)}>Cancel</button
-                  >
-                </div>
-              </form>
-            {:else if task === "add"}
-              <div class="card">
-                <AddPlaces
-                  {places}
-                  inside={place.id}
-                  onAdded={async (added) => {
-                    task = null;
-                    await load();
-
-                    if (added && onDrawOnMap && isOn("PlacesMap")) {
-                      onDrawOnMap(added);
-                    }
-                  }}
-                />
+              {:else if newKind === "Site" && place.parentId}
+                <p class="muted">
+                  A site stands on its own, so it will no longer sit inside
+                  another place. What's inside it stays put.
+                </p>
+              {/if}
+              <p class="muted">
+                Its label number stays the same, so labels already printed still
+                work.
+              </p>
+              {#if coverChanges}
+                <p class="muted">
+                  This changes whether trays here, or in places inside it, count
+                  as under cover for plant passports.
+                </p>
+              {/if}
+              <div class="row">
+                <button type="submit" disabled={newKind === place.kind}
+                  >Save</button
+                >
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (task = null)}>Cancel</button
+                >
               </div>
-            {/if}
+            </form>
+          {:else if task === "move"}
+            <form class="card stack" onsubmit={moveInto}>
+              <label>
+                Put it inside
+                <select bind:value={newParent} required>
+                  {#each possibleParents(place.id, places) as option (option.id)}
+                    <option value={option.id}>{option.path}</option>
+                  {/each}
+                </select>
+              </label>
+              <div class="row">
+                <button type="submit">Move it</button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (task = null)}>Cancel</button
+                >
+              </div>
+            </form>
+          {:else if task === "add"}
+            <div class="card">
+              <AddPlaces
+                {places}
+                inside={place.id}
+                onAdded={async (added) => {
+                  task = null;
+                  await load();
+
+                  if (added && onDrawOnMap && isOn("PlacesMap")) {
+                    onDrawOnMap(added);
+                  }
+                }}
+              />
+            </div>
           {/if}
-        </div>
+        {/if}
       </div>
-    {/if}
+    </div>
   {/if}
 </main>

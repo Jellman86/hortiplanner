@@ -31,6 +31,7 @@
 
   let {
     section,
+    startNew = false,
     isOwner = true,
     batchId = null,
     plantId = null,
@@ -45,11 +46,13 @@
     onStartBatch,
     onOpenTray,
     onMoveTraysHere,
+    onCheckHealth,
     onOpenNurseryDetails,
     onOpenEmailSettings,
     onAsk,
   }: {
     section: ManageSection | null;
+    startNew?: boolean;
     isOwner?: boolean;
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
@@ -69,6 +72,7 @@
       lifecycleStage?: LifecycleStageFilter | null,
       lifecycleLabel?: string | null,
     ) => void;
+    onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
@@ -177,9 +181,6 @@
     onOpenPurchase={isOwner && isManageSectionOn("purchases")
       ? openPurchase
       : undefined}
-    onOpenPurchases={isOwner && isManageSectionOn("purchases")
-      ? () => onSection("purchases")
-      : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
     {onAsk}
@@ -192,32 +193,45 @@
   <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
+    startNew={startNew && open === section}
     purchaseId={linkedPurchaseId ?? purchaseId}
     onBack={back}
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
-    onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenLifecycle={openLifecycle}
     {onAsk}
   />
 {:else if open === "plants"}
-  <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
+  <Plants
+    startNew={startNew && open === section}
+    onBack={back}
+    plantId={linkedPlantId ?? plantId}
+    {onAsk}
+  />
 {:else if open === "suppliers"}
   <Suppliers
+    startNew={startNew && open === section}
     supplierId={linkedSupplierId ?? supplierId}
     onBack={back}
     onOpenPurchase={openPurchase}
     {onAsk}
   />
 {:else if open === "places"}
-  <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />
+  <Locations
+    startNew={startNew && open === section}
+    onBack={back}
+    {onOpenTray}
+    {onMoveTraysHere}
+    {onCheckHealth}
+    {onAsk}
+  />
 {:else if open === "mothers"}
   <MotherPlants onBack={back} {onTrace} />
 {:else if open === "climate"}
   <Climate onBack={back} {onAsk} />
 {:else if open === "jobs"}
-  <Jobs onBack={back} />
+  <Jobs startNew={startNew && open === section} onBack={back} />
 {:else if open === "trace"}
   <Trace {batchId} onChoose={onTrace} onBack={back} {onOpenTray} {onAsk} />
 {:else if open === "register"}
@@ -240,11 +254,11 @@
     {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
-  <Invoices onBack={back} />
+  <Invoices startNew={startNew && open === section} onBack={back} />
 {:else if open === "consignments"}
-  <Consignments onBack={back} />
+  <Consignments startNew={startNew && open === section} onBack={back} />
 {:else if open === "customers"}
-  <Customers onBack={back} />
+  <Customers startNew={startNew && open === section} onBack={back} />
 {:else}
   <main>
     <h1>More</h1>

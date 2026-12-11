@@ -252,7 +252,7 @@ internal static class AlertEndpoints
             return new Alert(
                 "CropHealthCheckDue",
                 "No crop health check recorded yet",
-                "Active trays are growing, but no routine plant health examination has been recorded yet. Open a tray to record a check.",
+                "Active trays are growing, but no routine plant health examination has been recorded yet. Choose Check plant health to start a check.",
                 "register",
                 1,
                 "Soon");
@@ -266,7 +266,7 @@ internal static class AlertEndpoints
         return new Alert(
             "CropHealthCheckDue",
             "Your crop health check is overdue",
-            $"The latest routine plant health examination was over {ExaminationStaleDays} days ago. Record a fresh check on an active tray.",
+            $"The latest routine plant health examination was over {ExaminationStaleDays} days ago. Choose Check plant health to start a fresh check.",
             "register",
             1,
             "Soon");

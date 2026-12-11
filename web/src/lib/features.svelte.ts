@@ -106,7 +106,7 @@ export const featureInfo: FeatureInfo[] = [
     feature: "Passports",
     label: "Plant passports",
     hides:
-      "passports on trays, issuing them, received passports, Plant passports in the sidebar and the authorisation renewal reminder",
+      "passports on trays, issuing them, received passports, Plant passports in the sidebar, the plant health check and consignments under + New, and the authorisation renewal reminder",
   },
   {
     feature: "MotherPlants",

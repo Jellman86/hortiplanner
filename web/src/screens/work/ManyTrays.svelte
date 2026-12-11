@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../../api/client";
   import { manyTraysResult } from "../../lib/manyTrays";
   import { recordForCurrentPerson } from "../../lib/queue";
@@ -14,12 +14,14 @@
   // without a signal, and one refused doesn't stop the rest.
   let {
     trays,
+    startWith,
     busy = $bindable(false),
     onDone,
     onLabels,
     onClear,
     onKeepOnly,
   }: {
+    startWith?: "treat";
     /** `sown` is true only when every row for the tray is still at the Sown stage. `forSale` is false if any batch is not for sale. */
     trays: {
       id: string;
@@ -38,9 +40,9 @@
 
   type Doing = "germinated" | "ready" | "move" | "treat" | null;
 
-  let doing = $state<Doing>(null);
+  let doing = $state<Doing>(untrack(() => startWith ?? null));
   // On a phone the bar stays one line until its actions are wanted, so it doesn't hide the list being chosen from.
-  let expanded = $state(false);
+  let expanded = $state(untrack(() => startWith === "treat"));
   let places = $state<{ id: string; label: string }[]>([]);
   let placeId = $state("");
   let product = $state("");
