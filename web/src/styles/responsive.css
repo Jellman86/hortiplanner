@@ -1534,6 +1534,11 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
+.place-figures .place-container-count {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
 .place-uncounted {
   font-size: 0.875rem;
 }
@@ -1564,6 +1569,12 @@ button.link-button.ftree-leaf:focus-visible {
 
 .place-buttons > button:last-child:nth-child(odd) {
   grid-column: 1 / -1;
+}
+
+@media (max-width: 599px) {
+  .place-page-actions .place-buttons > button.secondary {
+    grid-column: 1 / -1;
+  }
 }
 
 .place-empty {

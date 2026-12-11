@@ -28,7 +28,7 @@
     type ProductionRow,
     type Stage,
   } from "../lib/production";
-  import { growingPlaces } from "../lib/placeTotals";
+  import { growingPlaces, insideName } from "../lib/placeTotals";
   import { withEverythingInside, type Place } from "../lib/places";
   import { plantName } from "../lib/work";
   import type { Column } from "../lib/table";
@@ -93,10 +93,7 @@
 
   function chooseShown() {
     if (recording) return;
-    chosen = Object.fromEntries([
-      ...Object.entries(chosen),
-      ...shown.map((row) => [row.containerId, row.labelCode]),
-    ]);
+    chosen = Object.fromEntries(shownContainers);
   }
 
   async function finished(message: string) {
@@ -112,7 +109,21 @@
   let problem = $state("");
   let stage = $derived<Stage | null>(initialStage);
   let text = $state("");
-  let placeId = $derived(initialPlaceId ?? "");
+  let requestedPlaceId = $derived(initialPlaceId ?? "");
+  let placesLoaded = $state(false);
+  const placesById = $derived(new Map(places.map((item) => [item.id, item])));
+  const unavailablePlace = $derived(
+    placesLoaded &&
+      !!requestedPlaceId &&
+      (!placesById.has(requestedPlaceId) ||
+        placesById.get(requestedPlaceId)?.archived),
+  );
+  const placeId = $derived(unavailablePlace ? "" : requestedPlaceId);
+
+  function choosePlace(id: string) {
+    chosen = {};
+    requestedPlaceId = id;
+  }
   let supplier = $state("");
   let purpose = $state<"" | BatchPurpose>("");
 
@@ -147,7 +158,7 @@
       : null;
 
   const columns: Column<ProductionRow>[] = $derived([
-    { label: "Label", value: (row) => row.labelCode },
+    { label: "Label", value: (row) => row.labelCode, nowrap: true },
     {
       label: "Plant",
       value: (row) => plantName(row.commonName, row.variety),
@@ -175,13 +186,19 @@
       value: (row) => daysAt(row.stageSince),
       numeric: true,
     },
-    { label: "Place", value: (row) => row.locationName },
+    { label: "Place", value: placeName },
     { label: "Pot", value: (row) => row.potSizeName },
     { label: "Supplier", value: (row) => row.supplierName },
   ]);
 
-  const place = $derived(places.find((item) => item.id === placeId));
-  const fromPlace = $derived(places.find((item) => item.id === fromPlaceId));
+  const place = $derived(placesById.get(placeId));
+  const fromPlace = $derived(placesById.get(fromPlaceId ?? ""));
+
+  function placeName(row: ProductionRow) {
+    if (!place) return row.locationName;
+    if (row.locationId === place.id) return "Here";
+    return insideName(row.locationId, place, placesById) ?? row.locationName;
+  }
   const placeChoices = $derived(growingPlaces(places, rows, placeId));
 
   // The stage tabs count what the other filters leave, so the numbers match the list.
@@ -199,6 +216,9 @@
     oldestFirst(
       stage ? matching.filter((row) => row.stage === stage) : matching,
     ),
+  );
+  const shownContainers = $derived(
+    new Map(shown.map((row) => [row.containerId, row.labelCode])),
   );
   const visibleStages = $derived(
     stages.filter(
@@ -218,6 +238,8 @@
       ]);
       rows = production.data ?? [];
       places = locations.data ?? [];
+      placesLoaded = !!locations.data;
+      if (unavailablePlace) chosen = {};
 
       // Without the places there's no telling what's inside the chosen one, so a partial list must say so.
       if (placeId && !locations.data) {
@@ -237,7 +259,7 @@
     page: "Trays & bulk work",
     showing: productionShowing({
       text,
-      place: place?.path ?? "",
+      place: placeChoices.find((choice) => choice.id === placeId)?.label ?? "",
       supplier,
       purpose,
       stage,
@@ -270,13 +292,18 @@
       >
       {#if choosing}
         <button class="secondary" disabled={recording} onclick={chooseShown}
-          >Choose all {shown.length} shown</button
+          >Choose all {shownContainers.size} shown</button
         >
       {/if}
     </div>
   </div>
   <HubNav page="production" />
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if unavailablePlace}
+    <p role="status">
+      That place is no longer in use, so all places are shown.
+    </p>
+  {/if}
   {#if notice}<p class="card done" role="status">{notice}</p>{/if}
   {#if choosing}
     <p class="muted">
@@ -319,7 +346,7 @@
     </label>
     <label>
       Place
-      <select bind:value={placeId}>
+      <select disabled={recording} bind:value={() => placeId, choosePlace}>
         <option value="">All places</option>
         {#each placeChoices as choice (choice.id)}
           <option value={choice.id}>{choice.label}</option>
@@ -354,7 +381,7 @@
   {/if}
 
   {#if shown.length > 0}
-    <div class="wide-only">
+    <div class="wide-only production-table">
       <DataTable
         rows={shown}
         {columns}

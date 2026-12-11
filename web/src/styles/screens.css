@@ -317,6 +317,14 @@
   content: "· ";
 }
 
+.production-table .data-table :is(th, td) {
+  padding-inline: 0.5rem;
+}
+
+.production-table .data-table td:not(.nowrap) {
+  overflow-wrap: anywhere;
+}
+
 .production-where > .production-place {
   flex: 0 1 auto;
   min-width: 0;

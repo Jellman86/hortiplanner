@@ -132,6 +132,14 @@ describe("totalsWords", () => {
       [row({ quantity: 5, containerKind: "PotGroup" })],
     ],
     [
+      "5 plants in 1 garden bed",
+      [row({ quantity: 5, containerKind: "GardenBed" })],
+    ],
+    [
+      "15 plants in 1 tray and 1 garden bed",
+      [counted(10), row({ quantity: 5, containerKind: "GardenBed" })],
+    ],
+    [
       "9 plants in 2 garden beds",
       [
         row({ quantity: 5, containerKind: "GardenBed" }),
@@ -277,12 +285,13 @@ describe("trayAmount", () => {
 });
 
 describe("insideName", () => {
+  const byId = new Map(places.map((place) => [place.id, place]));
   it("names a place inside this one without repeating this one", () => {
-    expect(insideName("g2b1a", house2, places)).toBe("Bench 1, Bay A");
-    expect(insideName("g2b1", site, places)).toBe("Greenhouse 2, Bench 1");
+    expect(insideName("g2b1a", house2, byId)).toBe("Bench 1, Bay A");
+    expect(insideName("g2b1", site, byId)).toBe("Greenhouse 2, Bench 1");
   });
 
   it("says nothing for a tray standing in this place itself", () => {
-    expect(insideName("g2", house2, places)).toBeNull();
+    expect(insideName("g2", house2, byId)).toBeNull();
   });
 });

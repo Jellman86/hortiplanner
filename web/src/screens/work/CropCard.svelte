@@ -31,7 +31,7 @@
   }: {
     crop: Crop;
     here: Place;
-    places: Place[];
+    places: ReadonlyMap<string, Place>;
     onOpenPlant: (plantId: string) => void;
     onOpenTray: (label: string) => void;
   } = $props();

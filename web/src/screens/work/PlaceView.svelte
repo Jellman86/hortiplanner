@@ -124,6 +124,7 @@
       .sort((a, b) => a.name.localeCompare(b.name, "en-GB", { numeric: true })),
   );
   const here = $derived(withEverythingInside(placeId, places));
+  const placesById = $derived(new Map(places.map((item) => [item.id, item])));
   const growing = $derived(rowsIn(placeId, places, rows));
   const trays = $derived(byContainer(growing));
   const totals = $derived(growingTotals(growing));
@@ -190,9 +191,7 @@
 
     if (
       !target ||
-      !confirm(
-        `Move all ${trays.length} trays and pot groups from here to ${target.label}?`,
-      )
+      !confirm(`Move ${containersWords(growing)} from here to ${target.label}?`)
     ) {
       return;
     }
@@ -429,8 +428,8 @@
               <dd>{formatCount(totals.plants)}</dd>
             </div>
             <div>
-              <dt>Trays and pots</dt>
-              <dd>{formatCount(totals.trays)}</dd>
+              <dt>Containers</dt>
+              <dd class="place-container-count">{containersWords(growing)}</dd>
             </div>
             <div>
               <dt>{totals.crops === 1 ? "Crop" : "Crops"}</dt>
@@ -511,7 +510,7 @@
                 <CropCard
                   {crop}
                   here={place}
-                  {places}
+                  places={placesById}
                   {onOpenPlant}
                   {onOpenTray}
                 />
@@ -572,6 +571,7 @@
             id={place.id}
             photoIds={place.photoIds as string[]}
             gallery
+            canRemove={canManage}
             onChanged={load}
             onProblem={setProblem}
             askAbout={(photoId) =>

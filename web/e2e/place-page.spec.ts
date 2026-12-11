@@ -73,7 +73,12 @@ const trays: PretendTray[] = [
   ...[1, 2, 3].map(() =>
     tray(bench1in2, lavender, { quantity: 40, stage: "Germinated" }),
   ),
-  tray(bay, lavender, { quantity: 20, stage: "Germinated" }),
+  tray(bay, lavender, {
+    quantity: 20,
+    stage: "Germinated",
+    potSizeName: "9 cm pot",
+    supplierName: "Example Seeds",
+  }),
   tray(bench2, lavender, { quantity: 10, stage: "Sown" }),
   // C000008: thyme nobody has counted yet.
   tray(bench2, thyme, {
@@ -245,6 +250,22 @@ test("See in Production shows that place and what's inside it, and Back returns"
   const table = page.locator(".data-table");
   await expect(table.locator("tbody tr")).toHaveCount(5);
   await expect(table).not.toContainText("Basil");
+  await expect(table.getByRole("row", { name: /C000006/ })).toContainText(
+    "Bay A",
+  );
+  await expect(table.getByRole("row", { name: /C000006/ })).not.toContainText(
+    "Greenhouse 2",
+  );
+  await expect(
+    table.getByRole("cell", { name: "Here", exact: true }),
+  ).toHaveCount(4);
+  await expect(table.getByRole("cell", { name: "9 cm pot" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    table.getByRole("cell", { name: "Example Seeds" }),
+  ).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
   await expect(page.getByRole("group", { name: "Stage" })).toContainText(
     "All 290",
   );
@@ -254,6 +275,12 @@ test("See in Production shows that place and what's inside it, and Back returns"
   await page.getByRole("button", { name: "Choose several" }).click();
   await page.getByRole("button", { name: "Choose all 5 shown" }).click();
   await expect(page.getByText("5 trays chosen")).toBeVisible();
+  await picker.selectOption(bench1in1);
+  await expect(page.getByText("5 trays chosen")).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose all 1 shown" }).click();
+  await expect(page.getByText("1 tray chosen")).toBeVisible();
+  await picker.selectOption(bench1in2);
+  await expect(page.getByText("1 tray chosen")).toHaveCount(0);
   await page.getByRole("button", { name: "Stop choosing" }).click();
 
   // A tray opened from here comes back to the same place, and Back then still leads to the place's page.
@@ -340,6 +367,9 @@ test("staff open a crop's plant from a place, without the controls for changing 
   await expect(
     page.getByRole("heading", { name: "Change this place" }),
   ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove photo" })).toHaveCount(
+    0,
+  );
   await page
     .getByRole("article", { name: "Creeping thyme" })
     .getByRole("button", { name: /^Creeping thyme/ })
@@ -347,4 +377,95 @@ test("staff open a crop's plant from a place, without the controls for changing 
   await expect
     .poll(() => opened.some((url) => url.includes(thyme.plantId)))
     .toBe(true);
+});
+
+test("choosing everything shown counts a tray with two batches once", async ({
+  page,
+}) => {
+  await pretendNursery(page, {
+    places,
+    trays: [trays[0], { ...trays[0], quantity: 2 }],
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlaces(page);
+  await placeRow(page, "Greenhouse 2").click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(2);
+  await page.getByRole("button", { name: "Choose several" }).click();
+  await page.getByRole("button", { name: "Choose all 1 shown" }).click();
+  await expect(page.getByText("1 tray chosen")).toBeVisible();
+});
+
+test("a saved place filter keeps an empty place and clears an unavailable one", async ({
+  page,
+}) => {
+  await page.addInitScript((placeId) => {
+    if (!history.state)
+      history.replaceState({ view: { name: "production", placeId } }, "");
+  }, coldFrame);
+  await page.goto("/");
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
+  await expect(picker).toHaveValue(coldFrame);
+  await expect(page.getByText("Nothing matches that.")).toBeVisible();
+
+  await pretendNursery(page, {
+    places: places.filter(({ id }) => id !== coldFrame),
+    trays,
+  });
+  await page.reload();
+  await expect(
+    page.getByText("That place is no longer in use, so all places are shown."),
+  ).toBeVisible();
+  await expect(picker).toHaveValue("");
+  await expect(page.locator(".production-row")).toHaveCount(trays.length);
+});
+
+test("Production qualifies identical place paths in the picker and in Ask Hortiplanner", async ({
+  page,
+}) => {
+  const secondSite = nurseryId(20);
+  const otherGreenhouse = nurseryId(21);
+  await pretendNursery(page, {
+    places: [
+      ...places,
+      { id: secondSite, name: "Another Farm", kind: "Site" },
+      {
+        id: otherGreenhouse,
+        name: "Greenhouse 2",
+        kind: "Greenhouse",
+        parentId: secondSite,
+      },
+    ],
+    trays: [
+      ...trays,
+      { ...trays[0], id: nurseryId(390), placeId: otherGreenhouse },
+    ],
+  });
+  await page.route("**/api/assistant/status", (route) =>
+    route.fulfill({ json: { canAsk: true, setUp: true, readsImages: true } }),
+  );
+  await page.route("**/api/assistant/ask", (route) =>
+    route.fulfill({
+      json: { answer: "Check the vents.", sources: [], cost: 0 },
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlaces(page);
+  await placeRow(page, "Greenhouse 2").first().click();
+  await page.getByRole("button", { name: "See in Production" }).click();
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
+  await expect(
+    picker.getByRole("option", { name: "Greenhouse 2 (P0003)", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    picker.getByRole("option", { name: "Greenhouse 2 (P0010)", exact: true }),
+  ).toHaveCount(1);
+  await picker.selectOption(otherGreenhouse);
+  await page
+    .getByRole("button", { name: "Ask Hortiplanner", exact: true })
+    .click();
+  await page.getByLabel("Your question").fill("What is growing here?");
+  const sent = page.waitForRequest("**/api/assistant/ask");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  expect((await sent).postDataJSON().showing).toContain("Greenhouse 2 (P0010)");
 });

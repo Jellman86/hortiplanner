@@ -84,14 +84,21 @@ export function containersWords(rows: ProductionRow[]): string {
   const kinds = new Map<string, ContainerKind>(
     rows.map((row) => [row.containerId, row.containerKind ?? "Tray"]),
   );
-  const count = kinds.size;
-  const [kind, ...others] = new Set(kinds.values());
-
-  if (count === 1) {
-    return `1 ${containerKindLabel(kind).toLowerCase()}`;
+  const counts = new Map<ContainerKind, number>();
+  for (const kind of kinds.values()) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
 
-  return `${formatCount(count)} ${others.length > 0 ? "trays and pots" : containerKindPlural(kind)}`;
+  if (counts.size === 2 && counts.has("Tray") && counts.has("PotGroup")) {
+    return `${formatCount(kinds.size)} trays and pots`;
+  }
+
+  return new Intl.ListFormat("en-GB").format(
+    [...counts].map(
+      ([kind, count]) =>
+        `${formatCount(count)} ${count === 1 ? containerKindLabel(kind).toLowerCase() : containerKindPlural(kind)}`,
+    ),
+  );
 }
 
 export const plantsWords = (count: number) =>
@@ -152,9 +159,30 @@ export function growingPlaces(
 ): { id: string; label: string }[] {
   const inside = rowsByPlace(places, rows);
 
+  const labelOf = (place: Place) => place.path || place.name;
+  const counts = new Map<string, number>();
+  for (const place of places) {
+    if (place.archived) continue;
+    const label = labelOf(place);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+
   return places
-    .filter((place) => place.id === chosen || inside.get(place.id)!.length > 0)
-    .map((place) => ({ id: place.id, label: place.path || place.name }))
+    .filter(
+      (place) =>
+        !place.archived &&
+        (place.id === chosen || inside.get(place.id)!.length > 0),
+    )
+    .map((place) => {
+      const label = labelOf(place);
+      return {
+        id: place.id,
+        label:
+          (counts.get(label) ?? 0) > 1
+            ? `${label} (${place.labelCode})`
+            : label,
+      };
+    })
     .sort((a, b) => a.label.localeCompare(b.label, "en-GB", { numeric: true }));
 }
 
@@ -186,7 +214,9 @@ export function cropsIn(rows: ProductionRow[]): Crop[] {
   for (const row of rows) {
     const plants = plantsIn.get(row.containerId) ?? new Set();
     plantsIn.set(row.containerId, plants.add(row.plantId));
-    byPlant.set(row.plantId, [...(byPlant.get(row.plantId) ?? []), row]);
+    const lines = byPlant.get(row.plantId);
+    if (lines) lines.push(row);
+    else byPlant.set(row.plantId, [row]);
   }
 
   return [...byPlant.values()]
@@ -240,15 +270,16 @@ export function trayAmount(lines: ProductionRow[]): string {
 export function insideName(
   locationId: string | null,
   here: Place,
-  places: Place[],
+  places: ReadonlyMap<string, Place>,
 ): string | null {
   if (!locationId || locationId === here.id) {
     return null;
   }
 
-  const at = places.find((place) => place.id === locationId);
+  const at = places.get(locationId);
   const path = at?.path || at?.name || null;
-  return path?.startsWith(`${here.path}, `)
-    ? path.slice(here.path.length + 2)
+  const prefix = `${here.path || here.name}, `;
+  return here.kind !== "Site" && path?.startsWith(prefix)
+    ? path.slice(prefix.length)
     : path;
 }

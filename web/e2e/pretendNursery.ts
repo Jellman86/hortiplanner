@@ -25,6 +25,8 @@ export type PretendTray = {
   sown?: object;
   purpose?: string;
   containerKind?: string;
+  potSizeName?: string;
+  supplierName?: string;
   trays?: number;
   cellsPerTray?: number;
 };
@@ -141,8 +143,8 @@ export async function pretendNursery(
         locationName: byId.has(tray.placeId)
           ? pathOf(byId.get(tray.placeId)!)
           : null,
-        potSizeName: null,
-        supplierName: null,
+        potSizeName: tray.potSizeName ?? null,
+        supplierName: tray.supplierName ?? null,
         hasPhoto: tray.hasPhoto ?? false,
         locationId: tray.placeId,
         notCounted: tray.notCounted ?? false,

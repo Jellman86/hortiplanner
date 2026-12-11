@@ -82,7 +82,7 @@ export const helpCopy = {
     lifecycles:
       "Follow every crop from seed to sale (including display, seed saving and personal use batches, plus own-saved seed) with clear stage icons, multi-packet tracking, place photos and map previews, inline edits and undo.",
     production:
-      "View active trays, pot groups, bench lots and garden beds by stage, purpose or place, print labels or update several containers together.",
+      "View active trays, pot groups, bench lots and garden beds by stage, purpose or place. Choose the containers you can see to print labels or update them together. Changing the place clears your choice.",
     trace:
       "Look up the complete history of any batch from where it came from to who bought it.",
     "seed-stock":

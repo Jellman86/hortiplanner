@@ -88,7 +88,9 @@ export function byContainer<T extends { containerId: string }>(
   const trays = new Map<string, T[]>();
 
   for (const row of rows) {
-    trays.set(row.containerId, [...(trays.get(row.containerId) ?? []), row]);
+    const tray = trays.get(row.containerId);
+    if (tray) tray.push(row);
+    else trays.set(row.containerId, [row]);
   }
 
   return [...trays.values()];
