@@ -48,3 +48,8 @@ What the nursery told us:
 - Exact wording beyond what is above, following "Words on screen" in CONTRIBUTING.md.
 - Repeat shortcuts in recent work fill the same trays again, using the same number of trays and, for module trays, the same number of cells in each.
 - Where the layout appears in the CSV export, if containers are exported.
+
+
+## Cells used
+
+Filling module trays with an exact count records the number of cells used, one plant per cell. Hortiplanner says "210 cells used in 2½ module trays of 104". When the original count is unknown, the layout reads "In 2½ module trays of 104 cells". Seed trays keep their existing wording. Taking plants out later leaves the original cells used as recorded.

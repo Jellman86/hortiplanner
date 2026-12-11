@@ -777,7 +777,7 @@ public sealed class AssistantTests(PostgresFixture database)
 
         openRouter.ToolArguments = $$"""{"label":"{{label}}"}""";
         Assert.Equal(HttpStatusCode.OK, (await AskAsync(nursery.Owner, "How is this tray laid out?")).StatusCode);
-        Assert.Equal("In 1½ module trays of 104 cells", Json(ToolResult(openRouter.Questions[1].Body)).GetProperty("laidOut").GetString());
+        Assert.Equal("150 cells used in 1½ module trays of 104", Json(ToolResult(openRouter.Questions[1].Body)).GetProperty("laidOut").GetString());
     }
 
     [Fact]

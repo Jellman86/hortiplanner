@@ -346,9 +346,9 @@ internal static class LifecycleTimelineBuilder
         var containers = allContainerIds.Count == 0
             ? []
             : await db.Containers.AsNoTracking().Where(c => allContainerIds.Contains(c.Id))
-                .Select(c => new { c.Id, c.LabelCode, c.Trays, c.CellsPerTray }).ToListAsync(cancellationToken);
+                .Select(c => new { c.Id, c.LabelCode, c.Trays, c.CellsPerTray, c.CellsUsed }).ToListAsync(cancellationToken);
         var labels = containers.ToDictionary(c => c.Id, c => c.LabelCode);
-        var layouts = containers.Where(c => c.Trays is not null).ToDictionary(c => c.Id, c => TrayLayout.Describe(c.Trays, c.CellsPerTray)!);
+        var layouts = containers.Where(c => c.Trays is not null).ToDictionary(c => c.Id, c => TrayLayout.Describe(c.Trays, c.CellsPerTray, c.CellsUsed)!);
         var places = await PlacePaths.LoadAsync(db, cancellationToken);
         var potSizes = await db.PotSizes.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
 

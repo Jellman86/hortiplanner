@@ -371,7 +371,7 @@ internal static partial class AssistantTools
                     daysAtStage = row.StageSince is { } since ? (int)(now - since).TotalDays : (int?)null,
                     place = row.LocationName,
                     pot = row.PotSizeName,
-                    laidOut = TrayLayout.Describe(row.Trays, row.CellsPerTray),
+                    laidOut = TrayLayout.Describe(row.Trays, row.CellsPerTray, row.CellsUsed),
                 };
             }).ToList(),
             shown = Math.Min(rows.Count, MostRows),

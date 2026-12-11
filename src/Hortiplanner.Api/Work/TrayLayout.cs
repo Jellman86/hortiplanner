@@ -21,8 +21,13 @@ internal static class TrayLayout
             && cellsPerTray is null or (>= FewestCells and <= MostCells),
     };
 
-    /// <summary>"In 1½ module trays of 104 cells", "In 3 seed trays" or "In half a module tray of 60 cells"; null with no layout.</summary>
-    internal static string? Describe(decimal? trays, int? cellsPerTray)
+    internal static int? CellsUsedFor(ContainerKind kind, int? cellsPerTray, int? exactQuantity) =>
+        kind == ContainerKind.Tray && cellsPerTray is not null && exactQuantity is >= 1 and <= 100_000
+            ? exactQuantity
+            : null;
+
+    /// <summary>How the trays were filled, including the original count when known. Null with no layout.</summary>
+    internal static string? Describe(decimal? trays, int? cellsPerTray, int? cellsUsed)
     {
         if (trays is not { } count)
         {
@@ -34,6 +39,12 @@ internal static class TrayLayout
         var amount = whole == 0 ? "half a" : whole.ToString("0", CultureInfo.InvariantCulture) + (half ? "½" : "");
         var kind = cellsPerTray is null ? "seed tray" : "module tray";
         var plural = count > 1 ? "s" : "";
+        if (cellsPerTray is { } size && cellsUsed is { } used)
+        {
+            var unit = used == 1 ? "cell" : "cells";
+            return FormattableString.Invariant($"{used} {unit} used in {amount} {kind}{plural} of {size}");
+        }
+
         var cells = cellsPerTray is { } each ? $" of {each.ToString(CultureInfo.InvariantCulture)} cells" : "";
         return $"In {amount} {kind}{plural}{cells}";
     }

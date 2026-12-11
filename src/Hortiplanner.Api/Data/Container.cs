@@ -15,5 +15,8 @@ internal sealed class Container
     /// <summary>For module trays: how many cells each tray has. Null for seed trays.</summary>
     public int? CellsPerTray { get; init; }
 
+    /// <summary>The exact number of cells used when the module trays were filled.</summary>
+    public int? CellsUsed { get; init; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 }

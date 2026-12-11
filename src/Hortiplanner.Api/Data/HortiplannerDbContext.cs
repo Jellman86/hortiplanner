@@ -686,6 +686,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
                 table.HasCheckConstraint("ck_containers_kind", $"kind IN ({containerKinds})");
                 table.HasCheckConstraint("ck_containers_trays", "trays IS NULL OR (trays BETWEEN 0.5 AND 99 AND trays * 2 = floor(trays * 2))");
                 table.HasCheckConstraint("ck_containers_cells_per_tray", "cells_per_tray IS NULL OR cells_per_tray BETWEEN 2 AND 1000");
+                table.HasCheckConstraint("ck_containers_cells_used", "cells_used IS NULL OR (cells_used BETWEEN 1 AND 100000 AND cells_per_tray IS NOT NULL)");
                 table.HasCheckConstraint("ck_containers_layout", "(trays IS NULL AND cells_per_tray IS NULL) OR (kind = 'Tray' AND trays IS NOT NULL)");
             });
             entity.Property(e => e.Trays).HasPrecision(4, 1);
