@@ -1521,23 +1521,14 @@ button.link-button.ftree-leaf:focus-visible {
   margin: 0;
 }
 
-.crops-more .row {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 .crops-more button {
   width: auto;
 }
 
 @media (max-width: 599px) {
-  .crops-more .row {
-    width: 100%;
-    flex-direction: column;
-  }
-
   .crops-more button {
     width: 100%;
+    flex: none;
   }
 }
 
@@ -1630,10 +1621,9 @@ button.link-button.ftree-leaf:focus-visible {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 599px) {
-  .place-page-actions .place-buttons > button {
-    grid-column: 1 / -1;
-  }
+/* The actions stand one to a line, beside the figures on a desk and across a phone, so none wraps its words. */
+.place-page-actions .place-buttons > button {
+  grid-column: 1 / -1;
 }
 
 .place-empty {

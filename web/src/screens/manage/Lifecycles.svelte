@@ -787,7 +787,7 @@
             type="search"
             aria-label="Look up by plant, invoice reference, batch or tray ID"
             bind:value={query}
-            placeholder="Search plant, supplier, invoice ref, batch B000…, or tray C000…"
+            placeholder="Search plants, invoices, batches or trays"
           />
         </div>
         {#if placeChoices.length > 0 || placeId}
@@ -813,6 +813,10 @@
             <Link2 size={14} aria-hidden="true" />
             Provenance gaps ({gapCount})
           </button>
+          <HelpTip
+            topic="Provenance gaps"
+            text={helpCopy.terms.provenanceGaps}
+          />
           <button
             type="button"
             class="secondary filter-toggle-btn"
@@ -825,10 +829,6 @@
           >
             {includeFinished ? "Showing finished" : "Include finished"}
           </button>
-          <HelpTip
-            topic="Provenance gaps"
-            text={helpCopy.terms.provenanceGaps}
-          />
         </div>
       </div>
 
@@ -1316,7 +1316,8 @@
   }
 
   .lifecycles-place {
-    flex: 0 1 17rem;
+    flex: 1 1 12rem;
+    max-width: 16rem;
     min-width: 0;
     padding-right: 0;
   }
@@ -1375,7 +1376,7 @@
   }
 
   .lifecycles-search {
-    flex: 1 1 18rem;
+    flex: 2 1 18rem;
     min-height: 2.75rem;
     padding: 0 0.85rem;
     border-radius: var(--radius);
@@ -1417,7 +1418,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
-    margin-left: auto;
+  }
+
+  @media (min-width: 1100px) {
+    .lifecycles-toggles {
+      margin-left: auto;
+    }
   }
 
   .filter-toggle-btn {
@@ -1444,7 +1450,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    flex: 1 1 auto;
+    flex: 1 1 24rem;
     min-width: 0;
   }
 
@@ -1492,8 +1498,10 @@
     display: grid;
   }
 
+  /* Spare height goes above the foot, so the figures stay their own size and the actions line up along the bottom. */
   .card-layout .lifecycle-row-card {
-    grid-template-rows: auto auto 1fr;
+    display: flex;
+    flex-direction: column;
   }
 
   .card-layout .lifecycle-row-top {
@@ -1501,7 +1509,30 @@
   }
 
   .card-layout .lifecycle-row-foot {
-    align-self: end;
+    margin-top: auto;
+  }
+
+  /* In a card, or across a phone, the stops go three to a line rather than breaking after a dash. */
+  .card-layout .lifecycle-path {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    gap: 0.3rem 0;
+  }
+
+  .card-layout .lifecycle-path-stop:nth-child(3n + 1)::before {
+    display: none;
+  }
+
+  @media (max-width: 599px) {
+    .lifecycle-path {
+      display: grid;
+      grid-template-columns: repeat(3, max-content);
+      gap: 0.3rem 0;
+    }
+
+    .lifecycle-path-stop:nth-child(3n + 1)::before {
+      display: none;
+    }
   }
 
   .layout-switch {

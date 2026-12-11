@@ -569,20 +569,12 @@
                     ? `Showing all ${formatCount(crops.length)} crops.`
                     : `Showing ${fewestCrops} of ${formatCount(crops.length)} crops.`}
                 </p>
-                <div class="row">
-                  <button
-                    class="secondary"
-                    aria-expanded={allCrops}
-                    onclick={() => (allCrops = !allCrops)}
-                    >{allCrops ? "Show fewer" : "Show all here"}</button
-                  >
-                  <button onclick={() => onSeeInProduction(placeId)}
-                    >Open in Production <ArrowRight
-                      size={16}
-                      aria-hidden="true"
-                    /></button
-                  >
-                </div>
+                <button
+                  class="secondary"
+                  aria-expanded={allCrops}
+                  onclick={() => (allCrops = !allCrops)}
+                  >{allCrops ? "Show fewer" : "Show all here"}</button
+                >
               </div>
             {/if}
           {:else}
