@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
@@ -511,6 +512,10 @@
       }
     }, setProblem);
   };
+  const subject = $derived(
+    aboutSeedStock(item.id, item.plantName ?? item.description),
+  );
+  describePage(() => ({ page: subject.title, about: subject, showing: null }));
 </script>
 
 <div class="seed-detail stack">
@@ -574,10 +579,7 @@
     {/if}
 
     <div class="detail-actions">
-      <AskAboutButton
-        about={aboutSeedStock(item.id, item.plantName ?? item.description)}
-        {onAsk}
-      />
+      <AskAboutButton about={subject} {onAsk} />
       {#if active}
         <button
           type="button"

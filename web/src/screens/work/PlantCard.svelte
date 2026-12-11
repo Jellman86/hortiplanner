@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import type { Snippet } from "svelte";
   import { onMount } from "svelte";
@@ -182,6 +183,10 @@
       }
     }, setProblem);
   };
+  const subject = $derived(
+    card ? aboutPlant(plantId, plantName(card.commonName, card.variety)) : null,
+  );
+  describePage(() => ({ page: subject?.title, about: subject, showing: null }));
 </script>
 
 <svelte:element
@@ -285,13 +290,7 @@
           {/if}
 
           <div class="plant-actions">
-            <AskAboutButton
-              about={aboutPlant(
-                plantId,
-                plantName(card.commonName, card.variety),
-              )}
-              {onAsk}
-            />
+            <AskAboutButton about={subject!} {onAsk} />
             {@render actions?.()}
           </div>
         </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -345,6 +346,8 @@
         onBack();
       }
     }, setProblem);
+  const subject = $derived(place ? aboutPlace(place.id, place.name) : null);
+  describePage(() => ({ page: place?.name, about: subject, showing: null }));
 </script>
 
 <main>
@@ -421,7 +424,7 @@
           href="/api/labels/places/{place.id}"
           label="Print place label"
         />
-        <AskAboutButton about={aboutPlace(place.id, place.name)} {onAsk} />
+        <AskAboutButton about={subject!} {onAsk} />
       </div>
       <dl class="facts card place-page-facts">
         <dt>Trays and pots</dt>

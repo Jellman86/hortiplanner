@@ -31,7 +31,7 @@ Hortiplanner is open-source record keeping for small plant nurseries in England 
 
 ## Where things live in the app
 
-On a desktop screen, top-level places sit in the left sidebar and open onto a row of tabs under the page heading. On a phone, the bottom bar holds **Record**, **+ New**, **Production**, **More** (or **Plants** for staff), and **Settings**. The top bar holds **Search**, **Ask Hortiplanner** (when set up), and the **Needs a look** bell. On a desktop you also open **+ New** from the top bar. The menu shows what you can start with your role and the nursery’s features.
+On a desktop screen, top-level places sit in the left sidebar and open onto a row of tabs under the page heading. On a phone, the bottom bar holds **Record**, **+ New**, **Production**, **More** (or **Plants** for staff), and **Settings**. The top bar holds **Search**, **Ask Hortiplanner** (when set up), and the **Needs a look** bell. On a desktop you also open **+ New** from the top bar. The menu shows what you can start with your role and the nursery’s features. **Ask Hortiplanner** opens a panel that keeps your place in the app. See [Ask Hortiplanner](usage/daily-work.md#ask-hortiplanner) for the keyboard shortcut and how to ask about a record. The Ask Hortiplanner panel puts conversation actions beside Close and offers its full page for spend and privacy information.
 
 | Place | Pages inside it | Who sees it |
 | --- | --- | --- |

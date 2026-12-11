@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -85,6 +86,7 @@
         ? `${name} has ${count} photos.`
         : `${name} has ${count} photos. These are the 4 newest.`;
   }
+  describePage(() => ({ page: "Places", showing: null }));
 </script>
 
 {#if drawing}

@@ -23,6 +23,9 @@ internal sealed class AssistantMessage
     /// <summary>For an answer, what it cost in US dollars.</summary>
     public decimal? Cost { get; init; }
 
+    /// <summary>For a question, the screen it was asked from, such as "Seed store".</summary>
+    public string? AskedFrom { get; init; }
+
     /// <summary>When it was said: a conversation reads in this order.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 }

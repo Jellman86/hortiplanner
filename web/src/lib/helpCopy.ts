@@ -37,10 +37,19 @@ export const helpCopy = {
     search:
       "Find any tray, batch, plant, bench or page by typing a few letters or a label code.",
     new: "Press N or choose New to start growing work or open a form you can use.",
-    ask: "Ask a question in plain English about your plants, trays, places or recent nursery work.",
+    ask: "Open Ask Hortiplanner alongside your work. Press Ctrl+J, or ⌘+J on a Mac, to open or close the panel.",
     bell: "See anything that needs a look today, including overdue jobs, plant health checks, botanical names, Xylella checks, low seed dates or missing costs.",
     account:
       "Check who is signed in, switch between light and dark colours, or sign out.",
+  },
+
+  ask: {
+    panelIntro:
+      "Ask about this screen, your plants or the nursery's records. Ask Hortiplanner never changes a record, and it can be wrong, so check before you act on an answer.",
+    buyingPrivacy:
+      "When finance sharing is off or you cannot see purchases, Hortiplanner sends and keeps only the screen name Buying as page context.",
+    notKept:
+      "Your conversations aren't kept here, because other people can sign in this way on this device. Sign in with your own password, passkey or staff login to keep them.",
   },
 
   home: {

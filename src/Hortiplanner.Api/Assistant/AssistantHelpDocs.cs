@@ -30,6 +30,8 @@ internal static partial class AssistantHelpDocs
         ["navigation"] = "overview",
         ["daily-work"] = "daily-work",
         ["new-menu"] = "daily-work",
+        ["ask"] = "daily-work",
+        ["assistant"] = "daily-work",
         ["production"] = "daily-work",
         ["trays"] = "daily-work",
         ["batches"] = "daily-work",

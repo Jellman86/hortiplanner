@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { purchasesShowing } from "../../lib/pageShowing";
   import HubNav from "../HubNav.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -1502,6 +1504,17 @@
       busy = false;
     }
   };
+  describePage(() => ({
+    screenKind: "Buying",
+    page: "Buying",
+    showing: purchasesShowing({
+      shared: assistant.canAskBusinessData,
+      query,
+      unpaidOnly,
+      seedOnly,
+      showVoided,
+    }),
+  }));
 </script>
 
 <main>

@@ -8,6 +8,8 @@
   import { dayLabel } from "../../lib/dates";
   import { attempt, type Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { suppliersShowing } from "../../lib/pageShowing";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { money } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
@@ -73,6 +75,11 @@
     }
     return [];
   });
+
+  describePage(() => ({
+    page: "Suppliers",
+    showing: view === "list" ? suppliersShowing({ query }) : null,
+  }));
 
   let lastLinkedSupplierId = "";
   $effect(() => {
