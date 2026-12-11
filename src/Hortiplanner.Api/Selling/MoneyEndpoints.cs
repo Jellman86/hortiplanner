@@ -211,6 +211,13 @@ internal static class MoneyEndpoints
 
     private static string Day(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
 
+    /// <summary>
+    /// A day's takings. Once registered for VAT, a till total has VAT in it but doesn't say how much, so the net and the
+    /// VAT are left empty for the accountant to fill in rather than claimed to be none.
+    /// </summary>
+    private static string TakingRow(TillTaking taking, bool vatRegistered) =>
+        $"{Day(taking.TakenOn)},Income,{Cell("Till takings")},,{Cell(taking.Notes)},{(vatRegistered ? "," : $"{Amount(taking.Amount)},0.00")},{Amount(taking.Amount)},,";
+
     /// <summary>One row per invoice, with credit notes as negative income.</summary>
     private static string InvoiceRow(Invoice invoice)
     {
@@ -229,8 +236,10 @@ internal static class MoneyEndpoints
         var suppliers = await db.Suppliers.AsNoTracking().ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
         var invoices = await db.Invoices.AsNoTracking().Include(invoice => invoice.Lines).ToListAsync(cancellationToken);
 
+        var vatRegistered = await db.NurserySettings.AsNoTracking().Select(row => (bool?)row.VatRegistered).FirstOrDefaultAsync(cancellationToken) ?? false;
+
         var rows = takings
-            .Select(taking => (Date: taking.TakenOn, Line: $"{Day(taking.TakenOn)},Income,{Cell("Till takings")},,{Cell(taking.Notes)},{Amount(taking.Amount)},0.00,{Amount(taking.Amount)},,"))
+            .Select(taking => (Date: taking.TakenOn, Line: TakingRow(taking, vatRegistered)))
             .Concat(purchases.SelectMany(purchase => purchase.Lines.Select(line => (
                 Date: purchase.PurchasedOn,
                 Line: $"{Day(purchase.PurchasedOn)},Spending,{Cell(suppliers[purchase.SupplierId])},{Cell(purchase.Reference)},{Cell(line.Description)},{Amount(line.NetCost)},{Amount(line.Vat)},{Amount(line.NetCost + line.Vat)},{Day(purchase.PaidOn)},{(line.NotForNursery ? "No" : "Yes")}"))))

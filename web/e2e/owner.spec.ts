@@ -378,7 +378,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Price each (£)").fill("4.50");
   await expect(page.getByText("Total £54.00")).toBeVisible();
   await button(page, "Issue invoice").click();
-  await expect(page.getByRole("status")).toContainText("Invoice 0001 issued");
+  await expect(page.getByRole("status")).toContainText(
+    "Invoice 0001 has been issued.",
+  );
   await expectAccessible(page, "Invoice issued");
   const invoicePdf = await page.request.get(
     (await page

@@ -53,6 +53,7 @@
     onMoveTraysHere,
     onSeeInProduction,
     onCheckHealth,
+    onNewCustomer,
     onOpenNurseryDetails,
     onOpenEmailSettings,
     onAsk,
@@ -93,6 +94,8 @@
     onMoveTraysHere: (id: string) => void;
     /** Opens Production showing the crops growing in a place. */
     onSeeInProduction: (placeId: string) => void;
+    /** Opens Customers, ready to add one, from an invoice with nobody to send it to. */
+    onNewCustomer?: () => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
     /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
@@ -282,7 +285,12 @@
     {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
-  <Invoices startNew={startNew && open === section} onBack={back} />
+  <Invoices
+    startNew={startNew && open === section}
+    onBack={back}
+    {onNewCustomer}
+    {onOpenNurseryDetails}
+  />
 {:else if open === "consignments"}
   <Consignments startNew={startNew && open === section} onBack={back} />
 {:else if open === "customers"}

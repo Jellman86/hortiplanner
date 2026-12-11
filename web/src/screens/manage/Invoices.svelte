@@ -2,6 +2,9 @@
   import HubNav from "../HubNav.svelte";
   import FileDown from "@lucide/svelte/icons/file-down";
   import Coins from "@lucide/svelte/icons/coins";
+  import Ban from "@lucide/svelte/icons/ban";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isoDay } from "../../lib/days";
@@ -12,6 +15,7 @@
     invoiceNumber,
     catalogueNet,
     changeRate,
+    creditedSentence,
     standing,
     totals,
     plantRate,
@@ -26,8 +30,19 @@
   import { money, plantName } from "../../lib/work";
   import DataTable from "../DataTable.svelte";
 
-  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
-    $props();
+  let {
+    onBack,
+    startNew = false,
+    onNewCustomer,
+    onOpenNurseryDetails,
+  }: {
+    onBack: () => void;
+    startNew?: boolean;
+    /** Opens Customers, ready to add one. */
+    onNewCustomer?: () => void;
+    /** Opens Settings, Nursery details, where the VAT number is kept. */
+    onOpenNurseryDetails?: () => void;
+  } = $props();
 
   let invoices = $state<InvoiceSummary[]>([]);
   let customers = $state<Schemas["CustomerResponse"][]>([]);
@@ -35,6 +50,7 @@
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let stock = $state<Schemas["ProductionRow"][]>([]);
   let vatRegistered = $state(false);
+  let vatNumber = $state("");
   // The rates set under Settings, Nursery details, for a new line's choices.
   let standardRate = $state(20);
   let reducedRate = $state(5);
@@ -47,11 +63,17 @@
   let notes = $state("");
   let lines = $state<DraftLine[]>([]);
   let problem = $state("");
-  let issued = $state<{ id: string; number: number } | null>(null);
+  // The invoice just issued, or the credit note just made and the invoice it cancelled.
+  let issued = $state<{
+    id: string;
+    number: number;
+    cancels?: number | string;
+  } | null>(null);
   let requestId = crypto.randomUUID();
   let busy = $state(false);
 
-  const today = isoDay(new Date());
+  // Worked out when it's asked for, as this screen can be left open past midnight.
+  const today = () => isoDay(new Date());
 
   // The form can open before the customers have loaded; choose the first once they have.
   $effect(() => {
@@ -61,6 +83,13 @@
   });
   const sums = $derived(totals(lines));
   const setProblem = (message: string) => (problem = message);
+
+  const standingOf = (invoice: InvoiceSummary) =>
+    standing(
+      invoice,
+      today(),
+      invoices.find((other) => other.id === invoice.creditsInvoiceId)?.number,
+    );
 
   const columns: Column<InvoiceSummary>[] = [
     {
@@ -81,7 +110,7 @@
       text: (row) => money(Number(row.total)),
       numeric: true,
     },
-    { label: "Standing", value: (row) => standing(row, today) },
+    { label: "Standing", value: (row) => standingOf(row) },
   ];
 
   async function load() {
@@ -90,8 +119,9 @@
     plants = (await api.GET("/api/plants")).data ?? [];
     potSizes = (await api.GET("/api/pot-sizes")).data ?? [];
     stock = (await api.GET("/api/production")).data ?? [];
-    vatRegistered =
-      (await api.GET("/api/settings/nursery")).data?.vatRegistered ?? false;
+    const nursery = (await api.GET("/api/settings/nursery")).data;
+    vatRegistered = nursery?.vatRegistered ?? false;
+    vatNumber = nursery?.vatNumber?.trim() ?? "";
 
     if (vatRegistered) {
       const rates = (await api.GET("/api/settings/vat-rates")).data;
@@ -255,7 +285,7 @@
           body: {
             id: requestId,
             customerId,
-            issuedOn: null,
+            issuedOn: today(),
             notes: notes || null,
             lines: lines.map((line) => {
               const sent = { ...line };
@@ -287,7 +317,9 @@
 
           problem =
             response.status === 409
-              ? "One of the trays doesn't have that many plants. Check the numbers."
+              ? refused === "IdInUse"
+                ? "This invoice may already have been issued. Please look for it in the list of invoices before issuing it again."
+                : "One of the trays doesn't have that many plants. Please check how many you are taking from each tray."
               : "Please check every line has a description, a quantity and a price.";
         }
       } finally {
@@ -300,7 +332,7 @@
     attempt(async () => {
       await api.POST("/api/invoices/{id}/paid", {
         params: { path: { id: invoice.id } },
-        body: { paidOn: paid ? today : null },
+        body: { paidOn: paid ? today() : null },
       });
       await load();
     }, setProblem);
@@ -315,10 +347,21 @@
     }
 
     return attempt(async () => {
-      const { response, error } = await api.POST("/api/invoices/{id}/credit", {
-        params: { path: { id: invoice.id } },
-      });
+      const { data, response, error } = await api.POST(
+        "/api/invoices/{id}/credit",
+        { params: { path: { id: invoice.id } } },
+      );
       const why = (error as { problem?: string } | undefined)?.problem;
+
+      // Whatever was said about the last invoice issued is out of date now.
+      issued =
+        response.ok && data
+          ? {
+              id: data.id,
+              number: Number(data.number),
+              cancels: invoice.number,
+            }
+          : null;
       problem = response.ok
         ? ""
         : why === "AlreadyCredited"
@@ -348,8 +391,8 @@
         ><Coins size={16} aria-hidden="true" />Mark paid</button
       >
     {/if}
-    <button class="link-button" onclick={() => credit(invoice)}
-      >Cancel the invoice</button
+    <button class="link-button danger-link" onclick={() => credit(invoice)}
+      ><Ban size={16} aria-hidden="true" />Cancel the invoice</button
     >
   {/if}
 {/snippet}
@@ -361,30 +404,67 @@
   {#if issued}
     <div class="card done" role="status">
       <strong class="done-heading"
-        >Invoice {invoiceNumber(issued.number)} issued</strong
+        >{issued.cancels != null
+          ? creditedSentence(issued.number, issued.cancels)
+          : `Invoice ${invoiceNumber(issued.number)} has been issued.`}</strong
       >
       <a
         class="button"
         href="/api/invoices/{issued.id}/pdf"
         target="_blank"
-        rel="noopener">Open the PDF</a
+        rel="noopener"
+        ><FileDown size={16} aria-hidden="true" />
+        {issued.cancels != null ? "Open the credit note" : "Open the PDF"}</a
       >
     </div>
   {/if}
 
   {#if writing}
     <form class="stack" onsubmit={issue}>
+      {#if vatRegistered && !vatNumber}
+        <div class="card caution stack tight" role="status">
+          <p>
+            The nursery is registered for VAT but its VAT number isn't filled
+            in. An invoice that charges VAT has to show it, and an issued
+            invoice can't be changed, so please add it first.
+          </p>
+          {#if onOpenNurseryDetails}
+            <div>
+              <button
+                type="button"
+                class="secondary"
+                onclick={onOpenNurseryDetails}
+                >Go to Nursery details <ArrowRight
+                  size={16}
+                  aria-hidden="true"
+                /></button
+              >
+            </div>
+          {/if}
+        </div>
+      {/if}
       <div class="form-card stack">
-        <label>
-          Customer
-          <select bind:value={customerId} required>
-            {#each customers as customer (customer.id)}
-              <option value={customer.id}>{customer.name}</option>
-            {/each}
-          </select>
-        </label>
-        {#if customers.length === 0}
-          <p class="muted">Add the customer under Customers first.</p>
+        {#if loaded && customers.length === 0}
+          <p>
+            You need a customer before you can write an invoice, and there are
+            none yet.
+          </p>
+          {#if onNewCustomer}
+            <div>
+              <button type="button" onclick={onNewCustomer}
+                ><Plus size={16} aria-hidden="true" />Add a customer</button
+              >
+            </div>
+          {/if}
+        {:else}
+          <label>
+            Customer
+            <select bind:value={customerId} required>
+              {#each customers as customer (customer.id)}
+                <option value={customer.id}>{customer.name}</option>
+              {/each}
+            </select>
+          </label>
         {/if}
       </div>
 
@@ -545,9 +625,8 @@
                 )}</strong
               >
               <span class="muted"
-                >{invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standing(
+                >{invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
                   invoice,
-                  today,
                 )}</span
               >
               <div class="row">{@render rowActions(invoice)}</div>

@@ -136,7 +136,8 @@ internal static class BatchLedger
         return new Ledger(events, reversed, batches, rows, absorbed, absorbedAt);
     }
 
-    private static DateTimeOffset EffectiveAt(Row row, Dictionary<Guid, EventFacts> events) =>
+    /// <summary>When the work was done, whatever day a correction to it was recorded.</summary>
+    internal static DateTimeOffset EffectiveAt(Row row, Dictionary<Guid, EventFacts> events) =>
         row.Line.EffectiveAt ?? OriginalOccurredAt(row.Event, events);
 
     private static DateTimeOffset OriginalOccurredAt(EventFacts ev, Dictionary<Guid, EventFacts> events)
@@ -152,13 +153,18 @@ internal static class BatchLedger
 
     /// <summary>
     /// Seed sown without a count is first counted later (or pricked out from an uncounted tray before a count),
-    /// so those counts are where that batch starts for the figures, not adjustments. Rows for "about so many" sowings
-    /// carry the seeds thought sown.
+    /// so those counts are where that batch starts for the figures, not adjustments. Only a count of the tray it was sown
+    /// in says how many came up: plants pricked out of it were counted on the way, so a later count of their new tray is
+    /// an adjustment like any other. Rows for "about so many" sowings carry the seeds thought sown.
     /// </summary>
     private static List<Row> FirstCountsAsStarts(List<Row> rows, Dictionary<Guid, EventFacts> events, Dictionary<Guid, BatchFacts> batches)
     {
+        var sownUncounted = rows
+            .Where(row => row.Type == EventType.Sown && row.Line.QuantityChange == 0)
+            .ToLookup(row => row.Line.BatchId, row => row.Line.ContainerId);
         var earliestStockCount = rows
             .Where(row => row.Type == EventType.StockCounted && batches[row.Line.BatchId].SownAs is not (null or SownMeasure.Counted))
+            .Where(row => !sownUncounted.Contains(row.Line.BatchId) || sownUncounted[row.Line.BatchId].Contains(row.Line.ContainerId))
             .GroupBy(row => row.Line.BatchId)
             .Select(group => group.OrderBy(row => EffectiveAt(row, events)).ThenBy(row => row.Event.RecordedAt).ThenBy(row => row.Event.Id).First())
             .ToDictionary(row => row.Line.BatchId);

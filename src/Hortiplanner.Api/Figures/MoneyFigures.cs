@@ -122,7 +122,10 @@ internal static class MoneyFigures
                 plant.Variety,
                 PlantId = plant.Id,
                 Supplier = db.Suppliers.Where(supplier => supplier.Id == batch.SupplierId).Select(supplier => supplier.Name).FirstOrDefault(),
-                StartedAt = db.EventLines.Where(line => line.BatchId == batch.Id).Join(db.Events, line => line.EventId, e => e.Id, (line, e) => e.OccurredAt).Min(at => (DateTimeOffset?)at),
+                // From work that still stands, so a batch whose start day was put right counts in the year it really started.
+                StartedAt = db.EventLines.Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+                    .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => line.EffectiveAt ?? e.OccurredAt)
+                    .Min(at => (DateTimeOffset?)at),
             });
 
         if (started != StartedIn.All)

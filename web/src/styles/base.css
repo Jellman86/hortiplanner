@@ -2088,6 +2088,13 @@ label.tick {
   hyphens: auto;
 }
 
+/* On the narrowest phones each answer takes a row of its own, so "Leave uncounted" isn't broken in two. */
+@media (max-width: 22rem) {
+  .segmented.left-in-tray {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .segmented button:hover:not(:disabled) {
   border-color: transparent;
   background: color-mix(in srgb, var(--surface) 60%, transparent);

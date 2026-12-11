@@ -47,7 +47,7 @@ internal static class FigureEndpoints
             .ThenByDescending(figures => figures.UncountedTrays)
             .ToList();
 
-        var (bySupplier, byPlace, bySeason) = await BreakdownsAsync(lines, batches, germinatedBatches, db, store, cancellationToken);
+        var (bySupplier, byPlace, bySeason) = await BreakdownsAsync(lines, events, batches, germinatedBatches, db, store, cancellationToken);
         return new Figures(perPlant, losses, bySupplier, byPlace, bySeason);
     }
 
@@ -91,6 +91,7 @@ internal static class FigureEndpoints
     /// <summary>Survival and germination by supplier, by place, and by the month batches were started.</summary>
     private static async Task<(List<GroupFigures>, List<GroupFigures>, List<GroupFigures>)> BreakdownsAsync(
         List<Row> lines,
+        Dictionary<Guid, EventFacts> events,
         Dictionary<Guid, BatchFacts> batches,
         HashSet<Guid> germinatedBatches,
         HortiplannerDbContext db,
@@ -101,7 +102,7 @@ internal static class FigureEndpoints
         var started = lines
             .Where(row => StartingTypes.Contains(row.Type))
             .GroupBy(row => row.Line.BatchId)
-            .ToDictionary(group => group.Key, group => group.Min(row => row.Event.OccurredAt));
+            .ToDictionary(group => group.Key, group => group.Min(row => BatchLedger.EffectiveAt(row, events)));
 
         return (
             Group(lines, row => batches[row.Line.BatchId].SupplierName ?? "Own seed and cuttings", germinatedBatches),

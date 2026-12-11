@@ -262,6 +262,19 @@ public sealed class MoneyTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task The_export_does_not_claim_takings_have_no_vat_once_registered()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await AddTakingAsync(nursery.Owner, Day, 120m);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { vatRegistered = true, vatNumber = "GB123456789", paymentTermsDays = 14 }, Cancellation);
+        Assert.True(settings.IsSuccessStatusCode);
+
+        var lines = (await ExportAsync(nursery.Owner)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal("2026-03-14,Income,\"Till takings\",,\"Busy Saturday\",,,120.00,,", lines[1]);
+    }
+
+    [Fact]
     public async Task Text_cannot_become_a_spreadsheet_formula_or_break_the_columns()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

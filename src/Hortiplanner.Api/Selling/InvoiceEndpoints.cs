@@ -168,7 +168,7 @@ internal static class InvoiceEndpoints
                 Position = position,
                 Description = line.Description.Trim(),
                 Quantity = line.Quantity,
-                UnitPrice = Math.Round(line.UnitPrice, 2),
+                UnitPrice = Math.Round(line.UnitPrice, 2, MidpointRounding.AwayFromZero),
                 VatRate = line.VatRate,
                 PlantId = line.PlantId,
                 ContainerId = line.ContainerId,

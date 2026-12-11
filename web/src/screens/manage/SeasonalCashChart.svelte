@@ -240,7 +240,11 @@
         <h2 id="cash-flow-heading">Seasonal cash flow</h2>
         <HelpTip topic="seasonal cash flow" text={helpCopy.money.cashCurve} />
       </div>
-      <p class="muted">{periodLabel} ({vatLabel.toLowerCase()}).</p>
+      <p class="muted">
+        {periodLabel} ({vatLabel.replace(/^./, (first) =>
+          first.toLowerCase(),
+        )}).
+      </p>
     </div>
     {#if series.rows.length > 0}
       <ul class="cash-legend" aria-label="Chart legend">
