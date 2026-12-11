@@ -185,6 +185,7 @@
         stage: Stage | null;
         placeId?: string | null;
         fromPlace?: PlaceOrigin;
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
       }
     | false;
 
@@ -211,8 +212,8 @@
         startWith?: "treat";
         placeId?: string | null;
         fromPlace?: PlaceOrigin;
-        /** Production's place filter to return to, when Production opened this. */
-        fromLifecyclesPlace?: string | null;
+        /** Production, filtered to a place, to return to when it opened this. */
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
       }
     | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string; said?: string }
@@ -244,6 +245,7 @@
     stage: origin.stage,
     placeId: origin.placeId,
     fromPlace: origin.fromPlace,
+    fromLifecycles: origin.fromLifecycles,
   });
 
   const placeView = ({ id, inList }: PlaceOrigin): View =>
@@ -1243,7 +1245,10 @@
         (view = {
           name: "production",
           placeId,
-          fromLifecyclesPlace: placeId,
+          fromLifecycles: {
+            placeId,
+            fromPlace: view.name === "manage" ? view.fromPlace : undefined,
+          },
         })}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
@@ -1359,21 +1364,28 @@
     />
   {:else if view.name === "production"}
     {@const fromPlace = view.fromPlace}
-    {@const backToPlace = view.fromLifecyclesPlace}
+    {@const fromLifecycles = view.fromLifecycles}
     <Production
       initialStage={view.stage ?? null}
       initialPlaceId={view.placeId ?? null}
       fromPlaceId={fromPlace?.id ?? null}
       startWith={view.startWith}
       onOpen={(code, stage, placeId) =>
-        open(code, { kind: "trays", stage, placeId, fromPlace })}
+        open(code, {
+          kind: "trays",
+          stage,
+          placeId,
+          fromPlace,
+          fromLifecycles,
+        })}
       onBack={() =>
         (view = fromPlace
           ? placeView(fromPlace)
           : {
               name: "manage",
               section: "lifecycles",
-              lifecyclePlaceId: backToPlace ?? null,
+              lifecyclePlaceId: fromLifecycles?.placeId ?? null,
+              fromPlace: fromLifecycles?.fromPlace,
             })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}

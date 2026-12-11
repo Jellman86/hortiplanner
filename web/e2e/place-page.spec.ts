@@ -118,6 +118,15 @@ const placeRow = (page: Page, name: string) =>
     has: page.getByText(name, { exact: true }),
   });
 
+/** Production for the open place, then Trays & bulk work for the same place. */
+async function traysHere(page: Page) {
+  await page
+    .getByRole("button", { name: "Open in Production" })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /Trays & bulk work/ }).click();
+}
+
 const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -222,7 +231,7 @@ const stubTray = (page: Page) =>
     }),
   );
 
-test("See in Production shows that place and what's inside it, and Back returns", async ({
+test("Trays & bulk work shows the place from Production, and Back returns", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -230,7 +239,7 @@ test("See in Production shows that place and what's inside it, and Back returns"
   await openPlaces(page);
   // Two greenhouses each have a Bench 1: this is the second one's.
   await placeRow(page, "Bench 1").nth(1).click();
-  await page.getByRole("button", { name: "See in Production" }).click();
+  await traysHere(page);
 
   const picker = page
     .locator(".filters label")
@@ -294,6 +303,12 @@ test("See in Production shows that place and what's inside it, and Back returns"
     .click();
   await expect(picker).toHaveValue(bench1in2);
 
+  await page.getByRole("button", { name: "Back to Production" }).click();
+  await expect(
+    page.getByText(
+      "Showing crops growing in Bench 1 and the places inside it.",
+    ),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Back to Bench 1" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 1");
   await expect(page.getByText("in Greenhouse 2")).toBeVisible();
@@ -307,8 +322,11 @@ test("the browser's own Back returns from Production to the place", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await openPlaces(page, true);
   await placeRow(page, "Greenhouse 2").click();
-  await page.getByRole("button", { name: "See in Production" }).click();
-  await expect(page.locator(".production-row")).toHaveCount(8);
+  await page
+    .getByRole("button", { name: "Open in Production" })
+    .first()
+    .click();
+  await expect(page.locator(".lifecycle-row-card")).toHaveCount(2);
   expect(await noSidewaysScroll(page)).toBe(true);
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -326,7 +344,7 @@ test("a place with nothing growing says so, and offers to move trays there", asy
     page.getByText("Nothing is growing here at the moment."),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "See in Production" }),
+    page.getByRole("button", { name: "Open in Production" }),
   ).toHaveCount(0);
   await expectAccessible(page, "A place with nothing growing");
   await page.getByRole("button", { name: "Move trays here" }).click();
@@ -389,7 +407,7 @@ test("choosing everything shown counts a tray with two batches once", async ({
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPlaces(page);
   await placeRow(page, "Greenhouse 2").click();
-  await page.getByRole("button", { name: "See in Production" }).click();
+  await traysHere(page);
   await expect(page.locator(".data-table tbody tr")).toHaveCount(2);
   await page.getByRole("button", { name: "Choose several" }).click();
   await page.getByRole("button", { name: "Choose all 1 shown" }).click();
@@ -452,7 +470,7 @@ test("Production qualifies identical place paths in the picker and in Ask Hortip
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPlaces(page);
   await placeRow(page, "Greenhouse 2").first().click();
-  await page.getByRole("button", { name: "See in Production" }).click();
+  await traysHere(page);
   const picker = page.getByRole("combobox", { name: "Place", exact: true });
   await expect(
     picker.getByRole("option", { name: "Greenhouse 2 (P0003)", exact: true }),
@@ -468,4 +486,80 @@ test("Production qualifies identical place paths in the picker and in Ask Hortip
   const sent = page.waitForRequest("**/api/assistant/ask");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   expect((await sent).postDataJSON().showing).toContain("Greenhouse 2 (P0010)");
+});
+
+for (const width of [390, 1280]) {
+  test(`Open in Production shows only the crops growing in the place, at ${width} pixels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPlaces(page, width < 900);
+    await placeRow(page, "Greenhouse 2").click();
+    await page
+      .getByRole("button", { name: "Open in Production" })
+      .first()
+      .click();
+
+    await expect(
+      page.getByText(
+        "Showing crops growing in Greenhouse 2 and the places inside it.",
+      ),
+    ).toBeVisible();
+    const crops = page.locator(".lifecycle-row-card");
+    await expect(crops).toHaveCount(2);
+    await expect(crops.filter({ hasText: "Basil" })).toHaveCount(0);
+    const picker = page.getByRole("combobox", { name: "Place", exact: true });
+    await expect(picker).toHaveValue(greenhouse2);
+    await expect(picker.locator("option")).toHaveText([
+      "All places",
+      "Example Farm",
+      "Greenhouse 1",
+      "Greenhouse 1, Bench 1",
+      "Greenhouse 2",
+      "Greenhouse 2, Bench 1",
+      "Greenhouse 2, Bench 1, Bay A",
+      "Greenhouse 2, Bench 2",
+    ]);
+    await expect(
+      page.getByRole("group", { name: "Filter by lifecycle stage" }),
+    ).toContainText("All 2");
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectAccessible(page, `Production for a place, at ${width} pixels`);
+
+    await page.getByRole("button", { name: "Show every place" }).click();
+    await expect(crops).toHaveCount(3);
+    await expect(picker).toHaveValue("");
+    await page.getByRole("button", { name: "Back to Greenhouse 2" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Greenhouse 2",
+    );
+  });
+}
+
+test("a busy place shows its biggest crops first, and the rest behind a button", async ({
+  page,
+}) => {
+  const names = ["Sage", "Mint", "Chives", "Dill", "Fennel", "Parsley"];
+  await pretendNursery(page, {
+    places,
+    trays: names.map((commonName, index) => ({
+      id: nurseryId(800 + index),
+      labelCode: `C${String(800 + index).padStart(6, "0")}`,
+      placeId: bench2,
+      plantId: nurseryId(850 + index),
+      commonName,
+      quantity: 10 * (index + 1),
+    })),
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await placeRow(page, "Bench 2").click();
+  const crops = page.locator(".crop-card");
+  await expect(crops).toHaveCount(4);
+  await expect(crops.first()).toContainText("Parsley");
+  await expect(page.getByText("Showing 4 of 6 crops.")).toBeVisible();
+  await page.getByRole("button", { name: "Show all here" }).click();
+  await expect(crops).toHaveCount(6);
+  await expect(page.getByText("Showing all 6 crops.")).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
 });

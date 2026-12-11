@@ -147,7 +147,7 @@ export async function pretendNursery(
         totalCost: null,
         unitCost: null,
         traceabilityCodes: [`B-${held[0].labelCode}`],
-        containerLabels: held.map((tray) => tray.labelCode),
+        containerLabels: [...new Set(held.map((tray) => tray.labelCode))],
         startedAt: "2026-11-01T09:00:00Z",
         latestActivityAt: "2026-12-01T09:00:00Z",
         seedRemainingUncertain: false,
