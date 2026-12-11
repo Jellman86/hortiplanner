@@ -215,11 +215,12 @@
       >
     {/each}
   </div>
-  {#if used}
-    <p class="cells-used" class:over={!used.fits} aria-live="polite">
-      {used.text}
-    </p>
-  {/if}
+  <!-- Always in the page, so a screen reader announces the line as it changes. -->
+  <div aria-live="polite">
+    {#if used}
+      <p class="cells-used" class:over={!used.fits}>{used.text}</p>
+    {/if}
+  </div>
 </div>
 
 <style>

@@ -16,7 +16,8 @@ namespace Hortiplanner.Api.Data.Migrations
                 type: "integer",
                 nullable: true);
 
-            // The original target line records the fill. Later counts, corrections and transfers out do not.
+            // The original target line records the fill. Later counts, corrections and transfers out do not. Work that has
+            // since been corrected, and a count more than the trays hold, say nothing about the cells.
             migrationBuilder.Sql("""
                 WITH original_fills AS (
                     SELECT c.id, min(line.quantity_change) AS quantity
@@ -25,8 +26,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         AND e.type IN ('Sown', 'Received', 'CuttingsTaken', 'PrickedOut', 'PottedOn')
                     LEFT JOIN event_lines line ON line.event_id = e.id AND line.container_id = c.id
                     WHERE c.cells_per_tray IS NOT NULL
-                    GROUP BY c.id
+                        AND NOT EXISTS (SELECT 1 FROM events x WHERE x.corrects_event_id = e.id)
+                    GROUP BY c.id, c.trays, c.cells_per_tray
                     HAVING count(*) = 1 AND min(line.quantity_change) BETWEEN 1 AND 100000
+                        AND min(line.quantity_change) <= floor(c.trays * c.cells_per_tray)
                 )
                 UPDATE containers c
                 SET cells_used = fill.quantity

@@ -1133,7 +1133,10 @@
         // Module trays with a count lead with the cells used, as the tray's page will: "210 cells used in 2½ module
         // trays of 104".
         value:
-          containerKind === "Tray" && counting && cellsPerTray != null
+          containerKind === "Tray" &&
+          counting &&
+          cellsPerTray != null &&
+          quantity <= Math.floor(trays * cellsPerTray)
             ? `${trayLayoutText(trays, cellsPerTray, quantity)}${potSize ? `, ${potSize}` : ""}`
             : `${counting ? quantity : sowing}, ${
                 (containerKind === "Tray"

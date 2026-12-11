@@ -11,8 +11,8 @@ public sealed class TrayLayoutTests(PostgresFixture database)
     private static async Task<Guid> PlantAsync(TwoPersonNursery nursery) =>
         Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Cosmos", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
 
-    private static object Start(Guid plant, string kind = "Tray", decimal? trays = null, int? cellsPerTray = null) =>
-        new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-10), plantId = plant, quantity = 200, source = "SeedLot", originCountry = "GB", containerKind = kind, trays, cellsPerTray };
+    private static object Start(Guid plant, string kind = "Tray", decimal? trays = null, int? cellsPerTray = null, int quantity = 200, Guid? eventId = null) =>
+        new { eventId = eventId ?? Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-10), plantId = plant, quantity, source = "SeedLot", originCountry = "GB", containerKind = kind, trays, cellsPerTray };
 
     private static Task<JsonElement> ContainerAsync(TwoPersonNursery nursery, JsonElement created) =>
         nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/containers/by-label/{created.GetProperty("labelCode").GetString()}"), Cancellation);
@@ -23,15 +23,66 @@ public sealed class TrayLayoutTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var plant = await PlantAsync(nursery);
 
-        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 1.5m, cellsPerTray: 104)));
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 1.5m, cellsPerTray: 104, quantity: 150)));
         var tray = await ContainerAsync(nursery, started);
 
         Assert.Equal(1.5m, tray.GetProperty("trays").GetDecimal());
         Assert.Equal(104, tray.GetProperty("cellsPerTray").GetInt32());
-        Assert.Equal(200, tray.GetProperty("cellsUsed").GetInt32());
+        Assert.Equal(150, tray.GetProperty("cellsUsed").GetInt32());
 
         var recent = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/events/recent"), Cancellation);
-        Assert.Equal(200, Assert.Single(recent.EnumerateArray()).GetProperty("cellsUsed").GetInt32());
+        Assert.Equal(150, Assert.Single(recent.EnumerateArray()).GetProperty("cellsUsed").GetInt32());
+    }
+
+    [Fact]
+    public async Task More_than_the_trays_hold_says_nothing_about_the_cells()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await PlantAsync(nursery);
+
+        // 500 seeds sown several to a cell in one tray of 104.
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 1m, cellsPerTray: 104, quantity: 500)));
+        var tray = await ContainerAsync(nursery, started);
+
+        Assert.Equal(104, tray.GetProperty("cellsPerTray").GetInt32());
+        Assert.Equal(JsonValueKind.Null, tray.GetProperty("cellsUsed").ValueKind);
+    }
+
+    [Fact]
+    public async Task Correcting_the_count_that_filled_the_trays_changes_the_cells_used()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await PlantAsync(nursery);
+        var sowing = Guid.NewGuid();
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant, trays: 2m, cellsPerTray: 104, quantity: 200, eventId: sowing)));
+
+        await PostForTextAsync(nursery.Owner, $"/api/events/{sowing}/correct", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, quantity = 120 });
+        Assert.Equal(120, (await ContainerAsync(nursery, started)).GetProperty("cellsUsed").GetInt32());
+    }
+
+    [Fact]
+    public async Task Undoing_the_work_that_filled_the_trays_forgets_the_cells_used()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await PlantAsync(nursery);
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", Start(plant)));
+        var source = started.GetProperty("containerId").GetGuid();
+        var transfer = Guid.NewGuid();
+        var pricked = Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{source}/transfer", new
+        {
+            eventId = transfer,
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-1),
+            type = "PrickedOut",
+            batchId = started.GetProperty("batchId").GetGuid(),
+            quantity = 90,
+            containerKind = "Tray",
+            trays = 1.5,
+            cellsPerTray = 60,
+        }));
+        Assert.Equal(90, (await ContainerAsync(nursery, pricked)).GetProperty("cellsUsed").GetInt32());
+
+        await PostForTextAsync(nursery.Owner, $"/api/events/{transfer}/correct", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow });
+        Assert.Equal(JsonValueKind.Null, (await ContainerAsync(nursery, pricked)).GetProperty("cellsUsed").ValueKind);
     }
 
     [Fact]
@@ -139,7 +190,7 @@ public sealed class TrayLayoutTests(PostgresFixture database)
         var layouts = production.Select(row => (Trays: row.GetProperty("trays").ToString(), Cells: row.GetProperty("cellsPerTray").ToString(), Used: row.GetProperty("cellsUsed").ToString())).ToList();
 
         Assert.Equal(3, layouts.Count);
-        Assert.Contains(("1.5", "104", "200"), layouts);
+        Assert.Contains(layouts, layout => layout.Trays.StartsWith("1.5", StringComparison.Ordinal) && string.Equals(layout.Cells, "104", StringComparison.Ordinal) && layout.Used.Length == 0);
         Assert.Contains(("", "", ""), layouts);
         Assert.Contains(layouts, layout => layout.Trays.StartsWith('2') && layout.Cells.Length == 0 && layout.Used.Length == 0);
     }

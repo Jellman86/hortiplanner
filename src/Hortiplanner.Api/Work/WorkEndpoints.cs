@@ -221,7 +221,7 @@ internal static partial class WorkEndpoints
             Kind = request.ContainerKind,
             Trays = request.Trays,
             CellsPerTray = request.CellsPerTray,
-            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.CellsPerTray, counted ? request.Quantity : null),
+            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, counted ? request.Quantity : null),
         };
 
         var type = request.Source switch
@@ -760,7 +760,7 @@ internal static partial class WorkEndpoints
             Kind = request.ContainerKind,
             Trays = request.Trays,
             CellsPerTray = request.CellsPerTray,
-            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.CellsPerTray, request.Quantity),
+            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, request.Quantity),
         };
         var work = BuildTransferEvent(id, request, user, target.Id, locationId, isNotCounted);
         db.Add(target);
@@ -1002,6 +1002,7 @@ internal static partial class WorkEndpoints
             }
         }
 
+        await TrayLayout.FollowCorrectionAsync(db, original, correction.Lines, cancellationToken);
         var result = await StoreSimpleAsync(store, correction, cancellationToken);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {

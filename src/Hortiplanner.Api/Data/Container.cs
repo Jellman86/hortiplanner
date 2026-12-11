@@ -16,7 +16,7 @@ internal sealed class Container
     public int? CellsPerTray { get; init; }
 
     /// <summary>The exact number of cells used when the module trays were filled.</summary>
-    public int? CellsUsed { get; init; }
+    public int? CellsUsed { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 }
