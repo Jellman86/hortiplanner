@@ -81,6 +81,7 @@ export class AskSession {
   // Late replies are dropped once the person signs out.
   #alive = true;
   #started = false;
+  #historyGeneration = 0;
 
   constructor(me: { id: string }, where: () => WhereAsked = currentPage) {
     this.#me = me;
@@ -126,6 +127,7 @@ export class AskSession {
     }
 
     this.#started = true;
+    const generation = this.#historyGeneration;
     await this.loadList();
     let open: string | null;
     try {
@@ -134,7 +136,13 @@ export class AskSession {
       open = null;
     }
 
-    if (open && this.lines.length === 0 && !this.busy) {
+    if (
+      this.#alive &&
+      generation === this.#historyGeneration &&
+      open &&
+      this.lines.length === 0 &&
+      !this.busy
+    ) {
       await this.openConversation(open);
     }
   }
@@ -155,12 +163,15 @@ export class AskSession {
       return false;
     }
 
+    const generation = ++this.#historyGeneration;
     this.problem = "";
 
     try {
       const { data } = await api.GET("/api/assistant/conversations/{id}", {
         params: { path: { id } },
       });
+
+      if (!this.#alive || generation !== this.#historyGeneration) return false;
 
       if (!data) {
         this.problem =
@@ -185,7 +196,9 @@ export class AskSession {
       this.#keep();
       return true;
     } catch {
-      this.problem = cantReach;
+      if (this.#alive && generation === this.#historyGeneration) {
+        this.problem = cantReach;
+      }
       return false;
     }
   }
@@ -280,6 +293,7 @@ export class AskSession {
     }
 
     this.problem = "";
+    this.#historyGeneration++;
     this.busy = true;
     const sent = this.photos;
     const where = this.#where();
@@ -310,6 +324,7 @@ export class AskSession {
           images: sent.length > 0 ? sent : null,
           about: subject ? aboutBody(subject) : null,
           page,
+          screenKind: where.screenKind,
           showing: hidden ? null : plain(where.showing, longestShowing),
         },
       });
@@ -388,6 +403,7 @@ export class AskSession {
       return;
     }
 
+    this.#historyGeneration++;
     this.lines = [];
     this.pinned = null;
     this.removed = null;

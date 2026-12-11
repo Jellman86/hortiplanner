@@ -4,7 +4,10 @@ import type { AskAbout } from "./assistant.svelte";
 // What the screen in front of the person is showing, for Ask Hortiplanner: the screen's name, what it's about if it's
 // about one thing, and for a list how it's filtered. Never the rows themselves: the assistant looks those up.
 
+type BuyingScreen = "Buying" | "PurchaseDetail";
+
 export type PageShows = {
+  screenKind?: BuyingScreen;
   /** The screen's name, as a person would say it, such as "Seed store" or "Tray C000012". */
   page?: string;
   /** The one thing the screen is about, if it is, or null to say it isn't. */
@@ -14,6 +17,7 @@ export type PageShows = {
 };
 
 export type WhereAsked = {
+  screenKind?: BuyingScreen;
   page: string;
   about: AskAbout | null;
   showing: string | null;
@@ -33,7 +37,11 @@ export function mergePage(said: PageShows[]): WhereAsked {
   const where: WhereAsked = { page: "", about: null, showing: null };
 
   for (const shows of said) {
-    if (shows.page !== undefined) where.page = shows.page;
+    if (shows.page !== undefined) {
+      where.page = shows.page;
+      if (shows.screenKind) where.screenKind = shows.screenKind;
+      else delete where.screenKind;
+    }
     if (shows.about !== undefined) where.about = shows.about;
     if (shows.showing !== undefined) where.showing = shows.showing;
   }

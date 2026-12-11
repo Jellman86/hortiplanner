@@ -89,6 +89,13 @@
     onFullPage();
   }
 
+  async function returnToAsking() {
+    history = false;
+    await tick();
+    const target = matchMedia("(pointer: fine)").matches ? (box ?? heading) : heading;
+    target?.focus({ preventScroll: true });
+  }
+
   function openedRecord() {
     if (!docked) closeAskPanel();
   }
@@ -96,44 +103,56 @@
 
 {#snippet panel()}
   <header class="ask-panel-header">
-    <div class="ask-panel-title">
-      <h2 id="ask-panel-title" tabindex="-1" bind:this={heading}>
-        <Sparkles size={22} aria-hidden="true" /> Ask Hortiplanner
-      </h2>
+    <h2 id="ask-panel-title" tabindex="-1" bind:this={heading}>
+      <Sparkles size={22} aria-hidden="true" /> Ask Hortiplanner
+    </h2>
+    <div class="ask-panel-actions">
+      <button
+        class="link-button"
+        aria-label="New conversation"
+        title="New conversation"
+        disabled={session.busy}
+        onclick={async () => {
+          session.startAgain();
+          await returnToAsking();
+        }}
+      >
+        <Plus size={16} aria-hidden="true" /><span>New</span>
+      </button>
+      {#if session.saving}
+        <button
+          class="link-button"
+          aria-label="Your conversations"
+          title="Your conversations"
+          aria-expanded={history}
+          onclick={() => {
+            if (history) {
+              void returnToAsking();
+            } else {
+              history = true;
+              void session.loadList();
+            }
+          }}
+        >
+          <History size={16} aria-hidden="true" /><span>Conversations</span>
+        </button>
+      {/if}
+      <button
+        class="link-button"
+        aria-label="Open full page"
+        title="Open full page"
+        onclick={openFullPage}
+      >
+        <ArrowUpRight size={16} aria-hidden="true" /><span>Full page</span>
+      </button>
       <button
         class="icon-button"
         aria-label="Close Ask Hortiplanner"
+        title="Close Ask Hortiplanner"
         onclick={closeAskPanel}
       >
         <X size={22} aria-hidden="true" />
       </button>
-    </div>
-    <div class="ask-panel-actions">
-      <button
-        class="link-button"
-        disabled={session.busy}
-        onclick={async () => {
-          session.startAgain();
-          history = false;
-          await tick();
-          (matchMedia("(pointer: fine)").matches ? box : heading)?.focus({
-            preventScroll: true,
-          });
-        }}><Plus size={16} aria-hidden="true" />New conversation</button
-      >
-      {#if session.saving}
-        <button
-          class="link-button"
-          aria-expanded={history}
-          onclick={() => {
-            history = !history;
-            if (history) void session.loadList();
-          }}><History size={16} aria-hidden="true" />Your conversations</button
-        >
-      {/if}
-      <button class="link-button" onclick={openFullPage}
-        ><ArrowUpRight size={16} aria-hidden="true" />Open full page</button
-      >
     </div>
   </header>
 
@@ -142,7 +161,7 @@
       <section class="stack" aria-labelledby="ask-panel-history">
         <div class="title-row">
           <h3 id="ask-panel-history">Your conversations</h3>
-          <button class="link-button" onclick={() => (history = false)}>
+          <button class="link-button" onclick={returnToAsking}>
             <ArrowLeft size={16} aria-hidden="true" />Back to asking
           </button>
         </div>
@@ -151,7 +170,7 @@
           current={session.conversationId}
           loaded={session.listLoaded}
           onOpen={async (id) => {
-            if (await session.openConversation(id)) history = false;
+            if (await session.openConversation(id)) await returnToAsking();
           }}
           onDeleteAll={async () => {
             await deleteAllConversations(session);

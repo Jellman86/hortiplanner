@@ -54,6 +54,8 @@ export const helpCopy = {
   ask: {
     panelIntro:
       "Ask about this screen, your plants or the nursery's records. Ask Hortiplanner never changes a record, and it can be wrong, so check before you act on an answer.",
+    buyingPrivacy:
+      "When finance sharing is off or you cannot see purchases, Hortiplanner sends and keeps only the screen name Buying as page context.",
     notKept:
       "Your conversations aren't kept here, because other people can sign in this way on this device. Sign in with your own password, passkey or staff login to keep them.",
   },

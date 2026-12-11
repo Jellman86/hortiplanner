@@ -454,6 +454,52 @@ public sealed class AssistantTests(PostgresFixture database)
         Assert.DoesNotContain("Use short paragraphs or a short list", system, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Buying", false)]
+    [InlineData("PurchaseDetail", false)]
+    [InlineData("PurchaseDetail", true)]
+    public async Task Buying_context_is_removed_when_the_asker_cannot_share_purchases(string screenKind, bool asStaff)
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, forStaff: asStaff, shareBusinessData: asStaff);
+        var asker = asStaff ? nursery.Staff : nursery.Owner;
+        var supplierId = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Example Seeds", supplies = "Seed" });
+        var purchaseId = await AddAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = new DateOnly(2026, 3, 3),
+            lines = new[] { new { description = "Lavender seed", quantity = 2, netCost = 24m, vat = 0m, kind = "Seed" } },
+        });
+
+        using var asked = await asker.PostAsJsonAsync(Route("/api/assistant/ask"), new
+        {
+            messages = new[] { new { role = "user", text = "What needs checking?" } },
+            screenKind,
+            page = "Purchase from Example Seeds (3 Mar 2026)",
+            showing = "Filtered to unpaid, searching 'Example Seeds'",
+            about = screenKind is "PurchaseDetail" ? new { purchaseId } : null,
+        }, Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        Assert.NotEmpty(openRouter.Questions);
+        Assert.All(openRouter.Questions, question =>
+        {
+            Assert.Contains("The person is on the Buying screen.", question.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("Example Seeds", question.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("Filtered to unpaid", question.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(purchaseId.ToString(), question.Body, StringComparison.Ordinal);
+        });
+
+        var id = Json(await asked.Content.ReadAsStringAsync(Cancellation)).GetProperty("conversationId").GetGuid();
+        using var kept = await asker.GetAsync(Route($"/api/assistant/conversations/{id}"), Cancellation);
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+        var details = Json(await kept.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("aboutKind").ValueKind);
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("aboutLabel").ValueKind);
+        Assert.Equal("Buying", details.GetProperty("messages")[0].GetProperty("askedFrom").GetString());
+    }
+
     internal static async Task<PretendOpenRouter> SetUpAsync(
         TwoPersonNursery nursery,
         PretendOpenRouter openRouter,

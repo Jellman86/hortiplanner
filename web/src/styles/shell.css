@@ -816,6 +816,7 @@ button.danger:hover:not(:disabled) {
 }
 
 .ask-panel {
+  container: ask-panel / inline-size;
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 6;
@@ -855,6 +856,11 @@ dialog.ask-panel:not([open]) {
 }
 
 .ask-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
   padding-top: max(0.65rem, env(safe-area-inset-top));
   border-bottom: 1px solid var(--line);
 }
@@ -864,39 +870,54 @@ dialog.ask-panel:not([open]) {
   border-top: 1px solid var(--line);
 }
 
-.ask-panel-title,
-.ask-panel-title h2,
+.ask-panel-header h2,
 .ask-panel-actions {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.25rem;
 }
 
-.ask-panel-title {
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-
-.ask-panel-title h2 {
+.ask-panel-header h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
 }
 
 .ask-panel-actions {
-  align-items: stretch;
+  margin-inline-start: auto;
 }
 
-/* As wide as their words, sharing what's left, so all three stay on one line of words on most phones. */
 .ask-panel-actions .link-button {
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-self: stretch;
-  gap: 0.25rem;
-  min-height: 52px;
-  padding: 0.35rem 0.3rem;
-  font-size: 0.8rem;
-  line-height: 1.2;
-  white-space: normal;
+  width: auto;
+  align-self: center;
+  padding-inline: 0.4rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.ask-panel-actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 639px) {
+  .ask-panel-actions span,
+  .ask-panel-header h2 svg {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
+}
+
+@container ask-panel (width < 365px) {
+  .ask-panel-actions span {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
 }
 
 .ask-panel :is(button, .ask-camera, a.small-button) {
@@ -937,6 +958,22 @@ dialog.ask-panel:not([open]) {
   border: 0;
   padding: 0;
   box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .ask-panel .ask-composer:has(.ask-context) {
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context):focus-within {
+    border-color: var(--focus);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context) textarea {
+    border-color: transparent;
+  }
 }
 
 .ask-panel .ask-context {

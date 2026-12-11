@@ -113,7 +113,7 @@ Before keeping real nursery records in Hortiplanner:
 
 ## Optional: enable Ask Hortiplanner
 
-In **Settings** > **AI assistant**, add an OpenRouter API key and choose a model. Check that **AI assistant** is on in **Settings** > **Features**. To verify the setup, choose **Ask Hortiplanner** in the top bar. It opens a panel on the page you are using. The panel’s **Open full page** button takes you to the conversation, spend and privacy information. [Read the daily work guide](../usage/daily-work.md#ask-hortiplanner).
+In **Settings** > **AI assistant**, add an OpenRouter API key and choose a model. Check that **AI assistant** is on in **Settings** > **Features**. To verify the setup, choose **Ask Hortiplanner** in the top bar. It opens a panel on the page you are using. The panel’s **Open full page** button takes you to the conversation, spend and privacy information. [Read the daily work guide](../usage/daily-work.md#ask-hortiplanner). Finance sharing is off by default. When it is off, questions from the purchases list or a purchase use only “Buying” as their page context.
 
 ## Next steps
 

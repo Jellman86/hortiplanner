@@ -9251,6 +9251,12 @@
               "null",
               "string"
             ]
+          },
+          "screenKind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -1504,6 +1504,7 @@
     }
   };
   describePage(() => ({
+    screenKind: "Buying",
     page: "Buying",
     showing: purchasesShowing({
       shared: assistant.canAskBusinessData,

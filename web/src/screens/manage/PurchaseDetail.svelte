@@ -394,6 +394,7 @@
     ),
   );
   describePage(() => ({
+    screenKind: "PurchaseDetail",
     page: purchasePage(subject.title, assistant.canAskBusinessData),
     about: subject,
     showing: null,

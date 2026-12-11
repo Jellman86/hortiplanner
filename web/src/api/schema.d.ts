@@ -10682,6 +10682,7 @@ export interface components {
             conversationId?: null | string;
             page?: null | string;
             showing?: null | string;
+            screenKind?: null | string;
         };
         AskSource: {
             kind: string;

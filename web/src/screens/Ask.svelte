@@ -106,7 +106,7 @@
     plant health checks, notes as they were typed, and the photos you add or ask
     about. {assistant.canAskBusinessData
       ? "For this owner session, financial sharing is turned on, so Money ledgers, purchases, trade invoice summaries, batch costs, supplier contact details and issued passports can also go with your question. Staff names, map coordinates, and customer emails, phone numbers or postal addresses are never sent."
-      : "It is never sent customers, money, purchases, invoices, batch costs, where places are on the map, or who recorded the work."}{saving
+      : `It is never sent customers, money, purchases, invoices, batch costs, where places are on the map, or who recorded the work. ${helpCopy.ask.buyingPrivacy}`}{saving
       ? " When you carry on a conversation, its earlier questions and answers go too, and if you mention something from before, Ask Hortiplanner can look through your own earlier conversations for it."
       : ""}
   </p>

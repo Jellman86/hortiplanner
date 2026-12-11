@@ -217,6 +217,37 @@ describe("kept conversations", () => {
     expect(asking.title).toBe("Trays");
   });
 
+  it.each(["ask", "start again", "open another"])(
+    "ignores a delayed history response after the user chooses to %s",
+    async (action) => {
+      assistant.savesConversations = true;
+      const old = { id: "old", title: "Old conversation", messages: [] };
+      const next = { id: "next", title: "Next conversation", messages: [] };
+      let finishOld!: () => void;
+      reply = () =>
+        new Promise((resolve) => {
+          finishOld = () => resolve({ data: old, status: 200 });
+        });
+      const asking = session();
+      const pending = asking.openConversation(old.id);
+
+      reply = async ({ path }) => ({
+        data: path.startsWith("POST") ? answer : next,
+        status: 200,
+      });
+      if (action === "ask") await asking.ask("A new question?");
+      if (action === "start again") asking.startAgain();
+      if (action === "open another") await asking.openConversation(next.id);
+
+      finishOld();
+      expect(await pending).toBe(false);
+      expect(asking.conversationId).toBe(action === "open another" ? next.id : null);
+      expect(asking.lines.map((line) => line.text)).toEqual(
+        action === "ask" ? ["A new question?", answer.answer] : [],
+      );
+    },
+  );
+
   it("open with where each question was asked from", async () => {
     assistant.savesConversations = true;
     reply = async () => ({
