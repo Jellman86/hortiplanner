@@ -66,6 +66,7 @@
     initialLifecycle = null,
     initialStage = null,
     initialPlaceId = null,
+    backToPlaceId = null,
     onBackToPlace,
     onBack,
     onStartBatch,
@@ -83,6 +84,8 @@
     initialStage?: LifecycleStageFilter | null;
     /** A place to show when opened from its page: only crops growing in it and in the places inside it. */
     initialPlaceId?: string | null;
+    /** The place whose page opened this, which Back returns to: not always the place being shown. */
+    backToPlaceId?: string | null;
     /** Returns to the place's page, when that page opened this. */
     onBackToPlace?: () => void;
     onBack: () => void;
@@ -119,6 +122,7 @@
   // svelte-ignore state_referenced_locally
   let placeId = $state(initialPlaceId ?? "");
   let places = $state<Place[]>([]);
+  let placesLoaded = $state(false);
   let wizardOpen = $state(false);
   let mobileToolsOpen = $state(false);
   // List, cards or table, as this device last chose. A narrow screen always shows the list.
@@ -154,12 +158,23 @@
   const placesById = $derived(new Map(places.map((item) => [item.id, item])));
   const place = $derived(placeId ? placesById.get(placeId) : undefined);
   const cameFrom = $derived(
-    initialPlaceId ? placesById.get(initialPlaceId) : undefined,
+    backToPlaceId ? placesById.get(backToPlaceId) : undefined,
   );
-  // A crop is in a place when any of its trays stands there or in a place inside it.
+  // A crop is in a place when any of its trays stands there or in a place inside it. Until the places are known there's
+  // no telling what's inside the chosen one, so the list waits unfiltered rather than showing too little.
   const within = $derived(
-    placeId ? withEverythingInside(placeId, places) : null,
+    placeId && placesLoaded ? withEverythingInside(placeId, places) : null,
   );
+
+  // A place no longer in use, or gone, can't be shown: say so and show every place.
+  $effect(() => {
+    if (!placesLoaded || !placeId) return;
+    const chosen = placesById.get(placeId);
+    if (!chosen || chosen.archived) {
+      placeId = "";
+      notice = "That place is no longer in use, so all places are shown.";
+    }
+  });
   const inPlace = $derived(
     within
       ? items.filter((item) =>
@@ -222,7 +237,10 @@
   // The places, for telling what's inside the chosen one. Without them the list still shows, unfiltered by place.
   async function loadPlaces() {
     const { data } = await api.GET("/api/locations");
-    if (data) places = data;
+    if (data) {
+      places = data;
+      placesLoaded = true;
+    }
   }
 
   async function loadList(forStage: LifecycleStageFilter = stageFilter) {

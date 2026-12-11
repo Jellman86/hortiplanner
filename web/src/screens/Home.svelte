@@ -1235,6 +1235,7 @@
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
       lifecyclePlaceId={view.lifecyclePlaceId ?? null}
+      backToPlaceId={view.fromPlace?.id ?? null}
       onBackToPlace={view.fromPlace
         ? () => {
             if (view.name === "manage" && view.fromPlace)

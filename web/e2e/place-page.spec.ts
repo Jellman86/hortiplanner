@@ -563,3 +563,51 @@ test("a busy place shows its biggest crops first, and the rest behind a button",
   await expect(page.getByText("Showing all 6 crops.")).toBeVisible();
   expect(await noSidewaysScroll(page)).toBe(true);
 });
+
+test("Production says when the place it was showing is no longer in use", async ({
+  page,
+}) => {
+  await page.addInitScript((placeId) => {
+    if (!history.state)
+      history.replaceState(
+        {
+          view: {
+            name: "manage",
+            section: "lifecycles",
+            lifecyclePlaceId: placeId,
+          },
+        },
+        "",
+      );
+  }, nurseryId(99));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(
+    page.getByText("That place is no longer in use, so all places are shown."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Place", exact: true }),
+  ).toHaveValue("");
+  await expect(page.locator(".lifecycle-row-card")).toHaveCount(3);
+});
+
+test("Back from Production names the place that opened it, whichever place is shown", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlaces(page);
+  await placeRow(page, "Greenhouse 2").click();
+  await page
+    .getByRole("button", { name: "Open in Production" })
+    .first()
+    .click();
+  const picker = page.getByRole("combobox", { name: "Place", exact: true });
+  await picker.selectOption(bench2);
+  await page.getByRole("button", { name: /Trays & bulk work/ }).click();
+  await page.getByRole("button", { name: "Back to Production" }).click();
+  await expect(picker).toHaveValue(bench2);
+  await page.getByRole("button", { name: "Back to Greenhouse 2" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Greenhouse 2",
+  );
+});

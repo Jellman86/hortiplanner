@@ -42,6 +42,7 @@
     lifecycleRef = null,
     lifecycleStage = null,
     lifecyclePlaceId = null,
+    backToPlaceId = null,
     onBackToPlace,
     onOpenTraysIn,
     onSection,
@@ -71,6 +72,8 @@
     lifecycleStage?: LifecycleStageFilter | null;
     /** A place to filter Production to, such as the one whose page opened it. */
     lifecyclePlaceId?: string | null;
+    /** The place whose page opened Production. */
+    backToPlaceId?: string | null;
     /** Returns to the place whose page opened Production. */
     onBackToPlace?: () => void;
     /** Opens Trays & bulk work showing what's in a place. */
@@ -174,6 +177,7 @@
     initialLifecycle={linkedLifecycle ?? lifecycleRef}
     initialStage={lifecycleStage}
     initialPlaceId={lifecyclePlaceId}
+    {backToPlaceId}
     {onBackToPlace}
     onBack={back}
     {onStartBatch}
