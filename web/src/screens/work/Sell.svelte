@@ -25,6 +25,7 @@
     owner = false,
     onDone,
     onCancel,
+    onCount,
   }: {
     container: Schemas["ContainerResponse"];
     /** When the sale was, if not just now. */
@@ -33,6 +34,8 @@
     owner?: boolean;
     onDone: (message: string, eventId: string) => void;
     onCancel: () => void;
+    /** Opens Count for this tray, when it hasn't been counted yet. */
+    onCount?: () => void;
   } = $props();
 
   const mostEach = 9999.99;
@@ -160,6 +163,11 @@
         This tray hasn't been counted yet, so please count it before recording a
         sale.
       </p>
+      {#if onCount}
+        <div>
+          <button type="button" onclick={onCount}>Count this tray</button>
+        </div>
+      {/if}
     {:else}
       <form class="stack" onsubmit={record}>
         <p>How many were sold from this tray?</p>

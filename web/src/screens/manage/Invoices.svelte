@@ -567,7 +567,9 @@
                       <option value="">Not from a tray</option>
                       {#each traysOf(line.plantId) as tray (tray.containerId)}
                         <option value="{tray.containerId}|{tray.batchId}"
-                          >{tray.labelCode} · {tray.quantity} there{tray.locationName
+                          >{tray.labelCode}{tray.potSizeName
+                            ? ` · ${tray.potSizeName}`
+                            : ""} · {tray.quantity} there{tray.locationName
                             ? ` · ${tray.locationName}`
                             : ""}</option
                         >
