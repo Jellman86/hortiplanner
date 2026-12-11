@@ -221,6 +221,7 @@ internal static partial class WorkEndpoints
             Kind = request.ContainerKind,
             Trays = request.Trays,
             CellsPerTray = request.CellsPerTray,
+            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, counted ? request.Quantity : null),
         };
 
         var type = request.Source switch
@@ -505,7 +506,8 @@ internal static partial class WorkEndpoints
             stage?.Since,
             (await StartsAsync([container.Id], db, cancellationToken)).TryGetValue(container.Id, out var startedAt) ? startedAt : null,
             container.Trays,
-            container.CellsPerTray));
+            container.CellsPerTray,
+            container.CellsUsed));
     }
 
     /// <summary>When each container was started: its earliest work that still stands. Work can't be dated before it.</summary>
@@ -572,7 +574,8 @@ internal static partial class WorkEndpoints
                 stage?.Since,
                 starts.TryGetValue(container.Id, out var startedAt) ? startedAt : null,
                 container.Trays,
-                container.CellsPerTray);
+                container.CellsPerTray,
+                container.CellsUsed);
         });
     }
 
@@ -757,6 +760,7 @@ internal static partial class WorkEndpoints
             Kind = request.ContainerKind,
             Trays = request.Trays,
             CellsPerTray = request.CellsPerTray,
+            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, request.Quantity),
         };
         var work = BuildTransferEvent(id, request, user, target.Id, locationId, isNotCounted);
         db.Add(target);
@@ -998,6 +1002,7 @@ internal static partial class WorkEndpoints
             }
         }
 
+        await TrayLayout.FollowCorrectionAsync(db, original, correction.Lines, cancellationToken);
         var result = await StoreSimpleAsync(store, correction, cancellationToken);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
@@ -1036,6 +1041,7 @@ internal static partial class WorkEndpoints
                 ContainerKind = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => (ContainerKind?)c.Kind).FirstOrDefault(),
                 Trays = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.Trays).FirstOrDefault(),
                 CellsPerTray = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.CellsPerTray).FirstOrDefault(),
+                CellsUsed = db.Containers.Where(c => c.Id == e.ContainerId).Select(c => c.CellsUsed).FirstOrDefault(),
                 e.LocationId,
                 LocationName = db.Locations.Where(l => l.Id == e.LocationId).Select(l => l.Name).FirstOrDefault(),
                 e.PotSizeId,
@@ -1063,7 +1069,8 @@ internal static partial class WorkEndpoints
                 lines[row.Id].ToList(),
                 row.RecordedBy,
                 row.Trays,
-                row.CellsPerTray));
+                row.CellsPerTray,
+                row.CellsUsed));
     }
 
     private static async Task<ILookup<Guid, RecentLine>> LoadRecentLinesAsync(List<Guid> eventIds, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -1202,7 +1209,8 @@ internal static partial class WorkEndpoints
         DateTimeOffset? StageSince,
         DateTimeOffset? StartedAt = null,
         decimal? Trays = null,
-        int? CellsPerTray = null);
+        int? CellsPerTray = null,
+        int? CellsUsed = null);
 
     internal sealed record RecentLine(
         Guid ContainerId,
@@ -1233,5 +1241,6 @@ internal static partial class WorkEndpoints
         IReadOnlyList<RecentLine> Lines,
         string? RecordedBy,
         decimal? Trays = null,
-        int? CellsPerTray = null);
+        int? CellsPerTray = null,
+        int? CellsUsed = null);
 }

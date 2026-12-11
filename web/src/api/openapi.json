@@ -10867,6 +10867,15 @@
               "string"
             ],
             "format": "int32"
+          },
+          "cellsUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -18648,6 +18657,15 @@
               "string"
             ],
             "format": "int32"
+          },
+          "cellsUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -19078,6 +19096,15 @@
             "format": "double"
           },
           "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cellsUsed": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",

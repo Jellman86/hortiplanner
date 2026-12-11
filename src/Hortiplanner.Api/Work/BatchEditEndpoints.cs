@@ -583,7 +583,6 @@ internal static class BatchEditEndpoints
         {
             return TypedResults.Conflict(new EditRefused("StartLocked"));
         }
-
         var original = start.Event;
         var undo = new Event { Id = Guid.CreateVersion7(), Type = EventType.Corrected, OccurredAt = clock.GetUtcNow(), RecordedBy = userId, ContainerId = original.ContainerId, CorrectsEventId = original.Id };
 
@@ -610,6 +609,7 @@ internal static class BatchEditEndpoints
             return TypedResults.Conflict(new EditRefused(restarted == AppendResult.OnSite || undone == AppendResult.OnSite ? "OnSite" : "StartLocked"));
         }
 
+        await TrayLayout.FollowCorrectionAsync(db, original, again.Lines, cancellationToken);
         NoteStartChanges(changes, start.At, startedAt, start.Quantity, quantity);
         return null;
     }

@@ -851,6 +851,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cells_per_tray");
 
+                    b.Property<int?>("CellsUsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("cells_used");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -882,6 +886,8 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("containers", null, t =>
                         {
                             t.HasCheckConstraint("ck_containers_cells_per_tray", "cells_per_tray IS NULL OR cells_per_tray BETWEEN 2 AND 1000");
+
+                            t.HasCheckConstraint("ck_containers_cells_used", "cells_used IS NULL OR (cells_used BETWEEN 1 AND 100000 AND cells_per_tray IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_containers_kind", "kind IN ('Tray', 'PotGroup', 'BenchLot', 'GardenBed')");
 

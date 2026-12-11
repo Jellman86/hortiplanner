@@ -2,6 +2,7 @@
   // How the plants are laid out in trays: seed trays or module trays, the cells in each module tray, and how many trays.
   // Asked when a batch is started or plants are pricked out or potted on into a tray.
   import {
+    cellsUsedLine,
     commonCellSizes,
     fewestCells,
     mostCells,
@@ -35,6 +36,10 @@
   } = $props();
 
   const id = $props.id();
+  // With a count going into module trays, how many of their cells it fills.
+  const used = $derived(
+    modules ? cellsUsedLine(plants, trays, cellsPerTray) : null,
+  );
   const rememberedKey = "hortiplanner.cellsPerTray";
 
   function remembered(): number | null {
@@ -210,6 +215,12 @@
       >
     {/each}
   </div>
+  <!-- Always in the page, so a screen reader announces the line as it changes. -->
+  <div aria-live="polite">
+    {#if used}
+      <p class="cells-used" class:over={!used.fits}>{used.text}</p>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -253,6 +264,22 @@
 
   .chips button.wide {
     padding-inline: 1rem;
+  }
+
+  .cells-used {
+    margin: 0.15rem 0 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    background: var(--accent-surface);
+    color: var(--accent-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cells-used.over {
+    border: 1px solid color-mix(in srgb, var(--warning) 36%, var(--line));
+    background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+    color: var(--warning);
   }
 
   .custom-size input {

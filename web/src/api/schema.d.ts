@@ -11066,6 +11066,8 @@ export interface components {
             trays?: null | number | string;
             /** Format: int32 */
             cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         ConversationDetails: {
             /** Format: uuid */
@@ -12875,6 +12877,8 @@ export interface components {
             trays?: null | number | string;
             /** Format: int32 */
             cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         /** @enum {unknown} */
         ProductionStage: "Sown" | "Cuttings" | "BoughtIn" | "Germinated" | "PrickedOut" | "PottedOn" | "Ready" | null;
@@ -12984,6 +12988,8 @@ export interface components {
             trays?: null | number | string;
             /** Format: int32 */
             cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         RecentLine: {
             /** Format: uuid */

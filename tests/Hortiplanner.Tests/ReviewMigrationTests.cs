@@ -162,6 +162,84 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
         await db.Database.MigrateAsync(Cancellation);
     }
 
+    [Fact]
+    public async Task Module_tray_cells_used_backfill_requires_one_unambiguous_count()
+    {
+        await using var db = await database.CreateMigratedDatabaseAsync();
+        var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Tray backfill tester" };
+        var plant = new Plant { CommonName = "Cosmos" };
+        var batch = new Batch { PlantId = plant.Id, TraceabilityCode = "B-TRAY", Source = BatchSource.SeedLot, OriginCountry = "GB" };
+        db.AddRange(person, plant, batch);
+        await db.SaveChangesAsync(Cancellation);
+        await db.GetService<IMigrator>().MigrateAsync("20261210223552_AskedFromOnAssistantMessages", Cancellation);
+
+        var old = new OldTrays(db, person.Id, batch.Id);
+        var sown = await old.ContainerAsync("C-SOWN", 104);
+        var transferred = await old.ContainerAsync("C-TRANSFER", 104);
+        var uncounted = await old.ContainerAsync("C-UNCOUNTED", 104);
+        var ambiguous = await old.ContainerAsync("C-AMBIGUOUS", 104);
+        var seedTray = await old.ContainerAsync("C-SEED", null);
+        var corrected = await old.ContainerAsync("C-CORRECTED", 104);
+        var overfull = await old.ContainerAsync("C-OVERFULL", 104);
+        await old.WorkAsync(sown, "Sown", 210);
+        await old.WorkAsync(transferred, "PrickedOut", 52, sown);
+        await old.WorkAsync(uncounted, "Sown", 0);
+        await old.WorkAsync(uncounted, "StockCounted", 210);
+        await old.WorkAsync(ambiguous, "Sown", 210);
+        await old.WorkAsync(ambiguous, "Received", 50);
+        await old.WorkAsync(seedTray, "Sown", 100);
+        await old.CorrectAsync(corrected, await old.WorkAsync(corrected, "Sown", 200));
+        await old.WorkAsync(overfull, "Sown", 500);
+
+        await db.Database.MigrateAsync(Cancellation);
+
+        var counts = await db.Containers.ToDictionaryAsync(c => c.Id, c => c.CellsUsed, Cancellation);
+        Assert.Equal(210, counts[sown]);
+        Assert.Equal(52, counts[transferred]);
+        Assert.Null(counts[uncounted]);
+        Assert.Null(counts[ambiguous]);
+        Assert.Null(counts[seedTray]);
+        Assert.Null(counts[corrected]);
+        Assert.Null(counts[overfull]);
+
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+            db.Database.ExecuteSqlAsync($"UPDATE containers SET cells_used = 1 WHERE id = {seedTray}", Cancellation));
+        Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, error.SqlState);
+        Assert.Equal("ck_containers_cells_used", error.ConstraintName);
+    }
+
+    /// <summary>Trays and work written as the schema stood before cells used, for the backfill to read.</summary>
+    private sealed class OldTrays(HortiplannerDbContext db, Guid personId, Guid batchId)
+    {
+        public async Task<Guid> ContainerAsync(string label, int? cellsPerTray)
+        {
+            var id = Guid.CreateVersion7();
+            await db.Database.ExecuteSqlAsync($"INSERT INTO containers (id, label_code, kind, trays, cells_per_tray) VALUES ({id}, {label}, 'Tray', 2.5, {cellsPerTray})", Cancellation);
+            return id;
+        }
+
+        public async Task<Guid> WorkAsync(Guid target, string type, int count, Guid? source = null)
+        {
+            var id = Guid.CreateVersion7();
+            await db.Database.ExecuteSqlAsync(
+                $$"""
+                INSERT INTO events (id, type, occurred_at, recorded_by, container_id, payload)
+                VALUES ({{id}}, {{type}}, now(), {{personId}}, {{target}}, '{}')
+                """,
+                Cancellation);
+            await db.Database.ExecuteSqlAsync($"INSERT INTO event_lines (event_id, container_id, batch_id, quantity_change) VALUES ({id}, {target}, {batchId}, {count})", Cancellation);
+            if (source is { } from)
+            {
+                await db.Database.ExecuteSqlAsync($"INSERT INTO event_lines (event_id, container_id, batch_id, quantity_change) VALUES ({id}, {from}, {batchId}, {-count})", Cancellation);
+            }
+
+            return id;
+        }
+
+        public Task<int> CorrectAsync(Guid target, Guid mistaken) =>
+            db.Database.ExecuteSqlAsync($"INSERT INTO events (id, type, occurred_at, recorded_by, container_id, corrects_event_id, payload) VALUES ({Guid.CreateVersion7()}, 'Corrected', now(), {personId}, {target}, {mistaken}, '{{}}')", Cancellation);
+    }
+
     private static async Task<Guid> InsertLegacySeedStockAsync(HortiplannerDbContext db, string description, Guid plantId, Guid createdBy)
     {
         var id = Guid.CreateVersion7();

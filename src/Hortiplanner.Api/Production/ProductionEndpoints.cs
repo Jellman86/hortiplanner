@@ -28,7 +28,7 @@ internal static class ProductionEndpoints
 
         var containers = await db.Containers
             .Where(container => containerIds.Contains(container.Id))
-            .ToDictionaryAsync(container => container.Id, container => (container.LabelCode, container.Kind, container.Trays, container.CellsPerTray), cancellationToken);
+            .ToDictionaryAsync(container => container.Id, container => (container.LabelCode, container.Kind, container.Trays, container.CellsPerTray, container.CellsUsed), cancellationToken);
         var batches = await FindBatchesAsync(batchIds, db, cancellationToken);
         var stages = await FindStagesAsync(containerIds, db, cancellationToken);
         var places = await store.GetPlacementsAsync(containerIds, cancellationToken);
@@ -64,7 +64,8 @@ internal static class ProductionEndpoints
                 batch.Purpose,
                 container.Kind,
                 container.Trays,
-                container.CellsPerTray);
+                container.CellsPerTray,
+                container.CellsUsed);
         })];
     }
 
@@ -146,6 +147,7 @@ internal static class ProductionEndpoints
 
     /// <param name="Trays">How many seed or module trays it was laid out in, when that was recorded.</param>
     /// <param name="CellsPerTray">The cells in each module tray, or null for seed trays.</param>
+    /// <param name="CellsUsed">The exact number of cells used when the module trays were filled, if known.</param>
     internal sealed record ProductionRow(
         Guid ContainerId,
         string LabelCode,
@@ -168,5 +170,6 @@ internal static class ProductionEndpoints
         BatchPurpose Purpose = BatchPurpose.ForSale,
         ContainerKind ContainerKind = ContainerKind.Tray,
         decimal? Trays = null,
-        int? CellsPerTray = null);
+        int? CellsPerTray = null,
+        int? CellsUsed = null);
 }

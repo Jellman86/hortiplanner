@@ -106,6 +106,7 @@
           container.cellsPerTray == null
             ? null
             : Number(container.cellsPerTray),
+          container.cellsUsed,
         )
       : null,
   );
