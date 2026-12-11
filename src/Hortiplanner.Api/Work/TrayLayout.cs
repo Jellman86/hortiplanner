@@ -42,7 +42,8 @@ internal static class TrayLayout
         if (cellsPerTray is { } size && cellsUsed is { } used)
         {
             var unit = used == 1 ? "cell" : "cells";
-            return FormattableString.Invariant($"{used} {unit} used in {amount} {kind}{plural} of {size}");
+            var usedText = used.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
+            return FormattableString.Invariant($"{usedText} {unit} used in {amount} {kind}{plural} of {size}");
         }
 
         var cells = cellsPerTray is { } each ? $" of {each.ToString(CultureInfo.InvariantCulture)} cells" : "";

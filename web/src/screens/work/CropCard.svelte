@@ -47,7 +47,7 @@
     const [line] = tray.lines;
     const kind = line.containerKind ?? "Tray";
     return [
-      trayLayoutShort(line.trays, line.cellsPerTray, line.cellsUsed) ??
+      trayLayoutShort(line.trays, line.cellsPerTray) ??
         (kind === "Tray" ? null : containerKindLabel(kind)),
       insideName(line.locationId, here, places),
       tray.shared ? "shared with other plants" : null,

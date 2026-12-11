@@ -62,6 +62,9 @@ describe("cells used", () => {
       "52 cells used in half a module tray of 104",
     );
     expect(trayLayoutShort(0.5, null, 52)).toBe("Half a seed tray");
+    expect(trayLayoutShort(25, 104, 2100)).toBe(
+      "2,100 cells used in 25 module trays of 104",
+    );
   });
 
   it.each([
@@ -72,7 +75,7 @@ describe("cells used", () => {
       1200,
       2,
       104,
-      "1,200 plants need more cells than the 208 in 2 trays. Add trays, or check the count.",
+      "1,200 plants won't fit in 2 trays of 104 cells. Add trays, or check the count.",
       false,
     ],
   ])(

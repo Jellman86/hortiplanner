@@ -33,7 +33,7 @@ export function trayLayoutShort(
   const trayWords = `${amount} ${kind}${plural}${cells}`;
   if (cellsPerTray == null || cellsUsed == null) return trayWords;
   const used = Number(cellsUsed);
-  return `${used} ${used === 1 ? "cell" : "cells"} used in ${trayWords.replace(/^Half/, "half")}`;
+  return `${used.toLocaleString("en-GB")} ${used === 1 ? "cell" : "cells"} used in ${trayWords.replace(/^Half/, "half")}`;
 }
 
 /**
@@ -62,7 +62,7 @@ export function cellsUsedLine(
     };
   }
   return {
-    text: `${plantsText} plants need more cells than the ${capacityText} in ${inTrays}. Add trays, or check the count.`,
+    text: `${plantsText} plants won't fit in ${inTrays} of ${cellsPerTray.toLocaleString("en-GB")} cells. Add trays, or check the count.`,
     fits: false,
   };
 }

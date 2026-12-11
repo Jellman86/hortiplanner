@@ -123,7 +123,7 @@ test("pricking out into module trays records the trays and their cells", async (
   await page.getByRole("button", { name: "Half a tray fewer" }).click();
   await expect(
     page.getByText(
-      "150 plants need more cells than the 104 in 1 tray. Add trays, or check the count.",
+      "150 plants won't fit in 1 tray of 104 cells. Add trays, or check the count.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Half a tray more" }).click();

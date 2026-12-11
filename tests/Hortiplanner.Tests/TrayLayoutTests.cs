@@ -187,6 +187,7 @@ public sealed class TrayLayoutTests(PostgresFixture database)
 
     [Theory]
     [InlineData(2.5, 104, 210, "210 cells used in 2½ module trays of 104")]
+    [InlineData(25.0, 104, 2100, "2,100 cells used in 25 module trays of 104")]
     [InlineData(0.5, 104, 52, "52 cells used in half a module tray of 104")]
     [InlineData(0.5, 104, 1, "1 cell used in half a module tray of 104")]
     [InlineData(1.5, 104, null, "In 1½ module trays of 104 cells")]
