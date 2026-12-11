@@ -245,6 +245,8 @@ test("keyboard focus returns to asking from history or a saved conversation", as
     route.fulfill({ json: { ...saved, messages: [] } }),
   );
   await page.goto("/");
+  // Record work puts the cursor here once it has loaded, which would otherwise take the key press from the button.
+  await expect(page.getByLabel("Scan a label")).toBeFocused();
   await askButton(page).press("Enter");
   const panel = panelDialog(page);
   const history = panel.getByRole("button", { name: "Your conversations" });
