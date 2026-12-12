@@ -99,6 +99,7 @@ internal static partial class WorkEndpoints
                 AppendResult.NotInContainer => Refused("NotInContainer"),
                 AppendResult.BeforeStart => Refused("BeforeStart"),
                 AppendResult.PlaceUnavailable => TypedResults.BadRequest(),
+                AppendResult.SeedOnly => Refused("SeedOnly", "Trays cannot stand in a seed store or seed box. Choose another place."),
                 AppendResult.OnSite => move ? TypedResults.BadRequest() : Refused("OnSite"),
                 _ => Refused("BelowZero"),
             };
@@ -1039,7 +1040,7 @@ internal static partial class WorkEndpoints
             };
             if (await store.AppendAsync(undoCount, cancellationToken) is var undone and not (AppendResult.Stored or AppendResult.AlreadyStored))
             {
-                return undone == AppendResult.PlaceUnavailable ? TypedResults.BadRequest() : Refused(undone == AppendResult.OnSite ? "OnSite" : "BelowZero");
+                return undone == AppendResult.PlaceUnavailable ? TypedResults.BadRequest() : Refused(undone == AppendResult.SeedOnly ? "SeedOnly" : undone == AppendResult.OnSite ? "OnSite" : "BelowZero");
             }
         }
         if (original.Type == EventType.Sown && correction.Lines.Count == 0 && original.Lines.Count > 0)

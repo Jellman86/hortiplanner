@@ -52,6 +52,7 @@
     onOpenTray,
     onMoveTraysHere,
     onSeeInProduction,
+    onSeeSeed,
     onCheckHealth,
     onNewCustomer,
     onOpenNurseryDetails,
@@ -93,6 +94,7 @@
     onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
     /** Opens Production showing the crops growing in a place. */
+    onSeeSeed: (placeId: string, seedStockId?: string) => void;
     onSeeInProduction: (placeId: string) => void;
     /** Opens Customers, ready to add one, from an invoice with nobody to send it to. */
     onNewCustomer?: () => void;
@@ -202,6 +204,7 @@
 {:else if open === "seed-stock"}
   <SeedStock
     {isOwner}
+    initialPlaceId={placeId}
     seedStockId={linkedSeedStockId ?? seedStockId}
     onBack={back}
     {onStartBatch}
@@ -253,6 +256,7 @@
     {onOpenTray}
     onOpenPlant={openPlant}
     {onSeeInProduction}
+    {onSeeSeed}
     {onMoveTraysHere}
     {onCheckHealth}
     {onAsk}

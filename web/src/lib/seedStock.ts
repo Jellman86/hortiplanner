@@ -141,6 +141,7 @@ export function filterSeedStock(
     filter: SeedStockFilter;
     query: string;
     locationId: string;
+    within?: Set<string>;
     todayIso: string;
   },
 ): SeedStockItem[] {
@@ -159,7 +160,13 @@ export function filterSeedStock(
     if (options.filter === "finished" && isActiveSeedStock(item)) {
       return false;
     }
-    if (options.locationId && item.locationId !== options.locationId) {
+    if (
+      options.locationId &&
+      !(
+        options.within?.has(item.locationId ?? "") ??
+        item.locationId === options.locationId
+      )
+    ) {
       return false;
     }
     if (needle) {
@@ -168,6 +175,7 @@ export function filterSeedStock(
         item.botanicalName,
         item.description,
         item.supplierName,
+        item.locationPath,
         item.locationName,
         item.sourceReference,
         item.notes,

@@ -280,7 +280,7 @@ internal static class InvoiceEndpoints
             // The plants must go back, or there's no credit note: nothing is committed without them.
             if (await store.AppendAsync(putBack, cancellationToken) is var putBackResult and not (AppendResult.Stored or AppendResult.AlreadyStored))
             {
-                return TypedResults.Conflict(new IssueRefused(putBackResult == AppendResult.OnSite ? "PlantsOnSite" : "PlantsNotPutBack"));
+                return TypedResults.Conflict(new IssueRefused(putBackResult == AppendResult.SeedOnly ? "SeedOnly" : putBackResult == AppendResult.OnSite ? "PlantsOnSite" : "PlantsNotPutBack"));
             }
         }
 

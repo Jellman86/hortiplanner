@@ -1080,7 +1080,7 @@ async function runUpgradedScreenAudit(
     `Seed In stock pill (${tag})`,
   );
 
-  // Seed stock uses cards below container 56rem (375, 390, 768, 1024 with sidebar)
+  // The default list keeps a single column at every width.
   const card0 = await expectInsideWidth(
     stockCards.nth(0),
     width,
@@ -1091,24 +1091,22 @@ async function runUpgradedScreenAudit(
     width,
     `Seed card 1 (${tag})`,
   );
-  if (isPhone) {
-    expect(card1.y).toBeGreaterThan(card0.y + card0.height - 2);
-  } else {
-    expect(Math.abs(card0.y - card1.y)).toBeLessThanOrEqual(2);
-  }
+  expect(card1.y).toBeGreaterThan(card0.y + card0.height - 2);
+  const tomato = stockCards.filter({ hasText: "Tomato 'Moneymaker'" });
+  await tomato.getByRole("button", { name: "More", exact: true }).click();
   await expectTouchHeight(
-    stockCards.nth(0).getByRole("button", { name: "Sow from this" }),
+    tomato.getByRole("button", { name: "Sow from this" }),
     `Seed card Sow from this (${tag})`,
   );
   await expectTouchHeight(
-    stockCards.nth(0).getByRole("button", { name: "Open details" }),
+    tomato.getByRole("button", { name: "Open details" }),
     `Seed card Open details (${tag})`,
   );
   if (withA11y) {
     await expectAccessible(page, `Seed stock (${tag})`);
   }
 
-  await stockCards.nth(0).getByRole("button", { name: "Open details" }).click();
+  await tomato.getByRole("button", { name: "Open details" }).click();
   await expect(
     page.getByRole("heading", { name: "Tomato 'Moneymaker'", exact: true }),
   ).toBeVisible();
@@ -1273,7 +1271,7 @@ test("phone portrait (390x844) renders all upgraded screens without overflow, cl
   await runUpgradedScreenAudit(page, 390, 844, true);
 });
 
-test("tablet portrait (768x1024) stacks Money analytics, grids Seed Stock and Suppliers 2-up and passes WCAG AA", async ({
+test("tablet portrait (768x1024) stacks Money analytics, lists Seed Stock and grids Suppliers 2-up and passes WCAG AA", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -1291,7 +1289,7 @@ test("tablet landscape (1024x768) keeps sidebar topbar, HubNav and upgraded scre
   await runUpgradedScreenAudit(page, 1024, 768, true);
 });
 
-test("tablet portrait iPad Air (834x1194) stacks Money analytics and renders 2-column Seed Stock and Suppliers cleanly", async ({
+test("tablet portrait iPad Air (834x1194) stacks Money analytics and lists Seed Stock and renders 2-column Suppliers cleanly", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 834, height: 1194 });

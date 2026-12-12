@@ -34,20 +34,7 @@ internal static partial class AssistantTools
             return (null, [], places);
         }
 
-        var within = new HashSet<Guid> { id };
-
-        // Everything inside it, however deep, each place once.
-        for (var added = true; added;)
-        {
-            added = false;
-
-            foreach (var place in places.Where(place => place.ParentId is { } parent && within.Contains(parent) && !within.Contains(place.Id)))
-            {
-                within.Add(place.Id);
-                added = true;
-            }
-        }
-
+        var within = Catalogue.PlacePaths.Within(id, places.Select(p => (p.Id, p.ParentId)));
         return (here, within, places);
     }
 

@@ -1,3 +1,4 @@
+import Box from "@lucide/svelte/icons/box";
 import Fence from "@lucide/svelte/icons/fence";
 import LandPlot from "@lucide/svelte/icons/land-plot";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
@@ -21,6 +22,8 @@ const icons: Partial<Record<NonNullable<PlaceKind>, typeof MapPin>> = {
   ColdFrame: Snowflake,
   SalesArea: Store,
   Area: LandPlot,
+  SeedBox: Box,
+  SeedStore: Warehouse,
 };
 
 export const placeIcon = (kind: PlaceKind): typeof MapPin =>

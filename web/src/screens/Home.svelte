@@ -846,6 +846,10 @@
     void tick().then(() => window.scrollTo({ top: 0 }));
   }
 
+  function seeSeed(placeId: string, seedStockId?: string) {
+    view = { name: "manage", section: "seed-stock", placeId, seedStockId };
+  }
+
   async function openPlace(code: string) {
     let places: Place[];
 
@@ -855,7 +859,7 @@
       places = rememberedPlaces() as Place[];
     }
 
-    const place = findPlaceByCode(code, places);
+    const place = findPlaceByCode(code, places, "open");
 
     if (place) {
       done = null;
@@ -1272,6 +1276,7 @@
   {#if view.name === "manage"}
     <Manage
       section={view.section}
+      onSeeSeed={seeSeed}
       startNew={view.startNew}
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
@@ -1369,9 +1374,10 @@
     {#key view.id}
       <PlaceView
         placeId={view.id}
+        onSeeSeed={seeSeed}
         said={view.said}
         onCheckHealth={checkHealthHere}
-        canManage={me.isOwner}
+        canManage={me.isOwner && !atBench}
         onBack={goHome}
         onOpenTray={(code) => open(code)}
         onOpenPlace={(id) => (view = { name: "place", id })}

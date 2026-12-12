@@ -11,7 +11,7 @@ internal sealed class Plant : IAudited, IArchivable
     /// <summary>Optional while recording work. Validated before a passport is issued.</summary>
     public string? BotanicalName { get; set; }
 
-    /// <summary>The species someone picked this from, if any. Holds the source and licence of its names and picture.</summary>
+    /// <summary>The species chosen by a person or matched by botanical name, if any. Holds the source and licence of its names and picture.</summary>
     public Guid? SpeciesId { get; set; }
 
     public string? Category { get; set; }

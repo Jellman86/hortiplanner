@@ -37,6 +37,8 @@ internal static partial class AssistantHelpDocs
         ["batches"] = "daily-work",
         ["purchases-and-seed-stock"] = "purchases-and-seed-stock",
         ["seed-stock"] = "purchases-and-seed-stock",
+        ["packet-photos"] = "purchases-and-seed-stock",
+        ["seed-box"] = "purchases-and-seed-stock",
         ["seed-store"] = "purchases-and-seed-stock",
         ["purchases"] = "purchases-and-seed-stock",
         ["buying"] = "purchases-and-seed-stock",
@@ -198,6 +200,13 @@ internal static partial class AssistantHelpDocs
 
         var sections = new List<HelpSection>();
         var order = 0;
+        sections.Add(new HelpSection("purchases-and-seed-stock", "Seed stock", "Packet photos",
+            "In Add seed stock, keep the photo when using its details. Retry photo saves the picture without adding another entry. Open a saved photo to choose Make main picture, or Read this photo and review suggestions before choosing Fill in missing details. The main packet photo takes priority over a plant photo or species picture. Reading a packet can fill a missing sow-by date, seed count per packet, packet wording or lot reference. The owner or the person who added a picture can remove it.", false, [])
+        { Order = order++ });
+
+        sections.Add(new HelpSection("purchases-and-seed-stock", "Seed stock", "Seed stores and boxes",
+            "A seed box belongs in a seed store or another box. Scan a place label to find seed there and in every box inside it. Choose Group by Box, Type of plant, Supplier or Nothing in List or Cards. More offers Put in a box for one entry. Tick entries and choose Put away to move up to 500 together. The owner can add a box before confirming. Move any remaining seed before you stop using the place.", false, [])
+        { Order = order++ });
 
         foreach (var resourceName in names)
         {

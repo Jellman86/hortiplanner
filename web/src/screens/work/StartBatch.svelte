@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seedThumb } from "../../lib/seedDisplay";
   import { isOn } from "../../lib/features.svelte";
   import Camera from "@lucide/svelte/icons/camera";
   import FileText from "@lucide/svelte/icons/file-text";
@@ -1612,12 +1613,19 @@
                         onclick={() => selectSeedStockItem(item)}
                       >
                         <PlantThumb
-                          url={plantPhotoById.get(item.plantId ?? "") ?? null}
+                          url={seedThumb(
+                            item,
+                            !!plantPhotoById.get(item.plantId ?? ""),
+                          )}
                         />
                         <span class="origin-row-body">
                           <strong>{item.plantName ?? item.description}</strong>
                           <span class="origin-row-sub">
                             {[
+                              item.picture?.source === "Species"
+                                ? "Species picture"
+                                : null,
+                              item.locationPath ?? item.locationName,
                               item.supplierName,
                               item.sourceReference
                                 ? `Lot ${item.sourceReference}`
@@ -1627,7 +1635,7 @@
                                 : null,
                             ]
                               .filter(Boolean)
-                              .join(" · ") || item.description}
+                              .join(" · ")}
                           </span>
                         </span>
                         <span class="origin-row-meta">

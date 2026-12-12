@@ -9,7 +9,28 @@ namespace Hortiplanner.Api.Catalogue;
 /// </summary>
 internal static class PlacePaths
 {
-    private const int DeepestPath = 12;
+    internal static async Task<HashSet<Guid>> WithinAsync(Guid id, HortiplannerDbContext db, CancellationToken token)
+    {
+        var places = await db.Locations.Where(p => p.ParentId != null).Select(p => new { p.Id, p.ParentId }).ToListAsync(token);
+        return Within(id, places.Select(p => (p.Id, p.ParentId)));
+    }
+
+    internal static HashSet<Guid> Within(Guid id, IEnumerable<(Guid Id, Guid? ParentId)> places)
+    {
+        var children = places.ToLookup(p => p.ParentId, p => p.Id);
+        var found = new HashSet<Guid> { id };
+        var waiting = new Queue<Guid>();
+        waiting.Enqueue(id);
+        while (waiting.TryDequeue(out var parent))
+        {
+            foreach (var child in children[parent].Where(found.Add))
+            {
+                waiting.Enqueue(child);
+            }
+        }
+
+        return found;
+    }
 
     public static async Task<Dictionary<Guid, string>> LoadAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
     {
@@ -25,8 +46,9 @@ internal static class PlacePaths
     {
         var names = new List<string> { place.Name };
         var current = place;
+        var visited = new HashSet<Guid> { place.Id };
 
-        while (current.ParentId is { } parentId && places.TryGetValue(parentId, out var parent) && names.Count < DeepestPath)
+        while (current.ParentId is { } parentId && places.TryGetValue(parentId, out var parent) && visited.Add(parentId))
         {
             if (parent.Kind != LocationKind.Site)
             {

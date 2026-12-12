@@ -181,6 +181,7 @@ export function filterActiveSeedStock(
           item.description,
           item.supplierName,
           item.sourceReference,
+          item.locationPath,
           item.locationName,
         ]
           .filter(Boolean)

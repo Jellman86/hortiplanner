@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seedPlaces } from "../../lib/places";
   import { describePage } from "../../lib/pageContext.svelte";
   import { purchasePage } from "../../lib/pageShowing";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -559,7 +560,7 @@
                 Where are these kept?
                 <select bind:value={sharedLocationId}>
                   <option value="">Choose a storage place…</option>
-                  {#each locations as loc (loc.id)}
+                  {#each seedPlaces(locations) as loc (loc.id)}
                     <option value={loc.id}>{loc.path ?? loc.name}</option>
                   {/each}
                 </select>
@@ -632,7 +633,7 @@
                       }}
                     >
                       <option value="">Not set</option>
-                      {#each locations as loc (loc.id)}
+                      {#each seedPlaces(locations) as loc (loc.id)}
                         <option value={loc.id}>{loc.path ?? loc.name}</option>
                       {/each}
                     </select>

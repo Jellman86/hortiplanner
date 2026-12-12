@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   findPlaceByCode,
+  seedPlaces,
+  mayContain,
   isPlaceCode,
   possibleParents,
   trayPlaces,
@@ -47,6 +49,25 @@ describe("place codes", () => {
 });
 
 describe("nesting", () => {
+  it("keeps seed boxes available for opening, but out of every work destination", () => {
+    const store = place("5", "Cupboard", farm.id, "SeedStore");
+    const box = place("6", "Top box", store.id, "SeedBox");
+    const small = place("7", "Inside", box.id, "SeedBox");
+    const mixed = [...all, box, store, small];
+    expect(findPlaceByCode(box.labelCode, mixed, "open")).toBe(box);
+    expect(findPlaceByCode(box.labelCode, mixed)).toBeUndefined();
+    expect(trayPlaces(mixed)).toEqual(trayPlaces(all));
+    expect(
+      seedPlaces(mixed)
+        .slice(0, 3)
+        .map((p) => p.id),
+    ).toEqual(["5", "7", "6"]);
+    expect(mayContain(box.kind, small.kind)).toBe(true);
+    expect(mayContain(store.kind, "Bench")).toBe(false);
+    expect(mayContain(farm.kind, box.kind)).toBe(false);
+    expect(mayContain(box.kind, store.kind)).toBe(false);
+    expect([...withEverythingInside(store.id, mixed)]).toEqual(["5", "6", "7"]);
+  });
   it("finds everything inside a place", () => {
     expect([...withEverythingInside("1", all)].sort()).toEqual([
       "1",

@@ -51,7 +51,7 @@ internal static class CatalogueEndpoints
 
         var locations = app.MapGroup("/api/locations");
         locations.MapGet("/", ListLocationsAsync);
-        locations.MapPost("/", AddLocationAsync).Produces<EntryCreated>(StatusCodes.Status201Created);
+        locations.MapPost("/", AddLocationAsync).Produces<PlaceEndpoints.PlaceInUse>(409).Produces<EntryCreated>(StatusCodes.Status201Created);
         locations.MapPut("/{id:guid}", RenameLocationAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         MapArchiving<Location>(locations);
     }
@@ -800,7 +800,7 @@ internal static class CatalogueEndpoints
         return places.ConvertAll(place => place with { Path = paths.GetValueOrDefault(place.Id) ?? place.Name });
     }
 
-    /// <summary>A site stands alone; anything else sits inside another place, of any kind.</summary>
+    /// <summary>Only a site stands alone.</summary>
     private static bool IsAllowedParent(LocationKind kind, LocationKind? parent) =>
         kind == LocationKind.Site ? parent is null : parent is not null;
 
@@ -814,6 +814,12 @@ internal static class CatalogueEndpoints
 
     private static async Task<ArchiveRefused?> WhyPlaceIsInUseAsync(Guid id, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
+        var active = await SeedStockAccounting.ActiveAtLocationAsync(id, db, cancellationToken);
+        if (active > 0)
+        {
+            return new ArchiveRefused("HasSeedStock", active);
+        }
+
         var places = await db.Locations.CountAsync(location => location.ParentId == id && location.ArchivedAt == null, cancellationToken);
 
         if (places > 0)
@@ -827,8 +833,7 @@ internal static class CatalogueEndpoints
             return new ArchiveRefused("HasTrays", trays);
         }
 
-        var seedStock = await SeedStockAccounting.ActiveAtLocationAsync(id, db, cancellationToken);
-        return seedStock > 0 ? new ArchiveRefused("HasSeedStock", seedStock) : null;
+        return null;
     }
 
     private static async Task<IResult> AddLocationAsync(LocationRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -844,6 +849,11 @@ internal static class CatalogueEndpoints
         var parentKind = request.ParentId is { } parentId
             ? await db.Locations.Where(parent => parent.Id == parentId && parent.ArchivedAt == null).Select(parent => (LocationKind?)parent.Kind).FirstOrDefaultAsync(cancellationToken)
             : null;
+
+        if (PlaceEndpoints.ParentProblem(request.Kind, parentKind) is { } problem)
+        {
+            return TypedResults.Conflict(new PlaceEndpoints.PlaceInUse(problem));
+        }
 
         if (!IsAllowedParent(request.Kind, parentKind) || (request.ParentId is not null && parentKind is null))
         {

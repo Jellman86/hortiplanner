@@ -9,6 +9,10 @@ namespace Hortiplanner.Api.Production;
 /// <summary>Read shaping for seed stock lists and detail views, keeping costs hidden from staff and bench sessions.</summary>
 internal static class SeedStockReads
 {
+    internal enum PictureSource { Packet, Plant, Species }
+
+    internal sealed record SeedPicture(PictureSource Source, Guid? PhotoId);
+
     internal sealed record SeedStockResponse(
         Guid Id,
         Guid? PlantId,
@@ -49,7 +53,12 @@ internal static class SeedStockReads
         decimal? PurchaseLineQuantity = null,
         bool OwnSavedSeed = false,
         Guid? ParentBatchId = null,
-        string? ParentBatchCode = null);
+        string? ParentBatchCode = null)
+    {
+        public string? LocationPath => LocationName;
+
+        public SeedPicture? Picture { get; init; }
+    }
 
     internal sealed record SeedStockBatchItem(
         Guid BatchId,
@@ -108,7 +117,28 @@ internal static class SeedStockReads
         }
 
         var lookups = await LoadLookupsAsync(items, db, showCosts, cancellationToken);
-        return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails));
+        var ids = items.Select(item => item.Id).ToArray();
+        var packets = await db.SeedStockPhotos.Where(photo => ids.Contains(photo.SeedStockId) && photo.IsMain)
+            .ToDictionaryAsync(photo => photo.SeedStockId, photo => photo.Id, cancellationToken);
+        var plantIds = lookups.Plants.Keys.ToArray();
+        var pictures = await db.Plants.Where(p => plantIds.Contains(p.Id))
+            .Select(p => new
+            {
+                p.Id,
+                Own = db.PlantPhotos.Any(photo => photo.PlantId == p.Id),
+                Species = db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
+                    || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId),
+            }).ToDictionaryAsync(p => p.Id, cancellationToken);
+        return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails) with
+        {
+            Picture = packets.TryGetValue(item.Id, out var photoId) ? new SeedPicture(PictureSource.Packet, photoId)
+                : pictures.GetValueOrDefault(item.PlantId.GetValueOrDefault()) switch
+                {
+                    { Own: true } => new SeedPicture(PictureSource.Plant, null),
+                    { Species: true } => new SeedPicture(PictureSource.Species, null),
+                    _ => null,
+                },
+        });
     }
 
     internal static async Task<SeedStockDetailResponse?> GetDetailAsync(

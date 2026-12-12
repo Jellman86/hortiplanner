@@ -274,6 +274,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "A sale can't be undone here. Cancel it with a credit note, under Invoices.";
         case "BeforeStart":
           return "That day is before this tray was started. Choose a later day.";
+        case "SeedOnly":
+          return "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
         case "OnSite":
           return "That would leave a tray on a site, and trays can't stand on a site. Move it to a greenhouse, bench or bed first.";
         case "NotCounted":

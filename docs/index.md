@@ -37,7 +37,7 @@ On a desktop screen, top-level places sit in the left sidebar and open onto a ro
 | --- | --- | --- |
 | **Record work** | Daily **Lifecycle Bench**, scanning and work shortcuts, recent activity with seed and module tray layouts, **Do it again**, **Undo**, **Needs a look** (**Alerts** and **Missing details**), and **Jobs** (reached from jobs due or the top-bar bell) | Everyone (**Buying** on the bench and **Jobs** list: owner) |
 | **Production** | **Production** (unified plant lifecycles with provenance gaps and plant health holds, filtered by stage or by a place and everything inside it, plus a choice of a rich **List**, equally rich **Cards** and a **Table** in windows at least 1,100 pixels wide), **Trays & bulk work** (trays grouped by stage, filtered to a place and everything inside it, with bulk selection cleared when the place changes, and bulk actions), and **Trace a batch** | Everyone (**Trace a batch**: owner) |
-| **Seed store** | **Seed stock** ledger (packets, seeds, and grams held before sowing, with **In stock**, **Needs checking**, **Finished**, and **Add seed stock**) | Everyone (costs stay owner-only) |
+| **Seed store** | **Seed stock** list or cards with packet photos, storage filters, nested boxes, **Put away**, **Sow from this** and **Add seed stock** | Everyone (costs stay owner-only) |
 | **Plants** | **Plants** catalogue and **Mother plants** | Everyone (**Mother plants**: owner) |
 | **Places** | **Places** (nested sites, greenhouses, benches and maps, with how much is growing in each; a place's page shows its crops, stages and trays, and opens them in **Production**) and **Climate** (greenhouse sensor charts) | Owner |
 | **Selling** | **Invoices** and **Customers** | Owner |

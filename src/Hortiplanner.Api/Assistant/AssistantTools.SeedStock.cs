@@ -93,6 +93,7 @@ internal static partial class AssistantTools
         return new
         {
             item = ShapeSeedSummary(item, refs, today, context),
+            packetPhotoCount = await context.Db.SeedStockPhotos.CountAsync(photo => photo.SeedStockId == id, context.Cancellation),
             packetSays = item.PacketSays,
             seedsPerPacket = item.SeedsPerPacket,
             notes = item.Notes,
@@ -147,6 +148,7 @@ internal static partial class AssistantTools
         || ContainsIgnoreCase(item.Description, query)
         || ContainsIgnoreCase(item.SupplierName, query)
         || ContainsIgnoreCase(item.LocationName, query)
+        || ContainsIgnoreCase(item.LocationPath, query)
         || ContainsIgnoreCase(safeSourceRef, query)
         || ContainsIgnoreCase(item.Notes, query);
 
@@ -259,7 +261,10 @@ internal static partial class AssistantTools
             botanicalName = item.BotanicalName,
             description = item.Description,
             supplier = item.SupplierName,
+            item.LocationId,
             location = item.LocationName,
+            picture = item.Picture is { } picture ? new { source = picture.Source.ToString(), picture.PhotoId } : null,
+            item.LocationPath,
             status = item.Status.ToString(),
             unit = item.Unit.ToString(),
             remainingAmount = item.RemainingAmount,

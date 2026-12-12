@@ -19,6 +19,7 @@ internal static class PhotoEndpoints
         app.MapDelete("/api/batch-photos/{id:guid}", RemoveBatchPhotoAsync).RequireFeature(NurseryFeature.BatchPhotos);
 
         app.MapPlantPhotoEndpoints();
+        app.MapSeedStockPhotos();
     }
 
     private static async Task<IResult> AddBatchPhotoAsync(
