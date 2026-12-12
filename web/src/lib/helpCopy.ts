@@ -164,7 +164,7 @@ export const helpCopy = {
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
-      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything in the places inside it.",
+      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything inside it. Put seed boxes inside a seed store or another box. Scan a box label to see the seed inside.",
     invoiceReading:
       "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
     lineKindSummary:
@@ -219,8 +219,14 @@ export const helpCopy = {
   },
 
   seedStock: {
+    layout:
+      "Group packets by box, type of plant or supplier, or choose Nothing for one list. This device remembers the grouping and the List or Cards layout. A place includes all its boxes.",
+    putAway:
+      "Tick up to 500 entries, then choose where they go. They all move together. The owner can add a store or box here before moving them.",
+    photos:
+      "The main packet photo comes first, then a nursery plant photo or a species picture. A species picture may look different from your variety. Ask Hortiplanner can read a photo with your agreement and fill in missing details after you check them.",
     needsChecking:
-      "Filter to packets that still need a plant match, storage place, sow-by date, passport or balance check.",
+      "Show packets with no plant match, a missing required passport, a sow-by date near or past, or a balance to check.",
     sowFromThis:
       "Start sowing a new batch from this seed lot with the plant, supplier, lot and seed cost already filled in.",
     openLifecycle:

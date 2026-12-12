@@ -130,7 +130,7 @@ internal static class SeedStockLinking
         }
 
         // Only retire a verified untouched auto-created placeholder (no manual request fingerprint, no user-set location/notes,
-        // no audit edits, and no sowings, adjustments, manual costs or passports).
+        // no audit edits, and no photos, sowings, adjustments, manual costs or passports).
         var isMaintained = existing.RequestFingerprint is not null
             || existing.LocationId is not null
             || existing.Notes is not null
@@ -138,6 +138,7 @@ internal static class SeedStockLinking
                 c => c.Entity == nameof(SeedStock) && c.EntityKey == existing.Id.ToString() && c.Action != nameof(EntityState.Added),
                 cancellationToken);
         var hasUsage = isMaintained
+            || await db.SeedStockPhotos.AnyAsync(photo => photo.SeedStockId == existing.Id, cancellationToken)
             || await db.Batches.AnyAsync(b => b.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockAdjustments.AnyAsync(a => a.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockCosts.AnyAsync(c => c.SeedStockId == existing.Id, cancellationToken)

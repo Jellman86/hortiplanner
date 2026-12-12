@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SeedPhotos from "./SeedPhotos.svelte";
+  import { packetNames } from "../../lib/seedDisplay";
   import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
@@ -60,6 +62,7 @@
 
   let {
     detail,
+    initialFile = null,
     isOwner = false,
     plants,
     suppliers,
@@ -76,6 +79,7 @@
     onAsk,
   }: {
     detail: SeedStockDetail;
+    initialFile?: File | null;
     isOwner?: boolean;
     plants: Schemas["PlantResponse"][];
     suppliers: Schemas["SupplierResponse"][];
@@ -94,6 +98,7 @@
 
   const todayIso = isoDay(new Date());
   const item = $derived(detail.item);
+  const names = $derived(packetNames(item));
   const active = $derived(isActiveSeedStock(item));
   const hasClosingAdjustment = $derived(item.isClosed);
   const canEditInitialAmount = $derived(
@@ -541,11 +546,11 @@
             <span class="status-pill active">Own-saved seed</span>
           {/if}
         </div>
-        {#if item.plantName && item.description !== item.plantName}
+        {#if names.description}
           <p class="muted">{item.description}</p>
         {/if}
-        {#if item.botanicalName}
-          <p class="muted"><em>{item.botanicalName}</em></p>
+        {#if names.botanical}
+          <p class="muted"><em>{names.botanical}</em></p>
         {/if}
       </div>
       <div class="detail-amount">
@@ -729,7 +734,7 @@
     <dl class="facts-grid">
       <div>
         <dt>Stored in</dt>
-        <dd>{item.locationName ?? "Not set"}</dd>
+        <dd>{item.locationPath ?? item.locationName ?? "Not set"}</dd>
       </div>
       {#if item.ownSavedSeed}
         <div>
@@ -836,6 +841,9 @@
       </div>
     {/if}
   </header>
+  {#key item.id}
+    <SeedPhotos {initialFile} {item} {onRefresh} />
+  {/key}
 
   {#if showAdjustForm && item.status !== "Discarded" && !hasClosingAdjustment}
     <section class="card stack" aria-label="Adjust seed stock balance">

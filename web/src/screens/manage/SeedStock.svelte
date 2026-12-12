@@ -1,15 +1,23 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
   import { seedStockShowing } from "../../lib/pageShowing";
-  import { plantThumbUrl } from "../../lib/photo";
+  import { seedPlaces, withEverythingInside } from "../../lib/places";
+  import {
+    groupChoices,
+    readSeedPreference,
+    saveSeedPreference,
+    type SeedGrouping,
+  } from "../../lib/seedDisplay";
+  import { productionLayouts } from "../../lib/productionLayout";
+  import { uploadPacket, type PendingPhoto } from "../../lib/packetPhoto";
+  import SeedRows from "./SeedRows.svelte";
+  import SeedPutAway from "./SeedPutAway.svelte";
+  import HelpTip from "../HelpTip.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import Flower2 from "@lucide/svelte/icons/flower-2";
-  import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
-  import Sprout from "@lucide/svelte/icons/sprout";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
   import {
     parentBatchOptionLabel,
@@ -22,17 +30,12 @@
   import { isOn } from "../../lib/features.svelte";
   import {
     filterSeedStock,
-    formatSeedRemaining,
     isActiveSeedStock,
     needsChecking,
-    needsCheckingReasons,
-    seedStatusLabel,
-    seedStockPrefill,
     type SeedStockDetail as SeedStockDetailModel,
     type SeedStockFilter,
     type SeedStockItem,
   } from "../../lib/seedStock";
-  import { sowByWords } from "../../lib/sowBy";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -40,7 +43,6 @@
   import type { BatchPrefill } from "../../lib/work";
   import HubNav from "../HubNav.svelte";
   import WizardSteps from "../WizardSteps.svelte";
-  import PlantThumb from "../work/PlantThumb.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
@@ -49,6 +51,7 @@
   let {
     isOwner = true,
     seedStockId = null,
+    initialPlaceId = null,
     onBack,
     onStartBatch,
     onTrace,
@@ -58,6 +61,7 @@
     onAsk,
   }: {
     isOwner?: boolean;
+    initialPlaceId?: string | null;
     seedStockId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -84,7 +88,40 @@
   // Filters
   let filter = $state<SeedStockFilter>("in-stock");
   let query = $state("");
-  let locationFilter = $state("");
+  let locationFilter = $state(untrack(() => initialPlaceId ?? ""));
+  const within = $derived(
+    locationFilter
+      ? withEverythingInside(locationFilter, locations)
+      : undefined,
+  );
+  let cards = $state(readSeedPreference("layout") === "cards");
+  const savedGroup = readSeedPreference("group");
+  let preference = $state<SeedGrouping | undefined>(
+    groupChoices.find((g) => g === savedGroup),
+  );
+  const by = $derived(
+    preference ??
+      (locations.some((p) => p.kind === "SeedBox") ? "Box" : "Type of plant"),
+  );
+  let selected = $state<string[]>([]);
+  let moving = $state<SeedStockItem[]>([]);
+  let notice = $state("");
+  let initialFile = $state<File | null>(null);
+
+  async function moved(path: string) {
+    const count = moving.length;
+    moving = [];
+    selected = [];
+    notice =
+      count === 1
+        ? "The seed is now in " + path + "."
+        : count + " entries are now in " + path + ".";
+    try {
+      await loadAll();
+    } catch {
+      problem = "The seed was put away. Reopen Seed store to see the changes.";
+    }
+  }
 
   const inStockCount = $derived(items.filter(isActiveSeedStock).length);
   const checkingCount = $derived(
@@ -98,49 +135,18 @@
       filter,
       query,
       locationId: locationFilter,
+      within,
       todayIso,
     }),
   );
-  const plantById = $derived(new Map(plants.map((p) => [p.id, p])));
-
-  function seedRowMeta(item: SeedStockItem) {
-    const active = isActiveSeedStock(item);
-    const plant = item.plantId ? plantById.get(item.plantId) : undefined;
-    const photoUrl =
-      plant?.hasPhoto && item.plantId ? plantThumbUrl(item.plantId) : null;
-    const botanical = item.botanicalName ?? plant?.botanicalName ?? null;
-    const extraDescription =
-      item.plantName && item.description !== item.plantName
-        ? item.description
-        : null;
-    const unsownUnmatched =
-      active && !item.plantId && Number(item.batchCount) === 0;
-    const allReasons = needsCheckingReasons(item, todayIso);
-    const alertReasons = unsownUnmatched
-      ? allReasons.filter((reason) => reason !== "No plant linked")
-      : allReasons;
-    const initial = Number(item.initialAmount);
-    const pct =
-      initial > 0
-        ? Math.max(
-            0,
-            Math.min(
-              100,
-              Math.round((Number(item.remainingAmount) / initial) * 100),
-            ),
-          )
-        : 0;
-    const showProgress = active && initial > 0 && !item.remainingUncertain;
-    return {
-      active,
-      photoUrl,
-      botanical,
-      extraDescription,
-      unsownUnmatched,
-      alertReasons,
-      pct,
-      showProgress,
-    };
+  const chosen = $derived(
+    visible.filter(
+      (item) => selected.includes(item.id) && isActiveSeedStock(item),
+    ),
+  );
+  function showFilter(next: SeedStockFilter) {
+    selected = [];
+    filter = next;
   }
 
   // Add form state
@@ -178,14 +184,15 @@
           .GET("/api/seed-stock/parent-batches")
           .catch(() => ({ data: [] as ParentBatchOption[] })),
       ]);
-    items = stockRes.data ?? [];
+    if (!stockRes.data) throw new Error();
+    items = stockRes.data;
     plants = plantsRes.data ?? [];
     suppliers = suppliersRes.data ?? [];
-    locations = locationsRes.data ?? [];
+    locations = seedPlaces(locationsRes.data ?? []);
     parentBatches = parentsRes.data ?? [];
   }
 
-  async function openDetail(id: string) {
+  async function openDetail(id: string, file?: File) {
     busy = true;
     problem = "";
     try {
@@ -193,6 +200,7 @@
         params: { path: { id } },
       });
       if (data) {
+        initialFile = file ?? null;
         detail = data;
         mode = "detail";
       } else {
@@ -238,11 +246,61 @@
     return [];
   });
 
+  // The create, upload and reload have separate retry points. A lost response
+  // must replay the same body (including its cost event and packet identifiers).
+  let savedId = $state("");
+  let kept = $state<PendingPhoto | null>(null);
+  let request = $state.raw<Schemas["AddSeedStockRequest"] | null>(null);
+  async function finishAdd() {
+    if (busy) return;
+    busy = true;
+    problem = "";
+    try {
+      if (!savedId && request) {
+        const { data, response } = await api.POST("/api/seed-stock", {
+          body: request,
+        });
+        if (!data) {
+          if (response.status >= 400 && response.status < 500) request = null;
+          problem =
+            response.status === 400
+              ? "Please check the description, starting amount and country code."
+              : "That seed couldn't be saved just now. Please try again.";
+          return;
+        }
+        savedId = data.id;
+        request = null;
+      }
+      if (kept) {
+        const refusal = await uploadPacket(savedId, kept);
+        if (refusal) {
+          problem = refusal;
+          return;
+        }
+        kept = null;
+      }
+      await loadAll();
+      await openDetail(savedId);
+    } catch {
+      problem = savedId
+        ? kept
+          ? "The photo couldn't be saved. Check the connection and retry the photo."
+          : "The details couldn't be loaded. Check the connection and try again."
+        : "We couldn't confirm the save. Check the connection and retry.";
+    } finally {
+      busy = false;
+    }
+  }
+
   function startAdd() {
+    request = null;
+    savedId = "";
+    kept = null;
+    notice = "";
     description = "";
     plantId = "";
     supplierId = "";
-    locationId = "";
+    locationId = locationFilter;
     unit = "Packets";
     initialAmount = "1";
     seedsPerPacket = "";
@@ -379,7 +437,12 @@
     }
   }
 
-  function applyPacketRead(read: Schemas["LabelRead"]) {
+  function applyPacketRead(
+    read: Schemas["LabelRead"],
+    photo: Blob,
+    keep: boolean,
+  ) {
+    kept = keep ? { blob: photo, photoId: crypto.randomUUID() } : null;
     const labelName = [read.commonName, read.variety].filter(Boolean).join(" ");
     if (labelName && !description.trim()) {
       description = labelName;
@@ -397,7 +460,7 @@
       packetSays = read.contentsAsPrinted.slice(0, 200);
     }
     if (read.lotOrReference) {
-      sourceReference = read.lotOrReference;
+      sourceReference = read.lotOrReference.slice(0, 200);
     }
     if (read.sowBy) {
       sowBy = read.sowBy;
@@ -416,72 +479,54 @@
       return;
     }
 
-    return attempt(async () => {
-      busy = true;
-      problem = "";
-      try {
-        const costText = numericText(costAmount);
-        const seedsText = numericText(seedsPerPacket);
-        const parsedCost =
-          isOwner && isOn("Costs") && costNothing
-            ? {
-                eventId: crypto.randomUUID(),
-                answer: "Free" as const,
-                acquiredOn: todayIso,
-                amount: null,
-                vatBand: null,
-                includesVat: null,
-                note: null,
-              }
-            : isOwner && isOn("Costs") && costText
-              ? {
-                  eventId: crypto.randomUUID(),
-                  answer: "Amount" as const,
-                  acquiredOn: todayIso,
-                  amount: Number(costText),
-                  vatBand: "Zero" as const,
-                  includesVat: true,
-                  note: null,
-                }
-              : null;
+    if (busy) return;
+    const costText = numericText(costAmount);
+    const seedsText = numericText(seedsPerPacket);
+    const parsedCost =
+      isOwner && isOn("Costs") && costNothing
+        ? {
+            eventId: crypto.randomUUID(),
+            answer: "Free" as const,
+            acquiredOn: todayIso,
+            amount: null,
+            vatBand: null,
+            includesVat: null,
+            note: null,
+          }
+        : isOwner && isOn("Costs") && costText
+          ? {
+              eventId: crypto.randomUUID(),
+              answer: "Amount" as const,
+              acquiredOn: todayIso,
+              amount: Number(costText),
+              vatBand: "Zero" as const,
+              includesVat: true,
+              note: null,
+            }
+          : null;
 
-        const { data, response } = await api.POST("/api/seed-stock", {
-          body: {
-            id: crypto.randomUUID(),
-            description: description.trim(),
-            plantId: plantId || null,
-            supplierId: ownSavedSeed ? null : supplierId || null,
-            locationId: locationId || null,
-            unit,
-            initialAmount: Number(numericText(initialAmount)),
-            seedsPerPacket: seedsText ? Number(seedsText) : null,
-            packetSays: optional(packetSays),
-            sourceReference: optional(sourceReference),
-            sowBy: sowBy || null,
-            originCountry: (
-              originCountry.trim() || (ownSavedSeed ? "GB" : "")
-            ).toUpperCase(),
-            supplierDocumentRef: null,
-            notes: optional(notes),
-            cost: parsedCost,
-            ownSavedSeed,
-            parentBatchId: ownSavedSeed ? parentBatchId || null : null,
-          },
-        });
-
-        if (data) {
-          await loadAll();
-          await openDetail(data.id);
-        } else {
-          problem =
-            response.status === 400
-              ? "Please check the description, starting amount and country code."
-              : "That seed stock couldn't be saved just now. Please try again.";
-        }
-      } finally {
-        busy = false;
-      }
-    }, setProblem);
+    request = {
+      id: crypto.randomUUID(),
+      description: description.trim(),
+      plantId: plantId || null,
+      supplierId: ownSavedSeed ? null : supplierId || null,
+      locationId: locationId || null,
+      unit,
+      initialAmount: Number(numericText(initialAmount)),
+      seedsPerPacket: seedsText ? Number(seedsText) : null,
+      packetSays: optional(packetSays),
+      sourceReference: optional(sourceReference),
+      sowBy: sowBy || null,
+      originCountry: (
+        originCountry.trim() || (ownSavedSeed ? "GB" : "")
+      ).toUpperCase(),
+      supplierDocumentRef: null,
+      notes: optional(notes),
+      cost: parsedCost,
+      ownSavedSeed,
+      parentBatchId: ownSavedSeed ? parentBatchId || null : null,
+    };
+    return finishAdd();
   };
 
   const saveNew = (event: SubmitEvent) => {
@@ -510,6 +555,7 @@
   {#if mode === "detail" && detail}
     <SeedStockDetail
       {detail}
+      {initialFile}
       {isOwner}
       {plants}
       {suppliers}
@@ -530,6 +576,40 @@
         plants = [...plants.filter((p) => p.id !== plant.id), plant];
       }}
     />
+  {:else if mode === "add" && (savedId || request)}
+    <div class="card stack">
+      <h1>{savedId ? "Your seed stock has been saved." : "Add seed stock"}</h1>
+      {#if busy}<p role="status">
+          {savedId && kept
+            ? "The packet photo is being saved."
+            : "Please wait while we check the details."}
+        </p>
+      {:else}
+        {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
+        <button onclick={finishAdd}
+          >{savedId
+            ? kept
+              ? "Retry photo"
+              : "Open saved seed stock"
+            : "Retry save"}</button
+        >
+        {#if savedId && kept}<button
+            class="secondary"
+            onclick={() => {
+              kept = null;
+              void finishAdd();
+            }}>Continue without the photo</button
+          >{/if}
+        <button
+          class="secondary"
+          onclick={() => {
+            mode = "list";
+            problem = "";
+            void attempt(loadAll, setProblem);
+          }}>Back to seed stock</button
+        >
+      {/if}
+    </div>
   {:else if mode === "add"}
     <div class="stack seed-wizard">
       <div>
@@ -565,7 +645,17 @@
               {addSteps[addStep - 1]}
             </h2>
             {#if addStep === 1}
-              <ReadLabel onUse={(read) => applyPacketRead(read)} />
+              <ReadLabel stock onUse={applyPacketRead} />
+              {#if kept}
+                <p role="status">
+                  This photo will be saved with the seed stock.
+                </p>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => (kept = null)}>Leave out the photo</button
+                >
+              {/if}
               <label>
                 Description (as on the packet or invoice)
                 <input
@@ -772,6 +862,7 @@
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
+    {#if notice}<p class="card done" role="status">{notice}</p>{/if}
     <div class="card toolbar">
       <div class="search-field">
         <Search size={16} aria-hidden="true" />
@@ -779,6 +870,7 @@
           type="search"
           aria-label="Search seed stock"
           bind:value={query}
+          oninput={() => (selected = [])}
           placeholder="Search plant, variety, supplier or lot"
         />
       </div>
@@ -788,7 +880,7 @@
           type="button"
           class={filter === "in-stock" ? "" : "secondary"}
           aria-pressed={filter === "in-stock"}
-          onclick={() => (filter = "in-stock")}
+          onclick={() => showFilter("in-stock")}
         >
           In stock ({inStockCount})
         </button>
@@ -796,7 +888,7 @@
           type="button"
           class={filter === "needs-checking" ? "" : "secondary"}
           aria-pressed={filter === "needs-checking"}
-          onclick={() => (filter = "needs-checking")}
+          onclick={() => showFilter("needs-checking")}
           use:tooltip={helpCopy.seedStock.needsChecking}
         >
           Needs checking ({checkingCount})
@@ -805,7 +897,7 @@
           type="button"
           class={filter === "finished" ? "" : "secondary"}
           aria-pressed={filter === "finished"}
-          onclick={() => (filter = "finished")}
+          onclick={() => showFilter("finished")}
         >
           Finished ({finishedCount})
         </button>
@@ -814,7 +906,7 @@
       {#if locations.length > 0}
         <label class="place-filter">
           <span class="visually-hidden">Filter by storage place</span>
-          <select bind:value={locationFilter}>
+          <select bind:value={locationFilter} onchange={() => (selected = [])}>
             <option value="">All places</option>
             {#each locations as loc (loc.id)}
               <option value={loc.id}>{loc.path ?? loc.name}</option>
@@ -824,6 +916,55 @@
       {/if}
     </div>
 
+    <div class="options">
+      <label class="grouping"
+        >Group by
+        <select
+          value={by}
+          onchange={(e) => {
+            preference = e.currentTarget.value as SeedGrouping;
+            saveSeedPreference("group", preference);
+          }}
+        >
+          {#each groupChoices as option (option)}<option value={option}
+              >{option}</option
+            >{/each}
+        </select>
+      </label>
+      <div class="segmented" role="group" aria-label="Layout">
+        {#each productionLayouts.filter((o) => o.layout !== "table") as option (option.layout)}
+          <button
+            type="button"
+            aria-pressed={cards === (option.layout === "cards")}
+            onclick={() => {
+              cards = option.layout === "cards";
+              saveSeedPreference("layout", option.layout);
+            }}>{option.label}</button
+          >
+        {/each}
+      </div>
+      <HelpTip topic="the Seed stock list" text={helpCopy.seedStock.layout} />
+    </div>
+    {#if chosen.length}
+      <div class="card options selection">
+        <button class="inline-btn" onclick={() => (moving = chosen)}
+          >Put away ({chosen.length})</button
+        >
+        <button class="secondary inline-btn" onclick={() => (selected = [])}
+          >Clear selection</button
+        >
+      </div>
+    {/if}
+    {#if moving.length}
+      <SeedPutAway
+        items={moving}
+        {locations}
+        canManage={isOwner}
+        onCancel={() => (moving = [])}
+        onSaved={moved}
+        onPlaces={(places) => (locations = seedPlaces(places))}
+      />
+    {/if}
     {#if visible.length === 0}
       <div class="card empty-state stack tight">
         <p class="muted">
@@ -834,250 +975,22 @@
             No seed stock matches those filters.
           {/if}
         </p>
-        {#if items.length === 0}
-          <div>
-            <button type="button" class="inline-btn" onclick={startAdd}>
-              <Plus size={16} aria-hidden="true" />
-              Add seed stock
-            </button>
-          </div>
-        {/if}
       </div>
     {:else}
-      {#snippet seedTitle(item: SeedStockItem)}
-        <button
-          type="button"
-          class="seed-row-title"
-          onclick={() =>
-            onOpenLifecycle
-              ? onOpenLifecycle({ kind: "seed-stock", id: item.id })
-              : openDetail(item.id)}
-          use:tooltip={onOpenLifecycle
-            ? helpCopy.seedStock.openLifecycle
-            : helpCopy.seedStock.openDetails}
-        >
-          {item.plantName ?? item.description}
-        </button>
-      {/snippet}
-
-      {#snippet seedSubtitle(
-        botanical: string | null,
-        extraDescription: string | null,
-      )}
-        {#if botanical || extraDescription}
-          <p class="muted stock-desc">
-            {#if botanical}<em>{botanical}</em
-              >{/if}{#if botanical && extraDescription}
-              ·
-            {/if}{#if extraDescription}{extraDescription}{/if}
-          </p>
-        {/if}
-      {/snippet}
-
-      {#snippet seedProgress(showProgress: boolean, pct: number)}
-        {#if showProgress}
-          <div class="stock-progress" aria-hidden="true">
-            <div
-              class="stock-progress-fill"
-              class:low={pct <= 25}
-              style={`width: ${pct}%`}
-            ></div>
-          </div>
-        {/if}
-      {/snippet}
-
-      {#snippet seedPills(
-        item: SeedStockItem,
-        row: ReturnType<typeof seedRowMeta>,
-      )}
-        {#if item.ownSavedSeed || item.hasValidPassport || row.unsownUnmatched || row.alertReasons.length > 0}
-          <div class="stock-pills">
-            {#if item.ownSavedSeed}
-              <span class="passport-pill">Own-saved seed</span>
-            {/if}
-            {#if item.hasValidPassport}
-              <span class="passport-pill">Passport held</span>
-            {/if}
-            {#if row.unsownUnmatched}
-              <span class="calm-pill">Not matched to a plant yet</span>
-            {/if}
-            {#each row.alertReasons as reason (reason)}
-              <span class="check-pill">{reason}</span>
-            {/each}
-          </div>
-        {/if}
-      {/snippet}
-
-      {#snippet seedActions(
-        item: SeedStockItem,
-        active: boolean,
-        btnClass: string,
-      )}
-        {#if active}
-          <button
-            type="button"
-            class={`inline-btn ${btnClass}`}
-            onclick={() => onStartBatch(seedStockPrefill(item))}
-            use:tooltip={helpCopy.seedStock.sowFromThis}
-          >
-            <Sprout size={16} aria-hidden="true" />
-            Sow from this
-          </button>
-        {/if}
-        {#if onOpenLifecycle}
-          <button
-            type="button"
-            class={`secondary inline-btn ${btnClass}`}
-            onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
-            use:tooltip={helpCopy.seedStock.openLifecycle}
-          >
-            <GitCommitVertical size={16} aria-hidden="true" />
-            Open lifecycle
-          </button>
-        {/if}
-        {#if item.plantId && onOpenPlant}
-          <button
-            type="button"
-            class={`secondary inline-btn ${btnClass}`}
-            onclick={() => onOpenPlant(item.plantId!)}
-            use:tooltip={helpCopy.seedStock.plantInfo}
-          >
-            <Flower2 size={16} aria-hidden="true" />
-            Plant info
-          </button>
-        {/if}
-        <button
-          type="button"
-          class={`secondary inline-btn ${btnClass}`}
-          onclick={() => openDetail(item.id)}
-          use:tooltip={helpCopy.seedStock.openDetails}
-        >
-          Open details
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      {/snippet}
-
-      <div class="wide-only">
-        <div class="card table-wrap seed-table-wrap">
-          <table class="data-table seed-table">
-            <caption class="visually-hidden">Seed stock</caption>
-            <thead>
-              <tr>
-                <th scope="col" class="col-seed">Seed &amp; plant</th>
-                <th scope="col" class="col-balance">Stock &amp; balance</th>
-                <th scope="col" class="col-origin">Supplier &amp; place</th>
-                <th scope="col" class="col-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each visible as item (item.id)}
-                {@const row = seedRowMeta(item)}
-                <tr>
-                  <td>
-                    <div class="seed-identity">
-                      <PlantThumb url={row.photoUrl} />
-                      <div class="seed-identity-body">
-                        {@render seedTitle(item)}
-                        {@render seedSubtitle(
-                          row.botanical,
-                          row.extraDescription,
-                        )}
-                        {@render seedPills(item, row)}
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="seed-balance-cell">
-                      <span
-                        class="status-pill"
-                        class:active={row.active}
-                        class:finished={!row.active}
-                      >
-                        {seedStatusLabel(item.status)}
-                      </span>
-                      <strong class="stock-qty"
-                        >{formatSeedRemaining(
-                          item.remainingAmount,
-                          item.unit,
-                          item.remainingUncertain,
-                        )}</strong
-                      >
-                      {@render seedProgress(row.showProgress, row.pct)}
-                    </div>
-                  </td>
-                  <td>
-                    <div class="seed-origin-cell">
-                      {#if item.supplierName}
-                        <span class="seed-supplier">{item.supplierName}</span>
-                      {/if}
-                      {#if item.locationName}
-                        <span class="muted seed-place">{item.locationName}</span
-                        >
-                      {/if}
-                      {#if item.sowBy}
-                        <span class="muted seed-sowby"
-                          >Sow by {sowByWords(item.sowBy)}</span
-                        >
-                      {/if}
-                      {#if !item.supplierName && !item.locationName && !item.sowBy}
-                        <span class="muted">Not recorded yet</span>
-                      {/if}
-                    </div>
-                  </td>
-                  <td>
-                    <div class="seed-table-actions">
-                      {@render seedActions(item, row.active, "seed-action-btn")}
-                    </div>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="narrow-only">
-        <ul class="stock-grid">
-          {#each visible as item (item.id)}
-            {@const row = seedRowMeta(item)}
-            <li class="card stock-card">
-              <div class="stock-card-head">
-                <PlantThumb url={row.photoUrl} />
-                <div class="stock-card-main">
-                  <div class="stock-title-row">
-                    {@render seedTitle(item)}
-                    <span
-                      class="status-pill"
-                      class:active={row.active}
-                      class:finished={!row.active}
-                    >
-                      {seedStatusLabel(item.status)}
-                    </span>
-                  </div>
-                  {@render seedSubtitle(row.botanical, row.extraDescription)}
-                </div>
-              </div>
-              <p class="muted stock-meta">
-                <strong class="stock-qty"
-                  >{formatSeedRemaining(
-                    item.remainingAmount,
-                    item.unit,
-                    item.remainingUncertain,
-                  )}</strong
-                >
-                {#if item.locationName}· {item.locationName}{/if}
-                {#if item.supplierName}· {item.supplierName}{/if}
-                {#if item.sowBy}· Sow by {sowByWords(item.sowBy)}{/if}
-              </p>
-              {@render seedProgress(row.showProgress, row.pct)}
-              {@render seedPills(item, row)}
-              <div class="stock-card-actions">
-                {@render seedActions(item, row.active, "stock-card-btn")}
-              </div>
-            </li>
-          {/each}
-        </ul>
-      </div>
+      <SeedRows
+        items={visible}
+        {locations}
+        {plants}
+        {by}
+        {cards}
+        {todayIso}
+        bind:selected
+        {onStartBatch}
+        {onOpenPlant}
+        {onOpenLifecycle}
+        onDetail={(id, file) => attempt(() => openDetail(id, file), setProblem)}
+        onPutAway={(item) => (moving = [item])}
+      />
     {/if}
 
     <button class="back mobile-only" onclick={onBack}>Back</button>
@@ -1209,319 +1122,43 @@
     min-height: 2.75rem;
   }
 
-  .seed-table-wrap {
-    display: block;
-    padding: 0;
-    gap: 0;
-    overflow-x: auto;
-  }
-
-  .seed-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .seed-table .col-seed {
-    width: 34%;
-    min-width: 16rem;
-  }
-
-  .seed-table .col-balance {
-    width: 17%;
-    min-width: 8.5rem;
-  }
-
-  .seed-table .col-origin {
-    width: 21%;
-    min-width: 10rem;
-  }
-
-  .seed-table .col-actions {
-    width: 28%;
-    min-width: 14rem;
-  }
-
-  .seed-table th {
-    padding: 0.65rem 0.9rem;
-    vertical-align: middle;
-  }
-
-  .seed-table td {
-    padding: 0.85rem 0.9rem;
-    vertical-align: top;
-  }
-
-  .seed-identity {
+  .options,
+  .grouping {
     display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    min-width: 0;
-  }
-
-  .seed-identity-body {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  .seed-identity :global(.plant-thumb),
-  .stock-card-head :global(.plant-thumb) {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 0.5rem;
-  }
-
-  .seed-identity :global(.plant-thumb svg),
-  .stock-card-head :global(.plant-thumb svg) {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  .seed-row-title {
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: flex-start;
-    justify-self: start;
-    width: auto;
-    max-width: 100%;
-    min-height: 0;
-    margin: -0.15rem -0.3rem;
-    padding: 0.15rem 0.3rem;
-    border: 1px solid transparent;
-    border-radius: 0.45rem;
-    background: transparent;
-    box-shadow: none;
-    color: var(--text);
-    font-weight: 700;
-    line-height: 1.3;
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-
-  .seed-row-title:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--primary) 28%, var(--line));
-    background: color-mix(in srgb, var(--primary) 7%, var(--surface));
-    color: var(--primary);
-  }
-
-  .seed-balance-cell,
-  .seed-origin-cell {
-    display: grid;
-    justify-items: start;
-    gap: 0.28rem;
-    min-width: 0;
-  }
-
-  .seed-supplier {
-    color: var(--text);
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .seed-place,
-  .seed-sowby {
-    font-size: 0.88rem;
-    overflow-wrap: anywhere;
-  }
-
-  .seed-table-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
     align-items: center;
-  }
-
-  .seed-action-btn {
-    width: auto;
-    min-height: 2.5rem;
-    padding: 0.32rem 0.68rem;
-    font-size: 0.84rem;
-    white-space: nowrap;
-  }
-
-  .stock-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .stock-card-head {
-    display: flex;
-    gap: 0.75rem;
-    align-items: flex-start;
-    min-width: 0;
-  }
-
-  .stock-card-main {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: grid;
-    gap: 0.25rem;
-  }
-
-  .stock-title-row {
-    display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
-    gap: 0.45rem 0.55rem;
-    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+  .selection {
+    position: sticky;
+    top: var(--topbar-height, 4rem);
+    z-index: 2;
+    padding: 0.55rem;
     justify-content: space-between;
   }
-
-  .stock-desc,
-  .stock-meta {
-    margin: 0;
-    font-size: 0.9rem;
-    overflow-wrap: anywhere;
+  .grouping select {
+    width: auto;
+    max-width: 100%;
   }
-
-  .stock-qty {
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .stock-progress {
-    width: 100%;
-    height: 0.35rem;
-    max-width: 9rem;
-    margin-top: 0.1rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--line);
-  }
-
-  .stock-progress-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: var(--primary);
-    transition: width 0.2s ease;
-  }
-
-  .stock-progress-fill.low {
-    background: var(--warning);
-  }
-
-  .stock-card .stock-progress {
-    max-width: none;
-  }
-
-  .stock-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.15rem;
-  }
-
-  .stock-card-actions {
-    display: grid;
+  .options .segmented {
+    width: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--line);
   }
-
-  .stock-card-actions > :first-child:nth-last-child(3),
-  .stock-card-actions > :only-child {
-    grid-column: 1 / -1;
+  .row {
+    flex-wrap: wrap;
   }
-
-  .stock-card-btn {
-    width: 100%;
-    min-width: 0;
-    min-height: 2.65rem;
-    padding: 0.4rem 0.55rem;
-    font-size: 0.85rem;
-  }
-
-  @container page (max-width: 32rem) {
+  @container page (max-width:32rem) {
     .filter-pills {
       width: 100%;
     }
-
     .filter-pills button {
       flex: 1 1 auto;
     }
-
     .place-filter {
       flex: 1 1 100%;
     }
-  }
-
-  @container page (min-width: 38rem) {
-    .stock-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: stretch;
-    }
-
-    .stock-card {
-      height: 100%;
-    }
-
-    .stock-card-actions {
-      margin-top: auto;
-    }
-  }
-
-  .status-pill,
-  .passport-pill,
-  .calm-pill,
-  .check-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.38rem;
-    padding: 0.16rem 0.58rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface-subtle);
-    color: var(--text);
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .status-pill::before,
-  .passport-pill::before,
-  .calm-pill::before,
-  .check-pill::before {
-    content: "";
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 999px;
-    flex: none;
-  }
-
-  .status-pill.active,
-  .passport-pill {
-    border-color: color-mix(in srgb, var(--success) 32%, var(--line));
-    background: color-mix(in srgb, var(--success) 8%, var(--surface));
-  }
-
-  .status-pill.active::before,
-  .passport-pill::before {
-    background: var(--success);
-  }
-
-  .status-pill.finished,
-  .calm-pill {
-    color: var(--muted);
-  }
-
-  .status-pill.finished::before,
-  .calm-pill::before {
-    background: var(--border);
-  }
-
-  .check-pill {
-    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
-    background: color-mix(in srgb, var(--warning) 9%, var(--surface));
-  }
-
-  .check-pill::before {
-    background: var(--warning);
   }
 
   .field-row {

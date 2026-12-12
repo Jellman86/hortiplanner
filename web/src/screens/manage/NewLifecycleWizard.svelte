@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seedPlaces } from "../../lib/places";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
@@ -1579,7 +1580,7 @@
               Storage place
               <select bind:value={draft.locationId}>
                 <option value="">Not set</option>
-                {#each locations as loc (loc.id)}
+                {#each seedPlaces(locations) as loc (loc.id)}
                   <option value={loc.id}>{loc.name}</option>
                 {/each}
               </select>

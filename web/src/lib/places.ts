@@ -25,6 +25,26 @@ export const placeKinds: { kind: PlaceKind; label: string }[] = [
   { kind: "SeedBox", label: "Seed box" },
 ];
 
+export function seedOnly(kind: PlaceKind) {
+  return kind === "SeedStore" || kind === "SeedBox";
+}
+
+export function mayContain(parent: PlaceKind, child: PlaceKind) {
+  return child !== "Site" && seedOnly(parent) === (child === "SeedBox");
+}
+
+export function seedPlaces(places: Place[]) {
+  return places
+    .filter((p) => !p.archived)
+    .sort(
+      (a, b) =>
+        Number(seedOnly(b.kind)) - Number(seedOnly(a.kind)) ||
+        (a.path || a.name).localeCompare(b.path || b.name, "en-GB", {
+          numeric: true,
+        }),
+    );
+}
+
 export function kindLabel(kind: PlaceKind): string {
   return placeKinds.find((item) => item.kind === kind)?.label ?? kind;
 }
@@ -37,9 +57,16 @@ export function isPlaceCode(code: string): boolean {
 export function findPlaceByCode(
   code: string,
   places: Place[],
+  purpose: "work" | "open" = "work",
 ): Place | undefined {
   const wanted = code.trim().toUpperCase();
-  return places.find((place) => place.labelCode.toUpperCase() === wanted);
+  // A Record work scan opens any place. A scan during tray work must
+  // never select seed storage, even from the offline cache.
+  return places.find(
+    (place) =>
+      (purpose === "open" || !seedOnly(place.kind)) &&
+      place.labelCode.toUpperCase() === wanted,
+  );
 }
 
 /** The place and everything inside it, however deep. */
@@ -74,10 +101,7 @@ export function trayPlaces(places: Place[]): { id: string; label: string }[] {
   return places
     .filter(
       (place) =>
-        place.kind !== "Site" &&
-        place.kind !== "SeedStore" &&
-        place.kind !== "SeedBox" &&
-        !place.archived,
+        place.kind !== "Site" && !seedOnly(place.kind) && !place.archived,
     )
     .sort(
       (a, b) =>

@@ -620,6 +620,14 @@
             "This batch is linked to seed stock or a supplier invoice, so its plant and source type must stay compatible with that link.";
           void focusStepHeading();
         } else if (
+          (error as { problem?: string } | undefined)?.problem === "SeedOnly"
+        ) {
+          checking = false;
+          editStep = 1;
+          problem =
+            "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
+          void focusStepHeading();
+        } else if (
           (error as { problem?: string } | undefined)?.problem === "OnSite"
         ) {
           checking = false;

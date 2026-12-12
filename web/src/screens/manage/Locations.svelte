@@ -9,7 +9,12 @@
   import { api } from "../../api/client";
   import { nestLocations } from "../../lib/locations";
   import { rowsByPlace, totalsWords } from "../../lib/placeTotals";
-  import { kindLabel, type AddedPlace, type Place } from "../../lib/places";
+  import {
+    seedOnly,
+    kindLabel,
+    type AddedPlace,
+    type Place,
+  } from "../../lib/places";
   import type { ProductionRow } from "../../lib/production";
   import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
@@ -28,6 +33,7 @@
     onOpenPlant,
     onMoveTraysHere,
     onSeeInProduction,
+    onSeeSeed,
     onCheckHealth,
     onAsk,
   }: {
@@ -41,6 +47,7 @@
     onCheckHealth: (id: string) => void;
     onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
+    onSeeSeed: (placeId: string, seedStockId?: string) => void;
     onSeeInProduction: (placeId: string) => void;
   } = $props();
 
@@ -131,6 +138,7 @@
       {onOpenPlant}
       {onMoveTraysHere}
       {onSeeInProduction}
+      {onSeeSeed}
       {onCheckHealth}
       {onAsk}
     />
@@ -157,7 +165,7 @@
                 await load();
 
                 // The map is the next step for a single new place.
-                if (added && isOn("PlacesMap")) {
+                if (added && added.kind !== "SeedBox" && isOn("PlacesMap")) {
                   drawOnMap(added, null);
                 }
               }}
@@ -181,7 +189,7 @@
                   <strong>{place.name}</strong>
                   <em>{kindLabel(place.kind)} · {place.labelCode}</em>
                 </span>
-                {#if here}
+                {#if here && !seedOnly(place.kind)}
                   <span class="place-row-totals">{totalsWords(here)}</span>
                 {/if}
                 {#if place.photoIds.length > 0}

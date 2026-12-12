@@ -61,6 +61,32 @@ public sealed class ClearRecordsTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Clearing_removes_packet_photos_and_put_away_receipts()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, demo: true);
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Example site", kind = "Site" })).GetProperty("id").GetGuid();
+        var stock = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Example packet", unit = "Packets", initialAmount = 1m, originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+        using var content = new ByteArrayContent([255, 216, 255, 224]);
+        using var photo = await nursery.Owner.PostAsync(Route($"/api/seed-stock/{stock}/photos?photoId={Guid.NewGuid()}"), content, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, photo.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, "/api/seed-stock/put-away", new
+        {
+            requestId = Guid.NewGuid(), locationId = site, seedStockIds = new[] { stock },
+        }));
+
+        await using var scope = nursery.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+        Assert.True(await db.SeedStockPhotos.AnyAsync(Cancellation));
+        Assert.True(await db.SeedPutAways.AnyAsync(Cancellation));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, Path, new { confirmation = "clear everything" }));
+        Assert.False(await db.SeedStockPhotos.AnyAsync(Cancellation));
+        Assert.False(await db.SeedPutAways.AnyAsync(Cancellation));
+    }
+
+    [Fact]
     public async Task Records_are_append_only_again_afterwards_and_numbering_starts_again()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database, demo: true);

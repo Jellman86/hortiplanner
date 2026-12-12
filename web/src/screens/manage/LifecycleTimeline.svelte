@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seedPlaces } from "../../lib/places";
   import { describePage } from "../../lib/pageContext.svelte";
   import { plantThumbUrl } from "../../lib/photo";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -1841,7 +1842,7 @@
                       Storage place
                       <select bind:value={seedLocationId}>
                         <option value="">Not set</option>
-                        {#each locations as place (place.id)}
+                        {#each seedPlaces(locations) as place (place.id)}
                           <option value={place.id}
                             >{place.path ?? place.name}</option
                           >

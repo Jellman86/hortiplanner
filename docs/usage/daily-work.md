@@ -81,13 +81,19 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 
 ## Places, climate, and repeating jobs
 
-- **Places:** build any nested layout (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with **Minor problem** or **I suspect a notifiable pest or disease** available for each tray. For a suspected notifiable problem, follow the separate instructions to report it to APHA. The list says how many plants and trays are in each place, counting the places inside it, and places with nothing growing stand back.
+- **Places:** arrange growing places (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with **Minor problem** or **I suspect a notifiable pest or disease** available for each tray. For a suspected notifiable problem, follow the separate instructions to report it to APHA. The list says how many plants and trays are in each place, counting the places inside it, and places with nothing growing stand back.
 - **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors.
 - **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.
 
 ## What's growing in a place
 
-Open a place from **Places**, or scan its label, to see what is growing there and in every place inside it.
+Open a growing place from **Places**, or scan its label, to see what is growing there and in every place inside it.
+
+For seed, the owner can add a **Seed store** inside a site or ordinary place. Choose **Add inside** to make a **Seed box**, then repeat inside a box for smaller boxes. Only seed boxes can go inside stores or boxes. Boxes have labels and do not need map outlines. Choose **Print place label** or include the box on a sheet of place labels.
+
+Scan a store or box label from **Record work**, including at a bench station. **Seed kept here** shows the packets in stock there and in every box inside it. Choose a packet for its details, or **Open in Seed store** for the filtered list and **Sow from this**. See [keeping seed in boxes](purchases-and-seed-stock.md#finding-and-putting-away-seed).
+
+Trays, mother plants, sensors and repeating jobs need a growing place. Move any of these elsewhere before changing a place to seed storage. Move remaining seed and deal with places inside before choosing **Stop using**.
 
 - The figures at the top give the plants, the trays and pots, the different crops and the places inside, then the plants at each stage. Trays nobody has counted yet are mentioned separately, because their plants aren't in the totals.
 - The places directly inside come next, small and side by side, each with its newest photo and how much is growing there. A place with more than six inside shows six until you choose **Show all**.
