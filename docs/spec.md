@@ -312,3 +312,9 @@ Stage 3 stays as above.
 
 - Label printer and stock.
 - Whether the nursery's inspector accepts the received-passport status values, the status values for issued passports, and any further records they expect.
+
+### Seed stock pictures
+
+A packet keeps up to 30 photos, including after the seed is finished or discarded. The first is main until someone chooses another or removes it, when the oldest remaining photo takes its place. The owner or uploader can remove a photo. The list and detail prefer the main packet photo, then a nursery plant photo, then a species picture. Reading a packet can fill only a missing sow-by date, seed count per packet, packet wording or lot reference.
+
+The background worker links named plants without a species to one unambiguous scientific or accepted name, ignoring case. It tries saved names before online searches, falls back from an infraspecific name to the species and from “Genus sp.” to the genus, and reuses the 90-day search cache. Species:Online controls outside searches. Matching changes only the species link.

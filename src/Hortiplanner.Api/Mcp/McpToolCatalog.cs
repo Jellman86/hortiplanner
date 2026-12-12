@@ -145,7 +145,7 @@ internal static class McpToolCatalog
             "purchaseId"),
         ReadTool(
             "list_seed_stock",
-            "List seed stock held before sowing with remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
+            "List seed stock held before sowing with picture source, main packet photo ID, remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
             new
             {
                 plantId = Prop("string", "Optional plant UUID filter."),

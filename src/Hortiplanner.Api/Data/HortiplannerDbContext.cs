@@ -49,6 +49,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<BatchPhoto> BatchPhotos => Set<BatchPhoto>();
 
+    public DbSet<SeedStockPhoto> SeedStockPhotos => Set<SeedStockPhoto>();
+
     public DbSet<PlantPhoto> PlantPhotos => Set<PlantPhoto>();
 
     public DbSet<PlantNote> PlantNotes => Set<PlantNote>();
@@ -148,6 +150,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureCatalogue(modelBuilder);
         ConfigureSpeciesAndPhotos(modelBuilder);
         ConfigurePlantPhotos(modelBuilder);
+        ConfigureSeedStockPhotos(modelBuilder);
         ConfigureTaxa(modelBuilder);
 
         ConfigureStock(modelBuilder);
@@ -783,6 +786,17 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.CommonName).HasMaxLength(200);
             entity.HasIndex(e => e.GbifKey).IsUnique();
             entity.HasOne<Taxon>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+    private static void ConfigureSeedStockPhotos(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<SeedStockPhoto>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasIndex(e => new { e.SeedStockId, e.IsMain }).IsUnique().HasFilter("is_main").HasDatabaseName("ix_seed_stock_photos_one_main");
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UploadedBy).OnDelete(DeleteBehavior.Restrict);
         });
 
     private static void ConfigurePlantPhotos(ModelBuilder modelBuilder) =>

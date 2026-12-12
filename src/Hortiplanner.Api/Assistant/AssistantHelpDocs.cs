@@ -37,6 +37,7 @@ internal static partial class AssistantHelpDocs
         ["batches"] = "daily-work",
         ["purchases-and-seed-stock"] = "purchases-and-seed-stock",
         ["seed-stock"] = "purchases-and-seed-stock",
+        ["packet-photos"] = "purchases-and-seed-stock",
         ["seed-store"] = "purchases-and-seed-stock",
         ["purchases"] = "purchases-and-seed-stock",
         ["buying"] = "purchases-and-seed-stock",
@@ -198,6 +199,9 @@ internal static partial class AssistantHelpDocs
 
         var sections = new List<HelpSection>();
         var order = 0;
+        sections.Add(new HelpSection("purchases-and-seed-stock", "Seed stock", "Packet photos",
+            "The main packet photo takes priority over a plant photo or species picture. Reading a packet can fill a missing sow-by date, seed count per packet, packet wording or lot reference. The owner or the person who added a picture can remove it.", false, [])
+        { Order = order++ });
 
         foreach (var resourceName in names)
         {

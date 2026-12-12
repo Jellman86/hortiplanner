@@ -37,6 +37,8 @@ internal static class SeedStockEndpoints
             .Produces<SeedStockCreated>(StatusCodes.Status201Created)
             .Produces<SeedStockCreated>()
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+        stock.MapPost("/{id:guid}/fill-blanks", FillBlanksAsync)
+            .Produces<FilledFields>().Produces(400).Produces(404).Produces<SeedStockRefused>(409);
         stock.MapPut("/{id:guid}", UpdateAsync)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
@@ -244,6 +246,45 @@ internal static class SeedStockEndpoints
 
     private static bool IsCountryCode(string? value) =>
         value?.Trim() is { Length: 2 } code && char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]);
+
+    internal sealed record PacketFields(DateOnly? SowBy = null, int? SeedsPerPacket = null, string? PacketSays = null, string? SourceReference = null);
+
+    internal sealed record FilledFields(List<string> Filled);
+
+    private static async Task<IResult> FillBlanksAsync(Guid id, PacketFields request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var filled = new List<string>();
+        var result = await UpdatePatchAsync(id, stock =>
+        {
+            var packet = Clean(request.PacketSays);
+            var reference = Clean(request.SourceReference);
+            if (stock.SowBy is null && request.SowBy is not null)
+            {
+                filled.Add("sowBy");
+            }
+
+            if (stock.SeedsPerPacket is null && request.SeedsPerPacket is not null)
+            {
+                filled.Add("seedsPerPacket");
+            }
+
+            if (Clean(stock.PacketSays) is null && packet is not null)
+            {
+                filled.Add("packetSays");
+            }
+
+            if (Clean(stock.SourceReference) is null && reference is not null)
+            {
+                filled.Add("sourceReference");
+            }
+
+            return (new UpdateSeedStockRequest(stock.Description, stock.Unit, stock.InitialAmount, stock.PlantId,
+                stock.SupplierId, stock.LocationId, stock.SeedsPerPacket ?? request.SeedsPerPacket,
+                Clean(stock.PacketSays) ?? packet, Clean(stock.SourceReference) ?? reference, stock.SowBy ?? request.SowBy,
+                stock.OriginCountry, stock.SupplierDocumentRef, stock.Notes, null, stock.OwnSavedSeed, stock.ParentBatchId), null);
+        }, user, db, cancellationToken);
+        return result is NoContent ? TypedResults.Ok(new FilledFields(filled)) : result;
+    }
 
     internal static Task<IResult> UpdateAsync(
         Guid id,

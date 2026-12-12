@@ -260,6 +260,8 @@ internal static partial class AssistantTools
             description = item.Description,
             supplier = item.SupplierName,
             location = item.LocationName,
+            picture = item.Picture is { } picture ? new { source = picture.Source.ToString(), picture.PhotoId } : null,
+            item.LocationPath,
             status = item.Status.ToString(),
             unit = item.Unit.ToString(),
             remainingAmount = item.RemainingAmount,
