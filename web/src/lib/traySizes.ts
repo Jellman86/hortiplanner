@@ -10,6 +10,8 @@ export interface TraySize {
   /** Sent with the work, so sending it again after a lost connection makes nothing more. */
   eventId: string;
   quantity: number;
+  /** Keep an unfinished typed count when another card is opened. */
+  invalidEntry: string | null;
   trays: number;
   /** Whether the person has overridden the tray suggestion. */
   traysChosen: boolean;
@@ -36,6 +38,7 @@ export function newTraySize(details: Partial<TraySize> = {}): TraySize {
   return {
     eventId: crypto.randomUUID(),
     quantity: 1,
+    invalidEntry: null,
     trays: 1,
     traysChosen: false,
     modules: false,
@@ -51,6 +54,8 @@ export function plantsIn(sizes: readonly TraySize[]): number {
 
 /** What still needs an answer before these trays can be recorded, or null. */
 export function missingFromSize(size: TraySize): string | null {
+  if (size.invalidEntry != null)
+    return "Enter a whole number of plants within the available range.";
   if (size.modules && size.cellsPerTray == null)
     return "Choose how many cells each tray has.";
   if (size.quantity < 1) return "Say how many plants go into these trays.";
@@ -115,19 +120,30 @@ export function withoutSize(
   sizes: readonly TraySize[],
   index: number,
 ): TraySize[] {
-  const from = sizes[index]?.takenFrom;
-  return sizes
-    .filter((_, at) => at !== index)
-    .map((size) => {
-      if (size.eventId !== from?.eventId || size.quantity !== from.left)
-        return size;
-      const quantity = size.quantity + from.quantity;
-      return {
-        ...size,
-        quantity,
-        trays: size.traysChosen
-          ? size.trays
-          : suggestedTrays(quantity, size.modules ? size.cellsPerTray : null),
-      };
-    });
+  // Undo only an unchanged split. Some of these plants may now be in a third size.
+  const removed = sizes[index];
+  const from = removed?.takenFrom;
+  const remaining = sizes.filter((_, at) => at !== index);
+  if (
+    !from ||
+    removed.quantity !== from.quantity ||
+    removed.invalidEntry != null
+  )
+    return remaining;
+  return remaining.map((size) => {
+    if (
+      size.eventId !== from.eventId ||
+      size.quantity !== from.left ||
+      size.invalidEntry != null
+    )
+      return size;
+    const quantity = size.quantity + from.quantity;
+    return {
+      ...size,
+      quantity,
+      trays: size.traysChosen
+        ? size.trays
+        : suggestedTrays(quantity, size.modules ? size.cellsPerTray : null),
+    };
+  });
 }

@@ -20,6 +20,7 @@
     cellsPerTray = $bindable(null),
     complete = $bindable(true),
     plants = null,
+    problemId,
   }: {
     trays: number;
     /** Whether the person has overridden the tray suggestion. */
@@ -33,6 +34,8 @@
     complete?: boolean;
     /** How many plants are going in, if known, to suggest how many trays. */
     plants?: number | null;
+    /** The transfer can focus the unanswered question when Save, Add or Done is pressed. */
+    problemId?: string;
   } = $props();
 
   const id = $props.id();
@@ -143,7 +146,18 @@
         >How many cells does each tray have?</span
       >
     </div>
-    <div class="chips" role="group" aria-label="Cells in each tray">
+    <div
+      class="chips"
+      role="group"
+      aria-label="Cells in each tray"
+      id={cellsPerTray == null && customCellSize == null
+        ? problemId
+        : undefined}
+      tabindex="-1"
+      aria-describedby={cellsPerTray == null && customCellSize == null
+        ? `${id}-cell-size`
+        : undefined}
+    >
       {#each commonCellSizes as size (size)}
         <button
           type="button"
@@ -162,6 +176,7 @@
       <label class="custom-size">
         Cells in each tray
         <input
+          id={cellsPerTray == null ? problemId : undefined}
           inputmode="numeric"
           value={customCellSize}
           aria-invalid={cellsPerTray == null}
@@ -177,14 +192,23 @@
         </p>
       {/if}
     {:else if cellsPerTray == null}
-      <p class="muted hint">Choose how many cells each tray has.</p>
+      <p class="muted hint" id={`${id}-cell-size`}>
+        Choose how many cells each tray has.
+      </p>
     {/if}
   {/if}
 
   <div class="question">
     <span class="question-text" id={`${id}-trays`}>How many trays?</span>
   </div>
-  <div class="tray-count">
+  <div
+    class="tray-count"
+    role="group"
+    aria-label="Adjust the number of trays"
+    id={used && !used.fits ? problemId : undefined}
+    tabindex="-1"
+    aria-describedby={used ? `${id}-used` : undefined}
+  >
     <button
       type="button"
       class="secondary"
@@ -218,7 +242,9 @@
   <!-- Always in the page, so a screen reader announces the line as it changes. -->
   <div aria-live="polite">
     {#if used}
-      <p class="cells-used" class:over={!used.fits}>{used.text}</p>
+      <p id={`${id}-used`} class="cells-used" class:over={!used.fits}>
+        {used.text}
+      </p>
     {/if}
   </div>
 </div>
