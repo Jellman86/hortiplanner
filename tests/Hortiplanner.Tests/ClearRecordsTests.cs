@@ -67,14 +67,19 @@ public sealed class ClearRecordsTests(PostgresFixture database)
         var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Example site", kind = "Site" })).GetProperty("id").GetGuid();
         var stock = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
         {
-            description = "Example packet", unit = "Packets", initialAmount = 1m, originCountry = "GB",
+            description = "Example packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            originCountry = "GB",
         })).GetProperty("id").GetGuid();
         using var content = new ByteArrayContent([255, 216, 255, 224]);
         using var photo = await nursery.Owner.PostAsync(Route($"/api/seed-stock/{stock}/photos?photoId={Guid.NewGuid()}"), content, Cancellation);
         Assert.Equal(HttpStatusCode.Created, photo.StatusCode);
         Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, "/api/seed-stock/put-away", new
         {
-            requestId = Guid.NewGuid(), locationId = site, seedStockIds = new[] { stock },
+            requestId = Guid.NewGuid(),
+            locationId = site,
+            seedStockIds = new[] { stock },
         }));
 
         await using var scope = nursery.App.Services.CreateAsyncScope();

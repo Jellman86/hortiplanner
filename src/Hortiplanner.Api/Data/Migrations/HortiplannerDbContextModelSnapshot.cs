@@ -2628,7 +2628,7 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_seed_put_aways");
 
-                    b.ToTable("seed_put_aways", (string)null);
+                    b.ToTable("seed_put_aways", schema: null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
@@ -2961,7 +2961,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasDatabaseName("ix_seed_stock_photos_one_main")
                         .HasFilter("is_main");
 
-                    b.ToTable("seed_stock_photos", (string)null);
+                    b.ToTable("seed_stock_photos", schema: null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Sensor", b =>

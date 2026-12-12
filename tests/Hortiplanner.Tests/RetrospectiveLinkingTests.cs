@@ -515,7 +515,10 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
         var supplier = await AddSupplierAsync(nursery.Owner, "Example Seeds");
         var manual = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
         {
-            description = "Example packet", unit = "Packets", initialAmount = 1m, originCountry = "GB",
+            description = "Example packet",
+            unit = "Packets",
+            initialAmount = 1m,
+            originCountry = "GB",
         })).GetProperty("id").GetGuid();
         var purchase = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
         {

@@ -215,6 +215,15 @@ async function photos(page: Page, fail = false) {
     creates: [] as Record<string, unknown>[],
     uploads: [] as string[],
     fills: [] as Record<string, unknown>[],
+    async checkUploads() {
+      const photos = await bodies.jsonValue();
+      expect(photos.map((photo) => photo.id)).toEqual(state.uploads);
+      for (const photo of photos) {
+        expect(photo.id).toBeTruthy();
+        expect(photo.type).toBe("image/jpeg");
+        expect(photo.size).toBeGreaterThan(0);
+      }
+    },
   };
   let item: Record<string, unknown> = {
     ...packet,
@@ -256,7 +265,6 @@ async function photos(page: Page, fail = false) {
       if (req.method() === "POST") {
         const id = url.searchParams.get("photoId")!;
         state.uploads.push(id);
-        expect(req.postDataBuffer()?.length).toBeGreaterThan(0);
         if (!ids.includes(id)) ids.push(id);
         if (fail && state.uploads.length === 1) return route.abort();
         return route.fulfill({ status: 201, json: { id } });
@@ -293,6 +301,28 @@ async function photos(page: Page, fail = false) {
     });
   });
   await enter(page);
+  // WebKit sends the Blob but omits it from Playwright's postDataBuffer().
+  // Observe each body before fetch, including retries, without changing the request.
+  const bodies = await page.evaluateHandle(() => {
+    const photos: { id: string | null; type: string; size: number }[] = [];
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.body instanceof Blob) {
+        const url = new URL(
+          input instanceof Request ? input.url : input,
+          location.href,
+        );
+        if (url.pathname.endsWith("/photos"))
+          photos.push({
+            id: url.searchParams.get("photoId"),
+            type: init.body.type,
+            size: init.body.size,
+          });
+      }
+      return send(input, init);
+    };
+    return photos;
+  });
   return state;
 }
 
@@ -322,6 +352,7 @@ test("Add seed stock keeps the chosen photo through lost replies and never creat
   expect(state.creates[0].sourceReference).toBe("EX-17");
   expect(state.uploads).toHaveLength(2);
   expect(state.uploads[0]).toBe(state.uploads[1]);
+  await state.checkUploads();
   await page.getByRole("button", { name: "Back to seed stock" }).click();
   await expect(page.locator(".stock-card img")).toHaveAttribute(
     "src",
@@ -344,6 +375,7 @@ test("declining storage keeps the details without uploading the image", async ({
     page.getByRole("heading", { name: "Example flower", exact: true }),
   ).toBeVisible();
   expect(state.uploads).toEqual([]);
+  await state.checkUploads();
 });
 
 test("packet photos can be viewed, read by agreement, made main and removed", async ({
@@ -372,6 +404,8 @@ test("packet photos can be viewed, read by agreement, made main and removed", as
   await viewer.getByRole("button", { name: "Make main picture" }).click();
   await expect(viewer.getByText("This is the main picture.")).toBeVisible();
   await viewer.getByRole("button", { name: "Close photo" }).click();
+  expect(state.uploads).toHaveLength(2);
+  await state.checkUploads();
   await expect(gallery.locator("img").first()).toHaveAttribute(
     "src",
     "/api/seed-stock-photos/" + state.uploads[1] + "?size=Small",
