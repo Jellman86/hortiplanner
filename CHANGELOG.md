@@ -2,6 +2,35 @@
 
 All notable changes to Hortiplanner are recorded in this file.
 
+## [0.2.0] - 2026-12-12
+
+Second early-preview release bringing seed store photos and storage boxes, module tray layouts and multi-size pricking out, batch purposes and own-saved seed provenance, contextual Ask Hortiplanner, and a unified **+ New** workflow.
+
+### Seed store, photos, and storage boxes
+
+- **Seed stock pictures, packet photos, and storage boxes (#209):** Recognise seed packets by their own photos or linked plant photos, organise seed lots into labelled storage boxes, group **Seed store** by box, plant type, or supplier, scan a box label to view its contents, and put away multiple new packets together.
+- **Own-saved seed provenance (#188):** Mark seed lots saved from nursery plants with optional links back to their parent batch (`GB` origin, no false received-passport warnings on home-saved regulated species).
+- **Enriched seed-stock lifecycles and packet editing (#185, #186):** Edit starting packet quantities and adjustments directly from **Seed stock details** and **Crop lifecycle**, view what the linked supplier invoice records, and optionally update the invoice line quantity in lockstep while keeping line totals, VAT, receipts, and links intact.
+
+### Production, trays, places, and daily work
+
+- **Seed trays, module trays, and multi-size pricking out (#197, #205, #206, #210):** Record seed trays and module tray cell counts, track how many cells a module tray group uses, prick out or pot on into several tray sizes at once, and adjust tray sizes easily on phones and desks.
+- **Batch purpose and garden beds (#188):** Tag batches as **For sale**, **Display or seed saving**, or **Personal use** (keeping non-sale plants out of ready-for-sale alerts, sales, and trade invoices while keeping display/seed-saving stock in 14-day crop health checks), and add **Garden bed** as a container kind.
+- **Unified + New menu and plant health check wizard (#190, #192, #200):** Start batches, bulk moves, treatments, bench health checks, and owner forms from **+ New** (or **Start something new** on Record work), with bench-wide plant health checks telling minor problems apart from notifiable pests and diseases.
+- **Richer place pages and responsive Production (#194, #198, #202, #204, #208):** Lead every place page with its nested crops, stages, and containers, filter **Production** directly to a place, serve photos sized for their display slots, show tray pot sizes on invoice lines, and count an uncounted tray straight from **Sold**.
+- **Sowing history and resolve guides (#181):** Preserve sowing history across uncounted partial transfers and show guided explanations in **Missing details**.
+
+### Purchases, invoice reading, and compliance
+
+- **Smarter invoice seed ingestion and inline plant creation (#182, #183, #186, #189):** Clean e-commerce seed descriptions, suggest separate common name, variety, category, and UK VAT band, create new plants inline on purchase **Seed** lines with species lookup and automatic *Xylella* checks, mark personal/non-nursery purchase lines cleanly, and guard deliberate voiding.
+- **Automatic *Xylella* host detection (#184):** Determine GB high-risk *Xylella fastidiosa* host status automatically from botanical names when creating or enriching plants.
+- **Redesigned Needs a look alerts (#182):** Grouped **Needs attention** and **Housekeeping** alert cards with task-specific buttons and clearer hierarchy.
+
+### Ask Hortiplanner, security, and polish
+
+- **Contextual Ask Hortiplanner side panel (#199, #187):** Open **Ask Hortiplanner** beside any page so it knows what you are viewing, include `initialAmount` and `usedAmount` directly on `seed_stock` list summaries, and keep buying context gated strictly by owner opt-in.
+- **Full-application review and maintenance (#191, #193, #195, #196, #207):** Updated .NET packages to `10.0.16`, refreshed base container images (`alpine:3.25.0`) and GitHub Actions workflows, improved hover contrast on light buttons and conversation rows, and resolved cross-screen polish items.
+
 ## [0.1.0] - 2026-12-07
 
 Initial early-preview release targeting small plant nurseries in England and Wales.

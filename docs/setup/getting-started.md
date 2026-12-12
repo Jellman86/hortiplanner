@@ -33,7 +33,7 @@ services:
       retries: 10
 
   ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/health', timeout=2).close()"]
@@ -42,7 +42,7 @@ services:
       retries: 5
 
   app:
-    image: ghcr.io/jellman86/hortiplanner:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner:v0.2.0
     restart: unless-stopped
     depends_on:
       db:
@@ -65,7 +65,7 @@ Notes on the stack:
 - **PostgreSQL 18 volume path:** The official `postgres:18-alpine` image stores data under `/var/lib/postgresql/18/docker`, so mount your persistent volume at `/var/lib/postgresql` rather than `/var/lib/postgresql/data`.
 - **Optional OCR sidecar:** The `ocr` container is only needed if you want to read scanned supplier PDFs or photographed invoices. Digital PDFs and manual purchase entry work without it; remove the `ocr` service and `InvoiceOcr__Url` if you do not need OCR.
 - **Local HTTP testing:** If you are testing on `http://localhost:8080` without HTTPS, set `Passkeys__ServerDomain: localhost` and `Passkeys__Origin: http://localhost:8080`.
-- **Rolling development builds:** Replace `:v0.1.0` with `:dev` if you specifically want the latest development branch build.
+- **Rolling development builds:** Replace `:v0.2.0` with `:dev` if you specifically want the latest development branch build.
 
 ## 2. Start the stack and verify health
 

@@ -86,6 +86,7 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         foreach (var (tool, args) in new[]
         {
             ("product_help", """{"query":"plant passport"}"""),
+            ("seed_stock", """{"filter":"all"}"""),
             ("seed_stock", $$"""{"seed_stock_id":"{{data.SeedStockId}}"}"""),
             ("lifecycles", $$"""{"kind":"seed-stock","id":"{{data.SeedStockId}}"}"""),
             ("mother_plants", "{}"),
@@ -99,6 +100,13 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         })
         {
             var body = await RunToolAsync(nursery.Owner, openRouter, tool, args);
+            if (string.Equals(tool, "seed_stock", StringComparison.Ordinal) && args.Contains("\"filter\"", StringComparison.Ordinal))
+            {
+                var listResult = ToolResult(body);
+                Assert.Contains("\"initialAmount\":", listResult, StringComparison.Ordinal);
+                Assert.Contains("\"usedAmount\":", listResult, StringComparison.Ordinal);
+            }
+
             Assert.DoesNotContain("INV-99881", body, StringComparison.Ordinal);
             Assert.DoesNotContain("orders@moles.invalid", body, StringComparison.Ordinal);
             Assert.DoesNotContain("01234567890", body, StringComparison.Ordinal);

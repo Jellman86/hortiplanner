@@ -267,6 +267,8 @@ internal static partial class AssistantTools
             item.LocationPath,
             status = item.Status.ToString(),
             unit = item.Unit.ToString(),
+            initialAmount = item.InitialAmount,
+            usedAmount = item.UsedAmount,
             remainingAmount = item.RemainingAmount,
             remainingUncertain = item.RemainingUncertain,
             remainingDisplay,
