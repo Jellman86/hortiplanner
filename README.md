@@ -16,7 +16,7 @@
 </p>
 
 > [!NOTE]
-> **Early preview (`v0.1.0`).** Hortiplanner (formerly GrowLog) is actively developed and targets small plant nurseries in England and Wales. Scotland has a separate plant health authority and is not yet verified. Early releases are ready to evaluate and test with regular PostgreSQL backups in place, rather than unattended production use without review.
+> **Early preview (`v0.2.0`).** Hortiplanner (formerly GrowLog) is actively developed and targets small plant nurseries in England and Wales. Scotland has a separate plant health authority and is not yet verified. Early releases are ready to evaluate and test with regular PostgreSQL backups in place, rather than unattended production use without review.
 
 Hortiplanner is built for the people doing the work at the bench. Scan a label, press what happened, and get on with the day. Stock counts, survival figures, plant labels, and UK Plant Passport records come straight from that daily work, with no separate paperwork.
 
@@ -56,7 +56,7 @@ Start with the [documentation index](docs/index.md):
 
 ## Quick Start
 
-Container images are published to GitHub Container Registry for tagged releases (such as `:v0.1.0`) and the rolling development branch (`:dev`):
+Container images are published to GitHub Container Registry for tagged releases (such as `:v0.2.0`) and the rolling development branch (`:dev`):
 
 - **Application (`ghcr.io/jellman86/hortiplanner`):** ASP.NET Core on .NET 10 serving the Svelte 5 web app and API on HTTP port `8080`, with Typst bundled for label PDFs. Health checks are exposed at `/api/health` (readiness, checking PostgreSQL) and `/api/health/live` (liveness).
 - **Optional OCR sidecar (`ghcr.io/jellman86/hortiplanner-ocr`):** Local Python OCR service on port `8081` (with `/health`) for reading scanned supplier PDFs and invoice photos. Models are baked into the image so it can run on an internal Docker network without outbound internet access.
@@ -76,11 +76,11 @@ services:
       - pgdata:/var/lib/postgresql
 
   ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
     restart: unless-stopped
 
   app:
-    image: ghcr.io/jellman86/hortiplanner:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner:v0.2.0
     depends_on:
       - db
       - ocr
