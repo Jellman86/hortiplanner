@@ -66,6 +66,9 @@ const makeSeedStock = (
   costAnswer: "Amount",
   acquiredOn: "2026-10-05",
   createdAt: "2026-10-05T09:00:00Z",
+  isClosed: false,
+  balanceConfirmed: false,
+  ownSavedSeed: false,
   ...overrides,
 });
 
@@ -112,6 +115,7 @@ describe("lifecycleBench helpers", () => {
             vat: 2,
             batchCount: 0,
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },
@@ -130,6 +134,7 @@ describe("lifecycleBench helpers", () => {
             vat: 3,
             batchCount: 1,
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },
@@ -141,6 +146,7 @@ describe("lifecycleBench helpers", () => {
             vat: 5,
             batchCount: 0,
             isPlants: false,
+            notForNursery: false,
             kind: "Sundries",
             seedStockId: null,
           },
@@ -159,6 +165,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4,
             batchCount: "0",
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },
@@ -170,6 +177,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 0,
             isPlants: false,
+            notForNursery: false,
             kind: "Seed",
             seedStockId: "stock-active",
           },
@@ -181,6 +189,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 1,
             isPlants: false,
+            notForNursery: false,
             kind: "Seed",
             seedStockId: "stock-finished",
           },
@@ -192,6 +201,7 @@ describe("lifecycleBench helpers", () => {
             vat: 0,
             batchCount: 0,
             isPlants: false,
+            notForNursery: false,
             kind: "Seed",
             seedStockId: null,
           },
@@ -239,6 +249,7 @@ describe("lifecycleBench helpers", () => {
             vat: 3.6,
             batchCount: 0,
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },
@@ -258,6 +269,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4.4,
             batchCount: 0,
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },
@@ -350,6 +362,14 @@ describe("lifecycleBench helpers", () => {
     expect(cleanInvoiceDescriptionForPlantSearch("x 24 Rosemary 2L")).toBe(
       "Rosemary",
     );
+    expect(
+      cleanInvoiceDescriptionForPlantSearch(
+        "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)",
+      ),
+    ).toBe("TOMATO Sweet Aperitif");
+    expect(cleanInvoiceDescriptionForPlantSearch("CAP 09 Pepper Sweet")).toBe(
+      "Pepper Sweet",
+    );
     expect(cleanInvoiceDescriptionForPlantSearch("   ")).toBe("");
   });
 
@@ -366,6 +386,7 @@ describe("lifecycleBench helpers", () => {
             vat: 4,
             batchCount: 0,
             isPlants: true,
+            notForNursery: false,
             kind: "Plants",
             seedStockId: null,
           },

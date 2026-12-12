@@ -535,7 +535,7 @@ test("the bell leads the owner to costs to fill in, answered one by one or all a
 
   await page.goto("/");
   await page.getByRole("button", { name: /^Needs a look/ }).click();
-  await page.getByRole("button", { name: "Go to Costs to fill in" }).click();
+  await page.getByRole("button", { name: "Fill in costs" }).click();
   await expect(
     page.getByRole("heading", { name: "Costs to fill in" }),
   ).toBeVisible();

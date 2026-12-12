@@ -100,6 +100,56 @@ public sealed class PassportTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
     }
 
+    [Fact]
+    public async Task Production_shows_an_inherited_health_hold_in_a_separate_tray()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var owner = nursery.Owner;
+        await RegisterAsync(owner, "GB 123456");
+        var plantId = await AddAsync(owner, "/api/plants", new { commonName = "Lavender", botanicalName = "Lavandula angustifolia" });
+        var start = new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId, quantity = 20, source = "Cuttings", originCountry = "GB", containerKind = "Tray", parentBatchId = (Guid?)null };
+        var parent = Json(await PostForTextAsync(owner, "/api/batches", start));
+        var parentTray = parent.GetProperty("containerId").GetGuid();
+        var child = Json(await PostForTextAsync(owner, "/api/batches", start with { eventId = Guid.CreateVersion7(), parentBatchId = parent.GetProperty("batchId").GetGuid() }));
+        var childId = child.GetProperty("batchId").GetGuid();
+        Assert.NotEqual(parentTray, child.GetProperty("containerId").GetGuid());
+
+        async Task<JsonElement> ChildLifecycleAsync() =>
+            (await owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation))
+                .EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == childId);
+
+        Assert.True((await ChildLifecycleAsync()).GetProperty("passportReady").GetBoolean());
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{parentTray}/plant-health",
+            new { eventId = Guid.CreateVersion7(), outcome = "Suspected", findings = "Unusual leaf damage." }));
+
+        var lifecycle = await ChildLifecycleAsync();
+        Assert.True(lifecycle.GetProperty("onPlantHealthHold").GetBoolean());
+        Assert.False(lifecycle.GetProperty("passportReady").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_minor_problem_needs_a_note_is_registered_as_not_notifiable_and_leaves_holds_alone()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        await RegisterAsync(nursery.Owner, "GB 123456");
+        var (_, tray) = await BuyInAsync(nursery);
+        var path = $"/api/containers/{tray}/plant-health";
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem" }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem", findings = "A few aphids on the new growth." }));
+        var status = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(path), Cancellation);
+        Assert.False(status.GetProperty("onHold").GetBoolean());
+
+        var register = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/passport-register"), Cancellation);
+        var examination = Assert.Single(register.GetProperty("examinations").EnumerateArray());
+        Assert.Equal("Minor problem noted, not notifiable. A few aphids on the new growth.", examination.GetProperty("findings").GetString());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "Suspected", findings = "Leaf scorch on the edges." }));
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, path, new { eventId = Guid.NewGuid(), outcome = "MinorProblem", findings = "Mildew starting." }));
+        status = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(path), Cancellation);
+        Assert.True(status.GetProperty("onHold").GetBoolean());
+    }
+
     [Theory]
     [InlineData(1, false, false, "NL")]
     [InlineData(15, false, true, "GB")]
@@ -124,6 +174,8 @@ public sealed class PassportTests(PostgresFixture database)
     [InlineData("GB 123456", "123456")]
     [InlineData("gb-123456", "123456")]
     [InlineData("123456", "123456")]
+    [InlineData(" GB - 123456 ", "123456")]
+    [InlineData("GB", null)]
     [InlineData("  ", null)]
     public void Part_B_leaves_off_GB(string registration, string? partB) =>
         Assert.Equal(partB, PassportEndpoints.PartB(registration));

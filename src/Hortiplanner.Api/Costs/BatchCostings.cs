@@ -32,14 +32,15 @@ internal static class BatchCostings
         var answeredStock = SeedStockAccounting.StandingCosts(db.SeedStockCosts).Where(cost => cost.Answer != CostAnswer.Removed);
 
         return (await db.Batches.AsNoTracking()
-            .Where(batch => batchIds.Contains(batch.Id) && batch.Source != BatchSource.Cuttings)
+            .Where(batch => batchIds.Contains(batch.Id) && batch.Purpose == BatchPurpose.ForSale && batch.Source != BatchSource.Cuttings)
             .Where(batch => batch.PurchaseLineId == null
                 || !db.PurchaseLines.Any(line => line.Id == batch.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
             .Where(batch => batch.SeedStockId == null
                 || (!db.SeedStock.Any(stock => stock.Id == batch.SeedStockId
-                        && stock.FinancialVoidedAt == null
-                        && stock.PurchaseLineId != null
-                        && db.PurchaseLines.Any(line => line.Id == stock.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))
+                        && (stock.OwnSavedSeed
+                            || (stock.FinancialVoidedAt == null
+                                && stock.PurchaseLineId != null
+                                && db.PurchaseLines.Any(line => line.Id == stock.PurchaseLineId && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)))))
                     && !answeredStock.Any(cost => cost.SeedStockId == batch.SeedStockId)))
             .Where(batch => !answered.Any(cost => cost.BatchId == batch.Id))
             // A batch whose start was undone was a mistake, with nothing to cost: it has no work left standing.
@@ -86,7 +87,6 @@ internal static class BatchCostings
         var potting = await PotAllowances.ForBatchesAsync(ledger, db, clock, cancellationToken);
         var rows = ledger.Rows.ToLookup(row => row.Line.BatchId);
         var absorbedAt = ledger.AbsorbedAt.ToLookup(item => item.BatchId);
-        var counted = BatchLedger.CountedBatches(ledger).ToHashSet();
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var (standard, reduced) = await VatRates.PairAsync(db, today, cancellationToken);
 
@@ -98,7 +98,7 @@ internal static class BatchCostings
             var others = entries.Where(entry => entry is { Kind: CostKind.Other, Replaced: false, Answer: CostAnswer.Amount }).ToList();
             var (pots, charges) = potting.TryGetValue(batch.Id, out var potCost) ? potCost : ((PotAllowances.PotsCost?)null, []);
             var total = Total(material, pots, others);
-            var uncounted = ledger.Batches[batch.Id].SownAs is not (null or SownMeasure.Counted) && !counted.Contains(batch.Id);
+            var uncounted = !BatchLedger.Settled(ledger, batch.Id);
             var perPlant = PlantCosts.Work(rows[batch.Id].ToList(), ledger.Absorbed.GetValueOrDefault(batch.Id),
                 absorbedAt[batch.Id], uncounted, total, Spent(material, others, charges));
 

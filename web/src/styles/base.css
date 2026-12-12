@@ -279,15 +279,20 @@ a {
   background: var(--callout-warm);
 }
 
-/* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem. */
+/* Something that needs a look: warm terracotta-parchment when a date is coming or gone, rose-parchment for a problem, clean parchment for housekeeping. */
 .alert-card.level-soon {
   border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
   background: var(--callout-warm);
 }
 
 .alert-card.level-problem {
-  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
-  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: var(--callout-problem);
+}
+
+.alert-card.level-tidy {
+  border-color: var(--line);
+  background: var(--surface);
 }
 
 .alert-card-head {
@@ -309,9 +314,15 @@ a {
 }
 
 .alert-card.level-problem .alert-card-icon {
-  border-color: color-mix(in srgb, var(--problem) 32%, var(--line));
-  background: color-mix(in srgb, var(--problem) 12%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: color-mix(in srgb, var(--problem) 14%, var(--callout-problem));
   color: var(--problem);
+}
+
+.alert-card.level-tidy .alert-card-icon {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--accent-surface);
+  color: var(--accent-text);
 }
 
 .alert-card-copy {
@@ -334,6 +345,10 @@ a {
   color: var(--problem);
 }
 
+.alert-card.level-tidy .alert-card-kicker {
+  color: var(--accent-text);
+}
+
 .done-heading {
   display: flex;
   align-items: center;
@@ -341,9 +356,43 @@ a {
   color: var(--accent-text);
 }
 
+/* A long message, as on a phone, never squeezes its tick, which stays beside the first line. */
+.done-heading {
+  align-items: flex-start;
+}
+
+.done-heading > svg {
+  flex: none;
+  margin-top: 0.1em;
+}
+
+.card.done .print-button {
+  max-width: 26rem;
+}
+
+/* Each tray just made, and its label to print. */
+.made-trays {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.made-trays li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+@media (max-width: 359px) {
+  .card.done .print-button {
+    flex-wrap: wrap;
+  }
+}
+
 .card.problem {
-  border-color: color-mix(in srgb, var(--problem) 36%, var(--line));
-  background: color-mix(in srgb, var(--problem) 7%, var(--surface));
+  border-color: var(--callout-problem-border);
+  background: var(--callout-problem);
 }
 
 /* A notice's one action is as wide as its words, beside the text when there's room. */
@@ -767,18 +816,21 @@ button.link-button:disabled {
   gap: 0.35rem;
 }
 
-/* A full-size target under its photo. */
-button.photo-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.2rem;
-  padding: 0.25rem 0.5rem;
-  border-color: color-mix(in srgb, var(--problem) 35%, var(--line));
-  background: color-mix(in srgb, var(--problem) 6%, var(--surface));
-  box-shadow: none;
-  color: var(--problem);
+.entry-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.entry-photo-actions > button.link-button {
+  gap: 0.2rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.entry-photo-actions:empty {
+  display: none;
 }
 
 .stack-tight {
@@ -2034,6 +2086,13 @@ label.tick {
   font-weight: 600;
   overflow-wrap: break-word;
   hyphens: auto;
+}
+
+/* On the narrowest phones each answer takes a row of its own, so "Leave uncounted" isn't broken in two. */
+@media (max-width: 22rem) {
+  .segmented.left-in-tray {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .segmented button:hover:not(:disabled) {

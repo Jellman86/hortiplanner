@@ -41,9 +41,12 @@ internal static class SpeciesEndpoints
     internal static IResult Picture(HttpContext context, byte[] content, string contentType, bool permanent)
     {
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        context.Response.Headers.CacheControl = permanent ? "private, max-age=31536000, immutable" : "private, no-cache";
+        context.Response.Headers.CacheControl = CacheControl(permanent);
         return TypedResults.File(content, contentType);
     }
+
+    /// <summary>A photo whose address names it for good is kept for a year; one that can change, such as a plant's main picture, is checked each time.</summary>
+    internal static string CacheControl(bool permanent) => permanent ? "private, max-age=31536000, immutable" : "private, no-cache";
 
     internal static async Task<SpeciesPhoto?> FindOrFetchPhotoAsync(Guid speciesId, HortiplannerDbContext db, SpeciesSources sources, CancellationToken cancellationToken)
     {
@@ -375,7 +378,8 @@ internal static class SpeciesEndpoints
 
         await SpeciesEnricher.FindOrFetchAsync(species, db, sources, configuration, clock, cancellationToken);
 
-        var commonName = string.IsNullOrWhiteSpace(species.CommonName) ? species.ScientificName : species.CommonName;
+        var commonName = Clean(request.CommonName)
+            ?? (string.IsNullOrWhiteSpace(species.CommonName) ? species.ScientificName : species.CommonName);
         var variety = string.IsNullOrWhiteSpace(request.Variety) ? null : request.Variety.Trim();
         var botanicalName = Clean(request.BotanicalName) ?? BotanicalNameFor(species);
 
@@ -396,6 +400,11 @@ internal static class SpeciesEndpoints
         if (string.IsNullOrWhiteSpace(plant.BotanicalName) || !PassportParts.Botanical(plant.BotanicalName))
         {
             plant.BotanicalName = botanicalName;
+        }
+
+        if (plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
         }
 
         try
@@ -450,7 +459,8 @@ internal static class SpeciesEndpoints
         bool ProtectedVariety,
         IReadOnlyList<CatalogueEndpoints.PlantPriceDto>? Prices,
         VatBand VatBand = VatBand.Standard,
-        string? BotanicalName = null);
+        string? BotanicalName = null,
+        string? CommonName = null);
 
     internal sealed record PlantFromSpecies(Guid Id);
 

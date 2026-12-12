@@ -271,7 +271,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   // 4-step Add a supplier wizard with logo upload.
   await button(page, "Back to suppliers").click();
   await button(page, "Add a supplier").click();
-  await expect(page.getByText("Step 1 of 4 · Name and logo")).toBeVisible();
+  await expect(page.getByText("Step 1 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("Name").fill("Meadow Seed Co");
   await page.getByLabel("Upload a logo").setInputFiles({
     name: "logo.png",
@@ -279,17 +279,13 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     buffer: tinyPng,
   });
   await button(page, "Next").click();
-  await expect(
-    page.getByText("Step 2 of 4 · Contact details and address"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("Contact name").fill("Pat");
   await button(page, "Next").click();
-  await expect(page.getByText("Step 3 of 4 · Registrations")).toBeVisible();
+  await expect(page.getByText("Step 3 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("Passport registration number").fill("GB 77777");
   await button(page, "Next").click();
-  await expect(
-    page.getByText("Step 4 of 4 · What they supply and notes"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 4 of 4", { exact: true })).toBeVisible();
   await page.getByLabel("What they supply").fill("Organic herb seed");
   await expectAccessible(page, "Supplier wizard step 4");
   await button(page, "Add this supplier").click();

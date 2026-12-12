@@ -38,7 +38,10 @@
     reduced = String(Number(data.reduced));
   }
 
-  onMount(() => attempt(load, () => (problem = notFetched)));
+  // Also told "" as it starts, which isn't a problem.
+  onMount(() =>
+    attempt(load, (message) => (problem = message ? notFetched : "")),
+  );
 
   const isRate = (text: string) =>
     /^\d{1,3}(\.\d{1,2})?$/.test(text.trim()) && Number(text) <= 100;

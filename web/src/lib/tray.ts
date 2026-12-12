@@ -1,4 +1,6 @@
+import { isBatchForSale } from "./batchPurpose";
 import { dayLabel } from "./dates";
+import { seedOnly } from "./sowing";
 import type { Schemas } from "./types";
 import { creditReturnWords, isCreditReturn, lossReasons } from "./work";
 
@@ -28,6 +30,19 @@ export function canGerminate(container: Container): boolean {
   );
 }
 
+/** A container can only be marked ready for sale when every batch in it is for sale. */
+export function canMarkReady(container: Container): boolean {
+  return (
+    container.contents.length > 0 &&
+    container.contents.every((line) => isBatchForSale(line.purpose))
+  );
+}
+
+/** A container can record a tray sale only when it holds at least one batch that is for sale. */
+export function canSellFromContainer(container: Container): boolean {
+  return container.contents.some((line) => isBatchForSale(line.purpose));
+}
+
 /** The one or two things most likely to happen next, shown large. */
 export function likelyNext(container: Container): TrayAction[] {
   if (container.contents.length === 0) {
@@ -44,9 +59,11 @@ export function likelyNext(container: Container): TrayAction[] {
     case "PrickedOut":
       return ["potOn", "lost"];
     case "PottedOn":
-      return ["ready", "potOn"];
+      return canMarkReady(container) ? ["ready", "potOn"] : ["potOn", "move"];
     case "Ready":
-      return ["sold", "move", "count"];
+      return canSellFromContainer(container)
+        ? ["sold", "move", "count"]
+        : ["move", "count"];
     default:
       return ["lost", "move"];
   }
@@ -62,8 +79,8 @@ export function otherActions(container: Container): TrayAction[] {
         "potOn",
         "prickOut",
         ...(canGerminate(container) ? (["germinated"] as const) : []),
-        "ready",
-        "sold",
+        ...(canMarkReady(container) ? (["ready"] as const) : []),
+        ...(canSellFromContainer(container) ? (["sold"] as const) : []),
         "count",
         "move",
         "treat",
@@ -121,11 +138,21 @@ export function whenWords(date: string, now: Date): string {
 export function describeHistory(entry: HistoryEntry): string {
   const quantity = Math.abs(Number(entry.quantity ?? 0));
   const details = entry.details as Record<string, string> | null;
+  const transferDetails = entry.details as {
+    uncountedSource?: boolean;
+    uncountedRemaining?: boolean;
+    moved?: number;
+  } | null;
   const into = entry.potSizeName ? ` into ${entry.potSizeName}` : "";
 
   switch (entry.type) {
     case "Sown":
-      return quantity === 0 ? "Sown" : `Sown: ${quantity}`;
+      if (quantity === 0) {
+        return entry.sown && entry.sown.sownAs !== "Unknown"
+          ? `Sown: ${seedOnly(entry.sown)}`
+          : "Sown";
+      }
+      return `Sown: ${quantity}`;
     case "Received":
       return `Arrived: ${quantity}`;
     case "CuttingsTaken":
@@ -133,10 +160,22 @@ export function describeHistory(entry: HistoryEntry): string {
     case "Germinated":
       return "Germinated";
     case "PrickedOut":
+      if (transferDetails?.uncountedSource && Number(entry.quantity) === 0) {
+        return `Pricked out: ${Number(transferDetails.moved ?? 0)} (rest left uncounted)`;
+      }
+      if (transferDetails?.uncountedRemaining && Number(entry.quantity) < 0) {
+        return `Pricked out: ${quantity} (rest left uncounted)`;
+      }
       return Number(entry.quantity) > 0
         ? `Pricked out here: ${quantity}${into}`
         : `Pricked out: ${quantity}`;
     case "PottedOn":
+      if (transferDetails?.uncountedSource && Number(entry.quantity) === 0) {
+        return `Potted on: ${Number(transferDetails.moved ?? 0)} (rest left uncounted)`;
+      }
+      if (transferDetails?.uncountedRemaining && Number(entry.quantity) < 0) {
+        return `Potted on: ${quantity} (rest left uncounted)`;
+      }
       return Number(entry.quantity) > 0
         ? `Potted on here: ${quantity}${into}`
         : `Potted on: ${quantity}`;
@@ -154,13 +193,21 @@ export function describeHistory(entry: HistoryEntry): string {
     case "Treated":
       return `Treated with ${details?.product ?? "a product"}`;
     case "StockCounted": {
-      const counted = (entry.details as { counted?: number } | null)?.counted;
+      const countDetails = entry.details as {
+        counted?: number;
+        rough?: boolean;
+      } | null;
+      const counted = countDetails?.counted;
       const change = entry.quantity
         ? ` (${Number(entry.quantity) > 0 ? "+" : "−"}${quantity})`
         : "";
-      return counted === undefined
-        ? `Counted${change}`
-        : `Counted ${counted}${change || ", as expected"}`;
+      if (counted === undefined) {
+        return `Counted${change}`;
+      }
+      if (countDetails?.rough) {
+        return `Rough count: about ${counted}${change || ", as expected"}`;
+      }
+      return `Counted ${counted}${change || ", as expected"}`;
     }
     case "Note":
       return `Note: ${details?.note ?? ""}`;

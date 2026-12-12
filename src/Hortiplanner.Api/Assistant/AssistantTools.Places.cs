@@ -5,6 +5,7 @@ using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Reminders;
 using Hortiplanner.Api.Settings;
+using Hortiplanner.Api.Work;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Assistant;
@@ -33,20 +34,7 @@ internal static partial class AssistantTools
             return (null, [], places);
         }
 
-        var within = new HashSet<Guid> { id };
-
-        // Everything inside it, however deep, each place once.
-        for (var added = true; added;)
-        {
-            added = false;
-
-            foreach (var place in places.Where(place => place.ParentId is { } parent && within.Contains(parent) && !within.Contains(place.Id)))
-            {
-                within.Add(place.Id);
-                added = true;
-            }
-        }
-
+        var within = Catalogue.PlacePaths.Within(id, places.Select(p => (p.Id, p.ParentId)));
         return (here, within, places);
     }
 
@@ -358,16 +346,19 @@ internal static partial class AssistantTools
                 return new
                 {
                     tray = row.LabelCode,
+                    containerKind = FormatContainerKind(row.ContainerKind),
                     plant = PlantName(row.CommonName, row.Variety),
                     botanicalName = row.BotanicalName,
                     supplier = row.SupplierName,
                     batch = row.TraceabilityCode,
+                    purpose = FormatBatchPurpose(row.Purpose),
                     quantity = row.NotCounted ? (int?)null : row.Quantity,
                     sown = DescribeSeedSown(row.NotCounted, row.Sown),
                     stage = row.Stage?.ToString(),
                     daysAtStage = row.StageSince is { } since ? (int)(now - since).TotalDays : (int?)null,
                     place = row.LocationName,
                     pot = row.PotSizeName,
+                    laidOut = TrayLayout.Describe(row.Trays, row.CellsPerTray, row.CellsUsed),
                 };
             }).ToList(),
             shown = Math.Min(rows.Count, MostRows),

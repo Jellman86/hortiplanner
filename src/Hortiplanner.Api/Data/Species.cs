@@ -2,7 +2,7 @@ namespace Hortiplanner.Api.Data;
 
 /// <summary>
 /// A plant found by searching an online source and kept so it need not be looked up again.
-/// Reference data only: nothing here reaches the nursery's own plants until a person picks it.
+/// A match can link a plant to this reference without changing its recorded details.
 /// Source and licence are held per field.
 /// </summary>
 internal sealed class Species

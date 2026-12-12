@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
   import TraceCost from "./TraceCost.svelte";
   import { aboutBatch, type AskAbout } from "../../lib/assistant.svelte";
@@ -173,6 +174,14 @@
 
     return rows;
   });
+  const subject = $derived(
+    batchId && trace ? aboutBatch(batchId, trace.traceabilityCode) : null,
+  );
+  describePage(() => ({
+    page: subject?.title ?? "Traceability",
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 {#if batchId}
@@ -208,10 +217,7 @@
           ><Printer size={16} aria-hidden="true" />Print this report</button
         >
         {#if batchId}
-          <AskAboutButton
-            about={aboutBatch(batchId, trace.traceabilityCode)}
-            {onAsk}
-          />
+          <AskAboutButton about={subject!} {onAsk} />
         {/if}
       </div>
 

@@ -204,7 +204,7 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
 
   for (const [label, expectedText] of [
     ["Search", helpCopy.topbar.search],
-    ["New batch", helpCopy.topbar.newBatch],
+    ["+ New", helpCopy.topbar.new],
     ["Ask Hortiplanner", helpCopy.topbar.ask],
   ] as const) {
     const button = topbar.getByRole("button", { name: label, exact: true });
@@ -216,44 +216,6 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
     await expect(tooltip).toBeHidden();
     await expect(button).not.toHaveAttribute("aria-describedby", /.+/);
   }
-
-  // Open Buying -> Purchases and check pathway pill tooltips and the 4-step guide toggle.
-  await sidebar(page)
-    .getByRole("button", { name: "Buying", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { name: "Purchases" })).toBeVisible();
-
-  const pathway = page.getByRole("region", {
-    name: "How stock moves through the nursery",
-  });
-  for (const step of helpCopy.pathway.steps) {
-    const pill = pathway.locator(".pathway-pill", { hasText: step.title });
-    await pill.hover();
-    await expect(tooltip).toHaveText(step.tooltip);
-    await expectInsideViewport(tooltip, 1280, 900);
-  }
-  await page.mouse.move(10, 10);
-  await expect(tooltip).toBeHidden();
-
-  const guideToggle = page.getByRole("button", {
-    name: helpCopy.pathway.toggleLabel,
-    exact: true,
-  });
-  await expect(guideToggle).toHaveAttribute("aria-expanded", "false");
-  await guideToggle.click();
-  await expect(guideToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText(helpCopy.pathway.intro)).toBeVisible();
-  for (const step of helpCopy.pathway.steps) {
-    await expect(pathway.getByText(step.guide)).toBeVisible();
-  }
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-  await expectAccessible(page, "Purchases pathway walkthrough (desktop)");
-  await guideToggle.click();
-  await expect(guideToggle).toHaveAttribute("aria-expanded", "false");
 
   // Production keeps exact button names while adding HelpTip support.
   await sidebar(page)
@@ -288,7 +250,7 @@ test("desktop tooltips and nursery pathway guide work cleanly via hover, keyboar
   await expectAccessible(page, "Plant health register tooltips (desktop)");
 });
 
-test("iPhone HelpTip tap toggles and nursery pathway walkthrough stay inside viewport with no overflow", async ({
+test("iPhone HelpTip tap toggles stay inside the viewport", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -296,30 +258,6 @@ test("iPhone HelpTip tap toggles and nursery pathway walkthrough stay inside vie
   await page.goto("/");
 
   const tooltip = page.getByRole("tooltip");
-
-  // Open More -> Purchases and toggle the 4-step walkthrough on phone.
-  await page
-    .getByRole("navigation", { name: "Phone" })
-    .getByRole("button", { name: "More", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Purchases", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Purchases" })).toBeVisible();
-
-  const guideToggle = page.getByRole("button", {
-    name: helpCopy.pathway.toggleLabel,
-    exact: true,
-  });
-  await guideToggle.click();
-  await expect(guideToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText(helpCopy.pathway.intro)).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-  await expectAccessible(page, "Purchases pathway walkthrough (phone)");
-  await guideToggle.click();
-  await expect(guideToggle).toHaveAttribute("aria-expanded", "false");
 
   // Open Production and toggle HelpTip by tap and outside tap.
   await page

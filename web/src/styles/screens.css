@@ -292,8 +292,13 @@
   gap: 0.15rem 0.6rem;
 }
 
+/* A long purpose badge goes onto a line of its own on a phone, rather than off the screen. */
 .production-stage {
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.35rem;
+  min-width: 0;
 }
 
 /* The code, the place and the pot on one line: if it's too long, the place is shortened, never the code or pot. */
@@ -310,6 +315,14 @@
 
 .production-where > * + *::before {
   content: "· ";
+}
+
+.production-table .data-table :is(th, td) {
+  padding-inline: 0.5rem;
+}
+
+.production-table .data-table td:not(.nowrap) {
+  overflow-wrap: anywhere;
 }
 
 .production-where > .production-place {
@@ -880,6 +893,14 @@ button.production-row.chosen:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/* A gentle tint on hover rather than a green fill, which would hide the dark icon. The bars along the top give
+   their own icon buttons their own hover. */
+button.icon-button:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  color: var(--primary);
+}
+
 /* A pill that can be pressed, such as a record an answer looked at. It keeps its own colours when hovered. */
 .pill-button,
 .pill-button:hover:not(:disabled) {
@@ -966,17 +987,108 @@ button.production-row.chosen:hover:not(:disabled) {
   flex-direction: column;
   gap: 0.6rem;
   margin: 0;
-  white-space: pre-wrap;
+  min-width: 0;
 }
 
-.ask-answer p,
-.ask-answer ul {
-  margin: 0;
+.ask-asked-from {
+  margin: 0.25rem 0 0;
+  text-align: end;
+  font-size: 0.85rem;
 }
 
-.ask-answer ul {
-  padding-left: 1.25rem;
+.ask-markdown {
+  display: flow-root;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ask-markdown > * + * {
+  margin-block-start: 0.65rem;
+}
+
+.ask-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ask-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ask-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1rem;
+  margin: 1em 0 0.35em;
+}
+
+.ask-markdown :is(ol, ul) {
+  padding-inline-start: 1.3em;
+}
+
+.ask-markdown li + li {
+  margin-top: 0.3em;
+}
+
+.ask-markdown pre,
+.ask-table {
+  overflow-x: auto;
+}
+
+.ask-markdown code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--line) 55%, var(--surface));
+  font-size: 0.92em;
+}
+
+.ask-markdown pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+}
+
+/* An arrow marks a link to a page outside Hortiplanner, as elsewhere. */
+.ask-markdown a.small-button::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.ask-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ask-table :is(th, td) {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  text-align: start;
+  overflow-wrap: normal;
+}
+
+.ask-table th {
+  background: var(--surface-subtle);
+}
+
+.ask-markdown :is(.ask-record, a.small-button) {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0.15rem 0.5rem;
+  vertical-align: middle;
+  max-width: 100%;
   white-space: normal;
+}
+
+.ask-markdown .ask-record[data-record^="tray:"] {
+  white-space: nowrap;
+}
+
+.ask-answer .ask-sources {
+  padding: 0;
 }
 
 .ask-looked {
@@ -1085,8 +1197,13 @@ button.production-row.chosen:hover:not(:disabled) {
   resize: vertical;
 }
 
-.ask-camera input {
-  display: none;
+.ask-camera {
+  position: relative;
+}
+
+.ask-camera:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .ask-send {
@@ -1212,54 +1329,6 @@ button.scan-camera {
 
 .home-launchers {
   gap: 0.65rem;
-}
-
-.home-launchers-intro {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.home-launcher-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.home-launcher-btn {
-  justify-content: space-between;
-  width: 100%;
-  min-width: 0;
-  padding: 0.6rem 0.85rem;
-  text-align: left;
-}
-
-.home-launcher-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.home-launcher-label > svg {
-  flex: none;
-  color: var(--primary);
-}
-
-.home-launcher-lead {
-  justify-content: flex-start;
-}
-
-.home-launcher-badge {
-  flex: none;
-  padding: 0.14rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* Record work: Ask Hortiplanner, offered as a card when this person can ask. */

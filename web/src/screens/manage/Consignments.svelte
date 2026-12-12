@@ -26,7 +26,8 @@
 
   // Plants going out together: who to, how, and in which packages. Each package that needs a passport gets
   // one, covering every batch packed in it.
-  let { onBack }: { onBack: () => void } = $props();
+  let { onBack, startNew = false }: { onBack: () => void; startNew?: boolean } =
+    $props();
 
   let list = $state<Schemas["ConsignmentSummary"][]>([]);
   let customers = $state<Schemas["CustomerResponse"][]>([]);
@@ -91,6 +92,7 @@
     attempt(async () => {
       await load();
       customers = (await api.GET("/api/customers")).data ?? [];
+      if (startNew) await start();
     }, setProblem),
   );
 

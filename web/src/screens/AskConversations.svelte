@@ -62,8 +62,11 @@
     {/each}
   </ul>
   {#if conversations.length > 0}
-    <button class="secondary danger" onclick={onDeleteAll} disabled={busy}
-      ><Trash2 size={18} aria-hidden="true" /> Delete all your conversations</button
+    <button
+      class="link-button danger-link"
+      onclick={onDeleteAll}
+      disabled={busy}
+      ><Trash2 size={16} aria-hidden="true" /> Delete all your conversations</button
     >
   {/if}
 {/if}

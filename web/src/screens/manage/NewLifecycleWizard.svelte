@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { seedPlaces } from "../../lib/places";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
@@ -529,6 +530,7 @@
       netCost: number;
       vat: number;
       kind: Schemas["PurchaseLineKind"];
+      notForNursery: boolean;
     }[] = [];
 
     for (const { line, vatText } of indexedLines) {
@@ -563,6 +565,7 @@
         netCost: netInPence / 100,
         vat: vatInPence / 100,
         kind: line.kind,
+        notForNursery: false,
       });
     }
 
@@ -811,6 +814,7 @@
               originCountry: quickOrigin || "GB",
               supplierDocumentRef: null,
               notes: null,
+              ownSavedSeed: false,
             },
           });
           if (!created.response.ok || !created.data?.id) {
@@ -931,6 +935,8 @@
                 originCountry: draft.originCountry || "GB",
                 supplierDocumentRef: s.supplierDocumentRef ?? null,
                 notes: s.notes ?? null,
+                ownSavedSeed: s.ownSavedSeed ?? false,
+                parentBatchId: s.parentBatchId ?? null,
               },
             });
             if (!res.response.ok) {
@@ -1574,7 +1580,7 @@
               Storage place
               <select bind:value={draft.locationId}>
                 <option value="">Not set</option>
-                {#each locations as loc (loc.id)}
+                {#each seedPlaces(locations) as loc (loc.id)}
                   <option value={loc.id}>{loc.name}</option>
                 {/each}
               </select>
@@ -1888,7 +1894,9 @@
     height: 100%;
   }
 
-  .origin-option[aria-pressed="true"] {
+  /* The chosen option keeps its look when hovered, rather than turning the solid blue of a chosen button. */
+  .origin-option[aria-pressed="true"],
+  .origin-option[aria-pressed="true"]:hover:not(:disabled) {
     border-color: var(--primary);
     box-shadow: 0 0 0 1px var(--primary);
     background: var(--surface);

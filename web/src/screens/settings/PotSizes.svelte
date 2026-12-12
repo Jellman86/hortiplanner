@@ -165,6 +165,7 @@
               {/if}
               <EntryPhotos
                 entry="PotSize"
+                canRemove
                 id={size.id}
                 photoIds={size.photoIds as string[]}
                 onChanged={load}

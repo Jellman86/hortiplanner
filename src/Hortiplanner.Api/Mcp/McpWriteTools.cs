@@ -4,6 +4,7 @@ using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Lookup;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Work;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -233,12 +234,18 @@ internal static class McpWriteTools
             return McpToolResult.Error(idError!);
         }
 
+        if (!TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out var syncError))
+        {
+            return McpToolResult.Error(syncError!);
+        }
+
         var result = await SeedStockEndpoints.UpdatePatchAsync(
             seedStockId,
             existing => BuildSeedStockUpdateRequest(args, existing),
             user,
             db,
-            cancellationToken);
+            cancellationToken,
+            maySyncPurchase: syncPurchaseLineQuantity == true);
         if (DescribeSeedStockResult(result) is { } failure)
         {
             return McpToolResult.Error(failure);
@@ -299,6 +306,43 @@ internal static class McpWriteTools
             Conflict<SeedStockEndpoints.SeedStockRefused> conflict => McpToolResult.Error($"Cannot confirm seed balance: {conflict.Value?.Problem}."),
             NotFound => McpToolResult.Error("Seed stock item not found."),
             _ => McpToolResult.Error("Invalid seed balance confirmation parameters."),
+        };
+    }
+
+    public static async Task<McpToolResult> SetPurchaseLineNotForNurseryAsync(
+        JsonElement args,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken))
+        {
+            return McpToolResult.Error(PurchasesTurnedOff);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseId", out var purchaseId, out var purchaseError))
+        {
+            return McpToolResult.Error(purchaseError!);
+        }
+
+        if (!TryGetRequiredGuid(args, "purchaseLineId", out var lineId, out var lineError))
+        {
+            return McpToolResult.Error(lineError!);
+        }
+
+        if (!TryGetOptionalBool(args, "notForNursery", out var notForNursery, out var boolError) || notForNursery is null)
+        {
+            return McpToolResult.Error(boolError ?? "notForNursery is required.");
+        }
+
+        var result = await PurchaseLineUse.SetAsync(purchaseId, lineId, new PurchaseLineUse.LineUseRequest(notForNursery.Value), user, db, cancellationToken);
+        return result switch
+        {
+            NoContent => await PurchaseEndpoints.GetPurchaseAsync(purchaseId, db, cancellationToken) is { } purchase
+                ? McpToolResult.Ok(new { purchase })
+                : McpToolResult.Error("Purchase not found."),
+            Conflict<PurchaseEndpoints.PurchaseRefused> conflict => McpToolResult.Error(conflict.Value?.Message ?? "That line is nursery stock, so it can't be marked."),
+            _ => McpToolResult.Error("Purchase or line not found, or the purchase was voided."),
         };
     }
 
@@ -487,6 +531,11 @@ internal static class McpWriteTools
             ?? TryApplyOptionalText(args, "watering", MaxShortFieldLength, value => plant.Watering = value)
             ?? TryApplyOptionalText(args, "hardiness", MaxShortFieldLength, value => plant.Hardiness = value);
 
+        if (textError is null && !HasProperty(args, "xylellaHost") && plant.XylellaHost is null)
+        {
+            plant.XylellaHost = XylellaHostRules.TryDetermineHost(plant.BotanicalName);
+        }
+
         return textError ?? TryReadPlantNote(args, out noteText);
     }
 
@@ -516,9 +565,12 @@ internal static class McpWriteTools
         if (!TryGetOptionalGuid(args, "plantId", out var plantId, out var err)
             || !TryGetOptionalGuid(args, "supplierId", out var supplierId, out err)
             || !TryGetOptionalGuid(args, "locationId", out var locationId, out err)
+            || !TryGetOptionalGuid(args, "parentBatchId", out var parentBatchId, out err)
             || !TryGetOptionalDecimal(args, "initialAmount", out var initialAmount, out err)
             || !TryGetOptionalInt(args, "seedsPerPacket", out var seedsPerPacket, out err)
-            || !TryGetOptionalDateOnly(args, "sowBy", out var sowBy, out err))
+            || !TryGetOptionalDateOnly(args, "sowBy", out var sowBy, out err)
+            || !TryGetOptionalBool(args, "ownSavedSeed", out var ownSavedSeed, out err)
+            || !TryGetOptionalBool(args, "syncPurchaseLineQuantity", out var syncPurchaseLineQuantity, out err))
         {
             return (null, err);
         }
@@ -537,6 +589,11 @@ internal static class McpWriteTools
             return (null, fieldError);
         }
 
+        var nextOwnSaved = HasProperty(args, "ownSavedSeed") ? ownSavedSeed == true : existing.OwnSavedSeed;
+        var nextParentBatchId = HasProperty(args, "parentBatchId")
+            ? parentBatchId
+            : (nextOwnSaved ? existing.ParentBatchId : null);
+
         return (new SeedStockEndpoints.UpdateSeedStockRequest(
             description,
             unit,
@@ -550,7 +607,10 @@ internal static class McpWriteTools
             HasProperty(args, "sowBy") ? sowBy : existing.SowBy,
             originCountry,
             docRef,
-            notes), null);
+            notes,
+            syncPurchaseLineQuantity,
+            nextOwnSaved,
+            nextParentBatchId), null);
     }
 
     private static bool TryReadSeedStockCoreFields(
@@ -610,8 +670,11 @@ internal static class McpWriteTools
     {
         NoContent => null,
         NotFound => "Seed stock item not found.",
+        StatusCodeHttpResult { StatusCode: StatusCodes.Status403Forbidden } => "Only the nursery owner can update the linked purchase invoice quantity.",
         BadRequest<string> bad => bad.Value,
-        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => $"Cannot update seed stock: {conflict.Value?.Problem}.",
+        Conflict<SeedStockEndpoints.SeedStockRefused> conflict => !string.IsNullOrWhiteSpace(conflict.Value?.Message)
+            ? conflict.Value.Message
+            : $"Cannot update seed stock: {conflict.Value?.Problem}.",
         _ => "One or more seed stock fields or references are not valid.",
     };
 

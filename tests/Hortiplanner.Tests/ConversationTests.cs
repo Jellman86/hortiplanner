@@ -82,6 +82,22 @@ public sealed class ConversationTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_kept_question_remembers_where_it_was_asked()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter);
+
+        using var asked = await nursery.Owner.PostAsJsonAsync(Route("/api/assistant/ask"), new { messages = new[] { new { role = "user", text = "How is this tray doing?" } }, page = "  Tray C000012 " }, Cancellation);
+        Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+        var id = Json(await asked.Content.ReadAsStringAsync(Cancellation)).GetProperty("conversationId").GetGuid();
+
+        var messages = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/assistant/conversations/{id}"), Cancellation)).GetProperty("messages");
+        Assert.Equal("Tray C000012", messages[0].GetProperty("askedFrom").GetString());
+        Assert.Equal(JsonValueKind.Null, messages[1].GetProperty("askedFrom").ValueKind);
+    }
+
+    [Fact]
     public async Task Nobody_else_can_open_continue_rename_or_delete_a_conversation_the_owner_included()
     {
         var openRouter = new PretendOpenRouter();

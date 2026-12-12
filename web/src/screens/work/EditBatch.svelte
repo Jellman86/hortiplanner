@@ -9,6 +9,7 @@
   import { originCountries } from "../../lib/countries";
   import { isoDay, momentOn } from "../../lib/days";
   import { batchChanges, type BatchForm } from "../../lib/batchEdit";
+  import { batchPurposeOptions } from "../../lib/batchPurpose";
   import {
     formatSeedAmount,
     formatSeedRemaining,
@@ -32,12 +33,14 @@
     batchId,
     embedded = false,
     canLinkPurchase = false,
+    initialStep = 1,
     onSaved,
     onCancel,
   }: {
     batchId: string;
     embedded?: boolean;
     canLinkPurchase?: boolean;
+    initialStep?: EditStep;
     onSaved: (message: string) => void;
     onCancel: () => void;
   } = $props();
@@ -312,8 +315,9 @@
     };
   }
 
-  onMount(() =>
-    attempt(async () => {
+  onMount(() => {
+    editStep = initialStep;
+    return attempt(async () => {
       const [loaded, plantList, supplierList] = await Promise.all([
         api.GET("/api/batches/{id}", { params: { path: { id: batchId } } }),
         api.GET("/api/plants"),
@@ -351,12 +355,13 @@
         packetSays: details.packetSays ?? "",
         seedStockUsed:
           details.seedStockUsed == null ? "" : String(details.seedStockUsed),
+        purpose: details.purpose ?? "ForSale",
       };
       form = { ...before };
       trackedQuantity = form.quantity;
       userEditedSeedUsed = false;
-    }, setProblem),
-  );
+    }, setProblem);
+  });
 
   const chosenSupplier = $derived(
     suppliers.find((item) => item.id === form?.supplierId),
@@ -416,7 +421,11 @@
           ? Number(details.seedStockSeedsPerPacket)
           : null,
     });
-    form.seedStockUsed = derived != null ? String(derived) : "";
+    if (derived != null) {
+      form.seedStockUsed = String(derived);
+    } else if (!(before?.seedStockUsed ?? "").trim()) {
+      form.seedStockUsed = "";
+    }
   }
 
   // How the seed went in can move between counted and not while nothing has been recorded since.
@@ -581,6 +590,7 @@
                 : null
               : null,
             updateSeedStockUsed: seedUsedChanged,
+            purpose: form.purpose ?? "ForSale",
           },
         });
 
@@ -610,6 +620,14 @@
             "This batch is linked to seed stock or a supplier invoice, so its plant and source type must stay compatible with that link.";
           void focusStepHeading();
         } else if (
+          (error as { problem?: string } | undefined)?.problem === "SeedOnly"
+        ) {
+          checking = false;
+          editStep = 1;
+          problem =
+            "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
+          void focusStepHeading();
+        } else if (
           (error as { problem?: string } | undefined)?.problem === "OnSite"
         ) {
           checking = false;
@@ -625,6 +643,34 @@
           editStep = 2;
           problem =
             "That amount is more than the seed left in Seed store. Check the packet balance or enter a smaller amount.";
+          void focusStepHeading();
+        } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+          "SeedStockClosed"
+        ) {
+          checking = false;
+          editStep = 2;
+          problem =
+            "This seed lot has been marked finished or discarded, so its seed usage cannot be changed.";
+          void focusStepHeading();
+        } else if (
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchHasSales" ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchHasIssuedPassports" ||
+          (error as { problem?: string } | undefined)?.problem ===
+            "BatchIsReady"
+        ) {
+          const refused = error as { problem?: string; message?: string };
+          checking = false;
+          editStep = 1;
+          problem =
+            refused.message ??
+            (refused.problem === "BatchHasSales"
+              ? "This batch already has recorded sales, so it must stay marked for sale."
+              : refused.problem === "BatchHasIssuedPassports"
+                ? "Customer plant passports have already been issued for this batch, so it must stay marked for sale."
+                : "This batch is currently marked ready for sale. Undo the ready step on the tray before changing its purpose.");
           void focusStepHeading();
         } else if (
           (error as { problem?: string } | undefined)?.problem === "StartLocked"
@@ -803,6 +849,29 @@
               >
             {/each}
           </div>
+
+          <fieldset class="day-picker">
+            <legend class="field-label">What are these plants for?</legend>
+            <div
+              class="segmented"
+              role="group"
+              aria-label="What are these plants for?"
+            >
+              {#each batchPurposeOptions as option (option.value)}
+                <button
+                  type="button"
+                  aria-pressed={(form.purpose ?? "ForSale") === option.value}
+                  onclick={() => (form!.purpose = option.value)}
+                  >{option.label}</button
+                >
+              {/each}
+            </div>
+            <p class="muted">
+              {batchPurposeOptions.find(
+                (item) => item.value === (form?.purpose ?? "ForSale"),
+              )?.hint}
+            </p>
+          </fieldset>
         {:else if editStep === 2}
           {#if details.startCanChange && form.startedOn}
             <p class="muted">
@@ -913,12 +982,20 @@
               label={whenAsked[form.source]}
               max={before?.startedOn}
             />
-            <p class="muted">
-              This batch started with {details.quantity}. Other work has been
-              recorded on these plants since, so the day can only move earlier,
-              and how they started and the number stay as they are. Use Count to
-              correct the number.
-            </p>
+            {#if uncounted}
+              <p class="muted">
+                Other work has been recorded on these plants since sowing, so
+                the sowing day can only move earlier. You can still adjust how
+                much seed went in and how much was used from Seed store.
+              </p>
+            {:else}
+              <p class="muted">
+                This batch started with {details.quantity}. Other work has been
+                recorded on these plants since, so the day can only move
+                earlier, and how they started and the number stay as they are.
+                Use Count to correct the number.
+              </p>
+            {/if}
           {:else}
             <p class="muted">
               This batch didn't start with a sowing, an arrival or cuttings, so

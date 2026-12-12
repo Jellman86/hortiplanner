@@ -5,6 +5,7 @@ using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Passports;
+using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.LifecycleModels;
 
@@ -175,13 +176,29 @@ internal static class LifecycleEndpoints
         var (answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds) = await LoadProvenanceSetsAsync(stockIds, batchIds, db, cancellationToken);
         var costings = showCosts && batchIds.Length > 0 ? await BatchCostings.LoadAsync(batchIds, db, clock, cancellationToken) : null;
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
+        var placesMapEnabled = await db.IsOnAsync(NurseryFeature.PlacesMap, cancellationToken);
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        var heldRoots = holds.SelectMany(hold => hold.BatchIds).Distinct().ToArray();
+        var heldBatchIds = heldRoots.Length == 0 ? [] : (await db.Database.SqlQuery<Guid>($"""
+            WITH RECURSIVE held AS (
+                SELECT id FROM batches WHERE id = ANY({heldRoots})
+                UNION
+                SELECT batch.id FROM batches batch JOIN held ON batch.parent_batch_id = held.id
+            )
+            SELECT id AS "Value" FROM held
+            """).ToListAsync(cancellationToken)).ToHashSet();
+        var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
+        var locationByContainer = placements
+            .Where(pair => pair.Value.LocationId is not null)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.LocationId!.Value);
+        var placeMedia = locationByContainer.Count == 0 ? null : await LifecycleTimelineBuilder.LocationMediaResolver.LoadAsync(placesMapEnabled, db, cancellationToken);
 
         return new OverviewData(
             shapedStock, batches, plants, suppliers, purchaseLines, stockByBatch, containerLabels, stages, eventsByBatch, costings,
             settings.VatRegistered, PassportEndpoints.PartB(settings.RegistrationNumber) is not null,
-            holds.Select(h => h.ContainerId).ToHashSet(), holds.SelectMany(h => h.BatchIds).ToHashSet(), activeBatchIds,
-            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt);
+            holds.Select(h => h.ContainerId).ToHashSet(), heldBatchIds, activeBatchIds,
+            answeredBatchIds, answeredSeedStockIds, heldBatchPassportIds, latestSeedAdjustmentAt, placesMapEnabled,
+            locationByContainer, placeMedia);
     }
 
     internal static async Task<(HashSet<Guid> AnsweredBatches, HashSet<Guid> AnsweredStocks, HashSet<Guid> HeldBatchPassports)> LoadProvenanceSetsAsync(
@@ -190,10 +207,12 @@ internal static class LifecycleEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        // Only "it cost nothing" or "nobody knows" says the seed had no supplier invoice. A price typed from a packet
+        // says what it cost, not where it came from, so a missing supplier or invoice is still flagged.
         var answeredBatchIds = batchIds.Length == 0
             ? []
             : (await BatchCostings.Standing(db.BatchCosts.AsNoTracking())
-                .Where(cost => batchIds.Contains(cost.BatchId) && cost.Kind == CostKind.Material && cost.Answer != CostAnswer.Removed)
+                .Where(cost => batchIds.Contains(cost.BatchId) && cost.Kind == CostKind.Material && (cost.Answer == CostAnswer.Free || cost.Answer == CostAnswer.NotKnown))
                 .Select(cost => cost.BatchId)
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet();
@@ -201,7 +220,7 @@ internal static class LifecycleEndpoints
         var answeredSeedStockIds = stockIds.Length == 0
             ? []
             : (await SeedStockAccounting.StandingCosts(db.SeedStockCosts.AsNoTracking())
-                .Where(cost => stockIds.Contains(cost.SeedStockId) && cost.Answer != CostAnswer.Removed)
+                .Where(cost => stockIds.Contains(cost.SeedStockId) && (cost.Answer == CostAnswer.Free || cost.Answer == CostAnswer.NotKnown))
                 .Select(cost => cost.SeedStockId)
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet();
@@ -271,12 +290,25 @@ internal static class LifecycleEndpoints
                 purchase.Reference,
                 line.NetCost,
                 line.Vat,
+                line.Quantity,
                 IsVoided = purchase.VoidedAt != null,
                 purchase.ReplacesPurchaseId,
             })
             .ToListAsync(cancellationToken);
 
         var chainRefs = await LoadReplacedPurchaseReferencesAsync(rows.Select(r => r.ReplacesPurchaseId).OfType<Guid>().Distinct().ToArray(), db, cancellationToken);
+        var purchaseIds = rows.Select(r => r.PurchaseId).Distinct().ToArray();
+        var receiptRows = purchaseIds.Length == 0
+            ? []
+            : await db.PurchaseReceipts.AsNoTracking()
+                .Where(receipt => purchaseIds.Contains(receipt.PurchaseId) && receipt.RemovedAt == null)
+                .OrderBy(receipt => receipt.Id)
+                .Select(receipt => new { receipt.PurchaseId, receipt.Id })
+                .ToListAsync(cancellationToken);
+        var firstReceipts = receiptRows
+            .GroupBy(receipt => receipt.PurchaseId)
+            .ToDictionary(group => group.Key, group => group.First().Id);
+
         return rows.ToDictionary(
             r => r.LineId,
             r =>
@@ -291,7 +323,10 @@ internal static class LifecycleEndpoints
                     prev = node.ReplacesPurchaseId;
                 }
 
-                return new PurchaseInfo(r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList());
+                return new PurchaseInfo(
+                    r.LineId, r.PurchaseId, r.PurchasedOn, r.Reference, r.NetCost, r.Vat, r.IsVoided, refs.ToList(),
+                    firstReceipts.TryGetValue(r.PurchaseId, out var receiptId) ? receiptId : null,
+                    r.Quantity);
             });
     }
 
@@ -394,7 +429,8 @@ internal static class LifecycleEndpoints
                     Lost: group.Where(r => r.EffectiveType == EventType.Lost && r.QuantityChange < 0).Sum(r => -r.QuantityChange),
                     Sold: Math.Max(0, group.Where(r => r.EffectiveType == EventType.Sold).Sum(r => -r.QuantityChange)),
                     FirstAt: group.Min(r => r.EffectiveAt),
-                    LatestAt: group.Max(r => r.EffectiveAt)));
+                    LatestAt: group.Max(r => r.EffectiveAt),
+                    SownQuantity: group.Where(r => r.EffectiveType == EventType.Sown && r.QuantityChange > 0).Sum(r => r.QuantityChange)));
 
         return (summaries, activeBatches);
     }
@@ -505,11 +541,13 @@ internal static class LifecycleEndpoints
         var earliestKnownAt = metrics.FirstAt is { } firstAt && firstAt < stock.CreatedAt ? firstAt : stock.CreatedAt;
         var startedAt = ResolveStartedAt(activePurchase, earliestKnownAt);
         var latestAt = ResolveSeedStockLatestAt(stock, batches, metrics, data, startedAt);
+        var purpose = ResolveGroupPurpose(batches);
         var hasValidSeedPassport = stock.HasValidPassport || batches.Any(b => data.HeldBatchPassportIds.Contains(b.Id));
-        var needsSeedPassport = SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description) == SeedPassportRequirement.Required
+        var needsSeedPassport = !stock.OwnSavedSeed
+            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, stock.Description, stock.Notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var (provenanceComplete, passportReady) = EvaluateProvenance(
-            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data);
+            BatchSource.SeedLot, plant, stock.Description, stock.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, stock.Notes, stock.OwnSavedSeed, purpose == BatchPurpose.ForSale);
 
         return new LifecycleSummary(
             "seed-stock", stock.Id, plant?.CommonName ?? stock.Description, plant?.Variety, plant?.BotanicalName,
@@ -525,8 +563,17 @@ internal static class LifecycleEndpoints
             totalCost, unitCost,
             batches.Select(b => b.TraceabilityCode).OrderBy(c => c, StringComparer.Ordinal).ToList(),
             metrics.ContainerLabels, startedAt, latestAt, stock.RemainingUncertain, needsSeedPassport,
-            stock.Status.ToString());
+            stock.Status.ToString(), purpose, stock.OwnSavedSeed, stock.ParentBatchId, stock.ParentBatchCode, metrics.Places, metrics.HasHealthHold);
     }
+
+    private static BatchPurpose ResolveGroupPurpose(List<Batch> batches) =>
+        batches.Count == 0
+            ? BatchPurpose.ForSale
+            : batches.All(b => b.Purpose == BatchPurpose.PersonalUse)
+                ? BatchPurpose.PersonalUse
+                : batches.All(b => b.Purpose == BatchPurpose.DisplayOrSeedSaving)
+                    ? BatchPurpose.DisplayOrSeedSaving
+                    : BatchPurpose.ForSale;
 
     private static DateTimeOffset ResolveSeedStockLatestAt(
         SeedStockReads.SeedStockResponse stock,
@@ -554,10 +601,11 @@ internal static class LifecycleEndpoints
         var (totalCost, unitCost) = ComputeBatchLifecycleCost(batch.Id, metrics, data, showCosts);
         var hasValidSeedPassport = data.HeldBatchPassportIds.Contains(batch.Id);
         var (provenanceComplete, passportReady) = EvaluateProvenance(
-            batch.Source, plant, null, batch.OriginCountry, gapReason, hasValidSeedPassport, metrics, data);
+            batch.Source, plant, null, batch.OriginCountry, gapReason, hasValidSeedPassport, metrics, data, forSale: batch.Purpose == BatchPurpose.ForSale);
 
         var startedAt = ResolveStartedAt(activePurchase, metrics.FirstAt ?? batch.CreatedAt);
-        var needsSeedPassport = batch.Source == BatchSource.SeedLot
+        var needsSeedPassport = batch.Purpose != BatchPurpose.PersonalUse
+            && batch.Source == BatchSource.SeedLot
             && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, null) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
 
@@ -573,7 +621,7 @@ internal static class LifecycleEndpoints
             null, null, null, null,
             1, metrics.ContainerCount, metrics.GrowingNow, metrics.GerminatedTotal, metrics.LostTotal, metrics.SoldTotal,
             metrics.AnyNotCounted, totalCost, unitCost, [batch.TraceabilityCode], metrics.ContainerLabels,
-            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport);
+            startedAt, metrics.LatestAt ?? batch.CreatedAt, false, needsSeedPassport, null, batch.Purpose, Places: metrics.Places, OnPlantHealthHold: metrics.HasHealthHold);
     }
 
     private static DateTimeOffset? MaxNullable(DateTimeOffset? a, DateTimeOffset? b) => (a, b) switch
@@ -625,6 +673,7 @@ internal static class LifecycleEndpoints
             {
                 PurchaseId = null,
                 PurchaseLineId = null,
+                PurchaseLineQuantity = null,
                 SupplierDocumentRef = null,
                 SourceReference = RedactSourceReference(stock.SourceReference, purchase, stock.SupplierDocumentRef, false),
                 NetCost = null,
@@ -641,15 +690,19 @@ internal static class LifecycleEndpoints
         string? gapReason,
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
-        OverviewData data)
+        OverviewData data,
+        string? notes = null,
+        bool ownSavedSeed = false,
+        bool forSale = true)
     {
-        var missingRegulatedSeedPassport = source == BatchSource.SeedLot
-            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description) == SeedPassportRequirement.Required
+        var missingRegulatedSeedPassport = !ownSavedSeed
+            && source == BatchSource.SeedLot
+            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required
             && !hasValidSeedPassport;
         var provenanceComplete = gapReason is null
             && !string.IsNullOrWhiteSpace(originCountry)
             && !missingRegulatedSeedPassport;
-        var passportReady = IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data);
+        var passportReady = forSale && IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes, ownSavedSeed);
         return (provenanceComplete, passportReady);
     }
 
@@ -660,7 +713,9 @@ internal static class LifecycleEndpoints
         string? originCountry,
         bool hasValidSeedPassport,
         BatchGroupMetrics metrics,
-        OverviewData data)
+        OverviewData data,
+        string? notes = null,
+        bool ownSavedSeed = false)
     {
         if (!data.HasRegistrationNumber
             || !PassportParts.Botanical(plant?.BotanicalName)
@@ -673,9 +728,9 @@ internal static class LifecycleEndpoints
             return false;
         }
 
-        if (source == BatchSource.SeedLot)
+        if (source == BatchSource.SeedLot && !ownSavedSeed)
         {
-            var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description);
+            var requirement = SeedPassportRules.Evaluate(plant!.BotanicalName, plant.CommonName, description, notes);
             if (requirement != SeedPassportRequirement.NotRequired && !hasValidSeedPassport)
             {
                 return false;
@@ -767,7 +822,8 @@ internal static class LifecycleEndpoints
         bool HasHealthHold,
         List<string> ContainerLabels,
         DateTimeOffset? FirstAt,
-        DateTimeOffset? LatestAt);
+        DateTimeOffset? LatestAt,
+        List<LifecyclePlace> Places);
 
     private static BatchGroupMetrics ComputeBatchGroupMetrics(List<Batch> batches, OverviewData data)
     {
@@ -793,7 +849,27 @@ internal static class LifecycleEndpoints
             hasHold,
             labels,
             firstAt == default ? null : firstAt,
-            latestAt == default ? null : latestAt);
+            latestAt == default ? null : latestAt,
+            PlacesOf(containerIds, data));
+    }
+
+    // Where the crop's trays are now, the place holding most trays first.
+    private static List<LifecyclePlace> PlacesOf(List<Guid> containerIds, OverviewData data)
+    {
+        if (data.LocationByContainer is not { } locations || data.PlaceMedia is not { } media)
+        {
+            return [];
+        }
+
+        return [.. containerIds
+            .Select(id => locations.TryGetValue(id, out var location) ? (Guid?)location : null)
+            .OfType<Guid>()
+            .GroupBy(location => location)
+            .Select(group => (Id: group.Key, Path: media.PathOf(group.Key), Trays: group.Count()))
+            .Where(place => place.Path is not null)
+            .OrderByDescending(place => place.Trays)
+            .ThenBy(place => place.Path, StringComparer.Ordinal)
+            .Select(place => new LifecyclePlace(place.Id, media.NameOf(place.Id)!, place.Path!, place.Trays, media.Resolve(place.Id)))];
     }
 
     private static LifecycleStage ResolveStage(bool hasActiveSeedRemaining, BatchGroupMetrics metrics)
@@ -814,12 +890,13 @@ internal static class LifecycleEndpoints
     private static string? ResolveSeedStockGap(SeedStockReads.SeedStockResponse stock, PurchaseInfo? activePurchase, OverviewData data)
     {
         if (stock.PlantId is null) return "MissingPlant";
-        if (activePurchase is null && stock.SupplierId is not null && !data.AnsweredSeedStockIds.Contains(stock.Id)) return "MissingInvoice";
+        if (!stock.OwnSavedSeed && activePurchase is null && stock.SupplierId is not null && !data.AnsweredSeedStockIds.Contains(stock.Id)) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(stock.OriginCountry) ? "MissingOrigin" : null;
     }
 
     private static string? ResolveBatchGap(Batch batch, PurchaseInfo? activePurchase, OverviewData data)
     {
+        if (batch.Purpose == BatchPurpose.PersonalUse) return null;
         if (batch.Source == BatchSource.BoughtIn && activePurchase is null) return "MissingInvoice";
         if (batch.Source == BatchSource.SeedLot && activePurchase is null && !data.AnsweredBatchIds.Contains(batch.Id)) return "MissingInvoice";
         return string.IsNullOrWhiteSpace(batch.OriginCountry) ? "MissingOrigin" : null;
@@ -938,13 +1015,22 @@ internal static class LifecycleEndpoints
             ? []
             : await db.Containers.AsNoTracking().Where(c => containerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, cancellationToken);
         var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
+        var rough = containerIds.Count == 0 ? [] : await store.RoughlyCountedAsync(containerIds, cancellationToken);
         var places = await PlacePaths.LoadAsync(db, cancellationToken);
         var potSizes = await db.PotSizes.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
         var batchById = batches.ToDictionary(b => b.Id);
 
         var containerDtos = stockRows
             .Where(r => containersById.ContainsKey(r.ContainerId))
-            .Select(row => MapContainer(row, containersById[row.ContainerId], batchById[row.BatchId], placements.GetValueOrDefault(row.ContainerId), data.StagesByContainer.GetValueOrDefault(row.ContainerId), places, potSizes))
+            .Select(row => MapContainer(
+                row,
+                containersById[row.ContainerId],
+                batchById[row.BatchId],
+                placements.GetValueOrDefault(row.ContainerId),
+                data.StagesByContainer.GetValueOrDefault(row.ContainerId),
+                places,
+                potSizes,
+                rough.Contains((row.ContainerId, row.BatchId))))
             .OrderBy(c => c.LabelCode, StringComparer.Ordinal)
             .ToList();
 
@@ -959,7 +1045,8 @@ internal static class LifecycleEndpoints
         ContainerPlacement? placement,
         ProductionEndpoints.StageReached? stage,
         Dictionary<Guid, string> places,
-        Dictionary<Guid, string> potSizes) => new(
+        Dictionary<Guid, string> potSizes,
+        bool rough) => new(
             row.ContainerId,
             container.LabelCode,
             container.Kind,
@@ -971,7 +1058,9 @@ internal static class LifecycleEndpoints
             placement?.LocationId,
             placement?.LocationId is { } pid ? places.GetValueOrDefault(pid) : null,
             placement?.PotSizeId,
-            placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null);
+            placement?.PotSizeId is { } psid ? potSizes.GetValueOrDefault(psid) : null,
+            rough,
+            batch.Purpose);
 
     private static LifecycleBatch MapBatch(Batch batch, SeedStockReads.SeedStockResponse? parentStock, OverviewData data, bool showCosts)
     {
@@ -1001,6 +1090,12 @@ internal static class LifecycleEndpoints
             activePurchase is not null,
             stockRows.Sum(r => r.Quantity),
             events?.Lost ?? 0,
-            events?.Sold ?? 0);
+            events?.Sold ?? 0,
+            batch.SownAs,
+            batch.SownAmount,
+            batch.PacketShare,
+            batch.PacketSays,
+            events is { SownQuantity: > 0 } ? events.SownQuantity : null,
+            batch.Purpose);
     }
 }

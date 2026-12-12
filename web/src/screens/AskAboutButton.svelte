@@ -10,6 +10,7 @@
     askable = true,
     before,
     name,
+    compact = false,
   }: {
     about: AskAbout;
     onAsk?: (about: AskAbout) => void;
@@ -19,6 +20,7 @@
     before?: () => void;
     /** What a screen reader says, when the label alone would be the same for several buttons. */
     name?: string;
+    compact?: boolean;
   } = $props();
 
   const label = $derived(
@@ -54,13 +56,15 @@
 {#if shown}
   <button
     type="button"
-    class="secondary"
-    aria-label={name}
+    class={compact ? "link-button" : "secondary"}
+    aria-label={name ?? (compact ? label : undefined)}
     onclick={() => {
       // Taken first: closing a photo viewer can clear the photo that "about" is worked out from.
       const asked = about;
       before?.();
       onAsk?.(asked);
-    }}><Sparkles size={18} aria-hidden="true" /> {label}</button
+    }}
+    ><Sparkles size={compact ? 16 : 18} aria-hidden="true" />
+    {compact ? "Ask" : label}</button
   >
 {/if}

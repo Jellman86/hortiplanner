@@ -58,14 +58,14 @@ describe("describeStep", () => {
           details: { creditNote: true, invoiceNumber: 18 },
         }),
       ),
-    ).toBe("Returned 12 by credit note 18");
+    ).toBe("Returned 12 when invoice 0018 was cancelled");
     expect(
       describeStep(
         step("Sold", { quantity: 12, details: { creditNote: true } }),
       ),
-    ).toBe("Returned 12 by a credit note");
+    ).toBe("Returned 12 when an invoice was cancelled");
     expect(describeStep(step("Sold", { quantity: 5, details: {} }))).toBe(
-      "Returned 5 by a credit note",
+      "Returned 5 when an invoice was cancelled",
     );
   });
 

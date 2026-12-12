@@ -1,6 +1,6 @@
 namespace Hortiplanner.Api.Data;
 
-/// <summary>What sort of place it is. Only a site stands on its own; anything else can sit inside any other place.</summary>
+/// <summary>What sort of place it is. Only a site stands on its own; seed stores and boxes can contain only boxes.</summary>
 internal enum LocationKind
 {
     Site,
@@ -12,4 +12,6 @@ internal enum LocationKind
     ColdFrame,
     SalesArea,
     Area,
+    SeedStore,
+    SeedBox,
 }

@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
-// Ask Hortiplanner against a pretend server: offered on Record and in the bar along the top, answers shown as plain text with the
+// Ask Hortiplanner against a pretend server: offered from the bar along the top, with Markdown answers and the
 // records they looked at, and a desk using its width for them.
 async function pretend(page: Page, asked: unknown[]) {
   await page.route("**/api/**", async (route) => {
@@ -60,6 +60,7 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
     .locator(".topbar")
     .getByRole("button", { name: "Ask Hortiplanner" })
     .click();
+  await page.getByRole("button", { name: "Open full page" }).click();
   await expect(
     page.getByRole("heading", { name: "Ask Hortiplanner" }),
   ).toBeVisible();
@@ -75,7 +76,15 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
     .click();
   const answer = page.locator(".ask-answer").first();
   await expect(answer).toContainText("C000012 has been sown 21 days");
-  // The model's words are shown as text, never as markup.
+  await expect(
+    answer.getByRole("heading", { name: "Worth a look", level: 2 }),
+  ).toBeVisible();
+  await expect(
+    answer
+      .locator("strong")
+      .getByRole("button", { name: "C000012", exact: true }),
+  ).toBeVisible();
+  // Raw HTML from the model remains visible as text.
   await expect(answer).toContainText("<img src=x onerror=alert(1)>");
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(

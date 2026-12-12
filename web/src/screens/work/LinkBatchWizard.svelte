@@ -395,6 +395,8 @@
         return "This batch is already linked to a source.";
       case "CuttingsCannotLink":
         return "Cuttings batches come from a mother plant and can't be linked to seed stock or a purchase.";
+      case "SeedProvenanceCycle":
+        return "Choose seed stock that was saved from a different batch. This stock was saved from this batch or one that grew from it.";
       case "PlantMismatch":
         return "That seed stock entry is set to a different plant than this batch.";
       case "SeedStockDiscarded":
@@ -841,10 +843,14 @@
     text-align: left;
   }
 
+  /* The chosen card or row keeps its tint when hovered, rather than turning the solid blue of a chosen button. */
   .choice-card.selected,
-  .pick-row.selected {
+  .pick-row.selected,
+  .choice-card.selected:hover:not(:disabled),
+  .pick-row.selected:hover:not(:disabled) {
     border-color: var(--primary);
     background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+    color: var(--text);
     box-shadow: inset 0 0 0 1px
       color-mix(in srgb, var(--primary) 30%, transparent);
   }

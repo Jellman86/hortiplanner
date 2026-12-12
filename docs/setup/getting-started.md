@@ -33,7 +33,7 @@ services:
       retries: 10
 
   ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/health', timeout=2).close()"]
@@ -42,7 +42,7 @@ services:
       retries: 5
 
   app:
-    image: ghcr.io/jellman86/hortiplanner:v0.1.0
+    image: ghcr.io/jellman86/hortiplanner:v0.2.0
     restart: unless-stopped
     depends_on:
       db:
@@ -65,7 +65,7 @@ Notes on the stack:
 - **PostgreSQL 18 volume path:** The official `postgres:18-alpine` image stores data under `/var/lib/postgresql/18/docker`, so mount your persistent volume at `/var/lib/postgresql` rather than `/var/lib/postgresql/data`.
 - **Optional OCR sidecar:** The `ocr` container is only needed if you want to read scanned supplier PDFs or photographed invoices. Digital PDFs and manual purchase entry work without it; remove the `ocr` service and `InvoiceOcr__Url` if you do not need OCR.
 - **Local HTTP testing:** If you are testing on `http://localhost:8080` without HTTPS, set `Passkeys__ServerDomain: localhost` and `Passkeys__Origin: http://localhost:8080`.
-- **Rolling development builds:** Replace `:v0.1.0` with `:dev` if you specifically want the latest development branch build.
+- **Rolling development builds:** Replace `:v0.2.0` with `:dev` if you specifically want the latest development branch build.
 
 ## 2. Start the stack and verify health
 
@@ -94,6 +94,8 @@ Once signed in, work through these quick initial settings under **Settings**:
 
 Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.
 
+The **+ New** menu is in the top bar on a desk and the bottom bar on a phone. The menu and **Start something new** on **Record work** show the forms available to the signed-in person. Bench stations show growing work. Turn on **Plant passports** to make the plant health check wizard available.
+
 ## 4. Optional: try Hortiplanner with example data
 
 If you are evaluating Hortiplanner on a test instance, set `Demo__Enabled: "true"` in the `app` environment and restart the container.
@@ -110,6 +112,10 @@ Before keeping real nursery records in Hortiplanner:
 2. **Encrypt Data Protection keys.** Hortiplanner stores ASP.NET Core Data Protection keys in PostgreSQL. Follow [src/Hortiplanner.Api/Accounts/README.md](../../src/Hortiplanner.Api/Accounts/README.md) to mount a PKCS#12 certificate and set `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Back up the certificate and its password separately from your database dumps.
 3. **Schedule regular PostgreSQL backups.** Use `pg_dump --format=custom` against the `db` container and copy dumps off the host. Hortiplanner's append-only event log makes consistent database dumps straightforward to test and restore.
 4. **Export CSV copies when needed.** You can also export nursery data as CSV files from **Settings** > **Data and backups** at any time.
+
+## Optional: enable Ask Hortiplanner
+
+In **Settings** > **AI assistant**, add an OpenRouter API key and choose a model. Check that **AI assistant** is on in **Settings** > **Features**. To verify the setup, choose **Ask Hortiplanner** in the top bar. It opens a panel on the page you are using. The panel’s **Open full page** button takes you to the conversation, spend and privacy information. [Read the daily work guide](../usage/daily-work.md#ask-hortiplanner). Finance sharing is off by default. When it is off, questions from the purchases list or a purchase use only “Buying” as their page context.
 
 ## Next steps
 

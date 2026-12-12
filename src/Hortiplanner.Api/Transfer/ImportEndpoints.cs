@@ -1,5 +1,6 @@
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -101,19 +102,20 @@ internal static class ImportEndpoints
 
     private static (string Key, object Entry)? Build(ImportKind kind, RowReader read) => kind switch
     {
-        ImportKind.Plants => read.Required("commonName") is { } name && read.Text("variety") is var variety ? (PlantKey(name, variety), new Plant
-        {
-            CommonName = name,
-            Variety = variety,
-            BotanicalName = read.Text("botanicalName"),
-            Category = read.Text("category"),
-            Position = read.Text("position"),
-            Watering = read.Text("watering"),
-            Hardiness = read.Text("hardiness"),
-            XylellaHost = read.YesNo("xylellaHost"),
-            ProtectedVariety = read.YesNo("protectedVariety") ?? false,
-            VatBand = read.VatRate("vatBand") ?? VatBand.Standard,
-        }) : null,
+        ImportKind.Plants => read.Required("commonName") is { } name && read.Text("variety") is var variety
+            && read.Text("botanicalName") is var botanicalName ? (PlantKey(name, variety), new Plant
+            {
+                CommonName = name,
+                Variety = variety,
+                BotanicalName = botanicalName,
+                Category = read.Text("category"),
+                Position = read.Text("position"),
+                Watering = read.Text("watering"),
+                Hardiness = read.Text("hardiness"),
+                XylellaHost = read.YesNo("xylellaHost") ?? XylellaHostRules.TryDetermineHost(botanicalName),
+                ProtectedVariety = read.YesNo("protectedVariety") ?? false,
+                VatBand = read.VatRate("vatBand") ?? VatBand.Standard,
+            }) : null,
         ImportKind.Suppliers => read.Required("name") is { } name ? (name, new Supplier
         {
             Name = name,

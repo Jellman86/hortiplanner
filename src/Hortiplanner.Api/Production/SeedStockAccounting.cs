@@ -28,7 +28,9 @@ internal static class SeedStockAccounting
         bool RemainingUncertain,
         SeedStockStatus Status,
         int BatchCount,
-        bool UnitLocked);
+        bool UnitLocked,
+        bool IsClosed = false,
+        bool BalanceConfirmed = false);
     internal static Task LockStockAsync(HortiplannerDbContext db, IEnumerable<Guid> stockIds, CancellationToken cancellationToken)
     {
         var ids = stockIds.Distinct().Order().ToArray();
@@ -63,8 +65,10 @@ internal static class SeedStockAccounting
         IReadOnlyList<StandingSeedUsage> batches,
         IReadOnlyList<SeedStockAdjustment> adjustments)
     {
-        var discarded = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Discard);
+        // Set aside because it isn't for the nursery: closed like discarded seed, but undone by clearing the mark.
+        var discarded = item.SetAsideAt is not null || adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Discard);
         var finished = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Finish);
+        var confirmed = adjustments.Any(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Confirm);
         var adjustDelta = adjustments
             .Where(adjustment => adjustment.Kind == SeedStockAdjustmentKind.Adjust && adjustment.Amount != null)
             .Sum(adjustment => adjustment.Amount!.Value);
@@ -89,7 +93,9 @@ internal static class SeedStockAccounting
             uncertain,
             status,
             batches.Count,
-            batches.Count > 0 || adjustments.Count > 0);
+            batches.Count > 0 || adjustments.Count > 0,
+            discarded || finished,
+            confirmed);
     }
 
     internal static async Task<Dictionary<Guid, int>> LoadStandingStartQuantitiesAsync(
@@ -194,14 +200,34 @@ internal static class SeedStockAccounting
     internal static IQueryable<SeedStockCost> StandingCosts(IQueryable<SeedStockCost> costs) =>
         costs.Where(cost => !costs.Any(other => other.ReplacesId == cost.Id));
 
-    internal static SeedStock FromPurchaseLine(Purchase purchase, PurchaseLine line, PlantMatcher matcher, Guid person)
+    internal static SeedStock FromPurchaseLine(
+        Purchase purchase,
+        PurchaseLine line,
+        PlantMatcher matcher,
+        Guid person,
+        Guid? explicitPlantId = null,
+        string? explicitDescription = null)
     {
         var parsed = SeedLineParser.Parse(line.Description);
-        var match = matcher.Match(parsed.PlantQuery);
+        var suggestion = explicitPlantId is null ? SeedPlantSuggester.Suggest(line.Description, parsed) : null;
+        var match = explicitPlantId is null
+            ? matcher.Match(
+                parsed.PlantQuery,
+                parsed.InlinePassport?.BotanicalName ?? parsed.BotanicalHint,
+                suggestion?.CommonName,
+                suggestion?.Variety)
+            : null;
+        var description = !string.IsNullOrWhiteSpace(explicitDescription)
+            ? explicitDescription.Trim()
+            : !string.IsNullOrWhiteSpace(parsed.DisplayName)
+                ? parsed.DisplayName
+                : !string.IsNullOrWhiteSpace(parsed.PlantQuery)
+                    ? parsed.PlantQuery
+                    : line.Description.Trim();
         return new SeedStock
         {
-            PlantId = match.SuggestedPlantId,
-            Description = line.Description.Trim(),
+            PlantId = explicitPlantId ?? match?.SuggestedPlantId,
+            Description = description,
             PurchaseLineId = line.Id,
             SupplierId = purchase.SupplierId,
             Unit = SeedStockUnit.Packets,
@@ -210,28 +236,57 @@ internal static class SeedStockAccounting
             PacketSays = parsed.PacketSays,
             SourceReference = parsed.SourceReference,
             SowBy = parsed.SowBy,
-            OriginCountry = "GB",
+            OriginCountry = parsed.InlinePassport?.OriginCountry ?? "GB",
             SupplierDocumentRef = purchase.Reference,
+            Notes = BuildIngestionNotes(parsed),
             CreatedBy = person,
         };
     }
 
+    private static string? BuildIngestionNotes(SeedLineParser.DraftSeedDetails parsed)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(parsed.SupplierCode))
+        {
+            parts.Add($"Supplier code: {parsed.SupplierCode}.");
+        }
+
+        if (parsed.InlinePassport is { } passport && !string.IsNullOrWhiteSpace(passport.RawText))
+        {
+            parts.Add($"Inline passport: {passport.RawText}.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.ExtraNotes))
+        {
+            parts.Add($"Note: {parsed.ExtraNotes}.");
+        }
+
+        return parts.Count == 0 ? null : string.Join(' ', parts);
+    }
+
     internal static async Task<int> ActiveAtLocationAsync(Guid locationId, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        var within = await PlacePaths.WithinAsync(locationId, db, cancellationToken);
         var items = await db.SeedStock.AsNoTracking()
-            .Where(item => item.LocationId == locationId)
+            .Where(item => item.LocationId != null && within.Contains(item.LocationId.Value))
             .ToListAsync(cancellationToken);
         if (items.Count == 0)
         {
             return 0;
         }
 
+        return (await ActiveIdsAsync(items, db, cancellationToken)).Count;
+    }
+
+    internal static async Task<HashSet<Guid>> ActiveIdsAsync(List<SeedStock> items, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
         var ids = items.Select(item => item.Id).ToArray();
         var usages = (await LoadStandingUsageAsync(db, ids, cancellationToken)).ToLookup(row => row.SeedStockId);
         var adjustments = (await db.SeedStockAdjustments.AsNoTracking()
             .Where(adjustment => ids.Contains(adjustment.SeedStockId))
             .ToListAsync(cancellationToken)).ToLookup(adjustment => adjustment.SeedStockId);
 
-        return items.Count(item => Compute(item, usages[item.Id].ToList(), adjustments[item.Id].ToList()).Status is SeedStockStatus.Held or SeedStockStatus.PartlySown);
+        return items.Where(item => Compute(item, usages[item.Id].ToList(), adjustments[item.Id].ToList()).Status is SeedStockStatus.Held or SeedStockStatus.PartlySown)
+            .Select(item => item.Id).ToHashSet();
     }
 }

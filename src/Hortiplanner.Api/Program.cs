@@ -33,6 +33,10 @@ if (Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
 {
     builder.Services.AddHostedService<DatabaseMigrator>();
     builder.Services.AddSingleton<LineageBackfill>();
+    if (builder.Configuration.GetValue("Species:MatchPlants", defaultValue: true))
+    {
+        builder.Services.AddHostedService<SpeciesMatcher>();
+    }
     builder.Services.AddHostedService(services => services.GetRequiredService<LineageBackfill>());
     builder.Services.AddSingleton<EmailDigestWorker>();
     builder.Services.AddHostedService(services => services.GetRequiredService<EmailDigestWorker>());
@@ -41,6 +45,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PictureSizes>();
 builder.Services.AddSingleton<CatalogueAuditInterceptor>();
 builder.Services.AddDbContext<HortiplannerDbContext>((services, options) =>
 {

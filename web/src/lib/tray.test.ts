@@ -116,17 +116,44 @@ describe("history", () => {
       describeHistory(
         entry("Sold", 6, { creditNote: true, invoiceNumber: 42 }),
       ),
-    ).toBe("Returned 6 by credit note 42");
+    ).toBe("Returned 6 when invoice 0042 was cancelled");
     expect(describeHistory(entry("Sold", 6, { creditNote: true }))).toBe(
-      "Returned 6 by a credit note",
+      "Returned 6 when an invoice was cancelled",
     );
     expect(describeHistory(entry("Sold", 4, {}))).toBe(
-      "Returned 4 by a credit note",
+      "Returned 4 when an invoice was cancelled",
     );
     expect(describeHistory(entry("Sold", -6, {}))).toBe("Sold 6 on an invoice");
     expect(describeHistory(entry("Sold", -3, { sale: "tray" }))).toBe(
       "Sold 3 from this tray",
     );
+  });
+
+  it("shows sowing quantities, uncounted transfers and rough counts in tray history", () => {
+    const sownEntry = {
+      ...entry("Sown", 0),
+      sown: {
+        sownAs: "About",
+        sownAmount: 232,
+        packetShare: null,
+        packetSays: null,
+      },
+    } as Schemas["HistoryEntry"];
+    expect(describeHistory(sownEntry)).toBe("Sown: About 232 seeds");
+
+    expect(
+      describeHistory(
+        entry("PrickedOut", 0, { uncountedSource: true, moved: 24 }),
+      ),
+    ).toBe("Pricked out: 24 (rest left uncounted)");
+    expect(
+      describeHistory(
+        entry("PottedOn", -18, { uncountedRemaining: true, moved: 18 }),
+      ),
+    ).toBe("Potted on: 18 (rest left uncounted)");
+    expect(
+      describeHistory(entry("StockCounted", -2, { counted: 38, rough: true })),
+    ).toBe("Rough count: about 38 (−2)");
   });
 });
 

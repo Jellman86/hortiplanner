@@ -95,7 +95,7 @@ test("the bell shows what needs a look from any screen on a phone", async ({
   await expectAccessible(page, "Needs a look");
 
   // An item's button goes to where it's dealt with.
-  await page.getByRole("button", { name: "Go to Production" }).click();
+  await page.getByRole("button", { name: "Count seedlings" }).click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
 
   // Dealt with elsewhere: coming back into view checks again, and the number falls.

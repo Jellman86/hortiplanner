@@ -1,16 +1,36 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import Archive from "@lucide/svelte/icons/archive";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+  import FolderInput from "@lucide/svelte/icons/folder-input";
+  import Move from "@lucide/svelte/icons/move";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Shapes from "@lucide/svelte/icons/shapes";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
-  import { lineAmount } from "../../lib/sowing";
   import PrintButton from "../PrintButton.svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
-  import { stageLabel } from "../../lib/production";
+  import { cataloguePhotoUrl } from "../../lib/photo";
+  import {
+    containersFigure,
+    containersWords,
+    cropsIn,
+    formatCount,
+    growingTotals,
+    rowsByPlace,
+    rowsIn,
+  } from "../../lib/placeTotals";
   import {
     kindLabel,
+    seedOnly,
+    mayContain,
     placeKinds,
     possibleParents,
     byContainer,
@@ -21,10 +41,16 @@
   } from "../../lib/places";
   import { recordWork } from "../../lib/queue";
   import { attempt, type Schemas } from "../../lib/types";
-  import { isRecorded, plantName, work } from "../../lib/work";
+  import { isRecorded, work } from "../../lib/work";
   import AddPlaces from "../manage/AddPlaces.svelte";
   import EntryPhotos from "../manage/EntryPhotos.svelte";
+  import { formatSeedRemaining, type SeedStockItem } from "../../lib/seedStock";
+  import { seedThumb } from "../../lib/seedDisplay";
+  import PlantThumb from "./PlantThumb.svelte";
+  import CropCard from "./CropCard.svelte";
+  import InsidePlaceCard from "./InsidePlaceCard.svelte";
   import Loading from "./Loading.svelte";
+  import StageTotals from "./StageTotals.svelte";
   import {
     aboutPhoto,
     aboutPlace,
@@ -34,16 +60,23 @@
 
   let {
     placeId,
+    said,
+    onCheckHealth,
     canManage = false,
     backLabel = "Back",
     onBack,
     onOpenTray,
     onOpenPlace,
+    onOpenPlant,
     onMoveTraysHere,
+    onSeeInProduction,
+    onSeeSeed,
     onDrawOnMap,
     onAsk,
   }: {
     placeId: string;
+    said?: string;
+    onCheckHealth: (placeId: string) => void;
     /** Asks Ask Hortiplanner about this place or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     canManage?: boolean;
@@ -53,7 +86,11 @@
     onBack: () => void;
     onOpenTray: (label: string) => void;
     onOpenPlace: (id: string) => void;
+    onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
+    /** Opens Production showing only the crops in this place and the places inside it. */
+    onSeeSeed: (placeId: string, seedStockId?: string) => void;
+    onSeeInProduction: (placeId: string) => void;
   } = $props();
 
   type Row = Schemas["ProductionRow"];
@@ -71,7 +108,7 @@
   let newName = $state("");
   let newParent = $state("");
   let destination = $state("");
-
+  let seed = $state<SeedStockItem[] | null>(null);
   const place = $derived(places.find((item) => item.id === placeId));
 
   // The place and the places it sits in, each one tap away.
@@ -96,14 +133,23 @@
       .sort((a, b) => a.name.localeCompare(b.name, "en-GB", { numeric: true })),
   );
   const here = $derived(withEverythingInside(placeId, places));
-  const trays = $derived(
-    byContainer(
-      rows.filter((row) => row.locationId && here.has(row.locationId)),
-    ),
+  const placesById = $derived(new Map(places.map((item) => [item.id, item])));
+  const growing = $derived(rowsIn(placeId, places, rows));
+  const trays = $derived(byContainer(growing));
+  const totals = $derived(growingTotals(growing));
+  const containerFigure = $derived(containersFigure(growing));
+  const crops = $derived(cropsIn(growing));
+  // A busy place shows its biggest crops and places first; the rest wait behind a button, or in Production.
+  const fewestCrops = 4;
+  const fewestInside = 6;
+  let allCrops = $state(false);
+  let allInside = $state(false);
+  const shownCrops = $derived(allCrops ? crops : crops.slice(0, fewestCrops));
+  const shownInside = $derived(
+    allInside ? inside : inside.slice(0, fewestInside),
   );
-  const plantCount = $derived(
-    trays.flat().reduce((total, row) => total + Number(row.quantity), 0),
-  );
+  const growingInside = $derived(rowsByPlace(places, rows));
+  const photoId = $derived(place?.photoIds.at(-1));
   const destinations = $derived(
     trayPlaces(places).filter((option) => !here.has(option.id)),
   );
@@ -111,9 +157,21 @@
   const setProblem = (text: string) => (problem = text);
 
   async function load() {
-    places = (await api.GET("/api/locations")).data ?? [];
-    rows = (await api.GET("/api/production")).data ?? [];
+    const [locations, production] = await Promise.all([
+      api.GET("/api/locations"),
+      api.GET("/api/production"),
+    ]);
+    places = locations.data ?? [];
+    rows = production.data ?? [];
     loaded = true;
+    if (place && seedOnly(place.kind)) {
+      const { data } = await api.GET("/api/seed-stock", {
+        params: { query: { locationId: placeId } },
+      });
+      seed = data?.filter((item) => here.has(item.locationId ?? "")) ?? null;
+      if (!seed)
+        problem = "The seed here couldn't be loaded. Please try again.";
+    }
   }
 
   onMount(() => void attempt(load, setProblem));
@@ -160,9 +218,7 @@
 
     if (
       !target ||
-      !confirm(
-        `Move all ${trays.length} trays and pot groups from here to ${target.label}?`,
-      )
+      !confirm(`Move ${containersWords(growing)} from here to ${target.label}?`)
     ) {
       return;
     }
@@ -210,6 +266,18 @@
   // A site stands on its own, so anything that isn't one needs a place to sit in when it has none yet.
   const needsParent = $derived(
     !!place && newKind !== "Site" && !place.parentId,
+  );
+
+  const parents = $derived(
+    possibleParents(placeId, places).filter((p) =>
+      mayContain(p.kind, task === "kind" ? newKind : (place?.kind ?? "Site")),
+    ),
+  );
+  const parent = $derived(places.find((p) => p.id === place?.parentId));
+  const kinds = $derived(
+    placeKinds.filter(
+      (k) => !parent || k.kind === "Site" || mayContain(parent.kind, k.kind),
+    ),
   );
 
   // Plant passports count time under cover in a greenhouse, polytunnel or cold frame.
@@ -271,10 +339,23 @@
         params: { path: { id: placeId } },
         body: { kind: newKind, parentId: needsParent ? newParent : null },
       });
+      const reasons: Record<string, string> = {
+        HasTrays:
+          "Move the trays out first. They can't stand on a site or in seed storage.",
+        HasSeedBoxes: "Move the seed boxes to another store first.",
+        HasOtherPlaces:
+          "Only seed boxes can go inside a seed store or box. Move the other places first.",
+        HasSensors: "Move the sensors out of this place first.",
+        HasMotherPlants: "Move the mother plants out of this place first.",
+        HasJobs: "Move the repeating jobs to another place first.",
+        BoxNeedsSeedStore: "Choose a seed store or another seed box.",
+        OnlySeedBoxes:
+          "Only seed boxes can go in a seed store or another seed box.",
+      };
       problem = response.ok
         ? ""
-        : error?.problem === "HasTrays"
-          ? "Trays can't stand on a site. Move the trays out first."
+        : error?.problem && reasons[error.problem]
+          ? reasons[error.problem]
           : response.status === 409
             ? "There's already a place with that name there."
             : response.status === 400
@@ -338,6 +419,8 @@
         onBack();
       }
     }, setProblem);
+  const subject = $derived(place ? aboutPlace(place.id, place.name) : null);
+  describePage(() => ({ page: place?.name, about: subject, showing: null }));
 </script>
 
 <main>
@@ -352,19 +435,29 @@
   {:else if !place}
     <p class="problem" role="alert">That place couldn't be found.</p>
   {:else}
-    <header class="plant-title">
-      <h1>{place.name}</h1>
-      <p class="muted">
-        {kindLabel(place.kind)}{place.path !== place.name
-          ? ` in ${place.path.slice(0, place.path.lastIndexOf(","))}`
-          : ""} · {place.labelCode}
-      </p>
+    <header class="place-title">
+      {#if photoId}
+        <img
+          class="plant-thumb"
+          src={cataloguePhotoUrl(photoId, "Small")}
+          alt=""
+          decoding="async"
+        />
+      {/if}
+      <div class="plant-title">
+        <h1>{place.name}</h1>
+        <p class="muted">
+          {kindLabel(place.kind)}{place.path !== place.name
+            ? ` in ${place.path.slice(0, place.path.lastIndexOf(","))}`
+            : ""} · {place.labelCode}
+        </p>
+      </div>
     </header>
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if message}
+    {#if message || said}
       <div class="card done" role="status">
-        <strong class="done-heading">{message}</strong>
+        <strong class="done-heading">{message || said}</strong>
         {#if lastMove.length > 0}
           <button class="secondary" disabled={busy} onclick={undoMove}
             >Undo this move</button
@@ -373,26 +466,69 @@
       </div>
     {/if}
 
-    <!-- On a phone: what you do here, the facts, what's inside and growing here, then the map and photos, then
-         changing the place. On a desk the actions, facts, map and photos sit beside what's here. -->
+    <!-- On a phone: how much is growing, what you do here, what's growing and what's inside, then the map and photos,
+         then changing the place. On a desk the actions, map, photos and changes sit beside what's here. -->
     <div class="place-page">
+      {#if trays.length > 0}
+        <section
+          class="card place-summary"
+          aria-label="What's growing here, including in the places inside"
+        >
+          <dl class="place-figures">
+            <div>
+              <dt>{totals.plants === 1 ? "Plant" : "Plants"}</dt>
+              <dd>{formatCount(totals.plants)}</dd>
+            </div>
+            <div>
+              <dt>{containerFigure.label}</dt>
+              <dd>{formatCount(containerFigure.count)}</dd>
+            </div>
+            <div>
+              <dt>{totals.crops === 1 ? "Crop" : "Crops"}</dt>
+              <dd>{formatCount(totals.crops)}</dd>
+            </div>
+            <div>
+              <dt>{inside.length === 1 ? "Place inside" : "Places inside"}</dt>
+              <dd>{formatCount(inside.length)}</dd>
+            </div>
+          </dl>
+          <StageTotals rows={growing} label="Plants at each stage" />
+          {#if totals.uncounted > 0}
+            <p class="muted place-uncounted">
+              {totals.uncounted === 1
+                ? "1 tray hasn't been counted yet, so its plants aren't in these figures."
+                : `${formatCount(totals.uncounted)} trays haven't been counted yet, so their plants aren't in these figures.`}
+            </p>
+          {/if}
+        </section>
+      {/if}
       <div class="stack fill place-page-actions">
-        {#if place.kind !== "Site"}
-          <button onclick={() => onMoveTraysHere(place!.id)}
-            >Move trays here</button
-          >
-        {/if}
         {#if trays.length > 0}
-          <button
-            class="secondary"
-            onclick={() => (task = task === "moveAll" ? null : "moveAll")}
-            >Move all of this somewhere else…</button
-          >
+          <div class="place-buttons">
+            {#if place.kind !== "Site"}
+              <button onclick={() => onMoveTraysHere(placeId)}
+                ><Move size={16} aria-hidden="true" /> Move trays here</button
+              >
+            {/if}
+            {#if isOn("Passports")}
+              <button class="secondary" onclick={() => onCheckHealth(placeId)}
+                ><ClipboardCheck size={16} aria-hidden="true" /> Check plant health
+                here</button
+              >
+            {/if}
+            <button
+              class="secondary"
+              aria-expanded={task === "moveAll"}
+              onclick={() => (task = task === "moveAll" ? null : "moveAll")}
+              ><FolderInput size={16} aria-hidden="true" /> Move everything…</button
+            >
+          </div>
         {/if}
         {#if task === "moveAll"}
           <div class="card stack">
             <label>
-              Move all {trays.length} to
+              Move {trays.length === 1 ? "the" : "all"}
+              {containersWords(growing)} to
               <select bind:value={destination}>
                 <option value="">Choose…</option>
                 {#each destinations as option (option.id)}
@@ -401,7 +537,7 @@
               </select>
             </label>
             <button disabled={busy || !destination} onclick={moveEverything}
-              >Move them</button
+              >{trays.length === 1 ? "Move it" : "Move them"}</button
             >
           </div>
         {/if}
@@ -409,72 +545,133 @@
           href="/api/labels/places/{place.id}"
           label="Print place label"
         />
-        <AskAboutButton about={aboutPlace(place.id, place.name)} {onAsk} />
+        <AskAboutButton about={subject!} {onAsk} />
       </div>
-      <dl class="facts card place-page-facts">
-        <dt>Trays and pots</dt>
-        <dd>{trays.length}</dd>
-        <dt>Plants</dt>
-        <dd>{plantCount}</dd>
-        <dt>Places inside</dt>
-        <dd>{inside.length}</dd>
-      </dl>
       <div class="place-page-main">
         {#if inside.length > 0}
-          <section class="stack">
-            <h2>Inside</h2>
-            <div class="card-grid">
-              {#each inside as child (child.id)}
-                <button
-                  class="plant-card"
-                  onclick={() => onOpenPlace(child.id)}
-                >
-                  <span class="plant-names">
-                    <strong>{child.name}</strong>
-                    <em>{kindLabel(child.kind)}</em>
-                  </span>
-                </button>
+          <section class="stack tight" aria-labelledby="place-inside">
+            <h2 id="place-inside" class="form-heading">
+              {inside.length === 1
+                ? "1 place inside"
+                : `${formatCount(inside.length)} places inside`}
+            </h2>
+            <div class="inside-grid">
+              {#each shownInside as child (child.id)}
+                <InsidePlaceCard
+                  place={child}
+                  rows={growingInside.get(child.id) ?? []}
+                  onOpen={() => onOpenPlace(child.id)}
+                />
               {/each}
             </div>
+            {#if inside.length > fewestInside}
+              <button
+                class="secondary place-show-more"
+                aria-expanded={allInside}
+                onclick={() => (allInside = !allInside)}
+                >{allInside
+                  ? "Show fewer places"
+                  : `Show all ${formatCount(inside.length)} places`}</button
+              >
+            {/if}
           </section>
         {/if}
 
-        <section class="stack">
-          <h2>What's here</h2>
-          {#if trays.length > 0}
-            <div class="card-grid place-trays">
-              {#each trays as lines (lines[0].containerId)}
+        {#if seedOnly(place.kind)}
+          <section class="stack" aria-labelledby="seed-here">
+            <div class="section-head">
+              <h2 id="seed-here">Seed kept here</h2>
+              <button class="secondary" onclick={() => onSeeSeed(placeId)}
+                >Open in Seed store <ArrowRight
+                  size={16}
+                  aria-hidden="true"
+                /></button
+              >
+            </div>
+            {#if seed}
+              {#each seed as item (item.id)}
                 <button
                   class="plant-card"
-                  onclick={() => onOpenTray(lines[0].labelCode)}
+                  onclick={() => onSeeSeed(placeId, item.id)}
                 >
+                  <PlantThumb url={seedThumb(item)} />
                   <span class="plant-names">
-                    <strong>{lines[0].labelCode}</strong>
-                    {#each lines as line (line.batchId)}
-                      <span
-                        >{lineAmount(line)}
-                        {plantName(line.commonName, line.variety)} · {stageLabel(
-                          line.stage,
-                        )}</span
-                      >
-                    {/each}
-                    {#if lines[0].locationId !== place.id}
-                      <em>{lines[0].locationName}</em>
-                    {/if}
+                    <strong>{item.plantName ?? item.description}</strong>
+                    {#if item.picture?.source === "Species"}<em
+                        >Species picture</em
+                      >{/if}
+                    <span>{item.locationPath ?? item.locationName}</span>
+                    <span
+                      >{formatSeedRemaining(
+                        item.remainingAmount,
+                        item.unit,
+                        item.remainingUncertain,
+                      )}</span
+                    >
                   </span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
-              {/each}
+              {:else}<p class="muted">There is no seed in stock here.</p>{/each}
+            {:else if !problem}<Loading text="Looking for seed here…" />{/if}
+          </section>
+        {:else}
+          <section class="stack" aria-labelledby="place-whats-here">
+            <div class="section-head">
+              <h2 id="place-whats-here">What's here</h2>
+              {#if trays.length > 0}
+                <button
+                  class="secondary"
+                  onclick={() => onSeeInProduction(placeId)}
+                  >Open in Production <ArrowRight
+                    size={16}
+                    aria-hidden="true"
+                  /></button
+                >
+              {/if}
             </div>
-          {:else}
-            <p class="note-empty muted">
-              Nothing is growing here at the moment.
-            </p>
-          {/if}
-        </section>
+            {#if crops.length > 0}
+              <div class="crop-grid">
+                {#each shownCrops as crop (crop.plantId)}
+                  <CropCard
+                    {crop}
+                    here={place}
+                    places={placesById}
+                    {onOpenPlant}
+                    {onOpenTray}
+                  />
+                {/each}
+              </div>
+              {#if crops.length > fewestCrops}
+                <div class="crops-more">
+                  <p class="muted">
+                    {allCrops
+                      ? `Showing all ${formatCount(crops.length)} crops.`
+                      : `Showing ${fewestCrops} of ${formatCount(crops.length)} crops.`}
+                  </p>
+                  <button
+                    class="secondary"
+                    aria-expanded={allCrops}
+                    onclick={() => (allCrops = !allCrops)}
+                    >{allCrops ? "Show fewer" : "Show all here"}</button
+                  >
+                </div>
+              {/if}
+            {:else}
+              <div class="note-empty place-empty">
+                <p class="muted">Nothing is growing here at the moment.</p>
+                {#if place.kind !== "Site"}
+                  <button onclick={() => onMoveTraysHere(placeId)}
+                    ><Move size={18} aria-hidden="true" /> Move trays here</button
+                  >
+                {/if}
+              </div>
+            {/if}
+          </section>
+        {/if}
       </div>
 
       <div class="place-page-media">
-        {#if canManage && isOn("PlacesMap")}
+        {#if canManage && place.kind !== "SeedBox" && isOn("PlacesMap")}
           {#key place.id}
             <PlaceMiniMap
               {place}
@@ -500,6 +697,7 @@
             id={place.id}
             photoIds={place.photoIds as string[]}
             gallery
+            canRemove={canManage}
             onChanged={load}
             onProblem={setProblem}
             askAbout={(photoId) =>
@@ -513,40 +711,50 @@
           />
         </section>
       </div>
-      <div class="place-page-manage stack">
-        {#if canManage}
-          <div class="row plant-actions">
+      {#if canManage}
+        <section class="place-page-manage stack">
+          <h2 class="form-heading">Change this place</h2>
+          <div class="place-buttons">
             <button
               class="secondary"
+              aria-expanded={task === "rename"}
               onclick={() => {
                 task = "rename";
                 newName = place!.name;
-              }}>Rename</button
+              }}><Pencil size={16} aria-hidden="true" /> Rename</button
             >
             {#if place.kind !== "Site"}
               <button
                 class="secondary"
+                aria-expanded={task === "move"}
                 onclick={() => {
                   task = "move";
                   newParent = place!.parentId ?? "";
-                }}>Move into…</button
+                }}
+                ><FolderInput size={16} aria-hidden="true" /> Move into…</button
               >
             {/if}
-            <button class="secondary" onclick={() => (task = "add")}
-              >Add inside</button
+            <button
+              class="secondary"
+              aria-expanded={task === "add"}
+              onclick={() => (task = "add")}
+              ><Plus size={16} aria-hidden="true" /> Add inside</button
             >
             <button
               class="secondary"
+              aria-expanded={task === "kind"}
               onclick={() => {
                 task = "kind";
                 newKind = place!.kind;
                 newParent = place!.parentId ?? "";
-              }}>Change type</button
+              }}><Shapes size={16} aria-hidden="true" /> Change type</button
             >
-            <button class="secondary" onclick={retire}>Stop using</button>
+            <button class="secondary" onclick={retire}
+              ><Archive size={16} aria-hidden="true" /> Stop using</button
+            >
             {#if mightDelete}
               <button class="secondary destructive" onclick={remove}
-                >Delete</button
+                ><Trash2 size={16} aria-hidden="true" /> Delete</button
               >
             {/if}
           </div>
@@ -567,21 +775,22 @@
               <label>
                 Type
                 <select bind:value={newKind}>
-                  {#each placeKinds as option (option.kind)}
+                  {#each kinds as option (option.kind)}
                     <option value={option.kind}>{option.label}</option>
                   {/each}
                 </select>
               </label>
-              {#if needsParent && possibleParents(place.id, places).length === 0}
+              {#if needsParent && parents.length === 0}
                 <p class="muted">
-                  Add another site first: it needs somewhere to sit.
+                  There is nowhere suitable for this place yet. Add a seed store
+                  for a box or a site for other places.
                 </p>
               {:else if needsParent}
                 <label>
                   Put it inside
                   <select bind:value={newParent} required>
                     <option value="" disabled>Choose…</option>
-                    {#each possibleParents(place.id, places) as option (option.id)}
+                    {#each parents as option (option.id)}
                       <option value={option.id}>{option.path}</option>
                     {/each}
                   </select>
@@ -603,7 +812,10 @@
                 </p>
               {/if}
               <div class="row">
-                <button type="submit" disabled={newKind === place.kind}
+                <button
+                  type="submit"
+                  disabled={newKind === place.kind ||
+                    (needsParent && !parents.some((p) => p.id === newParent))}
                   >Save</button
                 >
                 <button
@@ -618,7 +830,7 @@
               <label>
                 Put it inside
                 <select bind:value={newParent} required>
-                  {#each possibleParents(place.id, places) as option (option.id)}
+                  {#each parents as option (option.id)}
                     <option value={option.id}>{option.path}</option>
                   {/each}
                 </select>
@@ -641,15 +853,20 @@
                   task = null;
                   await load();
 
-                  if (added && onDrawOnMap && isOn("PlacesMap")) {
+                  if (
+                    added &&
+                    added.kind !== "SeedBox" &&
+                    onDrawOnMap &&
+                    isOn("PlacesMap")
+                  ) {
                     onDrawOnMap(added);
                   }
                 }}
               />
             </div>
           {/if}
-        {/if}
-      </div>
+        </section>
+      {/if}
     </div>
   {/if}
 </main>

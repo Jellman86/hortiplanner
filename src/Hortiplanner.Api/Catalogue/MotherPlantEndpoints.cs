@@ -90,10 +90,12 @@ internal static class MotherPlantEndpoints
         Clean(request.Name) is { Length: <= LongestName }
         && (request.Notes?.Length ?? 0) <= LongestNotes
         && await db.Plants.AnyAsync(plant => plant.Id == request.PlantId, cancellationToken)
-        && (request.LocationId is not { } place || await db.Locations.AnyAsync(location => location.Id == place && location.ArchivedAt == null, cancellationToken));
+        && (request.LocationId is not { } place || await WorkPlaces.IsUsableAsync(place, db, cancellationToken));
 
     private static async Task<IResult> AddAsync(MotherRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
         if (!await IsSensibleAsync(request, db, cancellationToken))
         {
             return TypedResults.BadRequest();
@@ -101,11 +103,15 @@ internal static class MotherPlantEndpoints
 
         var mother = new MotherPlant { PlantId = request.PlantId, Name = Clean(request.Name)!, LocationId = request.LocationId, Notes = Clean(request.Notes) };
         db.MotherPlants.Add(mother);
-        return await SaveAsync(db, TypedResults.Created($"/api/mother-plants/{mother.Id}", new MotherAdded(mother.Id)), cancellationToken);
+        var result = await SaveAsync(db, TypedResults.Created($"/api/mother-plants/{mother.Id}", new MotherAdded(mother.Id)), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     private static async Task<IResult> ChangeAsync(Guid id, MotherRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
         if (!await IsSensibleAsync(request, db, cancellationToken))
         {
             return TypedResults.BadRequest();
@@ -126,7 +132,9 @@ internal static class MotherPlantEndpoints
         mother.Name = Clean(request.Name)!;
         mother.LocationId = request.LocationId;
         mother.Notes = Clean(request.Notes);
-        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+        var result = await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     private static async Task<IResult> ArchiveAsync(Guid id, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)

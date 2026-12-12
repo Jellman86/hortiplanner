@@ -69,19 +69,25 @@ internal static class InspectionReadinessEndpoints
     {
         var passportsOn = !settings.FeaturesOff.Contains(NurseryFeature.Passports);
         var purchasesOn = !settings.FeaturesOff.Contains(NurseryFeature.Purchases);
-        var activeGrowingPlantIds = activeBatches.Select(batch => batch.PlantId).ToHashSet();
+        var nurseryBatches = activeBatches.Where(batch => batch.Purpose != BatchPurpose.PersonalUse).ToList();
+        var hasNurseryTrays = hasActiveTrays && nurseryBatches.Count > 0;
+        var activeGrowingPlantIds = nurseryBatches.Select(batch => batch.PlantId).ToHashSet();
+        var personalOnlyPlantIds = activeBatches
+            .Where(batch => batch.Purpose == BatchPurpose.PersonalUse && !activeGrowingPlantIds.Contains(batch.PlantId))
+            .Select(batch => batch.PlantId)
+            .ToHashSet();
         var seedStockById = shapedSeedStock.ToDictionary(item => item.Id);
 
         var checks = new List<InspectionCheck> { BuildOperatorRegistrationCheck(settings, today) };
         if (passportsOn)
         {
-            checks.Add(await BuildHealthExaminationsCheckAsync(db, clock, now, hasActiveTrays, cancellationToken));
-            checks.Add(BuildXylellaCheck(plants.Values, activeGrowingPlantIds));
-            checks.Add(BuildBotanicalNamesCheck(activeBatches, plants));
+            checks.Add(await BuildHealthExaminationsCheckAsync(db, clock, now, hasNurseryTrays, cancellationToken));
+            checks.Add(BuildXylellaCheck(plants.Values, activeGrowingPlantIds, personalOnlyPlantIds));
+            checks.Add(BuildBotanicalNamesCheck(nurseryBatches, plants));
             checks.Add(BuildReceivedPassportsCheck(shapedSeedStock));
         }
 
-        checks.Add(await BuildBatchProvenanceCheckAsync(db, activeBatches, plants, seedStockById, cancellationToken));
+        checks.Add(await BuildBatchProvenanceCheckAsync(db, nurseryBatches, plants, seedStockById, cancellationToken));
         if (purchasesOn)
         {
             checks.Add(await BuildPurchaseReceiptsCheckAsync(db, cancellationToken));
@@ -287,9 +293,10 @@ internal static class InspectionReadinessEndpoints
 
     private static InspectionCheck BuildXylellaCheck(
         IEnumerable<Data.Plant> plants,
-        HashSet<Guid> activeGrowingPlantIds)
+        HashSet<Guid> activeGrowingPlantIds,
+        HashSet<Guid> personalOnlyPlantIds)
     {
-        var activeCatalogue = plants.Where(plant => plant.ArchivedAt is null).ToList();
+        var activeCatalogue = plants.Where(plant => plant.ArchivedAt is null && !personalOnlyPlantIds.Contains(plant.Id)).ToList();
         var uncheckedPlants = activeCatalogue
             .Where(plant => plant.XylellaHost is null)
             .OrderByDescending(plant => activeGrowingPlantIds.Contains(plant.Id))
@@ -385,7 +392,8 @@ internal static class InspectionReadinessEndpoints
     private static InspectionCheck BuildReceivedPassportsCheck(List<SeedStockReads.SeedStockResponse> shapedSeedStock)
     {
         var active = shapedSeedStock
-            .Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
+            .Where(item => !item.OwnSavedSeed
+                && item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
             .ToList();
 
         var missingRequired = active
@@ -567,7 +575,9 @@ internal static class InspectionReadinessEndpoints
         var effectiveLineId = stock?.PurchaseLineId ?? batch.PurchaseLineId;
         var hasActivePurchase = effectiveLineId is { } lid && lookups.ActivePurchaseLines.Contains(lid);
         var confirmedWithoutInvoice = batch.Source == BatchSource.SeedLot
-            && ((stock is not null && lookups.AnsweredSeedStockIds.Contains(stock.Id)) || lookups.AnsweredBatchIds.Contains(batch.Id));
+            && (stock?.OwnSavedSeed == true
+                || (stock is not null && lookups.AnsweredSeedStockIds.Contains(stock.Id))
+                || lookups.AnsweredBatchIds.Contains(batch.Id));
 
         if (batch.Source is BatchSource.SeedLot or BatchSource.BoughtIn && !confirmedWithoutInvoice)
         {

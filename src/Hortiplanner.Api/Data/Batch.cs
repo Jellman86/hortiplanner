@@ -14,6 +14,9 @@ internal sealed class Batch
 
     public required BatchSource Source { get; set; }
 
+    /// <summary>What these plants are grown for: sale, display or seed saving, or personal use.</summary>
+    public BatchPurpose Purpose { get; set; } = BatchPurpose.ForSale;
+
     /// <summary>The seed lot or supplier's reference.</summary>
     public string? SourceReference { get; set; }
 

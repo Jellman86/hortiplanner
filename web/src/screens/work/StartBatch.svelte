@@ -1,10 +1,15 @@
 <script lang="ts">
+  import { seedThumb } from "../../lib/seedDisplay";
   import { isOn } from "../../lib/features.svelte";
   import Camera from "@lucide/svelte/icons/camera";
   import FileText from "@lucide/svelte/icons/file-text";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Scissors from "@lucide/svelte/icons/scissors";
+  import {
+    batchPurposeLabel,
+    batchPurposeOptions,
+  } from "../../lib/batchPurpose";
   import { onDestroy, onMount, tick } from "svelte";
   import { dayLabel } from "../../lib/dates";
   import { helpCopy } from "../../lib/helpCopy";
@@ -52,6 +57,8 @@
   import PlantThumb from "./PlantThumb.svelte";
   import ReadLabel from "./ReadLabel.svelte";
   import Stepper from "./Stepper.svelte";
+  import TrayLayoutPicker from "./TrayLayoutPicker.svelte";
+  import { layoutForRequest, trayLayoutText } from "../../lib/trayLayout";
   import SowByPicker from "./SowByPicker.svelte";
   import SupplierRegistrations from "./SupplierRegistrations.svelte";
   import SeedPassportFields from "./SeedPassportFields.svelte";
@@ -108,6 +115,7 @@
     Tray: "Tray",
     PotGroup: "Group of pots",
     BenchLot: "Bench lot",
+    GardenBed: "Garden bed",
   };
 
   const photoChoices: { kind: PhotoKind; label: string }[] = [
@@ -171,6 +179,7 @@
     sowBy: string | null;
     originCountry: string;
     hasValidPassport: boolean;
+    ownSavedSeed: boolean;
   } | null>(null);
   let packetCount = $state(1);
 
@@ -188,6 +197,7 @@
   let source = $state<Schemas["BatchSource"]>(
     !prefill && initialOrigin === "cuttings" ? "Cuttings" : "SeedLot",
   );
+  let purpose = $state<Schemas["BatchPurpose"]>("ForSale");
   let sourceReference = $state("");
   let supplierId = $state("");
   let newSupplier = $state("");
@@ -202,8 +212,10 @@
   );
   const showSeedPassport = $derived(
     source === "SeedLot" &&
+      purpose !== "PersonalUse" &&
       isOn("Passports") &&
       !chosenStock?.hasValidPassport &&
+      !chosenStock?.ownSavedSeed &&
       promptForSeedPassport(
         seedBotanical,
         picked?.commonName,
@@ -287,18 +299,10 @@
   let grams = $state("");
   let packetShare = $state<PacketShare>("Whole");
   let packetSays = $state("");
+  let leaveOverdrawUnmeasured = $state(false);
 
   const seed = $derived(source === "SeedLot");
   const counting = $derived(!seed || startsCounted(sownAs));
-  const sowingReady = $derived(
-    counting
-      ? quantity >= 1
-      : sownAs === "Grams"
-        ? Number(grams) > 0
-        : sownAs === "About"
-          ? aboutSeeds >= 1
-          : true,
-  );
   const sowing = $derived(
     sowingWords({
       sownAs: seed ? sownAs : null,
@@ -310,6 +314,12 @@
   let locationId = $state("");
   let potSizeId = $state("");
   let containerKind = $state<Schemas["ContainerKind"]>("Tray");
+  let trays = $state(1);
+  let traysChosen = $state(false);
+  let moduleTrays = $state(false);
+  let customCellSize = $state<string | null>(null);
+  let cellsPerTray = $state<number | null>(null);
+  let layoutComplete = $state(true);
   // Grown here starts as Great Britain; bought-in plants must have their origin chosen.
   let originCountry = $state("GB");
   let otherCountry = $state(false);
@@ -563,10 +573,27 @@
       usedFromStock > Number(chosenStock.remainingAmount),
     ),
   );
+  const sowingReady = $derived(
+    (counting
+      ? quantity >= 1
+      : sownAs === "Grams"
+        ? Number(grams) > 0
+        : sownAs === "About"
+          ? aboutSeeds >= 1
+          : true) &&
+      (!usedExceedsRemaining || leaveOverdrawUnmeasured) &&
+      (containerKind !== "Tray" || layoutComplete),
+  );
+
+  $effect(() => {
+    if (!usedExceedsRemaining) {
+      leaveOverdrawUnmeasured = false;
+    }
+  });
   const stockRemainderPreview = $derived.by(() => {
     if (!chosenStock || !seed) return "";
     if (usedExceedsRemaining) {
-      return "The remaining balance recorded in Seed store is lower than this sowing, so usage will be left unmeasured to confirm after sowing.";
+      return `Only ${formatSeedAmount(Number(chosenStock.remainingAmount), chosenStock.unit)} left in Seed store, which is less than this sowing (${formatSeedAmount(usedFromStock ?? 0, chosenStock.unit)}). Update the packet count in Seed store first, or tick below to leave this sowing unmeasured.`;
     }
     if (usedFromStock === null) {
       return "We won't know how much is left in the packet. Confirm what is left in Seed store once you finish sowing.";
@@ -637,6 +664,7 @@
       sowBy: string | null;
       originCountry: string;
       hasValidPassport: boolean;
+      ownSavedSeed: boolean;
     },
     autoAdvance = true,
   ) {
@@ -708,6 +736,7 @@
       sowBy: item.sowBy ?? null,
       originCountry: item.originCountry,
       hasValidPassport: item.hasValidPassport,
+      ownSavedSeed: item.ownSavedSeed,
     });
   }
 
@@ -891,6 +920,7 @@
           originCountry: live?.originCountry ?? prefill.originCountry ?? "GB",
           hasValidPassport:
             live?.hasValidPassport ?? prefill.hasValidPassport ?? false,
+          ownSavedSeed: live?.ownSavedSeed ?? prefill.ownSavedSeed ?? false,
         });
       } else if (prefill) {
         source = prefill.source ?? "BoughtIn";
@@ -1101,7 +1131,20 @@
       { name: "Plant", value: chosenName, stage: 1 },
       {
         name: counting ? "How many" : "Seed sown",
-        value: `${counting ? quantity : sowing}, in a ${containerKinds[containerKind].toLowerCase()}${potSize ? `, ${potSize}` : ""}`,
+        // Module trays with a count lead with the cells used, as the tray's page will: "210 cells used in 2½ module
+        // trays of 104".
+        value:
+          containerKind === "Tray" &&
+          counting &&
+          cellsPerTray != null &&
+          quantity <= Math.floor(trays * cellsPerTray)
+            ? `${trayLayoutText(trays, cellsPerTray, quantity)}${potSize ? `, ${potSize}` : ""}`
+            : `${counting ? quantity : sowing}, ${
+                (containerKind === "Tray"
+                  ? trayLayoutText(trays, cellsPerTray)?.replace(/^In /, "in ")
+                  : null) ??
+                `in a ${containerKinds[containerKind].toLowerCase()}`
+              }${potSize ? `, ${potSize}` : ""}`,
         stage: 2,
         field: !seed
           ? undefined
@@ -1116,6 +1159,15 @@
         value: onDay(startedOn).replace(/^on /, ""),
         stage: 3,
       },
+      ...(purpose !== "ForSale"
+        ? [
+            {
+              name: "Purpose",
+              value: batchPurposeLabel(purpose),
+              stage: 2,
+            },
+          ]
+        : []),
     ];
 
     if (source !== "Cuttings") {
@@ -1394,6 +1446,7 @@
                 source === "Cuttings" && motherId ? motherId : null,
               originCountry,
               containerKind,
+              ...layoutForRequest(containerKind, trays, cellsPerTray),
               locationId: locationId || null,
               potSizeId: potSizeId || null,
               purchaseLineId: chosenStock
@@ -1405,13 +1458,16 @@
               seedStockUsed:
                 chosenStock && !usedExceedsRemaining ? usedFromStock : null,
               leaveSeedStockUnmeasured: Boolean(
-                chosenStock && (usedFromStock === null || usedExceedsRemaining),
+                chosenStock &&
+                (usedFromStock === null ||
+                  (usedExceedsRemaining && leaveOverdrawUnmeasured)),
               ),
               sowBy: source === "SeedLot" && sowBy ? sowBy : null,
               // Nought is taken as it costing nothing.
               costAmount: paid ? paid : null,
               costNothing: paid === 0,
               seedPassport: showSeedPassport ? seedPassport : null,
+              purpose,
             },
             momentOn(startedOn),
           ),
@@ -1557,12 +1613,19 @@
                         onclick={() => selectSeedStockItem(item)}
                       >
                         <PlantThumb
-                          url={plantPhotoById.get(item.plantId ?? "") ?? null}
+                          url={seedThumb(
+                            item,
+                            !!plantPhotoById.get(item.plantId ?? ""),
+                          )}
                         />
                         <span class="origin-row-body">
                           <strong>{item.plantName ?? item.description}</strong>
                           <span class="origin-row-sub">
                             {[
+                              item.picture?.source === "Species"
+                                ? "Species picture"
+                                : null,
+                              item.locationPath ?? item.locationName,
                               item.supplierName,
                               item.sourceReference
                                 ? `Lot ${item.sourceReference}`
@@ -1572,7 +1635,7 @@
                                 : null,
                             ]
                               .filter(Boolean)
-                              .join(" · ") || item.description}
+                              .join(" · ")}
                           </span>
                         </span>
                         <span class="origin-row-meta">
@@ -1813,7 +1876,21 @@
             /></label
           >
         {/if}
-        {#if stockRemainderPreview}
+        {#if usedExceedsRemaining}
+          <div class="card overdraw-callout">
+            <p style="margin: 0">
+              <strong>Recorded stock is short:</strong>
+              {stockRemainderPreview}
+            </p>
+            <label class="row overdraw-check">
+              <input type="checkbox" bind:checked={leaveOverdrawUnmeasured} />
+              <span>
+                Leave seed used unmeasured for now (I will confirm or adjust the
+                packet count afterwards)
+              </span>
+            </label>
+          </div>
+        {:else if stockRemainderPreview}
           <p class="muted">{stockRemainderPreview}</p>
         {/if}
         {#if !counting}
@@ -1822,14 +1899,45 @@
             come up, either when it germinates or when it's pricked out.
           </p>
         {/if}
+        <fieldset class="day-picker">
+          <legend class="field-label">What are these plants for?</legend>
+          <div
+            class="segmented"
+            role="group"
+            aria-label="What are these plants for?"
+          >
+            {#each batchPurposeOptions as option (option.value)}
+              <button
+                type="button"
+                aria-pressed={purpose === option.value}
+                onclick={() => (purpose = option.value)}>{option.label}</button
+              >
+            {/each}
+          </div>
+          <p class="muted">
+            {batchPurposeOptions.find((item) => item.value === purpose)?.hint}
+          </p>
+        </fieldset>
         <label>
           Going into
           <select bind:value={containerKind}>
             <option value="Tray">Tray</option>
             <option value="PotGroup">Group of pots</option>
             <option value="BenchLot">Bench lot</option>
+            <option value="GardenBed">Garden bed</option>
           </select>
         </label>
+        {#if containerKind === "Tray"}
+          <TrayLayoutPicker
+            bind:trays
+            bind:traysChosen
+            bind:modules={moduleTrays}
+            bind:customCellSize
+            bind:cellsPerTray
+            bind:complete={layoutComplete}
+            plants={counting ? quantity : null}
+          />
+        {/if}
         <label>
           Pot size
           <select bind:value={potSizeId}>
@@ -2275,6 +2383,20 @@
     border-radius: 0.65rem;
     background: var(--growing-surface);
     color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  .overdraw-callout {
+    border: 1px dashed var(--warning);
+    background: var(--callout-warm);
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.7rem 0.85rem;
+  }
+
+  .overdraw-check {
+    align-items: flex-start;
+    gap: 0.5rem;
     font-size: 0.9rem;
   }
 </style>

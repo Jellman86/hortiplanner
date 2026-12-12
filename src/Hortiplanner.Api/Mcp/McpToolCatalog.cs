@@ -57,6 +57,7 @@ internal static class McpToolCatalog
             "update_seed_stock" => McpWriteTools.UpdateSeedStockAsync(args, user, db, cancellationToken),
             "confirm_seed_balance" => McpWriteTools.ConfirmSeedBalanceAsync(args, user, db, store, cancellationToken),
             "link_seed_stock_purchase" => McpWriteTools.LinkSeedStockPurchaseAsync(args, user, db, cancellationToken),
+            "set_purchase_line_not_for_nursery" => McpWriteTools.SetPurchaseLineNotForNurseryAsync(args, user, db, cancellationToken),
             "link_batch_source" => McpWriteTools.LinkBatchSourceAsync(args, user, db, store, cancellationToken),
             _ => Task.FromResult(McpToolResult.Error($"Unknown tool '{name}'.")),
         };
@@ -118,7 +119,7 @@ internal static class McpToolCatalog
             "plantId"),
         ReadTool(
             "list_locations",
-            "List nursery locations with their kind, hierarchy path and label code.",
+            "List nursery locations with their kind, hierarchy path and label code. SeedStore and SeedBox hold seed and other boxes only.",
             new
             {
                 includeArchived = Prop("boolean", "Include archived locations. Defaults to false."),
@@ -144,23 +145,23 @@ internal static class McpToolCatalog
             "purchaseId"),
         ReadTool(
             "list_seed_stock",
-            "List seed stock held before sowing with remaining balances, linked purchases and costs.",
+            "List seed stock held before sowing with picture source, main packet photo ID, remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
             new
             {
                 plantId = Prop("string", "Optional plant UUID filter."),
-                locationId = Prop("string", "Optional storage location UUID filter."),
+                locationId = Prop("string", "The location UUID includes seed in every place inside it, including nested seed boxes."),
                 purchaseId = Prop("string", "Optional purchase UUID filter."),
                 includeFinished = Prop("boolean", "Include finished and discarded stock. Defaults to false."),
                 limit = Prop("integer", "Maximum number of seed stock items to return (1 to 500, defaults to 200)."),
             }),
         ReadTool(
             "get_seed_stock",
-            "Get full details for one seed stock item, including sown batches, adjustments and passports.",
+            "Get full details for one seed stock item, including own-saved seed provenance, parent batch link, sown batches, adjustments and passports.",
             new { seedStockId = Prop("string", "Seed stock UUID.") },
             "seedStockId"),
         ReadTool(
             "list_lifecycles",
-            "List provenance-first plant lifecycles combining seed stock, batches, stages and traceability gaps.",
+            "List provenance-first plant lifecycles combining seed stock (including own-saved seed), batches with their purpose, stages and traceability gaps.",
             new
             {
                 query = Prop("string", "Optional search text."),
@@ -171,7 +172,7 @@ internal static class McpToolCatalog
             }),
         ReadTool(
             "get_lifecycle",
-            "Get the full chronological timeline for a seed stock lot or standalone batch.",
+            "Get the full chronological timeline for a seed stock lot or standalone batch, including batch purpose, own-saved seed provenance and container kinds.",
             new
             {
                 kind = Prop("string", "Either 'seed-stock' or 'batch'."),
@@ -228,7 +229,7 @@ internal static class McpToolCatalog
                 position = NullableProp("string", "Light and position preference."),
                 watering = NullableProp("string", "Watering guidance."),
                 hardiness = NullableProp("string", "Hardiness rating or notes."),
-                xylellaHost = NullableProp("boolean", "Whether this plant is a Xylella host, or null if unchecked."),
+                xylellaHost = NullableProp("boolean", "Whether this plant is a Xylella host, or null if unchecked. Automatically determined from clear botanical names when omitted on unchecked plants."),
                 protectedVariety = Prop("boolean", "Whether this plant is a protected variety (PBR)."),
                 vatBand = Prop("string", "VAT rate band: Standard, Reduced or Zero."),
                 notes = NullableProp("string", "Optional growing note text to append to the plant."),
@@ -268,6 +269,19 @@ internal static class McpToolCatalog
             "seedStockId",
             "purchaseLineId"),
         WriteTool(
+            "set_purchase_line_not_for_nursery",
+            "Mark a purchase line as not for the nursery (bought for personal or family use) or count it for the nursery again, instead of voiding the invoice. A marked line never becomes stock, its seed stock is set aside, and it is left out of spending figures unless the nursery counts it. Refused for a line a batch or sown seed came from.",
+            idempotent: true,
+            new
+            {
+                purchaseId = Prop("string", "Purchase UUID."),
+                purchaseLineId = Prop("string", "Purchase line UUID on that purchase."),
+                notForNursery = Prop("boolean", "True to mark the line as not for the nursery, false to count it for the nursery again."),
+            },
+            "purchaseId",
+            "purchaseLineId",
+            "notForNursery"),
+        WriteTool(
             "link_batch_source",
             "Retrospectively link an unlinked batch to either a seed stock item or a purchase line. When linking to seed stock and seedStockUsed is omitted with leaveUnmeasured false, seed usage is derived automatically from sowing details when unambiguous.",
             idempotent: false,
@@ -287,7 +301,7 @@ internal static class McpToolCatalog
     private static McpToolDefinition BuildUpdateSeedStockTool() =>
         WriteTool(
             "update_seed_stock",
-            "Update an existing seed stock item's metadata (plant match, supplier, storage location, lot reference, sow-by date, origin or notes).",
+            "Update an existing seed stock item's metadata (plant match, supplier, storage location, lot reference, sow-by date, origin, own-saved seed provenance or notes).",
             idempotent: true,
             new
             {
@@ -296,8 +310,8 @@ internal static class McpToolCatalog
                 plantId = NullableProp("string", "Matched plant UUID, or null to clear."),
                 supplierId = NullableProp("string", "Supplier UUID, or null to clear."),
                 locationId = NullableProp("string", "Storage location UUID, or null to clear."),
-                unit = Prop("string", "Stock unit: Packets, Seeds or Grams (cannot change once sown)."),
-                initialAmount = Prop("number", "Initial quantity held (cannot change once sown)."),
+                unit = Prop("string", "Stock unit: Packets, Seeds or Grams (cannot change once sown or adjusted)."),
+                initialAmount = Prop("number", "Initial quantity held (editable on open lots before balance confirmation, provided it still covers measured sowings)."),
                 seedsPerPacket = NullableProp("integer", "Approximate number of seeds per packet."),
                 packetSays = NullableProp("string", "Wording printed on the packet."),
                 sourceReference = NullableProp("string", "Lot number or supplier reference."),
@@ -305,6 +319,9 @@ internal static class McpToolCatalog
                 originCountry = Prop("string", "Two-letter ISO country code, such as GB."),
                 supplierDocumentRef = NullableProp("string", "Supplier invoice or document reference."),
                 notes = NullableProp("string", "Notes about this seed stock."),
+                syncPurchaseLineQuantity = Prop("boolean", "When true on purchase-linked Packets stock, also atomically updates the linked purchase line quantity to match initialAmount while keeping line totals intact."),
+                ownSavedSeed = Prop("boolean", "Whether this seed was saved from the nursery's own plants (cannot be set when linked to a commercial purchase invoice)."),
+                parentBatchId = NullableProp("string", "Optional parent batch UUID that own-saved seed was harvested from, or null to clear."),
             },
             "seedStockId");
 

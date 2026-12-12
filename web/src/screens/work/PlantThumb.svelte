@@ -13,6 +13,7 @@
     src={url}
     alt=""
     loading="lazy"
+    decoding="async"
     onerror={() => (failedUrl = url)}
   />
 {:else}

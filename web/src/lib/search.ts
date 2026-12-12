@@ -285,7 +285,13 @@ const traysWord = (count: number) =>
   count === 1 ? "1 tray" : `${count} trays`;
 
 const containerKind = (kind: Container["kind"]) =>
-  kind === "PotGroup" ? "Pots" : kind === "BenchLot" ? "Bench lot" : "Tray";
+  kind === "PotGroup"
+    ? "Pots"
+    : kind === "BenchLot"
+      ? "Bench lot"
+      : kind === "GardenBed"
+        ? "Garden bed"
+        : "Tray";
 
 const listOf = (names: string[]) =>
   names.length <= 1

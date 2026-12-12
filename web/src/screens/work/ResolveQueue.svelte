@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plantThumbUrl } from "../../lib/photo";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
@@ -56,10 +57,14 @@
     work,
     type PickedPlant,
   } from "../../lib/work";
-  import { GB_HIGH_RISK_XYLELLA_SUMMARY } from "../../lib/xylella";
+  import {
+    GB_HIGH_RISK_XYLELLA_SUMMARY,
+    tryDetermineXylellaHost,
+  } from "../../lib/xylella";
   import LinkBatchWizard from "./LinkBatchWizard.svelte";
   import PlantSearch from "./PlantSearch.svelte";
   import PlantThumb from "./PlantThumb.svelte";
+  import ResolveFilterGuide from "./ResolveFilterGuide.svelte";
   import SeedPlantPicker from "./SeedPlantPicker.svelte";
 
   let {
@@ -144,11 +149,22 @@
         )
       : [],
   );
+  const autoCheckableXylellaItems = $derived(
+    queue
+      ? queue.items.filter(
+          (item) =>
+            item.category === "PlantXylellaUnchecked" &&
+            !!item.plantId &&
+            tryDetermineXylellaHost(item.botanicalName) !== null,
+        )
+      : [],
+  );
 
   let bulkEmptyConfirm = $state(false);
   let bulkXylellaConfirm = $state(false);
   let bulkBusy = $state(false);
   let enrichBusy = $state(false);
+  let xylellaAutoBusy = $state(false);
 
   async function confirmAllSinglePacketsEmpty() {
     if (singlePacketUncertainItems.length === 0) return;
@@ -903,6 +919,46 @@
       bulkBusy = false;
     }
   }
+
+  async function autoCheckXylellaFromBotanical() {
+    xylellaAutoBusy = true;
+    problem = "";
+    said = "";
+
+    try {
+      const { data, response } = await api.POST(
+        "/api/plants/auto-check-xylella",
+      );
+
+      if (!response.ok || !data) {
+        problem =
+          "Automatic Xylella checks couldn't run just now. Please try again in a minute.";
+        return;
+      }
+
+      bulkXylellaConfirm = false;
+      await load();
+      void loadNeeds();
+
+      const updated = Number(data.updatedCount ?? 0);
+      const remaining = Number(data.remainingUncheckedCount ?? 0);
+      if (updated === 1 && remaining === 0) {
+        said = "Checked Xylella host rules automatically for 1 plant.";
+      } else if (updated > 1 && remaining === 0) {
+        said = `Checked Xylella host rules automatically for all ${updated} plants.`;
+      } else if (updated > 0) {
+        said = `Checked Xylella host rules automatically for ${updated} ${updated === 1 ? "plant" : "plants"}. ${remaining} still ${remaining === 1 ? "needs" : "need"} a species check.`;
+      } else if (remaining === 0) {
+        said = "Every active plant has already been checked for Xylella.";
+      } else {
+        said = `No automatic Xylella decision was available for ${remaining === 1 ? "this plant" : `these ${remaining} plants`}. Please confirm each one below.`;
+      }
+    } catch {
+      problem = unreachable;
+    } finally {
+      xylellaAutoBusy = false;
+    }
+  }
 </script>
 
 <section class="resolve-queue stack" aria-labelledby="resolve-queue-heading">
@@ -942,7 +998,8 @@
   {:else if queue}
     <p class="muted page-intro">
       Work straight down the list to fill in missing packet balances, plant
-      matches, tray counts and batch costs without switching screens.
+      matches, regulated seed passports, tray counts, provenance gaps, batch
+      costs, botanical names and Xylella checks without switching screens.
     </p>
 
     <div
@@ -971,7 +1028,9 @@
     </div>
 
     {#if filter !== "all"}
-      <p class="muted">{resolveCategoryMeta[filter].help}</p>
+      {#key filter}
+        <ResolveFilterGuide category={filter} />
+      {/key}
     {/if}
 
     {#if (filter === "all" || filter === "SeedBalanceUncertain") && singlePacketUncertainItems.length >= 2}
@@ -1023,7 +1082,7 @@
         <button
           type="button"
           class="secondary"
-          disabled={bulkBusy || enrichBusy || !!busyId}
+          disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
           use:tooltip={helpCopy.resolve.botanicalName}
           onclick={enrichAllBotanicalNames}
         >
@@ -1031,6 +1090,29 @@
           {enrichBusy
             ? "Enriching botanical names…"
             : "Auto-fill botanical names"}
+        </button>
+      </div>
+    {/if}
+
+    {#if (filter === "all" || filter === "PlantXylellaUnchecked") && autoCheckableXylellaItems.length > 0}
+      <div class="card row resolve-bulk-bar">
+        <span>
+          {autoCheckableXylellaItems.length}
+          {autoCheckableXylellaItems.length === 1
+            ? "plant has a clear botanical name for an automatic Xylella check."
+            : "plants have clear botanical names for an automatic Xylella check."}
+        </span>
+        <button
+          type="button"
+          class="secondary"
+          disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
+          use:tooltip={helpCopy.resolve.xylellaCheck}
+          onclick={autoCheckXylellaFromBotanical}
+        >
+          <ShieldCheck size={16} aria-hidden="true" />
+          {xylellaAutoBusy
+            ? "Checking Xylella hosts…"
+            : "Auto-check Xylella hosts"}
         </button>
       </div>
     {/if}
@@ -1046,7 +1128,7 @@
             <div class="row">
               <button
                 type="button"
-                disabled={bulkBusy || enrichBusy}
+                disabled={bulkBusy || enrichBusy || xylellaAutoBusy}
                 onclick={confirmNonHighRiskNotXylella}
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
@@ -1065,7 +1147,7 @@
             <button
               type="button"
               class="secondary"
-              disabled={bulkBusy || enrichBusy || !!busyId}
+              disabled={bulkBusy || enrichBusy || xylellaAutoBusy || !!busyId}
               use:tooltip={helpCopy.resolve.xylellaCheck}
               onclick={() => (bulkXylellaConfirm = true)}
             >
@@ -1086,7 +1168,7 @@
           <div class="resolve-card-head">
             <PlantThumb
               url={item.hasPhoto && item.plantId
-                ? `/api/plants/${item.plantId}/photo`
+                ? plantThumbUrl(item.plantId)
                 : null}
             />
             <div class="resolve-card-copy">

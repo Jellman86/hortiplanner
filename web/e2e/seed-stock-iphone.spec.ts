@@ -1,3 +1,4 @@
+import { expectSelectedHoverContrast } from "./hover-contrast";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -144,6 +145,26 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
         ],
       });
     }
+    if (path === "/api/purchases" && method === "GET") {
+      return route.fulfill({
+        json: [
+          {
+            id: "invoice",
+            supplierName: "Moles Seeds",
+            reference: "INV-123",
+            purchasedOn: "2026-11-20",
+            lines: [
+              {
+                id: "seed-line",
+                kind: "Seed",
+                description: "50 seeds",
+                netCost: 5,
+              },
+            ],
+          },
+        ],
+      });
+    }
     if (path === "/api/seed-stock" && method === "GET") {
       return route.fulfill({ json: [currentStock()] });
     }
@@ -219,15 +240,28 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await page.getByRole("button", { name: "Seed store" }).click();
 
   await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
-  const stockList = page.locator(".narrow-only");
+  const stockList = page.locator(".stock-card");
   await expect(stockList.getByText("Tomato 'Moneymaker'")).toBeVisible();
   await expect(stockList.getByText("Needs a passport")).toBeVisible();
   await expectAccessible(page);
 
+  await stockList.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Open details" }).click();
   await expect(
     page.getByText("2 packets left", { exact: true }).last(),
   ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Link to a purchase invoice" })
+    .click();
+  const invoice = page.getByRole("button", { name: /INV-123/ });
+  await invoice.click();
+  await expectSelectedHoverContrast(invoice);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expectSelectedHoverContrast(
+    page.getByRole("button", { name: /50 seeds/ }),
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Record received passport" }).click();
   await page.getByRole("button", { name: "Save passport" }).click();
@@ -253,7 +287,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await expect(page.getByText(/T-001/)).toBeVisible();
 });
 
-test("enriched desktop seed stock table renders plant thumbnails, calm unmatched pills, lifecycle navigation and plant info", async ({
+test("enriched desktop seed stock list renders plant thumbnails, calm unmatched pills, lifecycle navigation and plant info", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -580,24 +614,27 @@ test("enriched desktop seed stock table renders plant thumbnails, calm unmatched
     .click();
 
   await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
-  const table = page.getByRole("table", { name: "Seed stock" });
+  const table = page.locator(".stock-grid").first();
   await expect(table).toBeVisible();
 
-  const tomatoRow = table
-    .locator("tbody tr")
+  const tomatoRow = page
+    .locator(".stock-card")
     .filter({ hasText: "Tomato 'Moneymaker'" });
   await expect(tomatoRow).toBeVisible();
   const thumb = tomatoRow.locator("img.plant-thumb");
   await expect(thumb).toBeVisible();
-  await expect(thumb).toHaveAttribute("src", `/api/plants/${plantId}/photo`);
-  await expect(tomatoRow.getByText("In stock")).toBeVisible();
+  await expect(thumb).toHaveAttribute(
+    "src",
+    `/api/plants/${plantId}/photo?size=Small`,
+  );
+  await expect(tomatoRow.getByText("In stock")).toHaveCount(0);
   await expect(tomatoRow.getByText("2 packets left")).toBeVisible();
   await expect(tomatoRow.getByText("Meadowbank Seeds")).toBeVisible();
   await expect(tomatoRow.getByText("Seed Fridge")).toBeVisible();
   await expect(tomatoRow.getByText(/Sow by/)).toBeVisible();
 
-  const sweetPeaRow = table
-    .locator("tbody tr")
+  const sweetPeaRow = page
+    .locator(".stock-card")
     .filter({ hasText: "Sweet Pea 'Matucana' 50 seeds" });
   await expect(sweetPeaRow).toBeVisible();
   await expect(
@@ -610,7 +647,8 @@ test("enriched desktop seed stock table renders plant thumbnails, calm unmatched
   ).toHaveCount(0);
 
   const tableOverflow = await page
-    .locator(".seed-table-wrap")
+    .locator(".seed-group")
+    .first()
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(tableOverflow).toBeLessThanOrEqual(1);
   const pageOverflow = await page.evaluate(
@@ -620,9 +658,10 @@ test("enriched desktop seed stock table renders plant thumbnails, calm unmatched
   );
   expect(pageOverflow).toBe(0);
 
-  await expectAccessible(page, "Seed stock desktop table");
+  await expectAccessible(page, "Seed stock desktop list");
 
-  // Open lifecycle directly from the desktop table row.
+  // Open lifecycle directly from the desktop list row.
+  await tomatoRow.getByRole("button", { name: "More", exact: true }).click();
   await tomatoRow.getByRole("button", { name: "Open lifecycle" }).click();
   await expect(
     page.getByRole("list", { name: "Crop lifecycle timeline" }),
@@ -634,6 +673,7 @@ test("enriched desktop seed stock table renders plant thumbnails, calm unmatched
     .getByRole("button", { name: "Seed store", exact: true })
     .click();
   await expect(table).toBeVisible();
+  await tomatoRow.getByRole("button", { name: "More", exact: true }).click();
   await tomatoRow.getByRole("button", { name: "Plant info" }).click();
   await expect(
     page.getByRole("heading", { name: "Tomato 'Moneymaker'" }),

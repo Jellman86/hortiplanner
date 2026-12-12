@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { api } from "../../api/client";
   import {
     placeKinds,
+    mayContain,
+    seedOnly,
     type AddedPlace,
     type Place,
     type PlaceKind,
@@ -22,7 +25,12 @@
     onAdded: (added: AddedPlace | null) => void | Promise<void>;
   } = $props();
 
-  let kind = $state<PlaceKind>("Bench");
+  const container = $derived(places.find((p) => p.id === inside));
+  let kind = $state<PlaceKind>(
+    untrack(() =>
+      container && seedOnly(container.kind) ? "SeedBox" : "Bench",
+    ),
+  );
   let parentId = $state("");
   let name = $state("");
   let several = $state(false);
@@ -33,11 +41,13 @@
   const parent = $derived(inside ?? (kind === "Site" ? null : parentId));
   const choices = $derived(
     places
-      .filter((place) => !place.archived)
+      .filter((place) => !place.archived && mayContain(place.kind, kind))
       .sort((a, b) => a.path.localeCompare(b.path, "en-GB", { numeric: true })),
   );
   const kinds = $derived(
-    inside ? placeKinds.filter((item) => item.kind !== "Site") : placeKinds,
+    container
+      ? placeKinds.filter((item) => mayContain(container!.kind, item.kind))
+      : placeKinds,
   );
 
   const setProblem = (message: string) => (problem = message);
@@ -99,12 +109,15 @@
 <form class="stack" onsubmit={add}>
   <label>
     Type
-    <select bind:value={kind}>
+    <select bind:value={kind} onchange={() => (parentId = "")}>
       {#each kinds as option (option.kind)}
         <option value={option.kind}>{option.label}</option>
       {/each}
     </select>
   </label>
+  {#if kind === "SeedBox" && !choices.length}
+    <p class="muted">Add a seed store first so the box has somewhere to go.</p>
+  {/if}
   {#if !inside && kind !== "Site"}
     <label>
       Inside
@@ -125,7 +138,13 @@
     <input
       bind:value={name}
       required
-      placeholder={several ? "Bench" : "Greenhouse 1"}
+      placeholder={kind === "SeedBox"
+        ? "Box"
+        : kind === "SeedStore"
+          ? "Seed cupboard"
+          : several
+            ? "Bench"
+            : "Greenhouse 1"}
     />
   </label>
   {#if kind !== "Site"}
@@ -146,7 +165,7 @@
     </p>
   {/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  <button type="submit"
+  <button type="submit" disabled={kind === "SeedBox" && !choices.length}
     >{several && kind !== "Site"
       ? "Add these places"
       : "Add this place"}</button

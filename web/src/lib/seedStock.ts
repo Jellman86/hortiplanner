@@ -111,7 +111,11 @@ export function needsCheckingReasons(
   if (!item.plantId) {
     reasons.push("No plant linked");
   }
-  if (item.passportRequirement === "Required" && !item.hasValidPassport) {
+  if (
+    !item.ownSavedSeed &&
+    item.passportRequirement === "Required" &&
+    !item.hasValidPassport
+  ) {
     reasons.push("Needs a passport");
   }
   if (item.sowBy) {
@@ -137,6 +141,7 @@ export function filterSeedStock(
     filter: SeedStockFilter;
     query: string;
     locationId: string;
+    within?: Set<string>;
     todayIso: string;
   },
 ): SeedStockItem[] {
@@ -155,7 +160,13 @@ export function filterSeedStock(
     if (options.filter === "finished" && isActiveSeedStock(item)) {
       return false;
     }
-    if (options.locationId && item.locationId !== options.locationId) {
+    if (
+      options.locationId &&
+      !(
+        options.within?.has(item.locationId ?? "") ??
+        item.locationId === options.locationId
+      )
+    ) {
       return false;
     }
     if (needle) {
@@ -164,6 +175,7 @@ export function filterSeedStock(
         item.botanicalName,
         item.description,
         item.supplierName,
+        item.locationPath,
         item.locationName,
         item.sourceReference,
         item.notes,
@@ -275,5 +287,126 @@ export function seedStockPrefill(item: SeedStockItem): BatchPrefill {
     sowBy: item.sowBy ?? null,
     originCountry: item.originCountry,
     hasValidPassport: item.hasValidPassport,
+    ownSavedSeed: item.ownSavedSeed,
   };
+}
+
+/** Plain UK English sentence stating what the linked invoice currently records for packet quantity. */
+export function linkedInvoiceQuantitySentence(
+  quantity: number | string | null | undefined,
+  invoiceRef?: string | null,
+): string | null {
+  if (quantity === null || quantity === undefined) {
+    return null;
+  }
+  const num = Number(quantity);
+  if (!Number.isFinite(num) || num <= 0) {
+    return null;
+  }
+  const amount = formatSeedAmount(num, "Packets");
+  const ref = invoiceRef?.trim();
+  return ref
+    ? `Invoice ${ref} currently says ${amount}.`
+    : `The linked purchase currently says ${amount}.`;
+}
+
+/** Whether an owner editing this seed stock item can sync its packet quantity back to the linked invoice. */
+export function canSyncLinkedInvoiceQuantity(
+  isOwner: boolean,
+  item: SeedStockItem,
+  unit: Schemas["SeedStockUnit"],
+  canEditInitial: boolean,
+): boolean {
+  return (
+    isOwner &&
+    canEditInitial &&
+    unit === "Packets" &&
+    Boolean(item.purchaseLineId) &&
+    !item.financialVoided
+  );
+}
+
+/** Parses a plain positive decimal string, rejecting hex, scientific notation, and negative or zero values. */
+export function parsePositiveDecimal(raw: string): number | null {
+  const trimmed = String(raw ?? "").trim();
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    return null;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** True when a decimal text input represents a whole positive packet count suitable for a purchase line. */
+export function isWholePacketCount(raw: string): boolean {
+  const value = parsePositiveDecimal(raw);
+  return (
+    value !== null &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 1_000_000
+  );
+}
+
+/** Plain UK English error message for failed PUT /api/seed-stock/{id} responses. */
+export function seedStockUpdateProblem(
+  status: number,
+  error: unknown,
+  item: SeedStockItem,
+): string {
+  if (status === 403) {
+    return "Only the nursery owner can update the linked purchase invoice quantity.";
+  }
+
+  if (status === 409) {
+    const record =
+      error && typeof error === "object"
+        ? (error as { problem?: unknown; message?: unknown })
+        : null;
+    const code = typeof record?.problem === "string" ? record.problem : "";
+    const serverMessage =
+      typeof record?.message === "string" && record.message.trim()
+        ? record.message.trim()
+        : null;
+
+    switch (code) {
+      case "BelowUsedAmount":
+        return `Starting amount cannot be less than the seed already sown (${formatSeedAmount(item.usedAmount, item.unit)}).`;
+      case "LotClosed":
+        return "Finished or discarded seed stock cannot change its starting amount.";
+      case "BalanceConfirmed":
+        return "The starting amount cannot change after a balance check. Use Adjust stock instead.";
+      case "PurchaseSyncRequiresPackets":
+        return (
+          serverMessage ??
+          "Only seed stock tracked in packets can update the linked purchase quantity."
+        );
+      case "PurchaseQuantityMustBeWhole":
+        return (
+          serverMessage ??
+          "Linked invoice quantities must be a whole number of packets."
+        );
+      case "NotLinkedToActivePurchase":
+        return (
+          serverMessage ??
+          "This seed stock is not linked to an active purchase invoice."
+        );
+      case "LinkedToPurchase":
+        return (
+          serverMessage ??
+          "Seed stock linked to a supplier purchase invoice cannot be marked as own-saved seed."
+        );
+      case "OwnSavedSeed":
+        return (
+          serverMessage ??
+          "Own-saved seed cannot be linked to a supplier purchase invoice."
+        );
+      default:
+        return (
+          serverMessage ??
+          "The unit cannot be changed once seed has been sown or adjusted."
+        );
+    }
+  }
+
+  return "Please check the description, starting amount and country code.";
 }

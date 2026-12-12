@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   filterAndSortPurchases,
   hasSeedItems,
+  notForNurseryTotal,
   purchaseItemSummary,
   supplierInitials,
+  voidedByHand,
   type Purchase,
 } from "./purchases";
 
@@ -30,6 +32,7 @@ const makePurchase = (overrides: Partial<Purchase> = {}): Purchase => ({
       vat: 2,
       batchCount: 0,
       isPlants: true,
+      notForNursery: false,
       kind: "Seed",
     },
   ],
@@ -58,6 +61,29 @@ describe("purchases helpers", () => {
     ).toBe("3 items · 2 plants, 1 sundry");
 
     expect(purchaseItemSummary([{ kind: "Plants" }])).toBe("1 item · 1 plant");
+
+    expect(
+      purchaseItemSummary([
+        { kind: "Seed" },
+        { kind: "Plants", notForNursery: true },
+        { kind: "Plants", notForNursery: true },
+      ]),
+    ).toBe("3 items · 1 seed, 2 plants · 2 not for the nursery");
+  });
+
+  it("adds up what was bought not for the nursery and tells hand voids from corrections", () => {
+    expect(
+      notForNurseryTotal([
+        { netCost: 6.07, vat: 0, notForNursery: true },
+        { netCost: 3.66, vat: 0 },
+        { netCost: 10, vat: 2, notForNursery: true },
+      ]),
+    ).toBeCloseTo(18.07, 2);
+    expect(notForNurseryTotal([{ netCost: 3.66, vat: 0 }])).toBe(0);
+
+    expect(voidedByHand({ voided: true, corrected: false })).toBe(true);
+    expect(voidedByHand({ voided: true, corrected: true })).toBe(false);
+    expect(voidedByHand({ voided: false, corrected: false })).toBe(false);
   });
 
   it("filters by unpaid, seed and text query and sorts by date, supplier or total", () => {
@@ -85,6 +111,7 @@ describe("purchases helpers", () => {
           vat: 4,
           batchCount: 0,
           isPlants: false,
+          notForNursery: false,
           kind: "Sundries",
         },
       ],

@@ -68,6 +68,14 @@ internal static class SeedStockCostShares
             {
                 ApplyStandaloneCost(shares, item, consumers, adjustments, cost);
             }
+            else if (item.OwnSavedSeed)
+            {
+                var free = new StockMaterial(MaterialState.Free, new MoneyPair(0, 0), null);
+                foreach (var consumer in consumers)
+                {
+                    shares[consumer.BatchId] = free;
+                }
+            }
         }
 
         return shares;

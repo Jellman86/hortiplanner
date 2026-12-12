@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Buying;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Production.SeedStockAccounting;
 using static Hortiplanner.Api.Production.SeedStockReads;
@@ -28,12 +30,16 @@ internal static class SeedStockEndpoints
     {
         var stock = app.MapGroup("/api/seed-stock");
         stock.MapGet("/", ListAsync);
+        stock.MapPost("/put-away", PutAwayAsync).Produces<PutAwayResult>().Produces(400).Produces<PutAwayRefused>(409);
+        stock.MapGet("/parent-batches", ListParentBatchesAsync).Produces<List<SeedParentBatchOption>>();
         stock.MapGet("/{id:guid}", GetAsync).Produces<SeedStockDetailResponse>();
         stock.MapPost("/", AddAsync)
             .AddEndpointFilter(RequestFingerprint.Capture)
             .Produces<SeedStockCreated>(StatusCodes.Status201Created)
             .Produces<SeedStockCreated>()
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+        stock.MapPost("/{id:guid}/fill-blanks", FillBlanksAsync)
+            .Produces<FilledFields>().Produces(400).Produces(404).Produces<SeedStockRefused>(409);
         stock.MapPut("/{id:guid}", UpdateAsync)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
@@ -66,6 +72,57 @@ internal static class SeedStockEndpoints
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
     }
 
+    internal sealed record PutAwayRequest(Guid RequestId, Guid LocationId, Guid[] SeedStockIds);
+
+    internal sealed record PutAwayResult(int Count);
+
+    internal sealed record PutAwayRefused(string Problem, Guid[] SeedStockIds);
+
+    private static async Task<IResult> PutAwayAsync(PutAwayRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken token)
+    {
+        if (request.RequestId == Guid.Empty || request.SeedStockIds is not { Length: > 0 and <= 500 })
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var ids = request.SeedStockIds.Distinct().Order().ToArray();
+        var fingerprint = RequestFingerprint.For(request with { SeedStockIds = ids });
+        var person = UserId(user);
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await store.LockRequestAsync(request.RequestId, token);
+        if (await db.SeedPutAways.FindAsync([request.RequestId], token) is { } receipt)
+        {
+            return receipt.UserId == person && string.Equals(receipt.Fingerprint, fingerprint, StringComparison.Ordinal)
+                ? TypedResults.Ok(new PutAwayResult(receipt.Count))
+                : TypedResults.Conflict(new PutAwayRefused("IdInUse", ids));
+        }
+
+        await LockStockAsync(db, ids, token);
+        await store.LockPlacesAsync(token);
+        if (!await db.Locations.AnyAsync(place => place.Id == request.LocationId && place.ArchivedAt == null, token))
+        {
+            return TypedResults.Conflict(new PutAwayRefused("PlaceUnavailable", ids));
+        }
+
+        var items = await db.SeedStock.Where(item => ids.Contains(item.Id)).ToListAsync(token);
+        var active = await ActiveIdsAsync(items, db, token);
+        var unavailable = ids.Where(id => !active.Contains(id)).ToArray();
+        if (unavailable.Length != 0)
+        {
+            return TypedResults.Conflict(new PutAwayRefused("SeedStockUnavailable", unavailable));
+        }
+
+        foreach (var item in items)
+        {
+            item.LocationId = request.LocationId;
+        }
+
+        db.SeedPutAways.Add(new SeedPutAway { Id = request.RequestId, UserId = person, Fingerprint = fingerprint, Count = items.Count });
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return TypedResults.Ok(new PutAwayResult(items.Count));
+    }
+
     private static bool CanSeeCosts(ClaimsPrincipal user) =>
         user.IsInRole(AccountServices.OwnerRole) && user.FindFirst(AccountServices.BenchSessionClaim) is null;
 
@@ -73,8 +130,47 @@ internal static class SeedStockEndpoints
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static bool IsCountryCode(string? value) =>
-        value?.Trim() is { Length: 2 } code && char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]);
+    private static string NormalizeOriginCountry(string? value, bool ownSavedSeed) =>
+        ownSavedSeed && string.IsNullOrWhiteSpace(value) ? "GB" : (value?.Trim().ToUpperInvariant() ?? string.Empty);
+
+    private static async Task<List<SeedParentBatchOption>> ListParentBatchesAsync(
+        HortiplannerDbContext db,
+        Guid? plantId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var standingBatches = db.EventLines.AsNoTracking()
+            .Where(line => !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
+            .Select(line => line.BatchId);
+
+        var rows = await db.Batches.AsNoTracking()
+            .Where(batch => standingBatches.Contains(batch.Id))
+            .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+            {
+                batch.Id,
+                batch.TraceabilityCode,
+                batch.PlantId,
+                plant.CommonName,
+                plant.Variety,
+                batch.Purpose,
+                batch.CreatedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .OrderByDescending(row => plantId is { } pid && row.PlantId == pid && row.Purpose == BatchPurpose.DisplayOrSeedSaving)
+            .ThenByDescending(row => plantId is { } pid && row.PlantId == pid)
+            .ThenByDescending(row => row.Purpose == BatchPurpose.DisplayOrSeedSaving)
+            .ThenByDescending(row => row.CreatedAt)
+            .ThenBy(row => row.TraceabilityCode, StringComparer.Ordinal)
+            .Select(row => new SeedParentBatchOption(
+                row.Id,
+                row.TraceabilityCode,
+                row.PlantId,
+                string.IsNullOrWhiteSpace(row.Variety) ? row.CommonName : $"{row.CommonName} '{row.Variety}'",
+                row.Purpose,
+                row.CreatedAt))
+            .ToList();
+    }
 
     internal static async Task<List<SeedStockResponse>> ListAsync(
         ClaimsPrincipal user,
@@ -93,7 +189,8 @@ internal static class SeedStockEndpoints
 
         if (locationId is { } lid)
         {
-            query = query.Where(item => item.LocationId == lid);
+            var within = await PlacePaths.WithinAsync(lid, db, cancellationToken);
+            query = query.Where(item => item.LocationId != null && within.Contains(item.LocationId.Value));
         }
 
         if (purchaseId is { } purId)
@@ -153,15 +250,19 @@ internal static class SeedStockEndpoints
             return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
         }
 
+        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        var effectiveSupplierId = request.OwnSavedSeed ? null : request.SupplierId;
+        var effectiveDocRef = request.OwnSavedSeed ? null : request.SupplierDocumentRef;
         if (id == Guid.Empty
-            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes)
+            || (!request.OwnSavedSeed && request.ParentBatchId is not null)
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, effectiveDocRef, request.Notes)
             || (request.Cost is { } initialCost && !IsValidCost(initialCost))
-            || !await ReferencesExistAsync(request.PlantId, request.SupplierId, request.LocationId, db, cancellationToken))
+            || !await ReferencesExistAsync(request.PlantId, effectiveSupplierId, request.LocationId, request.ParentBatchId, db, cancellationToken))
         {
             return TypedResults.BadRequest();
         }
 
-        var stock = CreateEntity(id, request, person, fingerprint);
+        var stock = CreateEntity(id, request, originCountry, effectiveSupplierId, effectiveDocRef, person, fingerprint);
         db.SeedStock.Add(stock);
 
         if (request.Cost is { } costRequest)
@@ -174,12 +275,12 @@ internal static class SeedStockEndpoints
         return TypedResults.Created($"/api/seed-stock/{stock.Id}", new SeedStockCreated(stock.Id));
     }
 
-    private static SeedStock CreateEntity(Guid id, AddSeedStockRequest request, Guid person, string? fingerprint) => new()
+    private static SeedStock CreateEntity(Guid id, AddSeedStockRequest request, string originCountry, Guid? supplierId, string? supplierDocumentRef, Guid person, string? fingerprint) => new()
     {
         Id = id,
         PlantId = request.PlantId,
         Description = request.Description.Trim(),
-        SupplierId = request.SupplierId,
+        SupplierId = supplierId,
         LocationId = request.LocationId,
         Unit = request.Unit,
         InitialAmount = decimal.Round(request.InitialAmount, 3),
@@ -187,12 +288,56 @@ internal static class SeedStockEndpoints
         PacketSays = Clean(request.PacketSays),
         SourceReference = Clean(request.SourceReference),
         SowBy = request.SowBy,
-        OriginCountry = request.OriginCountry.Trim().ToUpperInvariant(),
-        SupplierDocumentRef = Clean(request.SupplierDocumentRef),
+        OriginCountry = originCountry,
+        SupplierDocumentRef = Clean(supplierDocumentRef),
         Notes = Clean(request.Notes),
+        OwnSavedSeed = request.OwnSavedSeed,
+        ParentBatchId = request.OwnSavedSeed ? request.ParentBatchId : null,
         CreatedBy = person,
         RequestFingerprint = fingerprint,
     };
+
+    private static bool IsCountryCode(string? value) =>
+        value?.Trim() is { Length: 2 } code && char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]);
+
+    internal sealed record PacketFields(DateOnly? SowBy = null, int? SeedsPerPacket = null, string? PacketSays = null, string? SourceReference = null);
+
+    internal sealed record FilledFields(List<string> Filled);
+
+    private static async Task<IResult> FillBlanksAsync(Guid id, PacketFields request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var filled = new List<string>();
+        var result = await UpdatePatchAsync(id, stock =>
+        {
+            var packet = Clean(request.PacketSays);
+            var reference = Clean(request.SourceReference);
+            if (stock.SowBy is null && request.SowBy is not null)
+            {
+                filled.Add("sowBy");
+            }
+
+            if (stock.SeedsPerPacket is null && request.SeedsPerPacket is not null)
+            {
+                filled.Add("seedsPerPacket");
+            }
+
+            if (Clean(stock.PacketSays) is null && packet is not null)
+            {
+                filled.Add("packetSays");
+            }
+
+            if (Clean(stock.SourceReference) is null && reference is not null)
+            {
+                filled.Add("sourceReference");
+            }
+
+            return (new UpdateSeedStockRequest(stock.Description, stock.Unit, stock.InitialAmount, stock.PlantId,
+                stock.SupplierId, stock.LocationId, stock.SeedsPerPacket ?? request.SeedsPerPacket,
+                Clean(stock.PacketSays) ?? packet, Clean(stock.SourceReference) ?? reference, stock.SowBy ?? request.SowBy,
+                stock.OriginCountry, stock.SupplierDocumentRef, stock.Notes, null, stock.OwnSavedSeed, stock.ParentBatchId), null);
+        }, user, db, cancellationToken);
+        return result is NoContent ? TypedResults.Ok(new FilledFields(filled)) : result;
+    }
 
     internal static Task<IResult> UpdateAsync(
         Guid id,
@@ -201,12 +346,19 @@ internal static class SeedStockEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
-        if (!IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes))
+        if (request.SyncPurchaseLineQuantity == true && !CanSeeCosts(user))
+        {
+            return Task.FromResult<IResult>(TypedResults.StatusCode(StatusCodes.Status403Forbidden));
+        }
+
+        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        if ((!request.OwnSavedSeed && request.ParentBatchId is not null)
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes))
         {
             return Task.FromResult<IResult>(TypedResults.BadRequest());
         }
 
-        return UpdatePatchAsync(id, _ => (request, null), user, db, cancellationToken);
+        return UpdatePatchAsync(id, _ => (request with { OriginCountry = originCountry }, null), user, db, cancellationToken, request.SyncPurchaseLineQuantity == true);
     }
 
     internal static async Task<IResult> UpdatePatchAsync(
@@ -214,10 +366,16 @@ internal static class SeedStockEndpoints
         Func<SeedStock, (UpdateSeedStockRequest? Request, string? Error)> buildRequest,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool maySyncPurchase = false)
     {
+        if (maySyncPurchase && !CanSeeCosts(user))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await LockStockAsync(db, [id], cancellationToken);
+        var lockedPurchaseId = await LockStockForUpdateAsync(id, maySyncPurchase, db, cancellationToken);
 
         if (await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } stock)
         {
@@ -230,27 +388,131 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest(buildError);
         }
 
-        if (request is null
-            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, request.OriginCountry, request.SupplierDocumentRef, request.Notes))
+        if (request is null)
         {
             return TypedResults.BadRequest();
         }
 
-        var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
-        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == id).ToListAsync(cancellationToken);
+        var originCountry = NormalizeOriginCountry(request.OriginCountry, request.OwnSavedSeed);
+        if ((!request.OwnSavedSeed && request.ParentBatchId is not null)
+            || !IsValidFields(request.Description, request.Unit, request.InitialAmount, request.SeedsPerPacket, request.PacketSays, request.SourceReference, originCountry, request.SupplierDocumentRef, request.Notes))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        request = request with { OriginCountry = originCountry };
+
+        if (request.SyncPurchaseLineQuantity == true && !CanSeeCosts(user))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await ApplyValidatedPatchAsync(stock, request, lockedPurchaseId, user, db, transaction, cancellationToken);
+    }
+
+    private static async Task<Guid?> LockStockForUpdateAsync(
+        Guid stockId,
+        bool maySyncPurchase,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!maySyncPurchase)
+        {
+            await LockStockAsync(db, [stockId], cancellationToken);
+            return null;
+        }
+
+        var purchaseId = await db.SeedStock.AsNoTracking()
+            .Where(row => row.Id == stockId && row.PurchaseLineId != null && row.FinancialVoidedAt == null)
+            .Join(db.PurchaseLines.AsNoTracking(), row => row.PurchaseLineId!.Value, line => line.Id, (_, line) => (Guid?)line.PurchaseId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (purchaseId is not { } pid)
+        {
+            await LockStockAsync(db, [stockId], cancellationToken);
+            return null;
+        }
+
+        // Strict lock order: purchase first, then all linked seed stock rows in ascending ID order.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = {pid} FOR UPDATE", cancellationToken);
+        var purchaseLineIds = await db.PurchaseLines.AsNoTracking()
+            .Where(line => line.PurchaseId == pid)
+            .Select(line => line.Id)
+            .ToArrayAsync(cancellationToken);
+        var linkedIds = purchaseLineIds.Length == 0
+            ? []
+            : await db.SeedStock.AsNoTracking()
+                .Where(row => row.PurchaseLineId != null && purchaseLineIds.Contains(row.PurchaseLineId.Value))
+                .Select(row => row.Id)
+                .ToListAsync(cancellationToken);
+        linkedIds.Add(stockId);
+        await LockStockAsync(db, linkedIds, cancellationToken);
+        return pid;
+    }
+
+    private static async Task<IResult> ApplyValidatedPatchAsync(
+        SeedStock stock,
+        UpdateSeedStockRequest request,
+        Guid? lockedPurchaseId,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var usage = await LoadStandingUsageAsync(db, [stock.Id], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == stock.Id).ToListAsync(cancellationToken);
         var balance = Compute(stock, usage, adjustments);
         var roundedInitial = decimal.Round(request.InitialAmount, 3);
 
-        if (balance.UnitLocked && (request.Unit != stock.Unit || roundedInitial != stock.InitialAmount))
+        if (request.OwnSavedSeed && stock.PurchaseLineId is not null)
         {
-            return TypedResults.Conflict(new SeedStockRefused("UnitLocked"));
+            return TypedResults.Conflict(new SeedStockRefused("LinkedToPurchase", "Seed stock linked to a supplier purchase invoice cannot be marked as own-saved seed."));
         }
 
-        if (!await ReferencesExistAsync(request.PlantId, request.SupplierId, request.LocationId, db, cancellationToken, stock.PlantId, stock.SupplierId, stock.LocationId))
+        if (ValidateStockQuantityUpdate(stock, request.Unit, roundedInitial, balance, usage, adjustments) is { } quantityConflict)
+        {
+            return quantityConflict;
+        }
+
+        var effectiveSupplierId = request.OwnSavedSeed ? null : request.SupplierId;
+        if (!await ReferencesExistAsync(request.PlantId, effectiveSupplierId, request.LocationId, request.ParentBatchId, db, cancellationToken, stock.PlantId, stock.SupplierId, stock.LocationId))
         {
             return TypedResults.BadRequest();
         }
 
+        if (request.ParentBatchId is { } parentBatchId)
+        {
+            var ancestors = BatchAncestry.AncestorIds(db, [parentBatchId]);
+            if (await db.Batches.AnyAsync(batch => batch.SeedStockId == stock.Id && ancestors.Contains(batch.Id), cancellationToken))
+            {
+                return TypedResults.Conflict(new SeedStockRefused("SeedProvenanceCycle", "Choose a parent batch that did not grow from this seed stock or from a batch sown from it."));
+            }
+        }
+
+        var syncPlan = request.SyncPurchaseLineQuantity == true
+            ? await PreparePurchaseSyncAsync(stock, request.Unit, roundedInitial, lockedPurchaseId, db, cancellationToken)
+            : default;
+        if (syncPlan.Conflict is not null)
+        {
+            return syncPlan.Conflict;
+        }
+
+        await PersistSeedStockPatchAsync(stock, request, roundedInitial, usage, adjustments, syncPlan, user, db, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task PersistSeedStockPatchAsync(
+        SeedStock stock,
+        UpdateSeedStockRequest request,
+        decimal roundedInitial,
+        List<StandingSeedUsage> usage,
+        List<SeedStockAdjustment> adjustments,
+        (Conflict<SeedStockRefused>? Conflict, Purchase? Purchase, List<SeedStock>? AllStock, Guid? TargetLineId) syncPlan,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
         var canEditInvoiceRefs = CanSeeCosts(user);
         var cleanedSourceRef = Clean(request.SourceReference);
         var preserveRedactedSourceRef = !canEditInvoiceRefs
@@ -264,9 +526,94 @@ internal static class SeedStockEndpoints
             await BackfillUnmeasuredBatchesForSeedsPerPacketAsync(stock, usage, adjustments, UserId(user), db, cancellationToken);
         }
 
+        if (syncPlan.Purchase is not null && syncPlan.TargetLineId is { } lineId && syncPlan.AllStock is not null)
+        {
+            await PurchaseCorrections.ReplaceLineQuantityInTransactionAsync(
+                syncPlan.Purchase,
+                lineId,
+                (int)roundedInitial,
+                UserId(user),
+                DateTimeOffset.UtcNow,
+                syncPlan.AllStock,
+                db,
+                cancellationToken);
+            return;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return TypedResults.NoContent();
+    }
+
+    private static async Task<(Conflict<SeedStockRefused>? Conflict, Purchase? Purchase, List<SeedStock>? AllStock, Guid? TargetLineId)> PreparePurchaseSyncAsync(
+        SeedStock stock,
+        SeedStockUnit targetUnit,
+        decimal roundedInitial,
+        Guid? lockedPurchaseId,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (targetUnit != SeedStockUnit.Packets)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("PurchaseSyncRequiresPackets", "Only seed stock tracked in packets can update the linked purchase quantity.")), null, null, null);
+        }
+
+        if (roundedInitial < 1m || roundedInitial > MaxAmount || decimal.Truncate(roundedInitial) != roundedInitial)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("PurchaseQuantityMustBeWhole", "Linked invoice quantities must be a whole number of packets.")), null, null, null);
+        }
+
+        if (stock.PurchaseLineId is not { } lineId || stock.FinancialVoidedAt is not null || lockedPurchaseId is not { } pid)
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("NotLinkedToActivePurchase", "This seed stock is not linked to an active purchase invoice.")), null, null, null);
+        }
+
+        var purchase = await db.Purchases.Include(p => p.Lines).SingleOrDefaultAsync(p => p.Id == pid, cancellationToken);
+        if (purchase is not { VoidedAt: null } || !purchase.Lines.Any(line => line.Id == lineId))
+        {
+            return (TypedResults.Conflict(new SeedStockRefused("NotLinkedToActivePurchase", "The linked purchase has already been voided or replaced.")), null, null, null);
+        }
+
+        var purchaseLineIds = purchase.Lines.Select(line => line.Id).ToArray();
+        var allPurchaseStock = await db.SeedStock
+            .Where(row => row.PurchaseLineId != null && purchaseLineIds.Contains(row.PurchaseLineId.Value))
+            .ToListAsync(cancellationToken);
+        return (null, purchase, allPurchaseStock, lineId);
+    }
+
+    private static Conflict<SeedStockRefused>? ValidateStockQuantityUpdate(
+        SeedStock stock,
+        SeedStockUnit targetUnit,
+        decimal roundedInitial,
+        DerivedSeedBalance balance,
+        List<StandingSeedUsage> usage,
+        List<SeedStockAdjustment> adjustments)
+    {
+        if (balance.UnitLocked && targetUnit != stock.Unit)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("UnitLocked"));
+        }
+
+        if (roundedInitial == stock.InitialAmount)
+        {
+            return null;
+        }
+
+        if (balance.IsClosed)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("LotClosed"));
+        }
+
+        if (balance.BalanceConfirmed)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("BalanceConfirmed"));
+        }
+
+        var measuredUsed = usage.Where(u => u.Used != null).Sum(u => u.Used!.Value);
+        var adjustDelta = adjustments
+            .Where(a => a.Kind == SeedStockAdjustmentKind.Adjust && a.Amount != null)
+            .Sum(a => a.Amount!.Value);
+        return roundedInitial + adjustDelta < measuredUsed
+            ? TypedResults.Conflict(new SeedStockRefused("BelowUsedAmount"))
+            : null;
     }
 
     private static async Task BackfillUnmeasuredBatchesForSeedsPerPacketAsync(
@@ -324,7 +671,9 @@ internal static class SeedStockEndpoints
     {
         stock.PlantId = request.PlantId;
         stock.Description = request.Description.Trim();
-        stock.SupplierId = request.SupplierId;
+        stock.OwnSavedSeed = request.OwnSavedSeed;
+        stock.ParentBatchId = request.OwnSavedSeed ? request.ParentBatchId : null;
+        stock.SupplierId = request.OwnSavedSeed ? null : request.SupplierId;
         stock.LocationId = request.LocationId;
         stock.Unit = request.Unit;
         stock.InitialAmount = roundedInitial;
@@ -336,7 +685,11 @@ internal static class SeedStockEndpoints
         }
         stock.SowBy = request.SowBy;
         stock.OriginCountry = request.OriginCountry.Trim().ToUpperInvariant();
-        if (canEditInvoiceRefs)
+        if (request.OwnSavedSeed)
+        {
+            stock.SupplierDocumentRef = null;
+        }
+        else if (canEditInvoiceRefs)
         {
             stock.SupplierDocumentRef = Clean(request.SupplierDocumentRef);
         }
@@ -388,9 +741,24 @@ internal static class SeedStockEndpoints
         }
 
         await LockStockAsync(db, [id], cancellationToken);
-        if (!await db.SeedStock.AnyAsync(row => row.Id == id, cancellationToken))
+        if (await db.SeedStock.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } stock)
         {
             return TypedResults.NotFound();
+        }
+
+        var usage = await LoadStandingUsageAsync(db, [id], cancellationToken);
+        var adjustments = await db.SeedStockAdjustments.AsNoTracking().Where(a => a.SeedStockId == id).ToListAsync(cancellationToken);
+        var balance = Compute(stock, usage, adjustments);
+        if (balance.Status == SeedStockStatus.Discarded || adjustments.Any(a => a.Kind == SeedStockAdjustmentKind.Finish))
+        {
+            return TypedResults.Conflict(new SeedStockRefused("LotClosed"));
+        }
+
+        if (request.Kind == SeedStockAdjustmentKind.Adjust
+            && request.Amount is { } delta
+            && balance.RemainingAmount + decimal.Round(delta, 3) < 0m)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("BelowZero"));
         }
 
         db.SeedStockAdjustments.Add(new SeedStockAdjustment
@@ -629,7 +997,10 @@ internal static class SeedStockEndpoints
                 existing.SowBy,
                 existing.OriginCountry,
                 existing.SupplierDocumentRef,
-                existing.Notes), null),
+                existing.Notes,
+                null,
+                existing.OwnSavedSeed,
+                existing.ParentBatchId), null),
             user,
             db,
             cancellationToken);
@@ -771,6 +1142,11 @@ internal static class SeedStockEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (line.NotForNursery)
+        {
+            return TypedResults.Conflict(new SeedStockRefused("NotForNursery", "This item is marked as not for the nursery, so its seed doesn't go into seed stock."));
+        }
+
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == lineId, cancellationToken))
         {
             return TypedResults.Conflict(new SeedStockRefused("LineHasBatches"));
@@ -826,6 +1202,7 @@ internal static class SeedStockEndpoints
         Guid? plantId,
         Guid? supplierId,
         Guid? locationId,
+        Guid? parentBatchId,
         HortiplannerDbContext db,
         CancellationToken cancellationToken,
         Guid? existingPlantId = null,
@@ -852,11 +1229,17 @@ internal static class SeedStockEndpoints
 
         if (locationId is { } lid)
         {
+            await WorkPlaces.LockAsync(db, cancellationToken);
             var allowArchived = existingLocationId == lid;
             if (!await db.Locations.AnyAsync(l => l.Id == lid && (allowArchived || l.ArchivedAt == null), cancellationToken))
             {
                 return false;
             }
+        }
+
+        if (parentBatchId is { } parentId && !await db.Batches.AnyAsync(b => b.Id == parentId, cancellationToken))
+        {
+            return false;
         }
 
         return true;
@@ -925,7 +1308,9 @@ internal static class SeedStockEndpoints
         string? SupplierDocumentRef = null,
         string? Notes = null,
         Guid? Id = null,
-        SetSeedStockCostRequest? Cost = null);
+        SetSeedStockCostRequest? Cost = null,
+        bool OwnSavedSeed = false,
+        Guid? ParentBatchId = null);
 
     internal sealed record UpdateSeedStockRequest(
         string Description,
@@ -940,7 +1325,18 @@ internal static class SeedStockEndpoints
         DateOnly? SowBy = null,
         string OriginCountry = "GB",
         string? SupplierDocumentRef = null,
-        string? Notes = null);
+        string? Notes = null,
+        bool? SyncPurchaseLineQuantity = null,
+        bool OwnSavedSeed = false,
+        Guid? ParentBatchId = null);
+
+    internal sealed record SeedParentBatchOption(
+        Guid Id,
+        string TraceabilityCode,
+        Guid PlantId,
+        string PlantName,
+        BatchPurpose Purpose,
+        DateTimeOffset CreatedAt);
 
     internal sealed record AdjustSeedStockRequest(
         Guid AdjustmentId,
@@ -959,7 +1355,7 @@ internal static class SeedStockEndpoints
 
     internal sealed record SeedStockCreated(Guid Id);
 
-    internal sealed record SeedStockRefused(string Problem);
+    internal sealed record SeedStockRefused(string Problem, string? Message = null);
 
     internal sealed record ConfirmSeedBalanceRequest(Guid RequestId, decimal RemainingAmount, int? SeedsPerPacket = null, string? Note = null);
 

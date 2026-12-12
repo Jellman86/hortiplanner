@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../../api/client";
   import { manyTraysResult } from "../../lib/manyTrays";
   import { recordForCurrentPerson } from "../../lib/queue";
@@ -14,14 +14,21 @@
   // without a signal, and one refused doesn't stop the rest.
   let {
     trays,
+    startWith,
     busy = $bindable(false),
     onDone,
     onLabels,
     onClear,
     onKeepOnly,
   }: {
-    /** `sown` is true only when every row for the tray is still at the Sown stage. */
-    trays: { id: string; labelCode: string; sown: boolean }[];
+    startWith?: "treat";
+    /** `sown` is true only when every row for the tray is still at the Sown stage. `forSale` is false if any batch is not for sale. */
+    trays: {
+      id: string;
+      labelCode: string;
+      sown: boolean;
+      forSale?: boolean;
+    }[];
     /** True while work is being recorded, so the list can't change the choice underneath it. */
     busy?: boolean;
     onDone: (message: string) => void;
@@ -33,9 +40,9 @@
 
   type Doing = "germinated" | "ready" | "move" | "treat" | null;
 
-  let doing = $state<Doing>(null);
+  let doing = $state<Doing>(untrack(() => startWith ?? null));
   // On a phone the bar stays one line until its actions are wanted, so it doesn't hide the list being chosen from.
-  let expanded = $state(false);
+  let expanded = $state(untrack(() => startWith === "treat"));
   let places = $state<{ id: string; label: string }[]>([]);
   let placeId = $state("");
   let product = $state("");
@@ -83,6 +90,9 @@
 
   const allSown = $derived(
     trays.length > 0 && trays.every((tray) => tray.sown),
+  );
+  const allForSale = $derived(
+    trays.length > 0 && trays.every((tray) => tray.forSale !== false),
   );
   const someSown = $derived(trays.some((tray) => tray.sown));
   const place = $derived(places.find((item) => item.id === placeId));
@@ -219,7 +229,9 @@
       {#if allSown}
         <button onclick={() => (doing = "germinated")}>Germinated</button>
       {/if}
-      <button onclick={() => (doing = "ready")}>Mark ready</button>
+      {#if allForSale}
+        <button onclick={() => (doing = "ready")}>Mark ready</button>
+      {/if}
       <button onclick={() => (doing = "move")}>Move</button>
       <button onclick={() => (doing = "treat")}>Treated</button>
       <button
@@ -228,6 +240,12 @@
         >Print labels</button
       >
     </div>
+    {#if !allForSale}
+      <p class="muted many-trays-note">
+        Mark ready is hidden because one or more chosen containers hold display,
+        seed saving or personal use stock.
+      </p>
+    {/if}
     {#if someSown && !allSown}
       <p class="muted many-trays-note">
         Germinated is only for trays still at the Sown stage. To record it,

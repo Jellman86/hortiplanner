@@ -117,8 +117,10 @@
             </td>
           {/if}
           {#each columns as column, index (column.label)}
-            <td class:numeric={column.numeric}>
-              {#if index === 0 && onSelect && !chosen}
+            <td class:numeric={column.numeric} class:nowrap={column.nowrap}>
+              {#if column.cell}
+                {@render column.cell(row)}
+              {:else if index === 0 && onSelect && !chosen}
                 <button class="link-button" onclick={() => onSelect(row)}
                   >{cellText(column, row)}</button
                 >
@@ -128,7 +130,9 @@
                   <span>{cellText(column, row)}</span>
                 </span>
               {:else if column.pill}
-                <span class="pill">{cellText(column, row)}</span>
+                {#if cellText(column, row)}
+                  <span class="pill">{cellText(column, row)}</span>
+                {/if}
               {:else if column.strong}
                 <strong>{cellText(column, row)}</strong>
               {:else}

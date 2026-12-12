@@ -13,8 +13,8 @@ internal static class PlaceEndpoints
     public static void MapPlaceEndpoints(this IEndpointRouteBuilder app)
     {
         var places = app.MapGroup("/api/locations").RequireAuthorization(AccountServices.OwnerPolicy);
-        places.MapPut("/{id:guid}/parent", MoveAsync);
-        places.MapPost("/several", AddSeveralAsync).Produces<PlacesCreated>(StatusCodes.Status201Created);
+        places.MapPut("/{id:guid}/parent", MoveAsync).Produces(204).Produces(400).Produces(404).Produces<PlaceInUse>(409);
+        places.MapPost("/several", AddSeveralAsync).Produces<PlaceInUse>(409).Produces<PlacesCreated>(StatusCodes.Status201Created);
         places.MapPut("/{id:guid}/kind", ChangeKindAsync)
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status400BadRequest)
@@ -44,6 +44,11 @@ internal static class PlaceEndpoints
         if (await IsInsideAsync(request.ParentId, id, db, cancellationToken))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (await ParentProblemAsync(place.Kind, request.ParentId, db, cancellationToken) is { } problem)
+        {
+            return TypedResults.Conflict(new PlaceInUse(problem));
         }
 
         place.ParentId = request.ParentId;
@@ -89,6 +94,11 @@ internal static class PlaceEndpoints
             }
 
             place.ParentId = parentId;
+        }
+
+        if (await KindProblemAsync(place, request.Kind, db, store, cancellationToken) is { } problem)
+        {
+            return TypedResults.Conflict(new PlaceInUse(problem));
         }
 
         place.Kind = request.Kind;
@@ -165,6 +175,11 @@ internal static class PlaceEndpoints
             return TypedResults.BadRequest();
         }
 
+        if (await ParentProblemAsync(request.Kind, request.ParentId, db, cancellationToken) is { } problem)
+        {
+            return TypedResults.Conflict(new PlaceInUse(problem));
+        }
+
         var added = Enumerable.Range(request.From, request.To - request.From + 1)
             .Select(number => new Location { Name = $"{prefix} {number}", Kind = request.Kind, ParentId = request.ParentId })
             .ToList();
@@ -176,6 +191,40 @@ internal static class PlaceEndpoints
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    internal static string? ParentProblem(LocationKind kind, LocationKind? parent)
+    {
+        var seedParent = parent is LocationKind.SeedStore or LocationKind.SeedBox;
+        return kind == LocationKind.SeedBox && !seedParent ? "BoxNeedsSeedStore"
+            : kind != LocationKind.SeedBox && seedParent ? "OnlySeedBoxes" : null;
+    }
+
+    private static async Task<string?> ParentProblemAsync(LocationKind kind, Guid parentId, HortiplannerDbContext db, CancellationToken token) =>
+        ParentProblem(kind, await db.Locations.Where(p => p.Id == parentId).Select(p => p.Kind).SingleAsync(token));
+
+    private static async Task<string?> KindProblemAsync(Location place, LocationKind kind, HortiplannerDbContext db, EventStore store, CancellationToken token)
+    {
+        if (place.ParentId is { } parent && await ParentProblemAsync(kind, parent, db, token) is { } problem)
+        {
+            return problem;
+        }
+
+        var children = await db.Locations.Where(p => p.ParentId == place.Id).Select(p => p.Kind).Distinct().ToListAsync(token);
+        if (children.Any(child => ParentProblem(child, kind) != null))
+        {
+            return children.Contains(LocationKind.SeedBox) ? "HasSeedBoxes" : "HasOtherPlaces";
+        }
+
+        if (kind is not (LocationKind.SeedStore or LocationKind.SeedBox))
+        {
+            return null;
+        }
+
+        return await CatalogueEndpoints.TraysStandingInAsync(place.Id, store, token) > 0 ? "HasTrays"
+            : await db.MotherPlants.AnyAsync(m => m.LocationId == place.Id && m.ArchivedAt == null, token) ? "HasMotherPlants"
+            : await db.Sensors.AnyAsync(s => s.LocationId == place.Id && s.ArchivedAt == null, token) ? "HasSensors"
+            : await db.Jobs.AnyAsync(j => j.LocationId == place.Id && j.ArchivedAt == null, token) ? "HasJobs" : null;
     }
 
     // Shared with archiving and incompatible with the lock held while work changes where stock stands.

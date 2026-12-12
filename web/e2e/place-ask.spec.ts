@@ -14,7 +14,7 @@ const photo = "0193a6f0-0000-7000-8000-0000000000f9";
 // with that place, and photos are offered only when the model reads them.
 async function pretend(
   page: Page,
-  asked: { about?: Record<string, unknown> }[],
+  asked: { about?: Record<string, unknown> | null; page?: string }[],
   readsImages: boolean,
 ) {
   await page.route("**/api/**", async (route) => {
@@ -100,7 +100,7 @@ async function openGreenhouse(page: Page) {
 test("a place is asked about from its page, and its photo too", async ({
   page,
 }) => {
-  const asked: { about?: Record<string, unknown> }[] = [];
+  const asked: { about?: Record<string, unknown> | null; page?: string }[] = [];
   await pretend(page, asked, true);
   await openGreenhouse(page);
   await expectAccessible(page, "A place, with Ask about this place");
@@ -108,11 +108,6 @@ test("a place is asked about from its page, and its photo too", async ({
   await page.getByRole("button", { name: "Ask about this place" }).click();
   await expect(
     page.getByText("About Greenhouse 2", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      "Hortiplanner sends what it knows about Greenhouse 2 with your first question.",
-    ),
   ).toBeVisible();
   await expectAccessible(page, "Ask Hortiplanner, about a place");
   await page
@@ -123,24 +118,16 @@ test("a place is asked about from its page, and its photo too", async ({
   ).toBeVisible();
   expect(asked[0].about?.placeId).toBe(greenhouse);
 
-  // A photo of the place goes with the question, and is shown beside what it's about.
-  await openGreenhouse(page);
+  // Pinning a photo keeps the existing conversation.
+  await page.getByRole("button", { name: "Close Ask Hortiplanner" }).click();
   await page.getByRole("button", { name: "Ask about this photo" }).click();
   await expect(
     page.getByText("About a photo of Greenhouse 2", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByAltText("Sent with your first question"),
-  ).toBeVisible();
-  // A new question about something else starts afresh, with only that.
-  await expect(
-    page.getByText(
-      "Hortiplanner sends this photo, and what it knows about Greenhouse 2, with your first question.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByAltText("Sent with your question")).toBeVisible();
   await expect(
     page.getByText("Water the benches and check the vents."),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expectAccessible(page, "Ask Hortiplanner, about a photo of a place");
   await page.getByLabel("Your question").fill("What can you see?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -168,4 +155,28 @@ test("photos aren't offered to a model that can't read them", async ({
   await expect(
     page.getByRole("button", { name: "Ask about this photo" }),
   ).toHaveCount(0);
+});
+
+test("the chip can be removed for one question and the page is still sent", async ({
+  page,
+}) => {
+  const asked: { about?: Record<string, unknown> | null; page?: string }[] = [];
+  await pretend(page, asked, false);
+  await openGreenhouse(page);
+
+  await page.getByRole("button", { name: "Ask about this place" }).click();
+  await page
+    .getByRole("button", { name: "Stop asking about Greenhouse 2" })
+    .click();
+  await expect(
+    page.getByText("About Greenhouse 2", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByLabel("Your question").fill("What needs doing here?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect
+    .poll(() => asked[0])
+    .toMatchObject({ about: null, page: "Greenhouse 2" });
+  await expect(
+    page.getByText("About Greenhouse 2", { exact: true }),
+  ).toBeVisible();
 });

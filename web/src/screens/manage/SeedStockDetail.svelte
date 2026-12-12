@@ -1,5 +1,9 @@
 <script lang="ts">
+  import SeedPhotos from "./SeedPhotos.svelte";
+  import { packetNames } from "../../lib/seedDisplay";
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Flower2 from "@lucide/svelte/icons/flower-2";
@@ -12,17 +16,27 @@
   import Sprout from "@lucide/svelte/icons/sprout";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
+  import {
+    parentBatchOptionLabel,
+    sortParentBatchOptions,
+    type ParentBatchOption,
+  } from "../../lib/batchPurpose";
   import { dayLabel, momentLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
   import { originCountries } from "../../lib/countries";
   import {
+    canSyncLinkedInvoiceQuantity,
     formatSeedAmount,
     formatSeedRemaining,
     isActiveSeedStock,
+    isWholePacketCount,
+    linkedInvoiceQuantitySentence,
     needsCheckingReasons,
+    parsePositiveDecimal,
     seedStatusLabel,
     seedStockPrefill,
+    seedStockUpdateProblem,
     seedUnitLabel,
     type SeedStockDetail,
   } from "../../lib/seedStock";
@@ -43,13 +57,17 @@
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
   import SowByPicker from "../work/SowByPicker.svelte";
   import LinkSeedStockWizard from "./LinkSeedStockWizard.svelte";
+  import SeedStockAdjustForm from "./SeedStockAdjustForm.svelte";
+  import TimelineEventIcon from "./TimelineEventIcon.svelte";
 
   let {
     detail,
+    initialFile = null,
     isOwner = false,
     plants,
     suppliers,
     locations,
+    parentBatches = [],
     onBack,
     onRefresh,
     onStartBatch,
@@ -61,10 +79,12 @@
     onAsk,
   }: {
     detail: SeedStockDetail;
+    initialFile?: File | null;
     isOwner?: boolean;
     plants: Schemas["PlantResponse"][];
     suppliers: Schemas["SupplierResponse"][];
     locations: Schemas["LocationResponse"][];
+    parentBatches?: ParentBatchOption[];
     onBack: () => void;
     onRefresh: () => Promise<void>;
     onStartBatch: (prefill: BatchPrefill) => void;
@@ -78,7 +98,63 @@
 
   const todayIso = isoDay(new Date());
   const item = $derived(detail.item);
+  const names = $derived(packetNames(item));
   const active = $derived(isActiveSeedStock(item));
+  const hasClosingAdjustment = $derived(item.isClosed);
+  const canEditInitialAmount = $derived(
+    !item.isClosed && !item.balanceConfirmed,
+  );
+  const batchLedgers = $derived.by(() => {
+    let running = Number(item.initialAmount);
+    const out: Record<string, string> = {};
+    type LedgerStep =
+      | { kind: "batch"; at: string; batchId: string; used: number | null }
+      | {
+          kind: "adj";
+          at: string;
+          adjKind: Schemas["SeedStockAdjustmentKind"];
+          amount: number | null;
+        };
+    const steps: LedgerStep[] = [
+      ...detail.batches.map((batch): LedgerStep => ({
+        kind: "batch",
+        at: String(batch.sownAt ?? ""),
+        batchId: batch.batchId,
+        used: batch.used == null ? null : Number(batch.used),
+      })),
+      ...detail.adjustments.map((adj): LedgerStep => ({
+        kind: "adj",
+        at: String(adj.recordedAt ?? ""),
+        adjKind: adj.kind,
+        amount: adj.amount == null ? null : Number(adj.amount),
+      })),
+    ].sort((a, b) => a.at.localeCompare(b.at));
+    for (const step of steps) {
+      if (step.kind === "adj") {
+        if (step.adjKind === "Confirm" && step.amount != null) {
+          running = Math.max(0, Math.round(step.amount * 1000) / 1000);
+        } else if (step.adjKind === "Adjust" && step.amount != null) {
+          running = Math.max(
+            0,
+            Math.round((running + step.amount) * 1000) / 1000,
+          );
+        } else if (step.adjKind === "Finish" || step.adjKind === "Discard") {
+          running = 0;
+        }
+        continue;
+      }
+      if (step.used == null) {
+        out[step.batchId] = "Usage unmeasured";
+      } else {
+        running = Math.max(0, Math.round((running - step.used) * 1000) / 1000);
+        out[step.batchId] =
+          running <= 0
+            ? "0 left (used up)"
+            : `${formatSeedAmount(running, item.unit)} left`;
+      }
+    }
+    return out;
+  });
   const reasons = $derived(needsCheckingReasons(item, todayIso));
   const unmeasuredBatchCount = $derived(
     Math.max(1, detail.batches.filter((batch) => batch.used == null).length),
@@ -101,6 +177,7 @@
 
   // Edit details state
   let editing = $state(false);
+  let showAdjustForm = $state(false);
   let linkingInvoice = $state(false);
   let description = $state("");
   let plantId = $state("");
@@ -108,12 +185,33 @@
   let locationId = $state("");
   let unit = $state<Schemas["SeedStockUnit"]>("Packets");
   let initialAmount = $state("1");
+  let syncPurchaseLineQuantity = $state(false);
   let seedsPerPacket = $state("");
   let packetSays = $state("");
   let sourceReference = $state("");
   let sowBy = $state("");
   let originCountry = $state("GB");
   let notes = $state("");
+  let ownSavedSeed = $state(false);
+  let parentBatchId = $state("");
+  // The server refuses own-saved seed on any purchase link, voided or not.
+  const hasActivePurchaseLink = $derived(Boolean(item.purchaseLineId));
+  const sortedParentBatches = $derived(
+    sortParentBatchOptions(parentBatches, plantId || null),
+  );
+
+  const canSyncPurchaseQty = $derived(
+    canSyncLinkedInvoiceQuantity(isOwner, item, unit, canEditInitialAmount),
+  );
+  const linkedInvoiceQtyNote = $derived(
+    canSyncPurchaseQty
+      ? linkedInvoiceQuantitySentence(
+          item.purchaseLineQuantity,
+          item.supplierDocumentRef,
+        )
+      : null,
+  );
+  const initialAmountIsWhole = $derived(isWholePacketCount(initialAmount));
 
   function openEdit() {
     description = item.description;
@@ -122,6 +220,7 @@
     locationId = item.locationId ?? "";
     unit = item.unit;
     initialAmount = String(item.initialAmount);
+    syncPurchaseLineQuantity = false;
     seedsPerPacket =
       item.seedsPerPacket != null ? String(item.seedsPerPacket) : "";
     packetSays = item.packetSays ?? "";
@@ -129,48 +228,68 @@
     sowBy = item.sowBy ?? "";
     originCountry = item.originCountry;
     notes = item.notes ?? "";
+    ownSavedSeed = item.ownSavedSeed ?? false;
+    parentBatchId = item.parentBatchId ?? "";
     editing = true;
+    showAdjustForm = false;
     problem = "";
     notice = "";
   }
 
   const saveEdit = (event: SubmitEvent) => {
     event.preventDefault();
+    const parsedInitial = parsePositiveDecimal(initialAmount);
+    if (parsedInitial === null) {
+      problem = "Please enter a positive starting amount.";
+      return;
+    }
+    const shouldSyncInvoice = canSyncPurchaseQty && syncPurchaseLineQuantity;
+    if (shouldSyncInvoice && !initialAmountIsWhole) {
+      problem =
+        "Linked invoice quantities must be a whole number of packets. Enter a whole number or untick the invoice sync option.";
+      return;
+    }
     return attempt(async () => {
       busy = true;
       problem = "";
       try {
-        const { response } = await api.PUT("/api/seed-stock/{id}", {
+        const { response, error } = await api.PUT("/api/seed-stock/{id}", {
           params: { path: { id: item.id } },
           body: {
             description: description.trim(),
             unit,
-            initialAmount: Number(initialAmount),
+            initialAmount: parsedInitial,
             plantId: plantId || null,
-            supplierId: supplierId || null,
+            supplierId: ownSavedSeed ? null : supplierId || null,
             locationId: locationId || null,
-            seedsPerPacket: seedsPerPacket.trim()
+            seedsPerPacket: String(seedsPerPacket).trim()
               ? Number(seedsPerPacket)
               : null,
             packetSays: optional(packetSays),
             sourceReference: optional(sourceReference),
             sowBy: sowBy || null,
-            originCountry: originCountry.trim().toUpperCase(),
-            supplierDocumentRef: item.supplierDocumentRef ?? null,
+            originCountry: (
+              originCountry.trim() || (ownSavedSeed ? "GB" : "")
+            ).toUpperCase(),
+            supplierDocumentRef: ownSavedSeed
+              ? null
+              : (item.supplierDocumentRef ?? null),
             notes: optional(notes),
+            syncPurchaseLineQuantity: shouldSyncInvoice ? true : undefined,
+            ownSavedSeed,
+            parentBatchId: ownSavedSeed ? parentBatchId || null : null,
           },
         });
         if (response.ok) {
           editing = false;
-          notice = "Seed stock details saved.";
+          syncPurchaseLineQuantity = false;
+          notice = shouldSyncInvoice
+            ? "Seed stock details and linked invoice quantity saved."
+            : "Seed stock details saved.";
           void loadNeeds();
           await onRefresh();
-        } else if (response.status === 409) {
-          problem =
-            "The unit and starting amount can't be changed once seed has been sown or adjusted.";
         } else {
-          problem =
-            "Please check the description, starting amount and country code.";
+          problem = seedStockUpdateProblem(response.status, error, item);
         }
       } finally {
         busy = false;
@@ -398,6 +517,10 @@
       }
     }, setProblem);
   };
+  const subject = $derived(
+    aboutSeedStock(item.id, item.plantName ?? item.description),
+  );
+  describePage(() => ({ page: subject.title, about: subject, showing: null }));
 </script>
 
 <div class="seed-detail stack">
@@ -419,12 +542,15 @@
           <span class="status-pill" class:active class:finished={!active}>
             {seedStatusLabel(item.status)}
           </span>
+          {#if item.ownSavedSeed}
+            <span class="status-pill active">Own-saved seed</span>
+          {/if}
         </div>
-        {#if item.plantName && item.description !== item.plantName}
+        {#if names.description}
           <p class="muted">{item.description}</p>
         {/if}
-        {#if item.botanicalName}
-          <p class="muted"><em>{item.botanicalName}</em></p>
+        {#if names.botanical}
+          <p class="muted"><em>{names.botanical}</em></p>
         {/if}
       </div>
       <div class="detail-amount">
@@ -458,10 +584,7 @@
     {/if}
 
     <div class="detail-actions">
-      <AskAboutButton
-        about={aboutSeedStock(item.id, item.plantName ?? item.description)}
-        {onAsk}
-      />
+      <AskAboutButton about={subject} {onAsk} />
       {#if active}
         <button
           type="button"
@@ -506,6 +629,23 @@
         <Pencil size={16} aria-hidden="true" />
         Edit details
       </button>
+      {#if item.status !== "Discarded" && !hasClosingAdjustment}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => {
+            showAdjustForm = !showAdjustForm;
+            editing = false;
+            linkingInvoice = false;
+            problem = "";
+            notice = "";
+          }}
+        >
+          <ArrowUpDown size={16} aria-hidden="true" />
+          Adjust stock
+        </button>
+      {/if}
       {#if active}
         {#if item.remainingUncertain}
           <button
@@ -561,7 +701,7 @@
           <ReceiptText size={16} aria-hidden="true" />
           Open purchase
         </button>
-      {:else if isOwner && (!item.purchaseLineId || item.financialVoided)}
+      {:else if isOwner && !item.ownSavedSeed && (!item.purchaseLineId || item.financialVoided)}
         <button
           type="button"
           class="secondary"
@@ -594,12 +734,49 @@
     <dl class="facts-grid">
       <div>
         <dt>Stored in</dt>
-        <dd>{item.locationName ?? "Not set"}</dd>
+        <dd>{item.locationPath ?? item.locationName ?? "Not set"}</dd>
       </div>
-      <div>
-        <dt>Supplier</dt>
-        <dd>{item.supplierName ?? "Not set"}</dd>
-      </div>
+      {#if item.ownSavedSeed}
+        <div>
+          <dt>Source</dt>
+          <dd>Saved from our own plants</dd>
+        </div>
+        {#if item.parentBatchId && item.parentBatchCode}
+          <div>
+            <dt>Parent batch</dt>
+            <dd>
+              {#if onOpenLifecycle}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() =>
+                    onOpenLifecycle({
+                      kind: "batch",
+                      id: item.parentBatchId!,
+                    })}
+                >
+                  {item.parentBatchCode}
+                </button>
+              {:else if onTrace}
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => onTrace(item.parentBatchId!)}
+                >
+                  {item.parentBatchCode}
+                </button>
+              {:else}
+                {item.parentBatchCode}
+              {/if}
+            </dd>
+          </div>
+        {/if}
+      {:else}
+        <div>
+          <dt>Supplier</dt>
+          <dd>{item.supplierName ?? "Not set"}</dd>
+        </div>
+      {/if}
       <div>
         <dt>Lot or reference</dt>
         <dd>{item.sourceReference ?? "None"}</dd>
@@ -664,6 +841,28 @@
       </div>
     {/if}
   </header>
+  {#key item.id}
+    <SeedPhotos {initialFile} {item} {onRefresh} />
+  {/key}
+
+  {#if showAdjustForm && item.status !== "Discarded" && !hasClosingAdjustment}
+    <section class="card stack" aria-label="Adjust seed stock balance">
+      <h2>Adjust seed stock balance</h2>
+      <SeedStockAdjustForm
+        stockId={item.id}
+        unit={item.unit}
+        remainingAmount={Number(item.remainingAmount)}
+        bind:busy
+        onSaved={async (message) => {
+          showAdjustForm = false;
+          notice = message;
+          void loadNeeds();
+          await onRefresh();
+        }}
+        onCancel={() => (showAdjustForm = false)}
+      />
+    </section>
+  {/if}
 
   {#if showBalanceForm && active && item.remainingUncertain}
     <form class="card stack" onsubmit={saveCustomBalance}>
@@ -799,6 +998,41 @@
         disabled={busy}
         {onPlantCreated}
       />
+      <label class="tick">
+        <input
+          type="checkbox"
+          bind:checked={ownSavedSeed}
+          disabled={hasActivePurchaseLink}
+          onchange={() => {
+            if (ownSavedSeed) {
+              supplierId = "";
+              if (!originCountry.trim()) originCountry = "GB";
+            } else {
+              parentBatchId = "";
+            }
+          }}
+        />
+        Saved from our own plants
+      </label>
+      {#if hasActivePurchaseLink}
+        <p class="muted">
+          This seed stock is linked to a supplier purchase invoice, so it cannot
+          be marked as own-saved seed.
+        </p>
+      {:else if ownSavedSeed}
+        <p class="muted">
+          No received supplier UK Plant Passport is needed for own-saved seed.
+        </p>
+        <label>
+          Parent batch it was saved from (optional)
+          <select bind:value={parentBatchId}>
+            <option value="">Not linked to a specific batch</option>
+            {#each sortedParentBatches as batch (batch.id)}
+              <option value={batch.id}>{parentBatchOptionLabel(batch)}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <div class="field-row">
         <label>
           Stored in
@@ -809,15 +1043,17 @@
             {/each}
           </select>
         </label>
-        <label>
-          Supplier
-          <select bind:value={supplierId}>
-            <option value="">Not listed</option>
-            {#each suppliers as sup (sup.id)}
-              <option value={sup.id}>{sup.name}</option>
-            {/each}
-          </select>
-        </label>
+        {#if !ownSavedSeed}
+          <label>
+            Supplier
+            <select bind:value={supplierId}>
+              <option value="">Not listed</option>
+              {#each suppliers as sup (sup.id)}
+                <option value={sup.id}>{sup.name}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
       </div>
       <div class="field-row">
         <label>
@@ -831,20 +1067,53 @@
         <label>
           Starting amount
           <input
-            type="number"
-            step="any"
-            min="0.001"
+            type="text"
+            inputmode="decimal"
             bind:value={initialAmount}
-            disabled={item.unitLocked}
+            disabled={!canEditInitialAmount}
             required
           />
         </label>
       </div>
-      {#if item.unitLocked}
+      {#if !canEditInitialAmount}
         <p class="muted">
-          The unit and starting amount are locked because seed has already been
-          sown or adjusted from this stock.
+          {#if item.balanceConfirmed && !item.isClosed}
+            The starting amount cannot change after a balance check. Use Adjust
+            stock instead.
+          {:else}
+            The starting amount cannot change once a seed lot has been marked
+            finished or discarded.
+          {/if}
         </p>
+      {:else if item.unitLocked}
+        <p class="muted">
+          The unit stays locked once seed has been sown or adjusted, though you
+          can still adjust the starting amount.
+        </p>
+      {/if}
+      {#if canSyncPurchaseQty}
+        <div class="invoice-sync-box stack tight">
+          {#if linkedInvoiceQtyNote}
+            <p class="muted">{linkedInvoiceQtyNote}</p>
+          {/if}
+          <label class="tick">
+            <input
+              type="checkbox"
+              bind:checked={syncPurchaseLineQuantity}
+              disabled={!initialAmountIsWhole}
+            />
+            Also update the linked invoice quantity
+          </label>
+          <p class="muted">
+            {#if !initialAmountIsWhole}
+              Enter a whole number of packets to update the linked invoice
+              quantity as well.
+            {:else}
+              Updating the linked invoice changes only the packet quantity on
+              that line while keeping the line total and VAT as paid.
+            {/if}
+          </p>
+        </div>
       {/if}
       <div class="field-row">
         <label>
@@ -893,7 +1162,9 @@
     <section class="card stack" aria-label="Plant passport">
       <div class="section-head">
         <h2>Received plant passport</h2>
-        {#if item.hasValidPassport}
+        {#if item.ownSavedSeed}
+          <span class="status-pill active">Own-saved seed</span>
+        {:else if item.hasValidPassport}
           <span class="status-pill active">Passport held</span>
         {:else if item.passportRequirement === "Required"}
           <span class="check-pill">Passport required</span>
@@ -924,7 +1195,12 @@
         </ul>
       {:else}
         <p class="muted">
-          {#if item.passportRequirement === "Required"}
+          {#if item.ownSavedSeed}
+            No received supplier plant passport is needed for seed saved from
+            your own plants. Plants grown from it for trade or distance sale
+            still follow regular crop health checks and carry your own UK Plant
+            Passport with country of origin GB.
+          {:else if item.passportRequirement === "Required"}
             This seed species is on the GB regulated seed list. Record the
             supplier's plant passport here so every batch sown from it inherits
             the record automatically.
@@ -1016,15 +1292,22 @@
     {:else}
       <ul class="detail-list">
         {#each detail.batches as batch (batch.batchId)}
+          {@const remainingCue = batchLedgers[batch.batchId]}
           <li class="detail-row">
-            <div>
-              <strong>{batch.traceabilityCode} · {batch.plantName}</strong>
-              <p class="muted">
-                {batch.used != null
-                  ? formatSeedAmount(batch.used, item.unit)
-                  : "Amount not measured"}
-                {#if batch.sownAt}· {momentLabel(batch.sownAt)}{/if}
-              </p>
+            <div class="row detail-icon-row">
+              <span class="detail-row-icon">
+                <TimelineEventIcon icon="sown" size={16} />
+              </span>
+              <div>
+                <strong>{batch.traceabilityCode} · {batch.plantName}</strong>
+                <p class="muted">
+                  {batch.used != null
+                    ? formatSeedAmount(batch.used, item.unit)
+                    : "Amount not measured"}
+                  {#if remainingCue}· {remainingCue}{/if}
+                  {#if batch.sownAt}· {momentLabel(batch.sownAt)}{/if}
+                </p>
+              </div>
             </div>
             {#if isOwner && onTrace}
               <button
@@ -1044,24 +1327,37 @@
       <h2>Stock history</h2>
       <ul class="detail-list">
         {#each detail.adjustments as adj (adj.id)}
+          {@const adjIcon =
+            adj.kind === "Finish"
+              ? "finish"
+              : adj.kind === "Discard"
+                ? "discard"
+                : adj.kind === "Confirm"
+                  ? "confirm"
+                  : "adjust"}
           <li class="detail-row">
-            <div>
-              <strong
-                >{adj.kind === "Finish"
-                  ? "Marked finished"
-                  : adj.kind === "Discard"
-                    ? "Marked discarded"
-                    : adj.kind === "Confirm"
-                      ? adj.amount != null
-                        ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
-                        : "Confirmed remaining balance"
-                      : `Adjusted by ${adj.amount}`}</strong
-              >
-              <p class="muted">
-                {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note
-                  ? ` · ${adj.note}`
-                  : ""}
-              </p>
+            <div class="row detail-icon-row">
+              <span class="detail-row-icon">
+                <TimelineEventIcon icon={adjIcon} size={16} />
+              </span>
+              <div>
+                <strong
+                  >{adj.kind === "Finish"
+                    ? "Marked finished"
+                    : adj.kind === "Discard"
+                      ? "Marked discarded"
+                      : adj.kind === "Confirm"
+                        ? adj.amount != null
+                          ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
+                          : "Confirmed remaining balance"
+                        : `Adjusted by ${Number(adj.amount) > 0 ? "+" : ""}${adj.amount}`}</strong
+                >
+                <p class="muted">
+                  {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note
+                    ? ` · ${adj.note}`
+                    : ""}
+                </p>
+              </div>
             </div>
           </li>
         {/each}
@@ -1225,6 +1521,24 @@
     font-size: 0.9rem;
   }
 
+  .detail-icon-row {
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: nowrap;
+  }
+
+  .detail-row-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--accent-text);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
   .status-pill,
   .check-pill,
   .kind-pill {
@@ -1254,5 +1568,17 @@
     border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--line));
     background: color-mix(in srgb, var(--warning) 14%, var(--surface));
     color: var(--text);
+  }
+
+  .invoice-sync-box {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .invoice-sync-box p {
+    margin: 0;
+    font-size: 0.88rem;
   }
 </style>

@@ -112,15 +112,13 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await standIn(page, saved);
   await openPurchases(page);
 
-  await expect(
-    page.getByText("Step 1 of 3 · Invoice and details"),
-  ).toBeVisible();
+  await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
   await page
     .locator("label", { hasText: /^\s*Supplier/ })
     .locator("select")
     .selectOption({ label: "Hillside Plants" });
   await button(page, "Next").click();
-  await expect(page.getByText("Step 2 of 3 · Items and costs")).toBeVisible();
+  await expect(page.getByText("Step 2 of 3", { exact: true })).toBeVisible();
 
   const items = page.locator(".card", { has: page.getByLabel("Item") });
   const costs = page.getByLabel("Cost before VAT (£)");
@@ -151,7 +149,7 @@ test("the VAT on each item is worked out, adding up to the VAT on the total", as
   await expectAccessible(page, "Purchases, adding one with VAT");
 
   await button(page, "Next").click();
-  await expect(page.getByText("Step 3 of 3 · Check and save")).toBeVisible();
+  await expect(page.getByText("Step 3 of 3", { exact: true })).toBeVisible();
   await expect(page.getByText("Cost before VAT: £0.99")).toBeVisible();
   await expect(page.getByText("VAT at 20%: £0.17")).toBeVisible();
   await expect(page.getByText("Total with VAT: £1.16")).toBeVisible();
@@ -448,7 +446,10 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         netCost: 12,
         vat: 2.4,
         kind: "Plants",
+        notForNursery: false,
         replacesLineId: batchLineId,
+        plantId: null,
+        seedStockDescription: null,
       },
       {
         description: "Pots",
@@ -456,7 +457,10 @@ test("a saved purchase can be changed, keeping batch lines, supplier and date fi
         netCost: 4,
         vat: 0,
         kind: "Sundries",
+        notForNursery: false,
         replacesLineId: null,
+        plantId: null,
+        seedStockDescription: null,
       },
     ],
   });

@@ -378,7 +378,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Price each (£)").fill("4.50");
   await expect(page.getByText("Total £54.00")).toBeVisible();
   await button(page, "Issue invoice").click();
-  await expect(page.getByRole("status")).toContainText("Invoice 0001 issued");
+  await expect(page.getByRole("status")).toContainText(
+    "Invoice 0001 has been issued.",
+  );
   await expectAccessible(page, "Invoice issued");
   const invoicePdf = await page.request.get(
     (await page
@@ -459,7 +461,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(button(page, "Back")).toHaveCount(0);
   // Figures is in Money and figures, by the row of buttons under its heading.
   await sidebar.getByRole("button", { name: "Money and figures" }).click();
-  await expect(page.getByRole("heading", { name: "Money" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Money", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Money and figures" })
     .getByRole("button", { name: "Figures" })
@@ -806,7 +810,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "Bench home");
 
   // Start a batch.
-  await button(page, "Start a new batch").click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await expectAccessible(page, "New batch: plant");
   await page.locator(".plant-card", { hasText: "Lavender 'Munstead'" }).click();
   await button(page, "40").click();
@@ -853,14 +857,14 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
-  await expect(check).toContainText("50, in a tray");
+  await expect(check).toContainText("50, in 1 seed tray");
   await page.getByRole("button", { name: "Change how many" }).click();
   await button(page, "40").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
   await button(page, "Next").click();
-  await expect(check).toContainText("40, in a tray, 9cm");
+  await expect(check).toContainText("40, in 1 seed tray, 9cm");
   await button(page, "Start batch").click();
   const started = page.getByRole("status");
   await expect(started).toContainText("Started 40 Lavender 'Munstead'");
@@ -1138,7 +1142,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Back").click();
 
   // A plant not on any list can be added by hand, in the same steps.
-  await button(page, "Start a new batch").click();
+  await page.getByRole("button", { name: /^Batch Sow seed/ }).click();
   await page.getByLabel("What are you planting?").fill("Cosmos");
   await button(page, "Not listed? Add it by hand").click();
   await expect(page.getByLabel("Common name")).toHaveValue("Cosmos");

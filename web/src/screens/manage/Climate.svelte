@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -120,6 +121,19 @@
   );
   const since = $derived(history ? new Date(history.since).getTime() : 0);
   const table = $derived(climateDays(hours));
+  const subject = $derived(
+    opened
+      ? aboutPlace(
+          opened.locationId,
+          opened.place.split(", ").at(-1) ?? opened.place,
+        )
+      : null,
+  );
+  describePage(() => ({
+    page: subject?.title ?? "Climate",
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 {#if opened}
@@ -196,13 +210,7 @@
         </details>
       {/if}
       <!-- Named as on its own page, without the places it sits in. -->
-      <AskAboutButton
-        about={aboutPlace(
-          place.locationId,
-          place.place.split(", ").at(-1) ?? place.place,
-        )}
-        {onAsk}
-      />
+      <AskAboutButton about={subject!} {onAsk} />
     {:else}
       <p class="muted">Loading…</p>
     {/if}

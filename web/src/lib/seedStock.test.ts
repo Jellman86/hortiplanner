@@ -1,10 +1,16 @@
+import { packetNames, seedGroups, seedThumb } from "./seedDisplay";
 import { describe, expect, it } from "vitest";
 import {
+  canSyncLinkedInvoiceQuantity,
   filterSeedStock,
   formatSeedAmount,
   formatSeedRemaining,
   formatSeedRemainingCompact,
+  isWholePacketCount,
+  linkedInvoiceQuantitySentence,
   needsCheckingReasons,
+  parsePositiveDecimal,
+  seedStockUpdateProblem,
   sowingUsedAmount,
   type SeedStockItem,
 } from "./seedStock";
@@ -44,10 +50,70 @@ const baseItem = (overrides: Partial<SeedStockItem> = {}): SeedStockItem => ({
   costAnswer: "Amount",
   acquiredOn: "2026-12-01",
   createdAt: "2026-12-01T10:00:00Z",
+  isClosed: false,
+  balanceConfirmed: false,
+  ownSavedSeed: false,
   ...overrides,
 });
 
 describe("seedStock helpers", () => {
+  it("shows unique names and uses the supplied packet picture before a plant", () => {
+    const item = baseItem({
+      plantName: "Trial",
+      botanicalName: "Rosa alba",
+      description: "  ROSA   alba ",
+      picture: { source: "Packet", photoId: "photo" },
+    });
+    expect(packetNames(item)).toEqual({
+      title: "Trial",
+      botanical: "Rosa alba",
+      description: null,
+    });
+    expect(seedThumb(item, true)).toBe(
+      "/api/seed-stock-photos/photo?size=Small",
+    );
+    expect(
+      seedThumb({ ...item, picture: { source: "Species", photoId: null } }),
+    ).toBe("/api/plants/p1/photo?size=Small");
+    expect(seedThumb({ ...item, picture: null })).toBeNull();
+  });
+  it("filters descendants, groups unboxed seed last and keeps distinct boxes separate", () => {
+    const first = baseItem({ locationId: "a" }),
+      second = baseItem({ id: "second", locationId: "b" }),
+      loose = baseItem({ id: "loose", locationId: null });
+    const items = [loose, first, second];
+    const places = new Map(
+      ["a", "b"].map((id) => [
+        id,
+        {
+          id,
+          kind: "SeedBox" as const,
+          path: "Box",
+          name: "Box",
+          parentId: "store",
+          archived: false,
+          photoIds: [],
+          labelCode: "P0001",
+          lastUsedAt: null,
+        },
+      ]),
+    );
+    expect(
+      filterSeedStock(items, {
+        filter: "in-stock",
+        query: "",
+        locationId: "store",
+        within: new Set(["store", "a", "b"]),
+        todayIso: "2026-01-01",
+      }),
+    ).toEqual([first, second]);
+    expect(
+      seedGroups(items, "Box", places, new Map()).map((g) => g.key),
+    ).toEqual(["a", "b", ""]);
+    expect(seedGroups(items, "Nothing", places, new Map())[0].items).toEqual(
+      items,
+    );
+  });
   it("formats seed amounts cleanly with optional uncertainty cue", () => {
     expect(formatSeedAmount(1, "Packets")).toBe("1 packet");
     expect(formatSeedAmount(1.5, "Packets")).toBe("1.5 packets");
@@ -204,5 +270,75 @@ describe("seedStock helpers", () => {
         seedsPerPacket: 1,
       }),
     ).toBe(1);
+  });
+
+  it("formats linked invoice quantity notes and enforces owner-only packet sync eligibility", () => {
+    expect(linkedInvoiceQuantitySentence(1, "SO017329825")).toBe(
+      "Invoice SO017329825 currently says 1 packet.",
+    );
+    expect(linkedInvoiceQuantitySentence(4, "SO017329825")).toBe(
+      "Invoice SO017329825 currently says 4 packets.",
+    );
+    expect(linkedInvoiceQuantitySentence(2, null)).toBe(
+      "The linked purchase currently says 2 packets.",
+    );
+    expect(linkedInvoiceQuantitySentence(null, "SO017329825")).toBeNull();
+
+    const linked = baseItem({
+      purchaseId: "pur-1",
+      purchaseLineId: "line-1",
+      purchaseLineQuantity: 1,
+    });
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Packets", true)).toBe(
+      true,
+    );
+    expect(canSyncLinkedInvoiceQuantity(false, linked, "Packets", true)).toBe(
+      false,
+    );
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Grams", true)).toBe(
+      false,
+    );
+    expect(canSyncLinkedInvoiceQuantity(true, linked, "Packets", false)).toBe(
+      false,
+    );
+    expect(
+      canSyncLinkedInvoiceQuantity(
+        true,
+        baseItem({ purchaseLineId: "line-1", financialVoided: true }),
+        "Packets",
+        true,
+      ),
+    ).toBe(false);
+
+    expect(isWholePacketCount("4")).toBe(true);
+    expect(isWholePacketCount("4.0")).toBe(true);
+    expect(isWholePacketCount("2.5")).toBe(false);
+    expect(isWholePacketCount("0")).toBe(false);
+    expect(isWholePacketCount("0x10")).toBe(false);
+    expect(isWholePacketCount("1e2")).toBe(false);
+
+    expect(parsePositiveDecimal("4.5")).toBe(4.5);
+    expect(parsePositiveDecimal("0x10")).toBeNull();
+    expect(parsePositiveDecimal("1e2")).toBeNull();
+    expect(parsePositiveDecimal("-1")).toBeNull();
+    expect(parsePositiveDecimal("0")).toBeNull();
+
+    expect(seedStockUpdateProblem(403, null, linked)).toContain(
+      "Only the nursery owner",
+    );
+    expect(
+      seedStockUpdateProblem(
+        409,
+        { problem: "PurchaseQuantityMustBeWhole" },
+        linked,
+      ),
+    ).toContain("whole number of packets");
+    expect(
+      seedStockUpdateProblem(
+        409,
+        { problem: "NotLinkedToActivePurchase" },
+        linked,
+      ),
+    ).toContain("active purchase invoice");
   });
 });

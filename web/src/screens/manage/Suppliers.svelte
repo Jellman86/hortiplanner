@@ -1,13 +1,15 @@
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
   import { attempt, type Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { suppliersShowing } from "../../lib/pageShowing";
   import { tooltip } from "../../lib/tooltip.svelte";
   import { money } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
@@ -20,11 +22,13 @@
   type Supplier = Schemas["SupplierResponse"];
 
   let {
+    startNew = false,
     supplierId = null,
     onBack,
     onOpenPurchase,
     onAsk,
   }: {
+    startNew?: boolean;
     supplierId?: string | null;
     onBack: () => void;
     onOpenPurchase?: (purchaseId: string) => void;
@@ -32,7 +36,9 @@
   } = $props();
 
   let suppliers = $state<Supplier[]>([]);
-  let view = $state<"list" | "wizard" | "detail">("list");
+  let view = $state<"list" | "wizard" | "detail">(
+    untrack(() => (startNew ? "wizard" : "list")),
+  );
   let selectedId = $state<string | null>(null);
   let editing = $state<Supplier | null>(null);
   let query = $state("");
@@ -69,6 +75,11 @@
     }
     return [];
   });
+
+  describePage(() => ({
+    page: "Suppliers",
+    showing: view === "list" ? suppliersShowing({ query }) : null,
+  }));
 
   let lastLinkedSupplierId = "";
   $effect(() => {

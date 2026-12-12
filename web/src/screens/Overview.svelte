@@ -13,6 +13,7 @@
     type ProductionRow,
     type Stage,
   } from "../lib/production";
+  import { isBatchForSale } from "../lib/batchPurpose";
   import { byContainer } from "../lib/places";
   import type { Schemas } from "../lib/types";
   import { helpCopy } from "../lib/helpCopy";
@@ -40,6 +41,8 @@
   let owed = $state(0);
   let today = $state<Schemas["RecentAction"][]>([]);
   let loaded = $state(false);
+  // Without a signal there are no figures, which is said rather than shown as noughts.
+  let unreachable = $state(false);
 
   const now = new Date();
   const daysSince = (since: string | null | undefined) =>
@@ -67,7 +70,13 @@
   );
   /** How many slow trays are offered to open, so the card stays short. */
   const slowShown = 6;
-  const ready = $derived(trays.filter((lines) => lines[0].stage === "Ready"));
+  const ready = $derived(
+    trays.filter(
+      (lines) =>
+        lines[0].stage === "Ready" &&
+        lines.every((line) => isBatchForSale(line.purpose)),
+    ),
+  );
 
   onMount(async () => {
     try {
@@ -88,6 +97,8 @@
       today = (recentRes.data ?? []).filter(
         (action) => new Date(action.occurredAt) >= startOfDay,
       );
+    } catch {
+      unreachable = true;
     } finally {
       loaded = true;
     }
@@ -108,6 +119,13 @@
         </div>
       {/each}
     </div>
+  </section>
+{:else if unreachable}
+  <section class="stack overview" aria-label="The nursery at a glance">
+    <p class="muted">
+      The nursery at a glance can't be shown without a signal. Work you record
+      is still saved on this device.
+    </p>
   </section>
 {:else}
   <section class="stack overview" aria-label="The nursery at a glance">

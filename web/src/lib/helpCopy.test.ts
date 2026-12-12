@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { helpCopy, pathwayStep } from "./helpCopy";
+import { helpCopy } from "./helpCopy";
 import { hubs } from "./sections";
 
 function collectStrings(
@@ -22,14 +22,6 @@ function collectStrings(
   return [];
 }
 
-const shortTitlePaths = new Set([
-  "helpCopy.pathway.toggleLabel",
-  "helpCopy.pathway.steps[0].title",
-  "helpCopy.pathway.steps[1].title",
-  "helpCopy.pathway.steps[2].title",
-  "helpCopy.pathway.steps[3].title",
-]);
-
 describe("plain-English help copy", () => {
   it("covers every hub in the sidebar and every page in HubNav", () => {
     for (const hub of hubs) {
@@ -45,7 +37,7 @@ describe("plain-English help copy", () => {
     expect(helpCopy.sidebar.expand).toBeTruthy();
   });
 
-  it("covers all topbar tools, home actions, overview tiles, pathway steps, and key terms", () => {
+  it("covers all topbar tools, home actions, overview tiles and key terms", () => {
     expect(
       Object.values(helpCopy.topbar).every((s) => s.trim().length > 0),
     ).toBe(true);
@@ -55,9 +47,8 @@ describe("plain-English help copy", () => {
     expect(
       Object.values(helpCopy.overview).every((s) => s.trim().length > 0),
     ).toBe(true);
-    expect(helpCopy.pathway.steps).toHaveLength(4);
-    expect(pathwayStep(1).title).toBe("Upload invoice");
-    expect(pathwayStep(4).title).toBe("Sell and passport");
+    expect(helpCopy.topbar.new).toContain("Press N");
+    expect(helpCopy.terms.healthCheckWizard).toContain("places");
     expect(helpCopy.terms.provenanceGaps).toBeTruthy();
     expect(helpCopy.terms.openAphaTrace).toBeTruthy();
     expect(helpCopy.terms.plantHealthHolds).toBeTruthy();
@@ -98,12 +89,10 @@ describe("plain-English help copy", () => {
       expect(text, `${path} must not contain software jargon`).not.toMatch(
         jargon,
       );
-      if (!shortTitlePaths.has(path)) {
-        expect(text, `${path} should start with a capital letter`).toMatch(
-          /^[A-Z]/,
-        );
-        expect(text, `${path} should end with a full stop`).toMatch(/\.$/);
-      }
+      expect(text, `${path} should start with a capital letter`).toMatch(
+        /^[A-Z]/,
+      );
+      expect(text, `${path} should end with a full stop`).toMatch(/\.$/);
     }
   });
 });

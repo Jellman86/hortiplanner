@@ -3,7 +3,7 @@
   import { stopTune } from "../lib/tune";
   import { isOn, loadFeatures, watchFeatures } from "../lib/features.svelte";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { focusHeading } from "../lib/steps";
   import { api, sessionEnded } from "../api/client";
   import {
@@ -65,6 +65,9 @@
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { helpCopy } from "../lib/helpCopy";
   import { tooltip } from "../lib/tooltip.svelte";
+  import { newItems, type NewItemId } from "../lib/newItems";
+  import NewMenu from "./NewMenu.svelte";
+  import StartSomethingNew from "./work/StartSomethingNew.svelte";
   import BottomNav from "./BottomNav.svelte";
   import Manage from "./Manage.svelte";
   import Production from "./Production.svelte";
@@ -95,12 +98,25 @@
     type Alert,
   } from "../lib/needs";
   import { loadNeeds, needs, watchNeeds } from "../lib/needs.svelte";
+  import HealthCheckWizard from "./work/HealthCheckWizard.svelte";
   import PlaceView from "./work/PlaceView.svelte";
   import { findPlaceByCode, isPlaceCode, type Place } from "../lib/places";
   import { rememberedPlaces } from "../lib/offline";
   import StartBatch from "./work/StartBatch.svelte";
   import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
   import Ask from "./Ask.svelte";
+  import AskPanel from "./ask/AskPanel.svelte";
+  import {
+    askPanel,
+    closeAskPanel,
+    isAskShortcut,
+    openAskPanel,
+    toggleAskPanel,
+  } from "../lib/askPanel.svelte";
+  import { describePage } from "../lib/pageContext.svelte";
+  import type { AskOpeners } from "./ask/askOpen";
+  import { AskSession } from "../lib/askSession.svelte";
+  import type { MadeTray } from "../lib/traySizes";
   import Search from "./Search.svelte";
   import type { SearchTarget } from "../lib/search";
   import {
@@ -110,14 +126,9 @@
   } from "../lib/lifecycleBench";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import CameraIcon from "@lucide/svelte/icons/camera";
-  import FileText from "@lucide/svelte/icons/file-text";
-  import FileUp from "@lucide/svelte/icons/file-up";
   import Move from "@lucide/svelte/icons/move";
-  import PackageOpen from "@lucide/svelte/icons/package-open";
-  import Plus from "@lucide/svelte/icons/plus";
   import Printer from "@lucide/svelte/icons/printer";
   import Repeat from "@lucide/svelte/icons/repeat";
-  import Scissors from "@lucide/svelte/icons/scissors";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import {
     assistant,
@@ -146,6 +157,7 @@
     home: "Record work",
     container: "Tray",
     start: "New batch",
+    healthCheck: "Plant health check",
     camera: "Scan",
     settings: "Settings",
     production: "Production",
@@ -166,9 +178,20 @@
         ref: LifecycleRef | null;
         label: string | null;
         stage: LifecycleStageFilter | null;
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
       }
-    | { kind: "trays"; stage: Stage | null }
+    | {
+        kind: "trays";
+        stage: Stage | null;
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
+      }
     | false;
+
+  /** The place page that opened Production, and whether it was reached from the list of places. */
+  type PlaceOrigin = { id: string; inList: boolean };
 
   type View =
     | { name: "home" }
@@ -184,24 +207,80 @@
       }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
-    | { name: "production"; stage?: Stage | null }
+    | {
+        name: "production";
+        stage?: Stage | null;
+        startWith?: "treat";
+        placeId?: string | null;
+        fromPlace?: PlaceOrigin;
+        /** Production, filtered to a place, to return to when it opened this. */
+        fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
+      }
     | { name: "needs"; tab?: "alerts" | "resolve" }
-    | { name: "place"; id: string }
+    | { name: "place"; id: string; said?: string }
+    | { name: "healthCheck"; placeIds?: string[]; fromPlace?: string }
     | { name: "moveMany"; destination?: string | null }
     | { name: "labelSheets"; trays?: string[] }
     | { name: "plants"; plantId?: string | null }
-    | { name: "ask"; about?: AskAbout | null }
+    | { name: "ask" }
     | {
         name: "manage";
         section: ManageSection | null;
+        startNew?: boolean;
         batchId?: string | null;
         plantId?: string | null;
         seedStockId?: string | null;
         purchaseId?: string | null;
         supplierId?: string | null;
+        placeId?: string | null;
         lifecycleRef?: LifecycleRef | null;
         lifecycleStage?: LifecycleStageFilter | null;
+        /** Production filtered to a place, and the place's page that asked for it. */
+        lifecyclePlaceId?: string | null;
+        fromPlace?: PlaceOrigin;
       };
+
+  /** Trays & bulk work as it was when a tray was opened from it. */
+  const traysView = (origin: Extract<TrayOrigin, { kind: "trays" }>): View => ({
+    name: "production",
+    stage: origin.stage,
+    placeId: origin.placeId,
+    fromPlace: origin.fromPlace,
+    fromLifecycles: origin.fromLifecycles,
+  });
+
+  const placeView = ({ id, inList }: PlaceOrigin): View =>
+    inList
+      ? { name: "manage", section: "places", placeId: id }
+      : { name: "place", id };
+
+  /** Production, showing the crops growing in a place and everywhere inside it. Back leads to the place again. */
+  function seeInProduction(fromPlace: PlaceOrigin) {
+    // The list of places opens a place without a step in the browser's history, so its Back button needs telling.
+    if (fromPlace.inList) {
+      history.replaceState({ view: placeView(fromPlace) }, "");
+    }
+
+    view = {
+      name: "manage",
+      section: "lifecycles",
+      lifecyclePlaceId: fromPlace.id,
+      fromPlace,
+    };
+  }
+
+  /** Production as it was when a tray was opened from it. */
+  const lifecyclesView = (
+    origin: Extract<TrayOrigin, { kind: "lifecycles" }>,
+    ref: LifecycleRef | null = null,
+  ): View => ({
+    name: "manage",
+    section: "lifecycles",
+    lifecycleRef: ref,
+    lifecycleStage: origin.stage,
+    lifecyclePlaceId: origin.placeId ?? null,
+    fromPlace: origin.fromPlace,
+  });
 
   /** Where an item that needs a look is dealt with. */
   function needsView(where: string): View {
@@ -210,6 +289,8 @@
         return { name: "settings", page: "data" };
       case "nursery":
         return { name: "settings", page: "nursery" };
+      case "health-check":
+        return canCheckHealth ? { name: "healthCheck" } : { name: "home" };
       case "register":
         return { name: "manage", section: "register" };
       case "plants":
@@ -233,6 +314,41 @@
 
   // Bumped to show a screen afresh, from the top, when its breadcrumb is tapped.
   let fresh = $state(0);
+
+  const starters = $derived(newItems({ isOwner: me.isOwner, atBench }, isOn));
+  const canCheckHealth = $derived(
+    starters.some((item) => item.id === "health-check"),
+  );
+  const newSections = {
+    "supplier-invoice": "purchases",
+    sale: "invoices",
+    consignment: "consignments",
+    plant: "plants",
+    place: "places",
+    supplier: "suppliers",
+    customer: "customers",
+    job: "jobs",
+  } satisfies Record<string, ManageSection>;
+
+  function startNew(id: NewItemId) {
+    if (!starters.some((item) => item.id === id)) return;
+    switch (id) {
+      case "batch":
+        return again({ name: "start" });
+      case "health-check":
+        return again({ name: "healthCheck" });
+      case "treatment":
+        return again({ name: "production", startWith: "treat" });
+      case "move-trays":
+        return again({ name: "moveMany" });
+      default:
+        return again({
+          name: "manage",
+          section: newSections[id],
+          startNew: true,
+        });
+    }
+  }
 
   function again(next: View) {
     view = next;
@@ -337,7 +453,7 @@
             },
             {
               label: "Trays & bulk work",
-              go: () => again({ name: "production", stage: origin.stage }),
+              go: () => again(traysView(origin)),
             },
           ];
         }
@@ -345,30 +461,21 @@
           const trail: Crumb[] = [
             {
               label: "Production",
-              go: () =>
-                again({
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleStage: origin.stage,
-                }),
+              go: () => again(lifecyclesView(origin)),
             },
           ];
           if (origin.ref && origin.label) {
             trail.push({
               label: origin.label,
-              go: () =>
-                again({
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleRef: origin.ref,
-                  lifecycleStage: origin.stage,
-                }),
+              go: () => again(lifecyclesView(origin, origin.ref)),
             });
           }
           return trail;
         }
         return [recordWorkCrumb];
       }
+      case "healthCheck":
+        return [recordWorkCrumb, { label: "Plant health check" }];
       case "start":
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
@@ -447,6 +554,15 @@
 
   const keptView = upgrade((history.state as { view?: unknown } | null)?.view);
   let view = $state<View>(keptView ?? { name: "home" });
+  let featuresLoaded = $state(false);
+
+  // Wait for the current feature switches before opening a check kept in history.
+  $effect.pre(() => {
+    if (view.name === "healthCheck" && featuresLoaded && !canCheckHealth) {
+      history.replaceState({ view: { name: "home" } }, "");
+      view = { name: "home" };
+    }
+  });
   let notice = $state("");
   let lastStockRefresh = 0;
   let label = $state("");
@@ -456,6 +572,8 @@
     message: string;
     eventId: string;
     newLabel?: string;
+    /** When plants went into several sizes of tray at once, the work and label for each. */
+    madeTrays?: MadeTray[];
   } | null>(null);
   let problem = $state(queueProblem);
   let offline = $state(false);
@@ -478,8 +596,9 @@
   let sending = false;
   let fromHistory = false;
 
+  // The app takes `me` away as the person signs out, which can happen while this was waiting its turn.
   async function refreshBenchCounts() {
-    if (atBench) {
+    if (atBench || !(me as typeof me | undefined)) {
       return;
     }
 
@@ -509,6 +628,7 @@
   // Each screen is a step in the browser's history, so the phone's Back button goes back a screen.
   $effect(() => {
     const current = $state.snapshot(view);
+    if (current.name === "healthCheck" && !featuresLoaded) return;
     const kept = (history.state as { view?: View } | null)?.view;
 
     if (fromHistory) {
@@ -605,7 +725,7 @@
       if (done && !queue.has(done.eventId)) {
         done = {
           ...done,
-          message: done.message.replace(". Saved on this device for now.", ""),
+          message: done.message.replace(/ Saved on this device for now\.$/, ""),
         };
       }
 
@@ -625,6 +745,11 @@
 
   /** Goes where a search result leads, afresh even if that screen is already open. */
   function goTo(target: SearchTarget) {
+    if (target.kind === "action" && target.action === "ask") {
+      if (view.name !== "ask") openAskPanel();
+      return;
+    }
+
     done = null;
     notice = "";
     problem = "";
@@ -677,14 +802,28 @@
     showQueue();
     await refresh();
     await tick();
-    // Unless someone has opened Search meanwhile, as they can while Record work loads.
-    if (!document.querySelector(".search-panel:popover-open")) {
-      scanBox?.focus();
+    // Unless someone has opened Search or + New, or begun typing to Ask Hortiplanner, while Record work loaded.
+    if (
+      !document.querySelector(":is(.search-panel, .new-menu):popover-open") &&
+      !document.activeElement?.matches("input, textarea, select")
+    ) {
+      // What was just recorded, and its labels to print, stay in view above the box.
+      scanBox?.focus({ preventScroll: done != null });
     }
     void sendWaiting();
   }
 
-  function finishWork(message: string, eventId: string, newLabel?: string) {
+  function checkHealthHere(id: string) {
+    if (!canCheckHealth) return;
+    view = { name: "healthCheck", placeIds: [id], fromPlace: id };
+  }
+
+  function finishWork(
+    message: string,
+    eventId: string,
+    newLabel?: string,
+    madeTrays?: MadeTray[],
+  ) {
     notice = "";
     const saved = queue.has(eventId);
 
@@ -693,12 +832,22 @@
     }
 
     done = {
-      message: saved ? `${message}. Saved on this device for now.` : message,
+      // One full stop between the sentences, whether or not the message ends with its own.
+      message: saved
+        ? `${message.replace(/\.$/, "")}. Saved on this device for now.`
+        : message,
       eventId,
       newLabel,
+      madeTrays,
     };
     problem = "";
     void goHome();
+    // A long form leaves the page scrolled down, which would hide what was just said and its labels to print.
+    void tick().then(() => window.scrollTo({ top: 0 }));
+  }
+
+  function seeSeed(placeId: string, seedStockId?: string) {
+    view = { name: "manage", section: "seed-stock", placeId, seedStockId };
   }
 
   async function openPlace(code: string) {
@@ -710,7 +859,7 @@
       places = rememberedPlaces() as Place[];
     }
 
-    const place = findPlaceByCode(code, places);
+    const place = findPlaceByCode(code, places, "open");
 
     if (place) {
       done = null;
@@ -751,12 +900,13 @@
       : recordWork(item));
 
     if (isRecorded(outcome)) {
+      const description = describeRecent(action);
       const suffix =
         outcome.kind === "stored" && outcome.labelCode
-          ? `. Label: ${outcome.labelCode}`
+          ? `${description.endsWith(".") ? "" : "."} Label: ${outcome.labelCode}`
           : "";
       finishWork(
-        `Again: ${describeRecent(action)}${suffix}`,
+        `Again: ${description}${suffix}`,
         outcome.eventId,
         outcome.kind === "stored" ? outcome.labelCode : undefined,
       );
@@ -788,6 +938,37 @@
     } else {
       problem = undoProblem(outcome);
     }
+  }
+
+  /** Plants put into several sizes of tray at once come back together, the last size first. */
+  let undoing = $state(false);
+  async function undoDone() {
+    const undone = done;
+    if (!undone || undoing) return;
+    if (!undone.madeTrays) {
+      await undo(undone.eventId, undone.message);
+      return;
+    }
+
+    undoing = true;
+    notice = "";
+    const trays = [...undone.madeTrays];
+    let trouble = "";
+    // Held separately from the message on screen, which goes as soon as someone scans another label.
+    for (let last = trays.at(-1); last && !trouble; last = trays.at(-1)) {
+      const outcome = await recordWork(work.undo(last.eventId));
+      if (isRecorded(outcome)) trays.pop();
+      else
+        trouble = `${last.labelCode} hasn't been undone. ${undoProblem(outcome)}`;
+    }
+    undoing = false;
+
+    const stillShown = done?.eventId === undone.eventId;
+    if (stillShown) done = trouble ? { ...undone, madeTrays: trays } : null;
+    problem = trouble || (stillShown ? "" : problem);
+    if (!trouble) notice = `Undone: ${undone.message}`;
+    showQueue();
+    await refresh();
   }
 
   function undoRecent(action: Schemas["RecentAction"]) {
@@ -864,11 +1045,13 @@
 
   onMount(() => {
     const reveal = (field: Element) => {
-      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone.
+      // The bar's own buttons, and anything in a dialog, which doesn't scroll with the page, are left alone. So is
+      // anything already gone, such as a suggested question once it's pressed.
       if (
         !topbar ||
+        !field.isConnected ||
         topbar.contains(field) ||
-        field.closest("dialog") ||
+        field.closest("dialog, .ask-panel") ||
         getComputedStyle(topbar).display === "none"
       ) {
         return;
@@ -936,6 +1119,7 @@
 
   onMount(() => {
     void loadFeatures().then(() => {
+      featuresLoaded = true;
       void loadAssistant();
       void refreshBenchCounts();
     });
@@ -996,32 +1180,142 @@
     };
   });
 
+  // One conversation with Ask Hortiplanner for the panel and its page, kept while the person moves between screens.
+  // svelte-ignore state_referenced_locally
+  const askSession = new AskSession(me);
+  onMount(() => () => askSession.dispose());
+  $effect(() => {
+    if (assistant.savesConversations) {
+      untrack(() => void askSession.start());
+    }
+  });
+
+  // Where the records in an answer open, for the ones this person can open.
+  const ownerHere = $derived(me.isOwner && !atBench);
+  const openPlant = (id: string) =>
+    (view = ownerHere
+      ? { name: "manage", section: "plants", plantId: id }
+      : { name: "plants", plantId: id });
+  const askOpeners = $derived<AskOpeners>({
+    onOpenTray: (code) => open(code),
+    onOpenPlace: (id) => (view = { name: "place", id }),
+    onOpenPlant: openPlant,
+    onOpenSeedStock: (id) =>
+      (view = { name: "manage", section: "seed-stock", seedStockId: id }),
+    onOpenLifecycle: (ref) =>
+      (view = { name: "manage", section: "lifecycles", lifecycleRef: ref }),
+    ...(ownerHere
+      ? {
+          onOpenMoney: (target: string) =>
+            (view = {
+              name: "manage",
+              section:
+                target === "figures" ||
+                target === "purchases" ||
+                target === "invoices"
+                  ? target
+                  : "money",
+            }),
+          onOpenPurchase: (id: string) =>
+            (view = { name: "manage", section: "purchases", purchaseId: id }),
+          onOpenSupplier: (id: string) =>
+            (view = { name: "manage", section: "suppliers", supplierId: id }),
+          onOpenSettings: (page: SettingsPage) =>
+            (view = { name: "settings", page }),
+        }
+      : {}),
+  });
+
+  describePage(() => ({
+    page:
+      view.name === "manage" && view.section
+        ? sectionLabel(view.section)
+        : screenTitles[view.name],
+  }));
+
+  const canShowAskPanel = $derived(
+    assistant.canAsk && !atBench && view.name !== "ask",
+  );
+  const showingAskPanel = $derived(canShowAskPanel && askPanel.open);
+
+  function askKey(event: KeyboardEvent) {
+    if (!canShowAskPanel || event.defaultPrevented) return;
+    if (isAskShortcut(event)) {
+      event.preventDefault();
+      if (!event.repeat) toggleAskPanel();
+    } else if (
+      event.key === "Escape" &&
+      showingAskPanel &&
+      !document.querySelector("dialog[open], :popover-open")
+    ) {
+      closeAskPanel();
+    }
+  }
+
+  async function openFullAskPage() {
+    view = { name: "ask" };
+    await tick();
+    document.querySelector<HTMLElement>(".ask h1")?.focus();
+  }
+
   // Ask Hortiplanner about something on screen, when this person can ask and isn't at a shared bench.
   const askAbout = $derived(
     assistant.canAsk && !atBench
-      ? (about: AskAbout) => (view = { name: "ask", about })
+      ? (about: AskAbout) => {
+          askSession.pin(about);
+          openAskPanel();
+        }
       : undefined,
   );
 </script>
+
+<svelte:window onkeydown={askKey} />
 
 <!-- Ask Hortiplanner about what's on screen, wherever it can be asked: one way in for trays, plants and photos. -->
 {#snippet screen()}
   {#if view.name === "manage"}
     <Manage
       section={view.section}
+      onSeeSeed={seeSeed}
+      startNew={view.startNew}
       isOwner={me.isOwner && !atBench}
       batchId={view.batchId}
       plantId={view.plantId}
       seedStockId={view.seedStockId ?? null}
       purchaseId={view.purchaseId ?? null}
       supplierId={view.supplierId ?? null}
+      placeId={view.placeId ?? null}
+      onSeeInProduction={(id) => seeInProduction({ id, inList: true })}
       lifecycleRef={view.lifecycleRef ?? null}
       lifecycleStage={view.lifecycleStage ?? null}
+      lifecyclePlaceId={view.lifecyclePlaceId ?? null}
+      backToPlaceId={view.fromPlace?.id ?? null}
+      onBackToPlace={view.fromPlace
+        ? () => {
+            if (view.name === "manage" && view.fromPlace)
+              view = placeView(view.fromPlace);
+          }
+        : undefined}
+      onOpenTraysIn={(placeId) =>
+        (view = {
+          name: "production",
+          placeId,
+          fromLifecycles: {
+            placeId,
+            fromPlace: view.name === "manage" ? view.fromPlace : undefined,
+          },
+        })}
       onSection={(section) => (view = { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
       onStartBatch={(prefill) => (view = { name: "start", prefill })}
-      onOpenTray={(code, lifecycleRef, lifecycleStage, lifecycleLabel) =>
+      onOpenTray={(
+        code,
+        lifecycleRef,
+        lifecycleStage,
+        lifecycleLabel,
+        placeId,
+      ) =>
         open(
           code,
           view.name === "manage" && view.section === "lifecycles"
@@ -1030,10 +1324,15 @@
                 ref: lifecycleRef ?? null,
                 label: lifecycleLabel ?? null,
                 stage: lifecycleStage ?? null,
+                placeId: placeId ?? null,
+                fromPlace: view.fromPlace,
               }
             : false,
         )}
       onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+      onCheckHealth={checkHealthHere}
+      onNewCustomer={() =>
+        (view = { name: "manage", section: "customers", startNew: true })}
       onOpenNurseryDetails={() =>
         (view = { name: "settings", page: "nursery" })}
       onOpenEmailSettings={() => (view = { name: "settings", page: "email" })}
@@ -1048,21 +1347,43 @@
         onLogInvoice={me.isOwner && !atBench && isOn("Purchases")
           ? () => (view = { name: "manage", section: "purchases" })
           : undefined}
-        onDone={finishWork}
+        onDone={(message, eventId, newLabel) =>
+          finishWork(message, eventId, newLabel)}
         onCancel={goHome}
       />
     {/key}
   {:else if view.name === "camera"}
     <Camera onScan={open} onCancel={goHome} />
+  {:else if view.name === "healthCheck" && featuresLoaded && canCheckHealth}
+    {@const fromPlace = view.fromPlace}
+    <HealthCheckWizard
+      placeIds={view.placeIds}
+      onDone={(message) => {
+        if (fromPlace) view = { name: "place", id: fromPlace, said: message };
+        else {
+          notice = message;
+          void goHome();
+        }
+      }}
+      onCancel={() => {
+        if (fromPlace) view = { name: "place", id: fromPlace };
+        else void goHome();
+      }}
+    />
   {:else if view.name === "place"}
     {#key view.id}
       <PlaceView
         placeId={view.id}
-        canManage={me.isOwner}
+        onSeeSeed={seeSeed}
+        said={view.said}
+        onCheckHealth={checkHealthHere}
+        canManage={me.isOwner && !atBench}
         onBack={goHome}
         onOpenTray={(code) => open(code)}
         onOpenPlace={(id) => (view = { name: "place", id })}
         onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+        onSeeInProduction={(id) => seeInProduction({ id, inList: false })}
+        onOpenPlant={openPlant}
         onAsk={askAbout}
       />
     {/key}
@@ -1078,46 +1399,7 @@
       onAsk={askAbout}
     />
   {:else if view.name === "ask"}
-    <Ask
-      {me}
-      about={view.about ?? null}
-      onOpenTray={(code) => open(code)}
-      onOpenPlace={(id) => (view = { name: "place", id })}
-      onOpenPlant={(id) =>
-        (view =
-          me.isOwner && !atBench
-            ? { name: "manage", section: "plants", plantId: id }
-            : { name: "plants", plantId: id })}
-      onOpenSeedStock={(id) =>
-        (view = { name: "manage", section: "seed-stock", seedStockId: id })}
-      onOpenLifecycle={(ref) =>
-        (view = { name: "manage", section: "lifecycles", lifecycleRef: ref })}
-      onOpenMoney={me.isOwner && !atBench
-        ? (target) =>
-            (view = {
-              name: "manage",
-              section:
-                target === "figures"
-                  ? "figures"
-                  : target === "purchases"
-                    ? "purchases"
-                    : target === "invoices"
-                      ? "invoices"
-                      : "money",
-            })
-        : undefined}
-      onOpenPurchase={me.isOwner && !atBench
-        ? (id) =>
-            (view = { name: "manage", section: "purchases", purchaseId: id })
-        : undefined}
-      onOpenSupplier={me.isOwner && !atBench
-        ? (id) =>
-            (view = { name: "manage", section: "suppliers", supplierId: id })
-        : undefined}
-      onOpenSettings={me.isOwner && !atBench
-        ? (page) => (view = { name: "settings", page })
-        : undefined}
-    />
+    <Ask {me} session={askSession} openers={askOpeners} />
   {:else if view.name === "needs"}
     <NeedsALook
       alerts={allNeeds}
@@ -1140,11 +1422,30 @@
         })}
     />
   {:else if view.name === "production"}
+    {@const fromPlace = view.fromPlace}
+    {@const fromLifecycles = view.fromLifecycles}
     <Production
       initialStage={view.stage ?? null}
-      onOpen={(code, stage) =>
-        open(code, { kind: "trays", stage: stage ?? null })}
-      onBack={() => (view = { name: "manage", section: "lifecycles" })}
+      initialPlaceId={view.placeId ?? null}
+      fromPlaceId={fromPlace?.id ?? null}
+      startWith={view.startWith}
+      onOpen={(code, stage, placeId) =>
+        open(code, {
+          kind: "trays",
+          stage,
+          placeId,
+          fromPlace,
+          fromLifecycles,
+        })}
+      onBack={() =>
+        (view = fromPlace
+          ? placeView(fromPlace)
+          : {
+              name: "manage",
+              section: "lifecycles",
+              lifecyclePlaceId: fromLifecycles?.placeId ?? null,
+              fromPlace: fromLifecycles?.fromPlace,
+            })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
       onNewBatch={() => (view = { name: "start" })}
     />
@@ -1174,34 +1475,27 @@
           : undefined}
         onDone={finishWork}
         onCancel={view.fromProduction && view.fromProduction.kind === "trays"
-          ? () =>
-              (view = {
-                name: "production",
-                stage:
+          ? () => {
+              if (
+                view.name === "container" &&
+                view.fromProduction &&
+                view.fromProduction.kind === "trays"
+              ) {
+                view = traysView(view.fromProduction);
+              }
+            }
+          : view.fromProduction && view.fromProduction.kind === "lifecycles"
+            ? () => {
+                if (
                   view.name === "container" &&
                   view.fromProduction &&
-                  view.fromProduction.kind === "trays"
-                    ? view.fromProduction.stage
-                    : null,
-              })
-          : view.fromProduction && view.fromProduction.kind === "lifecycles"
-            ? () =>
-                (view = {
-                  name: "manage",
-                  section: "lifecycles",
-                  lifecycleRef:
-                    view.name === "container" &&
-                    view.fromProduction &&
-                    view.fromProduction.kind === "lifecycles"
-                      ? view.fromProduction.ref
-                      : null,
-                  lifecycleStage:
-                    view.name === "container" &&
-                    view.fromProduction &&
-                    view.fromProduction.kind === "lifecycles"
-                      ? view.fromProduction.stage
-                      : null,
-                })
+                  view.fromProduction.kind === "lifecycles"
+                )
+                  view = lifecyclesView(
+                    view.fromProduction,
+                    view.fromProduction.ref,
+                  );
+              }
             : goHome}
         onNotFound={(message) => {
           problem = message;
@@ -1269,7 +1563,22 @@
                 aria-hidden="true"
               />{done.message}</strong
             >
-            {#if done.newLabel}
+            {#if done.madeTrays}
+              <ul class="made-trays">
+                {#each done.madeTrays as made (made.eventId)}
+                  <li>
+                    <span>{made.words}</span>
+                    <PrintButton
+                      href="/api/labels/containers/{encodeURIComponent(
+                        made.labelCode,
+                      )}"
+                      label={`Print label ${made.labelCode}`}
+                      onPrinted={() => scanBox?.focus({ preventScroll: true })}
+                    />
+                  </li>
+                {/each}
+              </ul>
+            {:else if done.newLabel}
               <PrintButton
                 href="/api/labels/containers/{encodeURIComponent(
                   done.newLabel,
@@ -1278,9 +1587,8 @@
                 onPrinted={() => scanBox?.focus()}
               />
             {/if}
-            <button
-              class="secondary"
-              onclick={() => undo(done!.eventId, done!.message)}>Undo</button
+            <button class="secondary" disabled={undoing} onclick={undoDone}
+              >Undo</button
             >
           </div>
         {/if}
@@ -1387,89 +1695,7 @@
         </section>
 
         <section class="home-start-col">
-          <div class="card stack tight home-launchers">
-            <h2 class="home-col-heading">Start something new</h2>
-            <p class="muted home-launchers-intro">
-              Begin from a seed packet, supplier invoice, cuttings or a blank
-              batch.
-            </p>
-            <div class="home-launcher-list">
-              <button
-                type="button"
-                class="secondary home-launcher-btn"
-                use:tooltip={helpCopy.home.sowFromSeedStore}
-                onclick={() =>
-                  (view = { name: "start", initialOrigin: "seed-stock" })}
-              >
-                <span class="home-launcher-label">
-                  <PackageOpen size={18} aria-hidden="true" />
-                  <span>Sow from Seed store</span>
-                </span>
-                {#if !atBench && benchCounts.seedStoreCount > 0}
-                  <span class="home-launcher-badge"
-                    >{benchCounts.seedStoreCount}</span
-                  >
-                {/if}
-              </button>
-
-              {#if me.isOwner && !atBench && isOn("Purchases")}
-                <button
-                  type="button"
-                  class="secondary home-launcher-btn"
-                  use:tooltip={helpCopy.home.startFromInvoice}
-                  onclick={() =>
-                    (view = { name: "start", initialOrigin: "invoice" })}
-                >
-                  <span class="home-launcher-label">
-                    <FileText size={18} aria-hidden="true" />
-                    <span>Start from a supplier invoice</span>
-                  </span>
-                  {#if benchCounts.buyingWaitingCount > 0}
-                    <span class="home-launcher-badge"
-                      >{benchCounts.buyingWaitingCount} waiting</span
-                    >
-                  {/if}
-                </button>
-              {/if}
-
-              <button
-                type="button"
-                class="secondary home-launcher-btn"
-                use:tooltip={helpCopy.home.takeCuttings}
-                onclick={() =>
-                  (view = { name: "start", initialOrigin: "cuttings" })}
-              >
-                <span class="home-launcher-label">
-                  <Scissors size={18} aria-hidden="true" />
-                  <span>Take cuttings</span>
-                </span>
-              </button>
-
-              {#if me.isOwner && !atBench && isOn("Purchases")}
-                <button
-                  type="button"
-                  class="secondary home-launcher-btn"
-                  use:tooltip={helpCopy.home.logSupplierInvoice}
-                  onclick={() =>
-                    (view = { name: "manage", section: "purchases" })}
-                >
-                  <span class="home-launcher-label">
-                    <FileUp size={18} aria-hidden="true" />
-                    <span>Log a supplier invoice</span>
-                  </span>
-                </button>
-              {/if}
-
-              <button
-                type="button"
-                class="secondary home-launcher-btn home-launcher-lead"
-                use:tooltip={helpCopy.home.startBatch}
-                onclick={() => (view = { name: "start" })}
-                ><Plus size={18} aria-hidden="true" /> Start a new batch</button
-              >
-            </div>
-          </div>
-
+          <StartSomethingNew items={starters} onPick={startNew} />
           {#if !atBench}
             <JobsDue
               onGo={(where) => (view = needsView(where))}
@@ -1537,7 +1763,7 @@
     {#key fresh}{@render screen()}{/key}
   </div>
 {:else}
-  <div class="with-sidebar" class:collapsed>
+  <div class="with-sidebar" class:collapsed class:ask-docked={showingAskPanel}>
     <Sidebar
       {me}
       {collapsed}
@@ -1571,24 +1797,18 @@
             canAsk={assistant.canAsk}
             onGo={goTo}
           />
-          <button
-            class="icon-button topbar-new-batch"
-            aria-label="New batch"
-            use:tooltip={helpCopy.topbar.newBatch}
-            aria-current={view.name === "start" ? "page" : undefined}
-            onclick={() => again({ name: "start" })}
-          >
-            <Plus size={17} aria-hidden="true" /><span class="topbar-words"
-              >New batch</span
-            >
-          </button>
+          <NewMenu items={starters} onPick={startNew} variant="bar" />
           {#if assistant.canAsk}
             <button
               class="icon-button topbar-ask"
               aria-label="Ask Hortiplanner"
               use:tooltip={helpCopy.topbar.ask}
               aria-current={view.name === "ask" ? "page" : undefined}
-              onclick={() => (view = { name: "ask" })}
+              aria-expanded={showingAskPanel}
+              aria-controls={showingAskPanel ? "ask-panel" : undefined}
+              onclick={() => {
+                if (canShowAskPanel) toggleAskPanel();
+              }}
             >
               <Sparkles size={17} aria-hidden="true" /><span
                 class="topbar-words">Ask Hortiplanner</span
@@ -1631,6 +1851,14 @@
       {/if}
       {#key fresh}{@render screen()}{/key}
     </div>
+    {#if showingAskPanel}
+      <AskPanel
+        {me}
+        session={askSession}
+        openers={askOpeners}
+        onFullPage={openFullAskPage}
+      />
+    {/if}
     <BottomNav
       {me}
       current={currentHub === "production"
@@ -1643,7 +1871,8 @@
           ? view.name
           : null}
       onHome={goHome}
-      onNewBatch={() => again({ name: "start" })}
+      newItems={starters}
+      onPickNew={startNew}
       onManage={() => (view = { name: "manage", section: null })}
       onProduction={() => again({ name: "manage", section: "lifecycles" })}
       onPlants={() => again({ name: "plants" })}

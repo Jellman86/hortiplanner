@@ -28,6 +28,12 @@ internal sealed class NurserySettings
     /// <summary>Whether the nursery is registered for VAT, so its invoices charge it.</summary>
     public bool VatRegistered { get; set; }
 
+    /// <summary>
+    /// Whether invoice lines marked as not for the nursery still count in the money figures. Off by default, so they are
+    /// left out, because they aren't nursery spending.
+    /// </summary>
+    public bool CountNotForNurserySpending { get; set; }
+
     /// <summary>Days a customer has to pay an invoice.</summary>
     public int PaymentTermsDays { get; set; } = 30;
 

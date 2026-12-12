@@ -1,3 +1,4 @@
+import { expectSelectedHoverContrast } from "./hover-contrast";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -1029,6 +1030,11 @@ test("Production search bar, unsown seed cards and rich plant search picker work
   await nextCard
     .getByRole("button", { name: /Foxglove Digitalis purpurea/ })
     .click();
+  await expect(
+    nextCard.getByText("Confirm details for this new plant"),
+  ).toBeVisible();
+  await expect(nextCard.getByLabel("Common name")).toHaveValue("Foxglove");
+  await nextCard.getByRole("button", { name: "Add and select plant" }).click();
 
   await expect(
     nextCard.getByRole("button", { name: "Change plant" }),
@@ -1258,6 +1264,22 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
         },
       ],
       "/api/locations": [],
+      "/api/purchases": [
+        {
+          id: "invoice",
+          supplierName: "Moles Seeds",
+          reference: "INV-123",
+          purchasedOn: "2026-11-20",
+          lines: [
+            {
+              id: "seed-line",
+              kind: "Seed",
+              description: "50 seeds",
+              netCost: 5,
+            },
+          ],
+        },
+      ],
       "/api/lifecycles": [makeSummary()],
     };
     const body = routes[path];
@@ -1276,6 +1298,18 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
   ).toBeVisible();
   await page.getByRole("button", { name: "Open timeline" }).click();
 
+  await page
+    .getByRole("button", { name: "Link invoice or lot", exact: true })
+    .click();
+  const source = page.getByRole("button", { name: /Purchase invoice line/ });
+  await source.click();
+  await expectSelectedHoverContrast(source);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const line = page.getByRole("button", { name: /50 seeds/ });
+  await line.click();
+  await expectSelectedHoverContrast(line);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
   await page.getByRole("button", { name: "Own or leftover seed" }).click();
   await expect(
     page.getByText(
@@ -1292,7 +1326,8 @@ test("Confirming own or leftover seed on lifecycle timeline clears MissingInvoic
   await page
     .getByRole("button", { name: "Saved or leftover seed (£0)" })
     .click();
-  expect(postedCost?.kind).toBe("Material");
+  // The cost is sent after the press, so wait for it rather than reading it straight away.
+  await expect.poll(() => postedCost?.kind).toBe("Material");
   expect(postedCost?.answer).toBe("Free");
   await expect(
     page.getByRole("status").filter({

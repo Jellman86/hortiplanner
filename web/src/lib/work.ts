@@ -1,5 +1,7 @@
 import { sessionEnded } from "../api/client";
+import { invoiceNumber } from "./invoices";
 import { trayPlaces } from "./places";
+import { trayLayoutText } from "./trayLayout";
 import type { Schemas } from "./types";
 
 /** A piece of work ready to send. Plain data, so it can wait in a queue. */
@@ -15,6 +17,8 @@ export type Outcome =
       kind: "stored";
       eventId: string;
       labelCode?: string;
+      /** The labels made for the other sizes of tray, when there was more than one. */
+      otherSizes?: { eventId: string; labelCode: string }[];
       batchId?: string;
       /** Dated before the tray's latest count, which still stands. */
       countedSince?: boolean;
@@ -159,6 +163,7 @@ export async function submit(
     try {
       const result = (await response.json()) as {
         labelCode?: string;
+        otherSizes?: { eventId: string; labelCode: string }[];
         batchId?: string;
         countedSince?: boolean;
       };
@@ -166,6 +171,7 @@ export async function submit(
         kind: "stored",
         eventId: item.body.eventId,
         labelCode: result.labelCode,
+        otherSizes: result.otherSizes,
         batchId: result.batchId,
         countedSince: result.countedSince,
       };
@@ -233,7 +239,7 @@ export function isCreditReturn(
   return Number(quantity ?? 0) > 0 || Boolean(said?.creditNote);
 }
 
-/** Plain words for plants returned to stock by a credit note. */
+/** Plain words for plants returned to stock when a credit note cancelled their invoice. The number is the invoice's. */
 export function creditReturnWords(
   quantity: number,
   details: unknown,
@@ -244,8 +250,8 @@ export function creditReturnWords(
     number === null || number === undefined ? "" : String(number).trim();
   const what = plant ? `${quantity} ${plant}` : `${quantity}`;
   return text
-    ? `Returned ${what} by credit note ${text}`
-    : `Returned ${what} by a credit note`;
+    ? `Returned ${what} when invoice ${invoiceNumber(text)} was cancelled`
+    : `Returned ${what} when an invoice was cancelled`;
 }
 
 /** Plain words for an outcome that didn't record anything. */
@@ -268,6 +274,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "A sale can't be undone here. Cancel it with a credit note, under Invoices.";
         case "BeforeStart":
           return "That day is before this tray was started. Choose a later day.";
+        case "SeedOnly":
+          return "That would leave a tray in a seed store or box. Move it to a greenhouse, bench or bed first.";
         case "OnSite":
           return "That would leave a tray on a site, and trays can't stand on a site. Move it to a greenhouse, bench or bed first.";
         case "NotCounted":
@@ -276,6 +284,9 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           }
           return "Nobody has counted this tray yet. Open it again and say how many you took and how many are left.";
         case "NowCounted":
+          if (url.endsWith("/transfer")) {
+            return "Someone has counted this tray since. Open it again to transfer from the counted total.";
+          }
           return "Someone has counted this tray since. Open it again and say how many were lost.";
         case "NoLongerSown":
           return "This tray is no longer in Production at the Sown stage. Open the tray to see what's been recorded.";
@@ -287,6 +298,11 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
         case "ExceedsRemainingSeed":
           return "That seed lot doesn't have enough remaining seed recorded for that sowing. Confirm the balance or record it as unmeasured.";
+        case "NotForSale":
+          if (url.endsWith("/sold")) {
+            return "Display, seed saving and personal use batches cannot be sold. Edit the batch purpose first if you want to offer these plants for sale.";
+          }
+          return "Display, seed saving and personal use batches cannot be marked ready for sale.";
         default:
           return "That has already been corrected.";
       }
@@ -372,6 +388,7 @@ export interface BatchPrefill {
   sowBy?: string | null;
   originCountry?: string | null;
   hasValidPassport?: boolean;
+  ownSavedSeed?: boolean;
 }
 
 const pounds = new Intl.NumberFormat("en-GB", {
@@ -399,6 +416,12 @@ function lossLabel(reason: unknown): string {
   return lossReasons.find((item) => item.reason === reason)?.label ?? "";
 }
 
+/** How many plants moved: a tray left uncounted loses none on paper, so the number that moved is kept beside it. */
+function movedCount(details: unknown, quantity: number): number {
+  const moved = (details as { moved?: unknown } | null)?.moved;
+  return moved == null ? quantity : Number(moved);
+}
+
 /** One line a person can read about something they recorded. */
 export function describeRecent(action: Schemas["RecentAction"]): string {
   const line = action.lines[0];
@@ -407,15 +430,22 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   const where = action.locationName ? `, ${action.locationName}` : "";
   const details = action.details as Record<string, string> | null;
 
+  const layout = trayLayoutText(
+    action.trays == null ? null : Number(action.trays),
+    action.cellsPerTray == null ? null : Number(action.cellsPerTray),
+    action.cellsUsed,
+  );
+  const inTrays = layout ? `. ${layout}.` : "";
+
   switch (action.type) {
     case "Sown":
       return quantity === 0
-        ? `Sowed ${plant}${where}`
-        : `Sowed ${quantity} ${plant}${where}`;
+        ? `Sowed ${plant}${where}${inTrays}`
+        : `Sowed ${quantity} ${plant}${where}${inTrays}`;
     case "Received":
-      return `Received ${quantity} ${plant}${where}`;
+      return `Received ${quantity} ${plant}${where}${inTrays}`;
     case "CuttingsTaken":
-      return `Took ${quantity} cuttings of ${plant}${where}`;
+      return `Took ${quantity} cuttings of ${plant}${where}${inTrays}`;
     case "Lost": {
       const all = (action.details as { all?: boolean } | null)?.all;
       const how = all === true ? "all the" : all === false ? "some" : quantity;
@@ -424,9 +454,9 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
     case "Moved":
       return `Moved ${action.labelCode}${where}`;
     case "PottedOn":
-      return `Potted on ${quantity} ${plant}`;
+      return `Potted on ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
     case "PrickedOut":
-      return `Pricked out ${quantity} ${plant}`;
+      return `Pricked out ${movedCount(action.details, quantity)} ${plant}${inTrays}`;
     case "StockCounted":
       return `Counted ${action.labelCode}`;
     case "Germinated":
@@ -440,6 +470,8 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
         return `Put ${action.labelCode} on a plant health hold`;
       if (details?.plantHealth === "Released")
         return `Released the plant health hold on ${action.labelCode}`;
+      if (details?.plantHealth === "MinorProblem")
+        return `Noted a minor plant health problem on ${action.labelCode}`;
       return details?.forPassport
         ? `Examined ${action.labelCode} for a plant passport`
         : `Examined ${action.labelCode}`;
@@ -487,6 +519,11 @@ export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
       // Each batch's cost is its own, so doing it again doesn't copy one.
       costNothing: false,
       leaveSeedStockUnmeasured: false,
+      // The same amount again fills the same trays.
+      ...(action.trays != null ? { trays: Number(action.trays) } : {}),
+      ...(action.cellsPerTray != null
+        ? { cellsPerTray: Number(action.cellsPerTray) }
+        : {}),
     });
   }
 

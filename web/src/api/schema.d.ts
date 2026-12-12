@@ -504,7 +504,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -535,6 +537,242 @@ export interface paths {
             responses: {
                 /** @description OK */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PacketPhoto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query: {
+                    photoId: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PacketPhoto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock-photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Not Modified */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock-photos/{id}/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4019,7 +4257,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4231,6 +4471,41 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ConfirmXylellaResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plants/auto-check-xylella": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AutoCheckXylellaResponse"];
                     };
                 };
             };
@@ -4895,6 +5170,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["EntryCreated"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
                     };
                 };
             };
@@ -5854,12 +6138,35 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
+                    };
                 };
             };
         };
@@ -5899,6 +6206,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PlacesCreated"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
                     };
                 };
             };
@@ -7424,6 +7740,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/put-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutAwayRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/parent-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    plantId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedParentBatchOption"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock/{id}": {
         parameters: {
             query?: never;
@@ -7487,6 +7895,70 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/fill-blanks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PacketFields"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FilledFields"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9436,14 +9908,62 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidRequest"];
+                };
+            };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchases/{id}/lines/{lineId}/not-for-nursery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LineUseRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PurchaseRefused"];
+                    };
                 };
             };
         };
@@ -10438,6 +10958,10 @@ export interface components {
             /** Format: uuid */
             id?: null | string;
             cost?: null | components["schemas"]["SetSeedStockCostRequest"];
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
         };
         AddStaffRequest: {
             name: string;
@@ -10552,6 +11076,9 @@ export interface components {
             about: null | components["schemas"]["AskAbout"];
             /** Format: uuid */
             conversationId?: null | string;
+            page?: null | string;
+            showing?: null | string;
+            screenKind?: null | string;
         };
         AskSource: {
             kind: string;
@@ -10586,6 +11113,16 @@ export interface components {
             spent: null | components["schemas"]["YourSpend"];
             savesConversations?: boolean;
             canAskBusinessData?: boolean;
+        };
+        AutoCheckXylellaResponse: {
+            /** Format: int32 */
+            updatedCount: number | string;
+            /** Format: int32 */
+            hostCount: number | string;
+            /** Format: int32 */
+            nonHostCount: number | string;
+            /** Format: int32 */
+            remainingUncheckedCount: number | string;
         };
         BackupHealth: {
             known: boolean;
@@ -10664,6 +11201,7 @@ export interface components {
             seedStockRemainingAmount?: null | number | string;
             /** @default false */
             seedStockRemainingUncertain: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -10689,6 +11227,11 @@ export interface components {
             canRemove: boolean;
             canBeAsked: boolean;
         };
+        /**
+         * @default ForSale
+         * @enum {unknown}
+         */
+        BatchPurpose: "ForSale" | "DisplayOrSeedSaving" | "PersonalUse";
         /** @enum {unknown} */
         BatchSource: "SeedLot" | "BoughtIn" | "Cuttings";
         BatchStarted: {
@@ -10731,6 +11274,7 @@ export interface components {
             steps: components["schemas"]["TraceStep"][];
             sales: components["schemas"]["TraceSale"][];
             totals: components["schemas"]["TraceTotals"];
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         BenchSignInRequest: {
             /** Format: uuid */
@@ -10873,9 +11417,10 @@ export interface components {
             labelCode: string;
             /** @default false */
             countedSince: boolean;
+            otherSizes?: null | components["schemas"]["OtherSizeCreated"][];
         };
         /** @enum {unknown} */
-        ContainerKind: "Tray" | "PotGroup" | "BenchLot";
+        ContainerKind: "Tray" | "PotGroup" | "BenchLot" | "GardenBed";
         ContainerLine: {
             /** Format: uuid */
             batchId: string;
@@ -10894,6 +11439,8 @@ export interface components {
             sown?: null | components["schemas"]["SeedSown"];
             /** @default false */
             costMissing: boolean;
+            sownOriginally?: null | components["schemas"]["SeedSown"];
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         ContainerResponse: {
             /** Format: uuid */
@@ -10912,6 +11459,12 @@ export interface components {
             stageSince: null | string;
             /** Format: date-time */
             startedAt?: null | string;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         ConversationDetails: {
             /** Format: uuid */
@@ -10947,6 +11500,11 @@ export interface components {
             /** Format: uuid */
             replacesLineId?: null | string;
             kind?: components["schemas"]["PurchaseLineKind"];
+            /** Format: uuid */
+            plantId?: null | string;
+            seedStockDescription?: null | string;
+            /** @default false */
+            notForNursery: boolean;
         };
         CorrectionRequest: {
             /** Format: uuid */
@@ -11096,6 +11654,10 @@ export interface components {
             /** Format: uuid */
             suggestedPlantId?: null | string;
             plantMatches?: null | components["schemas"]["MatchedPlant"][];
+            suggestedCommonName?: null | string;
+            suggestedVariety?: null | string;
+            suggestedCategory?: null | string;
+            suggestedVatBand?: null | components["schemas"]["VatBand"];
         };
         DraftSeedDetails: {
             plantQuery: string;
@@ -11106,6 +11668,11 @@ export interface components {
             /** Format: date */
             sowBy: null | string;
             unsureFields: string[];
+            displayName?: null | string;
+            supplierCode?: null | string;
+            inlinePassport?: null | components["schemas"]["InlinePassportDetails"];
+            extraNotes?: null | string;
+            botanicalHint?: null | string;
         };
         EditBatchRequest: {
             /** Format: uuid */
@@ -11131,9 +11698,11 @@ export interface components {
             seedStockUsed?: null | number | string;
             /** @default false */
             updateSeedStockUsed: boolean;
+            purpose?: null | components["schemas"]["BatchPurpose"];
         };
         EditRefused: {
             problem: string;
+            message?: null | string;
         };
         EmailActionProblem: {
             problem: string;
@@ -11239,6 +11808,9 @@ export interface components {
             byPlace: components["schemas"]["GroupFigures"][];
             bySeason: components["schemas"]["GroupFigures"][];
         };
+        FilledFields: {
+            filled: string[];
+        };
         GerminatedRequest: {
             /** Format: uuid */
             eventId: string;
@@ -11291,6 +11863,7 @@ export interface components {
             potSizeName: null | string;
             details: components["schemas"]["JsonElement"];
             undone: boolean;
+            sown?: null | components["schemas"]["SeedSown"];
         };
         ImportField: {
             key: string;
@@ -11332,6 +11905,13 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        InlinePassportDetails: {
+            rawText: string;
+            botanicalName: null | string;
+            registrationNumber: null | string;
+            traceabilityCode: null | string;
+            originCountry: null | string;
         };
         InspectionCheck: {
             key: string;
@@ -11515,6 +12095,7 @@ export interface components {
         };
         IssueRefused: {
             problem: string;
+            message?: null | string;
         };
         JobAdded: {
             /** Format: uuid */
@@ -11643,6 +12224,14 @@ export interface components {
             lostTotal: number | string;
             /** Format: int32 */
             soldTotal: number | string;
+            sownAs?: null | components["schemas"]["SownMeasure"];
+            /** Format: double */
+            sownAmount?: null | number | string;
+            packetShare?: null | components["schemas"]["PacketShare"];
+            packetSays?: null | string;
+            /** Format: int32 */
+            sownQuantity?: null | number | string;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         LifecycleBranchChip: {
             /** Format: uuid */
@@ -11671,6 +12260,9 @@ export interface components {
             /** Format: uuid */
             potSizeId: null | string;
             potSizeName: null | string;
+            /** @default false */
+            rough: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
         };
         LifecycleDetail: {
             summary: components["schemas"]["LifecycleSummary"];
@@ -11680,6 +12272,15 @@ export interface components {
             batches: components["schemas"]["LifecycleBatch"][];
             containers: components["schemas"]["LifecycleContainer"][];
             timeline: components["schemas"]["LifecycleTimelineItem"][];
+        };
+        LifecyclePlace: {
+            /** Format: uuid */
+            locationId: string;
+            name: string;
+            path: string;
+            /** Format: int32 */
+            trays: number | string;
+            media: null | components["schemas"]["TimelineLocationMedia"];
         };
         /** @enum {unknown} */
         LifecycleSegment: "Office" | "Growing";
@@ -11750,6 +12351,15 @@ export interface components {
             /** @default false */
             needsSeedPassport: boolean;
             seedStatus?: null | string;
+            purpose?: null | components["schemas"]["BatchPurpose"];
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
+            parentBatchCode?: null | string;
+            places?: null | components["schemas"]["LifecyclePlace"][];
+            /** @default false */
+            onPlantHealthHold: boolean;
         };
         LifecycleTimelineItem: {
             id: string;
@@ -11779,6 +12389,19 @@ export interface components {
             editKind: null | string;
             actionNeeded: null | string;
             branches: components["schemas"]["LifecycleBranchChip"][];
+            stockBalanceAfter?: null | string;
+            packetProgress?: null | string;
+            /** @default false */
+            isUnmeasuredSowing: boolean;
+            healthOutcome?: null | string;
+            /** @default false */
+            canUndo: boolean;
+            /** Format: uuid */
+            purchaseId?: null | string;
+            /** Format: uuid */
+            receiptId?: null | string;
+            locationMedia?: null | components["schemas"]["TimelineLocationMedia"];
+            adjustmentKind?: null | components["schemas"]["SeedStockAdjustmentKind"];
         };
         /** @enum {unknown} */
         LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
@@ -11792,6 +12415,11 @@ export interface components {
             vat: number | string;
             isPlants?: null | boolean;
             kind?: components["schemas"]["PurchaseLineKind"];
+            /** Format: uuid */
+            plantId?: null | string;
+            seedStockDescription?: null | string;
+            /** @default false */
+            notForNursery: boolean;
         };
         LineResponse: {
             /** Format: uuid */
@@ -11809,6 +12437,11 @@ export interface components {
             kind: components["schemas"]["PurchaseLineKind"];
             /** Format: uuid */
             seedStockId?: null | string;
+            /** @default false */
+            notForNursery: boolean;
+        };
+        LineUseRequest: {
+            notForNursery: boolean;
         };
         LinkBatchRefused: {
             reason: string;
@@ -11847,7 +12480,7 @@ export interface components {
             speciesId: string;
         };
         /** @enum {unknown} */
-        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area";
+        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area" | "SeedStore" | "SeedBox";
         LocationRequest: {
             name: string;
             kind: components["schemas"]["LocationKind"];
@@ -11978,6 +12611,18 @@ export interface components {
             /** Format: int32 */
             unpaidInvoices: number | string;
             vatRegistered: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            notForNurseryLeftOut: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            notForNurseryLeftOutNet: number | string;
+            /** @default false */
+            countsNotForNursery: boolean;
         };
         MoneyTotals: {
             taken: components["schemas"]["MoneyPair"];
@@ -12092,9 +12737,27 @@ export interface components {
             authorisationRenewsOn?: null | string;
             /** @default false */
             setsRenewal: boolean;
+            countNotForNurserySpending?: null | boolean;
         };
         /** @enum {unknown} */
         NurseryFeature: "Climate" | "PlacesMap" | "Passports" | "MotherPlants" | "Jobs" | "Invoices" | "Purchases" | "BatchPhotos" | "BenchStations" | "Assistant" | "Costs" | "TraySales";
+        OtherSizeCreated: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+        };
+        OtherTraySize: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: int32 */
+            quantity: number | string;
+            /** Format: double */
+            trays: number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+        };
         OutlineRequest: {
             points: null | (number | string)[][];
             /** @default false */
@@ -12158,6 +12821,22 @@ export interface components {
         PackageRequest: {
             lines: components["schemas"]["ConsignmentLineRequest"][];
         };
+        PacketFields: {
+            /** Format: date */
+            sowBy?: null | string;
+            /** Format: int32 */
+            seedsPerPacket?: null | number | string;
+            packetSays?: null | string;
+            sourceReference?: null | string;
+        };
+        PacketPhoto: {
+            /** Format: uuid */
+            id: string;
+            isMain: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            canRemove: boolean;
+        };
         /** @enum {unknown} */
         PacketShare: "Whole" | "Half" | "Part" | null;
         PaidRequest: {
@@ -12169,6 +12848,10 @@ export interface components {
             /** Format: uuid */
             suggestedPlantId: null | string;
             plantMatches: components["schemas"]["MatchedPlant"][];
+            suggestedCommonName?: null | string;
+            suggestedVariety?: null | string;
+            suggestedCategory?: null | string;
+            suggestedVatBand?: null | components["schemas"]["VatBand"];
         };
         ParseSeedLinesRequest: {
             descriptions: string[];
@@ -12292,6 +12975,10 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {unknown} */
+        PictureSize: "Small" | "Medium" | null;
+        /** @enum {unknown} */
+        PictureSource: "Packet" | "Plant" | "Species";
         PlaceClimate: {
             /** Format: uuid */
             locationId: string;
@@ -12405,9 +13092,10 @@ export interface components {
             prices: null | components["schemas"]["PlantPriceDto"][];
             vatBand?: components["schemas"]["VatBand"];
             botanicalName?: null | string;
+            commonName?: null | string;
         };
         /** @enum {unknown} */
-        PlantHealthOutcome: "Clear" | "Suspected" | "Released" | null;
+        PlantHealthOutcome: "Clear" | "Suspected" | "Released" | "MinorProblem" | null;
         PlantHealthRequest: {
             /** Format: uuid */
             eventId: string;
@@ -12618,6 +13306,14 @@ export interface components {
             locationId: null | string;
             notCounted: boolean;
             sown?: null | components["schemas"]["SeedSown"];
+            purpose?: components["schemas"]["BatchPurpose"];
+            containerKind?: components["schemas"]["ContainerKind"];
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         /** @enum {unknown} */
         ProductionStage: "Sown" | "Cuttings" | "BoughtIn" | "Germinated" | "PrickedOut" | "PottedOn" | "Ready" | null;
@@ -12629,6 +13325,7 @@ export interface components {
         PurchaseLineKind: "Seed" | "Plants" | "Sundries";
         PurchaseRefused: {
             reason: string;
+            message?: null | string;
         };
         PurchaseRequest: {
             /** Format: uuid */
@@ -12663,6 +13360,11 @@ export interface components {
             /** @default false */
             supplierHasLogo: boolean;
             receipts?: null | components["schemas"]["ReceiptSummary"][];
+            /** Format: date-time */
+            voidedAt?: null | string;
+            voidedByName?: null | string;
+            voidReason?: null | string;
+            corrected?: boolean;
         };
         PurchaseSource: {
             /** Format: uuid */
@@ -12673,6 +13375,21 @@ export interface components {
             shared: boolean;
             equally: boolean;
             share: components["schemas"]["MoneyPair"];
+        };
+        PutAwayRefused: {
+            problem: string;
+            seedStockIds: string[];
+        };
+        PutAwayRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            locationId: string;
+            seedStockIds: string[];
+        };
+        PutAwayResult: {
+            /** Format: int32 */
+            count: number | string;
         };
         QrCode: {
             svg: string;
@@ -12717,6 +13434,12 @@ export interface components {
             details: components["schemas"]["JsonElement"];
             lines: components["schemas"]["RecentLine"][];
             recordedBy: null | string;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+            /** Format: int32 */
+            cellsUsed?: null | number | string;
         };
         RecentLine: {
             /** Format: uuid */
@@ -12931,6 +13654,7 @@ export interface components {
             cost: null | number | string;
             /** Format: date-time */
             at: string;
+            askedFrom?: null | string;
         };
         SaveEmailSettingsRequest: {
             smtpHost: null | string;
@@ -12965,6 +13689,17 @@ export interface components {
             /** Format: int32 */
             from: number | string;
         };
+        SeedParentBatchOption: {
+            /** Format: uuid */
+            id: string;
+            traceabilityCode: string;
+            /** Format: uuid */
+            plantId: string;
+            plantName: string;
+            purpose: components["schemas"]["BatchPurpose"];
+            /** Format: date-time */
+            createdAt: string;
+        };
         SeedPassportDetails: {
             /** Format: date */
             receivedOn: string;
@@ -12976,6 +13711,11 @@ export interface components {
         };
         /** @enum {unknown} */
         SeedPassportRequirement: "NotRequired" | "NeedsReview" | "Required";
+        SeedPicture: {
+            source: components["schemas"]["PictureSource"];
+            /** Format: uuid */
+            photoId: null | string;
+        };
         SeedSown: {
             sownAs: components["schemas"]["SownMeasure"];
             /** Format: double */
@@ -12995,7 +13735,7 @@ export interface components {
             recordedAt: string;
         };
         /** @enum {unknown} */
-        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm";
+        SeedStockAdjustmentKind: "Discard" | "Finish" | "Adjust" | "Confirm" | null;
         SeedStockBalanceConfirmed: {
             /** Format: uuid */
             seedStockId: string;
@@ -13038,6 +13778,7 @@ export interface components {
         };
         SeedStockRefused: {
             problem: string;
+            message?: null | string;
         };
         SeedStockResponse: {
             /** Format: uuid */
@@ -13090,6 +13831,19 @@ export interface components {
             acquiredOn: null | string;
             /** Format: date-time */
             createdAt: string;
+            /** @default false */
+            isClosed: boolean;
+            /** @default false */
+            balanceConfirmed: boolean;
+            /** Format: double */
+            purchaseLineQuantity?: null | number | string;
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
+            parentBatchCode?: null | string;
+            locationPath?: null | string;
+            picture?: null | components["schemas"]["SeedPicture"];
         };
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
@@ -13319,6 +14073,11 @@ export interface components {
             seedStockUsed?: null | number | string;
             /** @default false */
             leaveSeedStockUnmeasured: boolean;
+            purpose?: components["schemas"]["BatchPurpose"];
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";
@@ -13331,6 +14090,8 @@ export interface components {
         StatusRequest: {
             status: components["schemas"]["ReceivedPassportStatus"];
         };
+        /** Format: binary */
+        Stream: string;
         SupplierRegistrationsRequest: {
             passportRegistrationNumber: null | string;
             otherRegistrations: null | string;
@@ -13427,6 +14188,26 @@ export interface components {
             /** Format: double */
             taken: number | string;
             fromTrays: components["schemas"]["MoneyPair"];
+        };
+        TimelineLocationMedia: {
+            /** Format: uuid */
+            locationId: string;
+            locationName: string;
+            locationPath: string;
+            kind: components["schemas"]["LocationKind"];
+            /** Format: uuid */
+            photoId: null | string;
+            photoFromParent: boolean;
+            onPicture: boolean;
+            mapShapes: components["schemas"]["TimelineMapShape"][];
+            photoSourceName?: null | string;
+        };
+        TimelineMapShape: {
+            /** Format: uuid */
+            locationId: string;
+            kind: components["schemas"]["LocationKind"];
+            highlighted: boolean;
+            points: (number | string)[][];
         };
         TraceBatchLink: {
             /** Format: uuid */
@@ -13570,6 +14351,15 @@ export interface components {
             leftInTray?: null | number | string;
             /** Format: uuid */
             countEventId?: null | string;
+            /** @default false */
+            leftRough: boolean;
+            /** @default false */
+            keepUncounted: boolean;
+            /** Format: double */
+            trays?: null | number | string;
+            /** Format: int32 */
+            cellsPerTray?: null | number | string;
+            otherSizes?: null | components["schemas"]["OtherTraySize"][];
         };
         TreatmentChoices: {
             products: string[];
@@ -13609,6 +14399,11 @@ export interface components {
             originCountry: string;
             supplierDocumentRef?: null | string;
             notes?: null | string;
+            syncPurchaseLineQuantity?: null | boolean;
+            /** @default false */
+            ownSavedSeed: boolean;
+            /** Format: uuid */
+            parentBatchId?: null | string;
         };
         UsePictureRequest: {
             use: boolean;
@@ -13646,6 +14441,9 @@ export interface components {
             reduced: number | string;
             changes: components["schemas"]["VatRateHistory"][];
         };
+        VoidRequest: {
+            reason: null | string;
+        };
         WorkRecorded: {
             /** Format: uuid */
             eventId: string;
@@ -13654,6 +14452,7 @@ export interface components {
         };
         WorkRefused: {
             problem: string;
+            message?: null | string;
         };
         YourSpend: {
             /** Format: double */

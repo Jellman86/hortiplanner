@@ -93,6 +93,7 @@ internal static partial class AssistantTools
         return new
         {
             item = ShapeSeedSummary(item, refs, today, context),
+            packetPhotoCount = await context.Db.SeedStockPhotos.CountAsync(photo => photo.SeedStockId == id, context.Cancellation),
             packetSays = item.PacketSays,
             seedsPerPacket = item.SeedsPerPacket,
             notes = item.Notes,
@@ -147,6 +148,7 @@ internal static partial class AssistantTools
         || ContainsIgnoreCase(item.Description, query)
         || ContainsIgnoreCase(item.SupplierName, query)
         || ContainsIgnoreCase(item.LocationName, query)
+        || ContainsIgnoreCase(item.LocationPath, query)
         || ContainsIgnoreCase(safeSourceRef, query)
         || ContainsIgnoreCase(item.Notes, query);
 
@@ -214,6 +216,7 @@ internal static partial class AssistantTools
         }
 
         if (!context.FeaturesOff.Contains(NurseryFeature.Passports)
+            && !item.OwnSavedSeed
             && item.PassportRequirement == Passports.SeedPassportRequirement.Required
             && !item.HasValidPassport)
         {
@@ -258,9 +261,14 @@ internal static partial class AssistantTools
             botanicalName = item.BotanicalName,
             description = item.Description,
             supplier = item.SupplierName,
+            item.LocationId,
             location = item.LocationName,
+            picture = item.Picture is { } picture ? new { source = picture.Source.ToString(), picture.PhotoId } : null,
+            item.LocationPath,
             status = item.Status.ToString(),
             unit = item.Unit.ToString(),
+            initialAmount = item.InitialAmount,
+            usedAmount = item.UsedAmount,
             remainingAmount = item.RemainingAmount,
             remainingUncertain = item.RemainingUncertain,
             remainingDisplay,
@@ -268,11 +276,15 @@ internal static partial class AssistantTools
             lot,
             sowBy = item.SowBy?.ToString("yyyy-MM", CultureInfo.InvariantCulture),
             originCountry = item.OriginCountry,
+            ownSavedSeed = item.OwnSavedSeed,
+            parentBatchId = item.ParentBatchId,
+            parentBatchCode = item.ParentBatchCode,
             passportRequirement = context.FeaturesOff.Contains(NurseryFeature.Passports) ? null : item.PassportRequirement.ToString(),
             hasValidPassport = context.FeaturesOff.Contains(NurseryFeature.Passports) ? (bool?)null : item.HasValidPassport,
             needsCheckingReasons = reasons,
             // Business / financial fields strictly present only when ShareBusinessData is active.
             purchaseId = context.ShareBusinessData ? item.PurchaseId : null,
+            purchaseLineQuantity = context.ShareBusinessData ? item.PurchaseLineQuantity : null,
             supplierDocumentRef = context.ShareBusinessData ? item.SupplierDocumentRef : null,
             netCost = context.ShareBusinessData ? item.NetCost : null,
             vat = context.ShareBusinessData ? item.Vat : null,

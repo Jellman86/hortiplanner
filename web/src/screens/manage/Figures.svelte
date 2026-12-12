@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
   import { lossWords } from "../../lib/losses";
   import { onMount } from "svelte";
@@ -154,13 +155,15 @@
       figures = (await api.GET("/api/figures")).data ?? null;
     }, setProblem),
   );
+  const subject = $derived(aboutFigures());
+  describePage(() => ({ page: "Figures", about: subject, showing: null }));
 </script>
 
 <main class="page-wide">
   <h1>Figures</h1>
   <HubNav page="figures" />
   <div class="row">
-    <AskAboutButton about={aboutFigures()} {onAsk} />
+    <AskAboutButton about={subject} {onAsk} />
   </div>
 
   {#if isOn("Costs")}

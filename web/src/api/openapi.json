@@ -466,11 +466,225 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/photos": {
+      "get": {
+        "tags": [
+          "SeedStockPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PacketPhoto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SeedStockPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacketPhoto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "413": {
+            "description": "Payload Too Large"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
+          }
+        }
+      }
+    },
+    "/api/seed-stock-photos/{id}": {
+      "get": {
+        "tags": [
+          "SeedStockPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "SeedStockPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/seed-stock-photos/{id}/main": {
+      "put": {
+        "tags": [
+          "SeedStockPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -2915,6 +3129,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PictureSize"
+            }
           }
         ],
         "responses": {
@@ -3092,6 +3313,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConfirmXylellaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plants/auto-check-xylella": {
+      "post": {
+        "tags": [
+          "CatalogueEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCheckXylellaResponse"
                 }
               }
             }
@@ -3654,6 +3894,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -4598,8 +4848,24 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
           }
         }
       }
@@ -4620,6 +4886,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -5819,6 +6095,80 @@
         }
       }
     },
+    "/api/seed-stock/put-away": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutAwayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutAwayResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutAwayRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/parent-batches": {
+      "get": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "plantId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeedParentBatchOption"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seed-stock/{id}": {
       "get": {
         "tags": [
@@ -5876,6 +6226,62 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/{id}/fill-blanks": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PacketFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledFields"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
           },
           "409": {
             "description": "Conflict",
@@ -7669,9 +8075,75 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
-            "description": "OK"
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchases/{id}/lines/{lineId}/not-for-nursery": {
+      "post": {
+        "tags": [
+          "PurchaseLineUse"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineUseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -8641,6 +9113,17 @@
                 "$ref": "#/components/schemas/SetSeedStockCostRequest"
               }
             ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9097,6 +9580,24 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "page": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showing": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "screenKind": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9238,6 +9739,49 @@
           },
           "canAskBusinessData": {
             "type": "boolean"
+          }
+        }
+      },
+      "AutoCheckXylellaResponse": {
+        "required": [
+          "updatedCount",
+          "hostCount",
+          "nonHostCount",
+          "remainingUncheckedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "updatedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hostCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nonHostCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remainingUncheckedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -9586,6 +10130,9 @@
           "seedStockRemainingUncertain": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -9684,6 +10231,14 @@
             "type": "boolean"
           }
         }
+      },
+      "BatchPurpose": {
+        "enum": [
+          "ForSale",
+          "DisplayOrSeedSaving",
+          "PersonalUse"
+        ],
+        "default": "ForSale"
       },
       "BatchSource": {
         "enum": [
@@ -9910,6 +10465,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/TraceTotals"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -10461,6 +11019,15 @@
           "countedSince": {
             "type": "boolean",
             "default": false
+          },
+          "otherSizes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OtherSizeCreated"
+            }
           }
         }
       },
@@ -10468,7 +11035,8 @@
         "enum": [
           "Tray",
           "PotGroup",
-          "BenchLot"
+          "BenchLot",
+          "GardenBed"
         ]
       },
       "ContainerLine": {
@@ -10535,6 +11103,19 @@
           "costMissing": {
             "type": "boolean",
             "default": false
+          },
+          "sownOriginally": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedSown"
+              }
+            ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -10618,6 +11199,33 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cellsUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10764,6 +11372,23 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11390,6 +12015,34 @@
             "items": {
               "$ref": "#/components/schemas/MatchedPlant"
             }
+          },
+          "suggestedCommonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVariety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVatBand": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VatBand"
+              }
+            ]
           }
         }
       },
@@ -11440,6 +12093,40 @@
             "items": {
               "type": "string"
             }
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inlinePassport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InlinePassportDetails"
+              }
+            ]
+          },
+          "extraNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "botanicalHint": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11555,6 +12242,16 @@
           "updateSeedStockUsed": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchPurpose"
+              }
+            ]
           }
         }
       },
@@ -11566,6 +12263,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12036,6 +12739,20 @@
           }
         }
       },
+      "FilledFields": {
+        "required": [
+          "filled"
+        ],
+        "type": "object",
+        "properties": {
+          "filled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "GerminatedRequest": {
         "required": [
           "eventId",
@@ -12246,6 +12963,16 @@
           },
           "undone": {
             "type": "boolean"
+          },
+          "sown": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedSown"
+              }
+            ]
           }
         }
       },
@@ -12410,6 +13137,45 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "InlinePassportDetails": {
+        "required": [
+          "rawText",
+          "botanicalName",
+          "registrationNumber",
+          "traceabilityCode",
+          "originCountry"
+        ],
+        "type": "object",
+        "properties": {
+          "rawText": {
+            "type": "string"
+          },
+          "botanicalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "traceabilityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originCountry": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13156,6 +13922,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13695,6 +14467,53 @@
               "string"
             ],
             "format": "int32"
+          },
+          "sownAs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SownMeasure"
+              }
+            ]
+          },
+          "sownAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "packetShare": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PacketShare"
+              }
+            ]
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sownQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -13817,6 +14636,13 @@
               "null",
               "string"
             ]
+          },
+          "rough": {
+            "type": "boolean",
+            "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
           }
         }
       },
@@ -13868,6 +14694,46 @@
             "items": {
               "$ref": "#/components/schemas/LifecycleTimelineItem"
             }
+          }
+        }
+      },
+      "LifecyclePlace": {
+        "required": [
+          "locationId",
+          "name",
+          "path",
+          "trays",
+          "media"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "media": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineLocationMedia"
+              }
+            ]
           }
         }
       },
@@ -14186,6 +15052,46 @@
               "null",
               "string"
             ]
+          },
+          "purpose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BatchPurpose"
+              }
+            ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentBatchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "places": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LifecyclePlace"
+            }
+          },
+          "onPlantHealthHold": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14337,6 +15243,66 @@
             "items": {
               "$ref": "#/components/schemas/LifecycleBranchChip"
             }
+          },
+          "stockBalanceAfter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "packetProgress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnmeasuredSowing": {
+            "type": "boolean",
+            "default": false
+          },
+          "healthOutcome": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canUndo": {
+            "type": "boolean",
+            "default": false
+          },
+          "purchaseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receiptId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationMedia": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimelineLocationMedia"
+              }
+            ]
+          },
+          "adjustmentKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedStockAdjustmentKind"
+              }
+            ]
           }
         }
       },
@@ -14398,6 +15364,23 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PurchaseLineKind"
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seedStockDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14466,6 +15449,21 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "notForNursery": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "LineUseRequest": {
+        "required": [
+          "notForNursery"
+        ],
+        "type": "object",
+        "properties": {
+          "notForNursery": {
+            "type": "boolean"
           }
         }
       },
@@ -14584,7 +15582,9 @@
           "StandingBed",
           "ColdFrame",
           "SalesArea",
-          "Area"
+          "Area",
+          "SeedStore",
+          "SeedBox"
         ]
       },
       "LocationRequest": {
@@ -15151,6 +16151,28 @@
           },
           "vatRegistered": {
             "type": "boolean"
+          },
+          "notForNurseryLeftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "notForNurseryLeftOutNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
+          },
+          "countsNotForNursery": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -15614,6 +16636,12 @@
           "setsRenewal": {
             "type": "boolean",
             "default": false
+          },
+          "countNotForNurserySpending": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -15632,6 +16660,66 @@
           "Costs",
           "TraySales"
         ]
+      },
+      "OtherSizeCreated": {
+        "required": [
+          "eventId",
+          "containerId",
+          "labelCode"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "containerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "labelCode": {
+            "type": "string"
+          }
+        }
+      },
+      "OtherTraySize": {
+        "required": [
+          "eventId",
+          "quantity",
+          "trays"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "OutlineRequest": {
         "required": [
@@ -15910,6 +16998,64 @@
           }
         }
       },
+      "PacketFields": {
+        "type": "object",
+        "properties": {
+          "sowBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "seedsPerPacket": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "packetSays": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PacketPhoto": {
+        "required": [
+          "id",
+          "isMain",
+          "createdAt",
+          "canRemove"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isMain": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "canRemove": {
+            "type": "boolean"
+          }
+        }
+      },
       "PacketShare": {
         "enum": [
           "Whole",
@@ -15956,6 +17102,34 @@
             "items": {
               "$ref": "#/components/schemas/MatchedPlant"
             }
+          },
+          "suggestedCommonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVariety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedVatBand": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VatBand"
+              }
+            ]
           }
         }
       },
@@ -16444,6 +17618,20 @@
             "format": "uuid"
           }
         }
+      },
+      "PictureSize": {
+        "enum": [
+          "Small",
+          "Medium",
+          null
+        ]
+      },
+      "PictureSource": {
+        "enum": [
+          "Packet",
+          "Plant",
+          "Species"
+        ]
       },
       "PlaceClimate": {
         "required": [
@@ -16973,6 +18161,12 @@
               "null",
               "string"
             ]
+          },
+          "commonName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16981,6 +18175,7 @@
           "Clear",
           "Suspected",
           "Released",
+          "MinorProblem",
           null
         ]
       },
@@ -17929,6 +19124,39 @@
                 "$ref": "#/components/schemas/SeedSown"
               }
             ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "containerKind": {
+            "$ref": "#/components/schemas/ContainerKind"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cellsUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -17971,6 +19199,12 @@
         "properties": {
           "reason": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18114,6 +19348,28 @@
             "items": {
               "$ref": "#/components/schemas/ReceiptSummary"
             }
+          },
+          "voidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "voidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voidReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "corrected": {
+            "type": "boolean"
           }
         }
       },
@@ -18147,6 +19403,66 @@
           },
           "share": {
             "$ref": "#/components/schemas/MoneyPair"
+          }
+        }
+      },
+      "PutAwayRefused": {
+        "required": [
+          "problem",
+          "seedStockIds"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "seedStockIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PutAwayRequest": {
+        "required": [
+          "requestId",
+          "locationId",
+          "seedStockIds"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seedStockIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PutAwayResult": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -18320,6 +19636,33 @@
               "null",
               "string"
             ]
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cellsUsed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -19243,6 +20586,12 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "askedFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19420,6 +20769,40 @@
           }
         }
       },
+      "SeedParentBatchOption": {
+        "required": [
+          "id",
+          "traceabilityCode",
+          "plantId",
+          "plantName",
+          "purpose",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantName": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SeedPassportDetails": {
         "required": [
           "receivedOn",
@@ -19460,6 +20843,25 @@
           "NeedsReview",
           "Required"
         ]
+      },
+      "SeedPicture": {
+        "required": [
+          "source",
+          "photoId"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/PictureSource"
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
       },
       "SeedSown": {
         "required": [
@@ -19547,7 +20949,8 @@
           "Discard",
           "Finish",
           "Adjust",
-          "Confirm"
+          "Confirm",
+          null
         ]
       },
       "SeedStockBalanceConfirmed": {
@@ -19716,6 +21119,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19958,6 +21367,56 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "isClosed": {
+            "type": "boolean",
+            "default": false
+          },
+          "balanceConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "purchaseLineQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "parentBatchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeedPicture"
+              }
+            ]
           }
         }
       },
@@ -20874,6 +22333,27 @@
           "leaveSeedStockUnmeasured": {
             "type": "boolean",
             "default": false
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -20914,6 +22394,10 @@
             "$ref": "#/components/schemas/ReceivedPassportStatus"
           }
         }
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "SupplierRegistrationsRequest": {
         "required": [
@@ -21335,6 +22819,94 @@
           },
           "fromTrays": {
             "$ref": "#/components/schemas/MoneyPair"
+          }
+        }
+      },
+      "TimelineLocationMedia": {
+        "required": [
+          "locationId",
+          "locationName",
+          "locationPath",
+          "kind",
+          "photoId",
+          "photoFromParent",
+          "onPicture",
+          "mapShapes"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "locationPath": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LocationKind"
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "photoFromParent": {
+            "type": "boolean"
+          },
+          "onPicture": {
+            "type": "boolean"
+          },
+          "mapShapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineMapShape"
+            }
+          },
+          "photoSourceName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimelineMapShape": {
+        "required": [
+          "locationId",
+          "kind",
+          "highlighted",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LocationKind"
+          },
+          "highlighted": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "format": "double"
+              }
+            }
           }
         }
       },
@@ -21894,6 +23466,41 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "leftRough": {
+            "type": "boolean",
+            "default": false
+          },
+          "keepUncounted": {
+            "type": "boolean",
+            "default": false
+          },
+          "trays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cellsPerTray": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otherSizes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OtherTraySize"
+            }
           }
         }
       },
@@ -22051,6 +23658,23 @@
               "null",
               "string"
             ]
+          },
+          "syncPurchaseLineQuantity": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "ownSavedSeed": {
+            "type": "boolean",
+            "default": false
+          },
+          "parentBatchId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -22186,6 +23810,20 @@
           }
         }
       },
+      "VoidRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "WorkRecorded": {
         "required": [
           "eventId"
@@ -22210,6 +23848,12 @@
         "properties": {
           "problem": {
             "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -22258,6 +23902,9 @@
     },
     {
       "name": "PlantPhotoEndpoints"
+    },
+    {
+      "name": "SeedStockPhotoEndpoints"
     },
     {
       "name": "PlantCardEndpoints"
@@ -22426,6 +24073,9 @@
     },
     {
       "name": "PurchaseEndpoints"
+    },
+    {
+      "name": "PurchaseLineUse"
     },
     {
       "name": "PurchaseCorrections"

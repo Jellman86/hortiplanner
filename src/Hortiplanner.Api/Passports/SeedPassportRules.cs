@@ -89,9 +89,9 @@ internal static partial class SeedPassportRules
         "potato",
     ];
 
-    internal static SeedPassportRequirement Evaluate(string? botanicalName, string? commonName, string? description = null)
+    internal static SeedPassportRequirement Evaluate(string? botanicalName, string? commonName, string? description = null, string? notes = null)
     {
-        if (HasRegulatedDescription(description))
+        if (HasRegulatedDescription(description) || HasRegulatedDescription(notes))
         {
             return SeedPassportRequirement.Required;
         }

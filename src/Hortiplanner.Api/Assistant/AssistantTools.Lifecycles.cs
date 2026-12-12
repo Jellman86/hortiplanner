@@ -79,10 +79,12 @@ internal static partial class AssistantTools
             containers = detail.Containers.Select(container => new
             {
                 tray = container.LabelCode,
-                kind = container.Kind.ToString(),
+                kind = FormatContainerKind(container.Kind),
                 batch = container.TraceabilityCode,
+                purpose = FormatBatchPurpose(container.Purpose),
                 quantity = container.NotCounted ? (int?)null : container.Quantity,
                 notCounted = container.NotCounted,
+                rough = container.Rough,
                 stage = container.Stage?.ToString(),
                 place = container.LocationName,
                 pot = container.PotSizeName,
@@ -97,8 +99,10 @@ internal static partial class AssistantTools
             batchId = batch.BatchId,
             code = batch.TraceabilityCode,
             plant = batch.PlantName,
+            purpose = FormatBatchPurpose(batch.Purpose),
             source = batch.Source.ToString(),
             startedAt = batch.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            sown = FormatBatchSown(batch),
             seedStockUsed = batch.SeedStockUsed,
             originCountry = batch.OriginCountry,
             lot = batch.SourceReference,
@@ -109,6 +113,11 @@ internal static partial class AssistantTools
             lostTotal = batch.LostTotal,
             soldTotal = batch.SoldTotal,
         }).ToList();
+
+    private static string? FormatBatchSown(LifecycleBatch batch) =>
+        batch.SownQuantity is { } qty and > 0
+            ? $"{qty} seeds"
+            : DescribeSeedSown(true, SeedSown.For(true, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays));
 
     private static List<object> ShapeLifecycleTimeline(IReadOnlyList<LifecycleTimelineItem> items, ToolContext context)
     {
@@ -123,11 +132,14 @@ internal static partial class AssistantTools
                 stage = item.StageLabel,
                 headline = item.Headline,
                 delta = item.Delta,
+                packetProgress = item.PacketProgress,
+                stockBalanceAfter = item.StockBalanceAfter,
                 detail = !context.ShareBusinessData && item.Kind == LifecycleTimelineKind.Purchase
                     ? "Linked supplier purchase recorded"
                     : item.Detail,
                 batch = item.TraceabilityCode,
                 tray = item.ContainerLabel,
+                place = item.LocationMedia?.LocationPath,
                 costAmount = context.ShareBusinessData ? item.CostAmount : null,
                 actionNeeded = item.ActionNeeded,
             })
@@ -152,7 +164,11 @@ internal static partial class AssistantTools
             title = LifecycleTitle(summary),
             botanicalName = summary.BotanicalName,
             stage = summary.Stage.ToString(),
+            purpose = summary.Purpose is { } purpose ? FormatBatchPurpose(purpose) : null,
             source = summary.Source?.ToString(),
+            ownSavedSeed = summary.OwnSavedSeed,
+            parentBatchId = summary.ParentBatchId,
+            parentBatchCode = summary.ParentBatchCode,
             supplier = summary.SupplierName,
             lot = summary.SourceReference,
             originCountry = summary.OriginCountry,
@@ -175,6 +191,8 @@ internal static partial class AssistantTools
             soldTotal = summary.SoldTotal,
             notCounted = summary.NotCounted,
             trays = summary.ContainerLabels,
+            growingIn = summary.Places?.Select(place => new { place = place.Path, trays = place.Trays }),
+            onPlantHealthHold = passportsOn ? summary.OnPlantHealthHold : (bool?)null,
             batches = summary.TraceabilityCodes,
             startedAt = summary.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             latestActivityAt = summary.LatestActivityAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),

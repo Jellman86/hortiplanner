@@ -12,6 +12,8 @@ const outlineColours: Record<PlaceKind, string> = {
   ColdFrame: "#ff9ccb",
   StandingBed: "#c6eb7e",
   Area: "#c6eb7e",
+  SeedBox: "#d8b580",
+  SeedStore: "#edce95",
   SalesArea: "#ffd479",
 };
 

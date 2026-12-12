@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Clock from "@lucide/svelte/icons/clock";
@@ -38,8 +39,13 @@
   import type { Schemas } from "../../lib/types";
   import { rememberedContainer } from "../../lib/offline";
   import { recordWork, waitingFor } from "../../lib/queue";
+  import {
+    batchPurposeBadge,
+    containerKindLabel,
+    isBatchForSale,
+  } from "../../lib/batchPurpose";
   import { stageLabel, timeAtStage } from "../../lib/production";
-  import { seedAmount } from "../../lib/sowing";
+  import { seedAmount, seedOnly } from "../../lib/sowing";
   import {
     actionLabels,
     describeHistory,
@@ -65,7 +71,9 @@
   import Passports from "./Passports.svelte";
   import PlantHealth from "./PlantHealth.svelte";
   import Transfer from "./Transfer.svelte";
+  import type { MadeTray } from "../../lib/traySizes";
   import Treat from "./Treat.svelte";
+  import { trayLayoutText } from "../../lib/trayLayout";
 
   let {
     label,
@@ -86,12 +94,28 @@
     onPurchases?: () => void;
     /** Only for the owner: opens Settings, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
-    onDone: (message: string, eventId: string, newLabel?: string) => void;
+    onDone: (
+      message: string,
+      eventId: string,
+      newLabel?: string,
+      madeTrays?: MadeTray[],
+    ) => void;
     onCancel: () => void;
     onNotFound: (message: string) => void;
   } = $props();
 
   let container = $state<Schemas["ContainerResponse"] | null>(null);
+  const layoutText = $derived(
+    container
+      ? trayLayoutText(
+          container.trays == null ? null : Number(container.trays),
+          container.cellsPerTray == null
+            ? null
+            : Number(container.cellsPerTray),
+          container.cellsUsed,
+        )
+      : null,
+  );
   let history = $state<HistoryEntry[]>([]);
   let health = $state<Schemas["PlantHealthStatus"] | null>(null);
   let action = $state<TrayAction | null>(null);
@@ -291,6 +315,7 @@
   // The tray asks only while nobody has answered, here or in a cost still waiting on this device.
   const asksCost = (line: Schemas["ContainerLine"]) =>
     line.costMissing &&
+    isBatchForSale(line.purpose) &&
     isOn("Costs") &&
     !waitingFor(`/api/batches/${line.batchId}/costs`);
 
@@ -488,6 +513,12 @@
       problem = outcomeProblem(outcome);
     }
   }
+  const subject = $derived(container ? aboutTray(container.labelCode) : null);
+  describePage(() => ({
+    page: container ? `Tray ${container.labelCode}` : undefined,
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 {#if !container}
@@ -515,7 +546,14 @@
 {:else if action === "note"}
   <Note {container} {when} {onDone} onCancel={back} />
 {:else if action === "sold" && isOn("TraySales")}
-  <Sell {container} {when} owner={!!onTrace} {onDone} onCancel={back} />
+  <Sell
+    {container}
+    {when}
+    owner={!!onTrace}
+    {onDone}
+    onCancel={back}
+    onCount={() => choose("count")}
+  />
 {:else}
   <main class="tray">
     <div class="detail-top">
@@ -532,10 +570,15 @@
       <div class="plant-title">
         <h1>{container.labelCode}</h1>
         <p class="muted">
-          {container.locationName ?? "No place recorded"}{container.potSizeName
+          {#if container.kind !== "Tray"}{containerKindLabel(container.kind)} ·
+          {/if}{container.locationName ??
+            "No place recorded"}{container.potSizeName
             ? ` · ${container.potSizeName}`
             : ""}
         </p>
+        {#if layoutText}
+          <p class="muted" data-testid="tray-layout">{layoutText}.</p>
+        {/if}
       </div>
       {#if container.stage && container.contents.length > 0}
         <ul class="tags">
@@ -699,8 +742,19 @@
                     {/if}
                     {plantName(line.commonName, line.variety)}
                   </p>
-                  <span class="muted credit">Batch {line.traceabilityCode}</span
-                  >
+                  <span class="muted credit">
+                    Batch {line.traceabilityCode}
+                    {#if batchPurposeBadge(line.purpose)}
+                      · <span class="badge"
+                        >{batchPurposeBadge(line.purpose)}</span
+                      >
+                    {/if}
+                  </span>
+                  {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
+                    <span class="muted credit"
+                      >Originally sown: {seedOnly(line.sownOriginally)}</span
+                    >
+                  {/if}
                   {#if asksCost(line)}
                     <div class="card caution stack tight">
                       <p>
@@ -856,7 +910,7 @@
                 )}"
                 label="Print label"
               />
-              <AskAboutButton about={aboutTray(container.labelCode)} {onAsk} />
+              <AskAboutButton about={subject!} {onAsk} />
             </section>
 
             {#if history.length > 0}

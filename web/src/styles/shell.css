@@ -814,3 +814,479 @@ button.danger:hover:not(:disabled) {
 .calendar-grid button:disabled {
   opacity: 0.35;
 }
+
+/* + New: one grouped list of things to start, as a menu under the bar along the top on a desk, a sheet from the bottom
+   on a phone, and a card on Record work. The button in the bar is for a desk: a phone has + New in its bottom bar. */
+.topbar-tools > .topbar-new {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .topbar-tools > .topbar-new {
+    display: inline-flex;
+    padding: 0 0.52rem 0 0.7rem;
+  }
+
+  .topbar-tools > .topbar-new[aria-expanded="true"],
+  .topbar-tools > .topbar-new[aria-expanded="true"]:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    color: var(--primary);
+  }
+}
+
+/* As wide as its groups need, so each hint stays on one line and someone who only sees Growing gets one column. */
+.new-menu {
+  position: fixed;
+  inset: var(--new-top) max(0.75rem, var(--new-right)) auto auto;
+  width: min(58rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - var(--new-top) - 0.75rem);
+  margin: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 22%),
+    0 2px 6px rgb(0 0 0 / 10%);
+}
+
+.new-menu[data-groups="2"] {
+  width: min(42rem, calc(100vw - 1.5rem));
+}
+
+.new-menu[data-groups="1"] {
+  width: min(23rem, calc(100vw - 1.5rem));
+}
+
+.new-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.new-menu-head h2 {
+  margin: 0;
+}
+
+.new-menu-groups {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.new-menu[data-groups="2"] .new-menu-groups {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.new-menu[data-groups="3"] .new-menu-groups {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 0.75fr);
+}
+
+.new-item-group {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.new-group-title {
+  margin: 0 0 0.05rem;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+button.new-item {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0.6rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.new-item svg {
+  flex: none;
+  margin-block-start: 0.15rem;
+  color: var(--primary);
+}
+
+.new-item span {
+  display: grid;
+  gap: 0.1rem;
+  line-height: 1.35;
+}
+
+.new-item small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.new-item-lists > .new-item {
+  align-items: center;
+}
+
+.new-item-lists > .new-item svg {
+  margin: 0;
+}
+
+.home-launchers {
+  gap: 1rem;
+}
+
+/* Two across where each name fits on its line, and one on the narrowest phones, so no word is broken in two. */
+.home-launchers .new-item-lists,
+.new-sheet .new-item-lists {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.home-launchers .new-item-lists .new-group-title,
+.new-sheet .new-item-lists .new-group-title {
+  grid-column: 1 / -1;
+}
+
+.new-menu.new-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0 1rem calc(0.9rem + env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.new-sheet::backdrop {
+  background: rgb(10 18 12 / 55%);
+}
+
+/* The sheet's name and its way out stay in view while the list scrolls on a short phone. */
+.new-sheet .new-menu-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -1rem;
+  padding: 0.6rem 0.6rem 0.4rem 1rem;
+  background: var(--surface);
+}
+
+.new-menu.new-sheet .new-menu-groups {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+/* The sheet sits inside the bottom bar, whose own buttons are small, stacked and flat. */
+.with-sidebar .bottom-nav .new-menu button.new-item {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 0.36rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 68%, var(--line));
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  box-shadow: var(--shadow);
+}
+
+.bottom-nav .new-item span {
+  white-space: normal;
+  font-size: inherit;
+}
+
+@media (hover: hover) {
+  .with-sidebar .bottom-nav .new-menu button.new-item:hover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  }
+}
+
+.with-sidebar .bottom-nav .new-menu button.new-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.with-sidebar .bottom-nav button.new-menu-close {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--text);
+}
+
+.ask-panel {
+  container: ask-panel / inline-size;
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+dialog.ask-panel:not([open]) {
+  display: none;
+}
+
+.ask-panel::backdrop {
+  background: rgb(15 27 20 / 24%);
+}
+
+:root:has(dialog.ask-panel[open]) {
+  overflow: hidden;
+}
+
+.ask-panel-header,
+.ask-panel-footer {
+  flex: none;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface);
+}
+
+.ask-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+}
+
+.ask-panel-footer {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.ask-panel-header h2,
+.ask-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ask-panel-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.ask-panel-actions {
+  margin-inline-start: auto;
+}
+
+.ask-panel-actions .link-button {
+  width: auto;
+  align-self: center;
+  padding-inline: 0.4rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.ask-panel-actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 639px) {
+  .ask-panel-actions span,
+  .ask-panel-header h2 svg {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
+}
+
+@container ask-panel (width < 365px) {
+  .ask-panel-actions span {
+    display: none;
+  }
+
+  .ask-panel-actions .link-button {
+    padding-inline: 0;
+  }
+}
+
+.ask-panel :is(button, .ask-camera, a.small-button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ask-panel .ask-context .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ask-panel .ask-context .icon-button:hover {
+  background: var(--accent-surface);
+}
+
+.ask-panel .ask-input :is(.ask-camera, .ask-send) {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+}
+
+/* Grows with the question rather than being dragged, and never crowds out the answer above it. */
+.ask-panel .ask-input textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 48px;
+  max-height: 30dvh;
+  resize: none;
+}
+
+.ask-panel .ask-composer {
+  position: static;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .ask-panel .ask-composer:has(.ask-context) {
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context):focus-within {
+    border-color: var(--focus);
+  }
+
+  .ask-panel .ask-composer:has(.ask-context) textarea {
+    border-color: transparent;
+  }
+}
+
+.ask-panel .ask-context {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.ask-panel .ask-context .pill {
+  padding: 0.3rem 0.25rem 0.3rem 0.65rem;
+  border: 0;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ask-panel .ask-context-photo {
+  margin-inline-start: 0.3rem;
+}
+
+.ask-panel .ask-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ask-panel-scroll > * {
+  flex: none;
+  margin: 0;
+}
+
+.ask-panel .ask-notice .row {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ask-panel-empty {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ask-panel-empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ask-panel .ask-answer {
+  padding: 0.8rem;
+}
+
+/* With a mouse, buttons inside an answer are smaller, so they sit in a sentence or a table without pushing it apart. */
+@media (pointer: fine) {
+  .ask-panel .ask-markdown :is(.ask-record, a.small-button) {
+    min-height: 2rem;
+  }
+}
+
+/* While the panel is open, the button that opened it shows it. */
+.topbar-ask[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+
+.ask-panel .ask-line {
+  scroll-margin-bottom: 0;
+}
+
+@media (max-width: 639.98px) {
+  .ask-panel {
+    width: 100%;
+    border: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .with-sidebar.ask-docked {
+    --ask-panel-width: clamp(340px, 30vw, 420px);
+  }
+
+  .with-sidebar.ask-docked .content {
+    margin-inline-end: var(--ask-panel-width);
+  }
+
+  .with-sidebar.ask-docked .topbar {
+    right: var(--ask-panel-width);
+  }
+
+  aside.ask-panel {
+    width: var(--ask-panel-width);
+  }
+}
+
+/* Beside the panel on a smaller desk the bar is as narrow as a tablet's, so its buttons go back to icons and leave the
+   breadcrumbs room. */
+@media (min-width: 1100px) and (max-width: 1399.98px) {
+  .with-sidebar.ask-docked :is(.topbar-words, .topbar-search-kbd) {
+    display: none;
+  }
+}

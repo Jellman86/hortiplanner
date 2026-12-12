@@ -7,6 +7,7 @@
   import { api } from "../../api/client";
   import { askRefusals, assistant, dollars } from "../../lib/assistant.svelte";
   import { isOn } from "../../lib/features.svelte";
+  import { toDataUrl } from "../../lib/packetPhoto";
   import { shrinkPhoto } from "../../lib/photo";
   import { sowByWords } from "../../lib/sowBy";
   import type { Schemas } from "../../lib/types";
@@ -18,7 +19,9 @@
   // when the person says so. Nothing is filled in or saved until then.
   let {
     onUse,
+    stock = false,
   }: {
+    stock?: boolean;
     /** The details to fill in, the photo, and whether to keep the photo with the batch. */
     onUse: (read: LabelRead, photo: Blob, keep: boolean) => void;
   } = $props();
@@ -114,15 +117,6 @@
 
   onDestroy(clear);
 
-  function toDataUrl(blob: Blob) {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
-  }
-
   async function chosen(event: Event) {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     (event.currentTarget as HTMLInputElement).value = "";
@@ -201,7 +195,7 @@
 
   function use() {
     if (read && photo) {
-      onUse(read, photo.blob, keep && isOn("BatchPhotos"));
+      onUse(read, photo.blob, keep && (stock || isOn("BatchPhotos")));
       read = null;
       problem = "";
       URL.revokeObjectURL(photo.url);
@@ -230,6 +224,7 @@
     <p class="visually-hidden" role="status">{said}</p>
     {#if !photo}
       <button
+        type="button"
         class="secondary"
         disabled={!online}
         onclick={() => input?.click()}
@@ -249,14 +244,15 @@
               Ask Hortiplanner is reading the packet. This usually takes a few
               seconds.
             </p>
-            <button class="secondary" onclick={stop}
+            <button type="button" class="secondary" onclick={stop}
               ><X size={18} aria-hidden="true" /> Stop reading</button
             >
           {:else if read?.readable}
             <h2>What the packet says</h2>
             <p class="muted">
-              Check each of these against the photo. Nothing is saved until you
-              start the batch.
+              Check each of these against the photo. Nothing is saved until you {stock
+                ? "save the seed stock"
+                : "start the batch"}.
             </p>
             <dl class="facts read-label-facts">
               {#each rows as row (row.field)}
@@ -279,10 +275,10 @@
                 </dd>
               {/each}
             </dl>
-            {#if isOn("BatchPhotos")}
+            {#if stock || isOn("BatchPhotos")}
               <label class="tick"
-                ><input type="checkbox" bind:checked={keep} /> Keep this photo with
-                the batch.</label
+                ><input type="checkbox" bind:checked={keep} /> Keep this photo
+                with {stock ? "the seed stock" : "the batch"}.</label
               >
             {/if}
             {#if cost > 0}
@@ -292,7 +288,7 @@
                   : `about ${dollars(cost)}`}.
               </p>
             {/if}
-            <button onclick={use}
+            <button type="button" onclick={use}
               ><Check size={18} aria-hidden="true" /> Use these details</button
             >
           {/if}
@@ -300,10 +296,13 @@
             <p class="problem" role="alert">{problem}</p>
           {/if}
           {#if !reading}
-            <button class="secondary" onclick={() => input?.click()}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => input?.click()}
               ><Camera size={18} aria-hidden="true" /> Take another photo</button
             >
-            <button class="secondary" onclick={clear}
+            <button type="button" class="secondary" onclick={clear}
               ><X size={18} aria-hidden="true" /> Carry on without the photo</button
             >
           {/if}

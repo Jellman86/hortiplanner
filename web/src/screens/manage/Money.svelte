@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import FileDown from "@lucide/svelte/icons/file-down";
   import Plus from "@lucide/svelte/icons/plus";
@@ -202,6 +203,8 @@
       await load();
     }, setProblem);
   };
+  const subject = $derived(aboutMoney());
+  describePage(() => ({ page: "Money", about: subject, showing: null }));
 </script>
 
 {#snippet takingActions(taking: Taking)}
@@ -233,7 +236,7 @@
       Track what the nursery has taken, spent and still owes across the seasons.
     </p>
     <div class="money-toolbar-actions">
-      <AskAboutButton about={aboutMoney()} {onAsk} />
+      <AskAboutButton about={subject} {onAsk} />
       <button
         type="button"
         aria-expanded={takingFormOpen}
@@ -372,6 +375,17 @@
         </div>
       {/if}
     </div>
+
+    {#if isOn("Purchases") && !summary.countsNotForNursery && Number(summary.notForNurseryLeftOut) > 0}
+      <p class="muted not-for-nursery-note">
+        {money(
+          vatMode === "ex"
+            ? Number(summary.notForNurseryLeftOutNet)
+            : Number(summary.notForNurseryLeftOut),
+        )} of items marked as not for the nursery is left out of spending. You can
+        count it in Nursery details.
+      </p>
+    {/if}
 
     <SeasonalCashChart
       series={ledger}
@@ -657,12 +671,6 @@
     .ledger-controls {
       grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
       gap: 1rem;
-    }
-  }
-
-  @container page (min-width: 60rem) {
-    .money-analytics:has(> :nth-child(2)) {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     }
   }
 </style>

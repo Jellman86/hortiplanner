@@ -329,4 +329,172 @@ public sealed class SeedCountingTests(PostgresFixture database)
         using var response = await nursery.Staff.PutAsJsonAsync(Route($"/api/batches/{batch}"), new { plantId = plant, source = "SeedLot", originCountry = "GB", sownAs, sownAmount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture) }, Cancellation);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Partial_prick_out_can_leave_uncounted_source_tray_uncounted_and_keep_sowing_history()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (_, batch, tray, label) = await SowAsync(nursery, "About", 232m);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/germinated", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow }));
+
+        using var transfer = await nursery.Staff.PostAsJsonAsync(
+            Route($"/api/containers/{tray}/transfer"),
+            new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, type = "PrickedOut", batchId = batch, quantity = 24, containerKind = "PotGroup", keepUncounted = true },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.Created, transfer.StatusCode);
+        var targetLabel = (await transfer.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("labelCode").GetString()!;
+
+        await AssertUncountedSourceAndTargetAsync(nursery.Staff, label, targetLabel, 24, 232);
+        await AssertSowingAndPrickoutRecordsAsync(nursery, batch, tray, label);
+        await AssertCountingSettlesAndBlocksKeepUncountedAsync(nursery.Staff, batch, tray, label);
+    }
+
+    private static async Task AssertUncountedSourceAndTargetAsync(HttpClient client, string sourceLabel, string targetLabel, int moved, decimal sownAmount)
+    {
+        var sourceLine = await LineAsync(client, sourceLabel);
+        Assert.True(sourceLine.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(0, sourceLine.GetProperty("quantity").GetInt32());
+        Assert.Equal("About", sourceLine.GetProperty("sown").GetProperty("sownAs").GetString());
+        Assert.Equal(sownAmount, sourceLine.GetProperty("sown").GetProperty("sownAmount").GetDecimal());
+        Assert.Equal(sownAmount, sourceLine.GetProperty("sownOriginally").GetProperty("sownAmount").GetDecimal());
+
+        var targetLine = await LineAsync(client, targetLabel);
+        Assert.False(targetLine.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(moved, targetLine.GetProperty("quantity").GetInt32());
+        Assert.Equal(JsonValueKind.Null, targetLine.GetProperty("sown").ValueKind);
+        Assert.Equal("About", targetLine.GetProperty("sownOriginally").GetProperty("sownAs").GetString());
+        Assert.Equal(sownAmount, targetLine.GetProperty("sownOriginally").GetProperty("sownAmount").GetDecimal());
+    }
+
+    private static async Task AssertSowingAndPrickoutRecordsAsync(TwoPersonNursery nursery, Guid batch, Guid tray, string sourceLabel)
+    {
+        var history = await nursery.Staff.GetFromJsonAsync<JsonElement[]>(Route($"/api/containers/{tray}/history"), Cancellation);
+        Assert.NotNull(history);
+        var sownEntry = Assert.Single(history, e => string.Equals(e.GetProperty("type").GetString(), "Sown", StringComparison.Ordinal));
+        Assert.Equal("About", sownEntry.GetProperty("sown").GetProperty("sownAs").GetString());
+        Assert.Equal(232, sownEntry.GetProperty("sown").GetProperty("sownAmount").GetDecimal());
+        var prickEntry = Assert.Single(history, e => string.Equals(e.GetProperty("type").GetString(), "PrickedOut", StringComparison.Ordinal));
+        Assert.True(prickEntry.GetProperty("details").GetProperty("uncountedSource").GetBoolean());
+        Assert.Equal(24, prickEntry.GetProperty("details").GetProperty("moved").GetInt32());
+
+        var trace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batch}/trace"), Cancellation);
+        var traceStep = Assert.Single(trace.GetProperty("steps").EnumerateArray(), s => string.Equals(s.GetProperty("type").GetString(), "PrickedOut", StringComparison.Ordinal));
+        Assert.Equal(sourceLabel, traceStep.GetProperty("fromLabelCode").GetString());
+
+        var lifecycle = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batch}"), Cancellation);
+        Assert.Equal(24, lifecycle.GetProperty("summary").GetProperty("growingNow").GetInt32());
+        Assert.True(lifecycle.GetProperty("summary").GetProperty("notCounted").GetBoolean());
+        var sownTimeline = Assert.Single(lifecycle.GetProperty("timeline").EnumerateArray(), i => string.Equals(i.GetProperty("eventType").GetString(), "Sown", StringComparison.Ordinal));
+        Assert.Equal("About 232 seeds", sownTimeline.GetProperty("delta").GetString());
+    }
+
+    private static async Task AssertCountingSettlesAndBlocksKeepUncountedAsync(HttpClient client, Guid batch, Guid tray, string label)
+    {
+        Assert.Equal(HttpStatusCode.Created, await CountAsync(client, tray, batch, 15));
+        var settledLine = await LineAsync(client, label);
+        Assert.False(settledLine.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(15, settledLine.GetProperty("quantity").GetInt32());
+        Assert.Equal(JsonValueKind.Null, settledLine.GetProperty("sown").ValueKind);
+        Assert.Equal(232, settledLine.GetProperty("sownOriginally").GetProperty("sownAmount").GetDecimal());
+
+        using var conflict = await client.PostAsJsonAsync(
+            Route($"/api/containers/{tray}/transfer"),
+            new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, type = "PrickedOut", batchId = batch, quantity = 5, containerKind = "PotGroup", keepUncounted = true },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        var refused = await conflict.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        Assert.Equal("NowCounted", refused.GetProperty("problem").GetString());
+    }
+
+    [Fact]
+    public async Task Partial_prick_out_from_rough_tray_can_leave_rest_uncounted_or_rough()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+
+        var (_, batchA, trayA, labelA) = await SowAsync(nursery, "About", 120m);
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{trayA}/germinated", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, countEventId = Guid.NewGuid(), batchId = batchA, counted = 50, rough = true }));
+
+        using var transferA = await nursery.Staff.PostAsJsonAsync(
+            Route($"/api/containers/{trayA}/transfer"),
+            new
+            {
+                eventId = Guid.NewGuid(),
+                occurredAt = DateTimeOffset.UtcNow,
+                type = "PrickedOut",
+                batchId = batchA,
+                quantity = 20,
+                containerKind = "PotGroup",
+                keepUncounted = true,
+                countEventId = Guid.NewGuid(),
+            },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.Created, transferA.StatusCode);
+        var targetALabel = (await transferA.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("labelCode").GetString()!;
+
+        var leftA = await LineAsync(nursery.Staff, labelA);
+        Assert.True(leftA.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(0, leftA.GetProperty("quantity").GetInt32());
+        var movedA = await LineAsync(nursery.Staff, targetALabel);
+        Assert.Equal(20, movedA.GetProperty("quantity").GetInt32());
+        Assert.False(movedA.GetProperty("rough").GetBoolean());
+
+        var (_, batchB, trayB, labelB) = await SowAsync(nursery, "About", 120m);
+        using var transferB = await nursery.Staff.PostAsJsonAsync(
+            Route($"/api/containers/{trayB}/transfer"),
+            new
+            {
+                eventId = Guid.NewGuid(),
+                occurredAt = DateTimeOffset.UtcNow,
+                type = "PrickedOut",
+                batchId = batchB,
+                quantity = 20,
+                containerKind = "Tray",
+                leftInTray = 30,
+                leftRough = true,
+                countEventId = Guid.NewGuid(),
+            },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.Created, transferB.StatusCode);
+        var targetBLabel = (await transferB.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("labelCode").GetString()!;
+
+        var leftB = await LineAsync(nursery.Staff, labelB);
+        Assert.False(leftB.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(30, leftB.GetProperty("quantity").GetInt32());
+        Assert.True(leftB.GetProperty("rough").GetBoolean());
+        var movedB = await LineAsync(nursery.Staff, targetBLabel);
+        Assert.Equal(20, movedB.GetProperty("quantity").GetInt32());
+        Assert.False(movedB.GetProperty("rough").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Post_hoc_sowing_edit_updates_container_history_and_lifecycle_timeline()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var (plant, batch, tray, label) = await SowAsync(nursery, "About", 100m);
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/germinated", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, countEventId = Guid.NewGuid(), batchId = batch, counted = 60, rough = false }));
+
+        using var edit = await nursery.Staff.PutAsJsonAsync(
+            Route($"/api/batches/{batch}"),
+            new { plantId = plant, source = "SeedLot", originCountry = "GB", sownAs = "About", sownAmount = 232 },
+            Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, edit.StatusCode);
+
+        var line = await LineAsync(nursery.Staff, label);
+        Assert.False(line.GetProperty("notCounted").GetBoolean());
+        Assert.Equal(60, line.GetProperty("quantity").GetInt32());
+        Assert.Equal("About", line.GetProperty("sownOriginally").GetProperty("sownAs").GetString());
+        Assert.Equal(232, line.GetProperty("sownOriginally").GetProperty("sownAmount").GetDecimal());
+
+        var history = await nursery.Staff.GetFromJsonAsync<JsonElement[]>(Route($"/api/containers/{tray}/history"), Cancellation);
+        Assert.NotNull(history);
+        var sownEntry = Assert.Single(history, e => string.Equals(e.GetProperty("type").GetString(), "Sown", StringComparison.Ordinal));
+        Assert.Equal("About", sownEntry.GetProperty("sown").GetProperty("sownAs").GetString());
+        Assert.Equal(232, sownEntry.GetProperty("sown").GetProperty("sownAmount").GetDecimal());
+
+        var lifecycle = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batch}"), Cancellation);
+        var sownTimeline = Assert.Single(lifecycle.GetProperty("timeline").EnumerateArray(), i => string.Equals(i.GetProperty("eventType").GetString(), "Sown", StringComparison.Ordinal));
+        Assert.Equal("About 232 seeds", sownTimeline.GetProperty("delta").GetString());
+    }
 }

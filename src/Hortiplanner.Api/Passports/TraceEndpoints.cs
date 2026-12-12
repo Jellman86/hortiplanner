@@ -187,7 +187,8 @@ internal static class TraceEndpoints
             [],
             [],
             [],
-            new TraceTotals(0, 0, 0));
+            new TraceTotals(0, 0, 0),
+            origin.Batch.Purpose);
     }
 
     /// <summary>Corrections to the batch's details, oldest first, each with what it was before and after.</summary>
@@ -389,7 +390,10 @@ internal static class TraceEndpoints
     {
         var own = lines.Where(line => line.EventId == work.Id).ToList();
         var into = own.Where(line => line.QuantityChange > 0).ToList();
-        var outOf = own.Where(line => line.QuantityChange < 0).ToList();
+        var outOf = own.Where(line => line.QuantityChange < 0
+            || (line.QuantityChange == 0
+                && work.Type is EventType.PrickedOut or EventType.PottedOn
+                && line.ContainerId != work.ContainerId)).ToList();
 
         // Moving plants into a new container shows how many went in; anything else shows the change.
         var moved = into.Count > 0 && outOf.Count > 0;
@@ -482,5 +486,6 @@ internal static class TraceEndpoints
         IReadOnlyList<TraceContainer> Containers,
         IReadOnlyList<TraceStep> Steps,
         IReadOnlyList<TraceSale> Sales,
-        TraceTotals Totals);
+        TraceTotals Totals,
+        BatchPurpose Purpose = BatchPurpose.ForSale);
 }

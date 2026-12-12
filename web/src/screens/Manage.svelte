@@ -31,25 +31,36 @@
 
   let {
     section,
+    startNew = false,
     isOwner = true,
     batchId = null,
     plantId = null,
     seedStockId = null,
     purchaseId = null,
     supplierId = null,
+    placeId = null,
     lifecycleRef = null,
     lifecycleStage = null,
+    lifecyclePlaceId = null,
+    backToPlaceId = null,
+    onBackToPlace,
+    onOpenTraysIn,
     onSection,
     onTrace,
     onBack,
     onStartBatch,
     onOpenTray,
     onMoveTraysHere,
+    onSeeInProduction,
+    onSeeSeed,
+    onCheckHealth,
+    onNewCustomer,
     onOpenNurseryDetails,
     onOpenEmailSettings,
     onAsk,
   }: {
     section: ManageSection | null;
+    startNew?: boolean;
     isOwner?: boolean;
     batchId?: string | null;
     /** A plant to open on Plants, such as one chosen in Search. */
@@ -57,8 +68,18 @@
     seedStockId?: string | null;
     purchaseId?: string | null;
     supplierId?: string | null;
+    /** A place to open on Places, such as the one Production was opened from. */
+    placeId?: string | null;
     lifecycleRef?: LifecycleRef | null;
     lifecycleStage?: LifecycleStageFilter | null;
+    /** A place to filter Production to, such as the one whose page opened it. */
+    lifecyclePlaceId?: string | null;
+    /** The place whose page opened Production. */
+    backToPlaceId?: string | null;
+    /** Returns to the place whose page opened Production. */
+    onBackToPlace?: () => void;
+    /** Opens Trays & bulk work showing what's in a place. */
+    onOpenTraysIn?: (placeId: string) => void;
     onSection: (section: ManageSection | null) => void;
     onTrace: (batchId: string | null) => void;
     onBack: () => void;
@@ -68,8 +89,15 @@
       lifecycleRef?: LifecycleRef | null,
       lifecycleStage?: LifecycleStageFilter | null,
       lifecycleLabel?: string | null,
+      placeId?: string | null,
     ) => void;
+    onCheckHealth: (id: string) => void;
     onMoveTraysHere: (id: string) => void;
+    /** Opens Production showing the crops growing in a place. */
+    onSeeSeed: (placeId: string, seedStockId?: string) => void;
+    onSeeInProduction: (placeId: string) => void;
+    /** Opens Customers, ready to add one, from an invoice with nobody to send it to. */
+    onNewCustomer?: () => void;
     /** Opens Settings -> Nursery details, for updating APHA registration details from the register. */
     onOpenNurseryDetails?: () => void;
     /** Opens Settings -> Email & alerts, when outgoing mail is not yet configured. */
@@ -153,10 +181,16 @@
     {isOwner}
     initialLifecycle={linkedLifecycle ?? lifecycleRef}
     initialStage={lifecycleStage}
+    initialPlaceId={lifecyclePlaceId}
+    {backToPlaceId}
+    {onBackToPlace}
     onBack={back}
     {onStartBatch}
     {onOpenTray}
-    onOpenTrays={() => nav?.open("production")}
+    onOpenTrays={(placeId) =>
+      placeId && onOpenTraysIn
+        ? onOpenTraysIn(placeId)
+        : nav?.open("production")}
     onOpenPurchase={isOwner && isManageSectionOn("purchases")
       ? openPurchase
       : undefined}
@@ -170,15 +204,13 @@
 {:else if open === "seed-stock"}
   <SeedStock
     {isOwner}
+    initialPlaceId={placeId}
     seedStockId={linkedSeedStockId ?? seedStockId}
     onBack={back}
     {onStartBatch}
     onTrace={isOwner ? (id) => onTrace(id) : undefined}
     onOpenPurchase={isOwner && isManageSectionOn("purchases")
       ? openPurchase
-      : undefined}
-    onOpenPurchases={isOwner && isManageSectionOn("purchases")
-      ? () => onSection("purchases")
       : undefined}
     onOpenLifecycle={openLifecycle}
     onOpenPlant={openPlant}
@@ -192,32 +224,49 @@
   <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
+    startNew={startNew && open === section}
     purchaseId={linkedPurchaseId ?? purchaseId}
     onBack={back}
     {onStartBatch}
     onOpenSupplier={openSupplier}
     onOpenSeedStock={openSeedStock}
-    onOpenSeedStockList={() => onSection("seed-stock")}
     onOpenLifecycle={openLifecycle}
     {onAsk}
   />
 {:else if open === "plants"}
-  <Plants onBack={back} plantId={linkedPlantId ?? plantId} {onAsk} />
+  <Plants
+    startNew={startNew && open === section}
+    onBack={back}
+    plantId={linkedPlantId ?? plantId}
+    {onAsk}
+  />
 {:else if open === "suppliers"}
   <Suppliers
+    startNew={startNew && open === section}
     supplierId={linkedSupplierId ?? supplierId}
     onBack={back}
     onOpenPurchase={openPurchase}
     {onAsk}
   />
 {:else if open === "places"}
-  <Locations onBack={back} {onOpenTray} {onMoveTraysHere} {onAsk} />
+  <Locations
+    startNew={startNew && open === section}
+    {placeId}
+    onBack={back}
+    {onOpenTray}
+    onOpenPlant={openPlant}
+    {onSeeInProduction}
+    {onSeeSeed}
+    {onMoveTraysHere}
+    {onCheckHealth}
+    {onAsk}
+  />
 {:else if open === "mothers"}
   <MotherPlants onBack={back} {onTrace} />
 {:else if open === "climate"}
   <Climate onBack={back} {onAsk} />
 {:else if open === "jobs"}
-  <Jobs onBack={back} />
+  <Jobs startNew={startNew && open === section} onBack={back} />
 {:else if open === "trace"}
   <Trace {batchId} onChoose={onTrace} onBack={back} {onOpenTray} {onAsk} />
 {:else if open === "register"}
@@ -240,11 +289,16 @@
     {onOpenEmailSettings}
   />
 {:else if open === "invoices"}
-  <Invoices onBack={back} />
+  <Invoices
+    startNew={startNew && open === section}
+    onBack={back}
+    {onNewCustomer}
+    {onOpenNurseryDetails}
+  />
 {:else if open === "consignments"}
-  <Consignments onBack={back} />
+  <Consignments startNew={startNew && open === section} onBack={back} />
 {:else if open === "customers"}
-  <Customers onBack={back} />
+  <Customers startNew={startNew && open === section} onBack={back} />
 {:else}
   <main>
     <h1>More</h1>

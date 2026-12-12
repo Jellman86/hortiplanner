@@ -26,4 +26,8 @@ internal sealed record DraftLine(
     string? KindReason = null,
     SeedLineParser.DraftSeedDetails? SeedDetails = null,
     Guid? SuggestedPlantId = null,
-    IReadOnlyList<PlantMatcher.MatchedPlant>? PlantMatches = null);
+    IReadOnlyList<PlantMatcher.MatchedPlant>? PlantMatches = null,
+    string? SuggestedCommonName = null,
+    string? SuggestedVariety = null,
+    string? SuggestedCategory = null,
+    VatBand? SuggestedVatBand = null);

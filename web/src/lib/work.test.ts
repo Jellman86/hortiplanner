@@ -120,7 +120,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: 3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 42");
+    ).toBe("Returned 3 Lavender 'Hidcote' when invoice 0042 was cancelled");
     expect(
       describeRecent(
         action({
@@ -129,7 +129,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: 3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by a credit note");
+    ).toBe("Returned 3 Lavender 'Hidcote' when an invoice was cancelled");
     expect(
       describeRecent(
         action({
@@ -138,7 +138,7 @@ describe("a sale", () => {
           lines: [{ ...line, quantityChange: -3 }],
         }),
       ),
-    ).toBe("Returned 3 Lavender 'Hidcote' by credit note 7");
+    ).toBe("Returned 3 Lavender 'Hidcote' when invoice 0007 was cancelled");
     expect(canUndo("Sold", { sale: "tray" })).toBe(true);
     expect(canUndo("Sold", {})).toBe(false);
     expect(canUndo("Sold", { creditNote: true, invoiceNumber: 42 })).toBe(
@@ -204,6 +204,19 @@ describe("repeatOf", () => {
       potSizeId: "z1",
     });
     expect(repeat?.body.eventId).not.toBe("e1");
+  });
+
+  it("fills the same trays again", () => {
+    const repeat = repeatOf(action({ trays: 1.5, cellsPerTray: 104 }));
+
+    expect(repeat?.body).toMatchObject({ trays: 1.5, cellsPerTray: 104 });
+  });
+
+  it("leaves the trays out when none were recorded", () => {
+    const repeat = repeatOf(action({}));
+
+    expect(repeat?.body).not.toHaveProperty("trays");
+    expect(repeat?.body).not.toHaveProperty("cellsPerTray");
   });
 
   it("repeats a loss on the same container with a positive quantity", () => {
@@ -285,6 +298,15 @@ describe("outcomeProblem", () => {
   it("explains a lost connection", () => {
     expect(outcomeProblem({ kind: "unreachable" })).toContain("can't reach");
   });
+
+  it("tailors NowCounted refusal for transfer requests", () => {
+    expect(
+      outcomeProblem(
+        { kind: "refused", problem: "NowCounted" },
+        "/api/containers/c1/transfer",
+      ),
+    ).toContain("transfer from the counted total");
+  });
 });
 
 const place = (
@@ -353,5 +375,46 @@ describe("retry identities", () => {
     };
     expect(retainIdentity(later, first)).toEqual(first);
     expect(retainIdentity(later, null)).toEqual(later);
+  });
+});
+
+it.each([
+  "Sown",
+  "Received",
+  "CuttingsTaken",
+  "PottedOn",
+  "PrickedOut",
+] as const)("describes the tray layout for %s", (type) => {
+  expect(
+    describeRecent(action({ type, trays: "1.5", cellsPerTray: 104 })),
+  ).toMatch(/\. In 1½ module trays of 104 cells\.$/);
+});
+
+it("leads a module tray layout with the cells used, when they're known", () => {
+  expect(
+    describeRecent(
+      action({
+        type: "PrickedOut",
+        trays: "2.5",
+        cellsPerTray: 104,
+        cellsUsed: 210,
+      }),
+    ),
+  ).toMatch(/\. 210 cells used in 2½ module trays of 104\.$/);
+});
+
+describe("plants moved out of a tray nobody has counted", () => {
+  it("says how many moved, though the tray's own count didn't change", () => {
+    const moved = (type: "PrickedOut" | "PottedOn", change: number) =>
+      describeRecent(
+        action({
+          type,
+          details: { uncountedSource: true, moved: 12 },
+          lines: [{ ...line, quantityChange: change }],
+        }),
+      );
+
+    expect(moved("PrickedOut", 0)).toMatch(/^Pricked out 12 /);
+    expect(moved("PottedOn", 0)).toMatch(/^Potted on 12 /);
   });
 });

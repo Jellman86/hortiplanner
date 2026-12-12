@@ -87,7 +87,8 @@ internal static class AssistantConversations
                 message.PhotoCount,
                 message.Sources is null ? [] : JsonSerializer.Deserialize<List<ToolContext.AskSource>>(message.Sources, Json) ?? [],
                 message.Cost,
-                message.CreatedAt))));
+                message.CreatedAt,
+                message.AskedFrom))));
     }
 
     private static async Task<IResult> RenameAsync(Guid id, ConversationTitle request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
@@ -146,7 +147,7 @@ internal static class AssistantConversations
     /// Keeps a question and its answer together, in a new conversation or the one carried on. A new one beyond the most
     /// a person keeps replaces the one they least recently added to, and conversations a year old go, everyone's.
     /// </summary>
-    internal static async Task<(Guid Id, string Title)> SaveAsync(HortiplannerDbContext db, Guid ownerId, Guid? id, AssistantEndpoints.AskAbout? about, string question, int photos, AssistantEndpoints.AskAnswer answer, TimeProvider clock, CancellationToken cancellationToken)
+    internal static async Task<(Guid Id, string Title)> SaveAsync(HortiplannerDbContext db, Guid ownerId, Guid? id, AssistantEndpoints.AskAbout? about, string question, int photos, AssistantEndpoints.AskAnswer answer, TimeProvider clock, CancellationToken cancellationToken, string? askedFrom = null)
     {
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -167,7 +168,7 @@ internal static class AssistantConversations
             db.AssistantConversations.Add(conversation);
         }
 
-        db.AssistantMessages.Add(new AssistantMessage { ConversationId = conversation.Id, Role = "user", Text = question, PhotoCount = photos, CreatedAt = now });
+        db.AssistantMessages.Add(new AssistantMessage { ConversationId = conversation.Id, Role = "user", Text = question, PhotoCount = photos, AskedFrom = askedFrom, CreatedAt = now });
         db.AssistantMessages.Add(new AssistantMessage
         {
             ConversationId = conversation.Id,
@@ -348,7 +349,8 @@ internal static class AssistantConversations
 
     internal sealed record ConversationDetails(Guid Id, string Title, DateTimeOffset UpdatedAt, string? AboutKind, string? AboutLabel, IReadOnlyList<SavedMessage> Messages);
 
-    internal sealed record SavedMessage(Guid Id, string Role, string Text, int PhotoCount, IReadOnlyList<ToolContext.AskSource> Sources, decimal? Cost, DateTimeOffset At);
+    /// <param name="AskedFrom">For a question, the screen it was asked from.</param>
+    internal sealed record SavedMessage(Guid Id, string Role, string Text, int PhotoCount, IReadOnlyList<ToolContext.AskSource> Sources, decimal? Cost, DateTimeOffset At, string? AskedFrom = null);
 
     internal sealed record ConversationTitle(string? Title);
 }

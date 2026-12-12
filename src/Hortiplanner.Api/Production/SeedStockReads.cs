@@ -9,6 +9,10 @@ namespace Hortiplanner.Api.Production;
 /// <summary>Read shaping for seed stock lists and detail views, keeping costs hidden from staff and bench sessions.</summary>
 internal static class SeedStockReads
 {
+    internal enum PictureSource { Packet, Plant, Species }
+
+    internal sealed record SeedPicture(PictureSource Source, Guid? PhotoId);
+
     internal sealed record SeedStockResponse(
         Guid Id,
         Guid? PlantId,
@@ -43,7 +47,18 @@ internal static class SeedStockReads
         decimal? Vat,
         CostAnswer? CostAnswer,
         DateOnly? AcquiredOn,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        bool IsClosed = false,
+        bool BalanceConfirmed = false,
+        decimal? PurchaseLineQuantity = null,
+        bool OwnSavedSeed = false,
+        Guid? ParentBatchId = null,
+        string? ParentBatchCode = null)
+    {
+        public string? LocationPath => LocationName;
+
+        public SeedPicture? Picture { get; init; }
+    }
 
     internal sealed record SeedStockBatchItem(
         Guid BatchId,
@@ -86,7 +101,8 @@ internal static class SeedStockReads
         ILookup<Guid, SeedStockAdjustment> Adjustments,
         HashSet<Guid> HeldPassports,
         Dictionary<Guid, LifecycleModels.PurchaseInfo> PurchaseLines,
-        Dictionary<Guid, CostSummary> StandaloneCosts);
+        Dictionary<Guid, CostSummary> StandaloneCosts,
+        Dictionary<Guid, string> ParentBatchCodes);
 
     internal static async Task<List<SeedStockResponse>> ShapeAsync(
         List<SeedStock> items,
@@ -101,7 +117,28 @@ internal static class SeedStockReads
         }
 
         var lookups = await LoadLookupsAsync(items, db, showCosts, cancellationToken);
-        return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails));
+        var ids = items.Select(item => item.Id).ToArray();
+        var packets = await db.SeedStockPhotos.Where(photo => ids.Contains(photo.SeedStockId) && photo.IsMain)
+            .ToDictionaryAsync(photo => photo.SeedStockId, photo => photo.Id, cancellationToken);
+        var plantIds = lookups.Plants.Keys.ToArray();
+        var pictures = await db.Plants.Where(p => plantIds.Contains(p.Id))
+            .Select(p => new
+            {
+                p.Id,
+                Own = db.PlantPhotos.Any(photo => photo.PlantId == p.Id),
+                Species = db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
+                    || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId),
+            }).ToDictionaryAsync(p => p.Id, cancellationToken);
+        return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails) with
+        {
+            Picture = packets.TryGetValue(item.Id, out var photoId) ? new SeedPicture(PictureSource.Packet, photoId)
+                : pictures.GetValueOrDefault(item.PlantId.GetValueOrDefault()) switch
+                {
+                    { Own: true } => new SeedPicture(PictureSource.Plant, null),
+                    { Species: true } => new SeedPicture(PictureSource.Species, null),
+                    _ => null,
+                },
+        });
     }
 
     internal static async Task<SeedStockDetailResponse?> GetDetailAsync(
@@ -151,6 +188,7 @@ internal static class SeedStockReads
         var plantIds = items.Select(item => item.PlantId).OfType<Guid>().Distinct().ToArray();
         var supplierIds = items.Select(item => item.SupplierId).OfType<Guid>().Distinct().ToArray();
         var lineIds = items.Select(item => item.PurchaseLineId).OfType<Guid>().Distinct().ToArray();
+        var parentBatchIds = items.Select(item => item.ParentBatchId).OfType<Guid>().Distinct().ToArray();
 
         var plants = plantIds.Length == 0
             ? []
@@ -187,7 +225,13 @@ internal static class SeedStockReads
                     cost => new CostSummary(cost.NetCost, cost.Vat, cost.Answer, cost.AcquiredOn),
                     cancellationToken);
 
-        return new LookupData(plants, suppliers, places, usages, adjustments, heldPassports, purchaseLines, standaloneCosts);
+        var parentBatchCodes = parentBatchIds.Length == 0
+            ? []
+            : await db.Batches.AsNoTracking()
+                .Where(batch => parentBatchIds.Contains(batch.Id))
+                .ToDictionaryAsync(batch => batch.Id, batch => batch.TraceabilityCode, cancellationToken);
+
+        return new LookupData(plants, suppliers, places, usages, adjustments, heldPassports, purchaseLines, standaloneCosts, parentBatchCodes);
     }
 
     private static async Task<HashSet<Guid>> LoadHeldPassportStocksAsync(
@@ -229,22 +273,20 @@ internal static class SeedStockReads
     private static SeedStockResponse ShapeItem(SeedStock item, LookupData lookups, bool showCosts, bool redactInvoiceDetails)
     {
         var balance = Compute(item, lookups.Usages[item.Id].ToList(), lookups.Adjustments[item.Id].ToList());
-        string? plantName = null;
-        string? commonName = null;
-        string? botanicalName = null;
-        if (item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo))
-        {
-            plantName = plantInfo.Name;
-            commonName = plantInfo.CommonName;
-            botanicalName = plantInfo.BotanicalName;
-        }
-        var requirement = SeedPassportRules.Evaluate(botanicalName, commonName, item.Description);
-
+        (string? plantName, string? commonName, string? botanicalName) = item.PlantId is { } plantId && lookups.Plants.TryGetValue(plantId, out var plantInfo)
+            ? plantInfo
+            : default;
+        var requirement = item.OwnSavedSeed
+            ? SeedPassportRequirement.NotRequired
+            : SeedPassportRules.Evaluate(botanicalName, commonName, item.Description, item.Notes);
         var line = item.PurchaseLineId is { } lineId ? lookups.PurchaseLines.GetValueOrDefault(lineId) : null;
         var cost = showCosts ? ResolveCost(item, line, lookups.StandaloneCosts) : null;
         var sourceReference = redactInvoiceDetails
             ? LifecycleEndpoints.RedactSourceReference(item.SourceReference, line, item.SupplierDocumentRef, showCosts: false)
             : item.SourceReference;
+        var purchaseLineQuantity = showCosts && !redactInvoiceDetails && line is { IsVoided: false, Quantity: { } qty } && item.FinancialVoidedAt is null
+            ? (decimal?)qty
+            : null;
 
         return new SeedStockResponse(
             item.Id,
@@ -280,7 +322,13 @@ internal static class SeedStockReads
             cost?.Vat,
             cost?.Answer,
             redactInvoiceDetails ? null : cost?.AcquiredOn,
-            item.CreatedAt);
+            item.CreatedAt,
+            balance.IsClosed,
+            balance.BalanceConfirmed,
+            purchaseLineQuantity,
+            item.OwnSavedSeed,
+            item.ParentBatchId,
+            item.ParentBatchId is { } parentBatchId ? lookups.ParentBatchCodes.GetValueOrDefault(parentBatchId) : null);
     }
 
     private static CostSummary? ResolveCost(SeedStock item, LifecycleModels.PurchaseInfo? line, Dictionary<Guid, CostSummary> standaloneCosts)

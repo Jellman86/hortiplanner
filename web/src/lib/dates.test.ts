@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, momentLabel } from "./dates";
+import { dayLabel, momentLabel, shortDayLabel } from "./dates";
 
 describe("days", () => {
   const now = new Date(2026, 10, 10);
@@ -33,5 +33,14 @@ describe("moments", () => {
 
   it("leaves anything else alone", () => {
     expect(momentLabel("never", now)).toBe("never");
+  });
+});
+
+describe("a day in a narrow column", () => {
+  it("leaves out the weekday, and keeps the year when it isn't this year", () => {
+    const now = new Date(2026, 10, 10);
+    expect(shortDayLabel("2026-11-08", now)).toBe("8 Nov");
+    expect(shortDayLabel("2025-12-24", now)).toBe("24 Dec 2025");
+    expect(shortDayLabel("soon", now)).toBe("soon");
   });
 });

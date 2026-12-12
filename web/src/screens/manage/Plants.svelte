@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { plantThumbUrl } from "../../lib/photo";
   import HubNav from "../HubNav.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Pencil from "@lucide/svelte/icons/pencil";
   import PrintButton from "../PrintButton.svelte";
   import type { AskAbout } from "../../lib/assistant.svelte";
   import { crumbs, type Crumb } from "../../lib/crumbs.svelte";
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import ArchivedEntries from "./ArchivedEntries.svelte";
@@ -23,7 +25,10 @@
     plantName,
     type PickedPlant,
   } from "../../lib/work";
-  import { isHighRiskXylellaHost } from "../../lib/xylella";
+  import {
+    isHighRiskXylellaHost,
+    tryDetermineXylellaHost,
+  } from "../../lib/xylella";
   import HelpTip from "../HelpTip.svelte";
   import ArticleSection from "../work/ArticleSection.svelte";
   import Loading from "../work/Loading.svelte";
@@ -33,11 +38,13 @@
   import PlantThumb from "../work/PlantThumb.svelte";
 
   let {
+    startNew = false,
     onBack,
     canManage = true,
     plantId = null,
     onAsk,
   }: {
+    startNew?: boolean;
     onBack: () => void;
     /** A plant to open straight away, such as one chosen in Search. */
     plantId?: string | null;
@@ -71,7 +78,7 @@
   let details = $state<Schemas["SpeciesDetailsResponse"] | null>(null);
   let suggestedXylella = $state(false);
   let gathering = $state(false);
-  let showForm = $state(false);
+  let showForm = $state(untrack(() => startNew));
   // svelte-ignore state_referenced_locally
   let cardId = $state<string | null>(plantId);
   let problem = $state("");
@@ -262,9 +269,16 @@
           form.position = form.position || (data?.suggestedPosition ?? "");
           form.watering = form.watering || (data?.suggestedWatering ?? "");
           form.hardiness = form.hardiness || (data?.suggestedHardiness ?? "");
-          if (data?.highRiskXylellaHost && form.xylellaHost === null) {
-            form.xylellaHost = true;
-            suggestedXylella = true;
+          if (form.xylellaHost === null) {
+            const determined = form.botanicalName.trim()
+              ? tryDetermineXylellaHost(form.botanicalName)
+              : data?.highRiskXylellaHost
+                ? true
+                : null;
+            if (determined !== null) {
+              form.xylellaHost = determined;
+              suggestedXylella = true;
+            }
           }
         }
       } finally {
@@ -363,6 +377,7 @@
       trail = [];
       await load();
     }, setProblem);
+  describePage(() => ({ page: "Plants", showing: null }));
 </script>
 
 {#if cardId}
@@ -573,7 +588,7 @@
               <select
                 id="plant-xylella-host"
                 bind:value={form.xylellaHost}
-                class:suggested={suggestedXylella && form.xylellaHost === true}
+                class:suggested={suggestedXylella && form.xylellaHost !== null}
                 onchange={() => (suggestedXylella = false)}
                 use:tooltip={helpCopy.terms.xylellaHost}
               >
@@ -699,9 +714,7 @@
           passportRequirement !== "Required" &&
           promptForSeedPassport(plant.botanicalName, plant.commonName)}
         <button class="plant-card" onclick={() => (cardId = plant.id)}>
-          <PlantThumb
-            url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
-          />
+          <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>
             {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}

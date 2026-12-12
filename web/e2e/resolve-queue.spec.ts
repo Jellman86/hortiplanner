@@ -531,7 +531,7 @@ for (const viewport of [
       page.getByText("3 seed packets need details checked"),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Go to Missing details" }).click();
+    await page.getByRole("button", { name: "Check seed packets" }).click();
     await expect(
       page.getByRole("heading", { name: "Resolve missing details" }),
     ).toBeVisible();
@@ -794,12 +794,24 @@ test("owner auto-fills botanical names and bulk-confirms non-high-risk Xylella c
   await page.getByRole("button", { name: /^Needs a look/ }).click();
   await page
     .locator(".alert-card", { hasText: "growing plants need" })
-    .getByRole("button", { name: "Go to Missing details" })
+    .getByRole("button", { name: "Add botanical names" })
     .click();
 
   await expect(
     page.getByRole("button", { name: "Botanical names (2)" }),
   ).toHaveAttribute("aria-pressed", "true");
+  const botanicalToggle = page.getByRole("button", { name: "Show full guide" });
+  await expect(botanicalToggle).toHaveAttribute("aria-expanded", "false");
+  await botanicalToggle.click();
+  await expect(
+    page.getByRole("button", { name: "Hide guide" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("link", {
+      name: /GOV\.UK: Issuing plant passports to trade plants in Great Britain/,
+    }),
+  ).toBeVisible();
+
   await page.getByRole("button", { name: "Auto-fill botanical names" }).click();
   await expect(page.getByRole("status")).toContainText("Updated 1 plant");
   expect(state.enrichCalls).toBe(1);
@@ -808,6 +820,25 @@ test("owner auto-fills botanical names and bulk-confirms non-high-risk Xylella c
   await expect(page.getByRole("status")).toContainText("Primula sp.");
 
   await page.getByRole("button", { name: "Xylella checks (3)" }).click();
+  // Switching filters resets the guide card to collapsed until expanded.
+  const xylellaToggle = page.getByRole("button", { name: "Show full guide" });
+  await expect(xylellaToggle).toHaveAttribute("aria-expanded", "false");
+  await xylellaToggle.click();
+  await expect(page.locator(".guide-photos img")).toHaveCount(3);
+  await expect(page.getByText(/0300 1000 313/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Wikipedia: Xylella fastidiosa" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", {
+      name: /GOV\.UK: Issuing plant passports to trade plants in Great Britain/,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Hide guide" }).click();
+  await expect(
+    page.getByRole("button", { name: "Show full guide" }),
+  ).toHaveAttribute("aria-expanded", "false");
+
   await expect(
     page.getByText(/GB high-risk Xylella fastidiosa host/),
   ).toBeVisible();

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { describePage } from "../../lib/pageContext.svelte";
+  import { purchasesShowing } from "../../lib/pageShowing";
   import HubNav from "../HubNav.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -15,7 +17,7 @@
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { untrack, onDestroy, onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { assistant } from "../../lib/assistant.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
@@ -33,6 +35,10 @@
     unsureSentence,
     type ReadNotice,
   } from "../../lib/invoiceDraft";
+  import {
+    buildSeedLinePlantDraft,
+    type SeedLinePlantDraft,
+  } from "../../lib/plantCreation";
   import { correctionProblem } from "../../lib/purchaseCorrection";
   import { purchaseLineKinds } from "../../lib/purchaseLines";
   import {
@@ -45,6 +51,7 @@
     type Purchase,
     type PurchaseSortBy,
     type SortDirection,
+    voidedByHand,
   } from "../../lib/purchases";
   import {
     lineVat,
@@ -73,33 +80,33 @@
     type RateChange,
     type VatRatePair,
   } from "../../lib/vatRates";
-  import { money, type BatchPrefill } from "../../lib/work";
+  import { money, plantName, type BatchPrefill } from "../../lib/work";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import DayPicker from "../DayPicker.svelte";
   import HelpTip from "../HelpTip.svelte";
   import ReadingProgress from "../ReadingProgress.svelte";
   import WizardSteps from "../WizardSteps.svelte";
-  import LifecyclePathway from "./LifecyclePathway.svelte";
   import PurchaseDetail from "./PurchaseDetail.svelte";
+  import QuickPlantCreateModal from "./QuickPlantCreateModal.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
+    startNew = false,
     purchaseId = null,
     onBack,
     onStartBatch,
     onOpenSupplier,
     onOpenSeedStock,
-    onOpenSeedStockList,
     onOpenLifecycle,
     onAsk,
   }: {
+    startNew?: boolean;
     purchaseId?: string | null;
     onBack: () => void;
     onStartBatch: (prefill: BatchPrefill) => void;
     onOpenSupplier?: (supplierId: string) => void;
     onOpenSeedStock?: (seedStockId: string) => void;
-    onOpenSeedStockList?: () => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
     onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
@@ -115,10 +122,20 @@
     vat: string;
     vatTyped: boolean;
     kind: Schemas["PurchaseLineKind"];
+    /** True when the item was bought for something other than the nursery. */
+    notForNursery?: boolean;
     /** Why a line read from an invoice is in doubt, or null. */
     unsureReason: string | null;
     kindSuggested?: boolean;
     seedDetails?: Schemas["DraftSeedDetails"] | null;
+    seedStockDescription?: string;
+    plantId?: string;
+    plantMatches?: readonly Schemas["MatchedPlant"][];
+    suggestedCommonName?: string | null;
+    suggestedVariety?: string | null;
+    suggestedCategory?: string | null;
+    suggestedVatBand?: Schemas["VatBand"] | null;
+    seedEdited?: boolean;
   }
 
   const today = () => isoDay(new Date());
@@ -128,10 +145,24 @@
   let ratesKnown = $state<boolean | null>(null);
 
   let purchases = $state<Purchase[]>([]);
+  /** Invoices someone voided by hand, kept so they can still be looked at. */
+  let voidedPurchases = $state<Purchase[]>([]);
+  let showVoided = $state(false);
   let suppliers = $state<Schemas["SupplierResponse"][]>([]);
+  let plants = $state<Schemas["PlantResponse"][]>([]);
+  let createPlantLineKey = $state<string | null>(null);
+  let createPlantInitial = $state<SeedLinePlantDraft>({
+    commonName: "",
+    variety: "",
+    botanicalName: "",
+    category: "",
+    vatBand: "Standard",
+  });
 
   // Navigation within Purchases: list, add/edit form, or single purchase details.
-  let view = $state<"list" | "form" | "detail">("list");
+  let view = $state<"list" | "form" | "detail">(
+    untrack(() => (startNew ? "form" : "list")),
+  );
   let selectedId = $state<string | null>(null);
   let checkNewSeed = $state(false);
   let editing = $state<Purchase | null>(null);
@@ -176,6 +207,10 @@
     vatTyped: false,
     kind: "Plants",
     unsureReason: null,
+    seedStockDescription: "",
+    plantId: "",
+    plantMatches: [],
+    seedEdited: false,
   });
 
   let lines = $state<FormLine[]>([emptyLine(20)]);
@@ -481,12 +516,14 @@
 
   const selectedPurchase = $derived(
     selectedId
-      ? (purchases.find((purchase) => purchase.id === selectedId) ?? null)
+      ? (purchases.find((purchase) => purchase.id === selectedId) ??
+          voidedPurchases.find((purchase) => purchase.id === selectedId) ??
+          null)
       : null,
   );
 
   const visiblePurchases = $derived(
-    filterAndSortPurchases(purchases, {
+    filterAndSortPurchases(showVoided ? voidedPurchases : purchases, {
       query,
       unpaidOnly,
       seedOnly,
@@ -1033,11 +1070,20 @@
   }
 
   async function load() {
-    purchases = (await api.GET("/api/purchases")).data ?? [];
+    const everything =
+      (
+        await api.GET("/api/purchases", {
+          params: { query: { includeVoided: true } },
+        })
+      ).data ?? [];
+    purchases = everything.filter((item) => !item.voided);
+    voidedPurchases = everything.filter(voidedByHand);
+    if (voidedPurchases.length === 0) showVoided = false;
     if (
       view === "detail" &&
       selectedId &&
-      !purchases.some((item) => item.id === selectedId)
+      !purchases.some((item) => item.id === selectedId) &&
+      !voidedPurchases.some((item) => item.id === selectedId)
     ) {
       selectedId = null;
       view = "list";
@@ -1047,9 +1093,66 @@
   onMount(() =>
     attempt(async () => {
       await Promise.all([load(), loadRates()]);
-      suppliers = (await api.GET("/api/suppliers")).data ?? [];
+      const [supplierRes, plantRes] = await Promise.all([
+        api.GET("/api/suppliers"),
+        api.GET("/api/plants"),
+      ]);
+      suppliers = supplierRes.data ?? [];
+      plants = (plantRes.data ?? []).filter((plant) => !plant.archived);
     }, setProblem),
   );
+
+  async function enrichSeedLine(key: string) {
+    const line = lines.find((item) => item.key === key);
+    if (!line || line.kind !== "Seed" || !line.description.trim()) return;
+    try {
+      const { response, data } = await api.POST(
+        "/api/purchases/parse-seed-lines",
+        {
+          body: { descriptions: [line.description] },
+        },
+      );
+      if (!response.ok || !data || data.length === 0) return;
+      const parsed = data[0];
+      const target = lines.find((item) => item.key === key);
+      if (!target || target.kind !== "Seed") return;
+      target.seedDetails = parsed.seedDetails;
+      target.plantMatches = parsed.plantMatches;
+      target.suggestedCommonName = parsed.suggestedCommonName ?? null;
+      target.suggestedVariety = parsed.suggestedVariety ?? null;
+      target.suggestedCategory = parsed.suggestedCategory ?? null;
+      target.suggestedVatBand = parsed.suggestedVatBand ?? null;
+      if (!target.seedEdited) {
+        target.seedStockDescription = parsed.seedDetails.displayName ?? "";
+      }
+      if (!target.plantId && parsed.suggestedPlantId) {
+        target.plantId = parsed.suggestedPlantId;
+      }
+    } catch {
+      // Ignore parse-seed-lines lookup failures so manual entry stays unblocked.
+    }
+  }
+
+  function openCreatePlantModal(line: FormLine) {
+    createPlantInitial = buildSeedLinePlantDraft(line);
+    createPlantLineKey = line.key;
+  }
+
+  function handleInlinePlantCreated(created: Schemas["PlantResponse"]) {
+    plants = [...plants.filter((p) => p.id !== created.id), created].sort(
+      (a, b) =>
+        plantName(a.commonName, a.variety).localeCompare(
+          plantName(b.commonName, b.variety),
+        ),
+    );
+    if (createPlantLineKey) {
+      const target = lines.find((item) => item.key === createPlantLineKey);
+      if (target) {
+        target.plantId = created.id;
+      }
+    }
+    createPlantLineKey = null;
+  }
 
   function reset() {
     cancelRead();
@@ -1107,7 +1210,12 @@
       vat: matchedVat[index].vat,
       vatTyped: matchedVat[index].vatTyped,
       kind: line.kind,
+      notForNursery: line.notForNursery,
       unsureReason: null,
+      seedStockDescription: "",
+      plantId: "",
+      plantMatches: [],
+      seedEdited: false,
     }));
     view = "form";
   }
@@ -1149,7 +1257,18 @@
                       ? 0
                       : (parseStrictMoney(vats[index]) ?? 0),
                   kind: line.kind,
+                  notForNursery: line.notForNursery ?? false,
                   replacesLineId: line.replacesLineId,
+                  plantId:
+                    line.kind === "Seed" && !line.notForNursery && line.plantId
+                      ? line.plantId
+                      : null,
+                  seedStockDescription:
+                    line.kind === "Seed" &&
+                    !line.notForNursery &&
+                    line.seedStockDescription?.trim()
+                      ? line.seedStockDescription.trim()
+                      : null,
                 })),
               },
             },
@@ -1187,8 +1306,14 @@
               ? "detail"
               : "list";
           } else {
-            const reason = (error as { reason?: string } | undefined)?.reason;
-            problem = correctionProblem(response.status, reason);
+            const refused = error as
+              { reason?: string; message?: string } | undefined;
+            const reason = refused?.reason;
+            problem = correctionProblem(
+              response.status,
+              reason,
+              refused?.message,
+            );
 
             if (response.status === 404 || reason === "IdInUse") {
               await load();
@@ -1210,6 +1335,17 @@
                 netCost: Number(line.net),
                 vat: Number(vats[index] || 0),
                 kind: line.kind,
+                notForNursery: line.notForNursery ?? false,
+                plantId:
+                  line.kind === "Seed" && !line.notForNursery && line.plantId
+                    ? line.plantId
+                    : null,
+                seedStockDescription:
+                  line.kind === "Seed" &&
+                  !line.notForNursery &&
+                  line.seedStockDescription?.trim()
+                    ? line.seedStockDescription.trim()
+                    : null,
               })),
             },
           });
@@ -1339,32 +1475,46 @@
     }, setProblem);
   };
 
-  const voidPurchase = (purchase: Purchase) => {
-    if (!confirm(`Void this purchase from ${purchase.supplierName}?`)) {
-      return;
-    }
-
-    return attempt(async () => {
-      busy = true;
-      try {
-        await api.POST("/api/purchases/{id}/void", {
-          params: { path: { id: purchase.id } },
-        });
-
-        if (editing?.id === purchase.id) {
-          reset();
-        }
-        if (selectedId === purchase.id) {
-          selectedId = null;
-          view = "list";
-        }
-
-        await load();
-      } finally {
-        busy = false;
+  /** Voids a duplicate invoice. Returns why it was refused, or null once it is voided. */
+  const voidPurchase = async (
+    purchase: Purchase,
+    reason: string,
+  ): Promise<string | null> => {
+    busy = true;
+    try {
+      const { response, error } = await api.POST("/api/purchases/{id}/void", {
+        params: { path: { id: purchase.id } },
+        body: { reason },
+      });
+      if (!response.ok) {
+        const refused = error as { message?: string } | undefined;
+        return (
+          refused?.message ??
+          "That invoice couldn't be voided just now. Please try again."
+        );
       }
-    }, setProblem);
+      if (editing?.id === purchase.id) {
+        reset();
+      }
+      await load();
+      return null;
+    } catch {
+      return "That invoice couldn't be voided just now. Please try again.";
+    } finally {
+      busy = false;
+    }
   };
+  describePage(() => ({
+    screenKind: "Buying",
+    page: "Buying",
+    showing: purchasesShowing({
+      shared: assistant.canAskBusinessData,
+      query,
+      unpaidOnly,
+      seedOnly,
+      showVoided,
+    }),
+  }));
 </script>
 
 <main>
@@ -1738,6 +1888,11 @@
                               line.unsureReason = null;
                             }
                           }}
+                          onblur={() => {
+                            if (line.kind === "Seed") {
+                              void enrichSeedLine(line.key);
+                            }
+                          }}
                           required
                         />
                       </label>
@@ -1769,11 +1924,33 @@
                               onclick={() => {
                                 line.kind = kind;
                                 line.kindSuggested = false;
+                                if (kind === "Seed" && !line.seedDetails) {
+                                  void enrichSeedLine(line.key);
+                                }
                               }}>{kind}</button
                             >
                           {/each}
                         </div>
                       </div>
+                      <label class="tick not-for-nursery-tick">
+                        <input
+                          type="checkbox"
+                          bind:checked={line.notForNursery}
+                          disabled={reading ||
+                            (line.batchCount > 0 && !line.notForNursery)}
+                        />
+                        Not for the nursery
+                        <HelpTip
+                          topic="the Not for the nursery tick"
+                          text={helpCopy.terms.notForNursery}
+                        />
+                      </label>
+                      {#if line.batchCount > 0 && !line.notForNursery}
+                        <p class="muted kind-hint">
+                          A batch was started from this item, so it stays as
+                          nursery stock.
+                        </p>
+                      {/if}
                       {#if groupedWarning}
                         <div class="grouped-line-warning" role="status">
                           <TriangleAlert size={16} aria-hidden="true" />
@@ -1788,6 +1965,83 @@
                               .sowBy}{/if}{#if line.seedDetails?.sourceReference}
                             · Lot {line.seedDetails.sourceReference}{/if}.
                         </p>
+                      {/if}
+                      {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery}
+                        {@const matches = line.plantMatches ?? []}
+                        {@const matchIds = new Set(matches.map((m) => m.id))}
+                        {@const otherPlants = plants.filter(
+                          (p) => !matchIds.has(p.id),
+                        )}
+                        <div class="seed-ingestion-panel stack tight">
+                          <label>
+                            Seed store name
+                            <input
+                              bind:value={line.seedStockDescription}
+                              oninput={() => (line.seedEdited = true)}
+                              placeholder={line.seedDetails?.displayName ??
+                                (line.description ||
+                                  "Clean name for Seed store")}
+                            />
+                          </label>
+                          <div class="seed-plant-row">
+                            <label class="seed-plant-select">
+                              Match to plant (optional)
+                              <select bind:value={line.plantId}>
+                                <option value=""
+                                  >Match later in Seed store</option
+                                >
+                                {#if matches.length > 0}
+                                  <optgroup label="Suggested matches">
+                                    {#each matches as candidate (candidate.id)}
+                                      <option value={candidate.id}
+                                        >{plantName(
+                                          candidate.commonName,
+                                          candidate.variety,
+                                        )}{candidate.botanicalName
+                                          ? ` (${candidate.botanicalName})`
+                                          : ""}</option
+                                      >
+                                    {/each}
+                                  </optgroup>
+                                {/if}
+                                {#if otherPlants.length > 0}
+                                  <optgroup label="All nursery plants">
+                                    {#each otherPlants as plant (plant.id)}
+                                      <option value={plant.id}
+                                        >{plantName(
+                                          plant.commonName,
+                                          plant.variety,
+                                        )}{plant.botanicalName
+                                          ? ` (${plant.botanicalName})`
+                                          : ""}</option
+                                      >
+                                    {/each}
+                                  </optgroup>
+                                {/if}
+                              </select>
+                            </label>
+                            <button
+                              type="button"
+                              class="secondary create-plant-btn"
+                              disabled={busy || reading}
+                              onclick={() => openCreatePlantModal(line)}
+                            >
+                              <Plus size={16} aria-hidden="true" />
+                              Create new plant
+                            </button>
+                          </div>
+                          {#if line.seedDetails?.supplierCode || line.seedDetails?.inlinePassport?.botanicalName || line.seedDetails?.inlinePassport?.originCountry}
+                            <p class="muted kind-hint">
+                              Saved to Seed store{#if line.seedDetails?.supplierCode}
+                                · Code {line.seedDetails
+                                  .supplierCode}{/if}{#if line.seedDetails?.inlinePassport?.botanicalName}
+                                · {line.seedDetails.inlinePassport
+                                  .botanicalName}{/if}{#if line.seedDetails?.inlinePassport?.originCountry}
+                                · Origin {line.seedDetails.inlinePassport
+                                  .originCountry}{/if}.
+                            </p>
+                          {/if}
+                        </div>
                       {/if}
                       {#if line.kind === "Sundries"}
                         <p class="muted kind-hint">
@@ -1924,6 +2178,12 @@
                             if (line.kind === "Plants") {
                               line.kind = "Seed";
                               line.kindSuggested = false;
+                              if (
+                                !line.seedDetails &&
+                                line.description.trim()
+                              ) {
+                                void enrichSeedLine(line.key);
+                              }
                             }
                           }
                         }}
@@ -1962,6 +2222,25 @@
                             <span>
                               {line.description || "Untitled item"}
                               <span class="muted">({line.kind})</span>
+                              {#if line.notForNursery}
+                                <span class="muted review-seed-note">
+                                  Not for the nursery, so it won't go into
+                                  stock.
+                                </span>
+                              {/if}
+                              {#if line.kind === "Seed" && !line.replacesLineId && !line.notForNursery && (line.seedStockDescription?.trim() || line.plantId)}
+                                {@const matchedPlant = plants.find(
+                                  (p) => p.id === line.plantId,
+                                )}
+                                <span class="muted review-seed-note">
+                                  Seed store: {line.seedStockDescription?.trim() ||
+                                    line.description}{#if matchedPlant}
+                                    · {plantName(
+                                      matchedPlant.commonName,
+                                      matchedPlant.variety,
+                                    )}{/if}
+                                </span>
+                              {/if}
                             </span>
                             <span>
                               {money(Number(line.net) || 0)} + {money(
@@ -2078,16 +2357,19 @@
         {/if}
       </div>
     </div>
+
+    <QuickPlantCreateModal
+      open={createPlantLineKey !== null}
+      initial={createPlantInitial}
+      vatRates={ratesKnown ? formRates : null}
+      onCreated={handleInlinePlantCreated}
+      onClose={() => (createPlantLineKey = null)}
+    />
   {:else}
     <h1>Purchases</h1>
     <HubNav page="purchases" />
 
     <div class="stack">
-      <LifecyclePathway
-        current={1}
-        summary="Upload a supplier invoice to read and check it. The original file is kept automatically, and every seed line moves straight into Seed stock ready for sowing."
-        onOpenSeedStock={onOpenSeedStockList}
-      />
       <div class="purchases-hero card">
         <div class="purchases-hero-copy">
           <strong>
@@ -2143,6 +2425,16 @@
                 ? `Has seed (${seedPurchaseCount})`
                 : "Has seed"}
             </button>
+            {#if voidedPurchases.length > 0}
+              <button
+                type="button"
+                class="pill-button"
+                aria-pressed={showVoided}
+                onclick={() => (showVoided = !showVoided)}
+              >
+                {`Voided (${voidedPurchases.length})`}
+              </button>
+            {/if}
           </div>
           <label class="narrow-only mobile-sort">
             <span class="visually-hidden">Sort purchases</span>
@@ -2163,9 +2455,11 @@
 
       {#if visiblePurchases.length === 0}
         <p class="note-empty muted">
-          {purchases.length === 0
-            ? "No purchases have been recorded yet."
-            : "No purchases match these filters."}
+          {showVoided
+            ? "No voided invoices match these filters."
+            : purchases.length === 0
+              ? "No purchases have been recorded yet."
+              : "No purchases match these filters."}
         </p>
       {:else}
         <div class="narrow-only stack">
@@ -2196,15 +2490,19 @@
               </div>
               <div class="purchase-card-foot">
                 <span class="muted">{purchaseItemSummary(purchase.lines)}</span>
-                <span
-                  class="status-pill"
-                  class:paid={!!purchase.paidOn}
-                  class:unpaid={!purchase.paidOn}
-                >
-                  {purchase.paidOn
-                    ? `Paid ${dayLabel(purchase.paidOn)}`
-                    : "Not paid"}
-                </span>
+                {#if purchase.voided}
+                  <span class="status-pill voided">Voided</span>
+                {:else}
+                  <span
+                    class="status-pill"
+                    class:paid={!!purchase.paidOn}
+                    class:unpaid={!purchase.paidOn}
+                  >
+                    {purchase.paidOn
+                      ? `Paid ${dayLabel(purchase.paidOn)}`
+                      : "Not paid"}
+                  </span>
+                {/if}
               </div>
             </button>
           {/each}
@@ -2379,15 +2677,19 @@
                       <strong>{money(purchaseTotal(purchase))}</strong>
                     </td>
                     <td class="nowrap">
-                      <span
-                        class="status-pill"
-                        class:paid={!!purchase.paidOn}
-                        class:unpaid={!purchase.paidOn}
-                      >
-                        {purchase.paidOn
-                          ? `Paid ${dayLabel(purchase.paidOn)}`
-                          : "Not paid"}
-                      </span>
+                      {#if purchase.voided}
+                        <span class="status-pill voided">Voided</span>
+                      {:else}
+                        <span
+                          class="status-pill"
+                          class:paid={!!purchase.paidOn}
+                          class:unpaid={!purchase.paidOn}
+                        >
+                          {purchase.paidOn
+                            ? `Paid ${dayLabel(purchase.paidOn)}`
+                            : "Not paid"}
+                        </span>
+                      {/if}
                     </td>
                     <td class="nowrap">
                       <button
@@ -2725,6 +3027,14 @@
     background: var(--warning);
   }
 
+  .status-pill.voided {
+    color: var(--muted);
+  }
+
+  .status-pill.voided::before {
+    background: var(--muted);
+  }
+
   .form-top-bar button {
     width: auto;
   }
@@ -2879,6 +3189,41 @@
 
   .kind-hint {
     margin: 0;
+  }
+
+  .seed-ingestion-panel {
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .seed-plant-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  .seed-plant-select {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .create-plant-btn {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .create-plant-btn {
+      width: 100%;
+    }
+  }
+
+  .review-seed-note {
+    display: block;
+    font-size: 0.85rem;
   }
 
   .segmented.purchase-kind button {

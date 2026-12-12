@@ -1,3 +1,4 @@
+import { batchPurposeLabel } from "./batchPurpose";
 import { originCountries } from "./countries";
 import { sowByWords } from "./sowBy";
 import {
@@ -28,6 +29,7 @@ export interface BatchForm {
   packetShare: PacketShare | null;
   packetSays: string;
   seedStockUsed?: string;
+  purpose?: Schemas["BatchPurpose"];
 }
 
 /** How many it started with, in words: seed measured another way than a count gives the measure instead of a number. */
@@ -121,6 +123,11 @@ export function batchChanges(
       name: "Seed used",
       before: text(before.seedStockUsed ?? ""),
       after: text(after.seedStockUsed ?? ""),
+    },
+    {
+      name: "Purpose",
+      before: batchPurposeLabel(before.purpose),
+      after: batchPurposeLabel(after.purpose),
     },
   ].filter((change) => change.before !== change.after);
 }

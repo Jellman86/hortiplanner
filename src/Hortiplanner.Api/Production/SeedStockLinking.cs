@@ -46,21 +46,10 @@ internal static class SeedStockLinking
             return TypedResults.NotFound();
         }
 
-        if (stock.PurchaseLineId is not null && stock.FinancialVoidedAt is null)
+        var (purchase, validationError) = await ValidateLinkAsync(stock, line, db, cancellationToken);
+        if (validationError is not null)
         {
-            return TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("AlreadyLinked"));
-        }
-
-        var purchase = await db.Purchases.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == line.PurchaseId && p.VoidedAt == null, cancellationToken);
-        if (purchase is null || line.Kind != PurchaseLineKind.Seed)
-        {
-            return TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("PurchaseLineUnavailable"));
-        }
-
-        if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == line.Id, cancellationToken))
-        {
-            return TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("LineHasDirectBatches"));
+            return validationError;
         }
 
         var (retired, refused) = await RetireUnusedPlaceholderAsync(stock.Id, line.Id, db, cancellationToken);
@@ -69,7 +58,7 @@ internal static class SeedStockLinking
             return refused;
         }
 
-        var changes = await ApplyLinkAsync(stock, purchase, line, retired, request.FillMissingDetails, db, cancellationToken);
+        var changes = await ApplyLinkAsync(stock, purchase!, line, retired, request.FillMissingDetails, db, cancellationToken);
         db.CatalogueChanges.Add(new CatalogueChange
         {
             Entity = nameof(SeedStock),
@@ -81,7 +70,38 @@ internal static class SeedStockLinking
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new LinkSeedStockResult(stock.Id, purchase.Id, line.Id, retired is not null));
+        return TypedResults.Ok(new LinkSeedStockResult(stock.Id, purchase!.Id, line.Id, retired is not null));
+    }
+
+    private static async Task<(Purchase? Purchase, IResult? Refusal)> ValidateLinkAsync(
+        SeedStock stock,
+        PurchaseLine line,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (stock.OwnSavedSeed)
+        {
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("OwnSavedSeed", "Own-saved seed cannot be linked to a supplier purchase invoice.")));
+        }
+
+        if (stock.PurchaseLineId is not null && stock.FinancialVoidedAt is null)
+        {
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("AlreadyLinked")));
+        }
+
+        var purchase = await db.Purchases.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == line.PurchaseId && p.VoidedAt == null, cancellationToken);
+        if (purchase is null || line.Kind != PurchaseLineKind.Seed || line.NotForNursery)
+        {
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("PurchaseLineUnavailable")));
+        }
+
+        if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == line.Id, cancellationToken))
+        {
+            return (null, TypedResults.Conflict(new SeedStockEndpoints.SeedStockRefused("LineHasDirectBatches")));
+        }
+
+        return (purchase, null);
     }
 
     private static async Task LockPurchaseAndStockAsync(Guid stockId, PurchaseLine line, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -110,7 +130,7 @@ internal static class SeedStockLinking
         }
 
         // Only retire a verified untouched auto-created placeholder (no manual request fingerprint, no user-set location/notes,
-        // no audit edits, and no sowings, adjustments, manual costs or passports).
+        // no audit edits, and no photos, sowings, adjustments, manual costs or passports).
         var isMaintained = existing.RequestFingerprint is not null
             || existing.LocationId is not null
             || existing.Notes is not null
@@ -118,6 +138,7 @@ internal static class SeedStockLinking
                 c => c.Entity == nameof(SeedStock) && c.EntityKey == existing.Id.ToString() && c.Action != nameof(EntityState.Added),
                 cancellationToken);
         var hasUsage = isMaintained
+            || await db.SeedStockPhotos.AnyAsync(photo => photo.SeedStockId == existing.Id, cancellationToken)
             || await db.Batches.AnyAsync(b => b.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockAdjustments.AnyAsync(a => a.SeedStockId == existing.Id, cancellationToken)
             || await db.SeedStockCosts.AnyAsync(c => c.SeedStockId == existing.Id, cancellationToken)

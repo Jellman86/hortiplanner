@@ -94,7 +94,7 @@ export const aboutBatch = (batchId: string, code: string): AskAbout => ({
 /** Asking about the Money ledger. */
 export const aboutMoney = (): AskAbout => ({
   kind: "money",
-  title: "Money ledger",
+  title: "the Money ledger",
   topic: "money",
 });
 
@@ -219,35 +219,4 @@ export async function loadAssistant() {
     // Offline: it can't be asked anyway.
     clearAssistant();
   }
-}
-
-/** An answer as paragraphs and lists, read as plain text: nothing from the model is ever treated as markup. */
-export function answerBlocks(
-  text: string,
-): ({ kind: "p"; text: string } | { kind: "list"; items: string[] })[] {
-  const blocks: (
-    { kind: "p"; text: string } | { kind: "list"; items: string[] }
-  )[] = [];
-
-  for (const chunk of text.replace(/\r/g, "").split(/\n{2,}/)) {
-    const lines = chunk
-      .split("\n")
-      .map((line) => line.replace(/\*\*(.+?)\*\*/g, "$1").trimEnd())
-      .filter((line) => line.trim().length > 0);
-    const listed = lines.filter((line) => /^\s*([-*•]|\d+[.)])\s+/.test(line));
-
-    if (lines.length > 0 && listed.length === lines.length) {
-      blocks.push({
-        kind: "list",
-        items: lines.map((line) => line.replace(/^\s*([-*•]|\d+[.)])\s+/, "")),
-      });
-    } else if (lines.length > 0) {
-      blocks.push({
-        kind: "p",
-        text: lines.join("\n").replace(/^#+\s*/gm, ""),
-      });
-    }
-  }
-
-  return blocks;
 }

@@ -247,7 +247,8 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.Equal(correctedId, only.GetProperty("purchaseId").GetGuid());
         Assert.Equal(8.00m, only.GetProperty("netCost").GetDecimal());
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{correctedId}/void"));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{correctedId}/void", new { reason = "Entered twice" }));
+        await LegacyVoids.VoidAsync(nursery, correctedId);
         var voidedItem = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
         Assert.True(voidedItem.GetProperty("financialVoided").GetBoolean());
         Assert.Equal("PartlySown", voidedItem.GetProperty("status").GetString());
@@ -362,6 +363,131 @@ public sealed class SeedStockTests(PostgresFixture database)
         var trace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{batchId}/trace"), Cancellation);
         var passports = trace.GetProperty("receivedPassports").EnumerateArray().ToList();
         Assert.Contains(passports, p => string.Equals(p.GetProperty("partC").GetString(), "TOM-88", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Initial_amount_can_increase_or_trim_above_used_amount_while_closed_lots_and_unit_changes_are_guarded()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var tomato = await AddPlantAsync(nursery.Owner, "Tomato", "Moneymaker", "Solanum lycopersicum");
+        var (stockId, _) = await AddSeedPurchaseStockAsync(nursery.Owner, supplier, "Tomato Moneymaker - 100 seeds", quantity: 1, netCost: 3.50m);
+
+        var sown = await SowFromStockAsync(nursery.Owner, tomato, stockId, used: 1m, packetShare: "Whole");
+        var batchId = sown.GetProperty("batchId").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, tomato, supplier, "Packets", 3m));
+        var detail = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(3m, detail.GetProperty("initialAmount").GetDecimal());
+        Assert.Equal(2m, detail.GetProperty("remainingAmount").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Conflict, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, tomato, supplier, "Packets", 0.5m, expectedReason: "BelowUsedAmount"));
+        Assert.Equal(HttpStatusCode.Conflict, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, tomato, supplier, "Seeds", 3m, expectedReason: "UnitLocked"));
+
+        using (var belowZero = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{stockId}/adjust"), new { adjustmentId = Guid.CreateVersion7(), kind = "Adjust", amount = -3m, note = "Too low" }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, belowZero.StatusCode);
+            Assert.Equal("BelowZero", (await belowZero.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/adjust", new { adjustmentId = Guid.CreateVersion7(), kind = "Finish", note = "Season done" }));
+        Assert.Equal(HttpStatusCode.Conflict, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, tomato, supplier, "Packets", 4m, expectedReason: "LotClosed"));
+
+        using (var adjustClosed = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{stockId}/adjust"), new { adjustmentId = Guid.CreateVersion7(), kind = "Adjust", amount = 1m }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, adjustClosed.StatusCode);
+            Assert.Equal("LotClosed", (await adjustClosed.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        using (var batchEditClosed = await nursery.Owner.PutAsJsonAsync(Route($"/api/batches/{batchId}"), new { plantId = tomato, source = "SeedLot", originCountry = "GB", updateSeedStockUsed = true, seedStockUsed = 0.5m }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, batchEditClosed.StatusCode);
+            Assert.Equal("SeedStockClosed", (await batchEditClosed.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        }
+    }
+
+    private static async Task<HttpStatusCode> UpdateSeedStockAmountAsync(
+        HttpClient owner,
+        Guid stockId,
+        Guid plantId,
+        Guid supplierId,
+        string unit,
+        decimal initialAmount,
+        string? expectedReason = null)
+    {
+        using var response = await owner.PutAsJsonAsync(Route($"/api/seed-stock/{stockId}"), new
+        {
+            description = "Tomato Moneymaker - 100 seeds",
+            unit,
+            initialAmount,
+            plantId,
+            supplierId,
+            originCountry = "GB",
+        }, Cancellation);
+        if (expectedReason is not null)
+        {
+            Assert.Equal(expectedReason, (await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task Purchase_correction_updates_carried_unsown_packets_and_sown_undo_clears_seed_stock_used()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var plant = await AddPlantAsync(nursery.Owner, "Cosmos", "Purity", "Cosmos bipinnatus");
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new { supplierId = supplier, purchasedOn = Today, reference = "COS-1", lines = new object[] { new { description = "Cosmos Purity 100 Seeds", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" } } })).GetProperty("id").GetGuid();
+        var line = Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation)).GetProperty("lines").EnumerateArray());
+        var lineId = line.GetProperty("id").GetGuid();
+        var stockId = line.GetProperty("seedStockId").GetGuid();
+
+        var correctedId = Json(await PostForTextAsync(nursery.Owner, $"/api/purchases/{purchaseId}/correct", new { supplierId = supplier, purchasedOn = Today, reference = "COS-1A", lines = new object[] { new { description = "Cosmos Purity 100 Seeds", quantity = 3, netCost = 6.00m, vat = 0m, kind = "Seed", replacesLineId = lineId } } })).GetProperty("id").GetGuid();
+        Assert.NotEqual(purchaseId, correctedId);
+
+        var stockAfterCorrection = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.Equal(3m, stockAfterCorrection.GetProperty("initialAmount").GetDecimal());
+        Assert.Equal(3m, stockAfterCorrection.GetProperty("remainingAmount").GetDecimal());
+
+        var correctedLineId = Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{correctedId}"), Cancellation)).GetProperty("lines").EnumerateArray()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, plant, supplier, "Packets", 5m));
+        _ = await PostForTextAsync(nursery.Owner, $"/api/purchases/{correctedId}/correct", new { supplierId = supplier, purchasedOn = Today, reference = "COS-1B", lines = new object[] { new { description = "Cosmos Purity 100 Seeds", quantity = 3, netCost = 6.00m, vat = 0m, kind = "Seed", replacesLineId = correctedLineId } } });
+        Assert.Equal(5m, (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item").GetProperty("initialAmount").GetDecimal());
+
+        var sowEventId = Guid.CreateVersion7();
+        var batchId = (await SowFromStockAsync(nursery.Owner, plant, stockId, used: 1m, eventId: sowEventId, packetShare: "Whole")).GetProperty("batchId").GetGuid();
+        Assert.Equal(4m, (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item").GetProperty("remainingAmount").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/events/{sowEventId}/correct", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow }));
+        Assert.Equal(5m, (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item").GetProperty("remainingAmount").GetDecimal());
+
+        using var scope = nursery.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+        Assert.Null(await db.Batches.Where(b => b.Id == batchId).Select(b => b.SeedStockUsed).SingleAsync(Cancellation));
+    }
+
+    [Fact]
+    public async Task Confirmed_balance_locks_starting_amount_edits_with_balance_confirmed()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner);
+        var plant = await AddPlantAsync(nursery.Owner, "Sweet Pea", "Spencer", "Lathyrus odoratus");
+        var (stockId, _) = await AddSeedPurchaseStockAsync(nursery.Owner, supplier, "Sweet Pea Spencer", quantity: 2, netCost: 4.00m);
+
+        _ = await SowFromStockAsync(nursery.Owner, plant, stockId, used: null, packetShare: "Part");
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/seed-stock/{stockId}/confirm-balance", new
+        {
+            requestId = Guid.CreateVersion7(),
+            remainingAmount = 1.5m,
+            note = "Half of first packet left",
+        }));
+
+        var confirmed = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{stockId}"), Cancellation)).GetProperty("item");
+        Assert.True(confirmed.GetProperty("balanceConfirmed").GetBoolean());
+        Assert.False(confirmed.GetProperty("isClosed").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, await UpdateSeedStockAmountAsync(nursery.Owner, stockId, plant, supplier, "Packets", 3m, expectedReason: "BalanceConfirmed"));
     }
 
     [Fact]
@@ -627,5 +753,67 @@ public sealed class SeedStockTests(PostgresFixture database)
         Assert.DoesNotContain(queue.GetProperty("items").EnumerateArray(), i =>
             string.Equals(i.GetProperty("category").GetString(), "SeedPassportMissing", StringComparison.Ordinal)
             && i.GetProperty("seedStockId").GetGuid() == stockId);
+    }
+
+    [Fact]
+    public async Task Purchase_ingestion_cleans_seed_stock_description_moves_noise_to_notes_and_honors_explicit_match()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Moles Seeds");
+        var explicitPlant = await AddPlantAsync(nursery.Owner, "Sunflower", "Dwarf Sunray Yellow F1", "Helianthus annuus");
+
+        const string rawRegulatedLine =
+            "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. NL)";
+        const string rawExplicitLine =
+            "HEL 040 SP SUNFLOWER DWARF SUNRAY YELLOW F1 250 SEEDS (LOWER GERM)";
+
+        var purchaseId = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today,
+            reference = "MS-INGEST-1",
+            lines = new object[]
+            {
+                new { description = rawRegulatedLine, quantity = 1, netCost = 4.20m, vat = 0m, kind = "Seed" },
+                new
+                {
+                    description = rawExplicitLine,
+                    quantity = 2,
+                    netCost = 6.00m,
+                    vat = 1.20m,
+                    kind = "Seed",
+                    plantId = explicitPlant,
+                    seedStockDescription = "Sunflower 'Dwarf Sunray Yellow F1'",
+                },
+            },
+        })).GetProperty("id").GetGuid();
+
+        var purchase = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchaseId}"), Cancellation);
+        var lineDescriptions = purchase.GetProperty("lines").EnumerateArray()
+            .Select(line => line.GetProperty("description").GetString())
+            .ToList();
+        Assert.Contains(rawRegulatedLine, lineDescriptions, StringComparer.Ordinal);
+        Assert.Contains(rawExplicitLine, lineDescriptions, StringComparer.Ordinal);
+
+        var stockList = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?purchaseId={purchaseId}"), Cancellation);
+        var items = stockList.EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+
+        var unmatchedRegulated = items.Single(i => i.GetProperty("plantId").ValueKind == JsonValueKind.Null);
+        Assert.Equal("Tomato Sweet Aperitif", unmatchedRegulated.GetProperty("description").GetString());
+        Assert.Equal("NL", unmatchedRegulated.GetProperty("originCountry").GetString());
+        Assert.Null(unmatchedRegulated.GetProperty("sourceReference").GetString());
+        Assert.Equal("Required", unmatchedRegulated.GetProperty("passportRequirement").GetString());
+        var regulatedNotes = unmatchedRegulated.GetProperty("notes").GetString() ?? string.Empty;
+        Assert.Contains("Supplier code: GGTOM 107", regulatedNotes, StringComparison.Ordinal);
+        Assert.Contains("Inline passport: A.Solanum lycopersicum B. GB40557 C.lot no below D. NL", regulatedNotes, StringComparison.Ordinal);
+
+        var matchedLine = items.Single(i => i.GetProperty("plantId").ValueKind == JsonValueKind.String);
+        Assert.Equal(explicitPlant, matchedLine.GetProperty("plantId").GetGuid());
+        Assert.Equal("Sunflower 'Dwarf Sunray Yellow F1'", matchedLine.GetProperty("description").GetString());
+        Assert.Equal("GB", matchedLine.GetProperty("originCountry").GetString());
+        var explicitNotes = matchedLine.GetProperty("notes").GetString() ?? string.Empty;
+        Assert.Contains("Supplier code: HEL 040 SP", explicitNotes, StringComparison.Ordinal);
+        Assert.Contains("Note: LOWER GERM", explicitNotes, StringComparison.Ordinal);
     }
 }

@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
 using Hortiplanner.Api.Buying;
+using Hortiplanner.Api.Catalogue;
+using Hortiplanner.Api.Data;
 using Xunit;
 
 namespace Hortiplanner.Tests;
@@ -362,5 +365,301 @@ public sealed class InvoiceParserImprovementsTests
         Assert.Equal(0m, draft.Lines[0].NetCost);
         Assert.True(draft.Lines[0].Unsure);
         Assert.Equal("NoAmount", draft.Lines[0].UnsureReason);
+    }
+
+    [Fact]
+    public void Parses_inline_passport_seed_line_without_code_noise_or_bogus_below_lot()
+    {
+        var tomato = SeedLineParser.Parse(
+            "GGTOM 107 TOMATO Sweet Aperitif (PPP A.Solanum lycopersicum B. GB40557 C.lot no below D. GB)");
+        Assert.Equal("TOMATO Sweet Aperitif", tomato.PlantQuery);
+        Assert.Equal("Tomato Sweet Aperitif", tomato.DisplayName);
+        Assert.Equal("GGTOM 107", tomato.SupplierCode);
+        Assert.Null(tomato.SourceReference);
+        Assert.NotNull(tomato.InlinePassport);
+        Assert.Equal("Solanum lycopersicum", tomato.InlinePassport!.BotanicalName);
+        Assert.Equal("GB40557", tomato.InlinePassport.RegistrationNumber);
+        Assert.Null(tomato.InlinePassport.TraceabilityCode);
+        Assert.Equal("GB", tomato.InlinePassport.OriginCountry);
+
+        var pepper = SeedLineParser.Parse(
+            "CAP 09 Pepper California Wonder Batch: LOT99 (PP A:Capsicum annuum B:GB12345 C:LOT99 D:NL)");
+        Assert.Equal("Pepper California Wonder", pepper.PlantQuery);
+        Assert.Equal("Pepper California Wonder", pepper.DisplayName);
+        Assert.Equal("CAP 09", pepper.SupplierCode);
+        Assert.Equal("LOT99", pepper.SourceReference);
+        Assert.NotNull(pepper.InlinePassport);
+        Assert.Equal("Capsicum annuum", pepper.InlinePassport!.BotanicalName);
+        Assert.Equal("GB12345", pepper.InlinePassport.RegistrationNumber);
+        Assert.Equal("LOT99", pepper.InlinePassport.TraceabilityCode);
+        Assert.Equal("NL", pepper.InlinePassport.OriginCountry);
+
+        var stopwordOnly = SeedLineParser.Parse("Calendula Officinalis Lot no: below");
+        Assert.Null(stopwordOnly.SourceReference);
+    }
+
+    [Fact]
+    public void Extracts_sp_sku_prefixes_promo_notes_and_title_cases_shouty_names_cleanly()
+    {
+        var rudbeckia = SeedLineParser.Parse(
+            "RUD 001 SP RUDBECKIA HIRTA GOLDILOCKS RHS AGM F1 100 SEEDS (FREE OF CHARGE)");
+        Assert.Equal("RUD 001 SP", rudbeckia.SupplierCode);
+        Assert.Equal(100, rudbeckia.SeedsPerPacket);
+        Assert.Equal("100 seeds", rudbeckia.PacketSays);
+        Assert.Equal("FREE OF CHARGE", rudbeckia.ExtraNotes);
+        Assert.Equal("Rudbeckia Hirta Goldilocks RHS AGM F1", rudbeckia.DisplayName);
+
+        var cosmos = SeedLineParser.Parse(
+            "COS 012 COSMOS BIPINNATUS PURITY (LOWER GERM) 250 SEEDS (PP A.Cosmos bipinnatus D. NL)");
+        Assert.Equal("COS 012", cosmos.SupplierCode);
+        Assert.Equal("LOWER GERM", cosmos.ExtraNotes);
+        Assert.Equal("Cosmos Bipinnatus Purity", cosmos.DisplayName);
+        Assert.Equal("Cosmos bipinnatus", cosmos.InlinePassport?.BotanicalName);
+        Assert.Equal("NL", cosmos.InlinePassport?.OriginCountry);
+    }
+
+    [Fact]
+    public void Explicit_seed_count_beats_small_leading_pack_multiplier_while_keeping_large_lead_counts()
+    {
+        var smallPack = SeedLineParser.Parse("3x Cosmos 100 Seeds");
+        Assert.Equal(100, smallPack.SeedsPerPacket);
+
+        var delimitedPack = SeedLineParser.Parse("3x Tomato Sweet Pea - 12 Seeds");
+        Assert.Equal(12, delimitedPack.SeedsPerPacket);
+
+        var cultivarNumber = SeedLineParser.Parse("5x Lettuce Great Lakes 118 Seeds");
+        Assert.Equal(5, cultivarNumber.SeedsPerPacket);
+        Assert.Contains("Great Lakes 118", cultivarNumber.DisplayName, StringComparison.Ordinal);
+
+        var largeLead = SeedLineParser.Parse("1100x Lettuce Iceberg Great Lakes 118 Seeds");
+        Assert.Equal(1100, largeLead.SeedsPerPacket);
+    }
+
+    [Fact]
+    public void Strips_ecommerce_tags_extracts_botanical_hints_and_keeps_qualifiers_in_notes()
+    {
+        var pansy = SeedLineParser.Parse("300x Ruby-Crimson Pansy Seeds - Viola Cornuta - Perennial - Flower");
+        Assert.Equal(300, pansy.SeedsPerPacket);
+        Assert.Equal("300 seeds", pansy.PacketSays);
+        Assert.Equal("Ruby-Crimson Pansy", pansy.DisplayName);
+        Assert.Equal("Viola cornuta", pansy.BotanicalHint);
+
+        var lettuce = SeedLineParser.Parse("1100x Lettuce Iceberg Great Lakes 118 Seeds - Sweet Variety - Vegetable");
+        Assert.Equal(1100, lettuce.SeedsPerPacket);
+        Assert.Equal("Lettuce Iceberg Great Lakes 118", lettuce.DisplayName);
+
+        var aji = SeedLineParser.Parse("Aji Pineapple 100 Chilli Seeds");
+        Assert.Equal(100, aji.SeedsPerPacket);
+        Assert.Equal("Aji Pineapple Chilli", aji.DisplayName);
+
+        var reaper = SeedLineParser.Parse("Carolina Reaper Chocolate Chilli Seeds x 100");
+        Assert.Equal(100, reaper.SeedsPerPacket);
+        Assert.Equal("Carolina Reaper Chocolate Chilli", reaper.DisplayName);
+
+        var wholesalePepper = SeedLineParser.Parse("Golden California Wonder Sweet Pepper 100 Seeds Wholesale");
+        Assert.Equal(100, wholesalePepper.SeedsPerPacket);
+        Assert.Equal("Golden California Wonder Sweet Pepper", wholesalePepper.DisplayName);
+        Assert.Equal("Wholesale", wholesalePepper.ExtraNotes);
+
+        var coriander = SeedLineParser.Parse("700 Coriander/Cilantro Seeds - Free Delivery - Finest Herb Seeds");
+        Assert.Equal(700, coriander.SeedsPerPacket);
+        Assert.Equal("Coriander/Cilantro", coriander.DisplayName);
+
+        var marigold = SeedLineParser.Parse("Marigold Mr Majestic Doubles Packet");
+        Assert.Null(marigold.SeedsPerPacket);
+        Assert.Equal("Marigold Mr Majestic Doubles", marigold.DisplayName);
+
+        var salpiglossis = SeedLineParser.Parse("Salpiglossis Casino Mixed F1 Hybrid");
+        Assert.Equal("Salpiglossis Casino Mixed F1", salpiglossis.DisplayName);
+
+        var courgette = SeedLineParser.Parse("Courgette Ronde De Nice -Organic - 15");
+        Assert.Equal(15, courgette.SeedsPerPacket);
+        Assert.Equal("Courgette Ronde De Nice", courgette.DisplayName);
+        Assert.Equal("Organic", courgette.ExtraNotes);
+
+        var hotPepper = SeedLineParser.Parse("Dwarf Pepper HOT - PICCANTE A MAZZETTI - 40");
+        Assert.Equal(40, hotPepper.SeedsPerPacket);
+        Assert.Equal("Dwarf Pepper Hot - Piccante A Mazzetti", hotPepper.DisplayName);
+    }
+
+    [Fact]
+    public void Preserves_cultivars_and_extracts_lowercase_botanical_hints()
+    {
+        var lowercaseBinomial = SeedLineParser.Parse("300x Ruby-Crimson Pansy Seeds - Viola cornuta - Perennial - Flower");
+        Assert.Equal(300, lowercaseBinomial.SeedsPerPacket);
+        Assert.Equal("Ruby-Crimson Pansy", lowercaseBinomial.DisplayName);
+        Assert.Equal("Viola cornuta", lowercaseBinomial.BotanicalHint);
+
+        var crystalPalace = SeedLineParser.Parse("Lobelia - Crystal Palace - 500 Seeds");
+        Assert.Equal(500, crystalPalace.SeedsPerPacket);
+        Assert.Equal("Lobelia - Crystal Palace", crystalPalace.DisplayName);
+        Assert.Null(crystalPalace.BotanicalHint);
+
+        var missJekyll = SeedLineParser.Parse("Nigella - Miss Jekyll - 200 Seeds");
+        Assert.Equal(200, missJekyll.SeedsPerPacket);
+        Assert.Equal("Nigella - Miss Jekyll", missJekyll.DisplayName);
+        Assert.Null(missJekyll.BotanicalHint);
+
+        var velvetQueen = SeedLineParser.Parse("Sunflower - Velvet Queen - 50 Seeds");
+        Assert.Equal(50, velvetQueen.SeedsPerPacket);
+        Assert.Equal("Sunflower - Velvet Queen", velvetQueen.DisplayName);
+        Assert.Null(velvetQueen.BotanicalHint);
+
+        var carolinaReaper = SeedLineParser.Parse("Dwarf Pepper HOT - CAROLINA REAPER - 40");
+        Assert.Equal(40, carolinaReaper.SeedsPerPacket);
+        Assert.Equal("Dwarf Pepper Hot - Carolina Reaper", carolinaReaper.DisplayName);
+        Assert.Null(carolinaReaper.BotanicalHint);
+
+        var inlinePassportCultivar = SeedLineParser.Parse("Tomato - Costoluto Fiorentino (PP A.Solanum lycopersicum D.GB)");
+        Assert.Equal("Tomato - Costoluto Fiorentino", inlinePassportCultivar.DisplayName);
+        Assert.Equal("Solanum lycopersicum", inlinePassportCultivar.InlinePassport?.BotanicalName);
+        Assert.Null(inlinePassportCultivar.BotanicalHint);
+    }
+
+    [Fact]
+    public void Preserves_qualifiers_compound_chilli_counts_colours_and_flower_names()
+    {
+        var organicBeforeSeeds = SeedLineParser.Parse("Basil Genovese 500 Organic Seeds");
+        Assert.Equal(500, organicBeforeSeeds.SeedsPerPacket);
+        Assert.Equal("Basil Genovese", organicBeforeSeeds.DisplayName);
+        Assert.Equal("Organic", organicBeforeSeeds.ExtraNotes);
+
+        var parenthesisedOrganic = SeedLineParser.Parse("Basil Genovese (Organic) 500 Seeds");
+        Assert.Equal(500, parenthesisedOrganic.SeedsPerPacket);
+        Assert.Equal("Basil Genovese", parenthesisedOrganic.DisplayName);
+        Assert.Equal("Organic", parenthesisedOrganic.ExtraNotes);
+
+        var chilliPepper = SeedLineParser.Parse("Aji Pineapple 100 Chilli Pepper Seeds");
+        Assert.Equal(100, chilliPepper.SeedsPerPacket);
+        Assert.Equal("Aji Pineapple Chilli Pepper", chilliPepper.DisplayName);
+
+        var hotChilli = SeedLineParser.Parse("Scotch Bonnet 50 Hot Chilli Seeds");
+        Assert.Equal(50, hotChilli.SeedsPerPacket);
+        Assert.Equal("Scotch Bonnet Hot Chilli", hotChilli.DisplayName);
+
+        var colourSegment = SeedLineParser.Parse("Cabbage - Red - 100 Seeds");
+        Assert.Equal(100, colourSegment.SeedsPerPacket);
+        Assert.Equal("Cabbage - Red", colourSegment.DisplayName);
+
+        var flowerName = SeedLineParser.Parse("Passion Flower Seeds");
+        Assert.Equal("Passion Flower", flowerName.DisplayName);
+
+        var numericSku = SeedLineParser.Parse("43731 Tomato Moneymaker 50 Seeds");
+        Assert.Equal(50, numericSku.SeedsPerPacket);
+    }
+
+    [Fact]
+    public void Seed_plant_suggester_extracts_structured_common_name_variety_category_and_vat_band()
+    {
+        var sweetPea = SeedPlantSuggester.Suggest(
+            "Sweet Pea 'Mammoth Mixed' 50 Seeds",
+            SeedLineParser.Parse("Sweet Pea 'Mammoth Mixed' 50 Seeds"));
+        Assert.Equal("Sweet Pea", sweetPea.CommonName);
+        Assert.Equal("Mammoth Mixed", sweetPea.Variety);
+        Assert.Equal("Climber", sweetPea.Category);
+        Assert.Equal(VatBand.Standard, sweetPea.VatBand);
+
+        var tomato = SeedPlantSuggester.Suggest(
+            "Tomato Sungold F1 20 Seeds",
+            SeedLineParser.Parse("Tomato Sungold F1 20 Seeds"));
+        Assert.Equal("Tomato", tomato.CommonName);
+        Assert.Equal("Sungold F1", tomato.Variety);
+        Assert.Equal("Vegetable", tomato.Category);
+        Assert.Equal(VatBand.Zero, tomato.VatBand);
+
+        var basil = SeedPlantSuggester.Suggest(
+            "Basil Genovese 500 Organic Seeds",
+            SeedLineParser.Parse("Basil Genovese 500 Organic Seeds"));
+        Assert.Equal("Basil", basil.CommonName);
+        Assert.Equal("Genovese", basil.Variety);
+        Assert.Equal("Herb", basil.Category);
+        Assert.Equal(VatBand.Zero, basil.VatBand);
+
+        var aiOverride = SeedPlantSuggester.Suggest(
+            "SWEET PEA MAMMOTH MIXED 30 SEEDS",
+            SeedLineParser.Parse("SWEET PEA MAMMOTH MIXED 30 SEEDS"),
+            aiCommonName: "Sweet Pea",
+            aiVariety: "'Mammoth Mixed'",
+            aiCategory: "annual",
+            aiVatBand: VatBand.Standard);
+        Assert.Equal("Sweet Pea", aiOverride.CommonName);
+        Assert.Equal("Mammoth Mixed", aiOverride.Variety);
+        Assert.Equal("Annual", aiOverride.Category);
+        Assert.Equal(VatBand.Standard, aiOverride.VatBand);
+    }
+
+    [Fact]
+    public void Ai_invoice_reader_parses_structured_plant_suggestions_from_tool_reply()
+    {
+        const string toolArgs = """
+            {"supplierName":"Meadow Seeds Ltd","reference":"INV-445","date":"2026-11-12","printedTotal":6.50,"lines":[
+              {"description":"Sweet Pea 'Mammoth Mixed' 50 Seeds","quantity":2,"lineNet":4.00,"vatCode":"S","suggestedCommonName":"Sweet Pea","suggestedVariety":"\"Mammoth Mixed\"","suggestedCategory":"Climber","suggestedVatBand":"Standard"},
+              {"description":"Tomato Sungold 20 Seeds","quantity":1,"lineNet":2.50,"vatCode":"Z","suggestedCommonName":"Tomato","suggestedVariety":"'Sungold'","suggestedCategory":"Vegetable","suggestedVatBand":"Zero"}
+            ]}
+            """;
+
+        var reply = new JsonObject
+        {
+            ["choices"] = new JsonArray(new JsonObject
+            {
+                ["message"] = new JsonObject
+                {
+                    ["tool_calls"] = new JsonArray(new JsonObject
+                    {
+                        ["function"] = new JsonObject { ["name"] = "read_invoice", ["arguments"] = toolArgs },
+                    }),
+                },
+            }),
+        };
+
+        var reading = AiInvoiceReader.ParseReply(reply, string.Empty);
+        Assert.NotNull(reading);
+        Assert.Equal(2, reading.Lines.Count);
+        Assert.Equal("Sweet Pea", reading.Lines[0].SuggestedCommonName);
+        Assert.Equal("Mammoth Mixed", reading.Lines[0].SuggestedVariety);
+        Assert.Equal("Climber", reading.Lines[0].SuggestedCategory);
+        Assert.Equal(VatBand.Standard, reading.Lines[0].SuggestedVatBand);
+        Assert.Equal("Tomato", reading.Lines[1].SuggestedCommonName);
+        Assert.Equal("Sungold", reading.Lines[1].SuggestedVariety);
+        Assert.Equal("Vegetable", reading.Lines[1].SuggestedCategory);
+        Assert.Equal(VatBand.Zero, reading.Lines[1].SuggestedVatBand);
+    }
+
+    [Fact]
+    public void Plant_matcher_uses_structured_common_name_and_variety_without_picking_wrong_cultivar()
+    {
+        var sungold = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Tomato", "Sungold", "Solanum lycopersicum");
+        var moneymaker = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Tomato", "Moneymaker", "Solanum lycopersicum");
+        var sweetPeaMammoth = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Sweet Pea", "Mammoth Mixed", "Lathyrus odoratus");
+        var matcher = new PlantMatcher([sungold, moneymaker, sweetPeaMammoth]);
+
+        var pluralMatch = matcher.Match("Tomatoes Sungold", null, "Tomato", "Sungold");
+        Assert.Equal(sungold.Id, pluralMatch.SuggestedPlantId);
+
+        var differentVariety = matcher.Match("Tomato Alicante", "Solanum lycopersicum", "Tomato", "Alicante");
+        Assert.Null(differentVariety.SuggestedPlantId);
+        Assert.Contains(differentVariety.Candidates, candidate => candidate.Id == sungold.Id);
+
+        var sweetPeaMatch = matcher.Match("Lathyrus Sweet Pea Mammoth Mixed", null, "Sweet Pea", "Mammoth Mixed");
+        Assert.Equal(sweetPeaMammoth.Id, sweetPeaMatch.SuggestedPlantId);
+
+        Assert.Null(SeedPlantSuggester.ParseVatBand("EXEMPT"));
+    }
+
+    [Fact]
+    public void Plant_matcher_does_not_auto_link_subset_common_names_to_a_different_species()
+    {
+        var sweetPea = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Sweet Pea", null, "Lathyrus odoratus");
+        var appleMint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Apple Mint", null, "Mentha suaveolens");
+        var mint = new PlantMatcher.MatchedPlant(Guid.CreateVersion7(), "Mint", null, "Mentha spicata");
+
+        var peasOnlySweetPea = new PlantMatcher([sweetPea]).Match("Peas", null, "Pea", null);
+        Assert.Null(peasOnlySweetPea.SuggestedPlantId);
+
+        var mintOnlyAppleMint = new PlantMatcher([appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Null(mintOnlyAppleMint.SuggestedPlantId);
+
+        var mintExactWins = new PlantMatcher([mint, appleMint]).Match("Mint", null, "Mint", null);
+        Assert.Equal(mint.Id, mintExactWins.SuggestedPlantId);
     }
 }

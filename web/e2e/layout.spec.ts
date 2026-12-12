@@ -92,7 +92,18 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
       expectWithinPixel(chartBox.width, tilesBox.width);
       const mix = main.locator(".money-analytics > section").first();
       const ledger = main.locator(".money-analytics > section").last();
-      await beside(mix, ledger);
+      // One above the other, so the ledger has room for every column.
+      for (const card of [mix, ledger]) {
+        const cardBox = await box(card);
+        expectWithinPixel(cardBox.x, tilesBox.x);
+        expectWithinPixel(cardBox.width, tilesBox.width);
+      }
+      expect(
+        await ledger
+          .locator(".wide-only .table-wrap")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+        "No column of the monthly ledger is cut off",
+      ).toBeLessThanOrEqual(1);
       const table = main.locator(".recent-takings .table-wrap").first();
       expectWithinPixel((await box(table)).width, tilesBox.width);
     } else if (name === "purchases") {
