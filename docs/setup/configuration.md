@@ -40,7 +40,7 @@ Configure how staff sign in under **Settings** > **Signing in**, **Staff**, and 
 
 - **Sign-in levels:** Choose the level that fits how your nursery runs: no login (for a trusted single-user setup), name-tap (on a private network), per-person credentials (passkey, password, or name-tap), or strict sign-in.
 - **Staff accounts:** Owners can invite staff, reset access, and choose roles. Staff see **Record work**, **Production**, **Seed store**, **Plants**, **My account**, and **About Hortiplanner**. Business figures, purchase costs, invoices, customers, and nursery settings stay hidden from staff and bench sessions. Staff can open a place from Search or by scanning its label. Only owners can remove place photos.
-- **Bench stations:** Pair a shared potting-bench tablet under **Settings** > **Bench stations**. Staff switch quickly with a personal bench PIN, and the tablet layout puts the active tray side by side with its next actions.
+- **Bench stations:** Pair a shared potting-bench tablet under **Settings** > **Bench stations**. Staff switch quickly with a personal bench PIN, and the tablet layout puts the active tray side by side with its next actions. For [Prick out and Pot on](../usage/daily-work.md), tray sizes appear side by side when there is room. Press **Done** before switching staff to keep the work.
 - **OpenID Connect (OIDC):** Connect an existing identity provider either through the `Oidc__*` environment variables or in **Settings** > **Signing in**. Register `<Passkeys__Origin>/signin-oidc` as the redirect URI in your identity provider.
 
 ## Turning features on or off
