@@ -21,6 +21,8 @@ export const placeKinds: { kind: PlaceKind; label: string }[] = [
   { kind: "ColdFrame", label: "Cold frame" },
   { kind: "SalesArea", label: "Sales area" },
   { kind: "Area", label: "Area" },
+  { kind: "SeedStore", label: "Seed store" },
+  { kind: "SeedBox", label: "Seed box" },
 ];
 
 export function kindLabel(kind: PlaceKind): string {
@@ -70,7 +72,13 @@ export function possibleParents(id: string, places: Place[]): Place[] {
 /** Places a tray can stand in, by their full names: the ones in use first, then in number order. */
 export function trayPlaces(places: Place[]): { id: string; label: string }[] {
   return places
-    .filter((place) => place.kind !== "Site" && !place.archived)
+    .filter(
+      (place) =>
+        place.kind !== "Site" &&
+        place.kind !== "SeedStore" &&
+        place.kind !== "SeedBox" &&
+        !place.archived,
+    )
     .sort(
       (a, b) =>
         (b.lastUsedAt ?? "").localeCompare(a.lastUsedAt ?? "") ||

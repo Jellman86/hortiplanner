@@ -266,20 +266,27 @@ internal static class SeedStockAccounting
 
     internal static async Task<int> ActiveAtLocationAsync(Guid locationId, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        var within = await PlacePaths.WithinAsync(locationId, db, cancellationToken);
         var items = await db.SeedStock.AsNoTracking()
-            .Where(item => item.LocationId == locationId)
+            .Where(item => item.LocationId != null && within.Contains(item.LocationId.Value))
             .ToListAsync(cancellationToken);
         if (items.Count == 0)
         {
             return 0;
         }
 
+        return (await ActiveIdsAsync(items, db, cancellationToken)).Count;
+    }
+
+    internal static async Task<HashSet<Guid>> ActiveIdsAsync(List<SeedStock> items, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
         var ids = items.Select(item => item.Id).ToArray();
         var usages = (await LoadStandingUsageAsync(db, ids, cancellationToken)).ToLookup(row => row.SeedStockId);
         var adjustments = (await db.SeedStockAdjustments.AsNoTracking()
             .Where(adjustment => ids.Contains(adjustment.SeedStockId))
             .ToListAsync(cancellationToken)).ToLookup(adjustment => adjustment.SeedStockId);
 
-        return items.Count(item => Compute(item, usages[item.Id].ToList(), adjustments[item.Id].ToList()).Status is SeedStockStatus.Held or SeedStockStatus.PartlySown);
+        return items.Where(item => Compute(item, usages[item.Id].ToList(), adjustments[item.Id].ToList()).Status is SeedStockStatus.Held or SeedStockStatus.PartlySown)
+            .Select(item => item.Id).ToHashSet();
     }
 }

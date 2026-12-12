@@ -3894,6 +3894,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -4838,8 +4848,24 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
           }
         }
       }
@@ -4860,6 +4886,16 @@
           "required": true
         },
         "responses": {
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceInUse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -6052,6 +6088,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SeedStockRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seed-stock/put-away": {
+      "post": {
+        "tags": [
+          "SeedStockEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutAwayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutAwayResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutAwayRefused"
                 }
               }
             }
@@ -15504,7 +15582,9 @@
           "StandingBed",
           "ColdFrame",
           "SalesArea",
-          "Area"
+          "Area",
+          "SeedStore",
+          "SeedBox"
         ]
       },
       "LocationRequest": {
@@ -19323,6 +19403,66 @@
           },
           "share": {
             "$ref": "#/components/schemas/MoneyPair"
+          }
+        }
+      },
+      "PutAwayRefused": {
+        "required": [
+          "problem",
+          "seedStockIds"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "seedStockIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PutAwayRequest": {
+        "required": [
+          "requestId",
+          "locationId",
+          "seedStockIds"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seedStockIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PutAwayResult": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

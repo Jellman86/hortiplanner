@@ -5172,6 +5172,15 @@ export interface paths {
                         "application/json": components["schemas"]["EntryCreated"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -6129,12 +6138,35 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
+                    };
                 };
             };
         };
@@ -6174,6 +6206,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PlacesCreated"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
                     };
                 };
             };
@@ -7689,6 +7730,61 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/put-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutAwayRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayRefused"];
                     };
                 };
             };
@@ -12384,7 +12480,7 @@ export interface components {
             speciesId: string;
         };
         /** @enum {unknown} */
-        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area";
+        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area" | "SeedStore" | "SeedBox";
         LocationRequest: {
             name: string;
             kind: components["schemas"]["LocationKind"];
@@ -13279,6 +13375,21 @@ export interface components {
             shared: boolean;
             equally: boolean;
             share: components["schemas"]["MoneyPair"];
+        };
+        PutAwayRefused: {
+            problem: string;
+            seedStockIds: string[];
+        };
+        PutAwayRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            locationId: string;
+            seedStockIds: string[];
+        };
+        PutAwayResult: {
+            /** Format: int32 */
+            count: number | string;
         };
         QrCode: {
             svg: string;

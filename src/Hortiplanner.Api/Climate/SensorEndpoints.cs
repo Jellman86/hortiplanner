@@ -59,7 +59,9 @@ internal static class SensorEndpoints
 
     private static async Task<IResult> AddAsync(SensorRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (Clean(request.Name) is not { Length: <= LongestName } name || !await db.Locations.AnyAsync(place => place.Id == request.LocationId && place.ArchivedAt == null, cancellationToken))
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
+        if (Clean(request.Name) is not { Length: <= LongestName } name || !await WorkPlaces.IsUsableAsync(request.LocationId, db, cancellationToken))
         {
             return TypedResults.BadRequest();
         }
@@ -71,6 +73,7 @@ internal static class SensorEndpoints
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -83,7 +86,9 @@ internal static class SensorEndpoints
     /// <summary>A sensor moved to another place: readings from now on count for the new place.</summary>
     private static async Task<IResult> ChangeAsync(Guid id, SensorRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (Clean(request.Name) is not { Length: <= LongestName } name || !await db.Locations.AnyAsync(place => place.Id == request.LocationId && place.ArchivedAt == null, cancellationToken))
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
+        if (Clean(request.Name) is not { Length: <= LongestName } name || !await WorkPlaces.IsUsableAsync(request.LocationId, db, cancellationToken))
         {
             return TypedResults.BadRequest();
         }
@@ -99,6 +104,7 @@ internal static class SensorEndpoints
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.NoContent();
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })

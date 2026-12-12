@@ -30,6 +30,7 @@ internal static class SeedStockEndpoints
     {
         var stock = app.MapGroup("/api/seed-stock");
         stock.MapGet("/", ListAsync);
+        stock.MapPost("/put-away", PutAwayAsync).Produces<PutAwayResult>().Produces(400).Produces<PutAwayRefused>(409);
         stock.MapGet("/parent-batches", ListParentBatchesAsync).Produces<List<SeedParentBatchOption>>();
         stock.MapGet("/{id:guid}", GetAsync).Produces<SeedStockDetailResponse>();
         stock.MapPost("/", AddAsync)
@@ -69,6 +70,57 @@ internal static class SeedStockEndpoints
         stock.MapPost("/{id:guid}/match-plant", MatchPlantAsync)
             .Produces(StatusCodes.Status204NoContent)
             .Produces<SeedStockRefused>(StatusCodes.Status409Conflict);
+    }
+
+    internal sealed record PutAwayRequest(Guid RequestId, Guid LocationId, Guid[] SeedStockIds);
+
+    internal sealed record PutAwayResult(int Count);
+
+    internal sealed record PutAwayRefused(string Problem, Guid[] SeedStockIds);
+
+    private static async Task<IResult> PutAwayAsync(PutAwayRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken token)
+    {
+        if (request.RequestId == Guid.Empty || request.SeedStockIds is not { Length: > 0 and <= 500 })
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var ids = request.SeedStockIds.Distinct().Order().ToArray();
+        var fingerprint = RequestFingerprint.For(request with { SeedStockIds = ids });
+        var person = UserId(user);
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await store.LockRequestAsync(request.RequestId, token);
+        if (await db.SeedPutAways.FindAsync([request.RequestId], token) is { } receipt)
+        {
+            return receipt.UserId == person && string.Equals(receipt.Fingerprint, fingerprint, StringComparison.Ordinal)
+                ? TypedResults.Ok(new PutAwayResult(receipt.Count))
+                : TypedResults.Conflict(new PutAwayRefused("IdInUse", ids));
+        }
+
+        await LockStockAsync(db, ids, token);
+        await store.LockPlacesAsync(token);
+        if (!await db.Locations.AnyAsync(place => place.Id == request.LocationId && place.ArchivedAt == null, token))
+        {
+            return TypedResults.Conflict(new PutAwayRefused("PlaceUnavailable", ids));
+        }
+
+        var items = await db.SeedStock.Where(item => ids.Contains(item.Id)).ToListAsync(token);
+        var active = await ActiveIdsAsync(items, db, token);
+        var unavailable = ids.Where(id => !active.Contains(id)).ToArray();
+        if (unavailable.Length != 0)
+        {
+            return TypedResults.Conflict(new PutAwayRefused("SeedStockUnavailable", unavailable));
+        }
+
+        foreach (var item in items)
+        {
+            item.LocationId = request.LocationId;
+        }
+
+        db.SeedPutAways.Add(new SeedPutAway { Id = request.RequestId, UserId = person, Fingerprint = fingerprint, Count = items.Count });
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return TypedResults.Ok(new PutAwayResult(items.Count));
     }
 
     private static bool CanSeeCosts(ClaimsPrincipal user) =>
@@ -137,7 +189,8 @@ internal static class SeedStockEndpoints
 
         if (locationId is { } lid)
         {
-            query = query.Where(item => item.LocationId == lid);
+            var within = await PlacePaths.WithinAsync(lid, db, cancellationToken);
+            query = query.Where(item => item.LocationId != null && within.Contains(item.LocationId.Value));
         }
 
         if (purchaseId is { } purId)
@@ -1176,6 +1229,7 @@ internal static class SeedStockEndpoints
 
         if (locationId is { } lid)
         {
+            await WorkPlaces.LockAsync(db, cancellationToken);
             var allowArchived = existingLocationId == lid;
             if (!await db.Locations.AnyAsync(l => l.Id == lid && (allowArchived || l.ArchivedAt == null), cancellationToken))
             {

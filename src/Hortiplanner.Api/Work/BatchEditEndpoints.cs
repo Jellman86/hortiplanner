@@ -606,7 +606,7 @@ internal static class BatchEditEndpoints
 
         if (restarted != AppendResult.Stored || undone != AppendResult.Stored)
         {
-            return TypedResults.Conflict(new EditRefused(restarted == AppendResult.OnSite || undone == AppendResult.OnSite ? "OnSite" : "StartLocked"));
+            return TypedResults.Conflict(new EditRefused(undone is AppendResult.SeedOnly or AppendResult.OnSite ? undone.ToString() : "StartLocked"));
         }
 
         await TrayLayout.FollowCorrectionAsync(db, original, again.Lines, cancellationToken);

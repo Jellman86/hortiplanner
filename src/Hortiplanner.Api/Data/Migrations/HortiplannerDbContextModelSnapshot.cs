@@ -1557,7 +1557,7 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("locations", null, t =>
                         {
-                            t.HasCheckConstraint("ck_locations_kind", "kind IN ('Site', 'Greenhouse', 'Polytunnel', 'Bench', 'Bay', 'StandingBed', 'ColdFrame', 'SalesArea', 'Area')");
+                            t.HasCheckConstraint("ck_locations_kind", "kind IN ('Site', 'Greenhouse', 'Polytunnel', 'Bench', 'Bay', 'StandingBed', 'ColdFrame', 'SalesArea', 'Area', 'SeedStore', 'SeedBox')");
 
                             t.HasCheckConstraint("ck_locations_parent", "(kind = 'Site') = (parent_id IS NULL)");
                         });
@@ -2604,6 +2604,31 @@ namespace Hortiplanner.Api.Data.Migrations
 
                             t.HasCheckConstraint("ck_received_passports_subject", "(batch_id IS NOT NULL) <> (seed_stock_id IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedPutAway", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_put_aways");
+
+                    b.ToTable("seed_put_aways", (string)null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>

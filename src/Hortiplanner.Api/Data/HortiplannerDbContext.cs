@@ -67,6 +67,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<SupplierLogo> SupplierLogos => Set<SupplierLogo>();
 
+    public DbSet<SeedPutAway> SeedPutAways => Set<SeedPutAway>();
+
     public DbSet<SeedStock> SeedStock => Set<SeedStock>();
 
     public DbSet<SeedStockAdjustment> SeedStockAdjustments => Set<SeedStockAdjustment>();
@@ -151,6 +153,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureSpeciesAndPhotos(modelBuilder);
         ConfigurePlantPhotos(modelBuilder);
         ConfigureSeedStockPhotos(modelBuilder);
+        modelBuilder.Entity<SeedPutAway>().Property(e => e.Id).ValueGeneratedNever();
         ConfigureTaxa(modelBuilder);
 
         ConfigureStock(modelBuilder);
