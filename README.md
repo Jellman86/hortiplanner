@@ -48,7 +48,7 @@ Start with the [documentation index](docs/index.md):
 
 - [Getting started](docs/setup/getting-started.md): deploy with Docker Compose, finish first-run setup, load optional example data, and plan backups.
 - [Configuration and settings](docs/setup/configuration.md): environment variables, sign-in levels, OIDC, feature toggles, printers, sensors, and optional AI setup.
-- [Daily work and production](docs/usage/daily-work.md): starting batches (including multi-packet sowings), recording work on phones and bench tablets, offline queues, recording seed and module tray layouts, managing trays and places, editing seed used on linked batches, and linking existing batches with automatic seed drawdown.
+- [Daily work and production](docs/usage/daily-work.md): starting batches (including multi-packet sowings), recording work on phones and bench tablets, offline queues, checking and changing seed and module tray sizes before recording them together, managing trays and places, editing seed used on linked batches, and linking existing batches with automatic seed drawdown.
 - [Purchases, invoices, and seed stock](docs/usage/purchases-and-seed-stock.md): suppliers, the purchase wizard, local and optional AI invoice reading, the seed stock ledger with honest **Check packet** confirmations and cost sharing, and linking stock to invoices.
 - [UK Plant Passports and plant health](docs/usage/plant-passports.md): received and issued passports, regulated-seed markings on plants and lifecycles, growth rules, pest holds, consignments, tracing, and the register.
 - [Printing, costing, selling, and backups](docs/usage/printing-and-costs.md): Typst PDFs, thermal printers, batch costing, trade invoices, till totals, figures, and CSV import/export.

@@ -87,7 +87,12 @@ test("pricking out into module trays records the trays and their cells", async (
 
   // Until a cell size is chosen, module trays can't be recorded.
   await page.getByRole("button", { name: "Module trays", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  const done = page.getByRole("button", { name: "Done" });
+  await done.click();
+  await expect(
+    page.getByRole("group", { name: "Cells in each tray" }),
+  ).toBeFocused();
+  expect(sent).toBeNull();
   await page.getByRole("button", { name: "Another size" }).click();
   const cells = page.getByRole("textbox", { name: "Cells in each tray" });
   await cells.fill("2.5");
@@ -95,7 +100,9 @@ test("pricking out into module trays records the trays and their cells", async (
   await expect(
     page.getByText("Enter a whole number from 2 to 1,000."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  await done.click();
+  await expect(cells).toBeFocused();
+  expect(sent).toBeNull();
   expect(
     await page.evaluate(() =>
       localStorage.getItem("hortiplanner.cellsPerTray"),
@@ -105,7 +112,9 @@ test("pricking out into module trays records the trays and their cells", async (
   await destination.selectOption("BenchLot");
   await destination.selectOption("Tray");
   await expect(cells).toHaveValue("2.5");
-  await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  await done.click();
+  await expect(cells).toBeFocused();
+  expect(sent).toBeNull();
   await cells.fill("103");
   await page.getByRole("button", { name: "Another size" }).click();
   await expect(cells).toHaveValue("103");
@@ -127,6 +136,11 @@ test("pricking out into module trays records the trays and their cells", async (
       "150 plants won't fit in 1 tray of 104 cells. Add trays, or check the count.",
     ),
   ).toBeVisible();
+  await done.click();
+  await expect(
+    page.getByRole("group", { name: "Adjust the number of trays" }),
+  ).toBeFocused();
+  expect(sent).toBeNull();
   await page.getByRole("button", { name: "Half a tray more" }).click();
   await page.getByRole("button", { name: "Half a tray more" }).click();
   await destination.selectOption("BenchLot");
@@ -215,7 +229,8 @@ test("pricking out into two sizes of module tray makes a label for each", async 
   const done = page.getByRole("button", { name: "Done" });
   const another = page.getByRole("button", { name: "Add another tray size" });
   await page.getByRole("button", { name: "Module trays", exact: true }).click();
-  await expect(another).toBeDisabled();
+  await another.click();
+  await expect(cells).toBeFocused();
   await cells.getByRole("button", { name: "104", exact: true }).click();
 
   // All 128 were going into trays of 104: the full tray keeps its 104 and the other 24 start the next size.
@@ -226,15 +241,16 @@ test("pricking out into two sizes of module tray makes a label for each", async 
   const second = sizes.getByRole("region", { name: "Tray size 2" });
   await expect(second.getByRole("heading")).toBeFocused();
   await expect(second.getByTestId("quantity")).toHaveText("24");
-  await expect(done).toBeDisabled();
+  await done.click();
+  await expect(cells).toBeFocused();
+  expect(sent).toHaveLength(0);
   await expect(
-    page.getByText("Choose how many cells each tray has for tray size 2."),
+    page.getByText("Choose how many cells each tray has."),
   ).toBeVisible();
 
   // Taking the new size out again gives its plants back, so none are left behind unnoticed.
   await page.getByRole("button", { name: "Remove tray size 2" }).click();
-  await expect(page.getByTestId("quantity")).toHaveText("128");
-  await expect(page.getByTestId("trays")).toHaveText("1½");
+  await expect(sizes).toContainText("128 cells used in 1½ module trays of 104");
   await expect(another).toBeFocused();
   await another.click();
   await cells.getByRole("button", { name: "30", exact: true }).click();
@@ -253,7 +269,11 @@ test("pricking out into two sizes of module tray makes a label for each", async 
       )
       .first(),
   ).toBeVisible();
-  await expect(done).toBeDisabled();
+  await done.click();
+  await expect(
+    second.getByRole("group", { name: "How many plants go into these?" }),
+  ).toBeFocused();
+  expect(sent).toHaveLength(0);
   await second.getByRole("button", { name: "The rest (24)" }).click();
 
   // Either size can be opened again, and the one left behind keeps its answers.
