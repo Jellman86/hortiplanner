@@ -242,7 +242,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
     /// <summary>Work in different trays shares the hierarchy while places are moved, archived or changed.</summary>
     internal Task LockPlacesAsync(CancellationToken cancellationToken) =>
-        db.Database.ExecuteSqlRawAsync("LOCK TABLE locations IN ROW EXCLUSIVE MODE", cancellationToken);
+        WorkPlaces.LockAsync(db, cancellationToken);
 
     private async Task<AppendResult?> CheckDestinationAsync(Event work, CancellationToken cancellationToken)
     {
@@ -254,7 +254,8 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
         var place = await db.Locations.AsNoTracking().FirstOrDefaultAsync(place => place.Id == destination, cancellationToken);
         return place is null || place.ArchivedAt is not null ? AppendResult.PlaceUnavailable
-            : place.Kind == LocationKind.Site ? AppendResult.OnSite : null;
+            : place.Kind == LocationKind.Site ? AppendResult.OnSite
+            : place.Kind is LocationKind.SeedStore or LocationKind.SeedBox ? AppendResult.SeedOnly : null;
     }
 
     /// <summary>Saves the event, unless it would leave plants on a site; inside another transaction only this event is undone.</summary>
@@ -657,8 +658,9 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
         }
 
         var unavailable = await db.Locations.AsNoTracking()
-            .Where(place => placeIds.Contains(place.Id) && (place.Kind == LocationKind.Site || place.ArchivedAt != null))
-            .ToDictionaryAsync(place => place.Id, place => place.Kind == LocationKind.Site ? AppendResult.OnSite : AppendResult.PlaceUnavailable, cancellationToken);
+            .Where(place => placeIds.Contains(place.Id) && (place.Kind == LocationKind.Site || place.Kind == LocationKind.SeedStore || place.Kind == LocationKind.SeedBox || place.ArchivedAt != null))
+            .ToDictionaryAsync(place => place.Id, place => place.Kind == LocationKind.Site ? AppendResult.OnSite
+                : place.ArchivedAt != null ? AppendResult.PlaceUnavailable : AppendResult.SeedOnly, cancellationToken);
 
         foreach (var (container, placement) in placements)
         {

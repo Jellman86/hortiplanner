@@ -3,7 +3,7 @@
   import { cataloguePhotoUrl } from "../../lib/photo";
   import { placeIcon } from "../../lib/placeIcons";
   import { totalsWords } from "../../lib/placeTotals";
-  import { kindLabel, type Place } from "../../lib/places";
+  import { seedOnly, kindLabel, type Place } from "../../lib/places";
   import type { ProductionRow } from "../../lib/production";
 
   // A place inside another: its newest photo, what kind of place it is, and what's growing in it.
@@ -37,7 +37,9 @@
   <span class="plant-names">
     <strong>{place.name}</strong>
     <em>{kindLabel(place.kind)}</em>
-    <span class:muted={rows.length === 0}>{totalsWords(rows)}</span>
+    {#if !seedOnly(place.kind)}<span class:muted={rows.length === 0}
+        >{totalsWords(rows)}</span
+      >{/if}
   </span>
   <ChevronRight size={18} aria-hidden="true" />
 </button>

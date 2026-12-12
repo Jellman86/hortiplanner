@@ -436,9 +436,11 @@
         ? ""
         : why === "AlreadyCredited"
           ? "That invoice already has a credit note."
-          : why === "PlantsOnSite"
-            ? "Its plants would go back to a tray on a site, and trays can't stand on a site. Move that tray to a greenhouse, bench or bed first."
-            : "The plants couldn't go back in their trays, so no credit note was made.";
+          : why === "SeedOnly"
+            ? "The plants would go back to a tray in a seed store or box. Move the tray to a greenhouse, bench or bed first."
+            : why === "PlantsOnSite"
+              ? "Its plants would go back to a tray on a site, and trays can't stand on a site. Move that tray to a greenhouse, bench or bed first."
+              : "The plants couldn't go back in their trays, so no credit note was made.";
       await load();
     }, setProblem);
   };

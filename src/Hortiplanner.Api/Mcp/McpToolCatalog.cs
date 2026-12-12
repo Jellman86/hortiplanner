@@ -119,7 +119,7 @@ internal static class McpToolCatalog
             "plantId"),
         ReadTool(
             "list_locations",
-            "List nursery locations with their kind, hierarchy path and label code.",
+            "List nursery locations with their kind, hierarchy path and label code. SeedStore and SeedBox hold seed and other boxes only.",
             new
             {
                 includeArchived = Prop("boolean", "Include archived locations. Defaults to false."),
@@ -145,11 +145,11 @@ internal static class McpToolCatalog
             "purchaseId"),
         ReadTool(
             "list_seed_stock",
-            "List seed stock held before sowing with remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
+            "List seed stock held before sowing with picture source, main packet photo ID, remaining balances, own-saved seed provenance, parent batch codes, linked purchases and costs.",
             new
             {
                 plantId = Prop("string", "Optional plant UUID filter."),
-                locationId = Prop("string", "Optional storage location UUID filter."),
+                locationId = Prop("string", "The location UUID includes seed in every place inside it, including nested seed boxes."),
                 purchaseId = Prop("string", "Optional purchase UUID filter."),
                 includeFinished = Prop("boolean", "Include finished and discarded stock. Defaults to false."),
                 limit = Prop("integer", "Maximum number of seed stock items to return (1 to 500, defaults to 200)."),

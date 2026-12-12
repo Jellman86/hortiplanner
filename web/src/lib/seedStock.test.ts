@@ -1,3 +1,4 @@
+import { packetNames, seedGroups, seedThumb } from "./seedDisplay";
 import { describe, expect, it } from "vitest";
 import {
   canSyncLinkedInvoiceQuantity,
@@ -56,6 +57,63 @@ const baseItem = (overrides: Partial<SeedStockItem> = {}): SeedStockItem => ({
 });
 
 describe("seedStock helpers", () => {
+  it("shows unique names and uses the supplied packet picture before a plant", () => {
+    const item = baseItem({
+      plantName: "Trial",
+      botanicalName: "Rosa alba",
+      description: "  ROSA   alba ",
+      picture: { source: "Packet", photoId: "photo" },
+    });
+    expect(packetNames(item)).toEqual({
+      title: "Trial",
+      botanical: "Rosa alba",
+      description: null,
+    });
+    expect(seedThumb(item, true)).toBe(
+      "/api/seed-stock-photos/photo?size=Small",
+    );
+    expect(
+      seedThumb({ ...item, picture: { source: "Species", photoId: null } }),
+    ).toBe("/api/plants/p1/photo?size=Small");
+    expect(seedThumb({ ...item, picture: null })).toBeNull();
+  });
+  it("filters descendants, groups unboxed seed last and keeps distinct boxes separate", () => {
+    const first = baseItem({ locationId: "a" }),
+      second = baseItem({ id: "second", locationId: "b" }),
+      loose = baseItem({ id: "loose", locationId: null });
+    const items = [loose, first, second];
+    const places = new Map(
+      ["a", "b"].map((id) => [
+        id,
+        {
+          id,
+          kind: "SeedBox" as const,
+          path: "Box",
+          name: "Box",
+          parentId: "store",
+          archived: false,
+          photoIds: [],
+          labelCode: "P0001",
+          lastUsedAt: null,
+        },
+      ]),
+    );
+    expect(
+      filterSeedStock(items, {
+        filter: "in-stock",
+        query: "",
+        locationId: "store",
+        within: new Set(["store", "a", "b"]),
+        todayIso: "2026-01-01",
+      }),
+    ).toEqual([first, second]);
+    expect(
+      seedGroups(items, "Box", places, new Map()).map((g) => g.key),
+    ).toEqual(["a", "b", ""]);
+    expect(seedGroups(items, "Nothing", places, new Map())[0].items).toEqual(
+      items,
+    );
+  });
   it("formats seed amounts cleanly with optional uncertainty cue", () => {
     expect(formatSeedAmount(1, "Packets")).toBe("1 packet");
     expect(formatSeedAmount(1.5, "Packets")).toBe("1.5 packets");

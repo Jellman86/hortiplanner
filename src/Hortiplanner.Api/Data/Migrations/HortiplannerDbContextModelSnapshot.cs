@@ -1557,7 +1557,7 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("locations", null, t =>
                         {
-                            t.HasCheckConstraint("ck_locations_kind", "kind IN ('Site', 'Greenhouse', 'Polytunnel', 'Bench', 'Bay', 'StandingBed', 'ColdFrame', 'SalesArea', 'Area')");
+                            t.HasCheckConstraint("ck_locations_kind", "kind IN ('Site', 'Greenhouse', 'Polytunnel', 'Bench', 'Bay', 'StandingBed', 'ColdFrame', 'SalesArea', 'Area', 'SeedStore', 'SeedBox')");
 
                             t.HasCheckConstraint("ck_locations_parent", "(kind = 'Site') = (parent_id IS NULL)");
                         });
@@ -2606,6 +2606,31 @@ namespace Hortiplanner.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedPutAway", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_put_aways");
+
+                    b.ToTable("seed_put_aways", (string)null);
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2886,6 +2911,57 @@ namespace Hortiplanner.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_seed_stock_costs_answer", "answer IN ('Amount', 'Free', 'NotKnown', 'Removed')");
                         });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsMain")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_main");
+
+                    b.Property<Guid>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seed_stock_photos");
+
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_seed_stock_photos_seed_stock_id");
+
+                    b.HasIndex("UploadedBy")
+                        .HasDatabaseName("ix_seed_stock_photos_uploaded_by");
+
+                    b.HasIndex("SeedStockId", "IsMain")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seed_stock_photos_one_main")
+                        .HasFilter("is_main");
+
+                    b.ToTable("seed_stock_photos", (string)null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Sensor", b =>
@@ -4394,6 +4470,23 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_seed_stock_costs_seed_stock_seed_stock_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.SeedStockPhoto", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_photos_seed_stock_seed_stock_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_seed_stock_photos_asp_net_users_uploaded_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Sensor", b =>

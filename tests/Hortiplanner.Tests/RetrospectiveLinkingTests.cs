@@ -509,6 +509,37 @@ public sealed class RetrospectiveLinkingTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Linking_preserves_an_invoice_packet_when_its_only_change_is_a_photo()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplier = await AddSupplierAsync(nursery.Owner, "Example Seeds");
+        var manual = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            description = "Example packet", unit = "Packets", initialAmount = 1m, originCountry = "GB",
+        })).GetProperty("id").GetGuid();
+        var purchase = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = Today,
+            reference = "TEST-42",
+            lines = new object[] { new { description = "Example packet", quantity = 1, netCost = 2m, vat = 0m, kind = "Seed" } },
+        })).GetProperty("id").GetGuid();
+        var line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchase}"), Cancellation)).GetProperty("lines")[0];
+        var placeholder = line.GetProperty("seedStockId").GetGuid();
+        var photo = Guid.NewGuid();
+        using var content = new ByteArrayContent([255, 216, 255, 224]);
+        using var upload = await nursery.Staff.PostAsync(Route($"/api/seed-stock/{placeholder}/photos?photoId={photo}"), content, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+
+        using var link = await nursery.Owner.PostAsJsonAsync(Route($"/api/seed-stock/{manual}/link-purchase-line"),
+            new { purchaseLineId = line.GetProperty("id").GetGuid() }, Cancellation);
+        Assert.Equal(HttpStatusCode.Conflict, link.StatusCode);
+        Assert.Equal("LineAlreadyUsed", Json(await link.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+        var saved = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock/{placeholder}"), Cancellation);
+        Assert.Equal(photo, saved.GetProperty("item").GetProperty("picture").GetProperty("photoId").GetGuid());
+    }
+
+    [Fact]
     public async Task Manual_seed_stock_with_sown_batch_can_link_to_new_purchase_line_retiring_unused_placeholder()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);

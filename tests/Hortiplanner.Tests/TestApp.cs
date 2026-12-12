@@ -17,6 +17,7 @@ internal sealed class TestApp(params (string Key, string? Value)[] settings) : W
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Species:MatchPlants", "false");
         foreach (var (key, value) in settings)
         {
             builder.UseSetting(key, value);

@@ -551,6 +551,242 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PacketPhoto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query: {
+                    photoId: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PacketPhoto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Payload Too Large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unsupported Media Type */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock-photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Not Modified */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock-photos/{id}/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/species/{id}/details": {
         parameters: {
             query?: never;
@@ -4936,6 +5172,15 @@ export interface paths {
                         "application/json": components["schemas"]["EntryCreated"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -5893,12 +6138,35 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
+                    };
                 };
             };
         };
@@ -5938,6 +6206,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PlacesCreated"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlaceInUse"];
                     };
                 };
             };
@@ -7463,6 +7740,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seed-stock/put-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutAwayRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PutAwayRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock/parent-batches": {
         parameters: {
             query?: never;
@@ -7563,6 +7895,70 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/fill-blanks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PacketFields"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FilledFields"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeedStockRefused"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -11412,6 +11808,9 @@ export interface components {
             byPlace: components["schemas"]["GroupFigures"][];
             bySeason: components["schemas"]["GroupFigures"][];
         };
+        FilledFields: {
+            filled: string[];
+        };
         GerminatedRequest: {
             /** Format: uuid */
             eventId: string;
@@ -12081,7 +12480,7 @@ export interface components {
             speciesId: string;
         };
         /** @enum {unknown} */
-        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area";
+        LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area" | "SeedStore" | "SeedBox";
         LocationRequest: {
             name: string;
             kind: components["schemas"]["LocationKind"];
@@ -12422,6 +12821,22 @@ export interface components {
         PackageRequest: {
             lines: components["schemas"]["ConsignmentLineRequest"][];
         };
+        PacketFields: {
+            /** Format: date */
+            sowBy?: null | string;
+            /** Format: int32 */
+            seedsPerPacket?: null | number | string;
+            packetSays?: null | string;
+            sourceReference?: null | string;
+        };
+        PacketPhoto: {
+            /** Format: uuid */
+            id: string;
+            isMain: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            canRemove: boolean;
+        };
         /** @enum {unknown} */
         PacketShare: "Whole" | "Half" | "Part" | null;
         PaidRequest: {
@@ -12562,6 +12977,8 @@ export interface components {
         };
         /** @enum {unknown} */
         PictureSize: "Small" | "Medium" | null;
+        /** @enum {unknown} */
+        PictureSource: "Packet" | "Plant" | "Species";
         PlaceClimate: {
             /** Format: uuid */
             locationId: string;
@@ -12959,6 +13376,21 @@ export interface components {
             equally: boolean;
             share: components["schemas"]["MoneyPair"];
         };
+        PutAwayRefused: {
+            problem: string;
+            seedStockIds: string[];
+        };
+        PutAwayRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            locationId: string;
+            seedStockIds: string[];
+        };
+        PutAwayResult: {
+            /** Format: int32 */
+            count: number | string;
+        };
         QrCode: {
             svg: string;
         };
@@ -13279,6 +13711,11 @@ export interface components {
         };
         /** @enum {unknown} */
         SeedPassportRequirement: "NotRequired" | "NeedsReview" | "Required";
+        SeedPicture: {
+            source: components["schemas"]["PictureSource"];
+            /** Format: uuid */
+            photoId: null | string;
+        };
         SeedSown: {
             sownAs: components["schemas"]["SownMeasure"];
             /** Format: double */
@@ -13405,6 +13842,8 @@ export interface components {
             /** Format: uuid */
             parentBatchId?: null | string;
             parentBatchCode?: null | string;
+            locationPath?: null | string;
+            picture?: null | components["schemas"]["SeedPicture"];
         };
         /** @enum {unknown} */
         SeedStockStatus: "Held" | "PartlySown" | "UsedUp" | "Discarded";
@@ -13651,6 +14090,8 @@ export interface components {
         StatusRequest: {
             status: components["schemas"]["ReceivedPassportStatus"];
         };
+        /** Format: binary */
+        Stream: string;
         SupplierRegistrationsRequest: {
             passportRegistrationNumber: null | string;
             otherRegistrations: null | string;

@@ -33,6 +33,10 @@ if (Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
 {
     builder.Services.AddHostedService<DatabaseMigrator>();
     builder.Services.AddSingleton<LineageBackfill>();
+    if (builder.Configuration.GetValue("Species:MatchPlants", defaultValue: true))
+    {
+        builder.Services.AddHostedService<SpeciesMatcher>();
+    }
     builder.Services.AddHostedService(services => services.GetRequiredService<LineageBackfill>());
     builder.Services.AddSingleton<EmailDigestWorker>();
     builder.Services.AddHostedService(services => services.GetRequiredService<EmailDigestWorker>());

@@ -74,6 +74,8 @@ internal static class JobEndpoints
 
     private static async Task<IResult> AddAsync(JobRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
         if (!IsSensible(request) || !await PlaceIsUsableAsync(request.LocationId, db, cancellationToken))
         {
             return TypedResults.BadRequest();
@@ -83,17 +85,19 @@ internal static class JobEndpoints
         Apply(request, job);
         db.Jobs.Add(job);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/jobs/{job.Id}", new JobAdded(job.Id));
     }
 
     private static async Task<IResult> ChangeAsync(Guid id, JobRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await WorkPlaces.LockAsync(db, cancellationToken);
         if (!IsSensible(request) || !await PlaceIsUsableAsync(request.LocationId, db, cancellationToken))
         {
             return TypedResults.BadRequest();
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await LockJobAsync(id, db, cancellationToken) is not { } job)
         {
             return TypedResults.NotFound();
@@ -118,7 +122,7 @@ internal static class JobEndpoints
     }
 
     private static async Task<bool> PlaceIsUsableAsync(Guid? placeId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        placeId is not { } id || await db.Locations.AnyAsync(place => place.Id == id && place.ArchivedAt == null, cancellationToken);
+        placeId is not { } id || await WorkPlaces.IsUsableAsync(id, db, cancellationToken);
 
     private static async Task<IResult> StopAsync(Guid id, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
