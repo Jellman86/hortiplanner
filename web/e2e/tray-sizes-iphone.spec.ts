@@ -178,7 +178,12 @@ test("a typed count and a custom module size survive changing cards and destinat
   await page.getByRole("button", { name: "Another size", exact: true }).click();
   const custom = page.getByRole("textbox", { name: "Cells in each tray" });
   await custom.fill("103");
-  await page.getByRole("button", { name: "Type a number instead" }).click();
+  const typeCount = page.getByRole("button", { name: "Type a number instead" });
+  // Scroll from the custom cell input before tapping, as a person would.
+  await typeCount.evaluate((button) =>
+    button.scrollIntoView({ block: "center" }),
+  );
+  await typeCount.click();
   const count = page.getByRole("spinbutton", { name: "How many" });
   for (const invalid of ["", "129", "3.5"]) {
     await count.fill(invalid);
