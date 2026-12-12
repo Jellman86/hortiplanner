@@ -1,6 +1,6 @@
 # Local OCR sidecar for scanned supplier PDFs and phone photos.
 # Runs on the private Docker network with no outbound internet access: models are baked in at build time.
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS python-base
+FROM python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS python-base
 
 # The PyPI wheel includes video libraries. Build only the image operations and the modules required by Python bindings.
 FROM python-base AS opencv-build
