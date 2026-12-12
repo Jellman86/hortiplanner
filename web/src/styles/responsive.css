@@ -2781,3 +2781,19 @@ button.place-row.quiet {
 .search-hints kbd {
   margin: 0 0.15rem;
 }
+
+/* Transfers can hold several tray sizes. Keep the other work forms at their usual width. */
+@media (min-width: 640px) {
+  .with-sidebar main.action-frame:has(.transfer),
+  .with-sidebar .breadcrumbs:has(+ main.action-frame .transfer) {
+    max-width: var(--page-wide);
+  }
+  .bench-layout main.action-frame:has(.transfer) {
+    max-width: 56rem;
+  }
+}
+@media (max-width: 899.98px) {
+  :root:has(.with-sidebar main.action-frame .transfer) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

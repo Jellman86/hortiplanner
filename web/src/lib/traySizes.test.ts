@@ -47,6 +47,26 @@ describe("another size of tray", () => {
     expect(withoutSize(sizes, 0)).toMatchObject([{ quantity: 24 }]);
   });
 
+  it("does not give the same plants back twice after splitting a second size", () => {
+    const sizes = withAnotherSize([modules(128, 104, 1.5)], 0, 128);
+    sizes[1].cellsPerTray = 15;
+    const three = withAnotherSize(sizes, 1, 128);
+    expect(three.map((size) => size.quantity)).toEqual([104, 15, 9]);
+    expect(withoutSize(three, 1).map((size) => size.quantity)).toEqual([
+      104, 9,
+    ]);
+    expect(plantsIn(withoutSize(withoutSize(three, 2), 1))).toBe(128);
+  });
+
+  it("preserves an edited allocation when the remaining plants have been put elsewhere", () => {
+    const sizes = withAnotherSize([modules(128, 104, 1.5)], 0, 128);
+    sizes[1].quantity = 10;
+    const three = withAnotherSize(sizes, 1, 128);
+    expect(withoutSize(three, 1).map((size) => size.quantity)).toEqual([
+      104, 14,
+    ]);
+  });
+
   it("keeps the number of trays someone chose", () => {
     const sizes = withAnotherSize([modules(200, 104, 1.5, true)], 0, 200);
     expect(sizes[0]).toMatchObject({ quantity: 156, trays: 1.5 });
