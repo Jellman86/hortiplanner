@@ -94,18 +94,20 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 
 Open a growing place from **Places**, or scan its label, to see what is growing there and in every place inside it.
 
-For seed, the owner can add a **Seed store** inside a site or ordinary place. Choose **Add inside** to make a **Seed box**, then repeat inside a box for smaller boxes. Only seed boxes can go inside stores or boxes. Boxes have labels and do not need map outlines. Choose **Print place label** or include the box on a sheet of place labels.
-
-Scan a store or box label from **Record work**, including at a bench station. **Seed kept here** shows the packets in stock there and in every box inside it. Choose a packet for its details, or **Open in Seed store** for the filtered list and **Sow from this**. See [keeping seed in boxes](purchases-and-seed-stock.md#finding-and-putting-away-seed).
-
-Trays, mother plants, sensors and repeating jobs need a growing place. Move any of these elsewhere before changing a place to seed storage. Move remaining seed and deal with places inside before choosing **Stop using**.
-
 - The figures at the top give the plants, the trays and pots, the different crops and the places inside, then the plants at each stage. Trays nobody has counted yet are mentioned separately, because their plants aren't in the totals.
 - The places directly inside come next, small and side by side, each with its newest photo and how much is growing there. A place with more than six inside shows six until you choose **Show all**.
 - **What's here** has a card for each crop, with the most plants first. It shows the plant's photo, its total, its stages and its trays. Each tray gives its label code, how many plants it holds, its stage, how it was laid out (such as **1½ module trays of 104**) and which place inside it stands in. Choose a tray to open it, or the crop's name to open the plant. A crop with more than five trays shows five until you choose to show the rest. A busy place shows its four biggest crops and says how many there are altogether; choose **Show all here** to see the rest on the page, or **Open in Production** at the top of the list.
 - The place summary and **Move everything…** count trays, groups of pots, bench lots and garden beds by kind. The owner can remove photos from the place’s gallery.
 - **Open in Production**, at the top of **What's here**, opens **Production** showing only the crops growing in this place and everything inside it, with the place chosen in its **Place** picker. **Show every place** clears it, and **Back to** the place returns to its page. From there, **Trays & bulk work** opens for the same place, so you can move, treat, mark ready or print labels for exactly those trays; its **Back to Production** returns to the filtered list. In **Trays & bulk work**, the Place column shows **Here** or the name relative to the chosen place. The picker shows full paths and adds label codes when paths match. Changing the place clears your choice of trays. If the place is no longer in use, Production tells you and shows all places. An empty place that is still in use stays selected.
 - **Move trays here**, **Check plant health here**, **Move everything…** and **Print place label** are beside it. The owner's controls for renaming, moving, adding inside, changing the type and no longer using a place are together under **Change this place**.
+
+## Seed stores and boxes
+
+The owner can add a **Seed store** inside a site or ordinary place. Choose **Add inside** to make a **Seed box**, then repeat inside a box for smaller boxes. Only seed boxes can go inside stores or boxes. Boxes have labels and do not need map outlines. Choose **Print place label** or include the box on a sheet of place labels.
+
+Scan a store or box label from **Record work**, including at a bench station. **Seed kept here** shows the packets in stock there and in every box inside it. Choose a packet for its details, or **Open in Seed store** for the filtered list and **Sow from this**. See [keeping seed in boxes](purchases-and-seed-stock.md#finding-and-putting-away-seed).
+
+Trays, mother plants, sensors and repeating jobs need a growing place. Move any of these elsewhere before changing a place to seed storage. Move remaining seed and deal with places inside before choosing **Stop using**.
 
 ## Ask Hortiplanner
 
