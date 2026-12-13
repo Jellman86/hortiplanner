@@ -85,12 +85,12 @@
             >
               <span class="plant-names">
                 <strong>{contents(container)}</strong>
-                <em
-                  >{container.labelCode} · {container.locationName ??
+                <em>
+                  {container.labelCode} · {container.locationName ??
                     "No place recorded"}{container.stage
                     ? ` · ${stageLabel(container.stage)}`
-                    : ""}</em
-                >
+                    : ""}
+                </em>
               </span>
             </button>
           </li>

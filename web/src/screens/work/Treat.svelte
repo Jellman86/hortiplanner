@@ -61,8 +61,10 @@
             type="button"
             class="secondary"
             aria-pressed={product === choice}
-            onclick={() => (product = choice)}>{choice}</button
+            onclick={() => (product = choice)}
           >
+            {choice}
+          </button>
         {/each}
       </div>
     {/if}
@@ -74,8 +76,10 @@
             type="button"
             class="secondary"
             aria-pressed={dose === choice}
-            onclick={() => (dose = choice)}>{choice}</button
+            onclick={() => (dose = choice)}
           >
+            {choice}
+          </button>
         {/each}
       </div>
     {/if}
@@ -87,8 +91,10 @@
             type="button"
             class="secondary"
             aria-pressed={area === choice}
-            onclick={() => (area = choice)}>{choice}</button
+            onclick={() => (area = choice)}
           >
+            {choice}
+          </button>
         {/each}
       </div>
     {/if}

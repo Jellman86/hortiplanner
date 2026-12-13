@@ -1176,9 +1176,9 @@
                 <h3 id="resolve-{item.id}" tabindex="-1">
                   {itemHeading(item)}
                 </h3>
-                <span class="kind-pill"
-                  >{resolveCategoryMeta[item.category].shortLabel}</span
-                >
+                <span class="kind-pill">
+                  {resolveCategoryMeta[item.category].shortLabel}
+                </span>
               </div>
 
               {#if item.category === "SeedBalanceUncertain"}

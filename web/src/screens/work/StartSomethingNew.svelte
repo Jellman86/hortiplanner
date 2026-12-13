@@ -22,11 +22,11 @@
           onclick={() => onPick(item.id)}
         >
           <item.icon size={18} aria-hidden="true" />
-          <span
-            ><strong>{item.label}</strong>{#if item.hint}<small
-                >{item.hint}</small
-              >{/if}</span
-          >
+          <span>
+            <strong>{item.label}</strong>{#if item.hint}<small>
+                {item.hint}
+              </small>{/if}
+          </span>
         </button>
       {/each}
     </div>

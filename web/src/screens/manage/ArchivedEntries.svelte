@@ -35,20 +35,20 @@
       <div class="card recent">
         <span>{entry.name}</span>
         <div class="row">
-          <button class="secondary" onclick={() => bringBack(entry)}
-            >Use again</button
-          >
+          <button class="secondary" onclick={() => bringBack(entry)}>
+            Use again
+          </button>
         </div>
       </div>
     {:else}
       <p class="muted">There's nothing here at the moment.</p>
     {/each}
-    <button class="link-button" onclick={() => (open = false)}
-      >Hide these</button
-    >
+    <button class="link-button" onclick={() => (open = false)}>
+      Hide these
+    </button>
   </section>
 {:else}
-  <button class="link-button" onclick={show}
-    ><Archive size={16} aria-hidden="true" />Show ones no longer used</button
-  >
+  <button class="link-button" onclick={show}>
+    <Archive size={16} aria-hidden="true" />Show ones no longer used
+  </button>
 {/if}

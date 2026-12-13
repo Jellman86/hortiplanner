@@ -586,28 +586,32 @@
         </p>
       {:else}
         {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
-        <button onclick={finishAdd}
-          >{savedId
+        <button onclick={finishAdd}>
+          {savedId
             ? kept
               ? "Retry photo"
               : "Open saved seed stock"
-            : "Retry save"}</button
-        >
+            : "Retry save"}
+        </button>
         {#if savedId && kept}<button
             class="secondary"
             onclick={() => {
               kept = null;
               void finishAdd();
-            }}>Continue without the photo</button
-          >{/if}
+            }}
+          >
+            Continue without the photo
+          </button>{/if}
         <button
           class="secondary"
           onclick={() => {
             mode = "list";
             problem = "";
             void attempt(loadAll, setProblem);
-          }}>Back to seed stock</button
+          }}
         >
+          Back to seed stock
+        </button>
       {/if}
     </div>
   {:else if mode === "add"}
@@ -653,8 +657,10 @@
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (kept = null)}>Leave out the photo</button
+                  onclick={() => (kept = null)}
                 >
+                  Leave out the photo
+                </button>
               {/if}
               <label>
                 Description (as on the packet or invoice)
@@ -702,9 +708,9 @@
                   <select bind:value={parentBatchId}>
                     <option value="">Not linked to a specific batch</option>
                     {#each sortedParentBatches as batch (batch.id)}
-                      <option value={batch.id}
-                        >{parentBatchOptionLabel(batch)}</option
-                      >
+                      <option value={batch.id}>
+                        {parentBatchOptionLabel(batch)}
+                      </option>
                     {/each}
                   </select>
                 </label>
@@ -917,8 +923,8 @@
     </div>
 
     <div class="options">
-      <label class="grouping"
-        >Group by
+      <label class="grouping">
+        Group by
         <select
           value={by}
           onchange={(e) => {
@@ -926,9 +932,9 @@
             saveSeedPreference("group", preference);
           }}
         >
-          {#each groupChoices as option (option)}<option value={option}
-              >{option}</option
-            >{/each}
+          {#each groupChoices as option (option)}<option value={option}>
+              {option}
+            </option>{/each}
         </select>
       </label>
       <div class="segmented" role="group" aria-label="Layout">
@@ -939,20 +945,22 @@
             onclick={() => {
               cards = option.layout === "cards";
               saveSeedPreference("layout", option.layout);
-            }}>{option.label}</button
+            }}
           >
+            {option.label}
+          </button>
         {/each}
       </div>
       <HelpTip topic="the Seed stock list" text={helpCopy.seedStock.layout} />
     </div>
     {#if chosen.length}
       <div class="card options selection">
-        <button class="inline-btn" onclick={() => (moving = chosen)}
-          >Put away ({chosen.length})</button
-        >
-        <button class="secondary inline-btn" onclick={() => (selected = [])}
-          >Clear selection</button
-        >
+        <button class="inline-btn" onclick={() => (moving = chosen)}>
+          Put away ({chosen.length})
+        </button>
+        <button class="secondary inline-btn" onclick={() => (selected = [])}>
+          Clear selection
+        </button>
       </div>
     {/if}
     {#if moving.length}

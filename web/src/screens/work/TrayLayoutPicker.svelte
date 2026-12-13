@@ -131,20 +131,24 @@
     <button
       type="button"
       aria-pressed={!modules}
-      onclick={() => chooseModules(false)}>Seed trays</button
+      onclick={() => chooseModules(false)}
     >
+      Seed trays
+    </button>
     <button
       type="button"
       aria-pressed={modules}
-      onclick={() => chooseModules(true)}>Module trays</button
+      onclick={() => chooseModules(true)}
     >
+      Module trays
+    </button>
   </div>
 
   {#if modules}
     <div class="question">
-      <span class="question-text" id={`${id}-cells`}
-        >How many cells does each tray have?</span
-      >
+      <span class="question-text" id={`${id}-cells`}>
+        How many cells does each tray have?
+      </span>
     </div>
     <div
       class="chips"
@@ -162,15 +166,19 @@
         <button
           type="button"
           aria-pressed={customCellSize == null && cellsPerTray === size}
-          onclick={() => chooseCells(size)}>{size}</button
+          onclick={() => chooseCells(size)}
         >
+          {size}
+        </button>
       {/each}
       <button
         type="button"
         class="wide"
         aria-pressed={customCellSize != null}
-        onclick={chooseCustomSize}>Another size</button
+        onclick={chooseCustomSize}
       >
+        Another size
+      </button>
     </div>
     {#if customCellSize != null}
       <label class="custom-size">
@@ -214,29 +222,37 @@
       class="secondary"
       aria-label="−½, half a tray fewer"
       disabled={trays <= 0.5}
-      onclick={() => setTrays(trays - 0.5)}>−½</button
+      onclick={() => setTrays(trays - 0.5)}
     >
+      −½
+    </button>
     <output
       class="tray-count-value"
       aria-live="polite"
       aria-labelledby={`${id}-trays`}
-      data-testid="trays">{asHalves(trays)}</output
+      data-testid="trays"
     >
+      {asHalves(trays)}
+    </output>
     <button
       type="button"
       class="secondary"
       aria-label="+½, half a tray more"
       disabled={trays >= mostTrays}
-      onclick={() => setTrays(trays + 0.5)}>+½</button
+      onclick={() => setTrays(trays + 0.5)}
     >
+      +½
+    </button>
   </div>
   <div class="chips" role="group" aria-label="How many trays">
     {#each [0.5, 1, 1.5, 2, 3, 4] as preset (preset)}
       <button
         type="button"
         aria-pressed={trays === preset}
-        onclick={() => setTrays(preset)}>{asHalves(preset)}</button
+        onclick={() => setTrays(preset)}
       >
+        {asHalves(preset)}
+      </button>
     {/each}
   </div>
   <!-- Always in the page, so a screen reader announces the line as it changes. -->

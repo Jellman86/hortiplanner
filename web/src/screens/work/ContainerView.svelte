@@ -704,8 +704,9 @@
                       class="link-button"
                       disabled={busy}
                       onclick={() => undo(entry)}
-                      ><Undo2 size={16} aria-hidden="true" />Undo</button
                     >
+                      <Undo2 size={16} aria-hidden="true" />Undo
+                    </button>
                   {/if}
                 </li>
               {/each}
@@ -734,26 +735,24 @@
                     {#if line.notCounted}
                       <strong>{seedAmount(line.sown)}</strong>
                     {:else}
-                      <strong class="tray-quantity"
-                        >{line.rough
-                          ? `about ${line.quantity}`
-                          : line.quantity}</strong
-                      >
+                      <strong class="tray-quantity">
+                        {line.rough ? `about ${line.quantity}` : line.quantity}
+                      </strong>
                     {/if}
                     {plantName(line.commonName, line.variety)}
                   </p>
                   <span class="muted credit">
                     Batch {line.traceabilityCode}
                     {#if batchPurposeBadge(line.purpose)}
-                      · <span class="badge"
-                        >{batchPurposeBadge(line.purpose)}</span
-                      >
+                      · <span class="badge">
+                        {batchPurposeBadge(line.purpose)}
+                      </span>
                     {/if}
                   </span>
                   {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
-                    <span class="muted credit"
-                      >Originally sown: {seedOnly(line.sownOriginally)}</span
-                    >
+                    <span class="muted credit">
+                      Originally sown: {seedOnly(line.sownOriginally)}
+                    </span>
                   {/if}
                   {#if asksCost(line)}
                     <div class="card caution stack tight">
@@ -766,8 +765,9 @@
                       <button
                         type="button"
                         onclick={() => openCost(line.batchId, false)}
-                        ><Plus size={16} aria-hidden="true" /> Add what it cost</button
                       >
+                        <Plus size={16} aria-hidden="true" /> Add what it cost
+                      </button>
                     </div>
                   {/if}
                   {#if isOn("BatchPhotos")}
@@ -790,17 +790,18 @@
               {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
               {#if saved}<p class="card done" role="status">{saved}</p>{/if}
               <div class="work-day" class:earlier={!!when}>
-                <span
-                  >Recording for <strong
-                    >{onDay(workDay).replace(/^on /, "")}</strong
-                  ></span
-                >
+                <span>
+                  Recording for <strong>
+                    {onDay(workDay).replace(/^on /, "")}
+                  </strong>
+                </span>
                 <button
                   class="link-button"
                   aria-expanded={choosingDay}
                   onclick={() => (choosingDay = !choosingDay)}
-                  >{choosingDay ? "Done" : "Change"}</button
                 >
+                  {choosingDay ? "Done" : "Change"}
+                </button>
               </div>
               {#if choosingDay}
                 <DayPicker
@@ -821,9 +822,9 @@
                   <p class="tray-action-eyebrow">Likely next step</p>
                   <div class="next-actions">
                     {#each first as item (item)}
-                      <button disabled={busy} onclick={() => choose(item)}
-                        >{actionLabels[item]}</button
-                      >
+                      <button disabled={busy} onclick={() => choose(item)}>
+                        {actionLabels[item]}
+                      </button>
                     {/each}
                   </div>
                 </div>
@@ -869,8 +870,9 @@
                               class="secondary"
                               disabled={busy}
                               onclick={() => choose(item)}
-                              >{actionLabels[item]}</button
                             >
+                              {actionLabels[item]}
+                            </button>
                           {/each}
                         </div>
                       </div>
@@ -884,8 +886,9 @@
                               class="secondary"
                               disabled={busy}
                               onclick={() => choose(item)}
-                              >{actionLabels[item]}</button
                             >
+                              {actionLabels[item]}
+                            </button>
                           {/each}
                         </div>
                       </div>
@@ -930,8 +933,9 @@
                 <ol class="timeline">
                   {#each history.slice(0, 2) as entry (entry.eventId)}
                     <li class:undone={entry.undone}>
-                      <span class="timeline-what">{describeHistory(entry)}</span
-                      >
+                      <span class="timeline-what">
+                        {describeHistory(entry)}
+                      </span>
                       <span class="muted credit">
                         {whenWords(entry.occurredAt, now)}{entry.recordedBy
                           ? `, ${entry.recordedBy}`
@@ -942,8 +946,9 @@
                           class="link-button"
                           disabled={busy}
                           onclick={() => undo(entry)}
-                          ><Undo2 size={16} aria-hidden="true" />Undo</button
                         >
+                          <Undo2 size={16} aria-hidden="true" />Undo
+                        </button>
                       {/if}
                     </li>
                   {/each}

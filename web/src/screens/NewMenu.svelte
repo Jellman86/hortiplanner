@@ -142,8 +142,10 @@
         type="button"
         class="icon-button new-menu-close"
         aria-label="Close this menu"
-        onclick={() => close()}><X size={20} aria-hidden="true" /></button
+        onclick={() => close()}
       >
+        <X size={20} aria-hidden="true" />
+      </button>
     {/if}
   </div>
   <div {id} class="new-menu-groups" role="menu" aria-labelledby={`${id}-title`}>
@@ -167,11 +169,11 @@
             }}
           >
             <item.icon size={18} aria-hidden="true" />
-            <span
-              ><strong>{item.label}</strong>{#if item.hint}<small
-                  >{item.hint}</small
-                >{/if}</span
-            >
+            <span>
+              <strong>{item.label}</strong>{#if item.hint}<small>
+                  {item.hint}
+                </small>{/if}
+            </span>
           </button>
         {/each}
       </div>

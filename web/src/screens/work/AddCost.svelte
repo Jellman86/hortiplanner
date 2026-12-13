@@ -78,8 +78,8 @@
     {plantName(line.commonName, line.variety)}
   </p>
   <form class="stack" onsubmit={save}>
-    <label
-      >{plants
+    <label>
+      {plants
         ? "What did these plants cost altogether? (£)"
         : `What did this ${what} cost? (£)`}
       <input
@@ -88,21 +88,21 @@
         autocomplete="off"
         disabled={nothing}
         aria-describedby="cost-help"
-      /></label
-    >
+      />
+    </label>
     <p class="muted" id="cost-help">
       {plants
         ? "Put in what was paid for all of them, with any VAT included, and not the price of one."
         : "Put in what was paid for the seed this batch was sown from, with any VAT included, as it's printed on the packet or the receipt. If only part of a packet was sown, put in roughly that part of its price."}
     </p>
-    <label class="tick"
-      ><input type="checkbox" bind:checked={nothing} />
+    <label class="tick">
+      <input type="checkbox" bind:checked={nothing} />
       {plants
         ? "They cost nothing, because they were a gift."
-        : "It cost nothing, because it was our own seed or a gift."}</label
-    >
-    <button type="submit" disabled={busy}
-      ><Check size={18} aria-hidden="true" /> Save the cost</button
-    >
+        : "It cost nothing, because it was our own seed or a gift."}
+    </label>
+    <button type="submit" disabled={busy}>
+      <Check size={18} aria-hidden="true" /> Save the cost
+    </button>
   </form>
 </ActionFrame>

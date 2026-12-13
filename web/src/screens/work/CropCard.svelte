@@ -84,9 +84,9 @@
               <span class="crop-tray-main">
                 <strong>{tray.labelCode}</strong>
                 <span>{trayAmount(tray.lines)}</span>
-                <span class="crop-tray-stage"
-                  >{stageLabel(tray.lines[0].stage)}</span
-                >
+                <span class="crop-tray-stage">
+                  {stageLabel(tray.lines[0].stage)}
+                </span>
               </span>
               {#if about}
                 <span class="crop-tray-about">{about}</span>

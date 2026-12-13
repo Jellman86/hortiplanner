@@ -114,8 +114,9 @@
         aria-expanded={expanded}
         aria-controls="many-trays-actions"
         onclick={() => (expanded = !expanded)}
-        >{expanded ? "Hide" : "Actions"}</button
       >
+        {expanded ? "Hide" : "Actions"}
+      </button>
     {/if}
     <button class="link-button" disabled={busy} onclick={onClear}>Clear</button>
   </div>
@@ -140,11 +141,13 @@
             (id) => work.germinatedWithoutCount(id),
             (n, count) =>
               `${n} ${count === 1 ? "was" : "were"} recorded as germinated without a count`,
-          )}>Record germination</button
+          )}
       >
-      <button class="secondary" disabled={busy} onclick={() => (doing = null)}
-        >Cancel</button
-      >
+        Record germination
+      </button>
+      <button class="secondary" disabled={busy} onclick={() => (doing = null)}>
+        Cancel
+      </button>
     </div>
   {:else if doing === "ready"}
     <p>Mark {count} ready for sale?</p>
@@ -155,21 +158,23 @@
           forEachTray(
             (id) => work.ready(id),
             (n, count) => `${n} ${count === 1 ? "was" : "were"} marked ready`,
-          )}>Mark ready</button
+          )}
       >
-      <button class="secondary" disabled={busy} onclick={() => (doing = null)}
-        >Cancel</button
-      >
+        Mark ready
+      </button>
+      <button class="secondary" disabled={busy} onclick={() => (doing = null)}>
+        Cancel
+      </button>
     </div>
   {:else if doing === "move"}
-    <label
-      >Move {count} to
+    <label>
+      Move {count} to
       <select bind:value={placeId} disabled={busy}>
         {#each places as item (item.id)}
           <option value={item.id}>{item.label}</option>
         {/each}
-      </select></label
-    >
+      </select>
+    </label>
     <div class="row">
       <button
         disabled={busy || !placeId}
@@ -178,34 +183,28 @@
             (id) => work.move(id, { locationId: placeId }),
             (n, count) =>
               `${n} ${count === 1 ? "was" : "were"} moved to ${place?.label ?? "the new place"}`,
-          )}>Move them</button
+          )}
       >
-      <button class="secondary" disabled={busy} onclick={() => (doing = null)}
-        >Cancel</button
-      >
+        Move them
+      </button>
+      <button class="secondary" disabled={busy} onclick={() => (doing = null)}>
+        Cancel
+      </button>
     </div>
   {:else if doing === "treat"}
-    <label
-      >Product <input
-        bind:value={product}
-        autocomplete="off"
-        disabled={busy}
-      /></label
-    >
-    <label
-      >Dose <input
-        bind:value={dose}
-        autocomplete="off"
-        disabled={busy}
-      /></label
-    >
-    <label
-      >Area or crop treated <input
+    <label>
+      Product <input bind:value={product} autocomplete="off" disabled={busy} />
+    </label>
+    <label>
+      Dose <input bind:value={dose} autocomplete="off" disabled={busy} />
+    </label>
+    <label>
+      Area or crop treated <input
         bind:value={area}
         autocomplete="off"
         disabled={busy}
-      /></label
-    >
+      />
+    </label>
     <div class="row">
       <button
         disabled={busy || !product.trim() || !dose.trim() || !area.trim()}
@@ -218,11 +217,13 @@
                 area: area.trim(),
               }),
             (n) => `${product.trim()} was recorded on ${n}`,
-          )}>Record treatment</button
+          )}
       >
-      <button class="secondary" disabled={busy} onclick={() => (doing = null)}
-        >Cancel</button
-      >
+        Record treatment
+      </button>
+      <button class="secondary" disabled={busy} onclick={() => (doing = null)}>
+        Cancel
+      </button>
     </div>
   {:else}
     <div class="many-trays-actions" id="many-trays-actions">
@@ -237,8 +238,9 @@
       <button
         class="secondary"
         onclick={() => onLabels(trays.map((tray) => tray.labelCode))}
-        >Print labels</button
       >
+        Print labels
+      </button>
     </div>
     {#if !allForSale}
       <p class="muted many-trays-note">

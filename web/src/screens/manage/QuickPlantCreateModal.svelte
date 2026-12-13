@@ -385,16 +385,15 @@
             <span>
               <Sparkles size={15} aria-hidden="true" />
               Linked to
-              <strong
-                >{selectedSpecies.commonName ??
-                  selectedSpecies.scientificName}</strong
-              >
-              (<em
-                >{formatSpeciesBotanical(
+              <strong>
+                {selectedSpecies.commonName ?? selectedSpecies.scientificName}
+              </strong>
+              (<em>
+                {formatSpeciesBotanical(
                   selectedSpecies.scientificName,
                   selectedSpecies.rank,
-                )}</em
-              >)
+                )}
+              </em>)
             </span>
             <button
               type="button"

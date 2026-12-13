@@ -160,9 +160,9 @@
     through the print window. What each label looks like, and its size, is set
     under Labels.
   </p>
-  <button class="link-button" onclick={onLabels}
-    ><ArrowRight size={16} aria-hidden="true" />Go to Labels</button
-  >
+  <button class="link-button" onclick={onLabels}>
+    <ArrowRight size={16} aria-hidden="true" />Go to Labels
+  </button>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
@@ -172,49 +172,49 @@
         <h2 class="form-heading">
           {editingId ? `Change ${form.name || "printer"}` : "Add a printer"}
         </h2>
-        <label
-          >Name <input
+        <label>
+          Name <input
             bind:value={form.name}
             required
             placeholder="Potting shed"
-          /></label
-        >
+          />
+        </label>
         <div class="field-grid">
-          <label
-            >IP address or network name <input
+          <label>
+            IP address or network name <input
               bind:value={form.address}
               required
               autocomplete="off"
               autocapitalize="none"
               inputmode="url"
               placeholder="192.168.1.50"
-            /></label
-          >
-          <label
-            >Port <input
+            />
+          </label>
+          <label>
+            Port <input
               bind:value={form.port}
               type="number"
               min="1"
               max="65535"
               inputmode="numeric"
               required
-            /></label
-          >
+            />
+          </label>
         </div>
-        <label
-          >Printer language <select bind:value={form.language}>
+        <label>
+          Printer language <select bind:value={form.language}>
             {#each languages as item (item.language)}
               <option value={item.language}>{item.label}</option>
             {/each}
-          </select></label
-        >
-        <label
-          >Print head <select bind:value={form.dotsPerInch}>
+          </select>
+        </label>
+        <label>
+          Print head <select bind:value={form.dotsPerInch}>
             <option value={203}>203 dots an inch</option>
             <option value={300}>300 dots an inch</option>
             <option value={600}>600 dots an inch</option>
-          </select></label
-        >
+          </select>
+        </label>
         <fieldset class="stack tight">
           <legend class="field-label">Prints</legend>
           <div class="tick-row">
@@ -232,13 +232,13 @@
           </div>
         </fieldset>
         <div class="row">
-          <button type="submit"
-            >{editingId ? "Save" : "Add this printer"}</button
-          >
+          <button type="submit">
+            {editingId ? "Save" : "Add this printer"}
+          </button>
           {#if editingId}
-            <button type="button" class="secondary" onclick={stopEditing}
-              >Cancel</button
-            >
+            <button type="button" class="secondary" onclick={stopEditing}>
+              Cancel
+            </button>
           {/if}
         </div>
       </form>
@@ -278,22 +278,24 @@
       {#each list as printer (printer.id)}
         <div class="card stack">
           <strong>{printer.name}</strong>
-          <span class="muted"
-            >{printer.address}:{printer.port} · {printer.language.toUpperCase()}
-            · {printer.dotsPerInch} dpi</span
-          >
+          <span class="muted">
+            {printer.address}:{printer.port} · {printer.language.toUpperCase()}
+            · {printer.dotsPerInch} dpi
+          </span>
           <span>It prints {prints(printer)}.</span>
           <div class="row">
             <button
               disabled={busyId === printer.id}
-              onclick={() => testPrint(printer)}>Test print</button
+              onclick={() => testPrint(printer)}
             >
-            <button class="secondary" onclick={() => edit(printer)}
-              >Change</button
-            >
-            <button class="secondary" onclick={() => remove(printer)}
-              >Remove</button
-            >
+              Test print
+            </button>
+            <button class="secondary" onclick={() => edit(printer)}>
+              Change
+            </button>
+            <button class="secondary" onclick={() => remove(printer)}>
+              Remove
+            </button>
           </div>
           {#if results[printer.id]}
             <p

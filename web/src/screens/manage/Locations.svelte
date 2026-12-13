@@ -213,9 +213,9 @@
                       />
                     {/each}
                     {#if place.photoIds.length > stack.length}
-                      <span class="photo-stack-more"
-                        >+{place.photoIds.length - stack.length}</span
-                      >
+                      <span class="photo-stack-more">
+                        +{place.photoIds.length - stack.length}
+                      </span>
                     {/if}
                     <!-- With a mouse, pointing at a place shows its newest photos larger. It repeats what the place's
                          own page shows, so it's hidden from screen readers, which hear how many photos there are. -->
@@ -233,9 +233,9 @@
                           />
                         {/each}
                       </span>
-                      <span class="photo-peek-caption"
-                        >{peekCaption(place.name, place.photoIds.length)}</span
-                      >
+                      <span class="photo-peek-caption">
+                        {peekCaption(place.name, place.photoIds.length)}
+                      </span>
                     </span>
                   </span>
                 {/if}

@@ -408,26 +408,28 @@
       type="button"
       class="icon-button search-close"
       aria-label="Close search"
-      onclick={hide}><X size={20} aria-hidden="true" /></button
+      onclick={hide}
     >
+      <X size={20} aria-hidden="true" />
+    </button>
   </div>
 
   <div class="search-body" bind:this={list}>
     {#if typed && records === "unavailable"}
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
-        <span
-          >Hortiplanner can't get to the trays, plants and places just now, so
-          only pages are shown. Close Search and open it again to try once more.</span
-        >
+        <span>
+          Hortiplanner can't get to the trays, plants and places just now, so
+          only pages are shown. Close Search and open it again to try once more.
+        </span>
       </p>
     {:else if typed && records === "ready" && partly}
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
-        <span
-          >Hortiplanner couldn't be reached just now, so some of these may be
-          out of date and some may be missing.</span
-        >
+        <span>
+          Hortiplanner couldn't be reached just now, so some of these may be out
+          of date and some may be missing.
+        </span>
       </p>
     {/if}
 
@@ -464,31 +466,31 @@
               onclick={() => choose(result)}
               onkeydown={keydown}
             >
-              <span class="search-option-icon" aria-hidden="true"
-                ><Icon size={18} /></span
-              >
+              <span class="search-option-icon" aria-hidden="true">
+                <Icon size={18} />
+              </span>
               <span class="search-option-words">
-                <span class="search-option-title"
-                  >{#each highlight(result.title, query) as part, index (index)}{#if part.hit}<mark
-                        >{part.text}</mark
-                      >{:else}{part.text}{/if}{/each}</span
-                >
-                <span class="search-option-detail"
-                  >{result.detail}{#if result.why}<span class="search-why"
-                      >{` · ${result.why}`}</span
-                    >{/if}</span
-                >
+                <span class="search-option-title">
+                  {#each highlight(result.title, query) as part, index (index)}{#if part.hit}<mark>
+                        {part.text}
+                      </mark>{:else}{part.text}{/if}{/each}
+                </span>
+                <span class="search-option-detail">
+                  {result.detail}{#if result.why}<span class="search-why">
+                      {` · ${result.why}`}
+                    </span>{/if}
+                </span>
               </span>
               {#if result.code}
-                <span class="search-code"
-                  >{#each highlight(result.code, query) as part, index (index)}{#if part.hit}<mark
-                        >{part.text}</mark
-                      >{:else}{part.text}{/if}{/each}</span
-                >
+                <span class="search-code">
+                  {#each highlight(result.code, query) as part, index (index)}{#if part.hit}<mark>
+                        {part.text}
+                      </mark>{:else}{part.text}{/if}{/each}
+                </span>
               {/if}
-              <span class="search-enter" aria-hidden="true"
-                ><CornerDownLeft size={16} /></span
-              >
+              <span class="search-enter" aria-hidden="true">
+                <CornerDownLeft size={16} />
+              </span>
             </div>
           {/each}
           {#if group.more > 0}

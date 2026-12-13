@@ -1146,11 +1146,9 @@
             {/if}
             <label class="button-like">
               <ScanText size={16} aria-hidden="true" />
-              <span
-                >{canReadWithAi
-                  ? "Read with OCR"
-                  : "Upload & read invoice"}</span
-              >
+              <span>
+                {canReadWithAi ? "Read with OCR" : "Upload & read invoice"}
+              </span>
               <input
                 type="file"
                 accept="application/pdf,image/*"
@@ -1448,9 +1446,9 @@
                   <select bind:value={quickPlantId}>
                     <option value="">Match in Step 2</option>
                     {#each plants as plant (plant.id)}
-                      <option value={plant.id}
-                        >{plantName(plant.commonName, plant.variety)}</option
-                      >
+                      <option value={plant.id}>
+                        {plantName(plant.commonName, plant.variety)}
+                      </option>
                     {/each}
                   </select>
                 </label>
@@ -1479,9 +1477,9 @@
                   Origin country
                   <select bind:value={quickOrigin}>
                     {#each originCountries as country (country.code)}
-                      <option value={country.code}
-                        >{country.code} · {country.name}</option
-                      >
+                      <option value={country.code}>
+                        {country.code} · {country.name}
+                      </option>
                     {/each}
                   </select>
                 </label>
@@ -1565,14 +1563,14 @@
               <select bind:value={draft.plantId}>
                 <option value="">Not matched yet</option>
                 {#if draft.archivedPlantName && draft.stock.plantId}
-                  <option value={draft.stock.plantId}
-                    >{draft.archivedPlantName} (archived)</option
-                  >
+                  <option value={draft.stock.plantId}>
+                    {draft.archivedPlantName} (archived)
+                  </option>
                 {/if}
                 {#each plants as plant (plant.id)}
-                  <option value={plant.id}
-                    >{plantName(plant.commonName, plant.variety)}</option
-                  >
+                  <option value={plant.id}>
+                    {plantName(plant.commonName, plant.variety)}
+                  </option>
                 {/each}
               </select>
             </label>
@@ -1605,9 +1603,9 @@
               Origin country
               <select bind:value={draft.originCountry}>
                 {#each originCountries as country (country.code)}
-                  <option value={country.code}
-                    >{country.code} · {country.name}</option
-                  >
+                  <option value={country.code}>
+                    {country.code} · {country.name}
+                  </option>
                 {/each}
               </select>
             </label>

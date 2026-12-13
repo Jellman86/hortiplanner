@@ -97,8 +97,8 @@
         required
       />
     </label>
-    <button type="submit" class="secondary" disabled={busy}
-      >Use this password</button
-    >
+    <button type="submit" class="secondary" disabled={busy}>
+      Use this password
+    </button>
   </form>
 </main>

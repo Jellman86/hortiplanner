@@ -248,9 +248,9 @@
                     {#if purchase.reference}
                       <span class="muted">· {purchase.reference}</span>
                     {/if}
-                    <span class="muted sp-items"
-                      >{purchaseItemSummary(purchase.lines)}</span
-                    >
+                    <span class="muted sp-items">
+                      {purchaseItemSummary(purchase.lines)}
+                    </span>
                   </div>
                   <div class="sp-right">
                     <strong>{money(purchaseTotal(purchase))}</strong>

@@ -166,14 +166,14 @@
           y1={y(tick)}
           y2={y(tick)}
         />
-        <text class="tick" x={margin.left - 6} y={y(tick)} dy="0.32em"
-          >{format(tick)}</text
-        >
+        <text class="tick" x={margin.left - 6} y={y(tick)} dy="0.32em">
+          {format(tick)}
+        </text>
       {/each}
       {#each days as day (day)}
-        <text class="tick day" x={x(day)} y={height - 6}
-          >{dayName(day, until - since > 8 * 86_400_000)}</text
-        >
+        <text class="tick day" x={x(day)} y={height - 6}>
+          {dayName(day, until - since > 8 * 86_400_000)}
+        </text>
       {/each}
       {#each bands as band, index (index)}<path class="band" d={band} />{/each}
       {#each lines as line, index (index)}<path
@@ -208,9 +208,9 @@
         <span class="muted">{when(picked.at)}</span>
         <strong>{format(picked.value)}</strong>
         {#if picked.low != null && picked.high != null && picked.low !== picked.high}
-          <span class="muted"
-            >{format(picked.low)} to {format(picked.high)}</span
-          >
+          <span class="muted">
+            {format(picked.low)} to {format(picked.high)}
+          </span>
         {/if}
       </p>
     {/if}

@@ -459,9 +459,9 @@
       <div class="card done" role="status">
         <strong class="done-heading">{message || said}</strong>
         {#if lastMove.length > 0}
-          <button class="secondary" disabled={busy} onclick={undoMove}
-            >Undo this move</button
-          >
+          <button class="secondary" disabled={busy} onclick={undoMove}>
+            Undo this move
+          </button>
         {/if}
       </div>
     {/if}
@@ -506,22 +506,23 @@
         {#if trays.length > 0}
           <div class="place-buttons">
             {#if place.kind !== "Site"}
-              <button onclick={() => onMoveTraysHere(placeId)}
-                ><Move size={16} aria-hidden="true" /> Move trays here</button
-              >
+              <button onclick={() => onMoveTraysHere(placeId)}>
+                <Move size={16} aria-hidden="true" /> Move trays here
+              </button>
             {/if}
             {#if isOn("Passports")}
-              <button class="secondary" onclick={() => onCheckHealth(placeId)}
-                ><ClipboardCheck size={16} aria-hidden="true" /> Check plant health
-                here</button
-              >
+              <button class="secondary" onclick={() => onCheckHealth(placeId)}>
+                <ClipboardCheck size={16} aria-hidden="true" /> Check plant health
+                here
+              </button>
             {/if}
             <button
               class="secondary"
               aria-expanded={task === "moveAll"}
               onclick={() => (task = task === "moveAll" ? null : "moveAll")}
-              ><FolderInput size={16} aria-hidden="true" /> Move everything…</button
             >
+              <FolderInput size={16} aria-hidden="true" /> Move everything…
+            </button>
           </div>
         {/if}
         {#if task === "moveAll"}
@@ -536,9 +537,9 @@
                 {/each}
               </select>
             </label>
-            <button disabled={busy || !destination} onclick={moveEverything}
-              >{trays.length === 1 ? "Move it" : "Move them"}</button
-            >
+            <button disabled={busy || !destination} onclick={moveEverything}>
+              {trays.length === 1 ? "Move it" : "Move them"}
+            </button>
           </div>
         {/if}
         <PrintButton
@@ -569,10 +570,11 @@
                 class="secondary place-show-more"
                 aria-expanded={allInside}
                 onclick={() => (allInside = !allInside)}
-                >{allInside
-                  ? "Show fewer places"
-                  : `Show all ${formatCount(inside.length)} places`}</button
               >
+                {allInside
+                  ? "Show fewer places"
+                  : `Show all ${formatCount(inside.length)} places`}
+              </button>
             {/if}
           </section>
         {/if}
@@ -581,12 +583,9 @@
           <section class="stack" aria-labelledby="seed-here">
             <div class="section-head">
               <h2 id="seed-here">Seed kept here</h2>
-              <button class="secondary" onclick={() => onSeeSeed(placeId)}
-                >Open in Seed store <ArrowRight
-                  size={16}
-                  aria-hidden="true"
-                /></button
-              >
+              <button class="secondary" onclick={() => onSeeSeed(placeId)}>
+                Open in Seed store <ArrowRight size={16} aria-hidden="true" />
+              </button>
             </div>
             {#if seed}
               {#each seed as item (item.id)}
@@ -597,17 +596,17 @@
                   <PlantThumb url={seedThumb(item)} />
                   <span class="plant-names">
                     <strong>{item.plantName ?? item.description}</strong>
-                    {#if item.picture?.source === "Species"}<em
-                        >Species picture</em
-                      >{/if}
+                    {#if item.picture?.source === "Species"}<em>
+                        Species picture
+                      </em>{/if}
                     <span>{item.locationPath ?? item.locationName}</span>
-                    <span
-                      >{formatSeedRemaining(
+                    <span>
+                      {formatSeedRemaining(
                         item.remainingAmount,
                         item.unit,
                         item.remainingUncertain,
-                      )}</span
-                    >
+                      )}
+                    </span>
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
@@ -622,11 +621,9 @@
                 <button
                   class="secondary"
                   onclick={() => onSeeInProduction(placeId)}
-                  >Open in Production <ArrowRight
-                    size={16}
-                    aria-hidden="true"
-                  /></button
                 >
+                  Open in Production <ArrowRight size={16} aria-hidden="true" />
+                </button>
               {/if}
             </div>
             {#if crops.length > 0}
@@ -652,17 +649,18 @@
                     class="secondary"
                     aria-expanded={allCrops}
                     onclick={() => (allCrops = !allCrops)}
-                    >{allCrops ? "Show fewer" : "Show all here"}</button
                   >
+                    {allCrops ? "Show fewer" : "Show all here"}
+                  </button>
                 </div>
               {/if}
             {:else}
               <div class="note-empty place-empty">
                 <p class="muted">Nothing is growing here at the moment.</p>
                 {#if place.kind !== "Site"}
-                  <button onclick={() => onMoveTraysHere(placeId)}
-                    ><Move size={18} aria-hidden="true" /> Move trays here</button
-                  >
+                  <button onclick={() => onMoveTraysHere(placeId)}>
+                    <Move size={18} aria-hidden="true" /> Move trays here
+                  </button>
                 {/if}
               </div>
             {/if}
@@ -721,8 +719,10 @@
               onclick={() => {
                 task = "rename";
                 newName = place!.name;
-              }}><Pencil size={16} aria-hidden="true" /> Rename</button
+              }}
             >
+              <Pencil size={16} aria-hidden="true" /> Rename
+            </button>
             {#if place.kind !== "Site"}
               <button
                 class="secondary"
@@ -731,15 +731,17 @@
                   task = "move";
                   newParent = place!.parentId ?? "";
                 }}
-                ><FolderInput size={16} aria-hidden="true" /> Move into…</button
               >
+                <FolderInput size={16} aria-hidden="true" /> Move into…
+              </button>
             {/if}
             <button
               class="secondary"
               aria-expanded={task === "add"}
               onclick={() => (task = "add")}
-              ><Plus size={16} aria-hidden="true" /> Add inside</button
             >
+              <Plus size={16} aria-hidden="true" /> Add inside
+            </button>
             <button
               class="secondary"
               aria-expanded={task === "kind"}
@@ -747,15 +749,17 @@
                 task = "kind";
                 newKind = place!.kind;
                 newParent = place!.parentId ?? "";
-              }}><Shapes size={16} aria-hidden="true" /> Change type</button
+              }}
             >
-            <button class="secondary" onclick={retire}
-              ><Archive size={16} aria-hidden="true" /> Stop using</button
-            >
+              <Shapes size={16} aria-hidden="true" /> Change type
+            </button>
+            <button class="secondary" onclick={retire}>
+              <Archive size={16} aria-hidden="true" /> Stop using
+            </button>
             {#if mightDelete}
-              <button class="secondary destructive" onclick={remove}
-                ><Trash2 size={16} aria-hidden="true" /> Delete</button
-              >
+              <button class="secondary destructive" onclick={remove}>
+                <Trash2 size={16} aria-hidden="true" /> Delete
+              </button>
             {/if}
           </div>
           {#if task === "rename"}
@@ -766,8 +770,10 @@
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
+                  onclick={() => (task = null)}
                 >
+                  Cancel
+                </button>
               </div>
             </form>
           {:else if task === "kind"}
@@ -816,13 +822,16 @@
                   type="submit"
                   disabled={newKind === place.kind ||
                     (needsParent && !parents.some((p) => p.id === newParent))}
-                  >Save</button
                 >
+                  Save
+                </button>
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
+                  onclick={() => (task = null)}
                 >
+                  Cancel
+                </button>
               </div>
             </form>
           {:else if task === "move"}
@@ -840,8 +849,10 @@
                 <button
                   type="button"
                   class="secondary"
-                  onclick={() => (task = null)}>Cancel</button
+                  onclick={() => (task = null)}
                 >
+                  Cancel
+                </button>
               </div>
             </form>
           {:else if task === "add"}

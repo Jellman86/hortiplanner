@@ -172,8 +172,10 @@
       <a
         class="button"
         href="/api/account/external/login"
-        onclick={rememberTuneForReturn}>Sign in with {external.name}</a
+        onclick={rememberTuneForReturn}
       >
+        Sign in with {external.name}
+      </a>
     {/if}
     {#if people.length > 0}
       <h2>Who's signing in?</h2>
@@ -197,12 +199,14 @@
     <button
       class={people.length > 0 ? "secondary" : ""}
       onclick={signInWithPasskey}
-      disabled={busy}>Sign in with passkey</button
+      disabled={busy}
     >
+      Sign in with passkey
+    </button>
     {#if open}
-      <button class="secondary" onclick={carryOn}
-        >Carry on without signing in</button
-      >
+      <button class="secondary" onclick={carryOn}>
+        Carry on without signing in
+      </button>
     {/if}
   {/if}
 </main>

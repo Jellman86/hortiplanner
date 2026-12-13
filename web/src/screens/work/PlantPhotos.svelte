@@ -272,9 +272,9 @@
       The photos can't be shown without a connection. Everything else on this
       page still works.
     </p>
-    <button class="secondary" onclick={retry}
-      ><RefreshCw size={18} aria-hidden="true" /> Try again</button
-    >
+    <button class="secondary" onclick={retry}>
+      <RefreshCw size={18} aria-hidden="true" /> Try again
+    </button>
   {:else if loaded && photos.length === 0}
     <p class="note-empty muted">
       {hasPicture
@@ -293,14 +293,14 @@
               alt={plantPhotoAlt(photo, plant)}
               loading="lazy"
             />
-            <span
-              >{plantPhotoKindLabel(photo.kind)}{photo.isMain
+            <span>
+              {plantPhotoKindLabel(photo.kind)}{photo.isMain
                 ? " · Main picture"
-                : ""}</span
-            >
-            {#if photo.caption}<span class="muted photo-caption"
-                >{photo.caption}</span
-              >{/if}
+                : ""}
+            </span>
+            {#if photo.caption}<span class="muted photo-caption">
+                {photo.caption}
+              </span>{/if}
           </button>
         </li>
       {/each}
@@ -344,11 +344,11 @@
               alt="{plant}, batch {photo.traceabilityCode}"
               loading="lazy"
             />
-            <span
-              >Batch {photo.traceabilityCode}{photo.stage
+            <span>
+              Batch {photo.traceabilityCode}{photo.stage
                 ? ` · ${photoCaption({ kind: "Growing", stage: photo.stage })}`
-                : ""}</span
-            >
+                : ""}
+            </span>
           </button>
         </li>
       {/each}
@@ -383,9 +383,9 @@
           {/each}
         </select>
       </label>
-      <button type="submit" class="secondary" disabled={saving}
-        >Save the caption and kind</button
-      >
+      <button type="submit" class="secondary" disabled={saving}>
+        Save the caption and kind
+      </button>
       {#if viewerSaved}<p class="muted" role="status">{viewerSaved}</p>{/if}
     </form>
     {#if photo.isMain}
@@ -395,9 +395,9 @@
       <!-- svelte-ignore a11y_autofocus -->
       <button onclick={close} autofocus>Close</button>
       {#if !photo.isMain}
-        <button class="secondary" onclick={() => makeMain(photo)}
-          ><Star size={18} aria-hidden="true" /> Use as the main picture</button
-        >
+        <button class="secondary" onclick={() => makeMain(photo)}>
+          <Star size={18} aria-hidden="true" /> Use as the main picture
+        </button>
       {/if}
       <AskAboutButton
         about={aboutPhoto(plant, {
@@ -410,9 +410,9 @@
         before={close}
       />
       {#if photo.canRemove}
-        <button class="secondary danger" onclick={() => remove(photo)}
-          ><Trash2 size={18} aria-hidden="true" /> Remove this photo</button
-        >
+        <button class="secondary danger" onclick={() => remove(photo)}>
+          <Trash2 size={18} aria-hidden="true" /> Remove this photo
+        </button>
       {/if}
     </div>
     {#if viewerProblem}<p class="problem" role="alert">{viewerProblem}</p>{/if}

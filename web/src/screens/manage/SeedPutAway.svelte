@@ -123,25 +123,23 @@
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if creating}
-      <label
-        >{creating === "SeedBox" ? "Box name" : "Seed store name"}<input
+      <label>
+        {creating === "SeedBox" ? "Box name" : "Seed store name"}<input
           required
           bind:value={name}
           disabled={busy}
-        /></label
-      >
-      <label
-        >Inside<select bind:value={parentId} required disabled={busy}>
-          {#each parents as place (place.id)}<option value={place.id}
-              >{place.path || place.name}</option
-            >{/each}
-        </select></label
-      >
-      <button disabled={busy || !name.trim() || !parentId} type="submit"
-        >{creating === "SeedBox"
-          ? "Add this box"
-          : "Add this seed store"}</button
-      >
+        />
+      </label>
+      <label>
+        Inside<select bind:value={parentId} required disabled={busy}>
+          {#each parents as place (place.id)}<option value={place.id}>
+              {place.path || place.name}
+            </option>{/each}
+        </select>
+      </label>
+      <button disabled={busy || !name.trim() || !parentId} type="submit">
+        {creating === "SeedBox" ? "Add this box" : "Add this seed store"}
+      </button>
       <button
         class="secondary"
         disabled={busy}
@@ -149,22 +147,24 @@
         onclick={() => {
           creating = null;
           problem = "";
-        }}>Back</button
+        }}
       >
+        Back
+      </button>
     {:else}
-      <label
-        >Put in<select
+      <label>
+        Put in<select
           value={destination}
           onchange={(e) => choose(e.currentTarget.value)}
           required
           disabled={busy}
         >
           <option value="">Choose a box or place…</option>
-          {#each locations as place (place.id)}<option value={place.id}
-              >{place.path || place.name}</option
-            >{/each}
-        </select></label
-      >
+          {#each locations as place (place.id)}<option value={place.id}>
+              {place.path || place.name}
+            </option>{/each}
+        </select>
+      </label>
       {#if canManage}
         <div class="row">
           {#if locations.some((p) => seedOnly(p.kind))}
@@ -173,8 +173,9 @@
               class="secondary"
               disabled={busy}
               onclick={() => start("SeedBox")}
-              ><Plus size={16} aria-hidden="true" />Add a box</button
             >
+              <Plus size={16} aria-hidden="true" />Add a box
+            </button>
           {/if}
           {#if locations.some((p) => !seedOnly(p.kind))}
             <button
@@ -182,17 +183,23 @@
               class="secondary"
               disabled={busy}
               onclick={() => start("SeedStore")}
-              ><Plus size={16} aria-hidden="true" />Add a seed store</button
             >
+              <Plus size={16} aria-hidden="true" />Add a seed store
+            </button>
           {:else}<p>Add a site in Places first.</p>{/if}
         </div>
       {/if}
-      <button type="submit" disabled={!destination || busy}
-        ><Box size={16} aria-hidden="true" />Put away here</button
+      <button type="submit" disabled={!destination || busy}>
+        <Box size={16} aria-hidden="true" />Put away here
+      </button>
+      <button
+        class="secondary"
+        disabled={busy}
+        type="button"
+        onclick={onCancel}
       >
-      <button class="secondary" disabled={busy} type="button" onclick={onCancel}
-        >Cancel</button
-      >
+        Cancel
+      </button>
     {/if}
   </form>
 </dialog>

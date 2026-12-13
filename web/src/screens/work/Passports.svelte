@@ -161,26 +161,24 @@
         </select>
       </label>
       <DayPicker bind:value={form.receivedOn} label="Date received" />
-      <label>A: Botanical name <input bind:value={form.partA} required /></label
-      >
-      <label
-        >B: Registration number <input
-          bind:value={form.partB}
-          required
-        /></label
-      >
+      <label>
+        A: Botanical name <input bind:value={form.partA} required />
+      </label>
+      <label>
+        B: Registration number <input bind:value={form.partB} required />
+      </label>
       <label>C: Traceability code <input bind:value={form.partC} /></label>
       <label>D: Origin <input bind:value={form.partD} required /></label>
       <label>E (if printed) <input bind:value={form.partE} /></label>
       <button type="submit">Save passport</button>
-      <button type="button" class="secondary" onclick={() => (adding = false)}
-        >Cancel</button
-      >
+      <button type="button" class="secondary" onclick={() => (adding = false)}>
+        Cancel
+      </button>
     </form>
   {:else}
-    <button class="secondary" onclick={startAdding}
-      >Add a received passport</button
-    >
+    <button class="secondary" onclick={startAdding}>
+      Add a received passport
+    </button>
 
     <div class="passport-list">
       {#each passports as passport (passport.id)}
@@ -193,10 +191,10 @@
             partD={passport.partD}
             partE={passport.partE}
           >
-            <span
-              ><strong>{statusLabels[passport.status]}</strong> · from {passport.supplierName},
-              {dayLabel(passport.receivedOn)}</span
-            >
+            <span>
+              <strong>{statusLabels[passport.status]}</strong> · from {passport.supplierName},
+              {dayLabel(passport.receivedOn)}
+            </span>
           </PassportCard>
           {#if passport.plantsChangedSince}
             <p class="caution">
@@ -210,8 +208,9 @@
               <button
                 class="secondary"
                 onclick={() => setStatus(passport.id, status)}
-                >{statusLabels[status]}</button
               >
+                {statusLabels[status]}
+              </button>
             {/each}
           </div>
         </div>

@@ -101,37 +101,36 @@
       <form class="form-card stack" onsubmit={saveDetails}>
         <h2 class="form-heading">The nursery</h2>
         <label>Name <input bind:value={details.name} /></label>
-        <label
-          >Address <textarea bind:value={details.address} rows="3"
-          ></textarea></label
-        >
+        <label>
+          Address <textarea bind:value={details.address} rows="3"></textarea>
+        </label>
         <div class="field-grid">
-          <label
-            >Phone <input bind:value={details.phone} inputmode="tel" /></label
-          >
+          <label>
+            Phone <input bind:value={details.phone} inputmode="tel" />
+          </label>
           <label>Email <input bind:value={details.email} type="email" /></label>
         </div>
         <label>Website <input bind:value={details.website} /></label>
         <div class="field-grid">
-          <label
-            >Plant health registration <input
+          <label>
+            Plant health registration <input
               bind:value={details.registrationNumber}
-            /></label
-          >
+            />
+          </label>
           <label>VAT number <input bind:value={details.vatNumber} /></label>
         </div>
         <label class="tick">
           <input type="checkbox" bind:checked={details.vatRegistered} />
           Registered for VAT, so invoices charge it
         </label>
-        <label
-          >Days customers have to pay <input
+        <label>
+          Days customers have to pay <input
             type="number"
             min="0"
             max="365"
             bind:value={details.paymentTermsDays}
-          /></label
-        >
+          />
+        </label>
         <label class="tick">
           <input
             type="checkbox"
@@ -152,15 +151,18 @@
             <button
               type="button"
               class="link-button"
-              onclick={() => (renewsOn = "")}>No renewal date</button
+              onclick={() => (renewsOn = "")}
             >
+              No renewal date
+            </button>
           {:else}
             <button
               type="button"
               class="secondary"
               onclick={() => (renewsOn = isoDay(new Date()))}
-              >Add the authorisation renewal date</button
             >
+              Add the authorisation renewal date
+            </button>
           {/if}
           <p class="muted">
             Hortiplanner reminds you six weeks before, so the inspection can be
@@ -196,9 +198,9 @@
           />
         </label>
         {#if details.hasLogo}
-          <button class="link-button" onclick={removeLogo}
-            ><Trash2 size={16} aria-hidden="true" />Remove the logo</button
-          >
+          <button class="link-button" onclick={removeLogo}>
+            <Trash2 size={16} aria-hidden="true" />Remove the logo
+          </button>
         {/if}
       </div>
 

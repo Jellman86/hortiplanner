@@ -46,9 +46,9 @@
       passport can be linked to them.
     </p>
   {:else if !passport}
-    <button type="button" class="secondary" {disabled} onclick={add}
-      >Add the seed’s passport</button
-    >
+    <button type="button" class="secondary" {disabled} onclick={add}>
+      Add the seed’s passport
+    </button>
     <p>
       If you don’t have the supplier’s passport to hand, you can add it later
       from the tray’s plant passports.
@@ -61,57 +61,60 @@
         label="When did the seed arrive?"
         max={sownOn}
       />
-      <label
-        >Part A, botanical name <input
+      <label>
+        Part A, botanical name <input
           bind:value={passport.partA}
           maxlength="200"
           required
-        /></label
-      >
-      <label
-        >Part B, registration number <input
+        />
+      </label>
+      <label>
+        Part B, registration number <input
           bind:value={passport.partB}
           maxlength="200"
           required
-        /></label
-      >
-      <label
-        >Part C, traceability code <input
+        />
+      </label>
+      <label>
+        Part C, traceability code <input
           bind:value={passport.partC}
           maxlength="200"
           required
-        /></label
-      >
-      <label
-        >Part D, two-letter origin code <input
+        />
+      </label>
+      <label>
+        Part D, two-letter origin code <input
           bind:value={passport.partD}
           maxlength="2"
           required
-        /></label
-      >
-      <label
-        >Part E, if the passport shows one <input
+        />
+      </label>
+      <label>
+        Part E, if the passport shows one <input
           value={passport.partE ?? ""}
           oninput={(event) => {
             if (passport) passport.partE = event.currentTarget.value;
           }}
           maxlength="200"
-        /></label
-      >
+        />
+      </label>
     </fieldset>
     <button
       type="button"
       class="secondary"
       {disabled}
-      onclick={() => (passport = null)}>Add the passport later</button
+      onclick={() => (passport = null)}
     >
+      Add the passport later
+    </button>
   {/if}
   <a
     class="small-button"
     href="https://www.gov.uk/government/publications/list-of-plants-plant-products-and-objects-which-need-a-plant-passport-for-movement-within-gb/plants-plant-products-and-other-objects-which-need-a-plant-passport-for-movement-within-great-britain"
     target="_blank"
     rel="noopener"
-    ><ExternalLink size={16} aria-hidden="true" />Check which seeds need a
-    passport</a
   >
+    <ExternalLink size={16} aria-hidden="true" />Check which seeds need a
+    passport
+  </a>
 </section>

@@ -751,9 +751,9 @@
             ? `The ${photosAdded === 1 ? "photo is" : "photos are"} saved. Nothing else has changed.`
             : "Nothing has changed."}
         </p>
-        <button type="button" class="secondary" onclick={returnFromCheck}
-          >Back to the batch</button
-        >
+        <button type="button" class="secondary" onclick={returnFromCheck}>
+          Back to the batch
+        </button>
       {:else}
         <p class="muted">
           These corrections are kept with your name, and show on the batch's
@@ -763,20 +763,20 @@
           {#each changes as change (change.name)}
             <dt>{change.name}</dt>
             <dd>
-              <span
-                ><s>{change.before || "Not set"}</s> → {change.after ||
-                  "Not set"}</span
-              >
+              <span>
+                <s>{change.before || "Not set"}</s> → {change.after ||
+                  "Not set"}
+              </span>
             </dd>
           {/each}
         </dl>
         {#if keptElsewhere}<p class="caution">{keptElsewhere}</p>{/if}
-        <button type="button" disabled={busy} onclick={save}
-          >Save changes</button
-        >
-        <button type="button" class="secondary" onclick={returnFromCheck}
-          >Change something else</button
-        >
+        <button type="button" disabled={busy} onclick={save}>
+          Save changes
+        </button>
+        <button type="button" class="secondary" onclick={returnFromCheck}>
+          Change something else
+        </button>
       {/if}
     </div>
   {:else}
@@ -826,11 +826,9 @@
               disabled={!!details.motherPlantId}
             >
               {#each plants as plant (plant.id)}
-                <option value={plant.id}
-                  >{plant.commonName}{plant.variety
-                    ? ` '${plant.variety}'`
-                    : ""}</option
-                >
+                <option value={plant.id}>
+                  {plant.commonName}{plant.variety ? ` '${plant.variety}'` : ""}
+                </option>
               {/each}
             </select>
           </label>
@@ -845,8 +843,9 @@
                   !!details.motherPlantId) &&
                   form.source !== item.source}
                 onclick={() => (form!.source = item.source)}
-                >{item.label}</button
               >
+                {item.label}
+              </button>
             {/each}
           </div>
 
@@ -862,8 +861,9 @@
                   type="button"
                   aria-pressed={(form.purpose ?? "ForSale") === option.value}
                   onclick={() => (form!.purpose = option.value)}
-                  >{option.label}</button
                 >
+                  {option.label}
+                </button>
               {/each}
             </div>
             <p class="muted">
@@ -898,22 +898,24 @@
                             : null;
                       }
                       syncDerivedSeedUsed();
-                    }}>{choice.label}</button
+                    }}
                   >
+                    {choice.label}
+                  </button>
                 {/each}
               </div>
             </fieldset>
             {#if form.sownAs === "About" || form.sownAs === "Grams"}
-              <label
-                >{form.sownAs === "About"
+              <label>
+                {form.sownAs === "About"
                   ? "About how many seeds"
                   : "Grams of seed"}
                 <input
                   bind:value={form.sownAmount}
                   oninput={syncDerivedSeedUsed}
                   inputmode="decimal"
-                /></label
-              >
+                />
+              </label>
             {:else if form.sownAs === "Packet"}
               <div class="segmented">
                 {#each packetShares as item (item.share)}
@@ -926,8 +928,10 @@
                         form!.sownAmount = "";
                       }
                       syncDerivedSeedUsed();
-                    }}>{item.label}</button
+                    }}
                   >
+                    {item.label}
+                  </button>
                 {/each}
               </div>
               {#if form.packetShare === "Whole"}
@@ -941,12 +945,12 @@
                   />
                 </label>
               {/if}
-              <label
-                >What does the packet say? (optional) <input
+              <label>
+                What does the packet say? (optional) <input
                   bind:value={form.packetSays}
                   maxlength="200"
-                /></label
-              >
+                />
+              </label>
             {/if}
             {#if measuredOtherwise}
               <p class="muted">
@@ -1076,8 +1080,9 @@
                 that mother plant.
               </p>
             {:else}
-              <label>Mother plant <input bind:value={form.motherPlant} /></label
-              >
+              <label>
+                Mother plant <input bind:value={form.motherPlant} />
+              </label>
             {/if}
           {:else}
             <label>
@@ -1095,11 +1100,9 @@
                 onSaved={reloadSuppliers}
               />
             {/if}
-            <label
-              >Lot or reference <input
-                bind:value={form.sourceReference}
-              /></label
-            >
+            <label>
+              Lot or reference <input bind:value={form.sourceReference} />
+            </label>
             {#if form.source === "SeedLot"}
               <SowByPicker bind:value={form.sowBy} />
             {/if}
@@ -1121,13 +1124,13 @@
             </select>
           </label>
           {#if otherCountry}
-            <label
-              >Two-letter country code, as on the passport <input
+            <label>
+              Two-letter country code, as on the passport <input
                 bind:value={form.originCountry}
                 maxlength="2"
                 autocapitalize="characters"
-              /></label
-            >
+              />
+            </label>
           {/if}
           {#if form.source === "BoughtIn" && !form.supplierId}
             <p class="muted">

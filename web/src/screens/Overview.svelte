@@ -136,9 +136,9 @@
         use:tooltip={helpCopy.overview.plantsGrowing}
         onclick={() => onProduction?.(null)}
       >
-        <strong>{totalPlants(rows)}</strong><span
-          >{totalPlants(rows) === 1 ? "plant growing" : "plants growing"}</span
-        >
+        <strong>{totalPlants(rows)}</strong><span>
+          {totalPlants(rows) === 1 ? "plant growing" : "plants growing"}
+        </span>
       </button>
       <button
         type="button"
@@ -146,11 +146,9 @@
         use:tooltip={helpCopy.overview.traysActive}
         onclick={() => (onTrays ?? onProduction)?.(null)}
       >
-        <strong>{trays.length}</strong><span
-          >{trays.length === 1
-            ? "tray or pot group"
-            : "trays and pot groups"}</span
-        >
+        <strong>{trays.length}</strong><span>
+          {trays.length === 1 ? "tray or pot group" : "trays and pot groups"}
+        </span>
       </button>
       <button
         type="button"
@@ -201,8 +199,9 @@
                       class="link-button"
                       aria-label="Open tray {lines[0].labelCode}"
                       onclick={() => onOpen(lines[0].labelCode)}
-                      >{lines[0].labelCode}</button
                     >
+                      {lines[0].labelCode}
+                    </button>
                   {/each}
                 </div>
               </div>
@@ -220,11 +219,9 @@
                   <button
                     class="link-button"
                     onclick={() => (onTrays ?? onProduction)?.("Ready")}
-                    >See ready trays <ArrowRight
-                      size={16}
-                      aria-hidden="true"
-                    /></button
                   >
+                    See ready trays <ArrowRight size={16} aria-hidden="true" />
+                  </button>
                 {/if}
               </div>
             </li>
@@ -235,12 +232,9 @@
               <div class="stack tight">
                 <p>{money(owed)} is still owed to suppliers.</p>
                 {#if onMoney}
-                  <button class="link-button" onclick={onMoney}
-                    >Go to Money <ArrowRight
-                      size={16}
-                      aria-hidden="true"
-                    /></button
-                  >
+                  <button class="link-button" onclick={onMoney}>
+                    Go to Money <ArrowRight size={16} aria-hidden="true" />
+                  </button>
                 {/if}
               </div>
             </li>
@@ -253,9 +247,9 @@
       <h2>Today across the nursery</h2>
       {#each today as action (action.id)}
         <p>
-          {describeRecent(action)}<span class="muted"
-            >{action.recordedBy ? ` · ${action.recordedBy}` : ""}</span
-          >
+          {describeRecent(action)}<span class="muted">
+            {action.recordedBy ? ` · ${action.recordedBy}` : ""}
+          </span>
         </p>
       {:else}
         <p class="muted">Nothing has been recorded yet today.</p>

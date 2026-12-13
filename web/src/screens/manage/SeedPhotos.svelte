@@ -252,17 +252,18 @@
     }}
   />
   <div class="row">
-    {#if pending}<button disabled={busy} onclick={() => add()}
-        >Retry photo</button
-      >{/if}
+    {#if pending}<button disabled={busy} onclick={() => add()}>
+        Retry photo
+      </button>{/if}
     {#if photos.length < 30}<button
         class="secondary"
         disabled={busy}
         onclick={() => picker?.click()}
-        ><Camera size={16} aria-hidden="true" />{pending
-          ? "Choose another photo"
-          : "Add a photo"}</button
       >
+        <Camera size={16} aria-hidden="true" />{pending
+          ? "Choose another photo"
+          : "Add a photo"}
+      </button>
     {:else}<p class="muted">
         Remove a photo before adding another. Each packet can have up to 30
         photos.
@@ -309,9 +310,9 @@
                 </dd>
               {/each}
             </dl>
-            <button disabled={busy} onclick={fill}
-              >Fill in missing details</button
-            >
+            <button disabled={busy} onclick={fill}>
+              Fill in missing details
+            </button>
           {:else}<p>There were no new details to add from this photo.</p>{/if}
         {:else}
           <p>
@@ -319,9 +320,9 @@
             Only the picture is sent. You can check the suggestions before
             saving.
           </p>
-          <button disabled={busy} onclick={() => readPhoto(photo)}
-            ><ScanText size={16} aria-hidden="true" />Read this photo</button
-          >
+          <button disabled={busy} onclick={() => readPhoto(photo)}>
+            <ScanText size={16} aria-hidden="true" />Read this photo
+          </button>
         {/if}
       {/if}
       <div class="row">
@@ -329,19 +330,23 @@
             class="secondary"
             disabled={busy}
             onclick={() => change(photo, false)}
-            ><Star size={16} aria-hidden="true" />Make main picture</button
-          >{/if}
+          >
+            <Star size={16} aria-hidden="true" />Make main picture
+          </button>{/if}
         {#if photo.canRemove}<button
             class="secondary destructive"
             disabled={busy}
             onclick={() => change(photo, true)}
-            ><Trash2 size={16} aria-hidden="true" />Remove this photo</button
-          >{/if}
+          >
+            <Trash2 size={16} aria-hidden="true" />Remove this photo
+          </button>{/if}
         <button
           class="secondary"
           disabled={busy}
-          onclick={() => dialog?.close()}>Close photo</button
+          onclick={() => dialog?.close()}
         >
+          Close photo
+        </button>
       </div>
     </div>
   {/if}

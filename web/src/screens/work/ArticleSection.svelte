@@ -33,8 +33,10 @@
       type="button"
       class="link-button article-toggle"
       aria-expanded={open}
-      onclick={() => (open = !open)}>{open ? "Show less" : "Read more"}</button
+      onclick={() => (open = !open)}
     >
+      {open ? "Show less" : "Read more"}
+    </button>
   {/if}
   <p class="muted credit">
     From
@@ -44,8 +46,10 @@
         href={article.url}
         target="_blank"
         rel="noopener noreferrer"
-        >{credit} <ExternalLink size={16} aria-hidden="true" /></a
       >
+        {credit}
+        <ExternalLink size={16} aria-hidden="true" />
+      </a>
     {:else}
       {credit}
     {/if}

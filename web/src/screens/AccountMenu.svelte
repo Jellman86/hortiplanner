@@ -57,9 +57,9 @@
   aria-label="Your account"
 >
   <p>You're signed in as {me.name}.</p>
-  <button class="secondary" onclick={() => then(onAccount)}
-    ><UserRound size={16} aria-hidden="true" /> Go to My account</button
-  >
+  <button class="secondary" onclick={() => then(onAccount)}>
+    <UserRound size={16} aria-hidden="true" /> Go to My account
+  </button>
   <div class="stack tight">
     <p class="account-panel-heading" id="account-appearance">Appearance</p>
     <div class="segmented" role="group" aria-labelledby="account-appearance">
@@ -67,13 +67,15 @@
         <button
           class={theme === choice.theme ? "" : "secondary"}
           aria-pressed={theme === choice.theme}
-          onclick={() => onTheme(choice.theme)}>{choice.label}</button
+          onclick={() => onTheme(choice.theme)}
         >
+          {choice.label}
+        </button>
       {/each}
     </div>
   </div>
-  <button class="secondary" onclick={() => then(onFinished)}
-    ><LogOut size={16} aria-hidden="true" />
-    {me.isTeam ? "Sign in as yourself" : "Sign out"}</button
-  >
+  <button class="secondary" onclick={() => then(onFinished)}>
+    <LogOut size={16} aria-hidden="true" />
+    {me.isTeam ? "Sign in as yourself" : "Sign out"}
+  </button>
 </div>

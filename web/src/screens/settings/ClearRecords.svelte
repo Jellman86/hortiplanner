@@ -62,8 +62,8 @@
       Type <strong>{words}</strong> to confirm
       <input bind:value={typed} autocomplete="off" />
     </label>
-    <button type="submit" class="danger" disabled={busy || !ready}
-      >Clear all records</button
-    >
+    <button type="submit" class="danger" disabled={busy || !ready}>
+      Clear all records
+    </button>
   </form>
 </details>

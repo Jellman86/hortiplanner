@@ -52,27 +52,27 @@
 
 <div class="supplier-registrations stack tight">
   {#if editing}
-    <label
-      >{supplier.name}'s plant passport number
+    <label>
+      {supplier.name}'s plant passport number
       <input
         bind:value={passport}
         autocapitalize="characters"
         placeholder="GB 123456"
-      /></label
-    >
-    <label
-      >Other registration numbers <textarea
+      />
+    </label>
+    <label>
+      Other registration numbers <textarea
         bind:value={other}
         rows="2"
-        placeholder="Seed standards: 12345"></textarea></label
-    >
+        placeholder="Seed standards: 12345"></textarea>
+    </label>
     <p class="muted">They're saved for {supplier.name} straight away.</p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="row">
       <button type="button" disabled={busy} onclick={save}>Save numbers</button>
-      <button type="button" class="secondary" onclick={() => (editing = false)}
-        >Cancel</button
-      >
+      <button type="button" class="secondary" onclick={() => (editing = false)}>
+        Cancel
+      </button>
     </div>
   {:else}
     <p class="muted">
@@ -83,10 +83,10 @@
         There are no registration numbers for {supplier.name} yet.
       {/if}
     </p>
-    <button type="button" class="link-button" onclick={start}
-      >{supplier.passportRegistrationNumber || supplier.otherRegistrations
+    <button type="button" class="link-button" onclick={start}>
+      {supplier.passportRegistrationNumber || supplier.otherRegistrations
         ? "Change numbers"
-        : "Add numbers"}</button
-    >
+        : "Add numbers"}
+    </button>
   {/if}
 </div>

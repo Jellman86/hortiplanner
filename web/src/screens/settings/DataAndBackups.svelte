@@ -93,9 +93,9 @@
           plants, batches, trays, all the work done, purchases, invoices,
           passports, consignments and more. Photos stay in the backups.
         </p>
-        <a class="button secondary" href="/api/export" download
-          >Download everything</a
-        >
+        <a class="button secondary" href="/api/export" download>
+          Download everything
+        </a>
       </div>
     </section>
 
@@ -115,9 +115,9 @@
             go in.
           </p>
           {#if demo.available}
-            <button disabled={loading} onclick={loadExampleData}
-              >Load example data</button
-            >
+            <button disabled={loading} onclick={loadExampleData}>
+              Load example data
+            </button>
           {:else}
             <p>
               Hortiplanner already has plants or batches in it, so example data

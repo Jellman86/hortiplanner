@@ -189,18 +189,22 @@
                   onclick={() => {
                     counting = size.id;
                     newCount = size.quantityInStock?.toString() ?? "";
-                  }}><Hash size={16} aria-hidden="true" />Count</button
+                  }}
                 >
+                  <Hash size={16} aria-hidden="true" />Count
+                </button>
                 <button
                   class="link-button"
                   onclick={() => {
                     renaming = size.id;
                     newName = size.name;
-                  }}><Pencil size={16} aria-hidden="true" />Rename</button
+                  }}
                 >
-                <button class="link-button" onclick={() => archive(size)}
-                  ><Archive size={16} aria-hidden="true" />Stop using</button
-                >
+                  <Pencil size={16} aria-hidden="true" />Rename
+                </button>
+                <button class="link-button" onclick={() => archive(size)}>
+                  <Archive size={16} aria-hidden="true" />Stop using
+                </button>
               </div>
             {/if}
           </div>

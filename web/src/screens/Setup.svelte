@@ -113,7 +113,9 @@
       type="button"
       class="secondary"
       disabled={busy}
-      onclick={useAPasskey}>Create my passkey</button
+      onclick={useAPasskey}
     >
+      Create my passkey
+    </button>
   </form>
 </main>

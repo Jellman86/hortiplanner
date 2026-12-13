@@ -143,11 +143,11 @@
     {#if compact}
       <p class="ask-spend" role="status">
         <Coins size={16} aria-hidden="true" />
-        <span
-          >Your questions have cost <strong
-            >{dollars(assistant.spentThisMonth)}</strong
-          > this month, and the nursery pays for them.</span
-        >
+        <span>
+          Your questions have cost <strong>
+            {dollars(assistant.spentThisMonth)}
+          </strong> this month, and the nursery pays for them.
+        </span>
       </p>
     {:else}
       <div class="card stack tight ask-spend-card">
@@ -174,8 +174,10 @@
         {#if canOpenSource(openers, source)}
           <button
             class="pill-button"
-            onclick={() => openSource(openers, source)}>{source.label}</button
+            onclick={() => openSource(openers, source)}
           >
+            {source.label}
+          </button>
         {:else}
           <span class="pill">{source.label}</span>
         {/if}
@@ -198,8 +200,9 @@
                 class="link-button"
                 onclick={startAgain}
                 disabled={session.busy}
-                ><Plus size={16} aria-hidden="true" />New conversation</button
               >
+                <Plus size={16} aria-hidden="true" />New conversation
+              </button>
             {/if}
             {#if !showingList}
               <button
@@ -208,14 +211,15 @@
                   showingList = true;
                   void session.loadList();
                 }}
-                ><History size={16} aria-hidden="true" />Your conversations</button
               >
+                <History size={16} aria-hidden="true" />Your conversations
+              </button>
             {/if}
           </div>
         {:else if session.lines.length > 0}
-          <button class="link-button" onclick={startAgain}
-            ><RotateCcw size={16} aria-hidden="true" />Start again</button
-          >
+          <button class="link-button" onclick={startAgain}>
+            <RotateCcw size={16} aria-hidden="true" />Start again
+          </button>
         {/if}
       </div>
       {#if assistant.spentThisMonth !== null}
@@ -226,8 +230,9 @@
           class="link-button"
           aria-expanded={showingPrivacy}
           onclick={() => (showingPrivacy = !showingPrivacy)}
-          ><Info size={16} aria-hidden="true" />What is sent and what is kept</button
         >
+          <Info size={16} aria-hidden="true" />What is sent and what is kept
+        </button>
         {#if showingPrivacy}
           <div class="card stack tight" bind:this={privacyCard}>
             {@render privacy()}
@@ -239,9 +244,9 @@
         <section class="stack" aria-labelledby="your-conversations">
           <div class="title-row">
             <h2 id="your-conversations">Your conversations</h2>
-            <button class="link-button" onclick={() => (showingList = false)}
-              ><ArrowLeft size={16} aria-hidden="true" />Back to asking</button
-            >
+            <button class="link-button" onclick={() => (showingList = false)}>
+              <ArrowLeft size={16} aria-hidden="true" />Back to asking
+            </button>
           </div>
           <AskConversations
             conversations={session.conversations}
@@ -256,16 +261,18 @@
         {#if session.conversationId}
           {#if renaming}
             <form class="row ask-rename" onsubmit={saveTitle}>
-              <label class="grow"
-                >Name of this conversation
+              <label class="grow">
+                Name of this conversation
                 <input bind:value={newTitle} maxlength="80" required />
               </label>
               <button type="submit">Save the name</button>
               <button
                 type="button"
                 class="secondary"
-                onclick={() => (renaming = false)}>Cancel</button
+                onclick={() => (renaming = false)}
               >
+                Cancel
+              </button>
             </form>
           {:else}
             <div class="row ask-title">
@@ -275,8 +282,10 @@
                 onclick={() => {
                   newTitle = session.title;
                   renaming = true;
-                }}><Pencil size={16} aria-hidden="true" />Rename</button
+                }}
               >
+                <Pencil size={16} aria-hidden="true" />Rename
+              </button>
               <button
                 class="link-button danger-link"
                 onclick={async () => {
@@ -285,8 +294,9 @@
                   }
                 }}
                 disabled={session.busy}
-                ><Trash2 size={16} aria-hidden="true" />Delete this conversation</button
               >
+                <Trash2 size={16} aria-hidden="true" />Delete this conversation
+              </button>
             </div>
           {/if}
         {/if}
@@ -306,9 +316,9 @@
         {#if session.lines.length === 0}
           <div class="ask-suggestions mobile-only">
             {#each suggestions as suggestion (suggestion)}
-              <button class="secondary" onclick={() => session.ask(suggestion)}
-                >{suggestion}</button
-              >
+              <button class="secondary" onclick={() => session.ask(suggestion)}>
+                {suggestion}
+              </button>
             {/each}
           </div>
         {/if}
@@ -361,8 +371,10 @@
         {#each suggestions as suggestion (suggestion)}
           <button
             class="link-button ask-suggestion"
-            onclick={() => session.ask(suggestion)}>{suggestion}</button
+            onclick={() => session.ask(suggestion)}
           >
+            {suggestion}
+          </button>
         {/each}
       </div>
       <div class="card stack tight">

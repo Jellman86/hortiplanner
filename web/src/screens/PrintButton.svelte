@@ -91,38 +91,40 @@
 <span class="print-block">
   <span class="print-button">
     {#if chosen}
-      <button class="secondary" disabled={sending} onclick={print}
-        ><Printer size={18} />{label}</button
-      >
+      <button class="secondary" disabled={sending} onclick={print}>
+        <Printer size={18} />{label}
+      </button>
     {:else}
       <a
         class="button secondary"
         href={withCopies(href, copies)}
         target="_blank"
-        rel="noopener"><Printer size={18} />{label}</a
+        rel="noopener"
       >
+        <Printer size={18} />{label}
+      </a>
     {/if}
     <select
       bind:value={copies}
       aria-label="How many copies of the {label.toLowerCase()}"
     >
       {#each [1, 2, 5, 10, 20, 50] as count (count)}
-        <option value={count}
-          >{count === 1 ? "1 copy" : `${count} copies`}</option
-        >
+        <option value={count}>
+          {count === 1 ? "1 copy" : `${count} copies`}
+        </option>
       {/each}
     </select>
   </span>
   {#if chosen}
     <span class="print-choice muted">
       {#if choices.length > 1}
-        <label
-          >On <select bind:value={chosenId}>
+        <label>
+          On <select bind:value={chosenId}>
             {#each choices as printer (printer.id)}
               <option value={printer.id}>{printer.name}</option>
             {/each}
-          </select></label
-        >
+          </select>
+        </label>
       {:else}
         It will print on {chosen.name}.
       {/if}
@@ -131,13 +133,14 @@
         href={withCopies(href, copies)}
         target="_blank"
         rel="noopener"
-        ><FileDown size={16} aria-hidden="true" /> Open the PDF instead</a
       >
+        <FileDown size={16} aria-hidden="true" /> Open the PDF instead
+      </a>
     </span>
   {/if}
   {#if outcome}
-    <span class={outcome.ok ? "muted" : "problem"} role="status"
-      >{outcome.message}</span
-    >
+    <span class={outcome.ok ? "muted" : "problem"} role="status">
+      {outcome.message}
+    </span>
   {/if}
 </span>

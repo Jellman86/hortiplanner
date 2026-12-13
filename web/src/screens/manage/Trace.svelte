@@ -201,12 +201,12 @@
       <header class="plant-title">
         <h1>Batch {trace.traceabilityCode}</h1>
         <p>
-          <strong
-            >{plantName(trace.plant.commonName, trace.plant.variety)}</strong
-          >
+          <strong>
+            {plantName(trace.plant.commonName, trace.plant.variety)}
+          </strong>
           {#if trace.plant.botanicalName}<span class="plant-botanical">
-              · <em>{trace.plant.botanicalName}</em></span
-            >{/if}
+              · <em>{trace.plant.botanicalName}</em>
+            </span>{/if}
         </p>
       </header>
 
@@ -214,8 +214,9 @@
         <button
           class="link-button trace-print no-print"
           onclick={() => window.print()}
-          ><Printer size={16} aria-hidden="true" />Print this report</button
         >
+          <Printer size={16} aria-hidden="true" />Print this report
+        </button>
         {#if batchId}
           <AskAboutButton about={subject!} {onAsk} />
         {/if}
@@ -238,8 +239,9 @@
               <button
                 class="link-button"
                 onclick={() => onChoose(trace!.parent!.id)}
-                >{trace.parent.traceabilityCode}</button
-              >.
+              >
+                {trace.parent.traceabilityCode}
+              </button>.
             </p>
           {/if}
 
@@ -255,14 +257,14 @@
                   partD={passport.partD}
                   partE={passport.partE}
                 >
-                  <span
-                    ><strong>{passportStatusLabels[passport.status]}</strong> ·
+                  <span>
+                    <strong>{passportStatusLabels[passport.status]}</strong> ·
                     from
                     {passport.supplierName}, {dayLabel(
                       passport.receivedOn,
                       now,
-                    )}</span
-                  >
+                    )}
+                  </span>
                 </PassportCard>
               {:else}
                 <p class="note-empty muted">
@@ -282,12 +284,12 @@
                     partC={passport.partC}
                     partD={passport.partD}
                   >
-                    <span
-                      >{passport.quantity} to {passport.issuedTo}, {dayLabel(
+                    <span>
+                      {passport.quantity} to {passport.issuedTo}, {dayLabel(
                         passport.issuedOn,
                         now,
-                      )}, from {passport.labelCode}</span
-                    >
+                      )}, from {passport.labelCode}
+                    </span>
                     <span class="muted">D: {passport.originRule}</span>
                   </PassportCard>
                   <div class="no-print">
@@ -320,13 +322,13 @@
               onclick={() => onOpenTray(container.labelCode)}
             >
               <span class="plant-names">
-                <strong
-                  >{container.notCounted
+                <strong>
+                  {container.notCounted
                     ? measured(trace)
                       ? `${seedOnly(trace)} sown in ${container.labelCode}`
                       : `Sown in ${container.labelCode}, amount not known`
-                    : `${container.now} in ${container.labelCode}`}</strong
-                >
+                    : `${container.now} in ${container.labelCode}`}
+                </strong>
                 <em>{container.place ?? "No place recorded"}</em>
               </span>
             </button>
@@ -338,12 +340,12 @@
           {#each trace.sales as sale (sale.invoiceId)}
             <div class="card stack tight">
               <strong>{sale.quantity} to {sale.customerName}</strong>
-              <span class="muted"
-                >Invoice {sale.number}, {dayLabel(
+              <span class="muted">
+                Invoice {sale.number}, {dayLabel(
                   sale.issuedOn,
                   now,
-                )}{sale.cancelled ? " · cancelled by a credit note" : ""}</span
-              >
+                )}{sale.cancelled ? " · cancelled by a credit note" : ""}
+              </span>
             </div>
           {:else}
             {#if traySales.length === 0}
@@ -354,15 +356,15 @@
           {/each}
           {#each traySales as sale (sale.eventId)}
             <div class="card stack tight">
-              <strong
-                >{Math.abs(Number(sale.quantity ?? 0))} sold from {sale.labelCode ??
-                  "a tray"}</strong
-              >
-              <span class="muted"
-                >{momentLabel(sale.occurredAt, now)}{sale.corrected
+              <strong>
+                {Math.abs(Number(sale.quantity ?? 0))} sold from {sale.labelCode ??
+                  "a tray"}
+              </strong>
+              <span class="muted">
+                {momentLabel(sale.occurredAt, now)}{sale.corrected
                   ? " · corrected"
-                  : ""}</span
-              >
+                  : ""}
+              </span>
             </div>
           {/each}
           {#if trace.children.length > 0}
@@ -373,8 +375,9 @@
                   : " "}<button
                   class="link-button"
                   onclick={() => onChoose(child.id)}
-                  >{child.traceabilityCode}</button
-                >{/each}.
+                >
+                  {child.traceabilityCode}
+                </button>{/each}.
             </p>
           {/if}
 
@@ -387,18 +390,16 @@
             <ol class="timeline">
               {#each trace.corrections as correction, index (index)}
                 <li>
-                  <span class="timeline-what"
-                    >{correction.field}: {correctionValue(correction, "before")} →
-                    {correctionValue(correction, "after")}</span
-                  >
-                  <span class="muted credit"
-                    >{momentLabel(
+                  <span class="timeline-what">
+                    {correction.field}: {correctionValue(correction, "before")} →
+                    {correctionValue(correction, "after")}
+                  </span>
+                  <span class="muted credit">
+                    {momentLabel(
                       correction.changedAt,
                       now,
-                    )}{correction.changedBy
-                      ? `, ${correction.changedBy}`
-                      : ""}</span
-                  >
+                    )}{correction.changedBy ? `, ${correction.changedBy}` : ""}
+                  </span>
                 </li>
               {/each}
             </ol>
@@ -448,13 +449,13 @@
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <form class="row trace-search" onsubmit={find}>
-      <label class="grow"
-        >Batch, tray, plant, supplier or customer <input
+      <label class="grow">
+        Batch, tray, plant, supplier or customer <input
           bind:value={query}
           autocomplete="off"
           placeholder="B000012"
-        /></label
-      >
+        />
+      </label>
       <button type="submit">Find</button>
     </form>
 
@@ -471,18 +472,18 @@
         <li>
           <button class="place-row" onclick={() => onChoose(match.batchId)}>
             <span class="plant-names">
-              <strong
-                >{match.traceabilityCode} · {plantName(
+              <strong>
+                {match.traceabilityCode} · {plantName(
                   match.commonName,
                   match.variety,
-                )}</strong
-              >
-              <em
-                >{sourceLabels[match.source]}, {dayLabel(
+                )}
+              </strong>
+              <em>
+                {sourceLabels[match.source]}, {dayLabel(
                   isoDay(new Date(match.startedAt)),
                   now,
-                )}</em
-              >
+                )}
+              </em>
             </span>
           </button>
         </li>

@@ -71,7 +71,7 @@
       Enter how many. If none came up, use Lost and "All of them" instead.
     </p>
   {/if}
-  <button disabled={busy || (line.notCounted && counted < 1)} onclick={record}
-    >Done</button
-  >
+  <button disabled={busy || (line.notCounted && counted < 1)} onclick={record}>
+    Done
+  </button>
 </ActionFrame>

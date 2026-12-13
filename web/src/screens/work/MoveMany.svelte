@@ -172,17 +172,17 @@
 
   {#if moved.length > 0}
     <p class="card done" role="status">
-      <strong class="done-heading"
-        >Moved {moved.length} to {chosen?.label ?? "the place chosen"}</strong
-      >
+      <strong class="done-heading">
+        Moved {moved.length} to {chosen?.label ?? "the place chosen"}
+      </strong>
     </p>
     <ol class="timeline">
       {#each moved as item, index (`${item.label}-${index}`)}
         <li>
           <span class="timeline-what">{item.label}: {item.what}</span>
-          <span class="muted credit"
-            >{item.queued ? "Saved on this device for now" : "Moved"}</span
-          >
+          <span class="muted credit">
+            {item.queued ? "Saved on this device for now" : "Moved"}
+          </span>
         </li>
       {/each}
     </ol>
@@ -195,8 +195,9 @@
       onCancel={() => (camera = false)}
     />
   {:else if cameraAvailable}
-    <button class="secondary" onclick={() => (camera = true)}>Use camera</button
-    >
+    <button class="secondary" onclick={() => (camera = true)}>
+      Use camera
+    </button>
   {/if}
 
   <button class="secondary" onclick={onFinished}>Finished moving</button>

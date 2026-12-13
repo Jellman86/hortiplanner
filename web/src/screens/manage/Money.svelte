@@ -208,9 +208,9 @@
 </script>
 
 {#snippet takingActions(taking: Taking)}
-  <button class="link-button danger-link" onclick={() => voidTaking(taking)}
-    ><Trash2 size={16} aria-hidden="true" />Void</button
-  >
+  <button class="link-button danger-link" onclick={() => voidTaking(taking)}>
+    <Trash2 size={16} aria-hidden="true" />Void
+  </button>
 {/snippet}
 
 <main>
@@ -224,9 +224,9 @@
         made is under Figures.
       </p>
       <div>
-        <button class="secondary" onclick={onFigures}
-          >Go to Figures <ArrowRight size={16} aria-hidden="true" /></button
-        >
+        <button class="secondary" onclick={onFigures}>
+          Go to Figures <ArrowRight size={16} aria-hidden="true" />
+        </button>
       </div>
     </div>
   {/if}
@@ -251,9 +251,10 @@
         href="/api/money/export.csv"
         download
         use:tooltip={helpCopy.money.exportCsv}
-        ><FileDown size={16} aria-hidden="true" /> Download the takings and spending
-        for the accountant (CSV)</a
       >
+        <FileDown size={16} aria-hidden="true" /> Download the takings and spending
+        for the accountant (CSV)
+      </a>
     </div>
   </div>
 
@@ -262,13 +263,13 @@
       <form class="stack" onsubmit={save}>
         <h2 class="form-heading">Add a day's takings</h2>
         <DayPicker bind:value={takenOn} label="Date" />
-        <label
-          >Amount taken (£) <input
+        <label>
+          Amount taken (£) <input
             bind:value={amount}
             inputmode="decimal"
             required
-          /></label
-        >
+          />
+        </label>
         <label>Notes <input bind:value={notes} /></label>
         {#if formProblem}<p class="problem" role="alert">{formProblem}</p>{/if}
         <div class="row form-actions">
@@ -351,27 +352,27 @@
       {#if isOn("Purchases")}
         <div class="stat-tile">
           <strong>{money(ledger.totalSpending)}</strong>
-          <span
-            >Spending logged ({periodSummaryLabel(period).toLowerCase()})</span
-          >
+          <span>
+            Spending logged ({periodSummaryLabel(period).toLowerCase()})
+          </span>
         </div>
         <div class="stat-tile">
           <strong>{money(owed.owedToSuppliers)}</strong>
-          <span
-            >Still owed to suppliers ({unpaidBillsLabel(
+          <span>
+            Still owed to suppliers ({unpaidBillsLabel(
               owed.unpaidPurchases,
-            ).toLowerCase()})</span
-          >
+            ).toLowerCase()})
+          </span>
         </div>
       {/if}
       {#if isOn("Invoices")}
         <div class="stat-tile">
           <strong>{money(owed.owedByCustomers)}</strong>
-          <span
-            >Still owed by customers ({unpaidInvoicesLabel(
+          <span>
+            Still owed by customers ({unpaidInvoicesLabel(
               owed.unpaidInvoices,
-            ).toLowerCase()})</span
-          >
+            ).toLowerCase()})
+          </span>
         </div>
       {/if}
     </div>
@@ -435,9 +436,9 @@
                     </span>
                   </div>
                   <div class="stack tight month-figures">
-                    <span class="muted"
-                      >Difference: {signedMoney(row.difference)}</span
-                    >
+                    <span class="muted">
+                      Difference: {signedMoney(row.difference)}
+                    </span>
                     <strong>Net: {signedMoney(row.runningNet)}</strong>
                   </div>
                 </li>
@@ -481,11 +482,9 @@
         {#each takings as taking (taking.id)}
           <li>
             <span class="stack-tight">
-              <strong
-                >{dayLabel(taking.takenOn)}: {money(
-                  Number(taking.amount),
-                )}</strong
-              >
+              <strong>
+                {dayLabel(taking.takenOn)}: {money(Number(taking.amount))}
+              </strong>
               {#if taking.notes}<span class="muted">{taking.notes}</span>{/if}
             </span>
             {@render takingActions(taking)}

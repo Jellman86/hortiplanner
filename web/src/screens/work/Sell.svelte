@@ -176,8 +176,8 @@
           max={Number(line.quantity)}
           presets={quantityPresets(Number(line.quantity))}
         />
-        <label
-          >Price for each one (£)
+        <label>
+          Price for each one (£)
           <input
             bind:this={priceBox}
             bind:value={price}
@@ -189,8 +189,8 @@
             autocomplete="off"
             aria-describedby={help ? "sale-price-help" : undefined}
             aria-invalid={problem === priceProblem ? "true" : undefined}
-          /></label
-        >
+          />
+        </label>
         {#if help}<p class="muted" id="sale-price-help">{help}</p>{/if}
         {#if owner}
           <p class="muted">
@@ -198,9 +198,9 @@
             in under Money.
           </p>
         {/if}
-        <button type="submit" disabled={busy}
-          ><Check size={18} aria-hidden="true" /> Record the sale</button
-        >
+        <button type="submit" disabled={busy}>
+          <Check size={18} aria-hidden="true" /> Record the sale
+        </button>
       </form>
     {/if}
   {/if}

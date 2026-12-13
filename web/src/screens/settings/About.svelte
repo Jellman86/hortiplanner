@@ -75,9 +75,10 @@
                 href={about.sourceUrl}
                 target="_blank"
                 rel="noopener"
-                ><code>{about.commit.slice(0, 7)}</code>
-                <ExternalLink size={16} aria-hidden="true" /></a
               >
+                <code>{about.commit.slice(0, 7)}</code>
+                <ExternalLink size={16} aria-hidden="true" />
+              </a>
             </dd>
           {/if}
           {#if about.builtAt}
@@ -98,9 +99,9 @@
           the GNU Affero General Public License, version 3 or any later version.
           It comes with no warranty.
         </p>
-        <a class="small-button" href={licence} target="_blank" rel="noopener"
-          >Read the licence <ExternalLink size={16} aria-hidden="true" /></a
-        >
+        <a class="small-button" href={licence} target="_blank" rel="noopener">
+          Read the licence <ExternalLink size={16} aria-hidden="true" />
+        </a>
         <p class="muted">
           Anyone using Hortiplanner is entitled to its source code, including
           any changes made to this copy. The source of this exact version is
@@ -111,14 +112,18 @@
             class="button secondary"
             href={about?.sourceUrl ?? project}
             target="_blank"
-            rel="noopener"><ExternalLink size={18} /> Source code</a
+            rel="noopener"
           >
+            <ExternalLink size={18} /> Source code
+          </a>
           <a
             class="button secondary"
             href="{project}/issues"
             target="_blank"
-            rel="noopener"><ExternalLink size={18} /> Report a problem</a
+            rel="noopener"
           >
+            <ExternalLink size={18} /> Report a problem
+          </a>
         </div>
       </div>
     </section>

@@ -275,11 +275,11 @@
 
 {#snippet amounts(cost: MoneyPair)}
   {#each pair(cost) as figure, index (index)}
-    <td class="cost-amount" class:counts={index === 0}
-      >{#if index === 0}<strong>{money(figure)}</strong>{:else}{money(
+    <td class="cost-amount" class:counts={index === 0}>
+      {#if index === 0}<strong>{money(figure)}</strong>{:else}{money(
           figure,
-        )}{/if}</td
-    >
+        )}{/if}
+    </td>
   {/each}
 {/snippet}
 
@@ -293,21 +293,25 @@
           entry.kind === "Other"
             ? { kind: "other", entry }
             : { kind: "material", entry },
-        )}><Pencil size={16} aria-hidden="true" /> Change the cost</button
+        )}
     >
+      <Pencil size={16} aria-hidden="true" /> Change the cost
+    </button>
     <button
       type="button"
       class="secondary"
       onclick={() => open({ kind: "vat", entry })}
-      ><Percent size={16} aria-hidden="true" /> Change the VAT</button
     >
+      <Percent size={16} aria-hidden="true" /> Change the VAT
+    </button>
     {#if entry.kind === "Other"}
       <button
         type="button"
         class="secondary destructive"
         onclick={() => remove(entry)}
-        ><Trash2 size={16} aria-hidden="true" /> Remove</button
       >
+        <Trash2 size={16} aria-hidden="true" /> Remove
+      </button>
     {/if}
   </div>
 {/snippet}
@@ -370,57 +374,57 @@
             <button
               type="button"
               onclick={() => open({ kind: "material", entry: null })}
-              ><Plus size={16} aria-hidden="true" /> Add what it cost</button
             >
+              <Plus size={16} aria-hidden="true" /> Add what it cost
+            </button>
             <button
               type="button"
               class="secondary"
               disabled={busy}
               onclick={notKnown}
-              ><CircleHelp size={16} aria-hidden="true" /> I don't know what it cost</button
             >
+              <CircleHelp size={16} aria-hidden="true" /> I don't know what it cost
+            </button>
           </div>
         </div>
       {/if}
 
       <table class="cost-table">
-        <caption class="visually-hidden"
-          >What batch {costing.traceabilityCode} cost</caption
-        >
+        <caption class="visually-hidden">
+          What batch {costing.traceabilityCode} cost
+        </caption>
         <thead>
           <tr>
             <th scope="col">What</th>
             <!-- Which column counts is said in words, not left to bold type. -->
             {#if withFirst}
-              <th scope="col" class="counts"
-                >With VAT<span class="visually-hidden"
-                  >, the figures that count</span
-                ></th
-              >
+              <th scope="col" class="counts">
+                With VAT<span class="visually-hidden">
+                  , the figures that count
+                </span>
+              </th>
               <th scope="col">Before VAT</th>
             {:else}
-              <th scope="col" class="counts"
-                >Before VAT<span class="visually-hidden"
-                  >, the figures that count</span
-                ></th
-              >
+              <th scope="col" class="counts">
+                Before VAT<span class="visually-hidden">
+                  , the figures that count
+                </span>
+              </th>
               <th scope="col">With VAT</th>
             {/if}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row" id="cost-material"
-              >{rowName(null, costing.source)}</th
-            >
+            <th scope="row" id="cost-material">
+              {rowName(null, costing.source)}
+            </th>
             {#if material.cost}
               {@render amounts(material.cost)}
             {:else}
-              <td colspan="2"
-                >{material.state === "NotKnown"
-                  ? "Not known"
-                  : "No answer yet"}</td
-              >
+              <td colspan="2">
+                {material.state === "NotKnown" ? "Not known" : "No answer yet"}
+              </td>
             {/if}
           </tr>
           {#if material.state !== "NoAnswer"}
@@ -441,8 +445,9 @@
                       type="button"
                       class="secondary"
                       onclick={onPurchases}
-                      ><ArrowRight size={16} aria-hidden="true" /> Go to Purchases</button
                     >
+                      <ArrowRight size={16} aria-hidden="true" /> Go to Purchases
+                    </button>
                   {:else if material.state === "Free" || material.state === "NotKnown"}
                     <div class="row">
                       <button
@@ -450,8 +455,9 @@
                         class="secondary"
                         onclick={() =>
                           open({ kind: "material", entry: material.entry })}
-                        ><Pencil size={16} aria-hidden="true" /> Change the cost</button
                       >
+                        <Pencil size={16} aria-hidden="true" /> Change the cost
+                      </button>
                       {#if costing.source !== "Cuttings" && !costing.seedStockId && !costing.purchaseLineId}
                         <button
                           type="button"
@@ -517,18 +523,18 @@
                   <p>{sentence}</p>
                 {/each}
                 {#if costing.pots.withoutAllowance.length > 0 && onPotSizes}
-                  <button type="button" class="secondary" onclick={onPotSizes}
-                    ><ArrowRight size={16} aria-hidden="true" /> Go to Pot sizes</button
-                  >
+                  <button type="button" class="secondary" onclick={onPotSizes}>
+                    <ArrowRight size={16} aria-hidden="true" /> Go to Pot sizes
+                  </button>
                 {/if}
               </td>
             </tr>
           {/if}
           {#each costing.others as entry (entry.id)}
             <tr>
-              <th scope="row" id="cost-{entry.id}"
-                >{rowName(entry, costing.source)}</th
-              >
+              <th scope="row" id="cost-{entry.id}">
+                {rowName(entry, costing.source)}
+              </th>
               {#if entry.cost}{@render amounts(entry.cost)}{/if}
             </tr>
             <tr class="cost-said">
@@ -552,8 +558,9 @@
           type="button"
           class="secondary"
           onclick={() => open({ kind: "other", entry: null })}
-          ><Plus size={16} aria-hidden="true" /> Add another cost</button
         >
+          <Plus size={16} aria-hidden="true" /> Add another cost
+        </button>
       {/if}
     </section>
 
@@ -565,62 +572,63 @@
         </h2>
         <fieldset class="stack tight">
           <legend>How much VAT was in this cost?</legend>
-          <label class="tick"
-            ><input
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Standard"
               bind:group={band}
             />
-            The standard rate, {Number(costing.standardRate)}%</label
-          >
-          <label class="tick"
-            ><input
+            The standard rate, {Number(costing.standardRate)}%
+          </label>
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Reduced"
               bind:group={band}
             />
-            The reduced rate, {Number(costing.reducedRate)}%</label
-          >
-          <label class="tick"
-            ><input
+            The reduced rate, {Number(costing.reducedRate)}%
+          </label>
+          <label class="tick">
+            <input
               type="radio"
               name="vat-band"
               value="Zero"
               bind:group={band}
-            /> None. A seller who isn't registered for VAT doesn't charge any.</label
-          >
+            /> None. A seller who isn't registered for VAT doesn't charge any.
+          </label>
         </fieldset>
         {#if band !== "Zero"}
           <fieldset class="stack tight">
-            <legend
-              >Is {money(Number(entry.amountPaid))} the price with the VAT in it?</legend
-            >
-            <label class="tick"
-              ><input
+            <legend>
+              Is {money(Number(entry.amountPaid))} the price with the VAT in it?
+            </legend>
+            <label class="tick">
+              <input
                 type="radio"
                 name="vat-included"
                 value={true}
                 bind:group={includesVat}
-              /> Yes, it's what was paid.</label
-            >
-            <label class="tick"
-              ><input
+              /> Yes, it's what was paid.
+            </label>
+            <label class="tick">
+              <input
                 type="radio"
                 name="vat-included"
                 value={false}
                 bind:group={includesVat}
-              /> No, it's the price before VAT.</label
-            >
+              /> No, it's the price before VAT.
+            </label>
           </fieldset>
         {/if}
         <div class="form-actions">
-          <button type="submit" disabled={busy}
-            ><Check size={18} aria-hidden="true" /> Save the VAT</button
-          >
-          <button type="button" class="secondary" onclick={close}>Cancel</button
-          >
+          <button type="submit" disabled={busy}>
+            <Check size={18} aria-hidden="true" /> Save the VAT
+          </button>
+          <button type="button" class="secondary" onclick={close}>
+            Cancel
+          </button>
         </div>
       </form>
     {:else if form}
@@ -633,42 +641,39 @@
               : "Add another cost"}
         </h2>
         {#if form.kind === "other"}
-          <label
-            >What was it? <input
-              bind:value={note}
-              maxlength="200"
-              required
-            /></label
-          >
+          <label>
+            What was it? <input bind:value={note} maxlength="200" required />
+          </label>
         {/if}
-        <label
-          >What did it cost, with VAT? (£) <input
+        <label>
+          What did it cost, with VAT? (£) <input
             bind:value={amount}
             inputmode="decimal"
             autocomplete="off"
             disabled={nothing}
             aria-invalid={formProblem ? "true" : undefined}
             aria-describedby={formProblem ? "cost-amount-problem" : undefined}
-          /></label
-        >
+          />
+        </label>
         {@render amountProblem()}
         {#if form.kind === "material"}
-          <label class="tick"
-            ><input type="checkbox" bind:checked={nothing} />
+          <label class="tick">
+            <input type="checkbox" bind:checked={nothing} />
             {costing.source === "BoughtIn"
               ? "They cost nothing, because they were a gift."
-              : "It cost nothing, because it was our own seed or a gift."}</label
-          >
+              : "It cost nothing, because it was our own seed or a gift."}
+          </label>
         {/if}
         <div class="form-actions">
-          <button type="submit" disabled={busy}
-            ><Check size={18} aria-hidden="true" />
+          <button type="submit" disabled={busy}>
+            <Check size={18} aria-hidden="true" />
             {form.kind === "other" && !form.entry
               ? "Add this cost"
-              : "Save the cost"}</button
-          >
-          <button type="button" class="secondary" onclick={close}>Cancel</button
-          >
+              : "Save the cost"}
+          </button>
+          <button type="button" class="secondary" onclick={close}>
+            Cancel
+          </button>
         </div>
       </form>
     {/if}
@@ -702,8 +707,9 @@
           {#each replaced as entry (entry.id)}
             {@const parts = replacedParts(entry, costing.history)}
             <li class="muted">
-              {parts.lead}{#if parts.struck}<s>{parts.struck}</s
-                >{/if}{parts.rest}
+              {parts.lead}{#if parts.struck}<s>
+                  {parts.struck}
+                </s>{/if}{parts.rest}
             </li>
           {/each}
         </ul>

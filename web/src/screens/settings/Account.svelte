@@ -200,8 +200,10 @@
         <button
           class={theme === item.theme ? "" : "secondary"}
           aria-pressed={theme === item.theme}
-          onclick={() => onTheme(item.theme)}>{item.label}</button
+          onclick={() => onTheme(item.theme)}
         >
+          {item.label}
+        </button>
       {/each}
     </div>
   </div>
@@ -234,10 +236,9 @@
       <h2>Your picture</h2>
       <div class="person-heading">
         <Avatar id={me.id} name={me.name} {pictureAt} size={64} />
-        <span class="muted"
-          >It's shown beside your name when you sign in, at a bench and in
-          Staff.</span
-        >
+        <span class="muted">
+          It's shown beside your name when you sign in, at a bench and in Staff.
+        </span>
       </div>
       <label class="file-link">
         <Camera size={16} aria-hidden="true" />
@@ -245,9 +246,9 @@
         <input type="file" accept="image/*" onchange={choosePicture} />
       </label>
       {#if pictureAt}
-        <button class="secondary destructive" onclick={removePicture}
-          >Remove your picture</button
-        >
+        <button class="secondary destructive" onclick={removePicture}>
+          Remove your picture
+        </button>
       {/if}
     {/if}
 
@@ -303,9 +304,9 @@
             required
           />
         </label>
-        <button type="submit" class="secondary"
-          >{settings.hasPassword ? "Change password" : "Set a password"}</button
-        >
+        <button type="submit" class="secondary">
+          {settings.hasPassword ? "Change password" : "Set a password"}
+        </button>
       </form>
 
       {#if settings.externalSignInName}
@@ -314,17 +315,17 @@
             Connected to your {settings.externalSignInName} login.
           </p>
         {:else}
-          <a class="button secondary" href="/api/account/external/link"
-            >Connect my {settings.externalSignInName} login</a
-          >
+          <a class="button secondary" href="/api/account/external/link">
+            Connect my {settings.externalSignInName} login
+          </a>
         {/if}
       {/if}
 
-      <button class="secondary" onclick={addPasskey}
-        >{settings.hasPasskey
+      <button class="secondary" onclick={addPasskey}>
+        {settings.hasPasskey
           ? "Add a passkey on this device too"
-          : "Add a passkey on this device"}</button
-      >
+          : "Add a passkey on this device"}
+      </button>
 
       {#if isOn("BenchStations")}
         <form class="stack" onsubmit={savePin}>

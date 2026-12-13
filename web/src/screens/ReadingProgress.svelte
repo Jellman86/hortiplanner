@@ -37,9 +37,9 @@
 
 <div class="reading-progress">
   <div class="reading-line">
-    <span class="reading-spinner" aria-hidden="true"
-      ><LoaderCircle size={20} /></span
-    >
+    <span class="reading-spinner" aria-hidden="true">
+      <LoaderCircle size={20} />
+    </span>
     <p>{sentence}</p>
   </div>
   <div
@@ -54,9 +54,9 @@
   >
     <span style:width={value === null ? undefined : `${value}%`}></span>
   </div>
-  <button type="button" class="secondary" onclick={onCancel}
-    ><CircleX size={16} aria-hidden="true" />Stop reading the invoice</button
-  >
+  <button type="button" class="secondary" onclick={onCancel}>
+    <CircleX size={16} aria-hidden="true" />Stop reading the invoice
+  </button>
 </div>
 
 <style>

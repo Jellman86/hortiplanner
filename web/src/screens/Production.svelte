@@ -277,9 +277,9 @@
   <div class="title-row">
     <h1>Production</h1>
     <div class="row">
-      <button onclick={onNewBatch}
-        ><Plus size={16} aria-hidden="true" /> Start a new batch</button
-      >
+      <button onclick={onNewBatch}>
+        <Plus size={16} aria-hidden="true" /> Start a new batch
+      </button>
       <button
         class="secondary"
         aria-pressed={choosing}
@@ -288,12 +288,14 @@
           choosing = !choosing;
           chosen = {};
           notice = "";
-        }}>{choosing ? "Stop choosing" : "Choose several"}</button
+        }}
       >
+        {choosing ? "Stop choosing" : "Choose several"}
+      </button>
       {#if choosing}
-        <button class="secondary" disabled={recording} onclick={chooseShown}
-          >Choose all {shownContainers.size} shown</button
-        >
+        <button class="secondary" disabled={recording} onclick={chooseShown}>
+          Choose all {shownContainers.size} shown
+        </button>
       {/if}
     </div>
   </div>
@@ -314,9 +316,9 @@
 
   <div class="chips" role="group" aria-label="Stage">
     <button aria-pressed={stage === null} onclick={() => (stage = null)}>
-      All <span class="chip-count"
-        >{chipTotal(totalPlants(matching), uncounted.all)}</span
-      >
+      All <span class="chip-count">
+        {chipTotal(totalPlants(matching), uncounted.all)}
+      </span>
     </button>
     {#each visibleStages as item (item.stage)}
       <button
@@ -324,12 +326,12 @@
         onclick={() => (stage = item.stage)}
       >
         {item.label}
-        <span class="chip-count"
-          >{chipTotal(
+        <span class="chip-count">
+          {chipTotal(
             counts.get(item.stage) ?? 0,
             uncounted.byStage.get(item.stage) ?? 0,
-          )}</span
-        >
+          )}
+        </span>
       </button>
     {/each}
   </div>
@@ -357,8 +359,9 @@
       Supplier
       <select bind:value={supplier}>
         <option value="">All suppliers</option>
-        {#each suppliers as name (name)}<option value={name}>{name}</option
-          >{/each}
+        {#each suppliers as name (name)}<option value={name}>
+            {name}
+          </option>{/each}
       </select>
     </label>
     <label>
@@ -407,10 +410,10 @@
           <PlantThumb url={row.hasPhoto ? plantThumbUrl(row.plantId) : null} />
           <span class="plant-names">
             <span class="production-title">
-              <strong
-                >{lineAmount(row)}
-                {plantName(row.commonName, row.variety)}</strong
-              >
+              <strong>
+                {lineAmount(row)}
+                {plantName(row.commonName, row.variety)}
+              </strong>
               <span class="muted production-stage">
                 <span class="pill">{stageLabel(row.stage)}</span>
                 {#if batchPurposeBadge(row.purpose)}
@@ -421,9 +424,9 @@
             </span>
             <span class="muted production-where">
               <span>{row.labelCode}</span>
-              {#if row.locationName}<span class="production-place"
-                  >{row.locationName}</span
-                >{/if}
+              {#if row.locationName}<span class="production-place">
+                  {row.locationName}
+                </span>{/if}
               {#if row.potSizeName}<span>{row.potSizeName}</span>{/if}
             </span>
           </span>

@@ -45,9 +45,9 @@
 <div class="stack">
   <fieldset class="card stack bench-health-all">
     <legend class="visually-hidden">Every tray at once</legend>
-    <span class="field-caption" id="bench-health-all-label"
-      >Give every tray the same answer, then change any that differ.</span
-    >
+    <span class="field-caption" id="bench-health-all-label">
+      Give every tray the same answer, then change any that differ.
+    </span>
     <div
       class="segmented"
       role="group"
@@ -57,8 +57,10 @@
         <button
           type="button"
           aria-pressed={allAre(choice.outcome)}
-          onclick={() => markAll(choice.outcome)}>{choice.label}</button
+          onclick={() => markAll(choice.outcome)}
         >
+          {choice.label}
+        </button>
       {/each}
     </div>
     {#if needingNotes.length > 0}
@@ -74,9 +76,10 @@
         class="secondary"
         disabled={!sharedNote.trim()}
         onclick={useSharedNote}
-        >Use this note on {needingNotes.length}
-        {needingNotes.length === 1 ? "tray" : "trays"}</button
       >
+        Use this note on {needingNotes.length}
+        {needingNotes.length === 1 ? "tray" : "trays"}
+      </button>
     {/if}
   </fieldset>
 
@@ -104,8 +107,9 @@
                 type="button"
                 aria-pressed={check.outcome === choice.outcome}
                 onclick={() => (check.outcome = choice.outcome)}
-                >{choice.label}</button
               >
+                {choice.label}
+              </button>
             {/each}
           </div>
           {#if check.outcome !== "Clear"}

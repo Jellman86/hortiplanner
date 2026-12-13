@@ -542,11 +542,11 @@
           {/if}
           <div class="section-head">
             <h2>Check your new seed</h2>
-            <span class="muted"
-              >{seedItems.length}
+            <span class="muted">
+              {seedItems.length}
               {seedItems.length === 1 ? "seed line" : "seed lines"} added to seed
-              stock</span
-            >
+              stock
+            </span>
           </div>
           <p class="muted">
             Choose where these packets are kept and link each one to a plant so
@@ -612,9 +612,9 @@
                     >
                       <option value="">Not linked yet</option>
                       {#each plants as plant (plant.id)}
-                        <option value={plant.id}
-                          >{plantName(plant.commonName, plant.variety)}</option
-                        >
+                        <option value={plant.id}>
+                          {plantName(plant.commonName, plant.variety)}
+                        </option>
                       {/each}
                     </select>
                   </label>
@@ -806,13 +806,13 @@
                 <div class="line-main">
                   <div class="line-title-row">
                     <strong>{line.description}</strong>
-                    <span class="kind-pill kind-{line.kind.toLowerCase()}"
-                      >{line.kind}</span
-                    >
+                    <span class="kind-pill kind-{line.kind.toLowerCase()}">
+                      {line.kind}
+                    </span>
                     {#if line.notForNursery}
-                      <span class="kind-pill not-for-nursery"
-                        >Not for the nursery</span
-                      >
+                      <span class="kind-pill not-for-nursery">
+                        Not for the nursery
+                      </span>
                     {/if}
                   </div>
                   <p class="muted line-meta">
@@ -822,11 +822,9 @@
                     {money(Number(line.netCost))} + VAT {money(
                       Number(line.vat),
                     )}
-                    <strong class="line-gross"
-                      >({money(
-                        Number(line.netCost) + Number(line.vat),
-                      )})</strong
-                    >
+                    <strong class="line-gross">
+                      ({money(Number(line.netCost) + Number(line.vat))})
+                    </strong>
                   </p>
                 </div>
                 <div class="line-action">

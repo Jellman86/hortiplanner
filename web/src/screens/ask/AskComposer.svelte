@@ -72,8 +72,9 @@
         class="icon-button"
         aria-label="Stop asking about {subject.title}"
         onclick={() => session.removeSubject()}
-        ><X size={16} aria-hidden="true" /></button
       >
+        <X size={16} aria-hidden="true" />
+      </button>
     </p>
   {/if}
   {#if session.photos.length > 0}
@@ -88,8 +89,10 @@
             onclick={() =>
               (session.photos = session.photos.filter(
                 (_, other) => other !== index,
-              ))}><X size={16} aria-hidden="true" /></button
+              ))}
           >
+            <X size={16} aria-hidden="true" />
+          </button>
         </span>
       {/each}
     </div>
@@ -135,7 +138,9 @@
       type="submit"
       class="ask-send"
       disabled={session.busy || !session.question.trim()}
-      aria-label="Ask"><SendHorizontal size={22} aria-hidden="true" /></button
+      aria-label="Ask"
     >
+      <SendHorizontal size={22} aria-hidden="true" />
+    </button>
   </div>
 </form>

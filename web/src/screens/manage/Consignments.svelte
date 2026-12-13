@@ -346,8 +346,8 @@
               <span class="muted">
                 · batch {line.traceabilityCode}, from {line.labelCode}{line.invoiceNumber
                   ? `, sold on invoice ${line.invoiceNumber}`
-                  : ""}</span
-              >
+                  : ""}
+              </span>
             </li>
           {/each}
         </ul>
@@ -376,15 +376,15 @@
           />
         {:else if consignment.passportNeeded}
           {@const draft = previewFor(pack.id)}
-          <label class="tick"
-            ><input
+          <label class="tick">
+            <input
               type="checkbox"
               bind:checked={activeGrowthConfirmed[pack.id]}
             />
             Where origin depends on time here, I confirm active growth for at least
             two weeks under protection or four weeks outside, without a break. Leave
-            unticked to keep the original country.</label
-          >
+            unticked to keep the original country.
+          </label>
           <div aria-live="polite">
             {#if draft?.passport}
               <PackagePassportCard
@@ -408,26 +408,27 @@
             class="secondary"
             disabled={busy}
             onclick={() => preview(pack.id)}
-            >{draft
-              ? "Refresh the passport preview"
-              : "Preview the passport"}</button
           >
+            {draft ? "Refresh the passport preview" : "Preview the passport"}
+          </button>
           <label class="tick">
             <input type="checkbox" bind:checked={examined[pack.id]} />
             I've examined the plants in this package just now and they're fit to move
           </label>
-          <label
-            >Anything noticed (optional) <input
+          <label>
+            Anything noticed (optional) <input
               bind:value={findings[pack.id]}
               maxlength="200"
               enterkeyhint="done"
               placeholder="No pests or diseases seen"
-            /></label
-          >
+            />
+          </label>
           <button
             disabled={busy || !examined[pack.id] || !draft?.fingerprint}
-            onclick={() => issue(pack.id)}>Issue its passport</button
+            onclick={() => issue(pack.id)}
           >
+            Issue its passport
+          </button>
         {/if}
       </section>
     {/each}
@@ -439,9 +440,9 @@
       </p>
     {/if}
     {#if consignment.packages.every((pack) => !pack.passport)}
-      <button class="secondary danger" disabled={busy} onclick={remove}
-        >Remove this consignment</button
-      >
+      <button class="secondary danger" disabled={busy} onclick={remove}>
+        Remove this consignment
+      </button>
     {/if}
   </main>
 {:else if writing}
@@ -475,53 +476,55 @@
                 type="button"
                 class={kind === item.kind ? "" : "secondary"}
                 aria-pressed={kind === item.kind}
-                onclick={() => (kind = item.kind)}>{item.label}</button
+                onclick={() => (kind = item.kind)}
               >
+                {item.label}
+              </button>
             {/each}
           </div>
           <p class={choice.needed ? "card" : "muted"} role="status">
-            <strong
-              >{choice.needed
+            <strong>
+              {choice.needed
                 ? "A passport is needed."
-                : "No passport is needed."}</strong
-            >
+                : "No passport is needed."}
+            </strong>
             {choice.why}
           </p>
         </div>
       </fieldset>
 
       <div class="form-card stack">
-        <label
-          >Going to
+        <label>
+          Going to
           <select bind:value={customerId}>
             <option value="">Someone not on the customer list</option>
             {#each customers as customer (customer.id)}
               <option value={customer.id}>{customer.name}</option>
             {/each}
-          </select></label
-        >
+          </select>
+        </label>
         {#if !customerId}
-          <label
-            >Name <input
+          <label>
+            Name <input
               bind:value={sentTo}
               maxlength="200"
               autocapitalize="words"
               placeholder="Who the plants go to"
-            /></label
-          >
+            />
+          </label>
         {/if}
         <DayPicker
           bind:value={sentOn}
           label="Going on"
           max={addDays(isoDay(new Date()), 14)}
         />
-        <label
-          >Notes (optional) <input
+        <label>
+          Notes (optional) <input
             bind:value={notes}
             maxlength="200"
             placeholder="Courier, order number…"
-          /></label
-        >
+          />
+        </label>
       </div>
 
       {#each packages as lines, index (index)}
@@ -533,8 +536,8 @@
             {/if}
             {#each lines as line, lineIndex (lineIndex)}
               <div class="consignment-line">
-                <label
-                  >Tray <select
+                <label>
+                  Tray <select
                     bind:value={line.tray}
                     required
                     onchange={() => fromInvoice(line.tray)}
@@ -548,31 +551,32 @@
                     {#if invoiced.length > 0}
                       <optgroup label="Already invoiced">
                         {#each invoiced as row (row.invoiceLineId)}
-                          <option value={invoicedKey(row)}
-                            >Invoice {row.invoiceNumber} · {row.left}
-                            {row.plantName} · {row.customerName}</option
-                          >
+                          <option value={invoicedKey(row)}>
+                            Invoice {row.invoiceNumber} · {row.left}
+                            {row.plantName} · {row.customerName}
+                          </option>
                         {/each}
                       </optgroup>
                     {/if}
-                  </select></label
-                >
-                <label
-                  >Plants <input
+                  </select>
+                </label>
+                <label>
+                  Plants <input
                     type="number"
                     inputmode="numeric"
                     min="1"
                     bind:value={line.quantity}
                     required
-                  /></label
-                >
+                  />
+                </label>
                 {#if lines.length > 1}
                   <button
                     type="button"
                     class="link-button"
                     onclick={() => lines.splice(lineIndex, 1)}
-                    ><Trash2 size={16} aria-hidden="true" />Remove this tray</button
                   >
+                    <Trash2 size={16} aria-hidden="true" />Remove this tray
+                  </button>
                 {/if}
               </div>
               {#if tooMany.includes(line.tray)}
@@ -587,15 +591,17 @@
                 type="button"
                 class="secondary"
                 onclick={() => lines.push({ tray: "", quantity: 1 })}
-                >Add another tray</button
               >
+                Add another tray
+              </button>
               {#if packages.length > 1}
                 <button
                   type="button"
                   class="link-button"
                   onclick={() => packages.splice(index, 1)}
-                  ><Trash2 size={16} aria-hidden="true" />Remove this package</button
                 >
+                  <Trash2 size={16} aria-hidden="true" />Remove this package
+                </button>
               {/if}
             </div>
           </div>
@@ -605,8 +611,9 @@
         type="button"
         class="secondary"
         onclick={() => packages.push([{ tray: "", quantity: 1 }])}
-        >Add another package</button
       >
+        Add another package
+      </button>
       <p class="muted">
         Plants can come from the trays, or from an invoice if they've been
         invoiced already. Recording a consignment doesn't change what's in the
@@ -614,14 +621,16 @@
       </p>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <div class="row">
-        <button type="submit" disabled={busy || !ready}
-          >Record the consignment</button
-        >
+        <button type="submit" disabled={busy || !ready}>
+          Record the consignment
+        </button>
         <button
           type="button"
           class="secondary"
-          onclick={() => (writing = false)}>Cancel</button
+          onclick={() => (writing = false)}
         >
+          Cancel
+        </button>
       </div>
     </form>
   </main>
@@ -642,16 +651,16 @@
           <button class="place-row" onclick={() => open(item.id)}>
             <span class="plant-names">
               <strong>{item.number} · {item.sentTo}</strong>
-              <em
-                >{kindLabel(item.kind)}, {dayLabel(item.sentOn, now)} · {plural(
+              <em>
+                {kindLabel(item.kind)}, {dayLabel(item.sentOn, now)} · {plural(
                   item.packages,
                   "package",
                 )}{item.passportNeeded
                   ? passportsLeft(item) > 0
                     ? ` · ${plural(passportsLeft(item), "passport")} to issue`
                     : " · passports issued"
-                  : ""}</em
-              >
+                  : ""}
+              </em>
             </span>
           </button>
         </li>

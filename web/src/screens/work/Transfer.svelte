@@ -398,9 +398,9 @@
           <p class="problem">
             We couldn't get the pot sizes. Check your connection and try again.
           </p>
-          <button type="button" class="secondary" onclick={loadPots}
-            >Try again</button
-          >
+          <button type="button" class="secondary" onclick={loadPots}>
+            Try again
+          </button>
         {/if}
       </div>
     {/if}
@@ -483,28 +483,28 @@
                 />
               </div>
               <div class="size-actions">
-                <button type="button" onclick={saveSize}
-                  ><Check size={18} aria-hidden="true" /> Save this tray size</button
-                >
+                <button type="button" onclick={saveSize}>
+                  <Check size={18} aria-hidden="true" /> Save this tray size
+                </button>
                 {@render addButton()}
               </div>
             {:else}
               <div class="size-words" id={`${id}-summary-${index}`}>
                 {#if size.invalidEntry == null}
-                  <strong
-                    >{size.quantity}
-                    {size.quantity === 1 ? "plant" : "plants"}</strong
-                  >
+                  <strong>
+                    {size.quantity}
+                    {size.quantity === 1 ? "plant" : "plants"}
+                  </strong>
                 {/if}
-                <span
-                  >{words.warning
+                <span>
+                  {words.warning
                     ? words.trays
                     : trayLayoutShort(
                         size.trays,
                         size.cellsPerTray,
                         size.quantity,
-                      )}</span
-                >
+                      )}
+                </span>
                 {#if words.warning}<p class="size-warning">
                     {words.warning}
                   </p>{/if}
@@ -564,18 +564,24 @@
           <button
             type="button"
             aria-pressed={answer === "none"}
-            onclick={() => (answer = "none")}>None left</button
+            onclick={() => (answer = "none")}
           >
+            None left
+          </button>
           <button
             type="button"
             aria-pressed={answer === "some-uncounted"}
-            onclick={() => (answer = "some-uncounted")}>Leave uncounted</button
+            onclick={() => (answer = "some-uncounted")}
           >
+            Leave uncounted
+          </button>
           <button
             type="button"
             aria-pressed={answer === "some-rough"}
-            onclick={() => (answer = "some-rough")}>Roughly how many</button
+            onclick={() => (answer = "some-rough")}
           >
+            Roughly how many
+          </button>
         </div>
         {#if missingTrayAnswer}
           <p class="size-warning" role="alert" id={`${id}-left-hint`}>

@@ -60,12 +60,12 @@
           />
           <span class="stack tight">
             <strong>{item.label}</strong>
-            <span class="muted" id="feature-{item.feature}"
-              >{on
+            <span class="muted" id="feature-{item.feature}">
+              {on
                 ? `It's on. Turning it off hides ${item.hides}.`
                 : `It's off. Turning it on brings back ${item.hides}.`}
-              {item.note ?? ""}</span
-            >
+              {item.note ?? ""}
+            </span>
           </span>
         </label>
       </li>

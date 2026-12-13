@@ -190,9 +190,9 @@
           <AskSubjectNote {me} {session} {openers} />
           <div class="ask-suggestions">
             {#each suggestionsFor(session.subject) as suggestion (suggestion)}
-              <button class="secondary" onclick={() => session.ask(suggestion)}
-                >{suggestion}</button
-              >
+              <button class="secondary" onclick={() => session.ask(suggestion)}>
+                {suggestion}
+              </button>
             {/each}
           </div>
         </div>

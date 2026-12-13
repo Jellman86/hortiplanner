@@ -54,9 +54,9 @@
           {#if conversation.aboutLabel}
             <span class="pill">About {conversation.aboutLabel}</span>
           {/if}
-          <span class="muted"
-            >You last added to it on {lastAdded(conversation.updatedAt)}.</span
-          >
+          <span class="muted">
+            You last added to it on {lastAdded(conversation.updatedAt)}.
+          </span>
         </button>
       </li>
     {/each}
@@ -66,7 +66,8 @@
       class="link-button danger-link"
       onclick={onDeleteAll}
       disabled={busy}
-      ><Trash2 size={16} aria-hidden="true" /> Delete all your conversations</button
     >
+      <Trash2 size={16} aria-hidden="true" /> Delete all your conversations
+    </button>
   {/if}
 {/if}

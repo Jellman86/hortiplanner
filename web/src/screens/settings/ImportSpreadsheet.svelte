@@ -172,8 +172,10 @@
           type="button"
           class={kind === item.kind ? "" : "secondary"}
           aria-pressed={kind === item.kind}
-          onclick={() => choose(item.kind)}>{item.label}</button
+          onclick={() => choose(item.kind)}
         >
+          {item.label}
+        </button>
       {/each}
     </div>
   </fieldset>
@@ -184,8 +186,8 @@
       type="file"
       accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
       onchange={read}
-    /></label
-  >
+    />
+  </label>
 
   {#if header.length > 0}
     <p>
@@ -195,8 +197,8 @@
     </p>
     <div class="field-grid">
       {#each shown as field (field.key)}
-        <label
-          >{field.label}{field.required ? "" : " (optional)"}
+        <label>
+          {field.label}{field.required ? "" : " (optional)"}
           <select
             value={columnOf(field.key)}
             onchange={(event) => {
@@ -211,14 +213,18 @@
             {#each header as name, index (index)}
               <option value={index}>{name || `Column ${index + 1}`}</option>
             {/each}
-          </select></label
-        >
+          </select>
+        </label>
       {/each}
     </div>
     {#if shown.length < fields.length}
-      <button type="button" class="link-button" onclick={() => (showAll = true)}
-        >Match more columns ({fields.length - shown.length} more)</button
+      <button
+        type="button"
+        class="link-button"
+        onclick={() => (showAll = true)}
       >
+        Match more columns ({fields.length - shown.length} more)
+      </button>
     {/if}
     {#if missing.length > 0}
       <p class="problem">
@@ -239,11 +245,11 @@
   {#if result && !result.saved}
     <div class="card stack tight" role="status">
       <p>
-        <strong
-          >{counted(result.adding, "new ")}{result.problems.length > 0
+        <strong>
+          {counted(result.adding, "new ")}{result.problems.length > 0
             ? ", but nothing will be saved until every row is right"
-            : " to bring in"}.</strong
-        >
+            : " to bring in"}.
+        </strong>
         {#if result.alreadyThere.length > 0}
           {result.alreadyThere.length === 1
             ? "1 is already recorded and will be left as it is."
@@ -267,18 +273,20 @@
   {#if header.length > 0}
     <div class="row">
       {#if result && result.problems.length > 0}
-        <button disabled={busy} onclick={leaveOutProblems}
-          >Leave out those rows</button
-        >
+        <button disabled={busy} onclick={leaveOutProblems}>
+          Leave out those rows
+        </button>
       {:else if result && Number(result.adding) > 0}
-        <button disabled={busy} onclick={() => send(true)}
-          >Bring in {counted(result.adding)}</button
-        >
+        <button disabled={busy} onclick={() => send(true)}>
+          Bring in {counted(result.adding)}
+        </button>
       {:else}
         <button
           disabled={busy || missing.length > 0 || rows.length === 0}
-          onclick={() => send(false)}>Check the rows</button
+          onclick={() => send(false)}
         >
+          Check the rows
+        </button>
       {/if}
     </div>
   {/if}

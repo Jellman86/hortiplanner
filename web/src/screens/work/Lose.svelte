@@ -79,12 +79,12 @@
       {#if line.notCounted}
         <p>Nobody has counted these yet. Were they all lost, or some?</p>
         <div class="segmented two">
-          <button aria-pressed={all === true} onclick={() => (all = true)}
-            >All of them</button
-          >
-          <button aria-pressed={all === false} onclick={() => (all = false)}
-            >Some of them</button
-          >
+          <button aria-pressed={all === true} onclick={() => (all = true)}>
+            All of them
+          </button>
+          <button aria-pressed={all === false} onclick={() => (all = false)}>
+            Some of them
+          </button>
         </div>
         {#if all === null}
           <p class="muted">Choose all or some, then why.</p>
@@ -104,8 +104,9 @@
         <button
           disabled={busy || (line.notCounted && all === null)}
           onclick={() => record(option.reason, option.label)}
-          >{option.label}</button
         >
+          {option.label}
+        </button>
       {/each}
     </div>
   </div>

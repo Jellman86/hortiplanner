@@ -370,10 +370,10 @@
         <p class="muted">This is the nursery's own picture.</p>
       {:else}
         <form class="row" onsubmit={find}>
-          <label class="grow"
-            >{key ? "Find the address or postcode" : "Find a postcode"}
-            <input bind:value={search} autocomplete="street-address" /></label
-          >
+          <label class="grow">
+            {key ? "Find the address or postcode" : "Find a postcode"}
+            <input bind:value={search} autocomplete="street-address" />
+          </label>
           <button type="submit" class="secondary">Find it</button>
         </form>
         <button class="secondary" onclick={whereIAm}>Go to where I am</button>
@@ -386,9 +386,9 @@
         </p>
         <div class="row">
           <button disabled={!ready} onclick={finishDrawing}>Finish</button>
-          <button class="secondary" disabled={!ready} onclick={startDrawing}
-            >Start again</button
-          >
+          <button class="secondary" disabled={!ready} onclick={startDrawing}>
+            Start again
+          </button>
         </div>
       {:else if mode === "editing"}
         <p>
@@ -400,13 +400,13 @@
         <p>Is that the right shape?</p>
         <div class="row">
           <button disabled={busy} onclick={save}>Save the outline</button>
-          <button class="secondary" onclick={startEditing}
-            >Adjust corners</button
-          >
+          <button class="secondary" onclick={startEditing}>
+            Adjust corners
+          </button>
         </div>
-        <button class="link-button" onclick={startDrawing}
-          ><Pencil size={16} aria-hidden="true" />Draw it again</button
-        >
+        <button class="link-button" onclick={startDrawing}>
+          <Pencil size={16} aria-hidden="true" />Draw it again
+        </button>
       {/if}
 
       <button class="link-button" onclick={onSkip}>{skipLabel}</button>

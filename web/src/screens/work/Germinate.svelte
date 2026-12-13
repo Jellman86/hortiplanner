@@ -96,17 +96,18 @@
         up = Number(guess!.forThisBatch);
         rough = true;
       }}
-      >Use about {guess.forThisBatch}: earlier sowings gave {guess.perGram} a gram</button
     >
+      Use about {guess.forThisBatch}: earlier sowings gave {guess.perGram} a gram
+    </button>
   {/if}
   <label class="tick">
     <input type="checkbox" bind:checked={rough} />
     This is just a rough guess, so ask how many when they're pricked out
   </label>
-  <button disabled={busy || up < 1} onclick={() => record(true)}
-    >Save this number</button
-  >
-  <button class="secondary" disabled={busy} onclick={() => record(false)}
-    >Not sure yet</button
-  >
+  <button disabled={busy || up < 1} onclick={() => record(true)}>
+    Save this number
+  </button>
+  <button class="secondary" disabled={busy} onclick={() => record(false)}>
+    Not sure yet
+  </button>
 </ActionFrame>

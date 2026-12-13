@@ -79,21 +79,22 @@
               use:tooltip={column.tooltip}
               onclick={() => sortOn(index)}
             >
-              {column.label}{#if column.hint}<span class="visually-hidden"
-                  >, {column.hint}</span
-                >{/if}
+              {column.label}{#if column.hint}<span class="visually-hidden">
+                  , {column.hint}
+                </span>{/if}
               <span
                 class="sort-mark"
                 class:idle={sortBy !== index}
                 aria-hidden="true"
-                >{sortBy === index ? (ascending ? "▲" : "▼") : "⇅"}</span
               >
+                {sortBy === index ? (ascending ? "▲" : "▼") : "⇅"}
+              </span>
             </button>
           </th>
         {/each}
-        {#if actions}<th scope="col"
-            ><span class="visually-hidden">Actions</span></th
-          >{/if}
+        {#if actions}<th scope="col">
+            <span class="visually-hidden">Actions</span>
+          </th>{/if}
       </tr>
     </thead>
     <tbody>
@@ -121,9 +122,9 @@
               {#if column.cell}
                 {@render column.cell(row)}
               {:else if index === 0 && onSelect && !chosen}
-                <button class="link-button" onclick={() => onSelect(row)}
-                  >{cellText(column, row)}</button
-                >
+                <button class="link-button" onclick={() => onSelect(row)}>
+                  {cellText(column, row)}
+                </button>
               {:else if column.thumb}
                 <span class="table-plant">
                   <PlantThumb url={column.thumb(row)} />

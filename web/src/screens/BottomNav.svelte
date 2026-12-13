@@ -38,9 +38,9 @@
 
 <nav class="bottom-nav" aria-label="Phone">
   <button aria-current={here("home")} onclick={onHome}>
-    <span class="bottom-nav-icon" aria-hidden="true"
-      ><ScanLine size={21} /></span
-    >
+    <span class="bottom-nav-icon" aria-hidden="true">
+      <ScanLine size={21} />
+    </span>
     <span>Record</span>
   </button>
   <NewMenu items={newItems} onPick={onPickNew} variant="dock" />
@@ -50,23 +50,23 @@
   </button>
   {#if me.isOwner}
     <button aria-current={here("manage")} onclick={onManage}>
-      <span class="bottom-nav-icon" aria-hidden="true"
-        ><LayoutGrid size={21} /></span
-      >
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <LayoutGrid size={21} />
+      </span>
       <span>More</span>
     </button>
   {:else}
     <button aria-current={here("plants")} onclick={onPlants}>
-      <span class="bottom-nav-icon" aria-hidden="true"
-        ><Flower2 size={21} /></span
-      >
+      <span class="bottom-nav-icon" aria-hidden="true">
+        <Flower2 size={21} />
+      </span>
       <span>Plants</span>
     </button>
   {/if}
   <button aria-current={here("settings")} onclick={onSettings}>
-    <span class="bottom-nav-icon" aria-hidden="true"
-      ><Settings size={21} /></span
-    >
+    <span class="bottom-nav-icon" aria-hidden="true">
+      <Settings size={21} />
+    </span>
     <span>Settings</span>
   </button>
 </nav>

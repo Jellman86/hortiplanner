@@ -151,8 +151,9 @@
               href="https://location.arcgis.com"
               target="_blank"
               rel="noopener"
-              >Go to ArcGIS <ExternalLink size={16} aria-hidden="true" /></a
             >
+              Go to ArcGIS <ExternalLink size={16} aria-hidden="true" />
+            </a>
           </li>
           <li>
             Create an API key and tick its basemap privileges, and geocoding to
@@ -167,22 +168,24 @@
           </li>
         </ol>
       </details>
-      <label
-        >Esri API key <input
+      <label>
+        Esri API key <input
           bind:value={mapKey}
           type="password"
           autocomplete="off"
           placeholder={hasMapKey ? "Saved. Leave blank to keep it." : ""}
-        /></label
-      >
+        />
+      </label>
       <div class="row">
         <button type="submit" disabled={!mapKey.trim()}>Save key</button>
         {#if hasMapKey}
           <button
             type="button"
             class="secondary"
-            onclick={() => saveMapKey(null, "")}>Remove key</button
+            onclick={() => saveMapKey(null, "")}
           >
+            Remove key
+          </button>
         {/if}
       </div>
     </form>
@@ -210,14 +213,17 @@
               aria-pressed={!onPicture}
               class:secondary={onPicture}
               onclick={() => usePicture(false)}
-              >{hasMapKey ? "Satellite map" : "Street map"}</button
             >
+              {hasMapKey ? "Satellite map" : "Street map"}
+            </button>
             <button
               type="button"
               aria-pressed={onPicture}
               class:secondary={!onPicture}
-              onclick={() => usePicture(true)}>This picture</button
+              onclick={() => usePicture(true)}
             >
+              This picture
+            </button>
           </div>
         </fieldset>
       {/if}
@@ -229,12 +235,12 @@
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
           onchange={upload}
-        /></label
-      >
+        />
+      </label>
       {#if pictureChangedAt}
-        <button type="button" class="link-button" onclick={removePicture}
-          ><Trash2 size={16} aria-hidden="true" />Remove the picture</button
-        >
+        <button type="button" class="link-button" onclick={removePicture}>
+          <Trash2 size={16} aria-hidden="true" />Remove the picture
+        </button>
       {/if}
     </div>
   </div>
