@@ -142,21 +142,18 @@
   scientificName: string,
   commonName: string | null,
 )}
-  <span class="rung-rank"
-    >{rankLabel(rank)}<span class="visually-hidden">: </span></span
-  >
+  <span class="rung-rank">
+    {rankLabel(rank)}<span class="visually-hidden">: </span>
+  </span>
   <span class="ftree-names">
     {#if commonName}
-      <span class="rung-name"
-        >{displayCommonName(commonName)}<span class="visually-hidden"
-          >,
-        </span></span
-      >
+      <span class="rung-name">
+        {displayCommonName(commonName)}<span class="visually-hidden">, </span>
+      </span>
     {/if}
-    <span class={commonName ? "rung-latin" : "rung-name"} lang="la"
-      >{#if italic(rank)}<em>{scientificName}</em
-        >{:else}{scientificName}{/if}</span
-    >
+    <span class={commonName ? "rung-latin" : "rung-name"} lang="la">
+      {#if italic(rank)}<em>{scientificName}</em>{:else}{scientificName}{/if}
+    </span>
   </span>
 {/snippet}
 
@@ -166,9 +163,9 @@
       <div class="ftree-leaf this-plant" aria-current="true">
         <PlantThumb url={photoUrl} />
         <span class="ftree-leaf-name">
-          <span class="rung-rank"
-            >This plant<span class="visually-hidden">: </span></span
-          >
+          <span class="rung-rank">
+            This plant<span class="visually-hidden">: </span>
+          </span>
           <strong>{item.name}</strong>
         </span>
       </div>
@@ -273,9 +270,9 @@
       We couldn't get the family tree just now. Everything else on this page
       still works.
     </p>
-    <button class="secondary" onclick={load}
-      ><RefreshCw size={18} aria-hidden="true" /> Try again</button
-    >
+    <button class="secondary" onclick={load}>
+      <RefreshCw size={18} aria-hidden="true" /> Try again
+    </button>
   {:else if tree && !tree.linked}
     <p class="note-empty muted">
       {canManage
@@ -389,18 +386,20 @@
             href="https://doi.org/10.15468/39omei"
             target="_blank"
             rel="noopener noreferrer"
-            >See the GBIF Backbone Taxonomy <ExternalLink
+          >
+            See the GBIF Backbone Taxonomy <ExternalLink
               size={16}
               aria-hidden="true"
-            /></a
-          >
+            />
+          </a>
           <a
             class="small-button"
             href="https://www.inaturalist.org/"
             target="_blank"
             rel="noopener noreferrer"
-            >Go to iNaturalist <ExternalLink size={16} aria-hidden="true" /></a
           >
+            Go to iNaturalist <ExternalLink size={16} aria-hidden="true" />
+          </a>
         </div>
       </div>
     </div>

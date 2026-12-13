@@ -104,9 +104,9 @@
             </div>
           {/if}
           {#if line.cost != null}
-            <span class="muted ask-cost"
-              >This answer cost {dollars(line.cost)}.</span
-            >
+            <span class="muted ask-cost">
+              This answer cost {dollars(line.cost)}.
+            </span>
           {/if}
         </div>
       {/if}
@@ -129,8 +129,9 @@
           <button
             class="pill-button"
             onclick={() => opened(() => openSource(openers, source))}
-            >{source.label}</button
           >
+            {source.label}
+          </button>
         {:else}
           <span class="pill">{source.label}</span>
         {/if}

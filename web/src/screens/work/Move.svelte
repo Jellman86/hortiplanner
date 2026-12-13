@@ -108,15 +108,16 @@
       onCancel={() => (camera = false)}
     />
   {:else if cameraAvailable}
-    <button class="secondary" onclick={() => (camera = true)}>Use camera</button
-    >
+    <button class="secondary" onclick={() => (camera = true)}>
+      Use camera
+    </button>
   {/if}
   <p class="muted">Or choose:</p>
   <div class="stack choices">
     {#each places as place (place.id)}
-      <button class="secondary" disabled={busy} onclick={() => move(place)}
-        >{place.label}</button
-      >
+      <button class="secondary" disabled={busy} onclick={() => move(place)}>
+        {place.label}
+      </button>
     {/each}
   </div>
 </ActionFrame>

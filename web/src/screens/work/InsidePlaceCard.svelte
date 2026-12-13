@@ -37,9 +37,9 @@
   <span class="plant-names">
     <strong>{place.name}</strong>
     <em>{kindLabel(place.kind)}</em>
-    {#if !seedOnly(place.kind)}<span class:muted={rows.length === 0}
-        >{totalsWords(rows)}</span
-      >{/if}
+    {#if !seedOnly(place.kind)}<span class:muted={rows.length === 0}>
+        {totalsWords(rows)}
+      </span>{/if}
   </span>
   <ChevronRight size={18} aria-hidden="true" />
 </button>

@@ -94,9 +94,9 @@
     <h1>{person.name}</h1>
     <p class="pin-display" aria-live="polite">
       <span aria-hidden="true">{"•".repeat(pin.length)}</span>
-      <span class="visually-hidden"
-        >{pin.length === 1 ? "1 digit" : `${pin.length} digits`} entered</span
-      >
+      <span class="visually-hidden">
+        {pin.length === 1 ? "1 digit" : `${pin.length} digits`} entered
+      </span>
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -107,17 +107,19 @@
       <button
         class="secondary"
         onclick={() => (pin = pin.slice(0, -1))}
-        aria-label="Delete last digit">⌫</button
+        aria-label="Delete last digit"
       >
+        ⌫
+      </button>
       <button class="secondary" onclick={() => press(0)}>0</button>
-      <button onclick={submit} disabled={busy || pin.length < minPinLength}
-        >Sign in</button
-      >
+      <button onclick={submit} disabled={busy || pin.length < minPinLength}>
+        Sign in
+      </button>
     </div>
 
-    <button class="secondary" onclick={() => (person = null)}
-      >That's not me</button
-    >
+    <button class="secondary" onclick={() => (person = null)}>
+      That's not me
+    </button>
   </main>
 {:else}
   <main>
@@ -127,9 +129,9 @@
       <p class="muted">
         Nobody has a bench PIN yet. The owner can give people one under Staff.
       </p>
-      <button class="secondary" onclick={leave}
-        >Stop being a bench station</button
-      >
+      <button class="secondary" onclick={leave}>
+        Stop being a bench station
+      </button>
     {/if}
     <div class="stack">
       {#each people as entry (entry.id)}

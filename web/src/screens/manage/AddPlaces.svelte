@@ -165,9 +165,7 @@
     </p>
   {/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  <button type="submit" disabled={kind === "SeedBox" && !choices.length}
-    >{several && kind !== "Site"
-      ? "Add these places"
-      : "Add this place"}</button
-  >
+  <button type="submit" disabled={kind === "SeedBox" && !choices.length}>
+    {several && kind !== "Site" ? "Add these places" : "Add this place"}
+  </button>
 </form>

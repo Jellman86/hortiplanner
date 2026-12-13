@@ -95,20 +95,22 @@
         <li class="card stack tight">
           <span><strong>{tray.labelCode}</strong> · {placeName(tray)}</span>
           {#if moving === tray.containerId}
-            <label
-              >Move to <select bind:value={destination}>
+            <label>
+              Move to <select bind:value={destination}>
                 <option value="">Choose…</option>
                 {#each places.filter((place) => place.id !== tray.locationId) as place (place.id)}
                   <option value={place.id}>{place.label}</option>
                 {/each}
-              </select></label
-            >
+              </select>
+            </label>
             <div class="row">
               <button
                 type="button"
                 disabled={busy || !destination}
-                onclick={() => move(tray)}>Move it</button
+                onclick={() => move(tray)}
               >
+                Move it
+              </button>
               <button
                 type="button"
                 class="secondary"
@@ -116,8 +118,10 @@
                   moving = null;
                   destination = "";
                   problem = "";
-                }}>Cancel</button
+                }}
               >
+                Cancel
+              </button>
             </div>
           {:else}
             <button
@@ -127,8 +131,10 @@
                 moving = tray.containerId;
                 destination = "";
                 message = "";
-              }}>Move</button
+              }}
             >
+              Move
+            </button>
           {/if}
         </li>
       {/each}

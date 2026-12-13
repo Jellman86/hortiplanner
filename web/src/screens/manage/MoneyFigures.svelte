@@ -190,8 +190,10 @@
       <button
         class={started === choice.value ? "" : "secondary"}
         aria-pressed={started === choice.value}
-        onclick={() => choose(choice.value)}>{choice.label}</button
+        onclick={() => choose(choice.value)}
       >
+        {choice.label}
+      </button>
     {/each}
   </div>
 
@@ -242,12 +244,9 @@
           <p>{unansweredSentence(Number(figures.unanswered))}</p>
           <p>{soFarNote}</p>
           <div>
-            <button class="secondary" onclick={onCosts}
-              >Go to Costs to fill in <ArrowRight
-                size={16}
-                aria-hidden="true"
-              /></button
-            >
+            <button class="secondary" onclick={onCosts}>
+              Go to Costs to fill in <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
       {/if}
@@ -315,9 +314,13 @@
                 {#each costOrder(counts) as side, index (side)}
                   <dt>{costLabel(side)}</dt>
                   <dd>
-                    {#if index === 0}<strong
-                        >{costCell(plant.cost, plant.complete, side)}</strong
-                      >{:else}{costCell(plant.cost, plant.complete, side)}{/if}
+                    {#if index === 0}<strong>
+                        {costCell(plant.cost, plant.complete, side)}
+                      </strong>{:else}{costCell(
+                        plant.cost,
+                        plant.complete,
+                        side,
+                      )}{/if}
                   </dd>
                 {/each}
                 <dt>Profit</dt>
@@ -347,8 +350,9 @@
         class="button secondary"
         href="/api/figures/money.csv?started={shownFor}"
         download
-        ><FileDown size={16} aria-hidden="true" /> Download these figures (CSV)</a
       >
+        <FileDown size={16} aria-hidden="true" /> Download these figures (CSV)
+      </a>
     </div>
   {/if}
 </section>

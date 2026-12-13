@@ -144,43 +144,43 @@
           <h2 class="form-heading">
             {editing ? "Change the mother plant" : "Add a mother plant"}
           </h2>
-          <label
-            >Plant <select bind:value={form.plantId} required>
+          <label>
+            Plant <select bind:value={form.plantId} required>
               <option value="">Choose…</option>
               {#each plants as plant (plant.id)}
-                <option value={plant.id}
-                  >{plantName(plant.commonName, plant.variety)}</option
-                >
+                <option value={plant.id}>
+                  {plantName(plant.commonName, plant.variety)}
+                </option>
               {/each}
-            </select></label
-          >
-          <label
-            >Name <input
+            </select>
+          </label>
+          <label>
+            Name <input
               bind:value={form.name}
               required
               maxlength="100"
               placeholder="By the door"
-            /></label
-          >
-          <label
-            >Where it is (optional) <select bind:value={form.locationId}>
+            />
+          </label>
+          <label>
+            Where it is (optional) <select bind:value={form.locationId}>
               <option value="">Not set</option>
               {#each places as place (place.id)}
                 <option value={place.id}>{place.label}</option>
               {/each}
-            </select></label
-          >
-          <label
-            >Notes (optional) <textarea bind:value={form.notes} rows="2"
-            ></textarea></label
-          >
-          <button type="submit"
-            >{editing ? "Save" : "Add this mother plant"}</button
-          >
+            </select>
+          </label>
+          <label>
+            Notes (optional) <textarea bind:value={form.notes} rows="2"
+            ></textarea>
+          </label>
+          <button type="submit">
+            {editing ? "Save" : "Add this mother plant"}
+          </button>
           {#if editing}
-            <button type="button" class="secondary" onclick={reset}
-              >Cancel</button
-            >
+            <button type="button" class="secondary" onclick={reset}>
+              Cancel
+            </button>
           {/if}
         </form>
       </FormPanel>
@@ -190,48 +190,49 @@
       {#each mothers as mother (mother.id)}
         <div class="card stack tight">
           <strong>{mother.name}</strong>
-          <span class="muted"
-            >{mother.plantName}{mother.locationName
+          <span class="muted">
+            {mother.plantName}{mother.locationName
               ? ` · ${mother.locationName}`
-              : ""}</span
-          >
-          <span
-            >{mother.cuttingsTaken === 0
+              : ""}
+          </span>
+          <span>
+            {mother.cuttingsTaken === 0
               ? "No cuttings taken yet"
-              : `${mother.cuttingsTaken} batch${Number(mother.cuttingsTaken) === 1 ? "" : "es"} of cuttings${mother.lastTakenAt ? `, last ${dayLabel(isoDay(new Date(mother.lastTakenAt)))}` : ""}`}</span
-          >
+              : `${mother.cuttingsTaken} batch${Number(mother.cuttingsTaken) === 1 ? "" : "es"} of cuttings${mother.lastTakenAt ? `, last ${dayLabel(isoDay(new Date(mother.lastTakenAt)))}` : ""}`}
+          </span>
           <div class="row">
-            <button class="secondary" onclick={() => open(mother)}
-              >Cuttings taken</button
-            >
-            <button class="secondary" onclick={() => edit(mother)}
-              >Change</button
-            >
-            <button class="secondary" onclick={() => archive(mother)}
-              >Stop using</button
-            >
+            <button class="secondary" onclick={() => open(mother)}>
+              Cuttings taken
+            </button>
+            <button class="secondary" onclick={() => edit(mother)}>
+              Change
+            </button>
+            <button class="secondary" onclick={() => archive(mother)}>
+              Stop using
+            </button>
           </div>
           {#if opened?.id === mother.id}
             <ol class="timeline">
               {#each opened.batches as batch (batch.batchId)}
                 <li>
-                  <span class="timeline-what"
-                    >Cuttings {batch.round}: batch {batch.traceabilityCode}</span
-                  >
-                  <span class="muted credit"
-                    >{dayLabel(isoDay(new Date(batch.startedAt)))}</span
-                  >
+                  <span class="timeline-what">
+                    Cuttings {batch.round}: batch {batch.traceabilityCode}
+                  </span>
+                  <span class="muted credit">
+                    {dayLabel(isoDay(new Date(batch.startedAt)))}
+                  </span>
                   <button
                     class="link-button"
                     onclick={() => onTrace(batch.batchId)}
-                    ><Route size={16} aria-hidden="true" />Trace</button
                   >
+                    <Route size={16} aria-hidden="true" />Trace
+                  </button>
                 </li>
               {:else}
                 <li>
-                  <span class="muted"
-                    >No cuttings have been taken from it yet.</span
-                  >
+                  <span class="muted">
+                    No cuttings have been taken from it yet.
+                  </span>
                 </li>
               {/each}
             </ol>

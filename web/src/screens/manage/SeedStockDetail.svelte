@@ -555,16 +555,16 @@
       </div>
       <div class="detail-amount">
         <span class="muted">Remaining</span>
-        <strong
-          >{formatSeedRemaining(
+        <strong>
+          {formatSeedRemaining(
             item.remainingAmount,
             item.unit,
             item.remainingUncertain,
-          )}</strong
-        >
-        <span class="muted"
-          >Started with {formatSeedAmount(item.initialAmount, item.unit)}</span
-        >
+          )}
+        </strong>
+        <span class="muted">
+          Started with {formatSeedAmount(item.initialAmount, item.unit)}
+        </span>
       </div>
     </div>
 
@@ -807,11 +807,11 @@
           <dd>
             {#if item.netCost !== null && item.netCost !== undefined}
               {money(Number(item.netCost) + Number(item.vat ?? 0))}
-              <span class="muted"
-                >({money(Number(item.netCost))} + VAT {money(
+              <span class="muted">
+                ({money(Number(item.netCost))} + VAT {money(
                   Number(item.vat ?? 0),
-                )})</span
-              >
+                )})
+              </span>
             {:else if item.costAnswer === "Free"}
               Nothing (own seed or gift)
             {:else if item.costAnswer === "NotKnown"}
@@ -977,8 +977,10 @@
         <button
           type="button"
           class="secondary"
-          onclick={() => (showCostForm = false)}>Cancel</button
+          onclick={() => (showCostForm = false)}
         >
+          Cancel
+        </button>
       </div>
     </form>
   {/if}
@@ -1152,8 +1154,10 @@
         <button
           type="button"
           class="secondary"
-          onclick={() => (editing = false)}>Cancel</button
+          onclick={() => (editing = false)}
         >
+          Cancel
+        </button>
       </div>
     </form>
   {/if}
@@ -1277,8 +1281,10 @@
             <button
               type="button"
               class="secondary"
-              onclick={() => (showPassportForm = false)}>Cancel</button
+              onclick={() => (showPassportForm = false)}
             >
+              Cancel
+            </button>
           </div>
         </form>
       {/if}
@@ -1313,8 +1319,10 @@
               <button
                 type="button"
                 class="secondary"
-                onclick={() => onTrace(batch.batchId)}>Trace batch</button
+                onclick={() => onTrace(batch.batchId)}
               >
+                Trace batch
+              </button>
             {/if}
           </li>
         {/each}
@@ -1341,8 +1349,8 @@
                 <TimelineEventIcon icon={adjIcon} size={16} />
               </span>
               <div>
-                <strong
-                  >{adj.kind === "Finish"
+                <strong>
+                  {adj.kind === "Finish"
                     ? "Marked finished"
                     : adj.kind === "Discard"
                       ? "Marked discarded"
@@ -1350,8 +1358,8 @@
                         ? adj.amount != null
                           ? `Confirmed ${formatSeedAmount(adj.amount, item.unit)} left`
                           : "Confirmed remaining balance"
-                        : `Adjusted by ${Number(adj.amount) > 0 ? "+" : ""}${adj.amount}`}</strong
-                >
+                        : `Adjusted by ${Number(adj.amount) > 0 ? "+" : ""}${adj.amount}`}
+                </strong>
                 <p class="muted">
                   {adj.recordedBy} · {momentLabel(adj.recordedAt)}{adj.note
                     ? ` · ${adj.note}`

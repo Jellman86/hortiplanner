@@ -177,9 +177,9 @@
         before={close}
       />
       {#if viewing.canRemove}
-        <button class="secondary danger" onclick={() => remove(viewing!)}
-          >Remove this photo</button
-        >
+        <button class="secondary danger" onclick={() => remove(viewing!)}>
+          Remove this photo
+        </button>
       {/if}
     </div>
   {/if}

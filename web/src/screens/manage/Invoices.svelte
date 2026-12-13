@@ -451,21 +451,23 @@
     class="small-button"
     href="/api/invoices/{invoice.id}/pdf"
     target="_blank"
-    rel="noopener"><FileDown size={16} aria-hidden="true" /> Open the PDF</a
+    rel="noopener"
   >
+    <FileDown size={16} aria-hidden="true" /> Open the PDF
+  </a>
   {#if invoice.kind === "Invoice" && !invoice.credited}
     {#if invoice.paidOn}
-      <button class="link-button" onclick={() => setPaid(invoice, false)}
-        ><Coins size={16} aria-hidden="true" />Mark as not paid</button
-      >
+      <button class="link-button" onclick={() => setPaid(invoice, false)}>
+        <Coins size={16} aria-hidden="true" />Mark as not paid
+      </button>
     {:else}
-      <button class="link-button" onclick={() => setPaid(invoice, true)}
-        ><Coins size={16} aria-hidden="true" />Mark paid</button
-      >
+      <button class="link-button" onclick={() => setPaid(invoice, true)}>
+        <Coins size={16} aria-hidden="true" />Mark paid
+      </button>
     {/if}
-    <button class="link-button danger-link" onclick={() => credit(invoice)}
-      ><Ban size={16} aria-hidden="true" />Cancel the invoice</button
-    >
+    <button class="link-button danger-link" onclick={() => credit(invoice)}>
+      <Ban size={16} aria-hidden="true" />Cancel the invoice
+    </button>
   {/if}
 {/snippet}
 
@@ -475,19 +477,20 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if issued}
     <div class="card done" role="status">
-      <strong class="done-heading"
-        >{issued.cancels != null
+      <strong class="done-heading">
+        {issued.cancels != null
           ? creditedSentence(issued.number, issued.cancels)
-          : `Invoice ${invoiceNumber(issued.number)} has been issued.`}</strong
-      >
+          : `Invoice ${invoiceNumber(issued.number)} has been issued.`}
+      </strong>
       <a
         class="button"
         href="/api/invoices/{issued.id}/pdf"
         target="_blank"
         rel="noopener"
-        ><FileDown size={16} aria-hidden="true" />
-        {issued.cancels != null ? "Open the credit note" : "Open the PDF"}</a
       >
+        <FileDown size={16} aria-hidden="true" />
+        {issued.cancels != null ? "Open the credit note" : "Open the PDF"}
+      </a>
     </div>
   {/if}
 
@@ -507,11 +510,12 @@
                 type="button"
                 class="secondary"
                 onclick={() => leaveFor(onOpenNurseryDetails)}
-                >Go to Nursery details <ArrowRight
+              >
+                Go to Nursery details <ArrowRight
                   size={16}
                   aria-hidden="true"
-                /></button
-              >
+                />
+              </button>
             </div>
           {/if}
         </div>
@@ -524,9 +528,9 @@
           </p>
           {#if onNewCustomer}
             <div>
-              <button type="button" onclick={() => leaveFor(onNewCustomer)}
-                ><Plus size={16} aria-hidden="true" />Add a customer</button
-              >
+              <button type="button" onclick={() => leaveFor(onNewCustomer)}>
+                <Plus size={16} aria-hidden="true" />Add a customer
+              </button>
             </div>
           {/if}
         {:else}
@@ -569,43 +573,40 @@
                     >
                       <option value="">Not from a tray</option>
                       {#each traysOf(line.plantId) as tray (tray.containerId)}
-                        <option value="{tray.containerId}|{tray.batchId}"
-                          >{tray.labelCode}{tray.potSizeName
+                        <option value="{tray.containerId}|{tray.batchId}">
+                          {tray.labelCode}{tray.potSizeName
                             ? ` · ${tray.potSizeName}`
                             : ""} · {tray.quantity} in the tray{tray.locationName
                             ? ` · ${tray.locationName}`
-                            : ""}</option
-                        >
+                            : ""}
+                        </option>
                       {/each}
                     </select>
                   </label>
                 {/if}
               </div>
-              <label
-                >Description <input
-                  bind:value={line.description}
-                  required
-                /></label
-              >
+              <label>
+                Description <input bind:value={line.description} required />
+              </label>
               <div class="field-grid line-amounts">
-                <label
-                  >Quantity <input
+                <label>
+                  Quantity <input
                     type="number"
                     min="1"
                     bind:value={line.quantity}
                     required
-                  /></label
-                >
-                <label
-                  >Price each (£) <input
+                  />
+                </label>
+                <label>
+                  Price each (£) <input
                     type="number"
                     min="0"
                     step="0.01"
                     bind:value={line.unitPrice}
                     oninput={() => (line.catalogueGross = null)}
                     required
-                  /></label
-                >
+                  />
+                </label>
                 {#if vatRegistered}
                   <label class="line-vat">
                     VAT
@@ -619,8 +620,10 @@
                         ))}
                     >
                       {#each vatChoices(standardRate, reducedRate) as choice (choice.label)}<option
-                          value={choice.rate}>{choice.label}</option
-                        >{/each}
+                          value={choice.rate}
+                        >
+                          {choice.label}
+                        </option>{/each}
                     </select>
                   </label>
                 {/if}
@@ -633,8 +636,9 @@
                     class="link-button"
                     onclick={() =>
                       (lines = lines.filter((_, at) => at !== index))}
-                    ><Trash2 size={16} aria-hidden="true" />Remove this line</button
                   >
+                    <Trash2 size={16} aria-hidden="true" />Remove this line
+                  </button>
                 {/if}
               </p>
             </div>
@@ -645,12 +649,13 @@
           type="button"
           class="secondary"
           onclick={() => (lines = [...lines, emptyLine()])}
-          >Add another line</button
         >
-        <label
-          >Notes on the invoice (optional) <textarea bind:value={notes} rows="2"
-          ></textarea></label
-        >
+          Add another line
+        </button>
+        <label>
+          Notes on the invoice (optional) <textarea bind:value={notes} rows="2"
+          ></textarea>
+        </label>
 
         <div class="card">
           {#if vatRegistered}
@@ -670,13 +675,13 @@
 
       <div class="form-actions">
         {#if !loaded || customers.length > 0}
-          <button type="submit" disabled={busy || !customerId}
-            >Issue invoice</button
-          >
+          <button type="submit" disabled={busy || !customerId}>
+            Issue invoice
+          </button>
         {/if}
-        <button type="button" class="secondary" onclick={stopWriting}
-          >Cancel</button
-        >
+        <button type="button" class="secondary" onclick={stopWriting}>
+          Cancel
+        </button>
       </div>
     </form>
   {:else}
@@ -696,17 +701,15 @@
         <div class="card-grid">
           {#each invoices as invoice (invoice.id)}
             <div class="card">
-              <strong
-                >{invoice.kind === "CreditNote" ? "Credit note" : "Invoice"}
-                {invoiceNumber(invoice.number)}: {money(
-                  Number(invoice.total),
-                )}</strong
-              >
-              <span class="muted"
-                >{invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
+              <strong>
+                {invoice.kind === "CreditNote" ? "Credit note" : "Invoice"}
+                {invoiceNumber(invoice.number)}: {money(Number(invoice.total))}
+              </strong>
+              <span class="muted">
+                {invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
                   invoice,
-                )}</span
-              >
+                )}
+              </span>
               <div class="row">{@render rowActions(invoice)}</div>
             </div>
           {/each}

@@ -148,22 +148,22 @@
       ? "These are used to work out the VAT on invoices."
       : "The nursery isn't registered for VAT, so invoices don't charge it. These rates are kept ready for when it is."}
   </p>
-  <label
-    >Standard rate (%) <input
+  <label>
+    Standard rate (%) <input
       bind:value={standard}
       inputmode="decimal"
       disabled={confirming || !rates}
       required
-    /></label
-  >
-  <label
-    >Reduced rate (%) <input
+    />
+  </label>
+  <label>
+    Reduced rate (%) <input
       bind:value={reduced}
       inputmode="decimal"
       disabled={confirming || !rates}
       required
-    /></label
-  >
+    />
+  </label>
   <p class="muted">
     The zero rate is always 0%, so there's nothing to set for it.
   </p>
@@ -179,23 +179,21 @@
     >
       <span id="vat-rates-question">{asked}</span>
       <div class="row">
-        <button type="button" disabled={busy} onclick={save}
-          ><Check size={18} aria-hidden="true" />
+        <button type="button" disabled={busy} onclick={save}>
+          <Check size={18} aria-hidden="true" />
+          {changes.length === 1 ? "Change the rate" : "Change the rates"}
+        </button>
+        <button type="button" class="secondary" onclick={keep}>
           {changes.length === 1
-            ? "Change the rate"
-            : "Change the rates"}</button
-        >
-        <button type="button" class="secondary" onclick={keep}
-          >{changes.length === 1
             ? `Keep it at ${changes[0].from}%`
-            : "Keep the rates as they are"}</button
-        >
+            : "Keep the rates as they are"}
+        </button>
       </div>
     </div>
   {:else}
-    <button type="submit" bind:this={saveButton} disabled={!rates}
-      ><Check size={18} aria-hidden="true" /> Save the VAT rates</button
-    >
+    <button type="submit" bind:this={saveButton} disabled={!rates}>
+      <Check size={18} aria-hidden="true" /> Save the VAT rates
+    </button>
   {/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}

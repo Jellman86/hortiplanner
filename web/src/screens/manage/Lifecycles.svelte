@@ -563,11 +563,13 @@
         onclick={(event) => {
           event.stopPropagation();
           openItem(item);
-        }}>{formatLifecycleTitle(item)}</button
+        }}
       >
-      {#if item.botanicalName}<em class="muted lifecycle-table-sub"
-          >{item.botanicalName}</em
-        >{/if}
+        {formatLifecycleTitle(item)}
+      </button>
+      {#if item.botanicalName}<em class="muted lifecycle-table-sub">
+          {item.botanicalName}
+        </em>{/if}
     </span>
   </span>
 {/snippet}
@@ -595,11 +597,11 @@
       {/if}
     {/each}
     {#if placesOf(item).length > most}
-      <span class="muted lifecycle-row-meta"
-        >{placesOf(item).length - most === 1
+      <span class="muted lifecycle-row-meta">
+        {placesOf(item).length - most === 1
           ? "And 1 more place."
-          : `And ${placesOf(item).length - most} more places.`}</span
-      >
+          : `And ${placesOf(item).length - most} more places.`}
+      </span>
     {/if}
   </div>
 {/snippet}
@@ -608,8 +610,9 @@
   <span
     class="lifecycle-badge"
     class:growing-badge={isGrowingLifecycleStage(item.stage)}
-    >{lifecycleStageLabel(item.stage)}</span
   >
+    {lifecycleStageLabel(item.stage)}
+  </span>
 {/snippet}
 
 {#snippet statusCell(item: LifecycleSummary)}
@@ -618,8 +621,10 @@
       <span
         class="lifecycle-badge"
         class:ok={badge.tone === "ok"}
-        class:warn={badge.tone === "warn"}>{badge.label}</span
+        class:warn={badge.tone === "warn"}
       >
+        {badge.label}
+      </span>
     {/each}
   </span>
 {/snippet}
@@ -882,8 +887,9 @@
                   type="button"
                   aria-pressed={layout === option.layout}
                   onclick={() => chooseLayout(option.layout)}
-                  >{option.label}</button
                 >
+                  {option.label}
+                </button>
               {/each}
             </div>
             <HelpTip
@@ -896,14 +902,16 @@
 
       {#if place}
         <p class="lifecycles-place-note">
-          <span
-            >Showing crops growing in {place.name} and the places inside it.</span
-          >
+          <span>
+            Showing crops growing in {place.name} and the places inside it.
+          </span>
           <button
             type="button"
             class="secondary compact-btn"
-            onclick={() => (placeId = "")}>Show every place</button
+            onclick={() => (placeId = "")}
           >
+            Show every place
+          </button>
         </p>
       {/if}
     </div>
@@ -991,8 +999,9 @@
                       {/if}
                     {:else if item.botanicalName || item.sourceReference}
                       <p class="muted lifecycle-row-sub">
-                        {#if item.botanicalName}<em>{item.botanicalName}</em
-                          >{/if}{#if item.botanicalName && item.sourceReference}
+                        {#if item.botanicalName}<em>
+                            {item.botanicalName}
+                          </em>{/if}{#if item.botanicalName && item.sourceReference}
                           ·
                         {/if}{#if item.sourceReference}Lot {item.sourceReference}{/if}
                       </p>
@@ -1004,14 +1013,17 @@
                     <span
                       class="lifecycle-badge"
                       class:ok={badge.tone === "ok"}
-                      class:warn={badge.tone === "warn"}>{badge.label}</span
+                      class:warn={badge.tone === "warn"}
                     >
+                      {badge.label}
+                    </span>
                   {/each}
                   <span
                     class="lifecycle-badge"
                     class:growing-badge={growingStage}
-                    >{lifecycleStageLabel(item.stage)}</span
                   >
+                    {lifecycleStageLabel(item.stage)}
+                  </span>
                 </div>
               </div>
 
@@ -1020,10 +1032,14 @@
                   <li class="lifecycle-path-stop {stop.state}">
                     <span class="lifecycle-path-dot" aria-hidden="true"></span>
                     {stop.label}{#if stop.state === "now"}<span
-                        class="visually-hidden">, where it is now</span
-                      >{:else if stop.state === "gap"}<span
-                        class="visually-hidden">, details missing</span
-                      >{/if}
+                        class="visually-hidden"
+                      >
+                        , where it is now
+                      </span>{:else if stop.state === "gap"}<span
+                        class="visually-hidden"
+                      >
+                        , details missing
+                      </span>{/if}
                   </li>
                 {/each}
               </ol>
@@ -1091,9 +1107,9 @@
                 {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
-                    <span class="muted lifecycle-row-meta"
-                      >Last work {onDay(item.latestActivityAt)}</span
-                    >
+                    <span class="muted lifecycle-row-meta">
+                      Last work {onDay(item.latestActivityAt)}
+                    </span>
                     {#if item.provenanceGapReason === "MissingPlant"}
                       <span class="seed-inline-prompt">
                         <Link2 size={14} aria-hidden="true" />
@@ -1199,9 +1215,9 @@
                 {/if}
                 <div class="row lifecycle-row-foot">
                   <div class="lifecycle-row-meta-group">
-                    <span class="muted lifecycle-row-meta"
-                      >Last work {onDay(item.latestActivityAt)}</span
-                    >
+                    <span class="muted lifecycle-row-meta">
+                      Last work {onDay(item.latestActivityAt)}
+                    </span>
                     {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
                       <div class="lifecycle-code-chips">
                         {#each item.containerLabels.slice(0, 4) as label (label)}
@@ -1213,9 +1229,9 @@
                           </span>
                         {/if}
                         {#each item.traceabilityCodes.slice(0, 3) as code (code)}
-                          <code class="lifecycle-code-chip batch-chip"
-                            >{code}</code
-                          >
+                          <code class="lifecycle-code-chip batch-chip">
+                            {code}
+                          </code>
                         {/each}
                       </div>
                     {:else}

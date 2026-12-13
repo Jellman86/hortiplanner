@@ -156,8 +156,10 @@
         <button
           class={days === span.days ? "" : "secondary"}
           aria-pressed={days === span.days}
-          onclick={() => (days = span.days)}>{span.label}</button
+          onclick={() => (days = span.days)}
         >
+          {span.label}
+        </button>
       {/each}
     </div>
     {#if history}
@@ -236,26 +238,26 @@
           <strong class="climate-place">{place.place}</strong>
           {#if place.latest}
             <span class="climate-now">
-              <span
-                ><Thermometer size={20} />
-                <strong>{degrees(place.latest.temperature)}</strong></span
-              >
-              <span
-                ><Droplets size={20} />
-                <strong>{percent(place.latest.humidity)}</strong></span
-              >
+              <span>
+                <Thermometer size={20} />
+                <strong>{degrees(place.latest.temperature)}</strong>
+              </span>
+              <span>
+                <Droplets size={20} />
+                <strong>{percent(place.latest.humidity)}</strong>
+              </span>
             </span>
             {#if place.today}
-              <span class="muted"
-                >Today {degrees(place.today.lowestTemperature)} to {degrees(
+              <span class="muted">
+                Today {degrees(place.today.lowestTemperature)} to {degrees(
                   place.today.highestTemperature,
-                )}</span
-              >
+                )}
+              </span>
             {/if}
-            <span class={age?.stale ? "problem" : "muted"}
-              >{age?.stale ? "The last reading was" : "Read"}
-              {age?.words}</span
-            >
+            <span class={age?.stale ? "problem" : "muted"}>
+              {age?.stale ? "The last reading was" : "Read"}
+              {age?.words}
+            </span>
           {:else}
             <span class="muted">There are no readings yet.</span>
           {/if}

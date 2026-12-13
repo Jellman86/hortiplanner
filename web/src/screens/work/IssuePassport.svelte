@@ -179,11 +179,11 @@
       </p>
     {/if}
     {#if draft.needsActiveGrowthConfirmation}
-      <label class="tick"
-        ><input type="checkbox" bind:checked={activeGrowthConfirmed} />
+      <label class="tick">
+        <input type="checkbox" bind:checked={activeGrowthConfirmed} />
         I confirm these plants were in active growth for the time described above.
-        Leave unticked to keep their original country.</label
-      >
+        Leave unticked to keep their original country.
+      </label>
     {/if}
     {#if draft.problems.length > 0}
       <div class="caution stack tight" role="alert">
@@ -199,8 +199,8 @@
       <p class="field-label">How many plants it covers</p>
       <Stepper bind:value={quantity} max={available} />
       <p class="muted">This tray has {available}.</p>
-      <label
-        >Going to <input
+      <label>
+        Going to <input
           bind:value={issuedTo}
           list="passport-customers"
           autocomplete="off"
@@ -208,8 +208,8 @@
           enterkeyhint="done"
           maxlength="200"
           placeholder="The business the plants go to"
-        /></label
-      >
+        />
+      </label>
       <datalist id="passport-customers">
         {#each customers as name (name)}<option value={name}></option>{/each}
       </datalist>
@@ -217,14 +217,14 @@
         <input type="checkbox" bind:checked={examined} />
         I've examined these plants just now and they're fit to move
       </label>
-      <label
-        >Anything noticed (optional) <input
+      <label>
+        Anything noticed (optional) <input
           bind:value={findings}
           maxlength="200"
           enterkeyhint="done"
           placeholder="No pests or diseases seen"
-        /></label
-      >
+        />
+      </label>
       <p class="muted">
         The examination is recorded on the tray with your name. A passport is
         kept for at least three years and can't be changed, so if something is
@@ -235,8 +235,9 @@
     {#if hint && !problem}<p class="muted">{hint}</p>{/if}
     <div class="row">
       <button disabled={busy || !!hint} onclick={issue}>Issue passport</button>
-      <button class="secondary" onclick={() => (issuing = false)}>Cancel</button
-      >
+      <button class="secondary" onclick={() => (issuing = false)}>
+        Cancel
+      </button>
     </div>
   {:else}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -258,16 +259,16 @@
           partC={passport.partC}
           partD={passport.partD}
         >
-          <span
-            >{passport.quantity} plants{passport.issuedTo
+          <span>
+            {passport.quantity} plants{passport.issuedTo
               ? ` to ${passport.issuedTo}`
-              : ""}, {dayLabel(passport.issuedOn)}</span
-          >
-          <span class="muted"
-            >From {passport.labelCode}{passport.issuedBy
+              : ""}, {dayLabel(passport.issuedOn)}
+          </span>
+          <span class="muted">
+            From {passport.labelCode}{passport.issuedBy
               ? `, issued by ${passport.issuedBy}`
-              : ""}</span
-          >
+              : ""}
+          </span>
         </PassportCard>
         <PrintButton
           href="/api/labels/passports/{passport.id}"

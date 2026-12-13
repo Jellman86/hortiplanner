@@ -247,9 +247,9 @@
                 <div class="supplier-card-title">
                   <strong class="supplier-card-name">{supplier.name}</strong>
                   {#if supplier.supplies}
-                    <span class="muted supplier-card-supplies"
-                      >{supplier.supplies}</span
-                    >
+                    <span class="muted supplier-card-supplies">
+                      {supplier.supplies}
+                    </span>
                   {/if}
                 </div>
               </div>

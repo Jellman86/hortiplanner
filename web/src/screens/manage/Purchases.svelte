@@ -1807,9 +1807,9 @@
                       >
                         <option value="">Choose…</option>
                         {#if editing && !suppliers.some((supplier) => supplier.id === editing?.supplierId)}
-                          <option value={editing.supplierId}
-                            >{editing.supplierName}</option
-                          >
+                          <option value={editing.supplierId}>
+                            {editing.supplierName}
+                          </option>
                         {/if}
                         {#each suppliers as supplier (supplier.id)}
                           <option value={supplier.id}>{supplier.name}</option>
@@ -1821,9 +1821,9 @@
                       label="Date"
                       disabled={headerLocked || reading}
                     />
-                    <label
-                      >Invoice reference <input bind:value={reference} /></label
-                    >
+                    <label>
+                      Invoice reference <input bind:value={reference} />
+                    </label>
                   </div>
                   {#if headerLocked}
                     <p class="muted">
@@ -1927,8 +1927,10 @@
                                 if (kind === "Seed" && !line.seedDetails) {
                                   void enrichSeedLine(line.key);
                                 }
-                              }}>{kind}</button
+                              }}
                             >
+                              {kind}
+                            </button>
                           {/each}
                         </div>
                       </div>
@@ -1987,34 +1989,34 @@
                             <label class="seed-plant-select">
                               Match to plant (optional)
                               <select bind:value={line.plantId}>
-                                <option value=""
-                                  >Match later in Seed store</option
-                                >
+                                <option value="">
+                                  Match later in Seed store
+                                </option>
                                 {#if matches.length > 0}
                                   <optgroup label="Suggested matches">
                                     {#each matches as candidate (candidate.id)}
-                                      <option value={candidate.id}
-                                        >{plantName(
+                                      <option value={candidate.id}>
+                                        {plantName(
                                           candidate.commonName,
                                           candidate.variety,
                                         )}{candidate.botanicalName
                                           ? ` (${candidate.botanicalName})`
-                                          : ""}</option
-                                      >
+                                          : ""}
+                                      </option>
                                     {/each}
                                   </optgroup>
                                 {/if}
                                 {#if otherPlants.length > 0}
                                   <optgroup label="All nursery plants">
                                     {#each otherPlants as plant (plant.id)}
-                                      <option value={plant.id}
-                                        >{plantName(
+                                      <option value={plant.id}>
+                                        {plantName(
                                           plant.commonName,
                                           plant.variety,
                                         )}{plant.botanicalName
                                           ? ` (${plant.botanicalName})`
-                                          : ""}</option
-                                      >
+                                          : ""}
+                                      </option>
                                     {/each}
                                   </optgroup>
                                 {/if}
@@ -2484,9 +2486,9 @@
                       : ""}
                   </span>
                 </div>
-                <strong class="purchase-card-total"
-                  >{money(purchaseTotal(purchase))}</strong
-                >
+                <strong class="purchase-card-total">
+                  {money(purchaseTotal(purchase))}
+                </strong>
               </div>
               <div class="purchase-card-foot">
                 <span class="muted">{purchaseItemSummary(purchase.lines)}</span>
@@ -2614,9 +2616,9 @@
                         <span class="row-supplier-text">
                           <strong>{purchase.supplierName}</strong>
                           {#if purchase.reference}
-                            <span class="muted cell-note"
-                              >{purchase.reference}</span
-                            >
+                            <span class="muted cell-note">
+                              {purchase.reference}
+                            </span>
                           {/if}
                         </span>
                       </button>
@@ -2635,11 +2637,11 @@
                       </button>
                       {#if previewRowId === purchase.id}
                         <div class="row-popover card" role="tooltip">
-                          <strong class="popover-title"
-                            >{purchase.supplierName} · {dayLabel(
+                          <strong class="popover-title">
+                            {purchase.supplierName} · {dayLabel(
                               purchase.purchasedOn,
-                            )}</strong
-                          >
+                            )}
+                          </strong>
                           <ul class="popover-lines">
                             {#each purchase.lines.slice(0, 8) as line (line.id)}
                               <li>
@@ -2663,11 +2665,11 @@
                             {/if}
                           </ul>
                           <div class="popover-foot">
-                            <span class="muted"
-                              >Net {money(Number(purchase.netTotal))} + VAT {money(
+                            <span class="muted">
+                              Net {money(Number(purchase.netTotal))} + VAT {money(
                                 Number(purchase.vatTotal),
-                              )}</span
-                            >
+                              )}
+                            </span>
                             <strong>{money(purchaseTotal(purchase))}</strong>
                           </div>
                         </div>

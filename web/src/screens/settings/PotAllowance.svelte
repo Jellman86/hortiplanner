@@ -144,8 +144,8 @@
 <div class="stack tight pot-allowance">
   {#if editing}
     <form class="stack tight" onsubmit={save}>
-      <label
-        >What it costs to pot one plant into this size, with VAT (£, optional)
+      <label>
+        What it costs to pot one plant into this size, with VAT (£, optional)
         <input
           bind:this={box}
           bind:value={amount}
@@ -156,8 +156,8 @@
             ? "true"
             : undefined}
           aria-describedby={describedBy}
-        /></label
-      >
+        />
+      </label>
       {#if problem}<p
           class="problem"
           role="alert"
@@ -173,19 +173,19 @@
         are pricked out or potted on into this size, their batch is charged this
         much for each plant. Leave it empty for seed trays.
       </p>
-      <label class="tick"
-        ><input
+      <label class="tick">
+        <input
           type="checkbox"
           bind:checked={beforeVat}
           aria-describedby={preview
             ? `allowance-preview-${size.id}`
             : undefined}
-        /> This amount is before VAT.</label
-      >
+        /> This amount is before VAT.
+      </label>
       <div class="row">
-        <button type="submit" disabled={busy}
-          ><Check size={16} aria-hidden="true" /> Save the cost of potting</button
-        >
+        <button type="submit" disabled={busy}>
+          <Check size={16} aria-hidden="true" /> Save the cost of potting
+        </button>
         <button type="button" class="secondary" onclick={close}>Cancel</button>
       </div>
     </form>
@@ -207,10 +207,11 @@
         ? `Change the cost of potting into ${size.name}`
         : `Set the cost of potting into ${size.name}`}
       onclick={open}
-      ><PoundSterling size={16} aria-hidden="true" />{each
-        ? "Change the cost of potting"
-        : "Set the cost of potting"}</button
     >
+      <PoundSterling size={16} aria-hidden="true" />{each
+        ? "Change the cost of potting"
+        : "Set the cost of potting"}
+    </button>
   {/if}
   {#if said}<p class="card done" role="status">{said}</p>{/if}
 </div>

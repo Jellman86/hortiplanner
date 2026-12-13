@@ -228,8 +228,9 @@
         class="secondary"
         disabled={!online}
         onclick={() => input?.click()}
-        ><ScanText size={18} aria-hidden="true" /> Read a photo of the seed packet</button
       >
+        <ScanText size={18} aria-hidden="true" /> Read a photo of the seed packet
+      </button>
       <p class="muted">
         {online
           ? "Your photo goes to Ask Hortiplanner, which reads the packet and fills in what it can, for you to check. Nothing from your records is sent with it."
@@ -244,9 +245,9 @@
               Ask Hortiplanner is reading the packet. This usually takes a few
               seconds.
             </p>
-            <button type="button" class="secondary" onclick={stop}
-              ><X size={18} aria-hidden="true" /> Stop reading</button
-            >
+            <button type="button" class="secondary" onclick={stop}>
+              <X size={18} aria-hidden="true" /> Stop reading
+            </button>
           {:else if read?.readable}
             <h2>What the packet says</h2>
             <p class="muted">
@@ -264,10 +265,10 @@
                       <span class="read-label-unsure">{row.note}</span>
                     {/if}
                     {#if row.unsure}
-                      <span class="read-label-unsure"
-                        >This wasn't clear in the photo. Please check it
-                        carefully.</span
-                      >
+                      <span class="read-label-unsure">
+                        This wasn't clear in the photo. Please check it
+                        carefully.
+                      </span>
                     {/if}
                   {:else}
                     <span class="muted">This wasn't found on the packet.</span>
@@ -276,10 +277,10 @@
               {/each}
             </dl>
             {#if stock || isOn("BatchPhotos")}
-              <label class="tick"
-                ><input type="checkbox" bind:checked={keep} /> Keep this photo
-                with {stock ? "the seed stock" : "the batch"}.</label
-              >
+              <label class="tick">
+                <input type="checkbox" bind:checked={keep} /> Keep this photo
+                with {stock ? "the seed stock" : "the batch"}.
+              </label>
             {/if}
             {#if cost > 0}
               <p class="muted credit">
@@ -288,9 +289,9 @@
                   : `about ${dollars(cost)}`}.
               </p>
             {/if}
-            <button type="button" onclick={use}
-              ><Check size={18} aria-hidden="true" /> Use these details</button
-            >
+            <button type="button" onclick={use}>
+              <Check size={18} aria-hidden="true" /> Use these details
+            </button>
           {/if}
           {#if problem}
             <p class="problem" role="alert">{problem}</p>
@@ -300,11 +301,12 @@
               type="button"
               class="secondary"
               onclick={() => input?.click()}
-              ><Camera size={18} aria-hidden="true" /> Take another photo</button
             >
-            <button type="button" class="secondary" onclick={clear}
-              ><X size={18} aria-hidden="true" /> Carry on without the photo</button
-            >
+              <Camera size={18} aria-hidden="true" /> Take another photo
+            </button>
+            <button type="button" class="secondary" onclick={clear}>
+              <X size={18} aria-hidden="true" /> Carry on without the photo
+            </button>
           {/if}
         </div>
       </div>

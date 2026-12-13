@@ -64,7 +64,8 @@
       before?.();
       onAsk?.(asked);
     }}
-    ><Sparkles size={compact ? 16 : 18} aria-hidden="true" />
-    {compact ? "Ask" : label}</button
   >
+    <Sparkles size={compact ? 16 : 18} aria-hidden="true" />
+    {compact ? "Ask" : label}
+  </button>
 {/if}

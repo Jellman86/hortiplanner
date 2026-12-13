@@ -106,21 +106,20 @@
             {editing ? "Change the customer" : "Add a customer"}
           </h2>
           <label>Name <input bind:value={form.name} required /></label>
-          <label
-            >Address <textarea bind:value={form.address} rows="3"
-            ></textarea></label
-          >
+          <label>
+            Address <textarea bind:value={form.address} rows="3"></textarea>
+          </label>
           <div class="field-grid">
             <label>Email <input type="email" bind:value={form.email} /></label>
-            <label
-              >Phone <input inputmode="tel" bind:value={form.phone} /></label
-            >
+            <label>
+              Phone <input inputmode="tel" bind:value={form.phone} />
+            </label>
           </div>
           <label>VAT number <input bind:value={form.vatNumber} /></label>
           <div class="form-actions">
-            <button type="submit"
-              >{editing ? "Save changes" : "Add this customer"}</button
-            >
+            <button type="submit">
+              {editing ? "Save changes" : "Add this customer"}
+            </button>
             {#if editing}
               <button
                 type="button"
@@ -128,8 +127,10 @@
                 onclick={() => {
                   editing = null;
                   form = { ...blank };
-                }}>Cancel</button
+                }}
               >
+                Cancel
+              </button>
             {/if}
           </div>
         </form>
@@ -140,25 +141,25 @@
       {#each customers as customer (customer.id)}
         <div class="card">
           <strong>{customer.name}</strong>
-          {#if customer.address}<span class="muted plant-note"
-              >{customer.address}</span
-            >{/if}
-          <span class="muted"
-            >{[
+          {#if customer.address}<span class="muted plant-note">
+              {customer.address}
+            </span>{/if}
+          <span class="muted">
+            {[
               customer.email,
               customer.phone,
               customer.vatNumber ? `VAT ${customer.vatNumber}` : null,
             ]
               .filter(Boolean)
-              .join(" · ")}</span
-          >
+              .join(" · ")}
+          </span>
           <div class="row">
-            <button class="secondary" onclick={() => edit(customer)}
-              >Change</button
-            >
-            <button class="secondary" onclick={() => forget(customer)}
-              >Forget contact details</button
-            >
+            <button class="secondary" onclick={() => edit(customer)}>
+              Change
+            </button>
+            <button class="secondary" onclick={() => forget(customer)}>
+              Forget contact details
+            </button>
           </div>
         </div>
       {:else}

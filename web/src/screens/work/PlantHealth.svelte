@@ -81,23 +81,23 @@
   <form class="form-card stack" onsubmit={save}>
     <fieldset class="stack" disabled={busy}>
       <legend>What did you find?</legend>
-      <label class="row"
-        ><input type="radio" bind:group={outcome} value="Clear" /> I found no plant
-        health concerns.</label
-      >
-      <label class="row"
-        ><input type="radio" bind:group={outcome} value="MinorProblem" /> I found
-        a minor problem, such as aphids or mildew, that doesn't need reporting.</label
-      >
-      <label class="row"
-        ><input type="radio" bind:group={outcome} value="Suspected" /> I suspect a
-        pest or disease that must be reported.</label
-      >
+      <label class="row">
+        <input type="radio" bind:group={outcome} value="Clear" /> I found no plant
+        health concerns.
+      </label>
+      <label class="row">
+        <input type="radio" bind:group={outcome} value="MinorProblem" /> I found a
+        minor problem, such as aphids or mildew, that doesn't need reporting.
+      </label>
+      <label class="row">
+        <input type="radio" bind:group={outcome} value="Suspected" /> I suspect a
+        pest or disease that must be reported.
+      </label>
       {#if health?.releaseHoldId}
-        <label class="row"
-          ><input type="radio" bind:group={outcome} value="Released" /> The plant
-          health inspector has cleared the hold.</label
-        >
+        <label class="row">
+          <input type="radio" bind:group={outcome} value="Released" /> The plant health
+          inspector has cleared the hold.
+        </label>
       {/if}
       {#if outcome === "Suspected"}
         <div class="card notice stack">
@@ -110,9 +110,10 @@
             href="https://planthealthportal.defra.gov.uk/pests-and-diseases/reporting-a-pestdisease"
             target="_blank"
             rel="noopener"
-            ><ExternalLink size={16} aria-hidden="true" />Go to APHA reporting
-            guidance</a
           >
+            <ExternalLink size={16} aria-hidden="true" />Go to APHA reporting
+            guidance
+          </a>
         </div>
       {:else if health?.onHold && outcome === "Clear"}
         <p>
@@ -130,12 +131,12 @@
           required={outcome !== "Clear"}></textarea>
       </label>
     </fieldset>
-    <button type="submit" disabled={busy}
-      >{outcome === "Suspected"
+    <button type="submit" disabled={busy}>
+      {outcome === "Suspected"
         ? "Save and put the plants on hold"
         : outcome === "Released"
           ? "Save the clearance"
-          : "Save the examination"}</button
-    >
+          : "Save the examination"}
+    </button>
   </form>
 </ActionFrame>

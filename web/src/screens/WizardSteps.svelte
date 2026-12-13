@@ -89,9 +89,11 @@
 
   {#if currentItem}
     <p class="wizard-stepper-caption muted" aria-live="polite">
-      <span>Step {current} of {items.length}</span><span class="visually-hidden"
-        >: {currentItem.title}</span
+      <span>Step {current} of {items.length}</span><span
+        class="visually-hidden"
       >
+        : {currentItem.title}
+      </span>
     </p>
   {/if}
 </nav>

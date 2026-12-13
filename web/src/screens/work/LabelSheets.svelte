@@ -237,29 +237,29 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   <div class="segmented">
-    <button aria-pressed={what === "trays"} onclick={() => switchTo("trays")}
-      >Trays</button
-    >
-    <button aria-pressed={what === "places"} onclick={() => switchTo("places")}
-      >Places</button
-    >
-    <button aria-pressed={what === "plants"} onclick={() => switchTo("plants")}
-      >Plants</button
-    >
+    <button aria-pressed={what === "trays"} onclick={() => switchTo("trays")}>
+      Trays
+    </button>
+    <button aria-pressed={what === "places"} onclick={() => switchTo("places")}>
+      Places
+    </button>
+    <button aria-pressed={what === "plants"} onclick={() => switchTo("plants")}>
+      Plants
+    </button>
   </div>
 
-  <label
-    >Find <input
+  <label>
+    Find <input
       type="search"
       bind:value={query}
       autocomplete="off"
       placeholder={what === "trays" ? "Plant, place or code" : "Name"}
-    /></label
-  >
+    />
+  </label>
   <div class="row">
-    <button class="secondary" onclick={() => chooseShown(true)}
-      >Choose all {choices.length} shown</button
-    >
+    <button class="secondary" onclick={() => chooseShown(true)}>
+      Choose all {choices.length} shown
+    </button>
     <button class="secondary" onclick={() => chooseShown(false)}>Clear</button>
   </div>
 
@@ -287,8 +287,8 @@
   </ul>
 
   <div class="form-card stack">
-    <label
-      >Sticker sheet <select
+    <label>
+      Sticker sheet <select
         bind:value={sheetId}
         onchange={() => {
           startAt = 1;
@@ -298,23 +298,23 @@
         {#each layouts as layout (layout.id)}
           <option value={layout.id}>{layout.name}</option>
         {/each}
-      </select></label
-    >
+      </select>
+    </label>
 
     {#if what === "plants" && potSizes.length > 0}
-      <label
-        >Price for <select bind:value={potSizeId} onchange={clearPdf}>
+      <label>
+        Price for <select bind:value={potSizeId} onchange={clearPdf}>
           <option value="">No price</option>
           {#each potSizes as size (size.id)}
             <option value={size.id}>{size.name}</option>
           {/each}
-        </select></label
-      >
+        </select>
+      </label>
     {/if}
 
     {#if sheet}
-      <label class="sheet-start"
-        >Start at sticker <input
+      <label class="sheet-start">
+        Start at sticker <input
           type="number"
           inputmode="numeric"
           min="1"
@@ -328,8 +328,8 @@
             event.currentTarget.value = String(startAt);
             clearPdf();
           }}
-        /></label
-      >
+        />
+      </label>
       <p class="muted">Or tap the first free one on a used sheet.</p>
       <div
         class="sheet-picture"
@@ -351,16 +351,16 @@
       </div>
     {/if}
 
-    <label
-      >Copies of each <input
+    <label>
+      Copies of each <input
         type="number"
         min="1"
         max="10"
         inputmode="numeric"
         bind:value={copies}
         onchange={clearPdf}
-      /></label
-    >
+      />
+    </label>
     <label class="tick">
       <input type="checkbox" bind:checked={outlines} onchange={clearPdf} />
       Plain paper: draw lines to cut along
@@ -397,14 +397,17 @@
   <div class="row">
     <button
       disabled={busy || labelCount === 0 || labelCount > 300}
-      onclick={makeLabels}>Make the labels</button
+      onclick={makeLabels}
     >
+      Make the labels
+    </button>
     <button
       class="secondary"
       disabled={busy || labelCount === 0 || labelCount > 300}
       onclick={showFirstSheet}
-      >{busy ? "Drawing the sheet…" : "Show the first sheet"}</button
     >
+      {busy ? "Drawing the sheet…" : "Show the first sheet"}
+    </button>
   </div>
 
   <button class="back" onclick={onBack}>Back</button>

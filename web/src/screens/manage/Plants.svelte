@@ -430,13 +430,15 @@
               </div>
             </section>
             <div class="row">
-              <button class="secondary" onclick={() => edit(selected)}
-                ><Pencil size={18} aria-hidden="true" /> Change this plant's details</button
-              >
+              <button class="secondary" onclick={() => edit(selected)}>
+                <Pencil size={18} aria-hidden="true" /> Change this plant's details
+              </button>
               <button
                 class="secondary destructive"
-                onclick={() => archive(selected)}>No longer grown</button
+                onclick={() => archive(selected)}
               >
+                No longer grown
+              </button>
             </div>
           </div>
         {/if}
@@ -460,12 +462,9 @@
           <div class="plant-title">
             <h2>{species.commonName ?? species.scientificName}</h2>
             <p class="plant-botanical">
-              <em
-                >{formatSpeciesBotanical(
-                  species.scientificName,
-                  species.rank,
-                )}</em
-              >
+              <em>
+                {formatSpeciesBotanical(species.scientificName, species.rank)}
+              </em>
             </p>
           </div>
 
@@ -504,17 +503,14 @@
           <legend>The plant</legend>
           <div class="field-grid">
             {#if !species}
-              <label
-                >Common name <input
-                  bind:value={form.commonName}
-                  required
-                /></label
-              >
+              <label>
+                Common name <input bind:value={form.commonName} required />
+              </label>
             {/if}
             <label>Variety <input bind:value={form.variety} /></label>
-            <label
-              >Botanical name <input bind:value={form.botanicalName} /></label
-            >
+            <label>
+              Botanical name <input bind:value={form.botanicalName} />
+            </label>
             <label>Category <input bind:value={form.category} /></label>
           </div>
         </fieldset>
@@ -544,33 +540,33 @@
             </div>
           {/if}
           <div class="field-grid">
-            <label
-              >Position <input
+            <label>
+              Position <input
                 bind:value={form.position}
                 class:suggested={isSuggestion(
                   form.position,
                   details?.suggestedPosition,
                 )}
-              /></label
-            >
-            <label
-              >Watering <input
+              />
+            </label>
+            <label>
+              Watering <input
                 bind:value={form.watering}
                 class:suggested={isSuggestion(
                   form.watering,
                   details?.suggestedWatering,
                 )}
-              /></label
-            >
-            <label
-              >Hardiness <input
+              />
+            </label>
+            <label>
+              Hardiness <input
                 bind:value={form.hardiness}
                 class:suggested={isSuggestion(
                   form.hardiness,
                   details?.suggestedHardiness,
                 )}
-              /></label
-            >
+              />
+            </label>
           </div>
         </fieldset>
 
@@ -631,15 +627,15 @@
             <legend>VAT when it's sold</legend>
             <div class="stack tight">
               {#each vatOptions as option (option.band)}
-                <label class="tick"
-                  ><input
+                <label class="tick">
+                  <input
                     type="radio"
                     name="vat-band"
                     value={option.band}
                     bind:group={form.vatBand}
                   />
-                  {option.label}</label
-                >
+                  {option.label}
+                </label>
               {/each}
             </div>
             <p class="muted" id="vat-band-hint">
@@ -661,8 +657,8 @@
             <legend>Prices</legend>
             <div class="field-grid">
               {#each potSizes as size (size.id)}
-                <label
-                  >Price for {size.name} (£)
+                <label>
+                  Price for {size.name} (£)
                   <input bind:value={prices[size.id]} inputmode="decimal" />
                 </label>
               {/each}
@@ -672,11 +668,12 @@
 
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
         <div class="form-actions">
-          <button type="submit"
-            >{editing ? "Save changes" : "Add this plant"}</button
-          >
-          <button type="button" class="secondary" onclick={reset}>Cancel</button
-          >
+          <button type="submit">
+            {editing ? "Save changes" : "Add this plant"}
+          </button>
+          <button type="button" class="secondary" onclick={reset}>
+            Cancel
+          </button>
         </div>
       </form>
     </div>

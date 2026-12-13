@@ -335,9 +335,9 @@
   <p class="muted">
     {levels[level]} You can change this for the whole nursery under Signing in.
   </p>
-  <button class="link-button" onclick={onSigningIn}
-    ><ArrowRight size={16} aria-hidden="true" />Go to Signing in</button
-  >
+  <button class="link-button" onclick={onSigningIn}>
+    <ArrowRight size={16} aria-hidden="true" />Go to Signing in
+  </button>
 
   <div class="split">
     <section>
@@ -367,8 +367,8 @@
             </label>
           {/if}
           {#if isOn("BenchStations")}
-            <label
-              >PIN for the bench (4 to 6 digits, optional)
+            <label>
+              PIN for the bench (4 to 6 digits, optional)
               <input bind:value={pin} inputmode="numeric" autocomplete="off" />
             </label>
           {/if}
@@ -399,9 +399,9 @@
             {#if canShare}
               <button onclick={shareLink}>Share</button>
             {/if}
-            <button class="secondary" onclick={copyLink}
-              >{copied ? "Copied" : "Copy link"}</button
-            >
+            <button class="secondary" onclick={copyLink}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
           </div>
         </div>
       {/if}
@@ -419,8 +419,8 @@
           <span class="muted">{signsInWith(member)}</span>
           {#if changingPinFor === member.id}
             <form class="stack" onsubmit={(event) => savePin(event, member.id)}>
-              <label
-                >New PIN
+              <label>
+                New PIN
                 <input
                   bind:value={newPin}
                   inputmode="numeric"
@@ -435,8 +435,8 @@
               class="stack"
               onsubmit={(event) => savePassword(event, member.id)}
             >
-              <label
-                >New password
+              <label>
+                New password
                 <input bind:value={newPassword} autocomplete="off" required />
               </label>
               <button type="submit">Save password</button>
@@ -450,11 +450,9 @@
               </p>
               <label class="file-link">
                 <Camera size={16} aria-hidden="true" />
-                <span
-                  >{member.pictureAt
-                    ? "Change the picture"
-                    : "Choose a picture"}</span
-                >
+                <span>
+                  {member.pictureAt ? "Change the picture" : "Choose a picture"}
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -465,8 +463,9 @@
                 <button
                   class="secondary destructive"
                   onclick={() => removePicture(member)}
-                  >Remove the picture</button
                 >
+                  Remove the picture
+                </button>
               {/if}
               <h3 class="form-heading">Sign-in tune</h3>
               <p class="muted">
@@ -476,9 +475,9 @@
               </p>
               <label class="file-link">
                 <Music size={16} aria-hidden="true" />
-                <span
-                  >{member.hasTune ? "Change the tune" : "Choose a tune"}</span
-                >
+                <span>
+                  {member.hasTune ? "Change the tune" : "Choose a tune"}
+                </span>
                 <input
                   type="file"
                   accept="audio/*"
@@ -491,13 +490,15 @@
                 </p>{/if}
               {#if member.hasTune}
                 <div class="row">
-                  <button class="secondary" onclick={() => playPreview(member)}
-                    >Play it</button
-                  >
+                  <button class="secondary" onclick={() => playPreview(member)}>
+                    Play it
+                  </button>
                   <button
                     class="secondary destructive"
-                    onclick={() => removeTune(member)}>Remove the tune</button
+                    onclick={() => removeTune(member)}
                   >
+                    Remove the tune
+                  </button>
                 </div>
               {/if}
               <button
@@ -505,40 +506,46 @@
                 onclick={() => {
                   preview?.pause();
                   tuneFor = null;
-                }}>Done</button
+                }}
               >
+                Done
+              </button>
             </div>
           {:else}
             <div class="row">
-              <button class="secondary" onclick={() => invite(member.id)}
-                >Invite by phone</button
-              >
+              <button class="secondary" onclick={() => invite(member.id)}>
+                Invite by phone
+              </button>
               {#if isOn("BenchStations")}
                 <button
                   class="secondary"
-                  onclick={() => (changingPinFor = member.id)}>New PIN</button
+                  onclick={() => (changingPinFor = member.id)}
                 >
+                  New PIN
+                </button>
               {/if}
               <button
                 class="secondary"
                 onclick={() => (settingPasswordFor = member.id)}
-                >Set password</button
               >
+                Set password
+              </button>
               {#if allowNameOnly && !member.isOwner && !member.nameOnly}
-                <button class="secondary" onclick={() => makeNameOnly(member)}
-                  >Sign in by name only</button
-                >
+                <button class="secondary" onclick={() => makeNameOnly(member)}>
+                  Sign in by name only
+                </button>
               {/if}
-              <button class="secondary" onclick={() => (tuneFor = member.id)}
-                >Picture and tune{#if member.hasTune}<span aria-hidden="true">
-                    ♪</span
-                  ><span class="visually-hidden">, a tune is set</span
-                  >{/if}</button
-              >
+              <button class="secondary" onclick={() => (tuneFor = member.id)}>
+                Picture and tune{#if member.hasTune}<span aria-hidden="true">
+                    ♪
+                  </span><span class="visually-hidden">
+                    , a tune is set
+                  </span>{/if}
+              </button>
               {#if member.id !== myId}
-                <button class="secondary" onclick={() => archive(member)}
-                  >Mark as left</button
-                >
+                <button class="secondary" onclick={() => archive(member)}>
+                  Mark as left
+                </button>
               {/if}
             </div>
           {/if}
@@ -552,9 +559,9 @@
             <div class="card recent">
               <span>{member.name}</span>
               <div class="row">
-                <button class="secondary" onclick={() => welcomeBack(member)}
-                  >Welcome back</button
-                >
+                <button class="secondary" onclick={() => welcomeBack(member)}>
+                  Welcome back
+                </button>
               </div>
             </div>
           {/each}

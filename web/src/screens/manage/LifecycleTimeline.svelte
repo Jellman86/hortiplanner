@@ -1169,9 +1169,9 @@
             <span class="lifecycle-pill ok">Own-saved seed</span>
           {/if}
           {#if batchPurposeBadge(summary.purpose)}
-            <span class="lifecycle-pill"
-              >{batchPurposeBadge(summary.purpose)}</span
-            >
+            <span class="lifecycle-pill">
+              {batchPurposeBadge(summary.purpose)}
+            </span>
           {/if}
           {#if isUnsownSeedStock}
             <span class="lifecycle-pill ok">Currently in seed store</span>
@@ -1187,11 +1187,11 @@
               {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
                 <span class="lifecycle-pill">Seed discarded</span>
               {:else if summary.seedRemainingUncertain}
-                <span class="lifecycle-pill warn"
-                  >{summary.seedUnit === "Packets"
+                <span class="lifecycle-pill warn">
+                  {summary.seedUnit === "Packets"
                     ? "Packet balance needs checking"
-                    : "Seed balance needs checking"}</span
-                >
+                    : "Seed balance needs checking"}
+                </span>
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
                   {formatSeedAmount(
@@ -1200,11 +1200,11 @@
                   )} left
                 </span>
               {:else}
-                <span class="lifecycle-pill"
-                  >{summary.seedUnit === "Packets"
+                <span class="lifecycle-pill">
+                  {summary.seedUnit === "Packets"
                     ? "Seed packet finished"
-                    : "Seed finished"}</span
-                >
+                    : "Seed finished"}
+                </span>
               {/if}
             {/if}
           {:else}
@@ -1224,11 +1224,11 @@
               {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
                 <span class="lifecycle-pill">Seed discarded</span>
               {:else if summary.seedRemainingUncertain}
-                <span class="lifecycle-pill warn"
-                  >{summary.seedUnit === "Packets"
+                <span class="lifecycle-pill warn">
+                  {summary.seedUnit === "Packets"
                     ? "Packet balance needs checking"
-                    : "Seed balance needs checking"}</span
-                >
+                    : "Seed balance needs checking"}
+                </span>
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
                   {formatSeedAmount(
@@ -1237,11 +1237,11 @@
                   )} left in seed store
                 </span>
               {:else}
-                <span class="lifecycle-pill"
-                  >{summary.seedUnit === "Packets"
+                <span class="lifecycle-pill">
+                  {summary.seedUnit === "Packets"
                     ? "Seed packet finished"
-                    : "Seed finished"}</span
-                >
+                    : "Seed finished"}
+                </span>
               {/if}
             {/if}
           {/if}
@@ -1254,28 +1254,28 @@
       <div class="lifecycle-stats">
         {#if summary.seedInitialAmount != null && summary.seedUnit}
           <div class="lifecycle-stat">
-            <span class="muted"
-              >{summary.ownSavedSeed ? "Saved" : "Bought"}</span
-            >
-            <strong
-              >{formatSeedAmount(
+            <span class="muted">
+              {summary.ownSavedSeed ? "Saved" : "Bought"}
+            </span>
+            <strong>
+              {formatSeedAmount(
                 summary.seedInitialAmount,
                 summary.seedUnit as Schemas["SeedStockUnit"],
-              )}</strong
-            >
+              )}
+            </strong>
           </div>
         {/if}
         {#if isUnsownSeedStock}
           {#if summary.seedRemainingAmount != null && summary.seedUnit}
             <div class="lifecycle-stat">
               <span class="muted">In seed store</span>
-              <strong
-                >{formatSeedRemaining(
+              <strong>
+                {formatSeedRemaining(
                   summary.seedRemainingAmount,
                   summary.seedUnit as Schemas["SeedStockUnit"],
                   summary.seedRemainingUncertain,
-                )}</strong
-              >
+                )}
+              </strong>
             </div>
           {/if}
         {:else}
@@ -1285,13 +1285,13 @@
           </div>
           <div class="lifecycle-stat">
             <span class="muted">Growing now</span>
-            <strong
-              >{summary.notCounted && asNum(summary.growingNow) === 0
+            <strong>
+              {summary.notCounted && asNum(summary.growingNow) === 0
                 ? "Unmeasured"
                 : summary.notCounted && asNum(summary.growingNow) > 0
                   ? `${summary.growingNow}+`
-                  : summary.growingNow}</strong
-            >
+                  : summary.growingNow}
+            </strong>
           </div>
           <div class="lifecycle-stat">
             <span class="muted">Lost</span>
@@ -1382,9 +1382,9 @@
       <div class="lifecycle-inline-callout">
         <div class="stack tight" style="flex: 1 1 100%">
           <span>
-            <strong
-              >This seed was sown without recording how much was used.</strong
-            >
+            <strong>
+              This seed was sown without recording how much was used.
+            </strong>
             How much is left?
           </span>
           <div class="row lifecycle-callout-actions">
@@ -1496,9 +1496,9 @@
               <small>Origin</small>
             {:else}
               <span>{dayLabel(item.occurredAt.slice(0, 10))}</span>
-              <small
-                >{elapsedDayLabel(summary.startedAt, item.occurredAt)}</small
-              >
+              <small>
+                {elapsedDayLabel(summary.startedAt, item.occurredAt)}
+              </small>
             {/if}
           </div>
 
@@ -1527,17 +1527,17 @@
                 </div>
                 <div class="row lifecycle-event-actions">
                   {#if item.packetProgress}
-                    <span class="lifecycle-progress-pill"
-                      >{item.packetProgress}</span
-                    >
+                    <span class="lifecycle-progress-pill">
+                      {item.packetProgress}
+                    </span>
                   {/if}
                   {#if item.delta}
                     <span class="lifecycle-delta">{item.delta}</span>
                   {/if}
                   {#if item.stockBalanceAfter}
-                    <span class="lifecycle-balance-pill"
-                      >{item.stockBalanceAfter}</span
-                    >
+                    <span class="lifecycle-balance-pill">
+                      {item.stockBalanceAfter}
+                    </span>
                   {/if}
                   {#if item.kind === "Purchase" && item.receiptId}
                     <a
@@ -1826,13 +1826,13 @@
                         <label>
                           Parent batch it was saved from (optional)
                           <select bind:value={seedParentBatchId}>
-                            <option value=""
-                              >Not linked to a specific batch</option
-                            >
+                            <option value="">
+                              Not linked to a specific batch
+                            </option>
                             {#each sortedSeedParentBatches as batch (batch.id)}
-                              <option value={batch.id}
-                                >{parentBatchOptionLabel(batch)}</option
-                              >
+                              <option value={batch.id}>
+                                {parentBatchOptionLabel(batch)}
+                              </option>
                             {/each}
                           </select>
                         </label>
@@ -1843,9 +1843,9 @@
                       <select bind:value={seedLocationId}>
                         <option value="">Not set</option>
                         {#each seedPlaces(locations) as place (place.id)}
-                          <option value={place.id}
-                            >{place.path ?? place.name}</option
-                          >
+                          <option value={place.id}>
+                            {place.path ?? place.name}
+                          </option>
                         {/each}
                       </select>
                     </label>
@@ -1890,9 +1890,9 @@
                         }}
                       >
                         {#each originCountries as country (country.code)}
-                          <option value={country.code}
-                            >{country.code} · {country.name}</option
-                          >
+                          <option value={country.code}>
+                            {country.code} · {country.name}
+                          </option>
                         {/each}
                         <option value="other">Somewhere else…</option>
                       </select>
@@ -1922,9 +1922,9 @@
                     </label>
                   </div>
                   <div class="row lifecycle-edit-foot">
-                    <span class="muted"
-                      >Changes are audited against this seed stock record.</span
-                    >
+                    <span class="muted">
+                      Changes are audited against this seed stock record.
+                    </span>
                     <div class="row">
                       <button
                         type="button"
@@ -2025,9 +2025,9 @@
                             <option value="Disease">Disease</option>
                             <option value="Pest">Pest</option>
                             <option value="DampingOff">Damping off</option>
-                            <option value="FailedToGerminate"
-                              >Failed to germinate</option
-                            >
+                            <option value="FailedToGerminate">
+                              Failed to germinate
+                            </option>
                             <option value="Frost">Frost</option>
                             <option value="Other">Other</option>
                           </select>
@@ -2035,10 +2035,10 @@
                       {/if}
                     </div>
                     <div class="row lifecycle-edit-foot">
-                      <span class="muted"
-                        >Records a new auditable event on {item.containerLabel ??
-                          "this container"}.</span
-                      >
+                      <span class="muted">
+                        Records a new auditable event on {item.containerLabel ??
+                          "this container"}.
+                      </span>
                       <div class="row">
                         <button
                           type="button"
@@ -2084,9 +2084,9 @@
                     </label>
                   </div>
                   <div class="row lifecycle-edit-foot">
-                    <span class="muted"
-                      >Adds an extra batch cost to unit costing.</span
-                    >
+                    <span class="muted">
+                      Adds an extra batch cost to unit costing.
+                    </span>
                     <div class="row">
                       <button
                         type="button"
@@ -2327,9 +2327,9 @@
                     Cost answer
                     <select bind:value={seedCostAnswer}>
                       <option value="Amount">Paid an amount</option>
-                      <option value="Free"
-                        >Cost nothing (own seed or gift)</option
-                      >
+                      <option value="Free">
+                        Cost nothing (own seed or gift)
+                      </option>
                       <option value="NotKnown">Not known</option>
                     </select>
                   </label>
@@ -2466,10 +2466,10 @@
                   }}
                 />
                 <div class="row lifecycle-edit-foot">
-                  <span class="muted"
-                    >Matching links this seed stock to your plant catalogue for
-                    sowing and UK Plant Passports.</span
-                  >
+                  <span class="muted">
+                    Matching links this seed stock to your plant catalogue for
+                    sowing and UK Plant Passports.
+                  </span>
                   <div class="row">
                     <button
                       type="button"
@@ -2499,9 +2499,9 @@
                       Batch
                       <select bind:value={quickCostBatchId}>
                         {#each detail.batches as b (b.batchId)}
-                          <option value={b.batchId}
-                            >{b.traceabilityCode} ({b.growingNow} growing)</option
-                          >
+                          <option value={b.batchId}>
+                            {b.traceabilityCode} ({b.growingNow} growing)
+                          </option>
                         {/each}
                       </select>
                     </label>
@@ -2526,9 +2526,9 @@
                   </label>
                 </div>
                 <div class="row lifecycle-edit-foot">
-                  <span class="muted"
-                    >Recorded on batch {targetCostBatch.traceabilityCode}.</span
-                  >
+                  <span class="muted">
+                    Recorded on batch {targetCostBatch.traceabilityCode}.
+                  </span>
                   <div class="row">
                     <button
                       type="button"

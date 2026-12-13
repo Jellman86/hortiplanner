@@ -94,11 +94,11 @@
       <div class="group-title">
         {#if by === "Box" && group.key}<Box size={18} aria-hidden="true" />{/if}
         <h2>{group.label}</h2>
-        <span class="muted"
-          >{group.items.length === 1
+        <span class="muted">
+          {group.items.length === 1
             ? "1 entry"
-            : group.items.length + " entries"}</span
-        >
+            : group.items.length + " entries"}
+        </span>
       </div>
     {/if}
     <ul class="stock-grid">
@@ -135,16 +135,17 @@
                   loading="lazy"
                   decoding="async"
                 />
-                {#if item.picture?.source === "Species"}<span
-                    >Species picture</span
-                  >{/if}
+                {#if item.picture?.source === "Species"}<span>
+                    Species picture
+                  </span>{/if}
               </button>
             {:else}
               <button
                 class="secondary empty"
                 onclick={() => choosePhoto(item.id)}
-                ><Camera size={20} aria-hidden="true" />Add a photo</button
               >
+                <Camera size={20} aria-hidden="true" />Add a photo
+              </button>
             {/if}
           </div>
           <div class="identity">
@@ -181,10 +182,12 @@
             {#if item.sowBy}<p>Sow by {sowByWords(item.sowBy)}</p>{/if}
             <div class="pills">
               {#if !active}<span>{seedStatusLabel(item.status)}</span>{/if}
-              {#if item.ownSavedSeed}<span class="good">Own-saved seed</span
-                >{/if}
-              {#if item.hasValidPassport}<span class="good">Passport held</span
-                >{/if}
+              {#if item.ownSavedSeed}<span class="good">
+                  Own-saved seed
+                </span>{/if}
+              {#if item.hasValidPassport}<span class="good">
+                  Passport held
+                </span>{/if}
               {#each needsCheckingReasons(item, todayIso) as reason (reason)}
                 {#if reason === "No plant linked" && Number(item.batchCount) === 0}
                   <span class="calm-pill">Not matched to a plant yet</span>
@@ -193,13 +196,13 @@
             </div>
           </div>
           <div class="balance">
-            <strong
-              >{formatSeedRemaining(
+            <strong>
+              {formatSeedRemaining(
                 item.remainingAmount,
                 item.unit,
                 item.remainingUncertain,
-              )}</strong
-            >
+              )}
+            </strong>
             {#if used > 0 && total > 0 && !item.remainingUncertain}
               <div class="bar" aria-hidden="true">
                 <div
@@ -209,9 +212,9 @@
                   ) + "%"}
                 ></div>
               </div>
-              <small
-                >{formatNumber(used)} of {formatSeedAmount(total, item.unit)} sown</small
-              >
+              <small>
+                {formatNumber(used)} of {formatSeedAmount(total, item.unit)} sown
+              </small>
             {/if}
           </div>
           <div class="packet-actions">
@@ -219,15 +222,17 @@
               <button
                 onclick={() => onStartBatch(seedStockPrefill(item))}
                 use:tooltip={helpCopy.seedStock.sowFromThis}
-                ><Sprout size={16} aria-hidden="true" />Sow from this</button
               >
+                <Sprout size={16} aria-hidden="true" />Sow from this
+              </button>
             {/if}
             <button
               class="secondary"
               aria-expanded={expanded === item.id}
               onclick={() => (expanded = expanded === item.id ? "" : item.id)}
-              >More <ChevronDown size={16} aria-hidden="true" /></button
             >
+              More <ChevronDown size={16} aria-hidden="true" />
+            </button>
           </div>
           {#if expanded === item.id}
             <div class="more">
@@ -236,29 +241,33 @@
                   onclick={() =>
                     onOpenLifecycle({ kind: "seed-stock", id: item.id })}
                   use:tooltip={helpCopy.seedStock.openLifecycle}
-                  ><GitCommitVertical size={16} aria-hidden="true" />Open
-                  lifecycle</button
-                >{/if}
+                >
+                  <GitCommitVertical size={16} aria-hidden="true" />Open
+                  lifecycle
+                </button>{/if}
               {#if item.plantId && onOpenPlant}<button
                   class="secondary"
                   onclick={() => onOpenPlant(item.plantId!)}
                   use:tooltip={helpCopy.seedStock.plantInfo}
-                  ><Flower2 size={16} aria-hidden="true" />Plant info</button
-                >{/if}
+                >
+                  <Flower2 size={16} aria-hidden="true" />Plant info
+                </button>{/if}
               <button
                 class="secondary"
                 onclick={() => onDetail(item.id)}
                 use:tooltip={helpCopy.seedStock.openDetails}
-                >Open details<ArrowRight size={16} aria-hidden="true" /></button
               >
+                Open details<ArrowRight size={16} aria-hidden="true" />
+              </button>
               {#if active}<button
                   class="secondary"
                   onclick={() => onPutAway(item)}
-                  ><Box size={16} aria-hidden="true" />Put in a box</button
-                >{/if}
-              <button class="secondary" onclick={() => choosePhoto(item.id)}
-                ><Camera size={16} aria-hidden="true" />Add a photo</button
-              >
+                >
+                  <Box size={16} aria-hidden="true" />Put in a box
+                </button>{/if}
+              <button class="secondary" onclick={() => choosePhoto(item.id)}>
+                <Camera size={16} aria-hidden="true" />Add a photo
+              </button>
             </div>
           {/if}
         </li>

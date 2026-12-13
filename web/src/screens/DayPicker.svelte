@@ -102,8 +102,10 @@
         type="button"
         {disabled}
         aria-pressed={value === item.day}
-        onclick={() => pick(item.day)}>{item.words}</button
+        onclick={() => pick(item.day)}
       >
+        {item.words}
+      </button>
     {/each}
     <button
       type="button"
@@ -111,9 +113,10 @@
       aria-pressed={other && !!value}
       aria-expanded={open && !disabled}
       onclick={toggle}
-      ><CalendarDays size={18} aria-hidden="true" />
-      {other && value ? dayWords(value, now) : "Another day"}</button
     >
+      <CalendarDays size={18} aria-hidden="true" />
+      {other && value ? dayWords(value, now) : "Another day"}
+    </button>
   </div>
 
   {#if open && !disabled}
@@ -125,8 +128,9 @@
           aria-label="Previous month"
           disabled={!canGoBack}
           onclick={() => (shown = addMonths(shown, -1))}
-          ><ChevronLeft size={20} /></button
         >
+          <ChevronLeft size={20} />
+        </button>
         <span class="calendar-month" aria-live="polite">
           <select
             aria-label="Month"
@@ -163,14 +167,15 @@
           aria-label="Next month"
           disabled={!canGoOn}
           onclick={() => (shown = addMonths(shown, 1))}
-          ><ChevronRight size={20} /></button
         >
+          <ChevronRight size={20} />
+        </button>
       </div>
       <div class="calendar-grid">
         {#each weekdays as weekday (weekday)}
-          <span class="calendar-weekday" aria-hidden="true"
-            >{weekday.slice(0, 1)}</span
-          >
+          <span class="calendar-weekday" aria-hidden="true">
+            {weekday.slice(0, 1)}
+          </span>
         {/each}
         {#each grid as day, index (day ?? `blank-${index}`)}
           {#if day}
@@ -180,8 +185,10 @@
               aria-current={day === today ? "date" : undefined}
               aria-label={longDay(day)}
               disabled={!isWithin(day, min, max)}
-              onclick={() => pick(day)}>{Number(day.slice(8))}</button
+              onclick={() => pick(day)}
             >
+              {Number(day.slice(8))}
+            </button>
           {:else}
             <span></span>
           {/if}

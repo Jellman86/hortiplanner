@@ -37,8 +37,10 @@
         onclick={() => {
           understood();
           onMore();
-        }}>What is sent and what is kept</button
+        }}
       >
+        What is sent and what is kept
+      </button>
     </div>
   </div>
 {/if}

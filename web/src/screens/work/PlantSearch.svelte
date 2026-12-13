@@ -208,23 +208,23 @@
           onclick={() => {
             byHandProblem = "";
             byHand = false;
-          }}>Search instead</button
+          }}
         >
+          Search instead
+        </button>
       </div>
     </div>
   {:else}
     <form class="stack" onsubmit={finishByHand}>
       <label>Common name <input bind:value={commonName} required /></label>
       <label>Variety (if there is one) <input bind:value={variety} /></label>
-      <label
-        >Botanical name (if you know it) <input
-          bind:value={botanicalName}
-        /></label
-      >
+      <label>
+        Botanical name (if you know it) <input bind:value={botanicalName} />
+      </label>
       <button type="submit">Next</button>
-      <button type="button" class="secondary" onclick={() => (byHand = false)}
-        >Search instead</button
-      >
+      <button type="button" class="secondary" onclick={() => (byHand = false)}>
+        Search instead
+      </button>
     </form>
   {/if}
 {:else}
@@ -319,9 +319,9 @@
       <p class="muted">Nothing found for “{query.trim()}”.</p>
     {/if}
     {#if !speciesOnly}
-      <button type="button" class="secondary" onclick={startByHand}
-        >Not listed? Add it by hand</button
-      >
+      <button type="button" class="secondary" onclick={startByHand}>
+        Not listed? Add it by hand
+      </button>
     {/if}
   {/if}
 {/if}

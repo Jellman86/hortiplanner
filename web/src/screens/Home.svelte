@@ -1517,16 +1517,17 @@
 
         {#if backupStopped}
           <div class="card problem" role="alert">
-            <span
-              >{backupNeverReported
+            <span>
+              {backupNeverReported
                 ? "Hortiplanner has never heard from the backups. Please check that the nursery's records are being backed up."
-                : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}</span
-            >
+                : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}
+            </span>
             <button
               class="secondary"
               onclick={() => (view = { name: "settings", page: "data" })}
-              >See backups</button
             >
+              See backups
+            </button>
           </div>
         {/if}
 
@@ -1548,21 +1549,18 @@
               {#if item.request}
                 <button onclick={() => retry(item.eventId)}>Try again</button>
               {/if}
-              <button class="secondary" onclick={() => dismiss(item.eventId)}
-                >Forget it</button
-              >
+              <button class="secondary" onclick={() => dismiss(item.eventId)}>
+                Forget it
+              </button>
             </div>
           </div>
         {/each}
 
         {#if done}
           <div class="card done" role="status">
-            <strong class="done-heading"
-              ><CircleCheck
-                size={22}
-                aria-hidden="true"
-              />{done.message}</strong
-            >
+            <strong class="done-heading">
+              <CircleCheck size={22} aria-hidden="true" />{done.message}
+            </strong>
             {#if done.madeTrays}
               <ul class="made-trays">
                 {#each done.madeTrays as made (made.eventId)}
@@ -1587,9 +1585,9 @@
                 onPrinted={() => scanBox?.focus()}
               />
             {/if}
-            <button class="secondary" disabled={undoing} onclick={undoDone}
-              >Undo</button
-            >
+            <button class="secondary" disabled={undoing} onclick={undoDone}>
+              Undo
+            </button>
           </div>
         {/if}
         {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
@@ -1646,8 +1644,9 @@
                     aria-label="Use camera"
                     use:tooltip={helpCopy.home.camera}
                     onclick={() => (view = { name: "camera" })}
-                    ><CameraIcon size={20} aria-hidden="true" /></button
                   >
+                    <CameraIcon size={20} aria-hidden="true" />
+                  </button>
                 {/if}
               </div>
               <button type="submit">Open this label</button>
@@ -1662,15 +1661,17 @@
               class="secondary"
               use:tooltip={helpCopy.home.moveMany}
               onclick={() => (view = { name: "moveMany" })}
-              ><Move size={18} aria-hidden="true" /> Move several trays</button
             >
+              <Move size={18} aria-hidden="true" /> Move several trays
+            </button>
             {#if !atBench}
               <button
                 class="secondary"
                 use:tooltip={helpCopy.home.printSheets}
                 onclick={() => (view = { name: "labelSheets" })}
-                ><Printer size={18} aria-hidden="true" /> Print labels on A4</button
               >
+                <Printer size={18} aria-hidden="true" /> Print labels on A4
+              </button>
             {/if}
 
             {#if atBench}
@@ -1678,18 +1679,22 @@
                 class="secondary"
                 onclick={() =>
                   (view = { name: "manage", section: "lifecycles" })}
-                >Production</button
               >
+                Production
+              </button>
               <button
                 class="secondary"
                 onclick={() =>
                   (view = { name: "manage", section: "seed-stock" })}
-                >Seed store</button
               >
+                Seed store
+              </button>
               <button
                 class="secondary"
-                onclick={() => (view = { name: "plants" })}>Plants</button
+                onclick={() => (view = { name: "plants" })}
               >
+                Plants
+              </button>
             {/if}
           </div>
         </section>
@@ -1710,16 +1715,17 @@
                 <span>{describeRecent(action)}</span>
                 <div class="row">
                   {#if repeatOf(action)}
-                    <button class="link-button" onclick={() => repeat(action)}
-                      ><Repeat size={16} aria-hidden="true" /> Do it again</button
-                    >
+                    <button class="link-button" onclick={() => repeat(action)}>
+                      <Repeat size={16} aria-hidden="true" /> Do it again
+                    </button>
                   {/if}
                   {#if canUndo(action.type, action.details)}
                     <button
                       class="link-button"
                       onclick={() => undoRecent(action)}
-                      ><Undo2 size={16} aria-hidden="true" /> Undo</button
                     >
+                      <Undo2 size={16} aria-hidden="true" /> Undo
+                    </button>
                   {/if}
                 </div>
               </div>
@@ -1811,8 +1817,10 @@
               }}
             >
               <Sparkles size={17} aria-hidden="true" /><span
-                class="topbar-words">Ask Hortiplanner</span
+                class="topbar-words"
               >
+                Ask Hortiplanner
+              </span>
             </button>
           {/if}
           <button

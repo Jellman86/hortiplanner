@@ -110,10 +110,13 @@
             aria-label="Remove photo"
             title="Remove photo"
             onclick={() => remove(photoId)}
-            ><Trash2 size={16} aria-hidden="true" /><span
-              class={gallery ? undefined : "visually-hidden"}>Remove</span
-            ></button
           >
+            <Trash2 size={16} aria-hidden="true" /><span
+              class={gallery ? undefined : "visually-hidden"}
+            >
+              Remove
+            </span>
+          </button>
         {/if}
         {#if askAbout}
           <AskAboutButton

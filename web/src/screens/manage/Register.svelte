@@ -152,9 +152,9 @@
           </span>
           <div class="register-operator-titles">
             <span class="kicker-with-help">
-              <span class="register-operator-kicker"
-                >APHA professional operator</span
-              >
+              <span class="register-operator-kicker">
+                APHA professional operator
+              </span>
               <HelpTip
                 topic="APHA operator registration"
                 text={helpCopy.terms.operatorRegistration}
@@ -223,10 +223,9 @@
           Passports issued
         </span>
         <strong class="register-kpi-value">{register.issued.length}</strong>
-        <span class="register-kpi-note"
-          >{countWords(register.issued.length, "passport", "passports")} in these
-          dates</span
-        >
+        <span class="register-kpi-note">
+          {countWords(register.issued.length, "passport", "passports")} in these dates
+        </span>
       </button>
 
       <button
@@ -240,10 +239,10 @@
           Passports received
         </span>
         <strong class="register-kpi-value">{register.received.length}</strong>
-        <span class="register-kpi-note"
-          >{countWords(register.received.length, "passport", "passports")} in these
-          dates</span
-        >
+        <span class="register-kpi-note">
+          {countWords(register.received.length, "passport", "passports")} in these
+          dates
+        </span>
       </button>
 
       <button
@@ -256,16 +255,16 @@
           <ClipboardCheck size={17} aria-hidden="true" />
           Examinations
         </span>
-        <strong class="register-kpi-value"
-          >{register.examinations.length}</strong
-        >
-        <span class="register-kpi-note"
-          >{countWords(
+        <strong class="register-kpi-value">
+          {register.examinations.length}
+        </strong>
+        <span class="register-kpi-note">
+          {countWords(
             register.examinations.length,
             "examination",
             "examinations",
-          )} in these dates</span
-        >
+          )} in these dates
+        </span>
       </button>
     </div>
   {/if}
@@ -289,19 +288,19 @@
     </div>
 
     <form class="register-span" onsubmit={show}>
-      <label class="register-date-field"
-        >From <input type="date" bind:value={from} max={to} required /></label
-      >
-      <label class="register-date-field"
-        >To <input type="date" bind:value={to} min={from} required /></label
-      >
+      <label class="register-date-field">
+        From <input type="date" bind:value={from} max={to} required />
+      </label>
+      <label class="register-date-field">
+        To <input type="date" bind:value={to} min={from} required />
+      </label>
       <div class="register-span-actions">
-        <button type="submit" class="secondary" disabled={busy}
-          ><RefreshCw size={16} aria-hidden="true" /> Show these dates</button
-        >
-        <button type="button" class="secondary" onclick={() => window.print()}
-          ><Printer size={16} aria-hidden="true" /> Print the register</button
-        >
+        <button type="submit" class="secondary" disabled={busy}>
+          <RefreshCw size={16} aria-hidden="true" /> Show these dates
+        </button>
+        <button type="button" class="secondary" onclick={() => window.print()}>
+          <Printer size={16} aria-hidden="true" /> Print the register
+        </button>
       </div>
     </form>
   </div>
@@ -322,9 +321,9 @@
         <div class="register-heading-title">
           <Send size={18} aria-hidden="true" class="register-section-icon" />
           <h2 id="register-issued">Passports issued</h2>
-          <span class="register-count-pill"
-            >{countWords(register.issued.length, "passport", "passports")}</span
-          >
+          <span class="register-count-pill">
+            {countWords(register.issued.length, "passport", "passports")}
+          </span>
           <HelpTip
             topic="issued plant passports"
             text={helpCopy.terms.issuedPassports}
@@ -335,8 +334,9 @@
             class="small-button no-print"
             href={csvLink("issued", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)
+          </a>
         {/if}
       </div>
 
@@ -364,31 +364,32 @@
         <div class="narrow-only stack">
           {#each register.issued as row (row.id)}
             <div class="register-row-card">
-              <strong
-                >{dayLabel(row.issuedOn)}: {row.quantity} to {row.issuedTo}</strong
-              >
+              <strong>
+                {dayLabel(row.issuedOn)}: {row.quantity} to {row.issuedTo}
+              </strong>
               <span>{row.plantName}, {row.partA}</span>
-              <span class="muted"
-                >B {row.partB} · C {row.partC} · D {row.partD}</span
-              >
-              {#if row.consignmentNumber}<span class="muted"
-                  >Consignment {row.consignmentNumber}, package {row.packageNumber}</span
-                >{/if}
+              <span class="muted">
+                B {row.partB} · C {row.partC} · D {row.partD}
+              </span>
+              {#if row.consignmentNumber}<span class="muted">
+                  Consignment {row.consignmentNumber}, package {row.packageNumber}
+                </span>{/if}
               <span class="muted">{issuedOrigin(row)}</span>
-              {#if row.examinedAt}<span class="muted"
-                  >Examined {momentLabel(row.examinedAt)} by {row.examinedBy}: {row.findings}</span
-                >{/if}
-              {#if row.boughtFrom}<span class="muted"
-                  >Bought from {row.boughtFrom}{row.supplierPassportCodes
+              {#if row.examinedAt}<span class="muted">
+                  Examined {momentLabel(row.examinedAt)} by {row.examinedBy}: {row.findings}
+                </span>{/if}
+              {#if row.boughtFrom}<span class="muted">
+                  Bought from {row.boughtFrom}{row.supplierPassportCodes
                     ? `, passport ${row.supplierPassportCodes}`
-                    : ""}</span
-                >{/if}
+                    : ""}
+                </span>{/if}
               {#if row.batchId}
                 <button
                   class="link-button"
                   onclick={() => onTrace(row.batchId!)}
-                  >Trace batch {row.batchCode}</button
                 >
+                  Trace batch {row.batchCode}
+                </button>
               {:else}
                 <span class="muted">Held in seed stock</span>
               {/if}
@@ -414,41 +415,48 @@
               {#each register.issued as row (row.id)}
                 <tr>
                   <td class="nowrap">{dayLabel(row.issuedOn)}</td>
-                  <td
-                    >{row.issuedTo}{#if row.consignmentNumber}<span
+                  <td>
+                    {row.issuedTo}{#if row.consignmentNumber}<span
                         class="muted cell-note"
-                        >Consignment {row.consignmentNumber}, package {row.packageNumber}</span
-                      >{/if}</td
-                  >
+                      >
+                        Consignment {row.consignmentNumber}, package {row.packageNumber}
+                      </span>{/if}
+                  </td>
                   <td class="numeric">{row.quantity}</td>
-                  <td
-                    >{row.plantName}<span class="muted cell-note"
-                      ><em>{row.partA}</em></span
-                    ></td
-                  >
-                  <td
-                    >{row.partB} · {row.partC} · {row.partD}<span
-                      class="muted cell-note">{issuedOrigin(row)}</span
-                    ></td
-                  >
-                  <td
-                    >{#if row.examinedAt}{momentLabel(row.examinedAt)}, {row.examinedBy}<span
-                        class="muted cell-note">{row.findings}</span
-                      >{/if}</td
-                  >
-                  <td
-                    >{row.boughtFrom ?? ""}{#if row.supplierPassportCodes}<span
+                  <td>
+                    {row.plantName}<span class="muted cell-note">
+                      <em>{row.partA}</em>
+                    </span>
+                  </td>
+                  <td>
+                    {row.partB} · {row.partC} · {row.partD}<span
+                      class="muted cell-note"
+                    >
+                      {issuedOrigin(row)}
+                    </span>
+                  </td>
+                  <td>
+                    {#if row.examinedAt}{momentLabel(row.examinedAt)}, {row.examinedBy}<span
                         class="muted cell-note"
-                        >Passport {row.supplierPassportCodes}</span
-                      >{/if}</td
-                  >
+                      >
+                        {row.findings}
+                      </span>{/if}
+                  </td>
+                  <td>
+                    {row.boughtFrom ?? ""}{#if row.supplierPassportCodes}<span
+                        class="muted cell-note"
+                      >
+                        Passport {row.supplierPassportCodes}
+                      </span>{/if}
+                  </td>
                   <td>
                     {#if row.batchId}
                       <button
                         class="link-button"
                         onclick={() => onTrace(row.batchId!)}
-                        >{row.batchCode}</button
                       >
+                        {row.batchCode}
+                      </button>
                     {:else}
                       <span class="muted">Seed stock</span>
                     {/if}
@@ -470,13 +478,9 @@
         <div class="register-heading-title">
           <Inbox size={18} aria-hidden="true" class="register-section-icon" />
           <h2 id="register-received">Passports received</h2>
-          <span class="register-count-pill"
-            >{countWords(
-              register.received.length,
-              "passport",
-              "passports",
-            )}</span
-          >
+          <span class="register-count-pill">
+            {countWords(register.received.length, "passport", "passports")}
+          </span>
           <HelpTip
             topic="received plant passports"
             text={helpCopy.terms.receivedPassports}
@@ -487,8 +491,9 @@
             class="small-button no-print"
             href={csvLink("received", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)
+          </a>
         {/if}
       </div>
 
@@ -508,20 +513,21 @@
             <div class="register-row-card">
               <strong>{dayLabel(row.receivedOn)}: from {row.supplier}</strong>
               <span>{row.plantName}, {row.partA}</span>
-              <span class="muted"
-                >B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
+              <span class="muted">
+                B {row.partB}{row.partC ? ` · C ${row.partC}` : ""} · D {row.partD}{row.partE
                   ? ` · E ${row.partE}`
-                  : ""}</span
-              >
-              <span class="muted"
-                >{receivedStatus(row.status)}. Recorded by {row.recordedBy}.</span
-              >
+                  : ""}
+              </span>
+              <span class="muted">
+                {receivedStatus(row.status)}. Recorded by {row.recordedBy}.
+              </span>
               {#if row.batchId}
                 <button
                   class="link-button"
                   onclick={() => onTrace(row.batchId!)}
-                  >Trace batch {row.batchCode}</button
                 >
+                  Trace batch {row.batchCode}
+                </button>
               {:else}
                 <span class="muted">Held in seed stock</span>
               {/if}
@@ -545,34 +551,36 @@
               {#each register.received as row (row.id)}
                 <tr>
                   <td class="nowrap">{dayLabel(row.receivedOn)}</td>
-                  <td
-                    >{row.supplier}{#if row.supplierRegistration}<span
+                  <td>
+                    {row.supplier}{#if row.supplierRegistration}<span
                         class="muted cell-note"
-                        >Registration {row.supplierRegistration}</span
-                      >{/if}</td
-                  >
-                  <td
-                    >{row.plantName}<span class="muted cell-note"
-                      ><em>{row.partA}</em></span
-                    ></td
-                  >
-                  <td
-                    >{row.partB} · {row.partC ?? "none"} · {row.partD}{row.partE
+                      >
+                        Registration {row.supplierRegistration}
+                      </span>{/if}
+                  </td>
+                  <td>
+                    {row.plantName}<span class="muted cell-note">
+                      <em>{row.partA}</em>
+                    </span>
+                  </td>
+                  <td>
+                    {row.partB} · {row.partC ?? "none"} · {row.partD}{row.partE
                       ? ` · ${row.partE}`
-                      : ""}</td
-                  >
-                  <td
-                    >{receivedStatus(row.status)}<span class="muted cell-note"
-                      >Recorded by {row.recordedBy}</span
-                    ></td
-                  >
+                      : ""}
+                  </td>
+                  <td>
+                    {receivedStatus(row.status)}<span class="muted cell-note">
+                      Recorded by {row.recordedBy}
+                    </span>
+                  </td>
                   <td>
                     {#if row.batchId}
                       <button
                         class="link-button"
                         onclick={() => onTrace(row.batchId!)}
-                        >{row.batchCode}</button
                       >
+                        {row.batchCode}
+                      </button>
                     {:else}
                       <span class="muted">Seed stock</span>
                     {/if}
@@ -598,13 +606,13 @@
             class="register-section-icon"
           />
           <h2 id="register-examinations">Examinations</h2>
-          <span class="register-count-pill"
-            >{countWords(
+          <span class="register-count-pill">
+            {countWords(
               register.examinations.length,
               "examination",
               "examinations",
-            )}</span
-          >
+            )}
+          </span>
           <HelpTip topic="examinations" text={helpCopy.terms.examinations} />
         </div>
         {#if register.examinations.length > 0}
@@ -612,8 +620,9 @@
             class="small-button no-print"
             href={csvLink("examinations", register.from, register.to)}
             download
-            ><Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)</a
           >
+            <Download size={16} aria-hidden="true" /> Download as a spreadsheet (CSV)
+          </a>
         {/if}
       </div>
 
@@ -639,19 +648,19 @@
         <div class="narrow-only stack">
           {#each register.examinations as row (row.id)}
             <div class="register-row-card">
-              <strong
-                >{momentLabel(row.examinedAt)}{row.trayCode
+              <strong>
+                {momentLabel(row.examinedAt)}{row.trayCode
                   ? `, tray ${row.trayCode}`
-                  : ""}</strong
-              >
+                  : ""}
+              </strong>
               <span>{row.findings}</span>
-              <span class="muted"
-                >By {row.examinedBy}{row.forPassport
+              <span class="muted">
+                By {row.examinedBy}{row.forPassport
                   ? ", before issuing a passport"
                   : ""}.{row.batchCodes.length > 0
                   ? ` Batches in the tray: ${row.batchCodes.join(", ")}.`
-                  : ""}</span
-              >
+                  : ""}
+              </span>
             </div>
           {/each}
         </div>
@@ -676,11 +685,11 @@
                   <td>{row.batchCodes.join(", ")}</td>
                   <td>{row.examinedBy}</td>
                   <td>{row.findings}</td>
-                  <td
-                    >{row.forPassport
+                  <td>
+                    {row.forPassport
                       ? "Before issuing a passport"
-                      : "A routine check"}</td
-                  >
+                      : "A routine check"}
+                  </td>
                 </tr>
               {/each}
             </tbody>

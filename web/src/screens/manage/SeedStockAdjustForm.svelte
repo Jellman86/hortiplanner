@@ -180,8 +180,9 @@
 
   <p class="muted" style="margin: 0">
     New remaining balance:
-    <strong>{formatSeedAmount(Math.max(0, previewRemaining), unit)}</strong
-    >{#if previewRemaining < 0}
+    <strong>
+      {formatSeedAmount(Math.max(0, previewRemaining), unit)}
+    </strong>{#if previewRemaining < 0}
       (cannot go below 0){/if}
   </p>
 

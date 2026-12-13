@@ -242,9 +242,9 @@
           <section class="needs-group" aria-labelledby="needs-urgent-heading">
             <div class="needs-group-head">
               <h2 id="needs-urgent-heading">Needs attention</h2>
-              <span class="needs-group-count" aria-hidden="true"
-                >{urgentAlerts.length}</span
-              >
+              <span class="needs-group-count" aria-hidden="true">
+                {urgentAlerts.length}
+              </span>
             </div>
             <div class="needs-list">
               {#each urgentAlerts as alert (alert.kind)}
@@ -256,9 +256,9 @@
           <section class="needs-group" aria-labelledby="needs-tidy-heading">
             <div class="needs-group-head">
               <h2 id="needs-tidy-heading">Housekeeping</h2>
-              <span class="needs-group-count" aria-hidden="true"
-                >{tidyAlerts.length}</span
-              >
+              <span class="needs-group-count" aria-hidden="true">
+                {tidyAlerts.length}
+              </span>
             </div>
             <div class="needs-list">
               {#each tidyAlerts as alert (alert.kind)}

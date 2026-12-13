@@ -138,11 +138,9 @@
                 href="https://openrouter.ai"
                 target="_blank"
                 rel="noopener"
-                >Go to OpenRouter <ExternalLink
-                  size={16}
-                  aria-hidden="true"
-                /></a
               >
+                Go to OpenRouter <ExternalLink size={16} aria-hidden="true" />
+              </a>
             </li>
             <li>
               Create a key, and give it a monthly limit you're happy with.
@@ -150,23 +148,24 @@
             <li>Paste it here. It's kept encrypted and never shown again.</li>
           </ol>
         </details>
-        <label
-          >Key <input
+        <label>
+          Key <input
             bind:value={key}
             type="password"
             autocomplete="off"
             placeholder={settings?.hasKey
               ? "Saved. Leave blank to keep it."
               : "sk-or-…"}
-          /></label
-        >
+          />
+        </label>
         {#if settings?.hasKey}
           <button
             type="button"
             class="link-button"
             onclick={() => save(null, true)}
-            ><Trash2 size={16} aria-hidden="true" />Take the key away</button
           >
+            <Trash2 size={16} aria-hidden="true" />Take the key away
+          </button>
         {/if}
       </div>
 
@@ -207,15 +206,16 @@
             {#each settings.people as person, index (index)}
               <li>
                 <strong>{person.name}</strong>
-                <span
-                  >{dollars(Number(person.thisMonth))} this month{Number(
+                <span>
+                  {dollars(Number(person.thisMonth))} this month{Number(
                     person.thisMonthQuestions,
                   ) > 0
                     ? `, ${person.thisMonthQuestions} ${Number(person.thisMonthQuestions) === 1 ? "question" : "questions"}`
-                    : ""}</span
-                >
-                <span class="muted">{dollars(Number(person.inAll))} in all</span
-                >
+                    : ""}
+                </span>
+                <span class="muted">
+                  {dollars(Number(person.inAll))} in all
+                </span>
               </li>
             {/each}
           </ul>
@@ -247,16 +247,13 @@
         </p>
       {/if}
       <div class="field-grid">
-        <label
-          >Find <input
-            bind:value={filter}
-            placeholder="claude, gemini, gpt…"
-          /></label
-        >
-        <label class="tick"
-          ><input type="checkbox" bind:checked={photosOnly} /> Only ones that read
-          photos</label
-        >
+        <label>
+          Find <input bind:value={filter} placeholder="claude, gemini, gpt…" />
+        </label>
+        <label class="tick">
+          <input type="checkbox" bind:checked={photosOnly} /> Only ones that read
+          photos
+        </label>
       </div>
       <div class="model-list" role="radiogroup" aria-label="Model">
         {#each shown.slice(0, 60) as item (item.id)}
@@ -269,9 +266,9 @@
             />
             <span class="stack tight">
               <strong>{item.name}</strong>
-              <span class="muted"
-                >{price(item)}{item.readsImages ? " · reads photos" : ""}</span
-              >
+              <span class="muted">
+                {price(item)}{item.readsImages ? " · reads photos" : ""}
+              </span>
             </span>
           </label>
         {:else}

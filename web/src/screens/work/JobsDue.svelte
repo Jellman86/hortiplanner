@@ -104,10 +104,10 @@
           <span class="muted">{alert.why}</span>
         </div>
       </div>
-      <button class="secondary" onclick={() => onGo(alert.where)}
-        >Go to {placeNames[alert.where] ?? alert.where}
-        <ArrowRight size={16} aria-hidden="true" /></button
-      >
+      <button class="secondary" onclick={() => onGo(alert.where)}>
+        Go to {placeNames[alert.where] ?? alert.where}
+        <ArrowRight size={16} aria-hidden="true" />
+      </button>
     </div>
   {/each}
 {/if}
@@ -115,9 +115,13 @@
 {#if lastDone}
   <p class="card done row" role="status">
     <span class="grow">{lastDone.title} is done.</span>
-    <button class="link-button" disabled={busyId === lastDone.id} onclick={undo}
-      ><Undo2 size={16} aria-hidden="true" />Undo</button
+    <button
+      class="link-button"
+      disabled={busyId === lastDone.id}
+      onclick={undo}
     >
+      <Undo2 size={16} aria-hidden="true" />Undo
+    </button>
   </p>
 {/if}
 {#if problem && due.length === 0}<p class="problem" role="alert">
@@ -132,31 +136,33 @@
     <div class="card recent">
       <span class="plant-names">
         <strong>{job.title}</strong>
-        <em
-          >{job.locationName ? `${job.locationName} · ` : ""}{Number(
+        <em>
+          {job.locationName ? `${job.locationName} · ` : ""}{Number(
             job.daysLate,
           ) > 0
             ? `${job.daysLate} day${Number(job.daysLate) === 1 ? "" : "s"} late`
             : "Due today"}{job.lastDoneOn
             ? ` · last done ${dayLabel(job.lastDoneOn)}${job.lastDoneBy ? ` by ${job.lastDoneBy}` : ""}`
-            : ""}</em
-        >
+            : ""}
+        </em>
         {#if job.notes}<span class="job-notes">{job.notes}</span>{/if}
       </span>
       <div class="row">
         <button
           class="secondary"
           disabled={busyId === job.id}
-          onclick={() => done(job)}>Done</button
+          onclick={() => done(job)}
         >
+          Done
+        </button>
       </div>
     </div>
   {/each}
   {#if owner && onAllJobs}
     <div>
-      <button class="secondary" onclick={onAllJobs}
-        ><ClipboardList size={16} aria-hidden="true" /> See all the jobs</button
-      >
+      <button class="secondary" onclick={onAllJobs}>
+        <ClipboardList size={16} aria-hidden="true" /> See all the jobs
+      </button>
     </div>
   {/if}
 {/if}

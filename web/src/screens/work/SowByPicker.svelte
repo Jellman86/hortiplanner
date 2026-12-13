@@ -48,8 +48,8 @@
   <legend class="field-label">Sow by or use by, from the packet</legend>
   {@render children?.()}
   <div class="sow-by-fields">
-    <label
-      >Month <select
+    <label>
+      Month <select
         value={parts?.month ?? ""}
         onchange={(event) =>
           set(
@@ -61,10 +61,10 @@
         {#each months as name, index (name)}
           <option value={index + 1}>{name}</option>
         {/each}
-      </select></label
-    >
-    <label
-      >Year <select
+      </select>
+    </label>
+    <label>
+      Year <select
         value={parts?.year ?? ""}
         disabled={!parts}
         onchange={(event) =>
@@ -74,7 +74,7 @@
         {#each years as year (year)}
           <option value={year}>{year}</option>
         {/each}
-      </select></label
-    >
+      </select>
+    </label>
   </div>
 </fieldset>

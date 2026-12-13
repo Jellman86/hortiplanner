@@ -62,17 +62,18 @@
     {invalidEntry != null ? "–" : value}
   </p>
   <div class="stepper-buttons">
-    <button type="button" class="secondary" onclick={() => change(-10)}
-      >−10</button
-    >
-    <button type="button" class="secondary" onclick={() => change(-1)}
-      >−1</button
-    >
-    <button type="button" class="secondary" onclick={() => change(1)}>+1</button
-    >
-    <button type="button" class="secondary" onclick={() => change(10)}
-      >+10</button
-    >
+    <button type="button" class="secondary" onclick={() => change(-10)}>
+      −10
+    </button>
+    <button type="button" class="secondary" onclick={() => change(-1)}>
+      −1
+    </button>
+    <button type="button" class="secondary" onclick={() => change(1)}>
+      +1
+    </button>
+    <button type="button" class="secondary" onclick={() => change(10)}>
+      +10
+    </button>
   </div>
   {#if typing || invalidEntry != null}
     <label>
@@ -95,9 +96,9 @@
       </p>
     {/if}
   {:else}
-    <button type="button" class="link-button" onclick={() => (typing = true)}
-      >Type a number instead</button
-    >
+    <button type="button" class="link-button" onclick={() => (typing = true)}>
+      Type a number instead
+    </button>
   {/if}
   {#if presets.length > 0}
     <div class="row">
@@ -107,8 +108,10 @@
         <button
           type="button"
           class="secondary"
-          onclick={() => choose(preset.value)}>{preset.label}</button
+          onclick={() => choose(preset.value)}
         >
+          {preset.label}
+        </button>
       {/each}
     </div>
   {/if}

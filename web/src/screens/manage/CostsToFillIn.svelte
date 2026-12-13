@@ -244,11 +244,11 @@
       figures.
     </p>
     <p>
-      <strong
-        >{batches.length === 1
+      <strong>
+        {batches.length === 1
           ? "1 batch has no cost yet."
-          : `${batches.length} batches have no cost yet.`}</strong
-      >
+          : `${batches.length} batches have no cost yet.`}
+      </strong>
     </p>
     <!-- One row for each batch on a desk, lined up, and a card for each on a phone. -->
     <ul class="plain-list cost-rows">
@@ -269,9 +269,9 @@
             aria-labelledby="cost-{batch.batchId}"
             onsubmit={(event) => saveAmount(event, batch)}
           >
-            <label for="cost-amount-{batch.batchId}"
-              >What the {materialWord(batch.source)} cost, with VAT (£)</label
-            >
+            <label for="cost-amount-{batch.batchId}">
+              What the {materialWord(batch.source)} cost, with VAT (£)
+            </label>
             <div class="cost-entry">
               <input
                 id="cost-amount-{batch.batchId}"
@@ -285,9 +285,9 @@
                   ? `cost-problem-${batch.batchId}`
                   : undefined}
               />
-              <button type="submit" disabled={busy}
-                ><Check size={16} aria-hidden="true" /> Save the cost</button
-              >
+              <button type="submit" disabled={busy}>
+                <Check size={16} aria-hidden="true" /> Save the cost
+              </button>
             </div>
             {#if problems[batch.batchId]}<p
                 class="problem"
@@ -318,23 +318,25 @@
                   batch,
                   { answer: "Free" },
                   `Batch ${batch.traceabilityCode} is saved as costing nothing.`,
-                )}><Gift size={16} aria-hidden="true" /> It cost nothing</button
+                )}
             >
+              <Gift size={16} aria-hidden="true" /> It cost nothing
+            </button>
             <button
               type="button"
               class="link-button"
               disabled={busy}
               onclick={() => notKnown(batch)}
-              ><CircleHelp size={16} aria-hidden="true" /> I don't know</button
             >
+              <CircleHelp size={16} aria-hidden="true" /> I don't know
+            </button>
           </div>
         </li>
       {/each}
     </ul>
-    <button type="button" class="secondary" disabled={busy} onclick={noneKnown}
-      ><CircleHelp size={16} aria-hidden="true" /> I don't know what any of these
-      cost</button
-    >
+    <button type="button" class="secondary" disabled={busy} onclick={noneKnown}>
+      <CircleHelp size={16} aria-hidden="true" /> I don't know what any of these cost
+    </button>
   {/if}
 </main>
 

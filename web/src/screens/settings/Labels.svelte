@@ -172,9 +172,9 @@
     printed after you save it. Which printer prints each kind is set under
     Printers.
   </p>
-  <button class="link-button" onclick={onPrinters}
-    ><ArrowRight size={16} aria-hidden="true" />Go to Printers</button
-  >
+  <button class="link-button" onclick={onPrinters}>
+    <ArrowRight size={16} aria-hidden="true" />Go to Printers
+  </button>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
@@ -184,8 +184,10 @@
         <button
           class:secondary={kind !== item.kind}
           aria-pressed={kind === item.kind}
-          onclick={() => (kind = item.kind)}>{item.label}</button
+          onclick={() => (kind = item.kind)}
         >
+          {item.label}
+        </button>
       {/each}
     </div>
 
@@ -202,19 +204,17 @@
               onchange={(event) => choosePreset(event.currentTarget.value)}
             >
               {#each about.sizes as preset, index (sizeLabel(preset))}
-                <option value={sizeLabel(preset)}
-                  >{sizeLabel(preset)}{index === 0
-                    ? " (suggested)"
-                    : ""}</option
-                >
+                <option value={sizeLabel(preset)}>
+                  {sizeLabel(preset)}{index === 0 ? " (suggested)" : ""}
+                </option>
               {/each}
               <option value="own">Another size…</option>
             </select>
           </label>
           {#if custom}
             <div class="field-grid">
-              <label
-                >Width (mm) <input
+              <label>
+                Width (mm) <input
                   type="number"
                   inputmode="numeric"
                   min={smallestSize}
@@ -225,10 +225,10 @@
                       ...style,
                       widthMm: Number(event.currentTarget.value),
                     })}
-                /></label
-              >
-              <label
-                >Height (mm) <input
+                />
+              </label>
+              <label>
+                Height (mm) <input
                   type="number"
                   inputmode="numeric"
                   min={smallestSize}
@@ -239,8 +239,8 @@
                       ...style,
                       heightMm: Number(event.currentTarget.value),
                     })}
-                /></label
-              >
+                />
+              </label>
             </div>
             <p class="muted">
               Measure one label, not the backing paper. Width is across the
@@ -262,8 +262,9 @@
                   aria-pressed={style.layout === item.layout}
                   onclick={() =>
                     (styles[kind] = { ...style, layout: item.layout })}
-                  >{item.label}</button
                 >
+                  {item.label}
+                </button>
               {/each}
             </div>
             <p class="muted">
@@ -293,34 +294,34 @@
               <p class="muted">
                 Add a logo under Nursery details for it to show on the label.
               </p>
-              <button class="link-button" onclick={onNurseryDetails}
-                ><ArrowRight size={16} aria-hidden="true" />Go to Nursery
-                details</button
-              >
+              <button class="link-button" onclick={onNurseryDetails}>
+                <ArrowRight size={16} aria-hidden="true" />Go to Nursery details
+              </button>
             {/if}
             {#if details && style.showNurseryName && !details.name}
               <p class="muted">
                 Fill in the nursery's name under Nursery details for it to show
                 on the label.
               </p>
-              <button class="link-button" onclick={onNurseryDetails}
-                ><ArrowRight size={16} aria-hidden="true" />Go to Nursery
-                details</button
-              >
+              <button class="link-button" onclick={onNurseryDetails}>
+                <ArrowRight size={16} aria-hidden="true" />Go to Nursery details
+              </button>
             {/if}
           </div>
 
           <div class="form-actions">
-            <button onclick={saveStyle} disabled={!!advice.problem}
-              >Save {about.label.toLowerCase()}</button
-            >
+            <button onclick={saveStyle} disabled={!!advice.problem}>
+              Save {about.label.toLowerCase()}
+            </button>
             {#if testLabel && !advice.problem}
               <a
                 class="button secondary"
                 href={testLabel}
                 target="_blank"
-                rel="noopener">Print a test label</a
+                rel="noopener"
               >
+                Print a test label
+              </a>
             {/if}
           </div>
           {#if changed}

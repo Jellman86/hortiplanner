@@ -252,9 +252,9 @@
       href="https://planthealthportal.defra.gov.uk/pests-and-diseases/reporting-a-pestdisease"
       target="_blank"
       rel="noopener"
-      ><ExternalLink size={16} aria-hidden="true" />Go to APHA reporting
-      guidance</a
     >
+      <ExternalLink size={16} aria-hidden="true" />Go to APHA reporting guidance
+    </a>
   </div>
 {/snippet}
 
@@ -317,22 +317,19 @@
                 aria-label="Use camera"
                 use:tooltip={helpCopy.home.camera}
                 onclick={() => (camera = true)}
-                ><CameraIcon size={20} aria-hidden="true" /></button
               >
+                <CameraIcon size={20} aria-hidden="true" />
+              </button>
             {/if}
-            <button type="submit" class="secondary" disabled={!code.trim()}
-              >Add this place</button
-            >
+            <button type="submit" class="secondary" disabled={!code.trim()}>
+              Add this place
+            </button>
           </div>
         </form>
-        <label
-          >No label? Find a place
-          <input
-            type="search"
-            bind:value={query}
-            placeholder="Place name"
-          /></label
-        >
+        <label>
+          No label? Find a place
+          <input type="search" bind:value={query} placeholder="Place name" />
+        </label>
       </div>
       {#if camera}<Camera
           onScan={scan}
@@ -355,8 +352,8 @@
               onchange={(event) =>
                 choose(place.id, event.currentTarget.checked)}
             />
-            <span
-              ><strong>{place.name}</strong>
+            <span>
+              <strong>{place.name}</strong>
               {#if parent}<small>Included with {parent.name}.</small>
               {:else if within}<small>In {within}</small>{/if}
             </span>
@@ -394,18 +391,18 @@
                 <strong>{check.labelCode}</strong>
                 <span class="muted">{check.placeName}</span>
                 {#if check.outcome !== "Clear"}
-                  <span class="finding"
-                    ><b
-                      >{check.outcome === "Suspected"
+                  <span class="finding">
+                    <b>
+                      {check.outcome === "Suspected"
                         ? "Suspected notifiable pest or disease:"
-                        : "Minor problem:"}</b
-                    >
-                    {check.findings}</span
-                  >
+                        : "Minor problem:"}
+                    </b>
+                    {check.findings}
+                  </span>
                 {/if}
-                {#if check.problem}<span class="finding problem"
-                    >{check.problem}</span
-                  >{/if}
+                {#if check.problem}<span class="finding problem">
+                    {check.problem}
+                  </span>{/if}
               </li>
             {/each}
           </ul>
@@ -436,13 +433,13 @@
       {:else if loaded && step === 2}
         <button onclick={next} disabled={!checks.length}>Next</button>
       {:else if loaded && step === 3}
-        <button onclick={save} disabled={busy || !checks.length}
-          >Save the check for {count}</button
-        >
+        <button onclick={save} disabled={busy || !checks.length}>
+          Save the check for {count}
+        </button>
       {/if}
-      <button class="secondary" onclick={onCancel} disabled={busy}
-        >Cancel</button
-      >
+      <button class="secondary" onclick={onCancel} disabled={busy}>
+        Cancel
+      </button>
     </div>
   </div>
 </main>

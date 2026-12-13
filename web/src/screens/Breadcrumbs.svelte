@@ -44,14 +44,17 @@
               onclick={(event) => {
                 event.preventDefault();
                 item.go?.();
-              }}>{item.label}</a
+              }}
             >
+              {item.label}
+            </a>
           {:else}
             <span
               class="crumb"
               aria-current={index === items.length - 1 ? "page" : undefined}
-              >{item.label}</span
             >
+              {item.label}
+            </span>
           {/if}
         </li>
       {/each}

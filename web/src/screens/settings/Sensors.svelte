@@ -162,9 +162,9 @@ automation:
         for this sensor, so keep it like a password.
       </p>
       <code class="sensor-key">{shown.key}</code>
-      <button class="secondary" onclick={() => copy(shown!.key)}
-        >Copy the key</button
-      >
+      <button class="secondary" onclick={() => copy(shown!.key)}>
+        Copy the key
+      </button>
       <details>
         <summary>For Home Assistant</summary>
         <p class="muted">
@@ -175,21 +175,25 @@ automation:
         <pre class="sensor-config">{homeAssistant(shown.key)}</pre>
         <button
           class="secondary"
-          onclick={() => copy(homeAssistant(shown!.key))}>Copy this</button
+          onclick={() => copy(homeAssistant(shown!.key))}
         >
+          Copy this
+        </button>
       </details>
       <p class="muted">
         Anything else sends a POST to /api/sensor-readings with the header
-        "Authorization: Bearer" and the key, and a body such as <code
-          >{example}</code
-        >. It can send up to one reading a minute.
+        "Authorization: Bearer" and the key, and a body such as <code>
+          {example}
+        </code>. It can send up to one reading a minute.
       </p>
       <button
         onclick={() => {
           shown = null;
           void attempt(load, setProblem);
-        }}>Done</button
+        }}
       >
+        Done
+      </button>
     </div>
   {/if}
 
@@ -199,28 +203,28 @@ automation:
         <h2 class="form-heading">
           {editing ? "Change the sensor" : "Add a sensor"}
         </h2>
-        <label
-          >Name <input
+        <label>
+          Name <input
             bind:value={form.name}
             required
             maxlength="100"
             placeholder="Greenhouse 1 sensor"
-          /></label
-        >
-        <label
-          >Place <select bind:value={form.locationId} required>
+          />
+        </label>
+        <label>
+          Place <select bind:value={form.locationId} required>
             <option value="">Choose…</option>
             {#each places as place (place.id)}
               <option value={place.id}>{place.label}</option>
             {/each}
-          </select></label
-        >
+          </select>
+        </label>
         <div class="row">
           <button type="submit">{editing ? "Save" : "Add this sensor"}</button>
           {#if editing}
-            <button type="button" class="secondary" onclick={reset}
-              >Cancel</button
-            >
+            <button type="button" class="secondary" onclick={reset}>
+              Cancel
+            </button>
           {/if}
         </div>
       </form>
@@ -234,9 +238,9 @@ automation:
         <div class="card stack tight">
           <strong>{sensor.name}</strong>
           <span>{placeName(sensor.locationId)}</span>
-          <span class={age?.stale ? "problem" : "muted"}
-            >{age ? `Last heard ${age.words}` : "Not heard from yet"}</span
-          >
+          <span class={age?.stale ? "problem" : "muted"}>
+            {age ? `Last heard ${age.words}` : "Not heard from yet"}
+          </span>
           <div class="row">
             <button
               class="link-button"
@@ -244,14 +248,16 @@ automation:
                 editing = sensor.id;
                 form = { name: sensor.name, locationId: sensor.locationId };
                 void showForm();
-              }}><Pencil size={16} aria-hidden="true" />Change</button
+              }}
             >
-            <button class="link-button" onclick={() => newKey(sensor)}
-              >Give it a new key</button
-            >
-            <button class="link-button" onclick={() => stop(sensor)}
-              ><Trash2 size={16} aria-hidden="true" />Stop using</button
-            >
+              <Pencil size={16} aria-hidden="true" />Change
+            </button>
+            <button class="link-button" onclick={() => newKey(sensor)}>
+              Give it a new key
+            </button>
+            <button class="link-button" onclick={() => stop(sensor)}>
+              <Trash2 size={16} aria-hidden="true" />Stop using
+            </button>
           </div>
         </div>
       {:else}

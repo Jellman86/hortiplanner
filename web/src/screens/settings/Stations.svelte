@@ -80,9 +80,9 @@
       {#each stations.filter((station) => !station.revoked) as station (station.id)}
         <div class="card">
           <strong>{station.name}</strong>
-          <button class="secondary" onclick={() => revoke(station)}
-            >Remove</button
-          >
+          <button class="secondary" onclick={() => revoke(station)}>
+            Remove
+          </button>
         </div>
       {/each}
     </section>
