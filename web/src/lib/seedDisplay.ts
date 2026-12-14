@@ -107,3 +107,18 @@ export function seedThumb(item: SeedStockItem, hasPlantPhoto = false) {
     ? plantThumbUrl(item.plantId)
     : null;
 }
+
+/** Short title printed on a kraft-paper seed packet sleeve: cultivar name if quoted, else a tidy plant name. */
+export function packetLabel(title: string): string {
+  const trimmed = title.trim();
+  const quoted = trimmed.match(/['‘’"]([^'‘’"]{2,})['‘’"]/);
+  if (quoted?.[1]) return quoted[1].trim();
+  return (
+    trimmed
+      .replace(
+        /\s*,?\s*(?:approx\.?\s*)?\d+(?:\.\d+)?\s*(?:seeds?|g|grams?|pkts?|packets?)\b.*$/i,
+        "",
+      )
+      .trim() || trimmed
+  );
+}

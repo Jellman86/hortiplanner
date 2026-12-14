@@ -1,6 +1,7 @@
 <script lang="ts">
+  import SeedPacketVisual from "./SeedPacketVisual.svelte";
   import SeedPhotos from "./SeedPhotos.svelte";
-  import { packetNames } from "../../lib/seedDisplay";
+  import { packetNames, seedThumb } from "../../lib/seedDisplay";
   import { describePage } from "../../lib/pageContext.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
@@ -98,8 +99,29 @@
 
   const todayIso = isoDay(new Date());
   const item = $derived(detail.item);
-  const names = $derived(packetNames(item));
+  const linkedPlant = $derived(
+    plants.find((plant) => plant.id === item.plantId),
+  );
+  const heroThumb = $derived(seedThumb(item, linkedPlant?.hasPhoto));
+  const names = $derived(
+    packetNames(item, item.botanicalName ?? linkedPlant?.botanicalName),
+  );
+  const used = $derived(Number(item.usedAmount));
+  const total = $derived(Number(item.initialAmount));
   const active = $derived(isActiveSeedStock(item));
+  let seedPhotosRef = $state<SeedPhotos>();
+
+  function handleHeroClick() {
+    if (item.picture?.source === "Packet") {
+      seedPhotosRef?.openMainPhoto();
+    } else if (!heroThumb) {
+      seedPhotosRef?.openPicker();
+    } else {
+      document
+        .getElementById("packet-photos")
+        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
   const hasClosingAdjustment = $derived(item.isClosed);
   const canEditInitialAmount = $derived(
     !item.isClosed && !item.balanceConfirmed,
@@ -297,8 +319,16 @@
     }, setProblem);
   };
 
-  const reconcile = (kind: "Finish" | "Discard") =>
-    attempt(async () => {
+  const reconcile = (kind: "Finish" | "Discard") => {
+    if (
+      kind === "Discard" &&
+      !confirm(
+        "Mark this seed as discarded? Remaining seed will be written off and won't appear in stock.",
+      )
+    ) {
+      return;
+    }
+    return attempt(async () => {
       busy = true;
       problem = "";
       try {
@@ -325,6 +355,7 @@
         busy = false;
       }
     }, setProblem);
+  };
 
   // Confirm balance state (when remainingUncertain)
   let showBalanceForm = $state(false);
@@ -534,27 +565,50 @@
   {#if notice}<p class="card done" role="status">{notice}</p>{/if}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  <header class="card stack">
+  <header class="card stack detail-hero-card">
     <div class="detail-head-row">
-      <div class="detail-title">
-        <div class="title-pills">
-          <h1>{item.plantName ?? item.description}</h1>
-          <span class="status-pill" class:active class:finished={!active}>
-            {seedStatusLabel(item.status)}
-          </span>
-          {#if item.ownSavedSeed}
-            <span class="status-pill active">Own-saved seed</span>
+      <div class="detail-identity">
+        <div class="detail-hero-packet">
+          <SeedPacketVisual
+            title={names.title}
+            thumb={heroThumb}
+            source={item.picture?.source ?? null}
+            size="hero"
+            ariaLabel={heroThumb
+              ? item.picture?.source === "Packet"
+                ? `Open packet photo for ${names.title}`
+                : `Go to packet photos for ${names.title}`
+              : undefined}
+            onclick={handleHeroClick}
+          />
+        </div>
+        <div class="detail-title">
+          <div class="title-pills">
+            <h1>{item.plantName ?? item.description}</h1>
+            <span class="status-pill" class:active class:finished={!active}>
+              {seedStatusLabel(item.status)}
+            </span>
+            {#if item.ownSavedSeed}
+              <span class="status-pill active">Own-saved seed</span>
+            {/if}
+          </div>
+          {#if names.botanical}
+            <p class="detail-botanical"><em>{names.botanical}</em></p>
+          {/if}
+          {#if names.description}
+            <p class="muted">{item.description}</p>
+          {/if}
+          {#if reasons.length > 0}
+            <div class="reason-pills">
+              {#each reasons as reason (reason)}
+                <span class="check-pill">{reason}</span>
+              {/each}
+            </div>
           {/if}
         </div>
-        {#if names.description}
-          <p class="muted">{item.description}</p>
-        {/if}
-        {#if names.botanical}
-          <p class="muted"><em>{names.botanical}</em></p>
-        {/if}
       </div>
       <div class="detail-amount">
-        <span class="muted">Remaining</span>
+        <span class="amount-label">Remaining</span>
         <strong>
           {formatSeedRemaining(
             item.remainingAmount,
@@ -562,19 +616,21 @@
             item.remainingUncertain,
           )}
         </strong>
-        <span class="muted">
+        {#if used > 0 && total > 0 && !item.remainingUncertain}
+          <div class="detail-bar" aria-hidden="true">
+            <div
+              style:width={Math.max(
+                0,
+                Math.min(100, (100 * Number(item.remainingAmount)) / total),
+              ) + "%"}
+            ></div>
+          </div>
+        {/if}
+        <span class="muted amount-started">
           Started with {formatSeedAmount(item.initialAmount, item.unit)}
         </span>
       </div>
     </div>
-
-    {#if reasons.length > 0}
-      <div class="reason-pills">
-        {#each reasons as reason (reason)}
-          <span class="check-pill">{reason}</span>
-        {/each}
-      </div>
-    {/if}
 
     {#if item.financialVoided}
       <p class="muted">
@@ -583,140 +639,159 @@
       </p>
     {/if}
 
-    <div class="detail-actions">
-      <AskAboutButton about={subject} {onAsk} />
-      {#if active}
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => onStartBatch(seedStockPrefill(item))}
-          use:tooltip={helpCopy.seedStock.sowFromThis}
-        >
-          <Sprout size={16} aria-hidden="true" />
-          Sow from this
-        </button>
-      {/if}
-      {#if onOpenLifecycle}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
-          use:tooltip={helpCopy.seedStock.openLifecycle}
-        >
-          <GitCommitVertical size={16} aria-hidden="true" />
-          Open lifecycle
-        </button>
-      {/if}
-      {#if item.plantId && onOpenPlant}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={() => onOpenPlant(item.plantId!)}
-          use:tooltip={helpCopy.seedStock.plantInfo}
-        >
-          <Flower2 size={16} aria-hidden="true" />
-          Plant info
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="secondary"
-        disabled={busy}
-        onclick={openEdit}
-      >
-        <Pencil size={16} aria-hidden="true" />
-        Edit details
-      </button>
-      {#if item.status !== "Discarded" && !hasClosingAdjustment}
+    <div class="detail-actions-wrap">
+      <div class="detail-actions detail-actions-primary">
+        {#if active}
+          <button
+            type="button"
+            disabled={busy}
+            onclick={() => onStartBatch(seedStockPrefill(item))}
+            use:tooltip={helpCopy.seedStock.sowFromThis}
+          >
+            <Sprout size={16} aria-hidden="true" />
+            Sow from this
+          </button>
+          {#if item.remainingUncertain}
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onclick={() => {
+                if (showBalanceForm) {
+                  balanceDismissedForId = item.id;
+                  showBalanceForm = false;
+                } else {
+                  balanceDismissedForId = null;
+                  showBalanceForm = true;
+                }
+                balanceRemaining = "";
+                balanceSeedsPerPacket =
+                  item.seedsPerPacket != null
+                    ? String(item.seedsPerPacket)
+                    : "";
+                editing = false;
+                linkingInvoice = false;
+                problem = "";
+                notice = "";
+              }}
+            >
+              <Check size={16} aria-hidden="true" />
+              Confirm how much is left
+            </button>
+          {/if}
+        {/if}
         <button
           type="button"
           class="secondary"
           disabled={busy}
-          onclick={() => {
-            showAdjustForm = !showAdjustForm;
-            editing = false;
-            linkingInvoice = false;
-            problem = "";
-            notice = "";
-          }}
+          onclick={openEdit}
         >
-          <ArrowUpDown size={16} aria-hidden="true" />
-          Adjust stock
+          <Pencil size={16} aria-hidden="true" />
+          Edit details
         </button>
-      {/if}
-      {#if active}
-        {#if item.remainingUncertain}
+        {#if onOpenLifecycle}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+            use:tooltip={helpCopy.seedStock.openLifecycle}
+          >
+            <GitCommitVertical size={16} aria-hidden="true" />
+            Open lifecycle
+          </button>
+        {/if}
+        {#if item.plantId && onOpenPlant}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => onOpenPlant(item.plantId!)}
+            use:tooltip={helpCopy.seedStock.plantInfo}
+          >
+            <Flower2 size={16} aria-hidden="true" />
+            Plant info
+          </button>
+        {/if}
+        <span class="detail-ask-slot">
+          <AskAboutButton about={subject} {onAsk} />
+        </span>
+      </div>
+
+      <div class="detail-actions detail-actions-secondary">
+        {#if item.status !== "Discarded" && !hasClosingAdjustment}
           <button
             type="button"
             class="secondary"
             disabled={busy}
             onclick={() => {
-              if (showBalanceForm) {
-                balanceDismissedForId = item.id;
-                showBalanceForm = false;
-              } else {
-                balanceDismissedForId = null;
-                showBalanceForm = true;
-              }
-              balanceRemaining = "";
-              balanceSeedsPerPacket =
-                item.seedsPerPacket != null ? String(item.seedsPerPacket) : "";
+              showAdjustForm = !showAdjustForm;
               editing = false;
               linkingInvoice = false;
               problem = "";
               notice = "";
             }}
           >
-            <Check size={16} aria-hidden="true" />
-            Confirm how much is left
+            <ArrowUpDown size={16} aria-hidden="true" />
+            Adjust stock
           </button>
         {/if}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={() => reconcile("Finish")}
-        >
-          <CheckCircle2 size={16} aria-hidden="true" />
-          Mark packet finished
-        </button>
-        <button
-          type="button"
-          class="link-button danger-link"
-          disabled={busy}
-          onclick={() => reconcile("Discard")}
-        >
-          <Trash2 size={16} aria-hidden="true" />
-          Mark as discarded
-        </button>
-      {/if}
-      {#if isOwner && item.purchaseId && onOpenPurchase}
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => onOpenPurchase(item.purchaseId!)}
-        >
-          <ReceiptText size={16} aria-hidden="true" />
-          Open purchase
-        </button>
-      {:else if isOwner && !item.ownSavedSeed && (!item.purchaseLineId || item.financialVoided)}
-        <button
-          type="button"
-          class="secondary"
-          disabled={busy}
-          onclick={() => {
-            linkingInvoice = true;
-            editing = false;
-            problem = "";
-            notice = "";
-          }}
-        >
-          <Link2 size={16} aria-hidden="true" />
-          Link to a purchase invoice
-        </button>
-      {/if}
+        {#if isOwner && item.purchaseId && onOpenPurchase}
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => onOpenPurchase(item.purchaseId!)}
+          >
+            <ReceiptText size={16} aria-hidden="true" />
+            Open purchase
+          </button>
+        {:else if isOwner && !item.ownSavedSeed && (!item.purchaseLineId || item.financialVoided)}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => {
+              linkingInvoice = true;
+              editing = false;
+              problem = "";
+              notice = "";
+            }}
+          >
+            <Link2 size={16} aria-hidden="true" />
+            Link to a purchase invoice
+          </button>
+        {/if}
+        {#if isOwner && isOn("Costs") && (!item.purchaseLineId || item.financialVoided)}
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => (showCostForm = !showCostForm)}
+          >
+            <PoundSterling size={16} aria-hidden="true" />
+            {item.costAnswer ? "Change cost" : "Set cost"}
+          </button>
+        {/if}
+        {#if active}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => reconcile("Finish")}
+          >
+            <CheckCircle2 size={16} aria-hidden="true" />
+            Mark packet finished
+          </button>
+          <button
+            type="button"
+            class="link-button danger-link discard-action"
+            disabled={busy}
+            onclick={() => reconcile("Discard")}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Mark as discarded
+          </button>
+        {/if}
+      </div>
     </div>
 
     {#if linkingInvoice && isOwner}
@@ -806,11 +881,11 @@
           <dt>Cost</dt>
           <dd>
             {#if item.netCost !== null && item.netCost !== undefined}
-              {money(Number(item.netCost) + Number(item.vat ?? 0))}
-              <span class="muted">
-                ({money(Number(item.netCost))} + VAT {money(
+              <span>{money(Number(item.netCost) + Number(item.vat ?? 0))}</span>
+              <span class="muted cost-breakdown">
+                {money(Number(item.netCost))} + VAT {money(
                   Number(item.vat ?? 0),
-                )})
+                )}
               </span>
             {:else if item.costAnswer === "Free"}
               Nothing (own seed or gift)
@@ -825,24 +900,14 @@
     </dl>
 
     {#if item.notes}
-      <p class="muted">{item.notes}</p>
-    {/if}
-
-    {#if isOwner && isOn("Costs") && (!item.purchaseLineId || item.financialVoided)}
-      <div>
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (showCostForm = !showCostForm)}
-        >
-          <PoundSterling size={16} aria-hidden="true" />
-          {item.costAnswer ? "Change cost" : "Set cost"}
-        </button>
+      <div class="detail-notes">
+        <span class="notes-label">Notes</span>
+        <p>{item.notes}</p>
       </div>
     {/if}
   </header>
   {#key item.id}
-    <SeedPhotos {initialFile} {item} {onRefresh} />
+    <SeedPhotos bind:this={seedPhotosRef} {initialFile} {item} {onRefresh} />
   {/key}
 
   {#if showAdjustForm && item.status !== "Discarded" && !hasClosingAdjustment}
@@ -1384,18 +1449,38 @@
   .detail-head-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 1rem 1.25rem;
     justify-content: space-between;
     align-items: flex-start;
   }
 
-  .detail-title {
-    flex: 1 1 16rem;
+  .detail-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem 1.2rem;
+    flex: 1 1 20rem;
     min-width: 0;
   }
 
+  .detail-hero-packet {
+    flex: none;
+  }
+
+  .detail-title {
+    flex: 1 1 12rem;
+    min-width: 0;
+    display: grid;
+    gap: 0.3rem;
+    align-content: start;
+  }
+
   .detail-title p {
-    margin: 0.25rem 0 0;
+    margin: 0;
+  }
+
+  .detail-botanical {
+    color: var(--muted);
+    font-size: 0.98rem;
   }
 
   .title-pills {
@@ -1407,23 +1492,67 @@
 
   .title-pills h1 {
     margin: 0;
-    font-size: 1.45rem;
+    font-size: 1.5rem;
+    line-height: 1.2;
   }
 
   .detail-amount {
     display: grid;
     text-align: right;
-    gap: 0.1rem;
+    justify-items: end;
+    gap: 0.15rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+    min-width: 11.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .amount-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
 
   .detail-amount strong {
     font-size: 1.35rem;
+    line-height: 1.2;
+  }
+
+  .amount-started {
+    font-size: 0.85rem;
+  }
+
+  .detail-bar {
+    width: 100%;
+    height: 0.34rem;
+    border-radius: 999px;
+    background: var(--track);
+    margin: 0.25rem 0 0.1rem;
+    overflow: hidden;
+  }
+
+  .detail-bar div {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--primary);
   }
 
   .reason-pills {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+    margin-top: 0.25rem;
+  }
+
+  .detail-actions-wrap {
+    display: grid;
+    gap: 0.65rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--line);
   }
 
   .detail-actions {
@@ -1431,16 +1560,32 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--line);
+  }
+
+  .detail-actions-secondary {
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--line);
+  }
+
+  .detail-actions-secondary button {
+    font-size: 0.88rem;
+  }
+
+  .detail-ask-slot {
+    margin-left: auto;
+    display: inline-flex;
+  }
+
+  .discard-action {
+    margin-left: auto;
   }
 
   .facts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    gap: 0.75rem 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+    gap: 0.9rem 1.35rem;
     margin: 0;
-    padding-top: 0.75rem;
+    padding-top: 0.85rem;
     border-top: 1px solid var(--line);
   }
 
@@ -1449,14 +1594,42 @@
   }
 
   .facts-grid dt {
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     color: var(--muted);
   }
 
   .facts-grid dd {
-    margin: 0.15rem 0 0;
+    margin: 0.18rem 0 0;
     font-weight: 600;
     overflow-wrap: anywhere;
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .cost-breakdown {
+    font-size: 0.82rem;
+    font-weight: 400;
+  }
+
+  .detail-notes {
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .notes-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .detail-notes p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--text);
   }
 
   .field-row {
@@ -1510,17 +1683,29 @@
     overflow-wrap: anywhere;
   }
 
-  @container page (max-width: 34rem) {
+  @container page (max-width: 38rem) {
+    .detail-hero-packet :global(.packet-visual.is-hero) {
+      width: 5rem;
+      height: 6.35rem;
+    }
+
     .detail-amount {
       width: 100%;
-      padding-top: 0.65rem;
-      border-top: 1px solid var(--line);
       justify-items: start;
       text-align: left;
     }
 
+    .detail-ask-slot,
+    .discard-action {
+      margin-left: 0;
+    }
+
     .detail-actions button {
-      flex: 1 1 9.5rem;
+      flex: 1 1 8rem;
+    }
+
+    .detail-actions-primary > button:first-child {
+      flex: 1 1 100%;
     }
   }
 

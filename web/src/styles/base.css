@@ -586,6 +586,18 @@ button.plant-card:hover:not(:disabled),
   opacity: 0;
 }
 
+.heading-with-help {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.heading-with-help h2,
+.heading-with-help h3 {
+  margin: 0;
+}
+
 .plant-head {
   display: flex;
   align-items: center;

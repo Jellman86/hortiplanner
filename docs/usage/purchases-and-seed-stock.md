@@ -93,7 +93,7 @@ To make nested boxes and print their scannable labels, see [Places](daily-work.m
 
 ### Packet photos
 
-The list uses the main packet photo, then the nursery's own plant photo, then a **Species picture**. That last picture may differ from your variety. Named plants can gain a picture in the background when their botanical name matches a species. The nursery's name and care notes stay unchanged.
+Each entry in **Seed store** and on its details page shows a seed packet preview. Uploaded packet photos appear directly in full frame; until a packet photo is added, Hortiplanner frames the nursery's own plant photo or a species picture inside a kraft-paper seed packet without covering the picture with text. Opening **Packet photos** on the details page notes when a species picture is in use, because it may differ from your variety. Named plants can gain a picture in the background when their botanical name matches a species. The nursery's name and care notes stay unchanged.
 
 Choose **Add a photo** in an empty picture space, under **More**, or in **Open details**. You can keep up to 30 photos per entry, including the front and back. Open a thumbnail for the full photo. The first is the main picture. Choose **Make main picture** to change it. The owner or the person who uploaded a photo can choose **Remove this photo**. If the main photo goes, the oldest remaining one takes its place.
 
