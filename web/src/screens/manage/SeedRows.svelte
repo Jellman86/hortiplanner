@@ -13,6 +13,7 @@
   import type { BatchPrefill } from "../../lib/work";
   import type { Place } from "../../lib/places";
   import { sowByWords } from "../../lib/sowBy";
+  import SeedPacketVisual from "./SeedPacketVisual.svelte";
   import {
     packetNames,
     seedGroups,
@@ -118,158 +119,141 @@
           item.locationName}
         <li class="stock-card" class:picked={selected.includes(item.id)}>
           <div class="portrait">
-            {#if thumb}
-              <button
-                class="picture"
-                aria-label="View {item.picture?.source === 'Species'
-                  ? 'species picture'
-                  : 'details'} for {names.title}"
-                onclick={() => onDetail(item.id)}
-              >
-                <img
-                  class="plant-thumb"
-                  src={cards
-                    ? thumb.replace("size=Small", "size=Medium")
-                    : thumb}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-                {#if item.picture?.source === "Species"}<span>
-                    Species picture
-                  </span>{/if}
-              </button>
-            {:else}
-              <button
-                class="secondary empty"
-                onclick={() => choosePhoto(item.id)}
-              >
-                <Camera size={20} aria-hidden="true" />Add a photo
-              </button>
-            {/if}
+            <SeedPacketVisual
+              title={names.title}
+              {thumb}
+              source={item.picture?.source ?? null}
+              size={cards ? "card" : "row"}
+              onclick={() => (thumb ? onDetail(item.id) : choosePhoto(item.id))}
+            />
           </div>
-          <div class="identity">
-            <div class="name">
-              {#if active}
-                <input
-                  type="checkbox"
-                  aria-label="Select {names.title}"
-                  value={item.id}
-                  bind:group={selected}
-                  disabled={selected.length >= 500 &&
-                    !selected.includes(item.id)}
-                />
-              {/if}
-              <strong>{names.title}</strong>
-            </div>
-            {#if names.botanical}<em>{names.botanical}</em>{/if}
-            {#if names.description}<p>{names.description}</p>{/if}
-            <p>
-              {[
-                item.supplierName,
-                item.seedsPerPacket
-                  ? item.seedsPerPacket +
-                    (Number(item.seedsPerPacket) === 1
-                      ? " seed per packet"
-                      : " seeds per packet")
-                  : null,
-                item.sourceReference ? "Lot " + item.sourceReference : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {#if path && !(by === "Box" && group.key)}<p>{path}</p>{/if}
-            {#if item.sowBy}<p>Sow by {sowByWords(item.sowBy)}</p>{/if}
-            <div class="pills">
-              {#if !active}<span>{seedStatusLabel(item.status)}</span>{/if}
-              {#if item.ownSavedSeed}<span class="good">
-                  Own-saved seed
-                </span>{/if}
-              {#if item.hasValidPassport}<span class="good">
-                  Passport held
-                </span>{/if}
-              {#each needsCheckingReasons(item, todayIso) as reason (reason)}
-                {#if reason === "No plant linked" && Number(item.batchCount) === 0}
-                  <span class="calm-pill">Not matched to a plant yet</span>
-                {:else}<span class="warn">{reason}</span>{/if}
-              {/each}
-            </div>
-          </div>
-          <div class="balance">
-            <strong>
-              {formatSeedRemaining(
-                item.remainingAmount,
-                item.unit,
-                item.remainingUncertain,
-              )}
-            </strong>
-            {#if used > 0 && total > 0 && !item.remainingUncertain}
-              <div class="bar" aria-hidden="true">
-                <div
-                  style:width={Math.max(
-                    0,
-                    Math.min(100, (100 * Number(item.remainingAmount)) / total),
-                  ) + "%"}
-                ></div>
+          <div class="card-body">
+            <div class="identity">
+              <div class="name">
+                {#if active}
+                  <input
+                    type="checkbox"
+                    aria-label="Select {names.title}"
+                    value={item.id}
+                    bind:group={selected}
+                    disabled={selected.length >= 500 &&
+                      !selected.includes(item.id)}
+                  />
+                {/if}
+                <strong>{names.title}</strong>
               </div>
-              <small>
-                {formatNumber(used)} of {formatSeedAmount(total, item.unit)} sown
-              </small>
-            {/if}
-          </div>
-          <div class="packet-actions">
-            {#if active}
-              <button
-                onclick={() => onStartBatch(seedStockPrefill(item))}
-                use:tooltip={helpCopy.seedStock.sowFromThis}
-              >
-                <Sprout size={16} aria-hidden="true" />Sow from this
-              </button>
-            {/if}
-            <button
-              class="secondary"
-              aria-expanded={expanded === item.id}
-              onclick={() => (expanded = expanded === item.id ? "" : item.id)}
-            >
-              More <ChevronDown size={16} aria-hidden="true" />
-            </button>
-          </div>
-          {#if expanded === item.id}
-            <div class="more">
-              {#if onOpenLifecycle}<button
-                  class="secondary"
-                  onclick={() =>
-                    onOpenLifecycle({ kind: "seed-stock", id: item.id })}
-                  use:tooltip={helpCopy.seedStock.openLifecycle}
+              {#if names.botanical}<em>{names.botanical}</em>{/if}
+              {#if names.description}<p>{names.description}</p>{/if}
+              <p>
+                {[
+                  item.supplierName,
+                  item.seedsPerPacket
+                    ? item.seedsPerPacket +
+                      (Number(item.seedsPerPacket) === 1
+                        ? " seed per packet"
+                        : " seeds per packet")
+                    : null,
+                  item.sourceReference ? "Lot " + item.sourceReference : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {#if path && !(by === "Box" && group.key)}<p>{path}</p>{/if}
+              {#if item.sowBy}<p>Sow by {sowByWords(item.sowBy)}</p>{/if}
+              <div class="pills">
+                {#if !active}<span>{seedStatusLabel(item.status)}</span>{/if}
+                {#if item.ownSavedSeed}<span class="good">
+                    Own-saved seed
+                  </span>{/if}
+                {#if item.hasValidPassport}<span class="good">
+                    Passport held
+                  </span>{/if}
+                {#each needsCheckingReasons(item, todayIso) as reason (reason)}
+                  {#if reason === "No plant linked" && Number(item.batchCount) === 0}
+                    <span class="calm-pill">Not matched to a plant yet</span>
+                  {:else}<span class="warn">{reason}</span>{/if}
+                {/each}
+              </div>
+            </div>
+            <div class="balance">
+              <strong>
+                {formatSeedRemaining(
+                  item.remainingAmount,
+                  item.unit,
+                  item.remainingUncertain,
+                )}
+              </strong>
+              {#if used > 0 && total > 0 && !item.remainingUncertain}
+                <div class="bar" aria-hidden="true">
+                  <div
+                    style:width={Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        (100 * Number(item.remainingAmount)) / total,
+                      ),
+                    ) + "%"}
+                  ></div>
+                </div>
+                <small>
+                  {formatNumber(used)} of {formatSeedAmount(total, item.unit)} sown
+                </small>
+              {/if}
+            </div>
+            <div class="packet-actions">
+              {#if active}
+                <button
+                  onclick={() => onStartBatch(seedStockPrefill(item))}
+                  use:tooltip={helpCopy.seedStock.sowFromThis}
                 >
-                  <GitCommitVertical size={16} aria-hidden="true" />Open
-                  lifecycle
-                </button>{/if}
-              {#if item.plantId && onOpenPlant}<button
-                  class="secondary"
-                  onclick={() => onOpenPlant(item.plantId!)}
-                  use:tooltip={helpCopy.seedStock.plantInfo}
-                >
-                  <Flower2 size={16} aria-hidden="true" />Plant info
-                </button>{/if}
+                  <Sprout size={16} aria-hidden="true" />Sow from this
+                </button>
+              {/if}
               <button
                 class="secondary"
-                onclick={() => onDetail(item.id)}
-                use:tooltip={helpCopy.seedStock.openDetails}
+                aria-expanded={expanded === item.id}
+                onclick={() => (expanded = expanded === item.id ? "" : item.id)}
               >
-                Open details<ArrowRight size={16} aria-hidden="true" />
-              </button>
-              {#if active}<button
-                  class="secondary"
-                  onclick={() => onPutAway(item)}
-                >
-                  <Box size={16} aria-hidden="true" />Put in a box
-                </button>{/if}
-              <button class="secondary" onclick={() => choosePhoto(item.id)}>
-                <Camera size={16} aria-hidden="true" />Add a photo
+                More <ChevronDown size={16} aria-hidden="true" />
               </button>
             </div>
-          {/if}
+            {#if expanded === item.id}
+              <div class="more">
+                {#if onOpenLifecycle}<button
+                    class="secondary"
+                    onclick={() =>
+                      onOpenLifecycle({ kind: "seed-stock", id: item.id })}
+                    use:tooltip={helpCopy.seedStock.openLifecycle}
+                  >
+                    <GitCommitVertical size={16} aria-hidden="true" />Open
+                    lifecycle
+                  </button>{/if}
+                {#if item.plantId && onOpenPlant}<button
+                    class="secondary"
+                    onclick={() => onOpenPlant(item.plantId!)}
+                    use:tooltip={helpCopy.seedStock.plantInfo}
+                  >
+                    <Flower2 size={16} aria-hidden="true" />Plant info
+                  </button>{/if}
+                <button
+                  class="secondary"
+                  onclick={() => onDetail(item.id)}
+                  use:tooltip={helpCopy.seedStock.openDetails}
+                >
+                  Open details<ArrowRight size={16} aria-hidden="true" />
+                </button>
+                {#if active}<button
+                    class="secondary"
+                    onclick={() => onPutAway(item)}
+                  >
+                    <Box size={16} aria-hidden="true" />Put in a box
+                  </button>{/if}
+                <button class="secondary" onclick={() => choosePhoto(item.id)}>
+                  <Camera size={16} aria-hidden="true" />Add a photo
+                </button>
+              </div>
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -316,10 +300,13 @@
   .stock-card {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 1fr);
-    gap: 0.65rem 0.85rem;
+    gap: 0.7rem 0.9rem;
     align-items: center;
-    padding: 0.85rem;
+    padding: 0.85rem 0.95rem;
     min-width: 0;
+  }
+  .card-body {
+    display: contents;
   }
   .stock-card + .stock-card {
     border-top: 1px solid var(--line);
@@ -328,45 +315,8 @@
     background: var(--accent-surface);
   }
   .portrait {
-    height: 5.875rem;
     min-width: 0;
     align-self: start;
-  }
-  .portrait button {
-    height: 100%;
-    width: 100%;
-    padding: 0;
-    position: relative;
-    border-radius: 0.5rem;
-    overflow: hidden;
-  }
-  .portrait .picture {
-    border: 1px solid var(--line);
-    background: var(--surface-subtle);
-  }
-  .picture .plant-thumb {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 0;
-  }
-  .picture span {
-    position: absolute;
-    inset: auto 0 0;
-    background: rgb(24 38 28 / 88%);
-    color: white;
-    font-size: 0.68rem;
-    padding: 0.18rem;
-  }
-  .portrait .empty {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    border: 1px dashed var(--border);
-    padding: 0.25rem;
-    font-size: 0.8rem;
-    background: var(--surface-subtle);
   }
   .name {
     display: flex;
@@ -462,18 +412,31 @@
     border-top: 1px solid var(--line);
   }
   .cards .stock-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+    gap: 0.9rem;
     margin-top: 0.65rem;
   }
   .cards .stock-card {
     display: flex;
     align-items: stretch;
     flex-direction: column;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .cards .stock-card + .stock-card {
+    border-top: 1px solid var(--line);
   }
   .cards .portrait {
-    height: 11rem;
     width: 100%;
+  }
+  .cards .card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 0.65rem;
+    padding: 0.85rem 0.95rem 0.95rem;
+    min-width: 0;
   }
   .cards .balance {
     margin-top: auto;
@@ -481,10 +444,11 @@
   .cards .group-title {
     background: none;
     padding-inline: 0;
+    border-bottom: 0;
   }
   @container page (min-width: 44rem) {
     .stock-card {
-      grid-template-columns: 4.75rem minmax(0, 1fr) 8.5rem 9rem;
+      grid-template-columns: 4.75rem minmax(0, 1fr) 8.5rem 9.25rem;
     }
     .packet-actions,
     .balance {

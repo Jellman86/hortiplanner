@@ -1630,9 +1630,6 @@
                           <strong>{item.plantName ?? item.description}</strong>
                           <span class="origin-row-sub">
                             {[
-                              item.picture?.source === "Species"
-                                ? "Species picture"
-                                : null,
                               item.locationPath ?? item.locationName,
                               item.supplierName,
                               item.sourceReference

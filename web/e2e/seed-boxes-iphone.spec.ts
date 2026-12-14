@@ -112,7 +112,8 @@ test("the 320px list groups by box, filters descendants, remembers cards and put
   const group = page.getByRole("combobox", { name: "Group by" });
   await expect(rows).toHaveCount(2);
   await expect(group).toHaveValue("Box");
-  await expect(rows.first()).toContainText("Species picture");
+  await expect(rows.first().locator(".packet-envelope")).toBeVisible();
+  await expect(rows.first()).not.toContainText("Species picture");
   await expect(rows.first()).toContainText("1 of 2 packets sown");
   await expect(rows.first().getByText(/^Rosa alba$/i)).toHaveCount(1);
   await expect(rows.last().locator(".bar")).toHaveCount(0);

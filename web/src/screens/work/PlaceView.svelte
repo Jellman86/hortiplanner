@@ -596,9 +596,6 @@
                   <PlantThumb url={seedThumb(item)} />
                   <span class="plant-names">
                     <strong>{item.plantName ?? item.description}</strong>
-                    {#if item.picture?.source === "Species"}<em>
-                        Species picture
-                      </em>{/if}
                     <span>{item.locationPath ?? item.locationName}</span>
                     <span>
                       {formatSeedRemaining(
