@@ -91,6 +91,8 @@
 
   // The plants opened one from another through their family trees, to go back through.
   let trail = $state<string[]>([]);
+  let returnToCardId = $state<string | null>(null);
+  let returnTrail = $state<string[]>([]);
   const selected = $derived(plants.find((plant) => plant.id === cardId));
 
   const labelForPlant = (id: string) => {
@@ -109,6 +111,7 @@
       const ancestors: Crumb[] = trail.map((ancestorId, index) => ({
         label: labelForPlant(ancestorId),
         go: () => {
+          problem = "";
           cardId = ancestorId;
           trail = trail.slice(0, index);
           window.scrollTo(0, 0);
@@ -118,6 +121,26 @@
     }
 
     if (showForm) {
+      if (editing && returnToCardId) {
+        const ancestors: Crumb[] = returnTrail.map((ancestorId, index) => ({
+          label: labelForPlant(ancestorId),
+          go: () => {
+            const nextTrail = returnTrail.slice(0, index);
+            reset();
+            cardId = ancestorId;
+            trail = nextTrail;
+            window.scrollTo(0, 0);
+          },
+        }));
+        return [
+          ...ancestors,
+          {
+            label: labelForPlant(returnToCardId),
+            go: closeForm,
+          },
+          { label: "Change plant" },
+        ];
+      }
       return [{ label: editing ? "Change plant" : "Add a plant" }];
     }
 
@@ -220,11 +243,26 @@
     gathering = false;
     showForm = false;
     trail = [];
+    returnToCardId = null;
+    returnTrail = [];
     problem = "";
+  }
+
+  function closeForm() {
+    const targetCard = returnToCardId;
+    const targetTrail = [...returnTrail];
+    reset();
+    if (targetCard) {
+      cardId = targetCard;
+      trail = targetTrail;
+      window.scrollTo(0, 0);
+    }
   }
 
   const pick = (choice: PickedPlant) => {
     problem = "";
+    returnToCardId = null;
+    returnTrail = [];
 
     if (choice.kind === "plant") {
       trail = [];
@@ -291,9 +329,12 @@
 
   function edit(plant: Plant) {
     editing = plant.id;
+    returnToCardId = cardId ?? plant.id;
+    returnTrail = [...trail];
     species = null;
     details = null;
     suggestedXylella = false;
+    problem = "";
     form = {
       commonName: plant.commonName,
       variety: plant.variety ?? "",
@@ -354,8 +395,15 @@
           : await api.POST("/api/plants", { body });
 
       if (response.ok) {
+        const targetCard = returnToCardId;
+        const targetTrail = [...returnTrail];
         reset();
         await load();
+        if (targetCard && plants.some((plant) => plant.id === targetCard)) {
+          cardId = targetCard;
+          trail = targetTrail;
+          window.scrollTo(0, 0);
+        }
       } else {
         problem =
           response.status === 409
@@ -367,12 +415,19 @@
 
   const archive = (plant: Plant) =>
     attempt(async () => {
-      const refused = await stopUsing(
+      const outcome = await stopUsing(
         "plants",
         plant.id,
         plantName(plant.commonName, plant.variety),
       );
-      problem = refused ?? "";
+      if (outcome.status === "cancelled") {
+        return;
+      }
+      if (outcome.status === "refused") {
+        problem = outcome.reason;
+        return;
+      }
+      problem = "";
       cardId = null;
       trail = [];
       await load();
@@ -389,11 +444,13 @@
       backLabel={cardBackLabel}
       onOpenPlant={(id) => {
         // Back returns to the plant this one was opened from, not straight to the list.
+        problem = "";
         if (cardId) trail = [...trail, cardId];
         cardId = id;
         window.scrollTo(0, 0);
       }}
       onBack={() => {
+        problem = "";
         if (trail.length > 0) {
           cardId = trail.at(-1)!;
           trail = trail.slice(0, -1);
@@ -440,6 +497,7 @@
                 No longer grown
               </button>
             </div>
+            {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
           </div>
         {/if}
       {/snippet}
@@ -448,9 +506,11 @@
 {:else if showForm}
   <main class:page-form={!species}>
     <div class="detail-top">
-      <button type="button" class="secondary detail-back" onclick={reset}>
+      <button type="button" class="secondary detail-back" onclick={closeForm}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to plants
+        {returnToCardId
+          ? `Back to ${labelForPlant(returnToCardId)}`
+          : "Back to plants"}
       </button>
     </div>
     <h1>{editing ? "Change this plant's details" : "Add a plant"}</h1>
@@ -671,7 +731,7 @@
           <button type="submit">
             {editing ? "Save changes" : "Add this plant"}
           </button>
-          <button type="button" class="secondary" onclick={reset}>
+          <button type="button" class="secondary" onclick={closeForm}>
             Cancel
           </button>
         </div>
@@ -710,7 +770,13 @@
           passportsEnabled &&
           passportRequirement !== "Required" &&
           promptForSeedPassport(plant.botanicalName, plant.commonName)}
-        <button class="plant-card" onclick={() => (cardId = plant.id)}>
+        <button
+          class="plant-card"
+          onclick={() => {
+            problem = "";
+            cardId = plant.id;
+          }}
+        >
           <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>

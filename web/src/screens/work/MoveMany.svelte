@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import { lineAmount } from "../../lib/sowing";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
@@ -12,8 +13,23 @@
   import { recordWork } from "../../lib/queue";
   import type { Schemas } from "../../lib/types";
   import { signal } from "../../lib/feedback";
-  import { isRecorded, outcomeProblem, plantName, work } from "../../lib/work";
+  import {
+    isRecorded,
+    outcomeProblem,
+    plantName,
+    undoProblem,
+    work,
+  } from "../../lib/work";
   import Camera from "./Camera.svelte";
+
+  interface MovedTray {
+    label: string;
+    what: string;
+    eventId: string;
+    destinationId: string;
+    destinationLabel: string;
+    queued: boolean;
+  }
 
   // Choose the place once, then scan tray after tray.
   let {
@@ -26,14 +42,25 @@
   let target = $state<string | null>(destination);
   let code = $state("");
   let problem = $state("");
+  let notice = $state("");
   let busy = $state(false);
-  let moved = $state<{ label: string; what: string; queued: boolean }[]>([]);
+  let undoingId = $state<string | null>(null);
+  let moved = $state<MovedTray[]>([]);
   let scanBox = $state<HTMLInputElement | null>(null);
   let camera = $state(false);
   const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
 
   const options = $derived(trayPlaces(places));
   const chosen = $derived(options.find((option) => option.id === target));
+  const summaryHeading = $derived.by(() => {
+    const count = moved.length;
+    const trays = count === 1 ? "1 tray" : `${count} trays`;
+    const destinations = new Set(moved.map((item) => item.destinationId));
+    if (destinations.size === 1) {
+      return `Moved ${trays} to ${moved[0].destinationLabel}`;
+    }
+    return `Moved ${trays}`;
+  });
 
   onMount(async () => {
     try {
@@ -70,12 +97,17 @@
     event.preventDefault();
     const label = code.trim();
     code = "";
-    void take(label);
+    void take(label, "input");
   }
 
-  /** One scanned label, from the scanner box or the camera. The box is always ready for the next. */
-  async function take(label: string) {
+  /** One scanned label, from the scanner box or the camera. Only refocus the box after typed or USB scans. */
+  async function take(label: string, source: "input" | "camera") {
+    if (busy || undoingId) {
+      return;
+    }
+
     problem = "";
+    notice = "";
 
     if (!label) {
       return;
@@ -87,8 +119,10 @@
       signal(ok);
     } finally {
       busy = false;
-      await tick();
-      scanBox?.focus();
+      if (source === "input") {
+        await tick();
+        scanBox?.focus();
+      }
     }
   }
 
@@ -120,8 +154,19 @@
       return false;
     }
 
+    const lastMove = moved.find(
+      (item) => item.label.toUpperCase() === tray.labelCode.toUpperCase(),
+    );
+    const currentLocationId = lastMove?.destinationId ?? tray.locationId;
+    if (currentLocationId === chosen.id) {
+      notice = `${tray.labelCode} is already at ${chosen.label}.`;
+      return false;
+    }
+
+    const destinationId = chosen.id;
+    const destinationLabel = chosen.label;
     const outcome = await recordWork(
-      work.move(tray.id, { locationId: chosen.id }),
+      work.move(tray.id, { locationId: destinationId }),
     );
 
     if (!isRecorded(outcome)) {
@@ -133,11 +178,37 @@
       {
         label: tray.labelCode,
         what: describe(tray),
+        eventId: outcome.eventId,
+        destinationId,
+        destinationLabel,
         queued: outcome.kind === "queued",
       },
       ...moved,
     ];
     return true;
+  }
+
+  async function undoMove(item: MovedTray) {
+    if (busy || undoingId) {
+      return;
+    }
+
+    problem = "";
+    notice = "";
+    undoingId = item.eventId;
+
+    try {
+      const outcome = await recordWork(work.undo(item.eventId));
+
+      if (isRecorded(outcome)) {
+        moved = moved.filter((entry) => entry.eventId !== item.eventId);
+        notice = `Undid moving ${item.label} to ${item.destinationLabel}.`;
+      } else {
+        problem = undoProblem(outcome);
+      }
+    } finally {
+      undoingId = null;
+    }
   }
 </script>
 
@@ -169,20 +240,31 @@
   </form>
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
 
   {#if moved.length > 0}
     <p class="card done" role="status">
       <strong class="done-heading">
-        Moved {moved.length} to {chosen?.label ?? "the place chosen"}
+        {summaryHeading}
       </strong>
     </p>
     <ol class="timeline">
-      {#each moved as item, index (`${item.label}-${index}`)}
+      {#each moved as item (item.eventId)}
         <li>
           <span class="timeline-what">{item.label}: {item.what}</span>
           <span class="muted credit">
-            {item.queued ? "Saved on this device for now" : "Moved"}
+            {item.queued
+              ? `Going to ${item.destinationLabel} · saved on this device for now`
+              : `Moved to ${item.destinationLabel}`}
           </span>
+          <button
+            type="button"
+            class="link-button"
+            disabled={busy || undoingId !== null}
+            onclick={() => void undoMove(item)}
+          >
+            <Undo2 size={16} aria-hidden="true" /> Undo
+          </button>
         </li>
       {/each}
     </ol>
@@ -191,14 +273,16 @@
   {#if camera}
     <Camera
       continuous
-      onScan={(scannedCode) => void take(scannedCode)}
+      onScan={(scannedCode) => void take(scannedCode, "camera")}
       onCancel={() => (camera = false)}
     />
   {:else if cameraAvailable}
-    <button class="secondary" onclick={() => (camera = true)}>
+    <button type="button" class="secondary" onclick={() => (camera = true)}>
       Use camera
     </button>
   {/if}
 
-  <button class="secondary" onclick={onFinished}>Finished moving</button>
+  <button type="button" class="secondary" onclick={onFinished}>
+    Finished moving
+  </button>
 </main>

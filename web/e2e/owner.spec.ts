@@ -1137,7 +1137,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await trayRow.click();
   await expect(page.getByRole("heading", { name: label })).toBeVisible();
   await button(page, "Back").click();
-  await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Trays & bulk work" }),
+  ).toBeVisible();
   await button(page, "Back to Production").click();
   await button(page, "Back").click();
 

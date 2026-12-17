@@ -161,6 +161,7 @@
   let sourceReference = $state("");
   let sowBy = $state("");
   let originCountry = $state("GB");
+  let otherCountry = $state(false);
   let notes = $state("");
   let costAmount = $state("");
   let costNothing = $state(false);
@@ -308,6 +309,7 @@
     sourceReference = "";
     sowBy = "";
     originCountry = "GB";
+    otherCountry = false;
     notes = "";
     costAmount = "";
     costNothing = false;
@@ -397,7 +399,7 @@
       if (!/^[A-Za-z]{2}$/.test(originCountry.trim())) {
         return {
           step: 3,
-          message: "Please choose a two-letter country of origin.",
+          message: "Please choose or enter a two-letter country of origin.",
         };
       }
       const costText = numericText(costAmount);
@@ -687,7 +689,10 @@
                   onchange={() => {
                     if (ownSavedSeed) {
                       supplierId = "";
-                      if (!originCountry.trim()) originCountry = "GB";
+                      if (!originCountry.trim()) {
+                        originCountry = "GB";
+                        otherCountry = false;
+                      }
                       if (!numericText(costAmount)) costNothing = true;
                     } else {
                       parentBatchId = "";
@@ -787,12 +792,36 @@
             {:else}
               <label>
                 Country of origin
-                <select bind:value={originCountry}>
+                <select
+                  value={otherCountry
+                    ? "other"
+                    : originCountries.some(
+                          (country) => country.code === originCountry,
+                        )
+                      ? originCountry
+                      : "other"}
+                  onchange={(event) => {
+                    const chosen = event.currentTarget.value;
+                    otherCountry = chosen === "other";
+                    originCountry = chosen === "other" ? "" : chosen;
+                  }}
+                >
                   {#each originCountries as country (country.code)}
                     <option value={country.code}>{country.name}</option>
                   {/each}
+                  <option value="other">Somewhere else…</option>
                 </select>
               </label>
+              {#if otherCountry}
+                <label>
+                  Two-letter country code, as on the passport
+                  <input
+                    bind:value={originCountry}
+                    maxlength="2"
+                    autocapitalize="characters"
+                  />
+                </label>
+              {/if}
               <SowByPicker bind:value={sowBy} />
               {#if isOwner && isOn("Costs")}
                 <div class="field-row">

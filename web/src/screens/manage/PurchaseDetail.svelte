@@ -486,6 +486,47 @@
         {/if}
         It no longer counts towards spending or costs.
       </p>
+    {:else}
+      <div class="detail-actions detail-header-actions">
+        {#if purchase.paidOn}
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => onSetPaid(purchase.id, null)}
+          >
+            <Coins size={16} aria-hidden="true" />
+            Mark as not paid
+          </button>
+        {:else}
+          <button
+            type="button"
+            disabled={busy}
+            onclick={() => onSetPaid(purchase.id, today())}
+          >
+            <Coins size={16} aria-hidden="true" />
+            Mark paid
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="secondary"
+          disabled={busy}
+          onclick={() => onEdit(purchase)}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          Change
+        </button>
+        {#if onOpenSupplier}
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => onOpenSupplier(purchase.supplierId)}
+          >
+            Open supplier
+          </button>
+        {/if}
+      </div>
     {/if}
   </header>
 
@@ -959,44 +1000,6 @@
 
         {#if !voided}
           <div class="card detail-actions">
-            {#if purchase.paidOn}
-              <button
-                type="button"
-                class="secondary"
-                disabled={busy}
-                onclick={() => onSetPaid(purchase.id, null)}
-              >
-                <Coins size={16} aria-hidden="true" />
-                Mark as not paid
-              </button>
-            {:else}
-              <button
-                type="button"
-                disabled={busy}
-                onclick={() => onSetPaid(purchase.id, today())}
-              >
-                <Coins size={16} aria-hidden="true" />
-                Mark paid
-              </button>
-            {/if}
-            <button
-              type="button"
-              class="secondary"
-              disabled={busy}
-              onclick={() => onEdit(purchase)}
-            >
-              <Pencil size={16} aria-hidden="true" />
-              Change
-            </button>
-            {#if onOpenSupplier}
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => onOpenSupplier(purchase.supplierId)}
-              >
-                Open supplier
-              </button>
-            {/if}
             <button
               type="button"
               class="secondary danger"
@@ -1165,6 +1168,11 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+  }
+
+  .detail-header-actions {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
   }
 
   .detail-actions button {

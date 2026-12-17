@@ -114,7 +114,15 @@
 
   const archive = (size: Schemas["PotSizeResponse"]) =>
     attempt(async () => {
-      problem = (await stopUsing("pot-sizes", size.id, size.name)) ?? "";
+      const outcome = await stopUsing("pot-sizes", size.id, size.name);
+      if (outcome.status === "cancelled") {
+        return;
+      }
+      if (outcome.status === "refused") {
+        problem = outcome.reason;
+        return;
+      }
+      problem = "";
       await load();
     }, setProblem);
 </script>

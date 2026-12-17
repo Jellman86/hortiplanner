@@ -488,10 +488,14 @@
         return;
       }
 
-      const refused = await stopUsing("locations", place.id, place.name);
+      const outcome = await stopUsing("locations", place.id, place.name);
 
-      if (refused) {
-        setProblem(refused);
+      if (outcome.status === "cancelled") {
+        return;
+      }
+
+      if (outcome.status === "refused") {
+        setProblem(outcome.reason);
       } else {
         onBack();
       }

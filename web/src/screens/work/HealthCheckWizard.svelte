@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import CameraIcon from "@lucide/svelte/icons/camera";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import { onMount, tick, untrack } from "svelte";
@@ -63,6 +64,7 @@
   let problem = $state("");
   let busy = $state(false);
   let attempted = $state(false);
+  let confirmingCancel = $state(false);
   let saved = $state({ trays: 0, minor: 0, held: 0 });
   const pending: Record<string, Schemas["PlantHealthRequest"]> = {};
 
@@ -99,6 +101,12 @@
   const reporting = $derived(
     checks.filter((check) => check.outcome === "Suspected").length,
   );
+  const hasRecordedFindings = $derived(
+    checks.some(
+      (check) => check.outcome !== "Clear" || check.findings.trim().length > 0,
+    ),
+  );
+  const needsCancelGuard = $derived(step > 1 || hasRecordedFindings);
 
   async function load() {
     loadFailed = false;
@@ -134,6 +142,7 @@
         step = Math.min(kept, furthest);
         problem = "";
         camera = false;
+        confirmingCancel = false;
       }
     });
   });
@@ -160,6 +169,7 @@
       : selected.filter((item) => item !== id);
     furthest = 1;
     problem = "";
+    confirmingCancel = false;
   }
 
   function scan(value: string) {
@@ -180,9 +190,19 @@
     furthest = Math.max(furthest, next);
     problem = "";
     camera = false;
+    confirmingCancel = false;
     pushStep("healthStep", next);
     window.scrollTo(0, 0);
     void focusHeading();
+  }
+
+  function requestCancel() {
+    if (busy) return;
+    if (needsCancelGuard) {
+      confirmingCancel = true;
+      return;
+    }
+    onCancel();
   }
 
   function next() {
@@ -214,6 +234,7 @@
     if (busy || checks.length === 0) return;
     busy = true;
     attempted = true;
+    confirmingCancel = false;
     problem = "";
     const result = await saveBenchChecks(
       checks,
@@ -416,31 +437,75 @@
   <div
     class="card wizard-actions"
     class:review={step === 3}
-    class:quiet={!loaded || (step === 1 && !options.length)}
+    class:quiet={!confirmingCancel &&
+      (!loaded || (step === 1 && !options.length))}
   >
-    {#if busy}
-      <p role="status">We're saving the check.</p>
-    {:else if loaded && step === 1 && options.length}
-      <p role="status">
-        {trayCount
-          ? `You're checking ${trayCount} ${trayCount === 1 ? "tray" : "trays"}.`
-          : "Choose at least one place to carry on."}
+    {#if confirmingCancel}
+      <p role="alert">
+        {hasRecordedFindings
+          ? "If you leave now, the findings you've noted won't be saved. Discard this check?"
+          : "Nothing has been saved yet. Leave this plant health check?"}
       </p>
-    {/if}
-    <div class="row">
-      {#if loaded && step === 1 && options.length}
-        <button onclick={next} disabled={!trayCount}>Next</button>
-      {:else if loaded && step === 2}
-        <button onclick={next} disabled={!checks.length}>Next</button>
-      {:else if loaded && step === 3}
-        <button onclick={save} disabled={busy || !checks.length}>
-          Save the check for {count}
+      <div class="row">
+        <button
+          type="button"
+          class="secondary"
+          onclick={() => (confirmingCancel = false)}
+        >
+          Keep checking
         </button>
+        <button type="button" class="danger" onclick={onCancel}>
+          Discard check
+        </button>
+      </div>
+    {:else}
+      {#if busy}
+        <p role="status">We're saving the check.</p>
+      {:else if loaded && step === 1 && options.length}
+        <p role="status">
+          {trayCount
+            ? `You're checking ${trayCount} ${trayCount === 1 ? "tray" : "trays"}.`
+            : "Choose at least one place to carry on."}
+        </p>
       {/if}
-      <button class="secondary" onclick={onCancel} disabled={busy}>
-        Cancel
-      </button>
-    </div>
+      <div class="row">
+        {#if loaded && step === 1 && options.length}
+          <button type="button" onclick={next} disabled={!trayCount}>
+            Next
+          </button>
+        {:else if loaded && step === 2}
+          <button type="button" onclick={next} disabled={!checks.length}>
+            Next
+          </button>
+        {:else if loaded && step === 3}
+          <button
+            type="button"
+            onclick={save}
+            disabled={busy || !checks.length}
+          >
+            Save the check for {count}
+          </button>
+        {/if}
+        {#if loaded && step > 1 && !attempted}
+          <button
+            type="button"
+            class="secondary"
+            onclick={() => visit(step - 1)}
+            disabled={busy}
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> Back
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="secondary"
+          onclick={requestCancel}
+          disabled={busy}
+        >
+          Cancel
+        </button>
+      </div>
+    {/if}
   </div>
 </main>
 
@@ -586,7 +651,8 @@
     flex: 999 0 auto;
   }
 
-  .wizard-actions .row > .secondary {
+  .wizard-actions .row > .secondary,
+  .wizard-actions .row > .danger {
     flex: 1 0 auto;
   }
 
@@ -604,7 +670,8 @@
     }
 
     .wizard-actions .row > button,
-    .wizard-actions .row > .secondary {
+    .wizard-actions .row > .secondary,
+    .wizard-actions .row > .danger {
       flex: 0 0 auto;
     }
   }

@@ -49,6 +49,7 @@
       if (response.ok) {
         form = { ...blank };
         editing = null;
+        formOpen = false;
         problem = "";
         await load();
       } else {
@@ -127,6 +128,8 @@
                 onclick={() => {
                   editing = null;
                   form = { ...blank };
+                  formOpen = false;
+                  problem = "";
                 }}
               >
                 Cancel

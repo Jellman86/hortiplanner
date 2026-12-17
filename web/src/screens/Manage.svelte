@@ -235,6 +235,7 @@
   />
 {:else if open === "plants"}
   <Plants
+    canManage={isOwner}
     startNew={startNew && open === section}
     onBack={back}
     plantId={linkedPlantId ?? plantId}

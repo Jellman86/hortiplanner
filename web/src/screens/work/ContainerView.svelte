@@ -214,7 +214,7 @@
     const tray = `Tray ${container?.labelCode ?? label}`;
 
     return step
-      ? [{ label: tray, go: back }, { label: step }]
+      ? [{ label: tray, go: returnToOverview }, { label: step }]
       : [{ label: tray }];
   });
 
@@ -241,6 +241,20 @@
       trayAction: null,
       trayAddCost: null,
     });
+  }
+
+  function returnToOverview() {
+    clearTabState();
+    replaceSteps({
+      traySection: {
+        tab: "overview",
+        batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+        plantId: null,
+      },
+      trayAction: null,
+      trayAddCost: null,
+    });
+    void focusHeading();
   }
 
   function openOverview() {
@@ -321,19 +335,19 @@
 
   /** Back from the costing to the tray, which may no longer need to ask. */
   function costingClosed() {
-    back();
+    returnToOverview();
     void load();
   }
 
   function costSaved(message: string) {
     saved = message;
-    back();
+    returnToOverview();
     void load();
   }
 
   function editSaved(message: string) {
     saved = message;
-    back();
+    returnToOverview();
     void load();
   }
 
@@ -356,7 +370,13 @@
   let lastKey = 0;
 
   async function scannedPlace(code: string) {
-    if (!container) {
+    if (
+      !container ||
+      action ||
+      addingCost ||
+      viewingHistory ||
+      activeTab !== "overview"
+    ) {
       return;
     }
 
@@ -397,6 +417,8 @@
       editing ||
       addingCost ||
       costing ||
+      viewingHistory ||
+      activeTab !== "overview" ||
       target?.closest("input, textarea, select")
     ) {
       return;
@@ -560,7 +582,7 @@
       <button
         type="button"
         class="secondary detail-back"
-        onclick={activeTab !== "overview" ? back : onCancel}
+        onclick={activeTab !== "overview" ? returnToOverview : onCancel}
       >
         <ArrowLeft size={16} aria-hidden="true" />
         {activeTab !== "overview" ? "Back to tray" : "Back"}
@@ -664,7 +686,7 @@
           <PlantCard
             plantId={cardPlant}
             embedded
-            onBack={back}
+            onBack={returnToOverview}
             {onAsk}
             onOpenPlant={(id) => {
               openCard(id);
@@ -677,7 +699,7 @@
             embedded
             canLinkPurchase={Boolean(onPurchases)}
             onSaved={editSaved}
-            onCancel={back}
+            onCancel={returnToOverview}
           />
         {:else if activeTab === "costing" && costing && lineOf(costing)}
           <BatchCosting
