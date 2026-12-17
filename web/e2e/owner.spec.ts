@@ -186,12 +186,12 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "Plant details, VAT when it's sold");
   await button(page, "Save changes").click();
   await expect(page.getByText("Lavender 'Munstead'")).toBeVisible();
-  await page.locator(".plant-card", { hasText: "Lavender 'Munstead'" }).click();
   await button(page, "Change this plant's details").click();
   await expect(
     page.getByRole("radio", { name: "No VAT (the zero rate)" }),
   ).toBeChecked();
   await button(page, "Cancel").click();
+  await button(page, "Back to plants").click();
   await leaveManage(page);
 
   await openManage(page, "Suppliers");
