@@ -438,8 +438,12 @@ test("the owner sets up the nursery and staff can sign in", async ({
     phonePage.getByRole("heading", { name: "Hello, Alex Moss" }),
   ).toBeVisible();
   await expectAccessible(phonePage, "Staff home on their phone");
-  await expect(button(phonePage, "More")).toHaveCount(0);
   expect(new URL(phonePage.url()).search).toBe("");
+  await button(phonePage, "More").click();
+  await expect(button(phonePage, "Seed store")).toBeVisible();
+  await expect(button(phonePage, "Plants")).toBeVisible();
+  await expect(button(phonePage, "Suppliers")).toHaveCount(0);
+  await button(phonePage, "Record").click();
 
   await phonePage.goto(link);
   await button(phonePage, "Set up my passkey").click();
