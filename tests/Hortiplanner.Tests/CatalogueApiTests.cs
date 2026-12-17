@@ -186,6 +186,42 @@ public sealed class CatalogueApiTests(PostgresFixture database)
         Assert.Equal([id], Ids(await ListAsync(nursery.Owner, "/api/suppliers")));
     }
 
+    private static async Task AssertArchivedNameReuseAndRestoreConflictAsync(HttpClient owner, string path, object body)
+    {
+        var first = await AddAsync(owner, path, body);
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(owner, path, body));
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"{path}/{first}/archive"));
+
+        var second = await AddAsync(owner, path, body);
+        Assert.NotEqual(first, second);
+
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(owner, $"{path}/{first}/restore"));
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"{path}/{second}/archive"));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"{path}/{first}/restore"));
+    }
+
+    [Fact]
+    public async Task Archived_catalogue_and_customer_names_can_be_reused_and_conflicting_restores_are_refused()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/plants", PlantBody("Lavender"));
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme", protectedVariety = false });
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/pot-sizes", new { name = "9cm" });
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/suppliers", new { name = "Hillside Plants" });
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" });
+
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Main Site", kind = "Site" });
+        await AssertArchivedNameReuseAndRestoreConflictAsync(nursery.Owner, "/api/locations", new { name = "Greenhouse 1", kind = "Greenhouse", parentId = site });
+
+        await AssertArchivedNameReuseAndRestoreConflictAsync(
+            nursery.Owner,
+            "/api/customers",
+            new { name = "Hilltop Garden Centre", address = (string?)null, email = (string?)null, phone = (string?)null, vatNumber = (string?)null });
+    }
+
     [Fact]
     public async Task Lists_show_what_was_used_most_recently_first_then_by_name()
     {

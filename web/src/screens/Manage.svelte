@@ -251,6 +251,7 @@
   />
 {:else if open === "places"}
   <Locations
+    canManage={isOwner}
     startNew={startNew && open === section}
     {placeId}
     onBack={back}

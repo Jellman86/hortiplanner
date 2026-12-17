@@ -639,7 +639,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).HasColumnType("citext");
-            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.Name).IsUnique().HasFilter("archived_at IS NULL");
         });
 
         modelBuilder.Entity<Invoice>(entity =>
@@ -823,7 +823,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.CommonName).HasColumnType("citext");
             entity.Property(e => e.Variety).HasColumnType("citext");
             entity.Property(e => e.VatBand).HasConversion<string>();
-            entity.HasIndex(e => new { e.CommonName, e.Variety }).IsUnique().AreNullsDistinct(false);
+            entity.HasIndex(e => new { e.CommonName, e.Variety }).IsUnique().AreNullsDistinct(false).HasFilter("archived_at IS NULL");
             entity.HasOne<Species>().WithMany().HasForeignKey(e => e.SpeciesId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -831,7 +831,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).HasColumnType("citext");
-            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.Name).IsUnique().HasFilter("archived_at IS NULL");
         });
 
         modelBuilder.Entity<PlantPrice>(entity =>
@@ -847,7 +847,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).HasColumnType("citext");
-            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.Name).IsUnique().HasFilter("archived_at IS NULL");
         });
 
         var locationKinds = string.Join(", ", Enum.GetNames<LocationKind>().Select(name => $"'{name}'"));
@@ -870,7 +870,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
                 .HasDefaultValueSql("'P' || lpad(nextval('place_numbers')::text, 4, '0')")
                 .ValueGeneratedOnAdd();
             entity.HasIndex(e => e.LabelCode).IsUnique();
-            entity.HasIndex(e => new { e.ParentId, e.Name }).IsUnique().AreNullsDistinct(false);
+            entity.HasIndex(e => new { e.ParentId, e.Name }).IsUnique().AreNullsDistinct(false).HasFilter("archived_at IS NULL");
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
