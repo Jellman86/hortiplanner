@@ -1,3 +1,4 @@
+import type { Schemas } from "./types";
 import { submit, type Outcome, type WorkRequest } from "./work";
 
 interface QueuedWork {
@@ -100,6 +101,14 @@ export class WorkQueue {
   /** Whether work for this address is waiting, such as a batch's cost. */
   waitingFor(url: string): boolean {
     return this.items.some((item) => item.request.url === url);
+  }
+
+  /** Queued requests waiting to send for one tray, in the order they were recorded. */
+  pendingForContainer(containerId: string): WorkRequest[] {
+    const prefix = `/api/containers/${containerId}/`;
+    return this.items
+      .map((item) => item.request)
+      .filter((request) => request.url.startsWith(prefix));
   }
 
   add(request: WorkRequest) {
@@ -286,6 +295,194 @@ export function waitingByOthers(
 /** Whether work for this address is waiting on this device for whoever is signed in. */
 export function waitingFor(url: string): boolean {
   return active?.waitingFor(url) ?? false;
+}
+
+/** Queued requests waiting on this device for one tray, for whoever is signed in. */
+export function pendingForContainer(containerId: string): WorkRequest[] {
+  return active?.pendingForContainer(containerId) ?? [];
+}
+
+/**
+ * Projects queued offline work onto a cached tray snapshot without mutating storage,
+ * so undoing or refusing queued work reverts cleanly.
+ */
+export function applyPendingWork(
+  container: Schemas["ContainerResponse"],
+  pending: readonly WorkRequest[],
+  places: readonly Schemas["LocationResponse"][] = [],
+): Schemas["ContainerResponse"] {
+  if (pending.length === 0) {
+    return container;
+  }
+
+  const prefix = `/api/containers/${container.id}/`;
+  let current: Schemas["ContainerResponse"] = {
+    ...container,
+    contents: container.contents.map((line) => ({ ...line })),
+  };
+
+  for (const item of pending) {
+    if (!item.url.startsWith(prefix)) {
+      continue;
+    }
+
+    const action = item.url.slice(prefix.length);
+    const body = item.body as Record<string, unknown>;
+
+    switch (action) {
+      case "move": {
+        const locationId =
+          typeof body.locationId === "string" ? body.locationId : null;
+        if (locationId) {
+          const place = places.find((option) => option.id === locationId);
+          current = {
+            ...current,
+            locationId,
+            locationName: place
+              ? place.path || place.name
+              : current.locationName,
+          };
+        }
+        break;
+      }
+      case "count": {
+        const batchId = typeof body.batchId === "string" ? body.batchId : null;
+        const counted = Number(body.counted);
+        if (batchId && Number.isFinite(counted)) {
+          current = {
+            ...current,
+            contents: current.contents.map((line) =>
+              line.batchId === batchId
+                ? {
+                    ...line,
+                    quantity: Math.max(0, counted),
+                    notCounted: false,
+                    rough: Boolean(body.rough),
+                  }
+                : line,
+            ),
+          };
+        }
+        break;
+      }
+      case "losses": {
+        const batchId = typeof body.batchId === "string" ? body.batchId : null;
+        if (batchId) {
+          current = {
+            ...current,
+            contents: current.contents.map((line) => {
+              if (line.batchId !== batchId) {
+                return line;
+              }
+              if (body.all === true) {
+                return {
+                  ...line,
+                  quantity: 0,
+                  notCounted: false,
+                  rough: false,
+                };
+              }
+              if (!line.notCounted) {
+                const lost = Number(body.quantity ?? 0);
+                if (Number.isFinite(lost)) {
+                  return {
+                    ...line,
+                    quantity: Math.max(0, Number(line.quantity) - lost),
+                  };
+                }
+              }
+              return line;
+            }),
+          };
+        }
+        break;
+      }
+      case "germinated": {
+        current = {
+          ...current,
+          stage: "Germinated",
+          stageSince: item.body.occurredAt,
+        };
+        const batchId = typeof body.batchId === "string" ? body.batchId : null;
+        if (batchId && body.counted != null) {
+          const counted = Number(body.counted);
+          if (Number.isFinite(counted)) {
+            current = {
+              ...current,
+              contents: current.contents.map((line) =>
+                line.batchId === batchId
+                  ? {
+                      ...line,
+                      quantity: Math.max(0, counted),
+                      notCounted: false,
+                      rough: Boolean(body.rough),
+                    }
+                  : line,
+              ),
+            };
+          }
+        }
+        break;
+      }
+      case "ready": {
+        current = {
+          ...current,
+          stage: "Ready",
+          stageSince: item.body.occurredAt,
+        };
+        break;
+      }
+      case "transfer": {
+        const batchId = typeof body.batchId === "string" ? body.batchId : null;
+        if (batchId) {
+          const otherSizes = Array.isArray(body.otherSizes)
+            ? (body.otherSizes as { quantity?: number | string }[])
+            : [];
+          const moved =
+            Number(body.quantity ?? 0) +
+            otherSizes.reduce(
+              (total, size) => total + Number(size.quantity ?? 0),
+              0,
+            );
+          current = {
+            ...current,
+            contents: current.contents.map((line) => {
+              if (line.batchId !== batchId) {
+                return line;
+              }
+              if (line.notCounted || line.rough) {
+                if (body.keepUncounted === true) {
+                  return { ...line, notCounted: true, rough: false };
+                }
+                if (body.leftInTray != null) {
+                  const left = Number(body.leftInTray);
+                  if (Number.isFinite(left)) {
+                    return {
+                      ...line,
+                      quantity: Math.max(0, left),
+                      notCounted: false,
+                      rough: Boolean(body.leftRough),
+                    };
+                  }
+                }
+                return line;
+              }
+              if (Number.isFinite(moved)) {
+                return {
+                  ...line,
+                  quantity: Math.max(0, Number(line.quantity) - moved),
+                };
+              }
+              return line;
+            }),
+          };
+        }
+        break;
+      }
+    }
+  }
+
+  return current;
 }
 
 /** Names work kept on this device, so it's recognisable if it later can't be sent. */

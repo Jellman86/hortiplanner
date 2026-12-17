@@ -45,6 +45,7 @@ export async function openPlaceMap(
   source: MapSource,
   options: { quiet?: boolean } = {},
 ): Promise<PlaceMapView> {
+  const interactive = !options.quiet;
   if (source.onPicture && source.pictureChangedAt) {
     const url = `/api/settings/map/picture?v=${encodeURIComponent(source.pictureChangedAt)}`;
     const image = new Image();
@@ -58,9 +59,14 @@ export async function openPlaceMap(
     ];
     const map = L.map(into, {
       crs: L.CRS.Simple,
-      zoomControl: !options.quiet,
-      zoomAnimation: !options.quiet,
-      fadeAnimation: !options.quiet,
+      zoomControl: interactive,
+      zoomAnimation: interactive,
+      fadeAnimation: interactive,
+      dragging: interactive,
+      touchZoom: interactive,
+      scrollWheelZoom: interactive,
+      doubleClickZoom: interactive,
+      boxZoom: interactive,
       minZoom: -6,
       maxZoom: 4,
       zoomSnap: 0.25,
@@ -85,9 +91,14 @@ export async function openPlaceMap(
   }
 
   const map = L.map(into, {
-    zoomControl: !options.quiet,
-    zoomAnimation: !options.quiet,
-    fadeAnimation: !options.quiet,
+    zoomControl: interactive,
+    zoomAnimation: interactive,
+    fadeAnimation: interactive,
+    dragging: interactive,
+    touchZoom: interactive,
+    scrollWheelZoom: interactive,
+    doubleClickZoom: interactive,
+    boxZoom: interactive,
     maxZoom: 22,
   }).setView([54.4, -2.6], 6);
   const tiles = imagery(source.imageryKey);

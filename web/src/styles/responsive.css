@@ -741,6 +741,20 @@ button.link-button:disabled {
   );
 }
 
+@media (pointer: coarse) {
+  .place-map-canvas .marker-icon {
+    width: 36px !important;
+    height: 36px !important;
+    margin: -18px 0 0 -18px !important;
+  }
+
+  .place-map-canvas .marker-icon-middle {
+    width: 30px !important;
+    height: 30px !important;
+    margin: -15px 0 0 -15px !important;
+  }
+}
+
 /* A person's kept conversations with Ask Hortiplanner: one large button each. */
 .ask-conversation-list {
   display: grid;
@@ -1577,8 +1591,7 @@ button.link-button.ftree-leaf:focus-visible {
 
 .place-figures {
   display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: space-between;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 0.75rem;
   margin: 0;
 }
@@ -1587,6 +1600,7 @@ button.link-button.ftree-leaf:focus-visible {
   display: flex;
   flex-direction: column-reverse;
   justify-content: flex-end;
+  min-width: 0;
 }
 
 .place-figures dt {
@@ -1604,8 +1618,14 @@ button.link-button.ftree-leaf:focus-visible {
   line-height: 1.2;
 }
 
-@container page (min-width: 36rem) {
+@container page (min-width: 26rem) {
   .place-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 700px) {
+  .bench-layout .place-figures {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

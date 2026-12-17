@@ -9,6 +9,7 @@
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import Check from "@lucide/svelte/icons/check";
   import Eraser from "@lucide/svelte/icons/eraser";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Paperclip from "@lucide/svelte/icons/paperclip";
   import Plus from "@lucide/svelte/icons/plus";
@@ -2341,7 +2342,20 @@
             class="card stack draft-preview"
             aria-label={activePreview.title}
           >
-            <h2>{activePreview.title}</h2>
+            <div class="draft-preview-head">
+              <h2>{activePreview.title}</h2>
+              {#if activePreview.isPdf}
+                <a
+                  class="small-button"
+                  href={activePreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  Open PDF
+                </a>
+              {/if}
+            </div>
             {#if activePreview.isPdf}
               <iframe
                 class="draft-preview-frame"
@@ -3054,8 +3068,16 @@
 
     .draft-preview {
       position: sticky;
-      top: calc(var(--topbar-height, 3.5rem) + 1rem);
+      top: calc(var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem);
     }
+  }
+
+  .draft-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .draft-preview h2 {
@@ -3175,7 +3197,9 @@
   }
 
   .purchase-item {
-    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-top: calc(
+      var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem
+    );
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 
@@ -3286,7 +3310,9 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    scroll-margin-top: calc(var(--topbar-height, 3.5rem) + 1rem);
+    scroll-margin-top: calc(
+      var(--topbar-height, 3.5rem) + env(safe-area-inset-top) + 1rem
+    );
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 

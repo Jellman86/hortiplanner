@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  applyPendingWork,
   flush,
+  pendingForContainer,
   recordForCurrentPerson,
   recordWork,
   stopQueue,
@@ -9,7 +11,8 @@ import {
   WorkQueue,
 } from "./queue";
 import { sessionEnded } from "../api/client";
-import { submit, type Outcome, type WorkRequest } from "./work";
+import type { Schemas } from "./types";
+import { submit, work, type Outcome, type WorkRequest } from "./work";
 
 function memoryStore() {
   const values = new Map<string, string>();
@@ -392,5 +395,180 @@ describe("originating queue", () => {
       },
     }));
     expect(await submit(first, "alex-id")).toEqual({ kind: "unreachable" });
+  });
+});
+
+describe("optimistic offline tray projection", () => {
+  const baseContainer = (
+    overrides: Partial<Schemas["ContainerResponse"]> = {},
+  ): Schemas["ContainerResponse"] => ({
+    id: "c-1",
+    labelCode: "C000101",
+    kind: "Tray",
+    contents: [
+      {
+        batchId: "b-1",
+        traceabilityCode: "2026-001",
+        plantId: "p-1",
+        commonName: "Lavender",
+        variety: "Munstead",
+        quantity: 40,
+        source: "SeedLot",
+        notCounted: false,
+        rough: false,
+        costMissing: false,
+      },
+    ],
+    locationId: "loc-1",
+    locationName: "Greenhouse 1, Bench 1",
+    potSizeId: "pot-1",
+    potSizeName: "9cm",
+    stage: "Sown",
+    stageSince: "2026-03-01T09:00:00Z",
+    ...overrides,
+  });
+
+  const places: Schemas["LocationResponse"][] = [
+    {
+      id: "loc-2",
+      name: "Bench 2",
+      kind: "Bench",
+      parentId: "gh-1",
+      archived: false,
+      photoIds: [],
+      path: "Greenhouse 1, Bench 2",
+      labelCode: "P000002",
+      lastUsedAt: null,
+    },
+  ];
+
+  afterEach(() => {
+    stopQueue();
+    vi.unstubAllGlobals();
+  });
+
+  it("filters pending requests to the requested container in order", () => {
+    vi.stubGlobal("localStorage", memoryStore());
+    const queue = useQueue("alex-id");
+    queue.add(work.move("c-1", { locationId: "loc-2" }));
+    queue.add(work.ready("c-2"));
+    queue.add(
+      work.lose("c-1", { batchId: "b-1", quantity: 3, reason: "Pest" }),
+    );
+
+    expect(pendingForContainer("c-1").map((item) => item.url)).toEqual([
+      "/api/containers/c-1/move",
+      "/api/containers/c-1/losses",
+    ]);
+    expect(pendingForContainer("c-2").map((item) => item.url)).toEqual([
+      "/api/containers/c-2/ready",
+    ]);
+
+    stopQueue();
+    expect(pendingForContainer("c-1")).toEqual([]);
+  });
+
+  it("applies move, count, lose, germinate, ready and transfer without mutating the cached snapshot", () => {
+    const snapshot = baseContainer();
+    const projected = applyPendingWork(
+      snapshot,
+      [
+        work.move("c-1", { locationId: "loc-2" }, "2026-04-01T10:00:00Z"),
+        work.germinated("c-1", "2026-04-02T10:00:00Z", {
+          batchId: "b-1",
+          counted: 36,
+          rough: true,
+        }),
+        work.count(
+          "c-1",
+          { batchId: "b-1", counted: 34, rough: false },
+          "2026-04-03T10:00:00Z",
+        ),
+        work.lose(
+          "c-1",
+          { batchId: "b-1", quantity: 4, reason: "Frost" },
+          "2026-04-04T10:00:00Z",
+        ),
+        work.ready("c-1", "2026-04-05T10:00:00Z"),
+        work.transfer(
+          "c-1",
+          {
+            type: "PottedOn",
+            batchId: "b-1",
+            quantity: 10,
+            containerKind: "PotGroup",
+            potSizeId: "pot-2",
+            locationId: "loc-2",
+            leftRough: false,
+            keepUncounted: false,
+          },
+          "2026-04-06T10:00:00Z",
+        ),
+      ],
+      places,
+    );
+
+    expect(projected.locationId).toBe("loc-2");
+    expect(projected.locationName).toBe("Greenhouse 1, Bench 2");
+    expect(projected.stage).toBe("Ready");
+    expect(projected.stageSince).toBe("2026-04-05T10:00:00Z");
+    expect(projected.contents[0].quantity).toBe(20);
+    expect(projected.contents[0].notCounted).toBe(false);
+    expect(projected.contents[0].rough).toBe(false);
+
+    // Original cached snapshot stays untouched so undo/refusal reverts cleanly.
+    expect(snapshot.locationId).toBe("loc-1");
+    expect(snapshot.stage).toBe("Sown");
+    expect(snapshot.contents[0].quantity).toBe(40);
+  });
+
+  it("handles uncounted trays for all-lost and transfer leftInTray", () => {
+    const uncounted = baseContainer({
+      contents: [
+        {
+          ...baseContainer().contents[0],
+          quantity: 0,
+          notCounted: true,
+        },
+      ],
+    });
+
+    const afterSomeLost = applyPendingWork(uncounted, [
+      work.lose("c-1", {
+        batchId: "b-1",
+        quantity: 0,
+        reason: "DampingOff",
+        all: false,
+      }),
+    ]);
+    expect(afterSomeLost.contents[0].notCounted).toBe(true);
+
+    const afterAllLost = applyPendingWork(uncounted, [
+      work.lose("c-1", {
+        batchId: "b-1",
+        quantity: 0,
+        reason: "FailedToGerminate",
+        all: true,
+      }),
+    ]);
+    expect(afterAllLost.contents[0].notCounted).toBe(false);
+    expect(afterAllLost.contents[0].quantity).toBe(0);
+
+    const afterTransfer = applyPendingWork(uncounted, [
+      work.transfer("c-1", {
+        type: "PrickedOut",
+        batchId: "b-1",
+        quantity: 24,
+        containerKind: "Tray",
+        potSizeId: null,
+        locationId: null,
+        leftInTray: 12,
+        leftRough: true,
+        keepUncounted: false,
+      }),
+    ]);
+    expect(afterTransfer.contents[0].notCounted).toBe(false);
+    expect(afterTransfer.contents[0].rough).toBe(true);
+    expect(afterTransfer.contents[0].quantity).toBe(12);
   });
 });

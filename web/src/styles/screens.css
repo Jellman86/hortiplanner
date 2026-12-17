@@ -362,8 +362,8 @@ button.production-row.chosen:hover:not(:disabled) {
 .many-trays {
   position: sticky;
   /* Above the phone's bottom bar; at the foot of the page on a desk. */
-  bottom: calc(4.25rem + env(safe-area-inset-bottom));
-  z-index: 5;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  z-index: 6;
   box-shadow: var(--paper-edge);
 }
 
@@ -618,6 +618,18 @@ button.production-row.chosen:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
+.table-wrap:has(> .climate-table) {
+  margin-top: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.table-wrap > .climate-table {
+  margin-top: 0;
+}
+
 .climate-table th,
 .climate-table td {
   padding: 0.35rem 0.25rem;
@@ -646,11 +658,23 @@ button.production-row.chosen:hover:not(:disabled) {
   overflow-x: auto;
 }
 
+.package-passport .table-wrap {
+  margin-top: 0.35rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .package-passport table {
   width: 100%;
   margin-top: 0.35rem;
   border-collapse: collapse;
   font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+}
+
+.package-passport .table-wrap table {
+  margin-top: 0;
 }
 
 .package-passport th {
@@ -823,6 +847,12 @@ button.production-row.chosen:hover:not(:disabled) {
   background: none;
   color: inherit;
   font: inherit;
+}
+
+@media (pointer: coarse) {
+  .breadcrumbs .crumb {
+    min-height: 2.6rem;
+  }
 }
 
 .breadcrumbs a.crumb {
@@ -1131,15 +1161,16 @@ button.icon-button:hover:not(:disabled) {
   position: absolute;
   top: 0.2rem;
   right: 0.2rem;
-  width: 1.75rem;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  min-height: 1.75rem;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  min-height: 2.6rem;
 }
 
 .ask-composer {
   position: sticky;
   bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1167,10 +1198,10 @@ button.icon-button:hover:not(:disabled) {
 }
 
 .ask-context .icon-button {
-  width: 1.75rem;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  min-height: 1.75rem;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  min-height: 2.6rem;
 }
 
 .ask-input {
@@ -1202,7 +1233,7 @@ button.icon-button:hover:not(:disabled) {
 }
 
 .ask-camera:focus-within {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 

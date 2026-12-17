@@ -12,9 +12,12 @@
     type Me,
   } from "../lib/boot";
   import {
+    forgetMe,
     rememberBench,
     rememberContainers,
     rememberPlaces,
+    rememberProduction,
+    rememberedPlaces,
   } from "../lib/offline";
   import {
     flush,
@@ -101,7 +104,6 @@
   import HealthCheckWizard from "./work/HealthCheckWizard.svelte";
   import PlaceView from "./work/PlaceView.svelte";
   import { findPlaceByCode, isPlaceCode, type Place } from "../lib/places";
-  import { rememberedPlaces } from "../lib/offline";
   import StartBatch from "./work/StartBatch.svelte";
   import LifecycleBenchBar from "./work/LifecycleBenchBar.svelte";
   import Ask from "./Ask.svelte";
@@ -652,7 +654,8 @@
     growingTrayCount: 0,
     readyTrayCount: 0,
   });
-  let sending = false;
+  let sending = $state(false);
+  let signingOut = false;
   let fromHistory = false;
 
   // The app takes `me` away as the person signs out, which can happen while this was waiting its turn.
@@ -671,9 +674,17 @@
       api.GET("/api/seed-stock").catch(() => ({
         data: [] as Schemas["SeedStockResponse"][],
       })),
-      api.GET("/api/production").catch(() => ({
-        data: [] as Schemas["ProductionRow"][],
-      })),
+      api.GET("/api/production").then(
+        (res) => {
+          if (res.data) {
+            rememberProduction(res.data);
+          }
+          return res;
+        },
+        () => ({
+          data: [] as Schemas["ProductionRow"][],
+        }),
+      ),
     ]);
 
     benchCounts = computeLifecycleBenchCounts({
@@ -863,7 +874,13 @@
     }
   }
 
-  // A USB scanner types into the focused box, so it must always be ready.
+  function focusScanBox(options?: { preventScroll?: boolean }) {
+    if (!window.matchMedia("(pointer: coarse)").matches) {
+      scanBox?.focus(options);
+    }
+  }
+
+  // A USB scanner types into the focused box, so it must always be ready on desktops and benches.
   async function goHome() {
     bannerViewSnapshot = null;
     view = { name: "home" };
@@ -877,7 +894,7 @@
       !document.activeElement?.matches("input, textarea, select")
     ) {
       // What was just recorded, and its labels to print, stay in view above the box.
-      scanBox?.focus({ preventScroll: done != null });
+      focusScanBox({ preventScroll: done != null });
     }
     void sendWaiting();
   }
@@ -933,7 +950,13 @@
     let places: Place[];
 
     try {
-      places = (await api.GET("/api/locations")).data ?? [];
+      const data = (await api.GET("/api/locations")).data;
+      if (data) {
+        rememberPlaces(data);
+        places = data;
+      } else {
+        places = rememberedPlaces() as Place[];
+      }
     } catch {
       places = rememberedPlaces() as Place[];
     }
@@ -1087,9 +1110,14 @@
     if (updateQueue(() => queue.retry(eventId))) void sendWaiting();
   }
 
-  async function signOut() {
+  async function leaveSession(askIfWaiting: boolean) {
+    if (signingOut) {
+      return;
+    }
+
     stopTune();
     if (
+      askIfWaiting &&
       queue.waiting > 0 &&
       !confirm(
         `${queue.waiting} ${queue.waiting === 1 ? "thing you recorded is" : "things you recorded are"} still waiting to send. They'll send next time you sign in on this device. Sign out anyway?`,
@@ -1097,6 +1125,8 @@
     ) {
       return;
     }
+
+    signingOut = true;
 
     // Leaving the nursery team account means someone wants to sign in as themselves.
     if (me.isTeam) {
@@ -1108,10 +1138,18 @@
     }
 
     clearTemporaryAskState();
+    forgetMe();
     stopQueue();
-    await api.POST("/api/account/sign-out");
-    onSignedOut();
+    try {
+      await api.POST("/api/account/sign-out");
+    } catch {
+      // Offline or unreachable: still finish signing out locally so the device never stays on a dead queue.
+    } finally {
+      onSignedOut();
+    }
   }
+
+  const signOut = () => leaveSession(true);
 
   // A change the owner makes to Settings, Features reaches this device when the app comes back into view.
   onMount(watchFeatures);
@@ -1232,8 +1270,14 @@
     window.addEventListener("popstate", stepBack);
 
     const send = () => void sendWaiting();
+    const visible = () => {
+      if (document.visibilityState === "visible") {
+        void sendWaiting();
+      }
+    };
     const timer = setInterval(send, sendEvery);
     window.addEventListener("online", send);
+    document.addEventListener("visibilitychange", visible);
 
     window.addEventListener(sessionEnded, stopQueue);
     const stopSending = () => {
@@ -1241,6 +1285,7 @@
       window.removeEventListener(sessionEnded, stopQueue);
       clearInterval(timer);
       window.removeEventListener("online", send);
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("popstate", stepBack);
     };
 
@@ -1249,10 +1294,11 @@
     }
 
     // Requests would keep the session alive, so idleness is judged here on the device.
-    let idle = setTimeout(signOut, benchIdleLimit);
+    const idleSignOut = () => void leaveSession(false);
+    let idle = setTimeout(idleSignOut, benchIdleLimit);
     const activity = () => {
       clearTimeout(idle);
-      idle = setTimeout(signOut, benchIdleLimit);
+      idle = setTimeout(idleSignOut, benchIdleLimit);
     };
 
     window.addEventListener("pointerdown", activity);
@@ -1643,13 +1689,23 @@
         {/if}
 
         {#if waiting > 0}
-          <p class="card notice" data-testid="waiting">
-            {waiting}
-            {waiting === 1 ? "thing is" : "things are"} waiting to send. Keep Hortiplanner
-            open once you're back in signal and {waiting === 1
-              ? "it"
-              : "they"}'ll go.
-          </p>
+          <div class="card notice" data-testid="waiting">
+            <span>
+              {waiting}
+              {waiting === 1 ? "thing is" : "things are"} waiting to send. Keep Hortiplanner
+              open once you're back in signal and {waiting === 1
+                ? "it"
+                : "they"}'ll go.
+            </span>
+            <button
+              type="button"
+              class="secondary"
+              disabled={sending}
+              onclick={() => void sendWaiting()}
+            >
+              {sending ? "Sending…" : "Send now"}
+            </button>
+          </div>
         {/if}
 
         {#each failed as item (item.eventId)}
@@ -1856,7 +1912,7 @@
             <PrintButton
               href="/api/labels/containers/{encodeURIComponent(made.labelCode)}"
               label={`Print label ${made.labelCode}`}
-              onPrinted={() => scanBox?.focus({ preventScroll: true })}
+              onPrinted={() => focusScanBox({ preventScroll: true })}
             />
           </li>
         {/each}
@@ -1865,7 +1921,7 @@
       <PrintButton
         href="/api/labels/containers/{encodeURIComponent(item.newLabel)}"
         label="Print label"
-        onPrinted={() => scanBox?.focus()}
+        onPrinted={() => focusScanBox()}
       />
     {/if}
     <button class="secondary" disabled={undoing} onclick={undoDone}>

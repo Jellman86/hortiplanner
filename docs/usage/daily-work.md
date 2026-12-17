@@ -28,7 +28,7 @@ Open **+ New** in the top bar on a desk or the bottom bar on a phone. On a keybo
 - **Scan or find a tray:** scan a printed label barcode or QR code with a handheld scanner or phone camera. If a tray has no label yet, use **No label? Find a tray** to search by plant name, place, or code (this also works offline from the device's cached list).
 - **One-press repeats and undo:** recent actions appear with **Do it again** (for sowing or potting another tray with the same details) and **Undo** (to reverse the last action, including germination with a count).
 - **Writing up earlier work:** change **Recording for** on a tray to an earlier day; subsequent actions on that tray use that date until you switch back to today or half an hour passes.
-- **Offline queues:** if signal drops in a polytunnel, recorded work waits in a per-person queue on the device and syncs automatically when the connection returns.
+- **Offline queues:** if signal drops in a polytunnel, recorded work (including Prick out and Pot on when pot sizes are cached on the device) waits in a per-person queue on the device and syncs automatically when the connection returns or when you reopen the app, with a **Send now** button to retry immediately. Scanning a place label while offline shows the last saved snapshot of that place and its trays.
 
 ## Working on a tray
 

@@ -25,24 +25,26 @@
     <dt>E</dt>
     <dd></dd>
   </dl>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col"><abbr title="Botanical name">A</abbr></th>
-        <th scope="col"><abbr title="Traceability code">C</abbr></th>
-        <th scope="col"><abbr title="Origin">D</abbr></th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each lines as line (line.partC + line.partA + line.partD)}
+  <div class="table-wrap">
+    <table>
+      <thead>
         <tr>
-          <td class="botanical">{line.partA}</td>
-          <td>{line.partC}</td>
-          <td>{line.partD}</td>
+          <th scope="col"><abbr title="Botanical name">A</abbr></th>
+          <th scope="col"><abbr title="Traceability code">C</abbr></th>
+          <th scope="col"><abbr title="Origin">D</abbr></th>
         </tr>
-      {/each}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {#each lines as line (line.partC + line.partA + line.partD)}
+          <tr>
+            <td class="botanical">{line.partA}</td>
+            <td>{line.partC}</td>
+            <td>{line.partD}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
   {#if children}
     <div class="passport-foot">{@render children()}</div>
   {/if}

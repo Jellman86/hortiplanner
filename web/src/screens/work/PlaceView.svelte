@@ -40,6 +40,12 @@
     type AddedPlace,
   } from "../../lib/places";
   import { recordWork } from "../../lib/queue";
+  import {
+    rememberPlaces,
+    rememberProduction,
+    rememberedPlaces,
+    rememberedProduction,
+  } from "../../lib/offline";
   import { attempt, type Schemas } from "../../lib/types";
   import { isRecorded, work } from "../../lib/work";
   import AddPlaces from "../manage/AddPlaces.svelte";
@@ -98,6 +104,7 @@
   let places = $state<Place[]>([]);
   let rows = $state<Row[]>([]);
   let loaded = $state(false);
+  let fromDevice = $state(false);
   let problem = $state("");
   let message = $state("");
   let busy = $state(false);
@@ -203,20 +210,55 @@
   }
 
   async function load() {
-    const [locations, production] = await Promise.all([
-      api.GET("/api/locations"),
-      api.GET("/api/production"),
-    ]);
-    places = locations.data ?? [];
-    rows = production.data ?? [];
+    let offlineFallback = false;
+
+    try {
+      const [locations, production] = await Promise.all([
+        api.GET("/api/locations"),
+        api.GET("/api/production"),
+      ]);
+
+      if (locations.data) {
+        places = locations.data;
+        rememberPlaces(locations.data);
+      } else {
+        places = rememberedPlaces();
+        offlineFallback = true;
+      }
+
+      if (production.data) {
+        rows = production.data;
+        rememberProduction(production.data);
+      } else {
+        rows = rememberedProduction();
+        offlineFallback = true;
+      }
+    } catch {
+      places = rememberedPlaces();
+      rows = rememberedProduction();
+      offlineFallback = true;
+    }
+
+    fromDevice = offlineFallback;
     loaded = true;
+
     if (place && seedOnly(place.kind)) {
-      const { data } = await api.GET("/api/seed-stock", {
-        params: { query: { locationId: placeId } },
-      });
-      seed = data?.filter((item) => here.has(item.locationId ?? "")) ?? null;
-      if (!seed)
-        problem = "The seed here couldn't be loaded. Please try again.";
+      if (offlineFallback) {
+        seed = null;
+        return;
+      }
+
+      try {
+        const { data } = await api.GET("/api/seed-stock", {
+          params: { query: { locationId: placeId } },
+        });
+        seed = data?.filter((item) => here.has(item.locationId ?? "")) ?? null;
+        if (!seed)
+          problem = "The seed here couldn't be loaded. Please try again.";
+      } catch {
+        seed = null;
+        fromDevice = true;
+      }
     }
   }
 
@@ -514,7 +556,11 @@
   {#if !loaded}
     <Loading text="Opening this place…" />
   {:else if !place}
-    <p class="problem" role="alert">That place couldn't be found.</p>
+    <p class="problem" role="alert">
+      {fromDevice
+        ? "There's no connection, and this place isn't saved on this device."
+        : "That place couldn't be found."}
+    </p>
   {:else}
     <header class="place-title">
       {#if photoId}
@@ -545,6 +591,11 @@
       {/if}
     </header>
 
+    {#if fromDevice}
+      <p class="muted" role="status">
+        Showing what was last saved on this device while you have no signal.
+      </p>
+    {/if}
     {#if problem}
       <p class="problem" role="alert" bind:this={problemBanner}>{problem}</p>
     {/if}
@@ -739,6 +790,11 @@
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               {:else}<p class="muted">There is no seed in stock here.</p>{/each}
+            {:else if fromDevice}
+              <p class="muted">
+                Seed stock needs a connection to load. Check back once you're in
+                signal.
+              </p>
             {:else if !problem}<Loading text="Looking for seed here…" />{/if}
           </section>
         {:else}
