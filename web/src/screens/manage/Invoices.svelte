@@ -87,6 +87,64 @@
   let requestId: string = crypto.randomUUID();
   let busy = $state(false);
 
+  type InvoiceFilter = "all" | "unpaid" | "paid" | "credited";
+
+  const filterOptions: { value: InvoiceFilter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "unpaid", label: "Unpaid" },
+    { value: "paid", label: "Paid" },
+    { value: "credited", label: "Credited" },
+  ];
+
+  let search = $state("");
+  let statusFilter = $state<InvoiceFilter>("all");
+
+  function invoiceBucket(
+    invoice: InvoiceSummary,
+  ): Exclude<InvoiceFilter, "all"> {
+    if (invoice.kind === "CreditNote" || invoice.credited) {
+      return "credited";
+    }
+    if (invoice.paidOn) {
+      return "paid";
+    }
+    return "unpaid";
+  }
+
+  const searchedInvoices = $derived.by(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return invoices;
+    const numberQuery = query.replace(/^#+/u, "");
+    return invoices.filter(
+      (invoice) =>
+        invoice.customerName.toLowerCase().includes(query) ||
+        (numberQuery !== "" &&
+          (invoiceNumber(invoice.number).toLowerCase().includes(numberQuery) ||
+            String(invoice.number).toLowerCase().includes(numberQuery))),
+    );
+  });
+
+  const filterCounts = $derived.by(() => {
+    const counts: Record<InvoiceFilter, number> = {
+      all: searchedInvoices.length,
+      unpaid: 0,
+      paid: 0,
+      credited: 0,
+    };
+    for (const invoice of searchedInvoices) {
+      counts[invoiceBucket(invoice)] += 1;
+    }
+    return counts;
+  });
+
+  const filteredInvoices = $derived(
+    statusFilter === "all"
+      ? searchedInvoices
+      : searchedInvoices.filter(
+          (invoice) => invoiceBucket(invoice) === statusFilter,
+        ),
+  );
+
   // Worked out when it's asked for, as this screen can be left open past midnight.
   const today = () => isoDay(new Date());
 
@@ -534,14 +592,25 @@
             </div>
           {/if}
         {:else}
-          <label>
-            Customer
-            <select bind:value={customerId} required>
-              {#each customers as customer (customer.id)}
-                <option value={customer.id}>{customer.name}</option>
-              {/each}
-            </select>
-          </label>
+          <div class="customer-picker">
+            <label>
+              Customer
+              <select bind:value={customerId} required>
+                {#each customers as customer (customer.id)}
+                  <option value={customer.id}>{customer.name}</option>
+                {/each}
+              </select>
+            </label>
+            {#if onNewCustomer}
+              <button
+                type="button"
+                class="secondary customer-add"
+                onclick={() => leaveFor(onNewCustomer)}
+              >
+                <Plus size={16} aria-hidden="true" />Add a customer
+              </button>
+            {/if}
+          </div>
         {/if}
       </div>
 
@@ -688,33 +757,77 @@
     <button onclick={start} disabled={!loaded}>New invoice</button>
 
     {#if invoices.length > 0}
-      <div class="wide-only">
-        <DataTable
-          rows={invoices}
-          {columns}
-          key={(row) => row.id}
-          caption="Invoices and credit notes"
-          actions={rowActions}
-        />
-      </div>
-      <div class="narrow-only">
-        <div class="card-grid">
-          {#each invoices as invoice (invoice.id)}
-            <div class="card">
-              <strong>
-                {invoice.kind === "CreditNote" ? "Credit note" : "Invoice"}
-                {invoiceNumber(invoice.number)}: {money(Number(invoice.total))}
-              </strong>
-              <span class="muted">
-                {invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
-                  invoice,
-                )}
-              </span>
-              <div class="row">{@render rowActions(invoice)}</div>
-            </div>
+      <div class="invoice-toolbar stack tight">
+        <div class="chips" role="group" aria-label="Invoice standing">
+          {#each filterOptions as option (option.value)}
+            <button
+              type="button"
+              aria-pressed={statusFilter === option.value}
+              onclick={() => (statusFilter = option.value)}
+            >
+              {option.label}
+              <span class="chip-count">{filterCounts[option.value]}</span>
+            </button>
           {/each}
         </div>
+        <label class="invoice-search">
+          Find
+          <input
+            type="search"
+            bind:value={search}
+            autocomplete="off"
+            placeholder="Invoice number or customer name"
+          />
+        </label>
       </div>
+
+      {#if filteredInvoices.length > 0}
+        <div class="wide-only">
+          <DataTable
+            rows={filteredInvoices}
+            {columns}
+            key={(row) => row.id}
+            caption="Invoices and credit notes"
+            actions={rowActions}
+          />
+        </div>
+        <div class="narrow-only">
+          <div class="card-grid">
+            {#each filteredInvoices as invoice (invoice.id)}
+              <div class="card">
+                <strong>
+                  {invoice.kind === "CreditNote" ? "Credit note" : "Invoice"}
+                  {invoiceNumber(invoice.number)}: {money(
+                    Number(invoice.total),
+                  )}
+                </strong>
+                <span class="muted">
+                  {invoice.customerName} · {dayLabel(invoice.issuedOn)} · {standingOf(
+                    invoice,
+                  )}
+                </span>
+                <div class="row">{@render rowActions(invoice)}</div>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {:else}
+        <div class="card stack tight">
+          <p class="muted">No invoices match what you're looking for.</p>
+          <div>
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => {
+                search = "";
+                statusFilter = "all";
+              }}
+            >
+              Show all
+            </button>
+          </div>
+        </div>
+      {/if}
     {:else}
       <p class="note-empty muted">There are no invoices yet.</p>
     {/if}
@@ -731,5 +844,27 @@
 
   .wide-only :global(.data-table td.row-actions > * + *) {
     margin-left: 0.4rem;
+  }
+
+  .customer-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem;
+  }
+
+  .customer-picker label {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .customer-add {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .invoice-search {
+    width: 100%;
+    max-width: 24rem;
   }
 </style>

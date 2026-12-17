@@ -332,6 +332,8 @@
         return { name: "manage", section: "invoices" };
       case "costs":
         return { name: "manage", section: "costs" };
+      case "climate":
+        return { name: "manage", section: "climate" };
       case "resolve":
         return { name: "needs", tab: "resolve" };
       default:
@@ -654,45 +656,74 @@
     growingTrayCount: 0,
     readyTrayCount: 0,
   });
+  let productionRows = $state<Schemas["ProductionRow"][] | null>(null);
+  let productionError = $state(false);
+  let benchCountsInFlight: Promise<void> | null = null;
+  let featuresReady: Promise<void> = Promise.resolve();
   let sending = $state(false);
   let signingOut = false;
   let fromHistory = false;
 
   // The app takes `me` away as the person signs out, which can happen while this was waiting its turn.
-  async function refreshBenchCounts() {
+  function refreshBenchCounts(): Promise<void> {
     if (atBench || !(me as typeof me | undefined)) {
-      return;
+      return Promise.resolve();
     }
 
-    const canSeePurchases = me.isOwner && !atBench && isOn("Purchases");
-    const [purchasesRes, stockRes, productionRes] = await Promise.all([
-      canSeePurchases
-        ? api.GET("/api/purchases").catch(() => ({
-            data: [] as Schemas["PurchaseResponse"][],
-          }))
-        : Promise.resolve({ data: [] as Schemas["PurchaseResponse"][] }),
-      api.GET("/api/seed-stock").catch(() => ({
-        data: [] as Schemas["SeedStockResponse"][],
-      })),
-      api.GET("/api/production").then(
-        (res) => {
-          if (res.data) {
-            rememberProduction(res.data);
-          }
-          return res;
-        },
-        () => ({
-          data: [] as Schemas["ProductionRow"][],
-        }),
-      ),
-    ]);
+    if (benchCountsInFlight) {
+      return benchCountsInFlight;
+    }
 
-    benchCounts = computeLifecycleBenchCounts({
-      purchases: canSeePurchases ? purchasesRes.data : [],
-      seedStock: stockRes.data,
-      productionRows: productionRes.data,
-      isOwner: canSeePurchases,
+    const run = (async () => {
+      await featuresReady;
+      if (atBench || !(me as typeof me | undefined)) {
+        return;
+      }
+
+      const canSeePurchases = me.isOwner && !atBench && isOn("Purchases");
+      const [purchasesRes, stockRes, productionRes] = await Promise.all([
+        canSeePurchases
+          ? api.GET("/api/purchases").catch(() => ({
+              data: [] as Schemas["PurchaseResponse"][],
+            }))
+          : Promise.resolve({ data: [] as Schemas["PurchaseResponse"][] }),
+        api.GET("/api/seed-stock").catch(() => ({
+          data: [] as Schemas["SeedStockResponse"][],
+        })),
+        api.GET("/api/production").then(
+          (res) => {
+            if (res.data) {
+              rememberProduction(res.data);
+              productionRows = res.data;
+              productionError = false;
+            } else {
+              productionError = true;
+            }
+            return res;
+          },
+          () => {
+            productionError = true;
+            return {
+              data: [] as Schemas["ProductionRow"][],
+            };
+          },
+        ),
+      ]);
+
+      benchCounts = computeLifecycleBenchCounts({
+        purchases: canSeePurchases ? purchasesRes.data : [],
+        seedStock: stockRes.data,
+        productionRows: productionRes.data,
+        isOwner: canSeePurchases,
+      });
+    })().finally(() => {
+      if (benchCountsInFlight === run) {
+        benchCountsInFlight = null;
+      }
     });
+
+    benchCountsInFlight = run;
+    return run;
   }
 
   // Each screen is a step in the browser's history, so the phone's Back button goes back a screen.
@@ -754,6 +785,7 @@
     // Recording work, or coming back to Record work, can change what needs a look.
     if (!atBench) {
       void loadNeeds();
+      void refreshBenchCounts();
     }
 
     try {
@@ -781,7 +813,6 @@
       }
 
       offline = false;
-      void refreshBenchCounts();
     } catch {
       offline = true;
     }
@@ -857,6 +888,33 @@
         break;
       case "batch":
         again({ name: "manage", section: "trace", batchId: target.batchId });
+        break;
+      case "seedStock":
+        again({
+          name: "manage",
+          section: "seed-stock",
+          seedStockId: target.id,
+        });
+        break;
+      case "supplier":
+        again({
+          name: "manage",
+          section: "suppliers",
+          supplierId: target.id,
+        });
+        break;
+      case "purchase":
+        again({
+          name: "manage",
+          section: "purchases",
+          purchaseId: target.id,
+        });
+        break;
+      case "customer":
+        again({ name: "manage", section: "customers" });
+        break;
+      case "invoice":
+        again({ name: "manage", section: "invoices" });
         break;
       case "page":
         again(pageView(target.page));
@@ -1242,10 +1300,9 @@
   });
 
   onMount(() => {
-    void loadFeatures().then(() => {
+    featuresReady = loadFeatures().then(() => {
       featuresLoaded = true;
       void loadAssistant();
-      void refreshBenchCounts();
     });
 
     if (location.search.includes("sso=")) {
@@ -1878,6 +1935,8 @@
         {#if me.isOwner && !atBench}
           <div class="desktop-only home-glance">
             <Overview
+              production={productionRows}
+              productionFailed={productionError}
               onOpen={(code) => open(code)}
               onProduction={(stage) =>
                 (view = {

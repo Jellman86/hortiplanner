@@ -8,12 +8,28 @@
     containers: Schemas["ContainerResponse"][] | null;
     plants: Schemas["PlantResponse"][] | null;
     places: Schemas["LocationResponse"][] | null;
-  } = { person: null, containers: null, plants: null, places: null };
+    seedStock: Schemas["SeedStockResponse"][] | null;
+    suppliers: Schemas["SupplierResponse"][] | null;
+    purchases: Schemas["PurchaseResponse"][] | null;
+    customers: Schemas["CustomerResponse"][] | null;
+    invoices: Schemas["InvoiceSummary"][] | null;
+  } = {
+    person: null,
+    containers: null,
+    plants: null,
+    places: null,
+    seedStock: null,
+    suppliers: null,
+    purchases: null,
+    customers: null,
+    invoices: null,
+  };
 </script>
 
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api } from "../api/client";
+  import { anyOn, isOn } from "../lib/features.svelte";
   import { helpCopy } from "../lib/helpCopy";
   import { tooltip } from "../lib/tooltip.svelte";
   import {
@@ -34,13 +50,18 @@
   } from "../lib/search";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import Contact from "@lucide/svelte/icons/contact";
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import FileText from "@lucide/svelte/icons/file-text";
   import Flower2 from "@lucide/svelte/icons/flower-2";
   import Grid2x2 from "@lucide/svelte/icons/grid-2x2";
   import MapPin from "@lucide/svelte/icons/map-pin";
+  import PackageOpen from "@lucide/svelte/icons/package-open";
+  import ReceiptText from "@lucide/svelte/icons/receipt-text";
   import RouteIcon from "@lucide/svelte/icons/route";
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import Truck from "@lucide/svelte/icons/truck";
   import X from "@lucide/svelte/icons/x";
 
   // Search in the bar along the top, on a desk: a button that opens a panel just beneath it, also opened with Ctrl+K
@@ -62,7 +83,12 @@
     trays: Grid2x2,
     batches: RouteIcon,
     plants: Flower2,
+    seedStock: PackageOpen,
     places: MapPin,
+    suppliers: Truck,
+    purchases: ReceiptText,
+    customers: Contact,
+    invoices: FileText,
     pages: ArrowRight,
   };
 
@@ -95,12 +121,22 @@
       containers: null,
       plants: null,
       places: null,
+      seedStock: null,
+      suppliers: null,
+      purchases: null,
+      customers: null,
+      invoices: null,
     });
   }
 
   let containers = $state(kept.containers ?? []);
   let plants = $state(kept.plants ?? []);
   let places = $state(kept.places ?? []);
+  let seedStock = $state(kept.seedStock ?? []);
+  let suppliers = $state(kept.suppliers ?? []);
+  let purchases = $state(kept.purchases ?? []);
+  let customers = $state(kept.customers ?? []);
+  let invoices = $state(kept.invoices ?? []);
   // "loading" only until the first answer, so results already known aren't hidden while they're fetched afresh.
   let records = $state<"loading" | "ready" | "unavailable">(
     kept.containers && kept.plants && kept.places ? "ready" : "loading",
@@ -108,7 +144,20 @@
   let partly = $state(false);
 
   const groups = $derived(
-    search(query, { containers, plants, places }, { isOwner, canAsk }),
+    search(
+      query,
+      {
+        containers,
+        plants,
+        places,
+        seedStock,
+        suppliers: isOwner ? suppliers : [],
+        purchases: isOwner && isOn("Purchases") ? purchases : [],
+        customers: isOwner && anyOn("Invoices", "Passports") ? customers : [],
+        invoices: isOwner && isOn("Invoices") ? invoices : [],
+      },
+      { isOwner, canAsk },
+    ),
   );
   const results = $derived(groups.flatMap((group) => group.results));
   const typed = $derived(wordsIn(query).length > 0);
@@ -126,10 +175,44 @@
     `search-option-${result.key.replace(/[^\w-]/gu, "-")}`;
 
   async function load() {
-    const [trays, plantList, placeList] = await Promise.allSettled([
+    const canPurchases = isOwner && isOn("Purchases");
+    const canCustomers = isOwner && anyOn("Invoices", "Passports");
+    const canInvoices = isOwner && isOn("Invoices");
+
+    const [
+      trays,
+      plantList,
+      placeList,
+      seedStockList,
+      supplierList,
+      purchaseList,
+      customerList,
+      invoiceList,
+    ] = await Promise.allSettled([
       api.GET("/api/containers/active"),
       api.GET("/api/plants"),
       api.GET("/api/locations"),
+      api.GET("/api/seed-stock"),
+      isOwner
+        ? api.GET("/api/suppliers")
+        : Promise.resolve({
+            data: undefined as Schemas["SupplierResponse"][] | undefined,
+          }),
+      canPurchases
+        ? api.GET("/api/purchases")
+        : Promise.resolve({
+            data: undefined as Schemas["PurchaseResponse"][] | undefined,
+          }),
+      canCustomers
+        ? api.GET("/api/customers")
+        : Promise.resolve({
+            data: undefined as Schemas["CustomerResponse"][] | undefined,
+          }),
+      canInvoices
+        ? api.GET("/api/invoices")
+        : Promise.resolve({
+            data: undefined as Schemas["InvoiceSummary"][] | undefined,
+          }),
     ]);
     const value = <T,>(
       settled: PromiseSettledResult<{ data?: T }>,
@@ -139,6 +222,11 @@
     const freshTrays = value(trays);
     const freshPlants = value(plantList);
     const freshPlaces = value(placeList);
+    const freshSeedStock = value(seedStockList);
+    const freshSuppliers = value(supplierList);
+    const freshPurchases = value(purchaseList);
+    const freshCustomers = value(customerList);
+    const freshInvoices = value(invoiceList);
 
     if (freshTrays) {
       containers = kept.containers = freshTrays;
@@ -159,7 +247,35 @@
       plants = kept.plants = freshPlants;
     }
 
-    const any = containers.length > 0 || places.length > 0 || plants.length > 0;
+    if (freshSeedStock) {
+      seedStock = kept.seedStock = freshSeedStock;
+    }
+
+    if (freshSuppliers) {
+      suppliers = kept.suppliers = freshSuppliers;
+    }
+
+    if (freshPurchases) {
+      purchases = kept.purchases = freshPurchases;
+    }
+
+    if (freshCustomers) {
+      customers = kept.customers = freshCustomers;
+    }
+
+    if (freshInvoices) {
+      invoices = kept.invoices = freshInvoices;
+    }
+
+    const any =
+      containers.length > 0 ||
+      places.length > 0 ||
+      plants.length > 0 ||
+      seedStock.length > 0 ||
+      suppliers.length > 0 ||
+      purchases.length > 0 ||
+      customers.length > 0 ||
+      invoices.length > 0;
     partly = !freshTrays || !freshPlants || !freshPlaces;
     records =
       !freshTrays && !freshPlants && !freshPlaces && !any
@@ -391,7 +507,7 @@
       onkeydown={keydown}
       type="text"
       role="combobox"
-      aria-label="Search for a tray, batch, plant, place or page"
+      aria-label="Search for a tray, plant, seed lot, place or page"
       aria-autocomplete="list"
       aria-expanded={results.length > 0}
       aria-controls="search-results"
@@ -400,7 +516,7 @@
       autocapitalize="off"
       spellcheck="false"
       enterkeyhint="go"
-      placeholder="Search for a tray, batch, plant, place or page"
+      placeholder="Search for a tray, plant, seed lot, place or page"
     />
     <kbd class="search-key" aria-hidden="true">Esc</kbd>
     <!-- A phone has no Escape key, so the sheet has a way to close. -->

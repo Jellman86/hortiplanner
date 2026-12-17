@@ -12,6 +12,7 @@
   import ScrollText from "@lucide/svelte/icons/scroll-text";
   import Sprout from "@lucide/svelte/icons/sprout";
   import Stamp from "@lucide/svelte/icons/stamp";
+  import Thermometer from "@lucide/svelte/icons/thermometer";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onMount, type Component } from "svelte";
   import { api } from "../../api/client";
@@ -43,6 +44,7 @@
     "pound-sterling": PoundSterling,
     receipt: Receipt,
     package: Package,
+    thermometer: Thermometer,
     bell: Bell,
   };
 

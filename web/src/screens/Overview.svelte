@@ -23,11 +23,17 @@
 
   // The owner's view of the whole nursery, for a wide screen.
   let {
+    production,
+    productionFailed = false,
     onOpen,
     onProduction,
     onTrays,
     onMoney,
   }: {
+    /** Production rows already loaded by the parent; omit to load them here. */
+    production?: ProductionRow[] | null;
+    /** Whether the parent's production load failed, so this card doesn't stay on a skeleton. */
+    productionFailed?: boolean;
     onOpen: (label: string) => void;
     onProduction?: (stage?: Stage | null) => void;
     onTrays?: (stage?: Stage | null) => void;
@@ -37,12 +43,25 @@
   /** Seed usually shows within four weeks; longer is worth a look. */
   const slowToGerminateDays = 28;
 
-  let rows = $state<ProductionRow[]>([]);
+  const usesParentProduction = $derived(production !== undefined);
+  let fetchedRows = $state<ProductionRow[]>([]);
   let owed = $state(0);
   let today = $state<Schemas["RecentAction"][]>([]);
-  let loaded = $state(false);
+  let ownLoaded = $state(false);
   // Without a signal there are no figures, which is said rather than shown as noughts.
-  let unreachable = $state(false);
+  let ownUnreachable = $state(false);
+
+  const rows = $derived(
+    usesParentProduction ? (production ?? []) : fetchedRows,
+  );
+  const loaded = $derived(
+    ownLoaded &&
+      (!usesParentProduction || production !== null || productionFailed),
+  );
+  const unreachable = $derived(
+    ownUnreachable ||
+      (usesParentProduction && production === null && productionFailed),
+  );
 
   const now = new Date();
   const daysSince = (since: string | null | undefined) =>
@@ -79,6 +98,7 @@
   );
 
   onMount(async () => {
+    const fetchOwnProduction = production === undefined;
     try {
       const startOfDay = new Date(
         now.getFullYear(),
@@ -86,21 +106,23 @@
         now.getDate(),
       );
       const [productionRes, moneyRes, recentRes] = await Promise.all([
-        api.GET("/api/production"),
+        fetchOwnProduction ? api.GET("/api/production") : null,
         isOn("Purchases") ? api.GET("/api/money/summary") : null,
         api.GET("/api/events/recent", {
           params: { query: { limit: 50, everyone: true } },
         }),
       ]);
-      rows = productionRes.data ?? [];
+      if (fetchOwnProduction) {
+        fetchedRows = productionRes?.data ?? [];
+      }
       owed = Number(moneyRes?.data?.owed ?? 0);
       today = (recentRes.data ?? []).filter(
         (action) => new Date(action.occurredAt) >= startOfDay,
       );
     } catch {
-      unreachable = true;
+      ownUnreachable = true;
     } finally {
-      loaded = true;
+      ownLoaded = true;
     }
   });
 </script>
