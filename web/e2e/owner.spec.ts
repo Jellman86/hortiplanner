@@ -185,7 +185,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expectAccessible(page, "Plant details, VAT when it's sold");
   await button(page, "Save changes").click();
-  await expect(page.getByText("Lavender 'Munstead'")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Lavender 'Munstead'" }),
+  ).toBeVisible();
   await button(page, "Change this plant's details").click();
   await expect(
     page.getByRole("radio", { name: "No VAT (the zero rate)" }),
