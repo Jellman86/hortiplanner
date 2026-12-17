@@ -5,7 +5,13 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
-  import { rememberedPlaces } from "../../lib/offline";
+  import {
+    rememberPlaces,
+    rememberPotSizes,
+    rememberedPlaces,
+    rememberedPotSizes,
+  } from "../../lib/offline";
+  import { recordWork } from "../../lib/queue";
   import { trayPlaces, type Place } from "../../lib/places";
   import { nextPotSize, quantityPresets } from "../../lib/tray";
   import { layoutForRequest, trayLayoutShort } from "../../lib/trayLayout";
@@ -23,9 +29,9 @@
   import type { Schemas } from "../../lib/types";
   import {
     countedSinceNote,
+    isRecorded,
     outcomeProblem,
     plantName,
-    submit,
     retainIdentity,
     work,
     type WorkRequest,
@@ -146,7 +152,12 @@
     let all: Place[];
     try {
       const { data } = await api.GET("/api/locations");
-      all = Array.isArray(data) ? data : (rememberedPlaces() as Place[]);
+      if (Array.isArray(data)) {
+        rememberPlaces(data);
+        all = data;
+      } else {
+        all = rememberedPlaces() as Place[];
+      }
     } catch {
       all = rememberedPlaces() as Place[];
     }
@@ -163,14 +174,27 @@
     potSizesUnavailable = false;
     try {
       const { data } = await api.GET("/api/pot-sizes");
-      if (!data) {
-        potSizesUnavailable = true;
+      if (Array.isArray(data)) {
+        rememberPotSizes(data);
+        potSizes = data;
+        potSizeId = nextPotSize(potSizes, container.potSizeId);
         return;
       }
-      potSizes = data;
-      potSizeId = nextPotSize(potSizes, container.potSizeId);
-    } catch {
+      const saved = rememberedPotSizes();
+      if (saved.length > 0) {
+        potSizes = saved;
+        potSizeId = nextPotSize(potSizes, container.potSizeId);
+        return;
+      }
       potSizesUnavailable = true;
+    } catch {
+      const saved = rememberedPotSizes();
+      if (saved.length > 0) {
+        potSizes = saved;
+        potSizeId = nextPotSize(potSizes, container.potSizeId);
+      } else {
+        potSizesUnavailable = true;
+      }
     } finally {
       loading = false;
     }
@@ -321,32 +345,42 @@
       ),
       pending,
     );
-    const outcome = await submit(pending);
+    const outcome = await recordWork(pending);
 
-    if (outcome.kind === "stored") {
+    if (isRecorded(outcome)) {
       const plants = plantName(line.commonName, line.variety);
-      const labels = [
-        outcome.labelCode ?? "",
-        ...(outcome.otherSizes ?? []).map((size) => size.labelCode),
-      ];
       const message = `${verb} ${plantsIn(moving)} ${plants}`;
-      onDone(
-        others.length > 0
-          ? `${message} into ${sizes.length} tray sizes.${countedSinceNote(outcome)}`
-          : `${message}. New label: ${outcome.labelCode}.${countedSinceNote(outcome)}`,
-        outcome.eventId,
-        outcome.labelCode,
-        others.length > 0
-          ? sizes.map((size, index) => ({
-              eventId: index === 0 ? outcome.eventId : size.eventId,
-              labelCode: labels[index] ?? "",
-              words: `${size.quantity} ${size.quantity === 1 ? "plant" : "plants"} in ${traySizeWords(size).trays.replace(/^Half/, "half")}`,
-            }))
-          : undefined,
-      );
+
+      if (outcome.kind === "stored") {
+        const labels = [
+          outcome.labelCode ?? "",
+          ...(outcome.otherSizes ?? []).map((size) => size.labelCode),
+        ];
+        onDone(
+          others.length > 0
+            ? `${message} into ${sizes.length} tray sizes.${countedSinceNote(outcome)}`
+            : `${message}. New label: ${outcome.labelCode}.${countedSinceNote(outcome)}`,
+          outcome.eventId,
+          outcome.labelCode,
+          others.length > 0
+            ? sizes.map((size, index) => ({
+                eventId: index === 0 ? outcome.eventId : size.eventId,
+                labelCode: labels[index] ?? "",
+                words: `${size.quantity} ${size.quantity === 1 ? "plant" : "plants"} in ${traySizeWords(size).trays.replace(/^Half/, "half")}`,
+              }))
+            : undefined,
+        );
+      } else {
+        onDone(
+          others.length > 0
+            ? `${message} into ${sizes.length} tray sizes. The new labels will be ready once this sends.`
+            : `${message}. Its new label will be ready once this sends.`,
+          outcome.eventId,
+        );
+      }
     } else {
       busy = false;
-      problem = outcomeProblem(outcome);
+      problem = outcomeProblem(outcome, pending.url);
       void focus("failure");
     }
   }

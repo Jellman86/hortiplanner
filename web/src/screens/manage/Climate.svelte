@@ -189,26 +189,28 @@
       {#if table.length > 0}
         <details class="card">
           <summary>Day by day</summary>
-          <table class="climate-table">
-            <thead>
-              <tr>
-                <th>Day</th>
-                <th>Lowest</th>
-                <th>Highest</th>
-                <th>Humidity</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each table as row (row.day)}
+          <div class="table-wrap">
+            <table class="climate-table">
+              <thead>
                 <tr>
-                  <td>{dayLabel(row.day, now)}</td>
-                  <td>{degrees(row.lowest)}</td>
-                  <td>{degrees(row.highest)}</td>
-                  <td>{percent(row.humidity)}</td>
+                  <th>Day</th>
+                  <th>Lowest</th>
+                  <th>Highest</th>
+                  <th>Humidity</th>
                 </tr>
-              {/each}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {#each table as row (row.day)}
+                  <tr>
+                    <td>{dayLabel(row.day, now)}</td>
+                    <td>{degrees(row.lowest)}</td>
+                    <td>{degrees(row.highest)}</td>
+                    <td>{percent(row.humidity)}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
         </details>
       {/if}
       <!-- Named as on its own page, without the places it sits in. -->

@@ -1170,7 +1170,7 @@
   }
   .selection {
     position: sticky;
-    top: var(--topbar-height, 4rem);
+    top: calc(var(--topbar-height, 4rem) + env(safe-area-inset-top));
     z-index: 2;
     padding: 0.55rem;
     justify-content: space-between;

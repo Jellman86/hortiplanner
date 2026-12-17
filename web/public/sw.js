@@ -19,10 +19,19 @@ async function isComplete(name) {
 }
 
 const staticAssets = [
+  "/manifest.webmanifest",
   "/guides/xylella/oleander-leaf-scorch.jpg",
   "/guides/xylella/olive-dieback.jpg",
   "/guides/xylella/meadow-froghopper.jpg",
 ];
+
+function offlineResponse() {
+  return new Response("Offline", {
+    status: 503,
+    statusText: "Service Unavailable",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
 
 function extractAssets(html) {
   const assets = new Set(staticAssets);
@@ -169,7 +178,7 @@ async function openPage(request) {
         return cached;
       }
     }
-    return caches.match("/index.html");
+    return (await caches.match("/index.html")) ?? offlineResponse();
   }
 }
 
@@ -183,14 +192,18 @@ async function fromCacheFirst(request) {
     }
   }
 
-  const response = await fetch(request);
+  try {
+    const response = await fetch(request);
 
-  if (response.ok && active) {
-    const cache = await caches.open(active);
-    await cache.put(request, response.clone());
+    if (response.ok && active) {
+      const cache = await caches.open(active);
+      await cache.put(request, response.clone()).catch(() => {});
+    }
+
+    return response;
+  } catch {
+    return offlineResponse();
   }
-
-  return response;
 }
 
 self.addEventListener("install", (event) => {

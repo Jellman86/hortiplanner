@@ -1560,8 +1560,23 @@
   @media (max-width: 599px) {
     .lifecycle-path {
       display: grid;
-      grid-template-columns: repeat(3, max-content);
-      gap: 0.3rem 0;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.3rem 0.25rem;
+    }
+
+    .lifecycle-path-stop {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .lifecycle-path-stop + .lifecycle-path-stop::before {
+      flex: none;
+      width: 0.75rem;
+      margin: 0 0.2rem 0 0;
+    }
+
+    .lifecycle-path-dot {
+      flex: none;
     }
 
     .lifecycle-path-stop:nth-child(3n + 1)::before {

@@ -33,20 +33,80 @@
   } = $props();
 
   const desktop = matchMedia(wideEnoughForLayouts);
+  const supportsFieldSizing =
+    typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
   let docked = $state(desktop.matches);
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+  let viewportTop = $state<number | null>(null);
+  let viewportHeight = $state<number | null>(null);
   let heading = $state<HTMLHeadingElement>();
   let box = $state<HTMLTextAreaElement | null>(null);
   let history = $state(false);
   let keepDestinationFocus = false;
   let presented = false;
 
+  function syncViewport() {
+    if (docked) {
+      viewportTop = null;
+      viewportHeight = null;
+      return;
+    }
+    const seen = window.visualViewport;
+    if (!seen) {
+      viewportTop = null;
+      viewportHeight = null;
+      return;
+    }
+    viewportTop = Math.max(0, Math.round(seen.offsetTop));
+    viewportHeight = Math.max(200, Math.round(seen.height));
+  }
+
+  function resizeBox(textarea: HTMLTextAreaElement) {
+    if (supportsFieldSizing) return;
+    textarea.style.height = "auto";
+    const maxPx = Math.round(
+      (window.visualViewport?.height ?? window.innerHeight) * 0.3,
+    );
+    textarea.style.height = `${Math.min(textarea.scrollHeight, Math.max(48, maxPx))}px`;
+  }
+
+  $effect(() => {
+    const textarea = box;
+    if (!textarea || supportsFieldSizing) return;
+    const onInput = () => resizeBox(textarea);
+    textarea.addEventListener("input", onInput);
+    resizeBox(textarea);
+    return () => {
+      textarea.removeEventListener("input", onInput);
+      textarea.style.height = "";
+    };
+  });
+
+  $effect(() => {
+    void session.question;
+    if (box && !supportsFieldSizing) {
+      resizeBox(box);
+    }
+  });
+
   onMount(() => {
     const previous = document.activeElement;
-    const changed = () => (docked = desktop.matches);
+    const changed = () => {
+      docked = desktop.matches;
+      syncViewport();
+    };
     desktop.addEventListener("change", changed);
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    // On iOS Safari, opening the virtual keyboard shrinks visualViewport instead of the layout viewport.
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("scroll", syncViewport);
 
     return () => {
       desktop.removeEventListener("change", changed);
+      window.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
       void tick().then(() => {
         // Closed while working on the page beside it, the panel leaves the focus there.
         if (keepDestinationFocus || document.activeElement !== document.body)
@@ -230,8 +290,15 @@
     id="ask-panel"
     class="ask-panel"
     aria-labelledby="ask-panel-title"
+    bind:this={dialogEl}
+    style:top={viewportTop !== null ? `${viewportTop}px` : undefined}
+    style:bottom={viewportHeight !== null ? "auto" : undefined}
+    style:height={viewportHeight !== null ? `${viewportHeight}px` : undefined}
     use:present
     closedby="any"
+    onclick={(event) => {
+      if (event.target === dialogEl) closeAskPanel();
+    }}
     oncancel={(event) => {
       event.preventDefault();
       closeAskPanel();

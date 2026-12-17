@@ -562,6 +562,12 @@
     cursor: pointer;
   }
 
+  @media (max-width: 599px) {
+    .place-option {
+      margin-inline-start: calc(min(var(--depth, 0), 4) * 0.85rem);
+    }
+  }
+
   .place-option span {
     display: grid;
     gap: 0.1rem;
@@ -632,8 +638,8 @@
   .wizard-actions {
     position: sticky;
     /* Above the phone's bottom bar; at the foot of the page on a desk. */
-    bottom: calc(4rem + env(safe-area-inset-bottom));
-    z-index: 4;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    z-index: 6;
     padding: 0.7rem 0.8rem;
     box-shadow: var(--paper-edge);
   }

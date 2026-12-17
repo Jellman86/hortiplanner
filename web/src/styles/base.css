@@ -841,6 +841,13 @@ button.link-button:disabled {
   font-size: 0.8rem;
 }
 
+@media (pointer: coarse) {
+  .entry-photo-actions > button.link-button {
+    min-height: 2.6rem;
+    padding: 0.3rem 0.5rem;
+  }
+}
+
 .entry-photo-actions:empty {
   display: none;
 }
@@ -871,6 +878,12 @@ button.link-button:disabled {
 
 .place-tree li {
   padding-left: calc(var(--depth, 0) * 1.25rem);
+}
+
+@media (max-width: 599px) {
+  .place-tree li {
+    padding-left: calc(min(var(--depth, 0), 4) * 0.85rem);
+  }
 }
 
 /* Batches to choose from, such as the newest on Trace a batch: side by side wherever two fit. */
@@ -1274,6 +1287,14 @@ button.stat-tile-button:focus-visible {
   min-height: 0;
   padding: 0.15rem 1.75rem 0.15rem 0.4rem;
   background-position: right 0.5rem center;
+}
+
+@media (pointer: coarse) {
+  .print-choice select {
+    min-height: max(2.6rem, 44px);
+    padding: 0.35rem 1.9rem 0.35rem 0.6rem;
+    font-size: max(1rem, 16px);
+  }
 }
 
 .print-choice a {

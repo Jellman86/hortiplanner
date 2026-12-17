@@ -1,5 +1,6 @@
 <script lang="ts">
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import type * as Leaflet from "leaflet";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
@@ -41,6 +42,7 @@
 
   let box = $state<HTMLDivElement | null>(null);
   let mode = $state<Mode>("drawing");
+  let drawnCorners = $state(0);
   let search = $state("");
   let problem = $state("");
   let busy = $state(false);
@@ -70,16 +72,34 @@
     shape?.remove();
     shape = null;
     mode = "drawing";
+    drawnCorners = 0;
     problem = "";
     map.pm.enableDraw("Polygon", {
       allowSelfIntersection: false,
       snappable: true,
-      snapDistance: 16,
+      snapDistance: matchMedia("(pointer: coarse)").matches ? 24 : 16,
       tooltips: false,
       templineStyle: { color: "#ffffff" },
       hintlineStyle: { color: "#ffffff", dashArray: "5 5" },
       pathOptions: outlineStyle(place.kind, true),
     });
+  }
+
+  function undoLastCorner() {
+    const polygon = map?.pm.Draw.Polygon as unknown as {
+      _markers?: unknown[];
+      _removeLastVertex?: () => void;
+    };
+    const count = polygon?._markers?.length ?? drawnCorners;
+    if (count <= 0) {
+      return;
+    }
+    if (count === 1) {
+      // Geoman's _removeLastVertex disables draw mode on the last remaining corner, so reset drawing instead.
+      startDrawing();
+      return;
+    }
+    polygon?._removeLastVertex?.();
   }
 
   function finishDrawing() {
@@ -295,9 +315,22 @@
           "This device didn't say where it is. Allow location, or search instead.";
       });
 
+      map.on("pm:drawstart", (event) => {
+        drawnCorners = 0;
+        const working = (event as unknown as { workingLayer?: Leaflet.Layer })
+          .workingLayer;
+        working?.on("pm:vertexadded", () => {
+          drawnCorners += 1;
+        });
+        working?.on("pm:vertexremoved", () => {
+          drawnCorners = Math.max(0, drawnCorners - 1);
+        });
+      });
+
       map.on("pm:create", (event) => {
         shape = event.layer as Leaflet.Polygon;
         shape.setStyle(outlineStyle(place.kind, true));
+        drawnCorners = 0;
         mode = "drawn";
       });
 
@@ -386,6 +419,13 @@
         </p>
         <div class="row">
           <button disabled={!ready} onclick={finishDrawing}>Finish</button>
+          <button
+            class="secondary"
+            disabled={!ready || drawnCorners === 0}
+            onclick={undoLastCorner}
+          >
+            <Undo2 size={16} aria-hidden="true" />Undo last corner
+          </button>
           <button class="secondary" disabled={!ready} onclick={startDrawing}>
             Start again
           </button>

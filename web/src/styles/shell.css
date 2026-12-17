@@ -5,7 +5,9 @@
   /* The bar along the top, which everything scrolled to or focused stops below. */
   --topbar-height: 3.5rem;
   --sidebar-width: 0px;
-  scroll-padding-top: calc(var(--topbar-height) + 1rem);
+  scroll-padding-top: calc(
+    var(--topbar-height) + env(safe-area-inset-top) + 1rem
+  );
 }
 
 /* The bar along the top of every screen: fixed, so it stays put while the page scrolls beneath it, like the bar
@@ -411,7 +413,7 @@
 
   .with-sidebar .tray-actions {
     position: sticky;
-    top: calc(var(--topbar-height) + 1.5rem);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
   }
 
   .with-sidebar .plant-layout:not(.single) {
@@ -423,7 +425,7 @@
 
   .with-sidebar .plant-side {
     position: sticky;
-    top: calc(var(--topbar-height) + 1.5rem);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);
   }
 
   .with-sidebar .note-form button {
@@ -458,10 +460,17 @@
   }
 }
 
-/* A touch screen keeps large targets even when wide enough for the desktop layout. */
+/* A touch screen keeps large targets and 16px fields even when wide enough for the desktop layout, so iPads and
+   landscape iPhones never zoom on tap. */
 @media (min-width: 900px) and (pointer: coarse) {
   :root:has(.with-sidebar) {
     --target: 3rem;
+  }
+}
+
+@media (pointer: coarse) {
+  :where(:root:has(.with-sidebar)) :is(input, select, textarea) {
+    font-size: max(1rem, 16px);
   }
 }
 
@@ -573,11 +582,11 @@ button.danger:hover:not(:disabled) {
 
   .with-sidebar .settings-nav {
     position: sticky;
-    top: var(--topbar-height);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top));
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
-    max-height: calc(100vh - var(--topbar-height));
+    max-height: calc(100vh - var(--topbar-height) - env(safe-area-inset-top));
     padding: 2rem 0.75rem 2rem 1.25rem;
     overflow-y: auto;
     border-right: 1px solid var(--line);
@@ -715,7 +724,7 @@ button.danger:hover:not(:disabled) {
 
   .place-map-canvas {
     position: sticky;
-    top: calc(var(--topbar-height, 0px) + 1.5rem);
+    top: calc(var(--topbar-height, 0px) + env(safe-area-inset-top) + 1.5rem);
     height: calc(100vh - 9rem - var(--topbar-height, 0px));
   }
 
@@ -1177,7 +1186,7 @@ dialog.ask-panel:not([open]) {
   }
 
   .ask-panel .ask-composer:has(.ask-context):focus-within {
-    border-color: var(--focus);
+    border-color: var(--accent);
   }
 
   .ask-panel .ask-composer:has(.ask-context) textarea {

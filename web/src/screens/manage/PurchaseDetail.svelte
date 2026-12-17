@@ -819,6 +819,17 @@
                 />
               </div>
             {:else}
+              <div class="receipt-pdf-actions">
+                <a
+                  class="small-button"
+                  href="/api/purchases/receipts/{activeReceipt.id}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  Open PDF
+                </a>
+              </div>
               <iframe
                 class="receipt-frame"
                 src="/api/purchases/receipts/{activeReceipt.id}"
@@ -1339,6 +1350,12 @@
     border-color: var(--primary);
     background: var(--accent-surface);
     color: var(--primary);
+  }
+
+  .receipt-pdf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .receipt-frame {
