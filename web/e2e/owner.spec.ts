@@ -580,7 +580,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(
     page.getByRole("heading", { name: "Hello, Jo Reed" }),
   ).toBeVisible();
-  await expect(button(page, "More")).toHaveCount(0);
+  await button(page, "More").click();
+  await expect(button(page, "Seed store")).toBeVisible();
+  await expect(button(page, "Plants")).toBeVisible();
+  await expect(button(page, "Suppliers")).toHaveCount(0);
+  await button(page, "Record").click();
 
   // The owner has a password, so tapping their name asks for it.
   await button(page, "Settings").click();
