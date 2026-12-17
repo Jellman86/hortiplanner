@@ -50,6 +50,33 @@
       : placeKinds,
   );
 
+  function namePlaceholder(selectedKind: PlaceKind, numbered: boolean): string {
+    switch (selectedKind) {
+      case "Site":
+        return "Main site";
+      case "Greenhouse":
+        return numbered ? "Greenhouse" : "Greenhouse 1";
+      case "Polytunnel":
+        return numbered ? "Polytunnel" : "Polytunnel 1";
+      case "Bench":
+        return numbered ? "Bench" : "Bench 1";
+      case "Bay":
+        return numbered ? "Bay" : "Bay 1";
+      case "StandingBed":
+        return numbered ? "Bed" : "Bed 1";
+      case "ColdFrame":
+        return numbered ? "Cold frame" : "Cold frame 1";
+      case "SalesArea":
+        return numbered ? "Sales area" : "Sales area";
+      case "Area":
+        return numbered ? "Area" : "Yard";
+      case "SeedStore":
+        return numbered ? "Seed cupboard" : "Seed cupboard";
+      case "SeedBox":
+        return numbered ? "Box" : "Box 1";
+    }
+  }
+
   const setProblem = (message: string) => (problem = message);
 
   // "Bench 1" typed before ticking "several" means benches numbered from 1, not "Bench 1 1", "Bench 1 2" and so on.
@@ -138,13 +165,7 @@
     <input
       bind:value={name}
       required
-      placeholder={kind === "SeedBox"
-        ? "Box"
-        : kind === "SeedStore"
-          ? "Seed cupboard"
-          : several
-            ? "Bench"
-            : "Greenhouse 1"}
+      placeholder={namePlaceholder(kind, several)}
     />
   </label>
   {#if kind !== "Site"}

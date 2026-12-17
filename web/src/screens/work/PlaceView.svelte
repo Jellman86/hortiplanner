@@ -14,7 +14,7 @@
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
   import PrintButton from "../PrintButton.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
   import { cataloguePhotoUrl } from "../../lib/photo";
@@ -109,6 +109,9 @@
   let newParent = $state("");
   let destination = $state("");
   let seed = $state<SeedStockItem[] | null>(null);
+  let renameInput = $state<HTMLInputElement | null>(null);
+  let managePanel = $state<HTMLElement | null>(null);
+  let problemBanner = $state<HTMLParagraphElement | null>(null);
   const place = $derived(places.find((item) => item.id === placeId));
 
   // The place and the places it sits in, each one tap away.
@@ -154,7 +157,50 @@
     trayPlaces(places).filter((option) => !here.has(option.id)),
   );
 
-  const setProblem = (text: string) => (problem = text);
+  const setProblem = (text: string) => {
+    problem = text;
+    if (text) {
+      void tick().then(() =>
+        problemBanner?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      );
+    }
+  };
+
+  async function toggleRename() {
+    if (task === "rename") {
+      task = null;
+      problem = "";
+      return;
+    }
+
+    problem = "";
+    newName = place?.name ?? "";
+    task = "rename";
+    await tick();
+    renameInput?.focus();
+    renameInput?.select();
+  }
+
+  async function toggleManageTask(next: "move" | "kind" | "add") {
+    if (task === next) {
+      task = null;
+      return;
+    }
+
+    problem = "";
+    if (next === "move") {
+      newParent = place?.parentId ?? "";
+    } else if (next === "kind") {
+      newKind = place?.kind ?? "Bench";
+      newParent = place?.parentId ?? "";
+    }
+    task = next;
+    await tick();
+    managePanel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    managePanel
+      ?.querySelector<HTMLElement>("input, select, textarea")
+      ?.focus({ preventScroll: true });
+  }
 
   async function load() {
     const [locations, production] = await Promise.all([
@@ -178,17 +224,43 @@
 
   const rename = (event: SubmitEvent) => {
     event.preventDefault();
+    if (busy || !place) {
+      return;
+    }
+
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      setProblem("Please enter a name for this place.");
+      return;
+    }
 
     return attempt(async () => {
-      const { response } = await api.PUT("/api/locations/{id}", {
-        params: { path: { id: placeId } },
-        body: { name: newName },
-      });
-      problem = response.ok
-        ? ""
-        : "There's already a place with that name there.";
-      task = response.ok ? null : task;
-      await load();
+      busy = true;
+      try {
+        const { response } = await api.PUT("/api/locations/{id}", {
+          params: { path: { id: placeId } },
+          body: { name: trimmed },
+        });
+        if (response.ok) {
+          problem = "";
+          task = null;
+          lastMove = [];
+          await load();
+          message = `Renamed to ${trimmed}.`;
+        } else {
+          setProblem(
+            response.status === 409
+              ? "There's already a place with that name there."
+              : response.status === 403
+                ? "Only the nursery owner can rename places."
+                : response.status === 400
+                  ? "Please enter a name for this place."
+                  : "The place couldn't be renamed. Please try again.",
+          );
+        }
+      } finally {
+        busy = false;
+      }
     }, setProblem);
   };
 
@@ -200,11 +272,13 @@
         params: { path: { id: placeId } },
         body: { parentId: newParent },
       });
-      problem = response.ok
-        ? ""
-        : response.status === 409
-          ? "There's already a place with that name there."
-          : "It can't go there.";
+      setProblem(
+        response.ok
+          ? ""
+          : response.status === 409
+            ? "There's already a place with that name there."
+            : "It can't go there.",
+      );
       task = response.ok ? null : task;
       await load();
     }, setProblem);
@@ -352,15 +426,17 @@
         OnlySeedBoxes:
           "Only seed boxes can go in a seed store or another seed box.",
       };
-      problem = response.ok
-        ? ""
-        : error?.problem && reasons[error.problem]
-          ? reasons[error.problem]
-          : response.status === 409
-            ? "There's already a place with that name there."
-            : response.status === 400
-              ? "It can't go there."
-              : "That didn't save. Please try again.";
+      setProblem(
+        response.ok
+          ? ""
+          : error?.problem && reasons[error.problem]
+            ? reasons[error.problem]
+            : response.status === 409
+              ? "There's already a place with that name there."
+              : response.status === 400
+                ? "It can't go there."
+                : "That didn't save. Please try again.",
+      );
       task = response.ok ? null : task;
       await load();
     }, setProblem);
@@ -399,9 +475,10 @@
       if (response.ok) {
         onBack();
       } else {
-        problem =
+        setProblem(
           whyKept[error?.problem ?? ""] ??
-          "It couldn't be deleted. Please try again.";
+            "It couldn't be deleted. Please try again.",
+        );
       }
     }, setProblem);
 
@@ -414,7 +491,7 @@
       const refused = await stopUsing("locations", place.id, place.name);
 
       if (refused) {
-        problem = refused;
+        setProblem(refused);
       } else {
         onBack();
       }
@@ -452,9 +529,59 @@
             : ""} · {place.labelCode}
         </p>
       </div>
+      {#if canManage}
+        <button
+          type="button"
+          class="secondary place-rename-trigger"
+          aria-expanded={task === "rename"}
+          onclick={toggleRename}
+        >
+          <Pencil size={16} aria-hidden="true" /> Rename
+        </button>
+      {/if}
     </header>
 
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if problem}
+      <p class="problem" role="alert" bind:this={problemBanner}>{problem}</p>
+    {/if}
+    {#if canManage && task === "rename"}
+      <form class="card stack place-rename-form" onsubmit={rename}>
+        <label>
+          Name
+          <input
+            bind:this={renameInput}
+            bind:value={newName}
+            required
+            disabled={busy}
+            onkeydown={(event) => {
+              if (event.key === "Escape") {
+                task = null;
+                problem = "";
+              }
+            }}
+          />
+        </label>
+        <div class="row">
+          <button
+            type="submit"
+            disabled={busy || !newName.trim() || newName.trim() === place.name}
+          >
+            {busy ? "Saving…" : "Save"}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            disabled={busy}
+            onclick={() => {
+              task = null;
+              problem = "";
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    {/if}
     {#if message || said}
       <div class="card done" role="status">
         <strong class="done-heading">{message || said}</strong>
@@ -710,71 +837,51 @@
         <section class="place-page-manage stack">
           <h2 class="form-heading">Change this place</h2>
           <div class="place-buttons">
-            <button
-              class="secondary"
-              aria-expanded={task === "rename"}
-              onclick={() => {
-                task = "rename";
-                newName = place!.name;
-              }}
-            >
-              <Pencil size={16} aria-hidden="true" /> Rename
-            </button>
             {#if place.kind !== "Site"}
               <button
+                type="button"
                 class="secondary"
                 aria-expanded={task === "move"}
-                onclick={() => {
-                  task = "move";
-                  newParent = place!.parentId ?? "";
-                }}
+                onclick={() => toggleManageTask("move")}
               >
                 <FolderInput size={16} aria-hidden="true" /> Move into…
               </button>
             {/if}
             <button
+              type="button"
               class="secondary"
               aria-expanded={task === "add"}
-              onclick={() => (task = "add")}
+              onclick={() => toggleManageTask("add")}
             >
               <Plus size={16} aria-hidden="true" /> Add inside
             </button>
             <button
+              type="button"
               class="secondary"
               aria-expanded={task === "kind"}
-              onclick={() => {
-                task = "kind";
-                newKind = place!.kind;
-                newParent = place!.parentId ?? "";
-              }}
+              onclick={() => toggleManageTask("kind")}
             >
               <Shapes size={16} aria-hidden="true" /> Change type
             </button>
-            <button class="secondary" onclick={retire}>
+            <button type="button" class="secondary" onclick={retire}>
               <Archive size={16} aria-hidden="true" /> Stop using
             </button>
             {#if mightDelete}
-              <button class="secondary destructive" onclick={remove}>
+              <button
+                type="button"
+                class="secondary destructive"
+                onclick={remove}
+              >
                 <Trash2 size={16} aria-hidden="true" /> Delete
               </button>
             {/if}
           </div>
-          {#if task === "rename"}
-            <form class="card stack" onsubmit={rename}>
-              <label>Name <input bind:value={newName} required /></label>
-              <div class="row">
-                <button type="submit">Save</button>
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => (task = null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          {:else if task === "kind"}
-            <form class="card stack" onsubmit={changeKind}>
+          {#if task === "kind"}
+            <form
+              class="card stack"
+              bind:this={managePanel}
+              onsubmit={changeKind}
+            >
               <label>
                 Type
                 <select bind:value={newKind}>
@@ -832,7 +939,11 @@
               </div>
             </form>
           {:else if task === "move"}
-            <form class="card stack" onsubmit={moveInto}>
+            <form
+              class="card stack"
+              bind:this={managePanel}
+              onsubmit={moveInto}
+            >
               <label>
                 Put it inside
                 <select bind:value={newParent} required>
@@ -853,7 +964,7 @@
               </div>
             </form>
           {:else if task === "add"}
-            <div class="card">
+            <div class="card" bind:this={managePanel}>
               <AddPlaces
                 {places}
                 inside={place.id}
