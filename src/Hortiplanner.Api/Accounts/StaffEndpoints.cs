@@ -22,7 +22,16 @@ internal static class StaffEndpoints
         staff.MapPost("/{id:guid}/password", SetPasswordAsync).AddEndpointFilter<PersonalCredentialFilter>();
         staff.MapPost("/{id:guid}/name-only", SetNameOnlyAsync);
         staff.MapPost("/{id:guid}/invite", InviteAsync).AddEndpointFilter<PersonalCredentialFilter>().Produces<InviteCreated>();
-        staff.MapPost("/{id:guid}/archive", ArchiveAsync);
+        staff.MapPut("/{id:guid}/owner", SetOwnerAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<OwnerChangeRefused>(StatusCodes.Status409Conflict);
+        staff.MapPost("/{id:guid}/archive", ArchiveAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<OwnerChangeRefused>(StatusCodes.Status409Conflict);
         staff.MapPost("/{id:guid}/restore", RestoreAsync);
         staff.MapGet("/sign-in-settings", GetSignInSettingsAsync);
         staff.MapPost("/qr", (QrRequest request) => request.Text.Length is > 0 and <= MaxQrText
@@ -256,16 +265,126 @@ internal static class StaffEndpoints
         return TypedResults.Ok(new InviteCreated(token));
     }
 
-    private static async Task<IResult> ArchiveAsync(Guid id, ClaimsPrincipal currentUser, UserManager<AppUser> users)
+    private static async Task<bool> HasAnotherActiveOwnerAsync(Guid excludedUserId, UserManager<AppUser> users) =>
+        (await users.GetUsersInRoleAsync(AccountServices.OwnerRole))
+            .Any(owner => owner.Id != excludedUserId && owner.ArchivedAt is null && !owner.IsTeamAccount);
+
+    private static async Task<bool> HasPersonalCredentialsAsync(AppUser member, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        !member.NameOnlySignIn
+        && (member.PasswordHash is not null
+            || await db.UserPasskeys.AnyAsync(passkey => passkey.UserId == member.Id, cancellationToken)
+            || await db.UserLogins.AnyAsync(login => login.UserId == member.Id, cancellationToken));
+
+    private static async Task<IResult?> GrantOwnerAsync(
+        AppUser member,
+        HortiplannerDbContext db,
+        UserManager<AppUser> users,
+        RoleManager<IdentityRole<Guid>> roles,
+        CancellationToken cancellationToken)
+    {
+        if (!await HasPersonalCredentialsAsync(member, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new OwnerChangeRefused("NeedsCredentials"));
+        }
+
+        if (!await roles.RoleExistsAsync(AccountServices.OwnerRole)
+            && !(await roles.CreateAsync(new IdentityRole<Guid>(AccountServices.OwnerRole))).Succeeded)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (!await users.IsInRoleAsync(member, AccountServices.OwnerRole))
+        {
+            if (!(await users.AddToRoleAsync(member, AccountServices.OwnerRole)).Succeeded)
+            {
+                return TypedResults.BadRequest();
+            }
+
+            await users.UpdateSecurityStampAsync(member);
+        }
+
+        return null;
+    }
+
+    private static async Task<IResult?> RevokeOwnerAsync(AppUser member, UserManager<AppUser> users)
+    {
+        if (!await users.IsInRoleAsync(member, AccountServices.OwnerRole))
+        {
+            return null;
+        }
+
+        if (!await HasAnotherActiveOwnerAsync(member.Id, users))
+        {
+            return TypedResults.Conflict(new OwnerChangeRefused("LastOwner"));
+        }
+
+        if (!(await users.RemoveFromRoleAsync(member, AccountServices.OwnerRole)).Succeeded)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await users.UpdateSecurityStampAsync(member);
+        return null;
+    }
+
+    private static async Task<IResult> SetOwnerAsync(
+        Guid id,
+        SetOwnerRequest request,
+        HortiplannerDbContext db,
+        UserManager<AppUser> users,
+        RoleManager<IdentityRole<Guid>> roles,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('nursery-owners', 0))", cancellationToken);
+
+        if (await users.FindByIdAsync(id.ToString()) is not { IsTeamAccount: false } member)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (member.ArchivedAt is not null)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var refused = request.IsOwner
+            ? await GrantOwnerAsync(member, db, users, roles, cancellationToken)
+            : await RevokeOwnerAsync(member, users);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> ArchiveAsync(
+        Guid id,
+        ClaimsPrincipal currentUser,
+        HortiplannerDbContext db,
+        UserManager<AppUser> users,
+        CancellationToken cancellationToken)
     {
         if (string.Equals(users.GetUserId(currentUser), id.ToString(), StringComparison.Ordinal))
         {
             return TypedResults.BadRequest();
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('nursery-owners', 0))", cancellationToken);
+
         if (await users.FindByIdAsync(id.ToString()) is not { } member)
         {
             return TypedResults.NotFound();
+        }
+
+        if (member.ArchivedAt is null
+            && await users.IsInRoleAsync(member, AccountServices.OwnerRole)
+            && !await HasAnotherActiveOwnerAsync(member.Id, users))
+        {
+            return TypedResults.Conflict(new OwnerChangeRefused("LastOwner"));
         }
 
         member.ArchivedAt = DateTimeOffset.UtcNow;
@@ -274,6 +393,7 @@ internal static class StaffEndpoints
         // The lockout stops every kind of sign-in. The new stamp ends sessions already open.
         await users.SetLockoutEndDateAsync(member, DateTimeOffset.MaxValue);
         await users.UpdateSecurityStampAsync(member);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
@@ -388,6 +508,10 @@ internal static class StaffEndpoints
     internal sealed record SetPinRequest(string Pin);
 
     internal sealed record SetPasswordRequest(string Password);
+
+    internal sealed record SetOwnerRequest(bool IsOwner);
+
+    internal sealed record OwnerChangeRefused(string Problem);
 
     internal sealed record InviteCreated(string Token);
 

@@ -171,4 +171,131 @@ public sealed class StaffTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(owner, $"/api/staff/{ownerId}/archive"));
     }
+
+    private static Task<HttpResponseMessage> SetOwnerAsync(HttpClient client, Guid id, bool isOwner) =>
+        client.PutAsJsonAsync(Route($"/api/staff/{id}/owner"), new { isOwner }, Cancellation);
+
+    private static async Task<HttpStatusCode> PutStatusAsync(HttpClient client, string path, object body)
+    {
+        using var response = await client.PutAsJsonAsync(Route(path), body, Cancellation);
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task A_staff_member_with_a_passkey_can_be_promoted_to_co_owner_and_demoted_again()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var phone = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        using var staffKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        var id = await AddStaffAsync(owner);
+        using var redeemed = await RedeemInviteAsync(phone, staffKey, id, await InviteAsync(owner, id));
+        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Forbidden, await PutStatusAsync(phone, $"/api/locations/{site}", new { name = "Renamed" }));
+
+        using (var promoted = await SetOwnerAsync(owner, id, isOwner: true))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, promoted.StatusCode);
+        }
+
+        var staffList = await owner.GetFromJsonAsync<JsonElement>(Route("/api/staff"), Cancellation);
+        Assert.True(staffList.EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == id).GetProperty("isOwner").GetBoolean());
+
+        using var signOutBefore = await PostAsync(phone, "/api/account/sign-out");
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(phone, staffKey));
+        Assert.True((await phone.GetFromJsonAsync<JsonElement>(Route("/api/account/me"), Cancellation)).GetProperty("isOwner").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, await PutStatusAsync(phone, $"/api/locations/{site}", new { name = "Renamed" }));
+
+        using (var demoted = await SetOwnerAsync(owner, id, isOwner: false))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, demoted.StatusCode);
+        }
+
+        using var signOutAfter = await PostAsync(phone, "/api/account/sign-out");
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(phone, staffKey));
+        Assert.False((await phone.GetFromJsonAsync<JsonElement>(Route("/api/account/me"), Cancellation)).GetProperty("isOwner").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, await PutStatusAsync(phone, $"/api/locations/{site}", new { name = "Again" }));
+    }
+
+    [Fact]
+    public async Task A_staff_member_with_a_password_can_be_promoted_to_co_owner()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var coOwner = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        const string password = "a long enough password";
+        var id = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", password })).GetProperty("id").GetGuid();
+        var site = Json(await PostForTextAsync(owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+
+        using var promoted = await SetOwnerAsync(owner, id, isOwner: true);
+        Assert.Equal(HttpStatusCode.NoContent, promoted.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(coOwner, "/api/account/sign-in/password", new { userId = id, password }));
+        Assert.True((await coOwner.GetFromJsonAsync<JsonElement>(Route("/api/account/me"), Cancellation)).GetProperty("isOwner").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, await PutStatusAsync(coOwner, $"/api/locations/{site}", new { name = "Renamed" }));
+    }
+
+    [Fact]
+    public async Task Staff_without_personal_credentials_or_archived_cannot_be_made_owner()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        await AllowNameOnlyAsync(owner);
+
+        var pinOnly = await AddStaffAsync(owner, "Pin Only");
+        var nameOnly = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Name Only", nameOnly = true })).GetProperty("id").GetGuid();
+        var archived = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Left Person", password = "a long enough password" })).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{archived}/archive"));
+
+        using var pinRefused = await SetOwnerAsync(owner, pinOnly, isOwner: true);
+        Assert.Equal(HttpStatusCode.Conflict, pinRefused.StatusCode);
+        Assert.Equal("NeedsCredentials", Json(await pinRefused.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        using var nameOnlyRefused = await SetOwnerAsync(owner, nameOnly, isOwner: true);
+        Assert.Equal(HttpStatusCode.Conflict, nameOnlyRefused.StatusCode);
+        Assert.Equal("NeedsCredentials", Json(await nameOnlyRefused.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        using var archivedRefused = await SetOwnerAsync(owner, archived, isOwner: true);
+        Assert.Equal(HttpStatusCode.BadRequest, archivedRefused.StatusCode);
+
+        using var missingRefused = await SetOwnerAsync(owner, Guid.NewGuid(), isOwner: true);
+        Assert.Equal(HttpStatusCode.NotFound, missingRefused.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_last_active_owner_cannot_be_demoted()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        var staff = await owner.GetFromJsonAsync<JsonElement>(Route("/api/staff"), Cancellation);
+        var ownerId = staff.EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        using (var refused = await SetOwnerAsync(owner, ownerId, isOwner: false))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal("LastOwner", Json(await refused.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        // An archived co-owner does not count as an active owner.
+        var coOwnerId = Json(await PostForTextAsync(owner, "/api/staff", new { name = "Jo Reed", password = "a long enough password" })).GetProperty("id").GetGuid();
+        using (var promoted = await SetOwnerAsync(owner, coOwnerId, isOwner: true))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, promoted.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{coOwnerId}/archive"));
+
+        using var stillLast = await SetOwnerAsync(owner, ownerId, isOwner: false);
+        Assert.Equal(HttpStatusCode.Conflict, stillLast.StatusCode);
+        Assert.Equal("LastOwner", Json(await stillLast.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+    }
 }

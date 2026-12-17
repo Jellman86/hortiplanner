@@ -153,13 +153,12 @@ export const hubs: Hub[] = [
     icon: MapPin,
     inPhoneBar: false,
     items: [
-      { page: "places", label: "Places", icon: MapPin, ownerOnly: true },
+      { page: "places", label: "Places", icon: MapPin },
       {
         page: "climate",
         label: "Climate",
         icon: Thermometer,
         features: ["Climate"],
-        ownerOnly: true,
       },
     ],
   },

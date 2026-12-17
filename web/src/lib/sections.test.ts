@@ -15,7 +15,7 @@ const names = (isOwner: boolean) =>
 describe("places in the sidebar", () => {
   beforeEach(() => off.clear());
 
-  it("gives the owner eight places after Record work, and staff three", () => {
+  it("gives the owner eight places after Record work, and staff four", () => {
     expect(names(true)).toEqual([
       "Production",
       "Seed store",
@@ -26,7 +26,31 @@ describe("places in the sidebar", () => {
       "Plant passports",
       "Money and figures",
     ]);
-    expect(names(false)).toEqual(["Production", "Seed store", "Plants"]);
+    expect(names(false)).toEqual([
+      "Production",
+      "Seed store",
+      "Plants",
+      "Places",
+    ]);
+  });
+
+  it("shows both Places and Climate to staff and owners while Climate is on, and only Places when Climate is off", () => {
+    expect(listedPages(hubOf("places"), true).map((item) => item.page)).toEqual(
+      ["places", "climate"],
+    );
+    expect(
+      listedPages(hubOf("places"), false).map((item) => item.page),
+    ).toEqual(["places", "climate"]);
+    expect(firstPage(hubOf("places"), false)).toBe("places");
+
+    off.add("Climate");
+    expect(listedPages(hubOf("places"), true).map((item) => item.page)).toEqual(
+      ["places"],
+    );
+    expect(
+      listedPages(hubOf("places"), false).map((item) => item.page),
+    ).toEqual(["places"]);
+    expect(names(false)).toContain("Places");
   });
 
   it("gives staff no owner-only pages, and keeps Production as one unified view without a tab bar", () => {

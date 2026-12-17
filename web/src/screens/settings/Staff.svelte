@@ -2,6 +2,8 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Camera from "@lucide/svelte/icons/camera";
   import Music from "@lucide/svelte/icons/music";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import ShieldOff from "@lucide/svelte/icons/shield-off";
   import { shrinkPhoto } from "../../lib/photo";
   import Avatar from "../Avatar.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -80,6 +82,17 @@
   let newPassword = $state("");
   let tuneFor = $state<string | null>(null);
   let savingTune = $state(false);
+  let confirmingOwnerFor = $state<string | null>(null);
+  let savingOwnerId = $state<string | null>(null);
+  let notice = $state("");
+  const activeOwnersCount = $derived(
+    staff.filter((member) => !member.archived && member.isOwner).length,
+  );
+  const canBecomeOwner = (member: Member) =>
+    !member.archived &&
+    !member.isOwner &&
+    !member.nameOnly &&
+    (member.hasPassword || member.hasPasskey || member.hasExternalLogin);
   const maxTuneBytes = 4 * 1024 * 1024;
   let preview: HTMLAudioElement | null = null;
 
@@ -323,11 +336,45 @@
 
       if (response.ok) {
         await load();
+      } else if (response.status === 409) {
+        problem = "There must always be at least one active owner.";
       } else {
         problem = "You can't remove your own account.";
       }
     }, setProblem);
   };
+
+  const setOwner = (member: Member, isOwner: boolean) =>
+    attempt(async () => {
+      savingOwnerId = member.id;
+      problem = "";
+      notice = "";
+      try {
+        const { response, error } = await api.PUT("/api/staff/{id}/owner", {
+          params: { path: { id: member.id } },
+          body: { isOwner },
+        });
+
+        if (response.ok) {
+          confirmingOwnerFor = null;
+          await load();
+          notice = isOwner
+            ? `${member.name} now has owner access.`
+            : `Removed owner access from ${member.name}.`;
+        } else if (response.status === 409) {
+          problem =
+            error?.problem === "NeedsCredentials"
+              ? "Give this person a password, passkey or staff login first before making them an owner."
+              : error?.problem === "LastOwner"
+                ? "There must always be at least one active owner."
+                : "Their owner access couldn't be changed.";
+        } else {
+          problem = "Their owner access couldn't be changed. Please try again.";
+        }
+      } finally {
+        savingOwnerId = null;
+      }
+    }, setProblem);
 </script>
 
 <main>
@@ -378,6 +425,7 @@
     </section>
     <section>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if notice}<p class="card done" role="status">{notice}</p>{/if}
 
       {#if link}
         <div class="card invite-card">
@@ -415,6 +463,7 @@
               pictureAt={member.pictureAt}
             />
             <span>{member.name}</span>
+            {#if member.isOwner}<span class="tag">Owner</span>{/if}
           </strong>
           <span class="muted">{signsInWith(member)}</span>
           {#if changingPinFor === member.id}
@@ -547,7 +596,61 @@
                   Mark as left
                 </button>
               {/if}
+              {#if canBecomeOwner(member)}
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={savingOwnerId === member.id}
+                  onclick={() => (confirmingOwnerFor = member.id)}
+                >
+                  <ShieldCheck size={16} aria-hidden="true" />Make owner
+                </button>
+              {:else if member.isOwner && activeOwnersCount > 1}
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={savingOwnerId === member.id}
+                  onclick={() => (confirmingOwnerFor = member.id)}
+                >
+                  <ShieldOff size={16} aria-hidden="true" />Remove owner access
+                </button>
+              {/if}
             </div>
+            {#if confirmingOwnerFor === member.id}
+              <div class="card stack tight">
+                <p>
+                  {#if member.isOwner}
+                    Remove owner access from {member.name}? They will still be
+                    able to record daily nursery work, but will lose access to
+                    finances, settings and changing lists.
+                  {:else}
+                    Make {member.name} an owner? They will be able to manage places,
+                    plants, finances, invoices, staff and settings.
+                  {/if}
+                </p>
+                <div class="row">
+                  <button
+                    type="button"
+                    disabled={savingOwnerId === member.id}
+                    onclick={() => setOwner(member, !member.isOwner)}
+                  >
+                    {savingOwnerId === member.id
+                      ? "Saving…"
+                      : member.isOwner
+                        ? "Confirm removal"
+                        : "Confirm make owner"}
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={savingOwnerId === member.id}
+                    onclick={() => (confirmingOwnerFor = null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            {/if}
           {/if}
         </div>
       {/each}

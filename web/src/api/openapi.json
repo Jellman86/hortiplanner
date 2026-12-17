@@ -2456,6 +2456,55 @@
         }
       }
     },
+    "/api/staff/{id}/owner": {
+      "put": {
+        "tags": [
+          "StaffEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChangeRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/staff/{id}/archive": {
       "post": {
         "tags": [
@@ -2473,8 +2522,24 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerChangeRefused"
+                }
+              }
+            }
           }
         }
       }
@@ -16750,6 +16815,17 @@
           }
         }
       },
+      "OwnerChangeRefused": {
+        "required": [
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
       "OwnPlantResult": {
         "required": [
           "id",
@@ -21592,6 +21668,17 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "SetOwnerRequest": {
+        "required": [
+          "isOwner"
+        ],
+        "type": "object",
+        "properties": {
+          "isOwner": {
+            "type": "boolean"
           }
         }
       },

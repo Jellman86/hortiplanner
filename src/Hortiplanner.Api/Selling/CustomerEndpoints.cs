@@ -92,8 +92,7 @@ internal static class CustomerEndpoints
         }
 
         customer.ArchivedAt = archivedAt;
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
     private static async Task<IResult> SaveAsync(HortiplannerDbContext db, IResult success, CancellationToken cancellationToken)

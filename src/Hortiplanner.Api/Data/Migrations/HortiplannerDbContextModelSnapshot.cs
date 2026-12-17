@@ -970,7 +970,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_customers_name");
+                        .HasDatabaseName("ix_customers_name")
+                        .HasFilter("archived_at IS NULL");
 
                     b.ToTable("customers", (string)null);
                 });
@@ -1551,7 +1552,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("ParentId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_locations_parent_id_name");
+                        .HasDatabaseName("ix_locations_parent_id_name")
+                        .HasFilter("archived_at IS NULL");
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ParentId", "Name"), false);
 
@@ -2086,7 +2088,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("CommonName", "Variety")
                         .IsUnique()
-                        .HasDatabaseName("ix_plants_common_name_variety");
+                        .HasDatabaseName("ix_plants_common_name_variety")
+                        .HasFilter("archived_at IS NULL");
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CommonName", "Variety"), false);
 
@@ -2242,7 +2245,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_pot_sizes_name");
+                        .HasDatabaseName("ix_pot_sizes_name")
+                        .HasFilter("archived_at IS NULL");
 
                     b.ToTable("pot_sizes", (string)null);
                 });
@@ -2628,7 +2632,7 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_seed_put_aways");
 
-                    b.ToTable("seed_put_aways", schema: null);
+                    b.ToTable("seed_put_aways", (string)null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
@@ -2961,7 +2965,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasDatabaseName("ix_seed_stock_photos_one_main")
                         .HasFilter("is_main");
 
-                    b.ToTable("seed_stock_photos", schema: null);
+                    b.ToTable("seed_stock_photos", (string)null);
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Sensor", b =>
@@ -3366,7 +3370,8 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_suppliers_name");
+                        .HasDatabaseName("ix_suppliers_name")
+                        .HasFilter("archived_at IS NULL");
 
                     b.ToTable("suppliers", (string)null);
                 });

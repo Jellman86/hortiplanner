@@ -95,13 +95,13 @@ internal static class CatalogueEndpoints
         }
 
         entry.ArchivedAt = archivedAt;
-        await db.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
+        var result = await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+        if (transaction is not null && result is NoContent)
         {
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return TypedResults.NoContent();
+        return result;
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
