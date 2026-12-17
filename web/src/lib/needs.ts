@@ -15,6 +15,7 @@ export type AlertIconKey =
   | "pound-sterling"
   | "receipt"
   | "package"
+  | "thermometer"
   | "bell";
 
 export interface AlertVisualMeta {
@@ -31,6 +32,7 @@ export const placeNames: Record<string, string> = {
   nursery: "Nursery details",
   register: "Plant health register",
   plants: "Plants",
+  climate: "Climate",
   invoices: "Invoices",
   production: "Production",
   "seed-stock": "Seed store",
@@ -176,6 +178,15 @@ export function alertMeta(alert: Alert): AlertVisualMeta {
         icon: "package",
         kicker: "Seed store",
         actionLabel: "Check seed packets",
+        urgent,
+      };
+    case "ClimateFrost":
+    case "ClimateHot":
+    case "ClimateStale":
+      return {
+        icon: "thermometer",
+        kicker: "Climate",
+        actionLabel: "Open Climate",
         urgent,
       };
     default:

@@ -97,7 +97,7 @@ describe("alert presentation helpers", () => {
     );
   });
 
-  it("maps all 18 alert kinds and unknown fallback with icons, kickers, urgency and action labels", () => {
+  it("maps all 21 alert kinds and unknown fallback with icons, kickers, urgency and action labels", () => {
     const cases: Array<[string, string, string, string, string, boolean]> = [
       [
         "Refused",
@@ -244,6 +244,16 @@ describe("alert presentation helpers", () => {
         "Check seed packets",
         false,
       ],
+      [
+        "ClimateFrost",
+        "Problem",
+        "climate",
+        "thermometer",
+        "Open Climate",
+        true,
+      ],
+      ["ClimateHot", "Soon", "climate", "thermometer", "Open Climate", true],
+      ["ClimateStale", "Soon", "climate", "thermometer", "Open Climate", true],
     ];
 
     for (const [

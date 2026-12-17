@@ -6,20 +6,28 @@ import Printer from "@lucide/svelte/icons/printer";
 import ScanLine from "@lucide/svelte/icons/scan-line";
 import Settings from "@lucide/svelte/icons/settings";
 import Sparkles from "@lucide/svelte/icons/sparkles";
+import { shortDayLabel } from "./dates";
+import { invoiceNumber } from "./invoices";
 import { kindLabel } from "./places";
 import { stageLabel } from "./production";
 import { hubs, shown, type HubPage } from "./sections";
+import { formatSeedRemainingCompact, isActiveSeedStock } from "./seedStock";
 import { settingsGroups, type SettingsPage } from "./settings";
 import type { Schemas } from "./types";
-import { plantName } from "./work";
+import { money, plantName } from "./work";
 
-// Search from the bar along the top, on a phone or a desk: trays, batches, plants, places, and the pages and everyday actions
-// this person can reach, all from what Hortiplanner already shows them. Nothing new is fetched for it, so it can't
-// show anyone something they couldn't already open; the server decides what each list holds.
+// Search from the bar along the top, on a phone or a desk: trays, batches, plants, seed stock, places, business records
+// and the pages and everyday actions this person can reach. The server decides what each list holds, so it can't show
+// anyone something they couldn't already open.
 
 type Container = Schemas["ContainerResponse"];
 type Plant = Schemas["PlantResponse"];
 type Place = Schemas["LocationResponse"];
+type SeedStock = Schemas["SeedStockResponse"];
+type Supplier = Schemas["SupplierResponse"];
+type Purchase = Schemas["PurchaseResponse"];
+type Customer = Schemas["CustomerResponse"];
+type Invoice = Schemas["InvoiceSummary"];
 
 export type SearchAction =
   "home" | "start" | "moveMany" | "labelSheets" | "needs" | "ask";
@@ -32,13 +40,28 @@ export type SearchTarget =
   | { kind: "plant"; id: string }
   | { kind: "place"; id: string }
   | { kind: "batch"; batchId: string }
+  | { kind: "seedStock"; id: string }
+  | { kind: "supplier"; id: string }
+  | { kind: "purchase"; id: string }
+  | { kind: "customer"; id: string }
+  | { kind: "invoice"; id: string }
   | { kind: "page"; page: HubPage }
   /** A page of Settings, or Settings itself. */
   | { kind: "settings"; page: SettingsPage | null }
   | { kind: "action"; action: SearchAction };
 
 export type GroupName =
-  "label" | "trays" | "batches" | "plants" | "places" | "pages";
+  | "label"
+  | "trays"
+  | "batches"
+  | "plants"
+  | "seedStock"
+  | "places"
+  | "suppliers"
+  | "purchases"
+  | "customers"
+  | "invoices"
+  | "pages";
 
 export type SearchResult = {
   /** Unique across every group, for the list and for keeping the chosen row when the results change. */
@@ -69,6 +92,11 @@ export type SearchSources = {
   containers: Container[];
   plants: Plant[];
   places: Place[];
+  seedStock?: SeedStock[];
+  suppliers?: Supplier[];
+  purchases?: Purchase[];
+  customers?: Customer[];
+  invoices?: Invoice[];
 };
 
 export type SearchContext = {
@@ -81,7 +109,12 @@ const headings: Record<GroupName, string> = {
   trays: "Trays",
   batches: "Batches",
   plants: "Plants",
+  seedStock: "Seed store",
   places: "Places",
+  suppliers: "Suppliers",
+  purchases: "Purchases",
+  customers: "Customers",
+  invoices: "Invoices",
   pages: "Pages",
 };
 
@@ -92,7 +125,12 @@ const order: GroupName[] = [
   "plants",
   "trays",
   "batches",
+  "seedStock",
   "places",
+  "suppliers",
+  "purchases",
+  "customers",
+  "invoices",
   "pages",
 ];
 
@@ -484,6 +522,215 @@ function placeResults(query: string, places: Place[]): SearchResult[] {
     });
 }
 
+function seedStockResults(query: string, items: SeedStock[]): SearchResult[] {
+  return items.flatMap((item): SearchResult[] => {
+    const title = item.plantName?.trim() || item.description;
+    const raw = scoreOf(query, {
+      codes: item.sourceReference ? [item.sourceReference] : undefined,
+      name: title,
+      other: [
+        item.plantName?.trim() ? item.description : "",
+        item.botanicalName ?? "",
+        item.supplierName ?? "",
+        item.sourceReference ?? "",
+        item.locationPath ?? "",
+        item.locationName ?? "",
+      ],
+    });
+
+    if (raw === 0) {
+      return [];
+    }
+
+    // Active lots always rank ahead of finished or discarded ones when both match.
+    const active = isActiveSeedStock(item) && !item.isClosed;
+    const score = active ? raw : Math.max(1, Math.round(raw * 0.05));
+    const remaining = formatSeedRemainingCompact(
+      item.remainingAmount,
+      item.unit,
+      item.remainingUncertain,
+      item.status,
+    );
+    const box = item.locationPath || item.locationName;
+
+    return [
+      {
+        key: `seedStock:${item.id}`,
+        group: "seedStock",
+        title,
+        detail: [remaining, item.supplierName, box].filter(Boolean).join(" · "),
+        code: item.sourceReference || undefined,
+        target: { kind: "seedStock", id: item.id },
+        score,
+      },
+    ];
+  });
+}
+
+function supplierResults(query: string, suppliers: Supplier[]): SearchResult[] {
+  return suppliers
+    .filter((supplier) => !supplier.archived)
+    .flatMap((supplier): SearchResult[] => {
+      const registration = supplier.passportRegistrationNumber?.trim() || "";
+      const score = scoreOf(query, {
+        codes: registration ? [registration] : undefined,
+        name: supplier.name,
+        other: [
+          supplier.contactName ?? "",
+          registration,
+          supplier.otherRegistrations ?? "",
+          supplier.accountReference ?? "",
+          supplier.supplies ?? "",
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      const detail =
+        [
+          supplier.contactName,
+          supplier.supplies,
+          registration ? `Registration ${registration}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Supplier";
+
+      return [
+        {
+          key: `supplier:${supplier.id}`,
+          group: "suppliers",
+          title: supplier.name,
+          detail,
+          target: { kind: "supplier", id: supplier.id },
+          score,
+        },
+      ];
+    });
+}
+
+function purchaseResults(query: string, purchases: Purchase[]): SearchResult[] {
+  return purchases
+    .filter((purchase) => !purchase.voided)
+    .flatMap((purchase): SearchResult[] => {
+      const reference = purchase.reference?.trim() || "";
+      const dateLabel = shortDayLabel(purchase.purchasedOn);
+      const paidLabel = purchase.paidOn ? shortDayLabel(purchase.paidOn) : "";
+      const score = scoreOf(query, {
+        codes: reference ? [reference] : undefined,
+        name: purchase.supplierName,
+        other: [
+          reference,
+          purchase.purchasedOn,
+          dateLabel,
+          purchase.paidOn ?? "",
+          paidLabel,
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      const total = Number(purchase.netTotal) + Number(purchase.vatTotal);
+      const detail = [
+        dateLabel,
+        Number.isFinite(total) && total > 0 ? money(total) : null,
+        purchase.paidOn ? "Paid" : "Unpaid",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      return [
+        {
+          key: `purchase:${purchase.id}`,
+          group: "purchases",
+          title: purchase.supplierName,
+          detail,
+          code: reference || undefined,
+          target: { kind: "purchase", id: purchase.id },
+          score,
+        },
+      ];
+    });
+}
+
+function customerResults(query: string, customers: Customer[]): SearchResult[] {
+  return customers
+    .filter((customer) => !customer.archived)
+    .flatMap((customer): SearchResult[] => {
+      const score = scoreOf(query, {
+        name: customer.name,
+        other: [
+          customer.email ?? "",
+          customer.phone ?? "",
+          customer.phone ? customer.phone.replace(/\s+/gu, "") : "",
+        ],
+      });
+
+      if (score === 0) {
+        return [];
+      }
+
+      return [
+        {
+          key: `customer:${customer.id}`,
+          group: "customers",
+          title: customer.name,
+          detail:
+            [customer.email, customer.phone].filter(Boolean).join(" · ") ||
+            "Customer",
+          target: { kind: "customer", id: customer.id },
+          score,
+        },
+      ];
+    });
+}
+
+function invoiceResults(query: string, invoices: Invoice[]): SearchResult[] {
+  return invoices.flatMap((invoice): SearchResult[] => {
+    const num = invoiceNumber(invoice.number);
+    const kindText = invoice.kind === "CreditNote" ? "Credit note" : "Invoice";
+    const score = scoreOf(query, {
+      codes: [num],
+      name: invoice.customerName,
+      other: [kindText, num, String(invoice.number)],
+    });
+
+    if (score === 0) {
+      return [];
+    }
+
+    const detail = [
+      kindText,
+      shortDayLabel(invoice.issuedOn),
+      money(Number(invoice.total)),
+      invoice.credited
+        ? "Cancelled"
+        : invoice.paidOn
+          ? "Paid"
+          : invoice.kind === "CreditNote"
+            ? null
+            : "Unpaid",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    return [
+      {
+        key: `invoice:${invoice.id}`,
+        group: "invoices",
+        title: invoice.customerName,
+        detail,
+        code: num,
+        target: { kind: "invoice", id: invoice.id },
+        score,
+      },
+    ];
+  });
+}
+
 type Destination = {
   key: string;
   title: string;
@@ -683,7 +930,12 @@ export function search(
     ...trayResults(query, containers),
     ...(context.isOwner ? batchResults(query, containers) : []),
     ...plantResults(query, sources.plants, containers),
+    ...seedStockResults(query, sources.seedStock ?? []),
     ...placeResults(query, sources.places),
+    ...(context.isOwner ? supplierResults(query, sources.suppliers ?? []) : []),
+    ...(context.isOwner ? purchaseResults(query, sources.purchases ?? []) : []),
+    ...(context.isOwner ? customerResults(query, sources.customers ?? []) : []),
+    ...(context.isOwner ? invoiceResults(query, sources.invoices ?? []) : []),
     ...pageResults(query, context),
   ];
 
@@ -744,7 +996,12 @@ export function moreText(group: SearchGroup): string {
     trays: ["tray", "trays"],
     batches: ["batch", "batches"],
     plants: ["plant", "plants"],
+    seedStock: ["seed lot", "seed lots"],
     places: ["place", "places"],
+    suppliers: ["supplier", "suppliers"],
+    purchases: ["purchase", "purchases"],
+    customers: ["customer", "customers"],
+    invoices: ["invoice", "invoices"],
     pages: ["page", "pages"],
   };
   const [one, several] = kind[group.name];

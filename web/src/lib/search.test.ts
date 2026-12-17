@@ -418,3 +418,439 @@ describe("search with codes as Hortiplanner makes them", () => {
     );
   });
 });
+
+describe("seed store, suppliers, purchases, customers and invoices", () => {
+  const seedStockItem = (
+    overrides: Partial<Schemas["SeedStockResponse"]> & {
+      id: string;
+      description: string;
+    },
+  ) =>
+    ({
+      plantId: null,
+      plantName: null,
+      botanicalName: null,
+      purchaseId: null,
+      purchaseLineId: null,
+      supplierId: null,
+      supplierName: null,
+      locationId: null,
+      locationName: null,
+      locationPath: null,
+      unit: "Packets",
+      initialAmount: 3,
+      remainingAmount: 2,
+      usedAmount: 1,
+      remainingUncertain: false,
+      status: "Held",
+      batchCount: 0,
+      unitLocked: false,
+      seedsPerPacket: null,
+      packetSays: null,
+      sourceReference: null,
+      sowBy: null,
+      originCountry: "GB",
+      supplierDocumentRef: null,
+      notes: null,
+      financialVoided: false,
+      passportRequirement: "NotRequired",
+      hasValidPassport: false,
+      netCost: null,
+      vat: null,
+      costAnswer: null,
+      acquiredOn: null,
+      createdAt: "2026-01-10T09:00:00Z",
+      isClosed: false,
+      balanceConfirmed: true,
+      ownSavedSeed: false,
+      ...overrides,
+    }) as unknown as Schemas["SeedStockResponse"];
+
+  const supplierItem = (
+    overrides: Partial<Schemas["SupplierResponse"]> & {
+      id: string;
+      name: string;
+    },
+  ) =>
+    ({
+      contactName: null,
+      phone: null,
+      email: null,
+      address: null,
+      accountReference: null,
+      supplies: null,
+      typicalLeadTimeDays: null,
+      passportRegistrationNumber: null,
+      otherRegistrations: null,
+      notes: null,
+      archived: false,
+      hasLogo: false,
+      purchaseCount: 0,
+      ...overrides,
+    }) as unknown as Schemas["SupplierResponse"];
+
+  const purchaseItem = (
+    overrides: Partial<Schemas["PurchaseResponse"]> & {
+      id: string;
+      supplierName: string;
+      purchasedOn: string;
+    },
+  ) =>
+    ({
+      supplierId: "sup-1",
+      reference: null,
+      notes: null,
+      paidOn: null,
+      voided: false,
+      netTotal: 45,
+      vatTotal: 9,
+      lines: [],
+      receiptIds: [],
+      supplierHasLogo: false,
+      ...overrides,
+    }) as unknown as Schemas["PurchaseResponse"];
+
+  const customerItem = (
+    overrides: Partial<Schemas["CustomerResponse"]> & {
+      id: string;
+      name: string;
+    },
+  ) =>
+    ({
+      address: null,
+      email: null,
+      phone: null,
+      vatNumber: null,
+      archived: false,
+      ...overrides,
+    }) as unknown as Schemas["CustomerResponse"];
+
+  const invoiceItem = (
+    overrides: Partial<Schemas["InvoiceSummary"]> & {
+      id: string;
+      number: number;
+      customerName: string;
+    },
+  ) =>
+    ({
+      kind: "Invoice",
+      issuedOn: "2026-03-14",
+      dueOn: "2026-04-13",
+      paidOn: null,
+      total: 120,
+      credited: false,
+      creditsInvoiceId: null,
+      ...overrides,
+    }) as unknown as Schemas["InvoiceSummary"];
+
+  const richSources: SearchSources = {
+    ...sources,
+    seedStock: [
+      seedStockItem({
+        id: "seed-done",
+        plantName: "Foxglove",
+        description: "Old packet",
+        supplierName: "Chiltern Seeds",
+        sourceReference: "LOT-OLD-01",
+        locationPath: "Seed cupboard, Box B",
+        remainingAmount: 0,
+        status: "UsedUp",
+        isClosed: true,
+      }),
+      seedStockItem({
+        id: "seed-active",
+        plantName: "Foxglove 'Pam's Choice'",
+        description: "Organic autumn seed",
+        supplierName: "Chiltern Seeds",
+        sourceReference: "LOT-2026-09",
+        locationPath: "Seed cupboard, Box A",
+        locationName: "Box A",
+        remainingAmount: 2,
+        unit: "Packets",
+        status: "Held",
+      }),
+      seedStockItem({
+        id: "seed-unlinked",
+        plantName: null,
+        description: "Wildflower meadow mix",
+        supplierName: "Emorsgate",
+        locationName: "Cold store",
+        remainingAmount: 50,
+        unit: "Grams",
+        status: "PartlySown",
+      }),
+    ],
+    suppliers: [
+      supplierItem({
+        id: "sup-1",
+        name: "Chiltern Seeds",
+        contactName: "Claire Morris",
+        passportRegistrationNumber: "UK-EW-44120",
+        supplies: "Seeds",
+      }),
+      supplierItem({
+        id: "sup-old",
+        name: "Chiltern Old Co",
+        contactName: "Claire Old",
+        archived: true,
+      }),
+    ],
+    purchases: [
+      purchaseItem({
+        id: "pur-1",
+        supplierName: "Chiltern Seeds",
+        reference: "ORD-8841",
+        purchasedOn: "2026-03-14",
+        paidOn: "2026-03-20",
+      }),
+      purchaseItem({
+        id: "pur-void",
+        supplierName: "Chiltern Seeds",
+        reference: "ORD-9999",
+        purchasedOn: "2026-03-15",
+        voided: true,
+      }),
+    ],
+    customers: [
+      customerItem({
+        id: "cus-1",
+        name: "Greenleaf Garden Centre",
+        email: "orders@greenleaf.co.uk",
+        phone: "07700 900123",
+      }),
+      customerItem({
+        id: "cus-old",
+        name: "Greenleaf Archived",
+        email: "old@greenleaf.co.uk",
+        archived: true,
+      }),
+    ],
+    invoices: [
+      invoiceItem({
+        id: "inv-42",
+        number: 42,
+        customerName: "Greenleaf Garden Centre",
+        issuedOn: "2026-03-14",
+        paidOn: "2026-03-18",
+        total: 240.5,
+      }),
+      invoiceItem({
+        id: "inv-43",
+        number: 43,
+        kind: "CreditNote",
+        customerName: "Oakwood Landscapes",
+        issuedOn: "2026-03-15",
+        total: 60,
+      }),
+    ],
+  };
+
+  it("finds seed store lots for everyone, putting active lots before finished ones", () => {
+    const ownerGroup = search("foxglove", richSources, owner).find(
+      (group) => group.name === "seedStock",
+    )!;
+    expect(ownerGroup.heading).toBe("Seed store");
+    expect(ownerGroup.results.map((each) => each.key)).toEqual([
+      "seedStock:seed-active",
+      "seedStock:seed-done",
+    ]);
+    expect(ownerGroup.results[0]).toMatchObject({
+      title: "Foxglove 'Pam's Choice'",
+      code: "LOT-2026-09",
+      target: { kind: "seedStock", id: "seed-active" },
+    });
+    expect(ownerGroup.results[0].detail).toBe(
+      "2 packets left · Chiltern Seeds · Seed cupboard, Box A",
+    );
+
+    const staffGroup = search("foxglove", richSources, staff).find(
+      (group) => group.name === "seedStock",
+    )!;
+    expect(staffGroup.results.map((each) => each.key)).toEqual([
+      "seedStock:seed-active",
+      "seedStock:seed-done",
+    ]);
+  });
+
+  it("matches seed lots by description, supplier, source reference and place", () => {
+    expect(
+      search("wildflower", richSources, staff).find(
+        (group) => group.name === "seedStock",
+      )?.results[0],
+    ).toMatchObject({
+      key: "seedStock:seed-unlinked",
+      detail: "50 g left · Emorsgate · Cold store",
+    });
+    expect(
+      search("LOT-OLD-01", richSources, staff).find(
+        (group) => group.name === "seedStock",
+      )?.results[0]?.key,
+    ).toBe("seedStock:seed-done");
+    expect(
+      search("Box A", richSources, staff).find(
+        (group) => group.name === "seedStock",
+      )?.results[0]?.key,
+    ).toBe("seedStock:seed-active");
+    expect(
+      search("organic autumn", richSources, staff).find(
+        (group) => group.name === "seedStock",
+      )?.results[0]?.key,
+    ).toBe("seedStock:seed-active");
+  });
+
+  it("finds active suppliers by name, contact and registration for owners only", () => {
+    for (const query of ["Chiltern", "Claire Morris", "UK-EW-44120"]) {
+      const group = search(query, richSources, owner).find(
+        (each) => each.name === "suppliers",
+      )!;
+      expect(group.heading).toBe("Suppliers");
+      expect(group.results.map((each) => each.key)).toEqual(["supplier:sup-1"]);
+      expect(group.results[0].target).toEqual({
+        kind: "supplier",
+        id: "sup-1",
+      });
+    }
+
+    expect(
+      search("Chiltern", richSources, staff).some(
+        (group) => group.name === "suppliers",
+      ),
+    ).toBe(false);
+  });
+
+  it("finds non-void purchases by reference, supplier and date for owners only", () => {
+    for (const query of ["ORD-8841", "Chiltern", "2026-03-14", "14 Mar"]) {
+      const group = search(query, richSources, owner).find(
+        (each) => each.name === "purchases",
+      )!;
+      expect(group.heading).toBe("Purchases");
+      expect(group.results.map((each) => each.key)).toEqual(["purchase:pur-1"]);
+      expect(group.results[0]).toMatchObject({
+        title: "Chiltern Seeds",
+        code: "ORD-8841",
+        target: { kind: "purchase", id: "pur-1" },
+      });
+    }
+
+    // Voided purchase is never returned.
+    expect(
+      search("ORD-9999", richSources, owner).some(
+        (group) => group.name === "purchases",
+      ),
+    ).toBe(false);
+
+    // Staff never see purchases.
+    expect(
+      search("ORD-8841", richSources, staff).some(
+        (group) => group.name === "purchases",
+      ),
+    ).toBe(false);
+  });
+
+  it("finds active customers by name, email and phone for owners only", () => {
+    for (const query of [
+      "Greenleaf",
+      "orders@greenleaf",
+      "07700 900123",
+      "07700900123",
+    ]) {
+      const group = search(query, richSources, owner).find(
+        (each) => each.name === "customers",
+      )!;
+      expect(group.heading).toBe("Customers");
+      expect(group.results.map((each) => each.key)).toEqual(["customer:cus-1"]);
+      expect(group.results[0]).toMatchObject({
+        title: "Greenleaf Garden Centre",
+        detail: "orders@greenleaf.co.uk · 07700 900123",
+        target: { kind: "customer", id: "cus-1" },
+      });
+    }
+
+    expect(
+      search("Greenleaf", richSources, staff).some(
+        (group) => group.name === "customers",
+      ),
+    ).toBe(false);
+  });
+
+  it("finds invoices by number and customer name for owners only", () => {
+    for (const query of ["0042", "42", "Greenleaf"]) {
+      const group = search(query, richSources, owner).find(
+        (each) => each.name === "invoices",
+      )!;
+      expect(group.heading).toBe("Invoices");
+      expect(group.results[0]).toMatchObject({
+        key: "invoice:inv-42",
+        title: "Greenleaf Garden Centre",
+        code: "0042",
+        target: { kind: "invoice", id: "inv-42" },
+      });
+      expect(group.results[0].detail).toContain("Paid");
+    }
+
+    const creditNote = search("Oakwood", richSources, owner).find(
+      (each) => each.name === "invoices",
+    )!;
+    expect(creditNote.results[0]).toMatchObject({
+      key: "invoice:inv-43",
+      code: "0043",
+      target: { kind: "invoice", id: "inv-43" },
+    });
+    expect(creditNote.results[0].detail).toContain("Credit note");
+
+    // Staff never see invoices.
+    expect(
+      search("0042", richSources, staff).some(
+        (group) => group.name === "invoices",
+      ),
+    ).toBe(false);
+    expect(
+      search("Greenleaf", richSources, staff).some(
+        (group) => group.name === "invoices",
+      ),
+    ).toBe(false);
+  });
+
+  it("formats overflow text for the new groups", () => {
+    expect(
+      moreText({
+        name: "seedStock",
+        heading: "Seed store",
+        results: [],
+        more: 2,
+      }),
+    ).toBe("2 more seed lots match. Type a little more to narrow them down.");
+    expect(
+      moreText({
+        name: "suppliers",
+        heading: "Suppliers",
+        results: [],
+        more: 1,
+      }),
+    ).toBe("1 more supplier matches. Type a little more to narrow it down.");
+    expect(
+      moreText({
+        name: "purchases",
+        heading: "Purchases",
+        results: [],
+        more: 3,
+      }),
+    ).toBe("3 more purchases match. Type a little more to narrow them down.");
+    expect(
+      moreText({
+        name: "customers",
+        heading: "Customers",
+        results: [],
+        more: 1,
+      }),
+    ).toBe("1 more customer matches. Type a little more to narrow it down.");
+    expect(
+      moreText({
+        name: "invoices",
+        heading: "Invoices",
+        results: [],
+        more: 4,
+      }),
+    ).toBe("4 more invoices match. Type a little more to narrow them down.");
+  });
+});

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Operations;
@@ -22,6 +23,10 @@ internal static class AlertEndpoints
     private const int ReadyTooLongDays = 28;
     internal const int UncountedTooLongDays = 21;
     private const int JobLateDays = 2;
+    private const decimal FrostTemperatureC = 2.0m;
+    private const decimal HighTemperatureC = 38.0m;
+    private const int ClimateRecentHours = 24;
+    private const int ClimateStaleHours = 6;
 
     /// <summary>A batch is given a week from its start before its missing cost is raised, in case it's on its way.</summary>
     private const int NoCostAfterDays = 7;
@@ -36,8 +41,8 @@ internal static class AlertEndpoints
     private static string Plural(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
 
     /// <summary>
-    /// The list in order: problems first, then things with a date, then jobs, then trays. The owner's includes the
-    /// nursery-wide items; staff get jobs due and seedlings to count.
+    /// The list in order: problems first, then climate, then things with a date, then jobs, then trays. The owner's
+    /// includes the nursery-wide items; staff get climate alerts, jobs due and seedlings to count.
     /// </summary>
     internal static async Task<List<Alert>> ListAsync(HortiplannerDbContext db, EventStore store, TimeProvider clock, bool forOwner, CancellationToken cancellationToken)
     {
@@ -59,7 +64,15 @@ internal static class AlertEndpoints
             {
                 alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, hasNurseryActiveTrays, cancellationToken));
             }
+        }
 
+        if (!off.Contains(NurseryFeature.Climate))
+        {
+            alerts.AddRange(await ClimateAlertsAsync(db, clock, cancellationToken));
+        }
+
+        if (forOwner)
+        {
             alerts.AddIfAny(off.Contains(NurseryFeature.Invoices) ? null : await OverdueInvoicesAsync(db, today, cancellationToken));
         }
 
@@ -533,9 +546,168 @@ internal static class AlertEndpoints
         return new Alert("SeedDetailsMissing", title, why, "resolve", sownDetailsMissing.Count, "Tidy");
     }
 
+    private static async Task<List<Alert>> ClimateAlertsAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var sensors = await db.Sensors
+            .AsNoTracking()
+            .Where(sensor => sensor.ArchivedAt == null)
+            .Select(sensor => new { sensor.Id, sensor.Name, sensor.LocationId })
+            .ToListAsync(cancellationToken);
+        if (sensors.Count == 0)
+        {
+            return [];
+        }
+
+        var sensorIds = sensors.Select(sensor => sensor.Id).ToArray();
+        var latestReadings = await db.SensorReadings
+            .AsNoTracking()
+            .Where(reading => sensorIds.Contains(reading.SensorId))
+            .GroupBy(reading => reading.SensorId)
+            .Select(group => group.OrderByDescending(reading => reading.TakenAt).ThenByDescending(reading => reading.Id).First())
+            .ToDictionaryAsync(reading => reading.SensorId, cancellationToken);
+        if (latestReadings.Count == 0)
+        {
+            return [];
+        }
+
+        var paths = await PlacePaths.LoadAsync(db, cancellationToken);
+        var active = sensors
+            .Where(sensor => latestReadings.ContainsKey(sensor.Id))
+            .Select(sensor =>
+            {
+                var reading = latestReadings[sensor.Id];
+                var place = paths.GetValueOrDefault(sensor.LocationId);
+                return new SensorStatus(
+                    sensor.Name,
+                    sensor.LocationId,
+                    string.IsNullOrWhiteSpace(place) ? sensor.Name : place,
+                    reading.TakenAt,
+                    reading.Temperature);
+            })
+            .ToList();
+
+        var now = clock.GetUtcNow();
+        var recentSince = now.AddHours(-ClimateRecentHours);
+        var alerts = new List<Alert>();
+        alerts.AddIfAny(ClimateFrostAlert(active, now, recentSince));
+        alerts.AddIfAny(ClimateHotAlert(active, now, recentSince));
+        alerts.AddIfAny(ClimateStaleAlert(active, now, now.AddHours(-ClimateStaleHours)));
+        return alerts;
+    }
+
+    private static Alert? ClimateFrostAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince)
+    {
+        var frostPlaces = active
+            .Where(sensor => sensor.TakenAt >= recentSince && sensor.Temperature is <= FrostTemperatureC)
+            .GroupBy(sensor => sensor.LocationId)
+            .Select(group => group.OrderBy(sensor => sensor.Temperature).ThenByDescending(sensor => sensor.TakenAt).First())
+            .OrderBy(sensor => sensor.Temperature)
+            .ThenBy(sensor => sensor.Place, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (frostPlaces.Count == 0)
+        {
+            return null;
+        }
+
+        var coldest = frostPlaces[0];
+        var title = frostPlaces.Count == 1
+            ? $"Frost risk in {coldest.Place}"
+            : $"Frost risk in {frostPlaces.Count} places";
+        var why = frostPlaces.Count == 1
+            ? $"{coldest.Place} is at {TemperatureText(coldest.Temperature!.Value)}, recorded {Age(now, coldest.TakenAt)}. Check heaters and fleece."
+            : $"{JoinNames([.. frostPlaces.Select(place => place.Place)], "other place", "other places")} are at or below 2 °C, with {coldest.Place} coldest at {TemperatureText(coldest.Temperature!.Value)}, recorded {Age(now, coldest.TakenAt)}. Check heaters and fleece.";
+        return new Alert("ClimateFrost", title, why, "climate", frostPlaces.Count, "Problem");
+    }
+
+    private static Alert? ClimateHotAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince)
+    {
+        var hotPlaces = active
+            .Where(sensor => sensor.TakenAt >= recentSince && sensor.Temperature is >= HighTemperatureC)
+            .GroupBy(sensor => sensor.LocationId)
+            .Select(group => group.OrderByDescending(sensor => sensor.Temperature).ThenByDescending(sensor => sensor.TakenAt).First())
+            .OrderByDescending(sensor => sensor.Temperature)
+            .ThenBy(sensor => sensor.Place, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (hotPlaces.Count == 0)
+        {
+            return null;
+        }
+
+        var hottest = hotPlaces[0];
+        var title = hotPlaces.Count == 1
+            ? $"High temperature in {hottest.Place}"
+            : $"High temperature in {hotPlaces.Count} places";
+        var why = hotPlaces.Count == 1
+            ? $"{hottest.Place} reached {TemperatureText(hottest.Temperature!.Value)}, recorded {Age(now, hottest.TakenAt)}. Check vents and watering."
+            : $"{JoinNames([.. hotPlaces.Select(place => place.Place)], "other place", "other places")} reached 38 °C or above, with {hottest.Place} hottest at {TemperatureText(hottest.Temperature!.Value)}, recorded {Age(now, hottest.TakenAt)}. Check vents and watering.";
+        return new Alert("ClimateHot", title, why, "climate", hotPlaces.Count, "Soon");
+    }
+
+    private static Alert? ClimateStaleAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset staleBefore)
+    {
+        var staleSensors = active
+            .Where(sensor => sensor.TakenAt < staleBefore)
+            .OrderBy(sensor => sensor.TakenAt)
+            .ThenBy(SensorLabel, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (staleSensors.Count == 0)
+        {
+            return null;
+        }
+
+        var oldest = staleSensors[0];
+        var title = staleSensors.Count == 1
+            ? "1 climate sensor hasn't reported"
+            : $"{staleSensors.Count} climate sensors haven't reported";
+        var why = staleSensors.Count == 1
+            ? $"{SensorLabel(oldest)} last sent a reading {Age(now, oldest.TakenAt)}. Check its power and connection."
+            : $"{JoinNames([.. staleSensors.Select(SensorLabel)], "other sensor", "other sensors")} haven't sent a reading in over {ClimateStaleHours} hours, with {SensorLabel(oldest)} last heard from {Age(now, oldest.TakenAt)}. Check their power and connections.";
+        return new Alert("ClimateStale", title, why, "climate", staleSensors.Count, "Soon");
+    }
+
+    private static string SensorLabel(SensorStatus sensor) =>
+        string.Equals(sensor.SensorName, sensor.Place, StringComparison.OrdinalIgnoreCase)
+            ? sensor.SensorName
+            : $"{sensor.SensorName} in {sensor.Place}";
+
+    private static string TemperatureText(decimal celsius) =>
+        $"{celsius.ToString("0.0", CultureInfo.GetCultureInfo("en-GB"))} °C";
+
+    private static string Age(DateTimeOffset now, DateTimeOffset when)
+    {
+        var elapsed = now - when;
+        if (elapsed < TimeSpan.FromMinutes(1))
+        {
+            return "just now";
+        }
+
+        if (elapsed < TimeSpan.FromHours(1))
+        {
+            return $"{Plural((int)Math.Floor(elapsed.TotalMinutes), "minute", "minutes")} ago";
+        }
+
+        if (elapsed < TimeSpan.FromDays(1))
+        {
+            return $"{Plural((int)Math.Floor(elapsed.TotalHours), "hour", "hours")} ago";
+        }
+
+        return $"{Plural((int)Math.Floor(elapsed.TotalDays), "day", "days")} ago";
+    }
+
+    private static string JoinNames(List<string> names, string otherOne, string otherMany) => names.Count switch
+    {
+        0 => "",
+        1 => names[0],
+        2 => $"{names[0]} and {names[1]}",
+        3 => $"{names[0]}, {names[1]} and {names[2]}",
+        _ => $"{names[0]}, {names[1]} and {Plural(names.Count - 2, otherOne, otherMany)}",
+    };
+
+    private sealed record SensorStatus(string SensorName, Guid LocationId, string Place, DateTimeOffset TakenAt, decimal? Temperature);
+
     /// <param name="Kind">What sort of thing it is, so a screen can choose an icon.</param>
     /// <param name="Why">Why it appeared, in words.</param>
-    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "register", "plants", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
+    /// <param name="Where">Where to deal with it: "record", "data", "nursery", "register", "plants", "climate", "invoices", "production", "seed-stock", "jobs", "costs" or "resolve".</param>
     /// <param name="Count">How many are behind the title, such as three overdue invoices.</param>
     /// <param name="Level">"Problem" (rose), "Soon" (amber) or "Tidy" (linen), for the card's visual level.</param>
     internal sealed record Alert(string Kind, string Title, string Why, string Where, int Count, string Level);
