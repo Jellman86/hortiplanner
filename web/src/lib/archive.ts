@@ -33,21 +33,26 @@ export function refusalWords(problem: string, count: number): string {
     : `It still has ${count} trays on it. Move them somewhere else first.`;
 }
 
+export type StopUsingOutcome =
+  | { status: "archived" }
+  | { status: "cancelled" }
+  | { status: "refused"; reason: string };
+
 /**
- * Asks, then stops an entry being offered. Gives a reason when it wasn't
- * stopped, or null when it was (or the person changed their mind).
+ * Asks, then stops an entry being offered. Reports whether it was archived,
+ * cancelled by the person, or refused with a plain-English reason.
  */
 export async function stopUsing(
   list: ArchivableList,
   id: string,
   name: string,
-): Promise<string | null> {
+): Promise<StopUsingOutcome> {
   if (
     !confirm(
       `Stop using ${name}? It won't be offered any more, but everything recorded about it is kept and you can bring it back.`,
     )
   ) {
-    return null;
+    return { status: "cancelled" };
   }
 
   const response = await fetch(`/api/${list}/${id}/archive`, {
@@ -59,10 +64,15 @@ export async function stopUsing(
       problem: string;
       count: number;
     };
-    return `You can't stop using ${name} yet.  ${refusalWords(refused.problem, refused.count)}`;
+    return {
+      status: "refused",
+      reason: `You can't stop using ${name} yet. ${refusalWords(refused.problem, refused.count)}`,
+    };
   }
 
-  return response.ok ? null : "That didn't work. Please try again.";
+  return response.ok
+    ? { status: "archived" }
+    : { status: "refused", reason: "That didn't work. Please try again." };
 }
 
 export async function restore(list: ArchivableList, id: string) {

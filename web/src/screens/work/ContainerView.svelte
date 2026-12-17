@@ -122,6 +122,7 @@
   let problem = $state("");
   let busy = $state(false);
   let cardPlant = $state<string | null>(null);
+  let plantTrail = $state<string[]>([]);
   let editing = $state<string | null>(null);
   // The batch whose cost is being added, or whose costing the owner has open.
   let addingCost = $state<string | null>(null);
@@ -214,7 +215,7 @@
     const tray = `Tray ${container?.labelCode ?? label}`;
 
     return step
-      ? [{ label: tray, go: back }, { label: step }]
+      ? [{ label: tray, go: returnToOverview }, { label: step }]
       : [{ label: tray }];
   });
 
@@ -222,6 +223,7 @@
     action = null;
     addingCost = null;
     cardPlant = null;
+    plantTrail = [];
     editing = null;
     costing = null;
     viewingHistory = false;
@@ -243,6 +245,20 @@
     });
   }
 
+  function returnToOverview() {
+    clearTabState();
+    replaceSteps({
+      traySection: {
+        tab: "overview",
+        batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+        plantId: null,
+      },
+      trayAction: null,
+      trayAddCost: null,
+    });
+    void focusHeading();
+  }
+
   function openOverview() {
     if (activeTab === "overview") return;
     clearTabState();
@@ -254,15 +270,38 @@
     void focusHeading();
   }
 
-  function openCard(plantId: string) {
+  function openCard(plantId: string, fromRelative = false) {
     if (activeTab === "plant" && cardPlant === plantId) return;
+    const nextTrail =
+      fromRelative && cardPlant ? [...plantTrail, cardPlant] : [];
     clearTabState();
+    plantTrail = nextTrail;
     cardPlant = plantId;
     pushSection({
       tab: "plant",
       batchId: selectedBatchId ?? activeLine?.batchId ?? null,
       plantId,
     });
+  }
+
+  function backFromPlantCard() {
+    if (plantTrail.length > 0) {
+      const previous = plantTrail.at(-1)!;
+      plantTrail = plantTrail.slice(0, -1);
+      cardPlant = previous;
+      replaceSteps({
+        traySection: {
+          tab: "plant",
+          batchId: selectedBatchId ?? activeLine?.batchId ?? null,
+          plantId: previous,
+        },
+        trayAction: null,
+        trayAddCost: null,
+      });
+      window.scrollTo(0, 0);
+      return;
+    }
+    returnToOverview();
   }
 
   function openEdit(batchId: string) {
@@ -321,19 +360,19 @@
 
   /** Back from the costing to the tray, which may no longer need to ask. */
   function costingClosed() {
-    back();
+    returnToOverview();
     void load();
   }
 
   function costSaved(message: string) {
     saved = message;
-    back();
+    returnToOverview();
     void load();
   }
 
   function editSaved(message: string) {
     saved = message;
-    back();
+    returnToOverview();
     void load();
   }
 
@@ -356,7 +395,13 @@
   let lastKey = 0;
 
   async function scannedPlace(code: string) {
-    if (!container) {
+    if (
+      !container ||
+      action ||
+      addingCost ||
+      viewingHistory ||
+      activeTab !== "overview"
+    ) {
       return;
     }
 
@@ -397,6 +442,8 @@
       editing ||
       addingCost ||
       costing ||
+      viewingHistory ||
+      activeTab !== "overview" ||
       target?.closest("input, textarea, select")
     ) {
       return;
@@ -560,10 +607,18 @@
       <button
         type="button"
         class="secondary detail-back"
-        onclick={activeTab !== "overview" ? back : onCancel}
+        onclick={activeTab === "plant" && plantTrail.length > 0
+          ? backFromPlantCard
+          : activeTab !== "overview"
+            ? returnToOverview
+            : onCancel}
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        {activeTab !== "overview" ? "Back to tray" : "Back"}
+        {activeTab === "plant" && plantTrail.length > 0
+          ? "Back to plant"
+          : activeTab !== "overview"
+            ? "Back to tray"
+            : "Back"}
       </button>
     </div>
     <header class="tray-header">
@@ -664,10 +719,10 @@
           <PlantCard
             plantId={cardPlant}
             embedded
-            onBack={back}
+            onBack={backFromPlantCard}
             {onAsk}
             onOpenPlant={(id) => {
-              openCard(id);
+              openCard(id, true);
               window.scrollTo(0, 0);
             }}
           />
@@ -677,7 +732,7 @@
             embedded
             canLinkPurchase={Boolean(onPurchases)}
             onSaved={editSaved}
-            onCancel={back}
+            onCancel={returnToOverview}
           />
         {:else if activeTab === "costing" && costing && lineOf(costing)}
           <BatchCosting

@@ -611,3 +611,71 @@ test("Back from Production names the place that opened it, whichever place is sh
     "Greenhouse 2",
   );
 });
+
+for (const width of [390, 1280]) {
+  test(`the owner can rename a place from the top of its page at ${width} pixels`, async ({
+    page,
+  }) => {
+    const mutablePlaces = places.map((place) => ({ ...place }));
+    let nextStatus = 204;
+    const renameBodies: { name: string }[] = [];
+
+    await pretendNursery(page, { places: mutablePlaces, trays });
+    await page.route(`**/api/locations/${bench2}`, async (route) => {
+      if (route.request().method() !== "PUT") {
+        await route.fallback();
+        return;
+      }
+      const body = route.request().postDataJSON() as { name: string };
+      renameBodies.push(body);
+      if (nextStatus === 204) {
+        const target = mutablePlaces.find((p) => p.id === bench2);
+        if (target) target.name = body.name;
+      }
+      await route.fulfill({ status: nextStatus, body: "" });
+    });
+
+    await page.setViewportSize({ width, height: 844 });
+    await openPlaces(page, width < 900);
+    await placeRow(page, "Bench 2").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 2");
+
+    // Rename is visible right at the top of the page, without scrolling down.
+    const renameButton = page.getByRole("button", { name: "Rename" });
+    await expect(renameButton).toBeVisible();
+    const buttonBox = await renameButton.boundingBox();
+    expect(buttonBox).not.toBeNull();
+    expect(buttonBox!.y + buttonBox!.height).toBeLessThan(360);
+
+    await renameButton.click();
+    const input = page.getByRole("textbox", { name: "Name" });
+    await expect(input).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Bench 2");
+
+    // A duplicate name reports the conflict right next to the form.
+    nextStatus = 409;
+    await input.fill("Bench 1");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "There's already a place with that name there.",
+    );
+
+    // Other server errors don't falsely blame a duplicate name.
+    nextStatus = 500;
+    await input.fill("Bench 5");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "The place couldn't be renamed. Please try again.",
+    );
+
+    // Saving a valid name updates the heading and confirms the rename.
+    nextStatus = 204;
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bench 5");
+    await expect(page.getByRole("status")).toContainText("Renamed to Bench 5.");
+    await expect(input).toHaveCount(0);
+    expect(renameBodies.at(-1)).toEqual({ name: "Bench 5" });
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
+}

@@ -185,13 +185,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
   await expectAccessible(page, "Plant details, VAT when it's sold");
   await button(page, "Save changes").click();
-  await expect(page.getByText("Lavender 'Munstead'")).toBeVisible();
-  await page.locator(".plant-card", { hasText: "Lavender 'Munstead'" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Lavender 'Munstead'" }),
+  ).toBeVisible();
   await button(page, "Change this plant's details").click();
   await expect(
     page.getByRole("radio", { name: "No VAT (the zero rate)" }),
   ).toBeChecked();
   await button(page, "Cancel").click();
+  await button(page, "Back to plants").click();
   await leaveManage(page);
 
   await openManage(page, "Suppliers");
@@ -438,8 +440,12 @@ test("the owner sets up the nursery and staff can sign in", async ({
     phonePage.getByRole("heading", { name: "Hello, Alex Moss" }),
   ).toBeVisible();
   await expectAccessible(phonePage, "Staff home on their phone");
-  await expect(button(phonePage, "More")).toHaveCount(0);
   expect(new URL(phonePage.url()).search).toBe("");
+  await button(phonePage, "More").click();
+  await expect(button(phonePage, "Seed store")).toBeVisible();
+  await expect(button(phonePage, "Plants")).toBeVisible();
+  await expect(button(phonePage, "Suppliers")).toHaveCount(0);
+  await button(phonePage, "Record").click();
 
   await phonePage.goto(link);
   await button(phonePage, "Set up my passkey").click();
@@ -574,7 +580,11 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(
     page.getByRole("heading", { name: "Hello, Jo Reed" }),
   ).toBeVisible();
-  await expect(button(page, "More")).toHaveCount(0);
+  await button(page, "More").click();
+  await expect(button(page, "Seed store")).toBeVisible();
+  await expect(button(page, "Plants")).toBeVisible();
+  await expect(button(page, "Suppliers")).toHaveCount(0);
+  await button(page, "Record").click();
 
   // The owner has a password, so tapping their name asks for it.
   await button(page, "Settings").click();
@@ -1137,7 +1147,9 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await trayRow.click();
   await expect(page.getByRole("heading", { name: label })).toBeVisible();
   await button(page, "Back").click();
-  await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Trays & bulk work" }),
+  ).toBeVisible();
   await button(page, "Back to Production").click();
   await button(page, "Back").click();
 

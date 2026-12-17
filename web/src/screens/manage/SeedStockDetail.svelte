@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import SeedPacketVisual from "./SeedPacketVisual.svelte";
   import SeedPhotos from "./SeedPhotos.svelte";
   import { packetNames, seedThumb } from "../../lib/seedDisplay";
@@ -201,6 +202,9 @@
   let editing = $state(false);
   let showAdjustForm = $state(false);
   let linkingInvoice = $state(false);
+  let editFormEl = $state<HTMLFormElement>();
+  let adjustSectionEl = $state<HTMLElement>();
+  let costFormEl = $state<HTMLFormElement>();
   let description = $state("");
   let plantId = $state("");
   let supplierId = $state("");
@@ -213,6 +217,7 @@
   let sourceReference = $state("");
   let sowBy = $state("");
   let originCountry = $state("GB");
+  let otherCountry = $state(false);
   let notes = $state("");
   let ownSavedSeed = $state(false);
   let parentBatchId = $state("");
@@ -235,6 +240,17 @@
   );
   const initialAmountIsWhole = $derived(isWholePacketCount(initialAmount));
 
+  async function revealForm(getContainer: () => HTMLElement | undefined) {
+    await tick();
+    const container = getContainer();
+    if (!container) return;
+    container.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const firstField = container.querySelector<HTMLElement>(
+      "input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])",
+    );
+    firstField?.focus({ preventScroll: true });
+  }
+
   function openEdit() {
     description = item.description;
     plantId = item.plantId ?? "";
@@ -248,12 +264,54 @@
     packetSays = item.packetSays ?? "";
     sourceReference = item.sourceReference ?? "";
     sowBy = item.sowBy ?? "";
-    originCountry = item.originCountry;
+    const savedOrigin = (item.originCountry ?? "GB").trim().toUpperCase();
+    originCountry = savedOrigin;
+    otherCountry =
+      savedOrigin.length > 0 &&
+      !originCountries.some((country) => country.code === savedOrigin);
     notes = item.notes ?? "";
     ownSavedSeed = item.ownSavedSeed ?? false;
     parentBatchId = item.parentBatchId ?? "";
     editing = true;
     showAdjustForm = false;
+    showCostForm = false;
+    linkingInvoice = false;
+    problem = "";
+    notice = "";
+    void revealForm(() => editFormEl);
+  }
+
+  function toggleAdjustForm() {
+    const opening = !showAdjustForm;
+    showAdjustForm = opening;
+    editing = false;
+    showCostForm = false;
+    linkingInvoice = false;
+    problem = "";
+    notice = "";
+    if (opening) {
+      void revealForm(() => adjustSectionEl);
+    }
+  }
+
+  function toggleCostForm() {
+    const opening = !showCostForm;
+    showCostForm = opening;
+    editing = false;
+    showAdjustForm = false;
+    linkingInvoice = false;
+    problem = "";
+    notice = "";
+    if (opening) {
+      void revealForm(() => costFormEl);
+    }
+  }
+
+  function openLinkInvoice() {
+    linkingInvoice = true;
+    editing = false;
+    showAdjustForm = false;
+    showCostForm = false;
     problem = "";
     notice = "";
   }
@@ -263,6 +321,13 @@
     const parsedInitial = parsePositiveDecimal(initialAmount);
     if (parsedInitial === null) {
       problem = "Please enter a positive starting amount.";
+      return;
+    }
+    const normalizedOrigin = (
+      originCountry.trim() || (ownSavedSeed ? "GB" : "")
+    ).toUpperCase();
+    if (!/^[A-Za-z]{2}$/.test(normalizedOrigin)) {
+      problem = "Please enter a two-letter country of origin.";
       return;
     }
     const shouldSyncInvoice = canSyncPurchaseQty && syncPurchaseLineQuantity;
@@ -290,9 +355,7 @@
             packetSays: optional(packetSays),
             sourceReference: optional(sourceReference),
             sowBy: sowBy || null,
-            originCountry: (
-              originCountry.trim() || (ownSavedSeed ? "GB" : "")
-            ).toUpperCase(),
+            originCountry: normalizedOrigin,
             supplierDocumentRef: ownSavedSeed
               ? null
               : (item.supplierDocumentRef ?? null),
@@ -670,6 +733,8 @@
                     ? String(item.seedsPerPacket)
                     : "";
                 editing = false;
+                showAdjustForm = false;
+                showCostForm = false;
                 linkingInvoice = false;
                 problem = "";
                 notice = "";
@@ -684,6 +749,7 @@
           type="button"
           class="secondary"
           disabled={busy}
+          aria-expanded={editing}
           onclick={openEdit}
         >
           <Pencil size={16} aria-hidden="true" />
@@ -724,13 +790,8 @@
             type="button"
             class="secondary"
             disabled={busy}
-            onclick={() => {
-              showAdjustForm = !showAdjustForm;
-              editing = false;
-              linkingInvoice = false;
-              problem = "";
-              notice = "";
-            }}
+            aria-expanded={showAdjustForm}
+            onclick={toggleAdjustForm}
           >
             <ArrowUpDown size={16} aria-hidden="true" />
             Adjust stock
@@ -750,12 +811,8 @@
             type="button"
             class="secondary"
             disabled={busy}
-            onclick={() => {
-              linkingInvoice = true;
-              editing = false;
-              problem = "";
-              notice = "";
-            }}
+            aria-expanded={linkingInvoice}
+            onclick={openLinkInvoice}
           >
             <Link2 size={16} aria-hidden="true" />
             Link to a purchase invoice
@@ -765,7 +822,8 @@
           <button
             type="button"
             class="secondary"
-            onclick={() => (showCostForm = !showCostForm)}
+            aria-expanded={showCostForm}
+            onclick={toggleCostForm}
           >
             <PoundSterling size={16} aria-hidden="true" />
             {item.costAnswer ? "Change cost" : "Set cost"}
@@ -911,7 +969,11 @@
   {/key}
 
   {#if showAdjustForm && item.status !== "Discarded" && !hasClosingAdjustment}
-    <section class="card stack" aria-label="Adjust seed stock balance">
+    <section
+      class="card stack"
+      aria-label="Adjust seed stock balance"
+      bind:this={adjustSectionEl}
+    >
       <h2>Adjust seed stock balance</h2>
       <SeedStockAdjustForm
         stockId={item.id}
@@ -1001,7 +1063,7 @@
   {/if}
 
   {#if showCostForm && isOwner}
-    <form class="card stack" onsubmit={saveCost}>
+    <form class="card stack" onsubmit={saveCost} bind:this={costFormEl}>
       <h2>Set seed stock cost</h2>
       <label>
         Cost answer
@@ -1051,7 +1113,7 @@
   {/if}
 
   {#if editing}
-    <form class="card stack" onsubmit={saveEdit}>
+    <form class="card stack" onsubmit={saveEdit} bind:this={editFormEl}>
       <h2>Edit seed stock details</h2>
       <label>
         Description
@@ -1073,7 +1135,10 @@
           onchange={() => {
             if (ownSavedSeed) {
               supplierId = "";
-              if (!originCountry.trim()) originCountry = "GB";
+              if (!originCountry.trim()) {
+                originCountry = "GB";
+                otherCountry = false;
+              }
             } else {
               parentBatchId = "";
             }
@@ -1199,13 +1264,37 @@
         </label>
         <label>
           Country of origin
-          <select bind:value={originCountry}>
+          <select
+            value={otherCountry
+              ? "other"
+              : originCountries.some(
+                    (country) => country.code === originCountry,
+                  )
+                ? originCountry
+                : "other"}
+            onchange={(event) => {
+              const chosen = event.currentTarget.value;
+              otherCountry = chosen === "other";
+              originCountry = chosen === "other" ? "" : chosen;
+            }}
+          >
             {#each originCountries as country (country.code)}
               <option value={country.code}>{country.name}</option>
             {/each}
+            <option value="other">Somewhere else…</option>
           </select>
         </label>
       </div>
+      {#if otherCountry}
+        <label>
+          Two-letter country code, as on the passport
+          <input
+            bind:value={originCountry}
+            maxlength="2"
+            autocapitalize="characters"
+          />
+        </label>
+      {/if}
       <SowByPicker bind:value={sowBy} />
       <label>
         Notes

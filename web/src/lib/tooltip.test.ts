@@ -170,6 +170,91 @@ describe("computeTooltipPosition", () => {
     expect(pos.top).toBeGreaterThanOrEqual(12);
     expect(pos.top + 90).toBeLessThanOrEqual(150 - 12);
   });
+
+  it("flips below when above would overlap the fixed top bar", () => {
+    const pos = computeTooltipPosition({
+      anchor: {
+        top: 84,
+        left: 140,
+        right: 220,
+        bottom: 120,
+        width: 80,
+        height: 36,
+      },
+      tooltipWidth: 220,
+      tooltipHeight: 68,
+      viewportWidth: 1280,
+      viewportHeight: 900,
+      safeTop: 64,
+    });
+
+    expect(pos.placement).toBe("bottom");
+    expect(pos.top).toBe(128);
+  });
+
+  it("clamps topbar trigger tooltips below the fixed top bar", () => {
+    const pos = computeTooltipPosition({
+      anchor: {
+        top: 8,
+        left: 900,
+        right: 980,
+        bottom: 44,
+        width: 80,
+        height: 36,
+      },
+      tooltipWidth: 220,
+      tooltipHeight: 64,
+      viewportWidth: 1280,
+      viewportHeight: 900,
+      safeTop: 64,
+    });
+
+    expect(pos.placement).toBe("bottom");
+    expect(pos.top).toBe(64);
+  });
+
+  it("avoids mobile bottom nav and respects visualViewport offset and keyboard height", () => {
+    const nearBottom = computeTooltipPosition({
+      anchor: {
+        top: 720,
+        left: 120,
+        right: 200,
+        bottom: 756,
+        width: 80,
+        height: 36,
+      },
+      tooltipWidth: 240,
+      tooltipHeight: 72,
+      viewportWidth: 390,
+      viewportHeight: 844,
+      safeTop: 64,
+      safeBottom: 76,
+    });
+
+    expect(nearBottom.placement).toBe("top");
+    expect(nearBottom.top + 72).toBeLessThanOrEqual(844 - 76);
+
+    const withKeyboard = computeTooltipPosition({
+      anchor: {
+        top: 360,
+        left: 100,
+        right: 200,
+        bottom: 396,
+        width: 100,
+        height: 36,
+      },
+      tooltipWidth: 240,
+      tooltipHeight: 72,
+      viewportWidth: 390,
+      viewportHeight: 420,
+      viewportOffsetTop: 32,
+      safeTop: 64,
+      safeBottom: 76,
+    });
+
+    expect(withKeyboard.top).toBeGreaterThanOrEqual(32 + 64);
+    expect(withKeyboard.top + 72).toBeLessThanOrEqual(32 + 420 - 76);
+  });
 });
 
 describe("tooltip state and action", () => {

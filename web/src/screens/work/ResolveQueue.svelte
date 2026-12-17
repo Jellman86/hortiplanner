@@ -104,6 +104,7 @@
   let remainingInputs = $state<Record<string, string>>({});
   let seedsPerPacketInputs = $state<Record<string, string>>({});
   let selectedPlants = $state<Record<string, string>>({});
+  let prefillPlantQuery = $state<Record<string, string>>({});
   let trayCounts = $state<Record<string, string>>({});
   let costInputs = $state<Record<string, string>>({});
   let botanicalInputs = $state<Record<string, string>>({});
@@ -530,14 +531,19 @@
     problems[item.id] = "";
 
     try {
-      const { data } = await api.GET(
-        "/api/seed-stock/{id}/received-passport-draft",
-        {
+      const [draftRes, stockRes] = await Promise.all([
+        api.GET("/api/seed-stock/{id}/received-passport-draft", {
           params: { path: { id: item.seedStockId } },
-        },
-      );
+        }),
+        api
+          .GET("/api/seed-stock/{id}", {
+            params: { path: { id: item.seedStockId } },
+          })
+          .catch(() => ({ data: undefined })),
+      ]);
+      const data = draftRes.data;
       ppSupplierId = data?.supplierId ?? item.supplierId ?? "";
-      ppReceivedOn = todayIso;
+      ppReceivedOn = stockRes.data?.item?.acquiredOn ?? todayIso;
       ppPartA = data?.partA ?? item.botanicalName ?? "";
       ppPartB = data?.partB ?? "";
       ppPartC = data?.partC ?? item.sourceReference ?? "";
@@ -1427,17 +1433,36 @@
             {/if}
           {:else if item.category === "SeedPlantUnmatched"}
             <div class="resolve-subform stack">
-              <SeedPlantPicker
-                bind:plantId={selectedPlants[item.id]}
-                {plants}
-                label="Match to a plant"
-                searchLabel="Search your plants or add one from the plant lists"
-                initialQuery=""
-                disabled={itemBusy}
-                onPlantCreated={(plant) => {
-                  plants = [...plants.filter((p) => p.id !== plant.id), plant];
-                }}
-              />
+              {#if item.description && !prefillPlantQuery[item.id]}
+                <div class="resolve-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() => {
+                      prefillPlantQuery[item.id] = item.description ?? "";
+                    }}
+                  >
+                    Search for "{item.description}"
+                  </button>
+                </div>
+              {/if}
+              {#key prefillPlantQuery[item.id] ?? ""}
+                <SeedPlantPicker
+                  bind:plantId={selectedPlants[item.id]}
+                  {plants}
+                  label="Match to a plant"
+                  searchLabel="Search your plants or add one from the plant lists"
+                  initialQuery={prefillPlantQuery[item.id] ?? ""}
+                  disabled={itemBusy}
+                  onPlantCreated={(plant) => {
+                    plants = [
+                      ...plants.filter((p) => p.id !== plant.id),
+                      plant,
+                    ];
+                  }}
+                />
+              {/key}
               <div class="resolve-actions">
                 <button
                   type="button"

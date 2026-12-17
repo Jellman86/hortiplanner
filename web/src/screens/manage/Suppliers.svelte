@@ -145,13 +145,18 @@
 
   const archive = (supplier: Supplier) =>
     attempt(async () => {
-      const failure = await stopUsing("suppliers", supplier.id, supplier.name);
-      problem = failure ?? "";
-      if (!failure) {
-        await load();
-        if (selectedId === supplier.id) {
-          openList();
-        }
+      const outcome = await stopUsing("suppliers", supplier.id, supplier.name);
+      if (outcome.status === "cancelled") {
+        return;
+      }
+      if (outcome.status === "refused") {
+        problem = outcome.reason;
+        return;
+      }
+      problem = "";
+      await load();
+      if (selectedId === supplier.id) {
+        openList();
       }
     }, setProblem);
 </script>
@@ -170,6 +175,7 @@
       }}
     />
   {:else if view === "detail" && selectedSupplier}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <SupplierDetail
       supplier={selectedSupplier}
       {logoCacheKey}

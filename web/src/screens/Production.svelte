@@ -275,7 +275,7 @@
     </button>
   </div>
   <div class="title-row">
-    <h1>Production</h1>
+    <h1>Trays &amp; bulk work</h1>
     <div class="row">
       <button onclick={onNewBatch}>
         <Plus size={16} aria-hidden="true" /> Start a new batch

@@ -738,7 +738,7 @@ internal static partial class AssistantEndpoints
             nursery.Add("Mother plants");
         }
 
-        nursery.Add("Places (the list says how many plants and trays are in each place, counting the places inside it; Change this place on a place’s page renames it, moves it, adds places inside, changes its type or stops using it)");
+        nursery.Add("Places (the list says how many plants and trays are in each place, counting the places inside it; Rename sits beside the place’s name at the top of its page, and Change this place moves it, adds places inside, changes its type or stops using it)");
         nursery.Add("Suppliers");
         nursery.Add("Pot sizes");
         parts.Add($"Nursery & More ({string.Join(", ", nursery)})");

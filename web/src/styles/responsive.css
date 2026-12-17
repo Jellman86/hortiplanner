@@ -1532,14 +1532,16 @@ button.link-button.ftree-leaf:focus-visible {
   }
 }
 
-/* The place's newest photo beside its name. */
+/* The place's newest photo beside its name, with the owner's Rename button at the far end. */
 .place-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.75rem 0.85rem;
 }
 
 .place-title > .plant-title {
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
@@ -1547,6 +1549,25 @@ button.link-button.ftree-leaf:focus-visible {
   width: 4rem;
   height: 4rem;
   border-radius: 0.8rem;
+}
+
+.place-rename-trigger {
+  width: auto;
+  min-height: 2.5rem;
+  padding-block: 0.35rem;
+  font-size: 0.92rem;
+  flex: none;
+}
+
+.place-rename-trigger[aria-expanded="true"],
+.place-buttons > button[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  color: var(--primary);
+}
+
+.place-rename-form {
+  max-width: 28rem;
 }
 
 /* How much is growing here: four figures in a row, then the plants at each stage. */

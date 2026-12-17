@@ -29,8 +29,12 @@ export interface TooltipPositionInput {
   tooltipHeight: number;
   viewportWidth: number;
   viewportHeight: number;
+  viewportOffsetTop?: number;
+  viewportOffsetLeft?: number;
   gap?: number;
   padding?: number;
+  safeTop?: number;
+  safeBottom?: number;
 }
 
 export interface TooltipPosition {
@@ -72,15 +76,27 @@ export function computeTooltipPosition({
   tooltipHeight,
   viewportWidth,
   viewportHeight,
+  viewportOffsetTop = 0,
+  viewportOffsetLeft = 0,
   gap = 8,
   padding = 12,
+  safeTop = 0,
+  safeBottom = 0,
 }: TooltipPositionInput): TooltipPosition {
-  const maxLeft = Math.max(padding, viewportWidth - tooltipWidth - padding);
+  const minLeft = viewportOffsetLeft + padding;
+  const maxLeft = Math.max(
+    minLeft,
+    viewportOffsetLeft + viewportWidth - tooltipWidth - padding,
+  );
   const centeredLeft = anchor.left + anchor.width / 2 - tooltipWidth / 2;
-  const left = Math.min(Math.max(centeredLeft, padding), maxLeft);
+  const left = Math.min(Math.max(centeredLeft, minLeft), maxLeft);
 
-  const spaceAbove = anchor.top - padding;
-  const spaceBelow = viewportHeight - anchor.bottom - padding;
+  const topEdge = viewportOffsetTop + Math.max(padding, safeTop);
+  const bottomEdge =
+    viewportOffsetTop + viewportHeight - Math.max(padding, safeBottom);
+
+  const spaceAbove = anchor.top - topEdge;
+  const spaceBelow = bottomEdge - anchor.bottom;
   const fitsAbove = spaceAbove >= tooltipHeight + gap;
   const fitsBelow = spaceBelow >= tooltipHeight + gap;
 
@@ -101,8 +117,16 @@ export function computeTooltipPosition({
     rawTop = anchor.top - gap - tooltipHeight;
   }
 
-  const maxTop = Math.max(padding, viewportHeight - tooltipHeight - padding);
-  const top = Math.min(Math.max(rawTop, padding), maxTop);
+  // If fixed chrome insets leave less room than the tooltip needs (e.g. with an on-screen keyboard),
+  // fall back to clamping inside the visual viewport with standard edge padding.
+  const fitsSafeBand = bottomEdge - topEdge >= tooltipHeight;
+  const effectiveTop = fitsSafeBand ? topEdge : viewportOffsetTop + padding;
+  const effectiveBottom = fitsSafeBand
+    ? bottomEdge
+    : viewportOffsetTop + viewportHeight - padding;
+
+  const maxTop = Math.max(effectiveTop, effectiveBottom - tooltipHeight);
+  const top = Math.min(Math.max(rawTop, effectiveTop), maxTop);
 
   return {
     top: Math.round(top),

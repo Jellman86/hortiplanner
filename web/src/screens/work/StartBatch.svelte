@@ -32,7 +32,7 @@
   import {
     focusHeading,
     onStepChange,
-    pushStep,
+    pushSteps,
     replaceSteps,
     stepOf,
   } from "../../lib/steps";
@@ -190,8 +190,29 @@
   let plantId = $state("");
   // The species pick and variety a plant was made for, so a changed variety makes a new plant.
   let plantMadeFor = "";
-  // Set while the browser moves back to a step, so a second tap can't move it twice.
-  let moving = false;
+  // Accurate stack of stages pushed in this wizard, so Back and Change never overshoot wizard entry.
+  let stepStack: number[] = [1];
+  let stepDepth = 0;
+
+  const lastLocationKey = "hortiplanner.startBatch.locationId";
+  const lastPotSizeKey = "hortiplanner.startBatch.potSizeId";
+
+  function readRemembered(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function rememberStartDefaults(place: string, potSize: string) {
+    try {
+      if (place) localStorage.setItem(lastLocationKey, place);
+      if (potSize) localStorage.setItem(lastPotSizeKey, potSize);
+    } catch {
+      // Private browsing or full storage should never stop a batch being started.
+    }
+  }
   let quantity = $state(1);
   // svelte-ignore state_referenced_locally
   let source = $state<Schemas["BatchSource"]>(
@@ -893,8 +914,16 @@
       purchases = Array.isArray(purchasesRes.data) ? purchasesRes.data : [];
       purchasesLoaded = fetchPurchases;
       originsLoaded = true;
-      locationId = places[0]?.id ?? "";
-      potSizeId = potSizes[0]?.id ?? "";
+      const savedLocationId = readRemembered(lastLocationKey);
+      const savedPotSizeId = readRemembered(lastPotSizeKey);
+      locationId =
+        savedLocationId && places.some((place) => place.id === savedLocationId)
+          ? savedLocationId
+          : (places[0]?.id ?? "");
+      potSizeId =
+        savedPotSizeId && potSizes.some((size) => size.id === savedPotSizeId)
+          ? savedPotSizeId
+          : (potSizes[0]?.id ?? "");
 
       if (prefill?.seedStockId) {
         const live = activeSeedStock.find((s) => s.id === prefill.seedStockId);
@@ -980,21 +1009,30 @@
   // Each step is a step in the browser's history, so the phone's Back button goes back a step,
   // keeping what was entered, rather than leaving New batch.
   function goTo(next: number) {
+    const nextDepth = stepDepth + 1;
+    stepStack = [...stepStack.slice(0, nextDepth), next];
+    stepDepth = nextDepth;
     stage = next;
-    pushStep("batchStage", next);
+    pushSteps({ batchStage: next, batchDepth: nextDepth });
     void focusHeading();
   }
 
   function jumpBackTo(target: number) {
-    if (target >= stage) return;
+    if (target < 1 || target >= stage) return;
+    problem = "";
     stage = target;
-    replaceSteps({ batchStage: target });
+    if (target === 1 && picked?.kind !== "species") {
+      picked = null;
+    }
+    stepStack[stepDepth] = target;
+    replaceSteps({ batchStage: target, batchDepth: stepDepth });
     void focusHeading();
   }
 
   function stepped() {
-    moving = false;
     const kept = stepOf<number>("batchStage") ?? 1;
+    const depth = stepOf<number>("batchDepth") ?? 0;
+    stepDepth = Math.max(0, depth);
 
     if (kept < stage) {
       stage = kept;
@@ -1013,7 +1051,12 @@
     problem = "";
 
     if (stage > 1) {
-      history.back();
+      const prev = stepDepth > 0 ? stepStack[stepDepth - 1] : null;
+      if (prev != null && prev < stage) {
+        history.back();
+      } else {
+        jumpBackTo(stage === 4 && chosenStock && whereFromDone ? 2 : stage - 1);
+      }
     } else if (picked) {
       picked = null;
     } else {
@@ -1074,17 +1117,9 @@
     goTo(stage + 1);
   }
 
-  // Back through the browser's history, so Back after changing something still behaves.
+  // Jump directly to the chosen step inside New batch without ever overshooting browser history.
   function change(target: number) {
-    if (moving) {
-      return;
-    }
-
-    moving = true;
-    problem = "";
-    history.go(target - stage);
-    // In case the browser never says it moved.
-    setTimeout(() => (moving = false), 1000);
+    jumpBackTo(target);
   }
 
   // Cuttings taken here cost nothing to buy, and a batch from a purchase or seed stock takes its cost from there.
@@ -1479,6 +1514,8 @@
           problem = outcomeProblem(outcome);
           return;
         }
+
+        rememberStartDefaults(locationId, potSizeId);
 
         const failed = outcome.batchId
           ? await sendPhotos(outcome.batchId, savedPlantId)

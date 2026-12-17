@@ -160,7 +160,7 @@
     healthCheck: "Plant health check",
     camera: "Scan",
     settings: "Settings",
-    production: "Production",
+    production: "Trays & bulk work",
     place: "Place",
     moveMany: "Move several",
     labelSheets: "Labels on A4",
@@ -188,6 +188,10 @@
         fromPlace?: PlaceOrigin;
         fromLifecycles?: { placeId: string; fromPlace?: PlaceOrigin };
       }
+    | {
+        kind: "place";
+        place: PlaceOrigin;
+      }
     | false;
 
   /** The place page that opened Production, and whether it was reached from the list of places. */
@@ -204,6 +208,7 @@
         name: "start";
         prefill?: BatchPrefill;
         initialOrigin?: BatchOrigin | null;
+        returnTo?: Exclude<View, { name: "start" }>;
       }
     | { name: "camera" }
     | { name: "settings"; page: SettingsPage | null }
@@ -219,7 +224,7 @@
     | { name: "needs"; tab?: "alerts" | "resolve" }
     | { name: "place"; id: string; said?: string }
     | { name: "healthCheck"; placeIds?: string[]; fromPlace?: string }
-    | { name: "moveMany"; destination?: string | null }
+    | { name: "moveMany"; destination?: string | null; fromPlace?: PlaceOrigin }
     | { name: "labelSheets"; trays?: string[] }
     | { name: "plants"; plantId?: string | null }
     | { name: "ask" }
@@ -281,6 +286,26 @@
     lifecyclePlaceId: origin.placeId ?? null,
     fromPlace: origin.fromPlace,
   });
+
+  function trayReturnView(origin: TrayOrigin | undefined): View | undefined {
+    if (!origin) return undefined;
+    switch (origin.kind) {
+      case "trays":
+        return traysView(origin);
+      case "lifecycles":
+        return lifecyclesView(origin, origin.ref);
+      case "place":
+        return placeView(origin.place);
+    }
+  }
+
+  function openMoveTraysHere(fromPlace: PlaceOrigin) {
+    // The list of places opens a place without a step in the browser's history, so Back needs telling.
+    if (fromPlace.inList) {
+      history.replaceState({ view: placeView(fromPlace) }, "");
+    }
+    view = { name: "moveMany", destination: fromPlace.id, fromPlace };
+  }
 
   /** Where an item that needs a look is dealt with. */
   function needsView(where: string): View {
@@ -419,13 +444,19 @@
       case "manage":
         return view.section ? hubOf(view.section).hub : null;
       case "container":
-        return view.fromProduction ? "production" : "home";
+        return view.fromProduction
+          ? view.fromProduction.kind === "place"
+            ? "places"
+            : "production"
+          : "home";
       case "production":
         return "production";
       case "plants":
         return "plants";
       case "place":
         return "places";
+      case "moveMany":
+        return view.fromPlace?.inList ? "places" : "home";
       case "settings":
         return "settings";
       case "ask":
@@ -472,11 +503,36 @@
           }
           return trail;
         }
+        if (origin && origin.kind === "place") {
+          return origin.place.inList
+            ? manageCrumbs("places")
+            : [recordWorkCrumb];
+        }
         return [recordWorkCrumb];
       }
       case "healthCheck":
         return [recordWorkCrumb, { label: "Plant health check" }];
       case "start":
+        if (current.returnTo?.name === "manage") {
+          return [
+            ...manageCrumbs(current.returnTo.section),
+            { label: "New batch" },
+          ];
+        }
+        if (current.returnTo?.name === "production") {
+          const backToTrays = current.returnTo;
+          return [
+            {
+              label: "Production",
+              go: () => again({ name: "manage", section: "lifecycles" }),
+            },
+            {
+              label: "Trays & bulk work",
+              go: () => again(backToTrays),
+            },
+            { label: "New batch" },
+          ];
+        }
         return [recordWorkCrumb, { label: "New batch" }];
       case "camera":
         return [recordWorkCrumb, { label: "Scan" }];
@@ -498,7 +554,9 @@
       case "place":
         return [recordWorkCrumb];
       case "moveMany":
-        return [recordWorkCrumb, { label: "Move several trays" }];
+        return current.fromPlace?.inList
+          ? [...manageCrumbs("places"), { label: "Move several trays" }]
+          : [recordWorkCrumb, { label: "Move several trays" }];
       case "labelSheets":
         return [recordWorkCrumb, { label: "Labels on A4" }];
       case "plants":
@@ -564,6 +622,7 @@
     }
   });
   let notice = $state("");
+  let bannerViewSnapshot = $state<string | null>(null);
   let lastStockRefresh = 0;
   let label = $state("");
   let scanBox = $state<HTMLInputElement | null>(null);
@@ -629,11 +688,19 @@
   $effect(() => {
     const current = $state.snapshot(view);
     if (current.name === "healthCheck" && !featuresLoaded) return;
+    const currentJson = JSON.stringify(current);
     const kept = (history.state as { view?: View } | null)?.view;
+
+    const bannerSnap = untrack(() => bannerViewSnapshot);
+    if (bannerSnap !== null && bannerSnap !== currentJson) {
+      bannerViewSnapshot = null;
+      done = null;
+      notice = "";
+    }
 
     if (fromHistory) {
       fromHistory = false;
-    } else if (JSON.stringify(kept) !== JSON.stringify(current)) {
+    } else if (JSON.stringify(kept) !== currentJson) {
       if (kept) {
         history.pushState({ view: current }, "");
       } else {
@@ -753,6 +820,7 @@
     done = null;
     notice = "";
     problem = "";
+    bannerViewSnapshot = null;
 
     switch (target.kind) {
       case "tray":
@@ -797,6 +865,7 @@
 
   // A USB scanner types into the focused box, so it must always be ready.
   async function goHome() {
+    bannerViewSnapshot = null;
     view = { name: "home" };
     label = "";
     showQueue();
@@ -823,6 +892,7 @@
     eventId: string,
     newLabel?: string,
     madeTrays?: MadeTray[],
+    returnTo?: View,
   ) {
     notice = "";
     const saved = queue.has(eventId);
@@ -841,7 +911,16 @@
       madeTrays,
     };
     problem = "";
-    void goHome();
+    if (returnTo && returnTo.name !== "home") {
+      bannerViewSnapshot = JSON.stringify(returnTo);
+      view = returnTo;
+      showQueue();
+      void refresh();
+      void sendWaiting();
+    } else {
+      bannerViewSnapshot = null;
+      void goHome();
+    }
     // A long form leaves the page scrolled down, which would hide what was just said and its labels to print.
     void tick().then(() => window.scrollTo({ top: 0 }));
   }
@@ -864,6 +943,7 @@
     if (place) {
       done = null;
       problem = "";
+      bannerViewSnapshot = null;
       view = { name: "place", id: place.id };
     } else {
       problem = `No place has the label ${code.trim()}.`;
@@ -879,6 +959,7 @@
       done = null;
       notice = "";
       problem = "";
+      bannerViewSnapshot = null;
       view = { name: "container", label: scanned, fromProduction };
     }
   }
@@ -924,6 +1005,7 @@
       done = null;
       notice = `Undone: ${words}`;
       showQueue();
+      if (view.name !== "home") fresh += 1;
       return;
     }
 
@@ -934,6 +1016,7 @@
       problem = "";
       notice = `Undone: ${words}`;
       showQueue();
+      if (view.name !== "home") fresh += 1;
       await refresh();
     } else {
       problem = undoProblem(outcome);
@@ -966,7 +1049,10 @@
     const stillShown = done?.eventId === undone.eventId;
     if (stillShown) done = trouble ? { ...undone, madeTrays: trays } : null;
     problem = trouble || (stillShown ? "" : problem);
-    if (!trouble) notice = `Undone: ${undone.message}`;
+    if (!trouble) {
+      notice = `Undone: ${undone.message}`;
+      if (view.name !== "home") fresh += 1;
+    }
     showQueue();
     await refresh();
   }
@@ -1305,10 +1391,20 @@
             fromPlace: view.name === "manage" ? view.fromPlace : undefined,
           },
         })}
-      onSection={(section) => (view = { name: "manage", section })}
+      onSection={(section) =>
+        (view =
+          section === "plants" && (!me.isOwner || atBench)
+            ? { name: "plants" }
+            : { name: "manage", section })}
       onTrace={trace}
       onBack={goHome}
-      onStartBatch={(prefill) => (view = { name: "start", prefill })}
+      onStartBatch={(prefill) => {
+        const returnTo =
+          view.name === "manage"
+            ? { ...$state.snapshot(view), startNew: undefined }
+            : undefined;
+        view = { name: "start", prefill, returnTo };
+      }}
       onOpenTray={(
         code,
         lifecycleRef,
@@ -1327,9 +1423,16 @@
                 placeId: placeId ?? null,
                 fromPlace: view.fromPlace,
               }
-            : false,
+            : view.name === "manage" &&
+                view.section === "places" &&
+                view.placeId
+              ? {
+                  kind: "place",
+                  place: { id: view.placeId, inList: true },
+                }
+              : false,
         )}
-      onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+      onMoveTraysHere={(id) => openMoveTraysHere({ id, inList: true })}
       onCheckHealth={checkHealthHere}
       onNewCustomer={() =>
         (view = { name: "manage", section: "customers", startNew: true })}
@@ -1339,6 +1442,7 @@
       onAsk={askAbout}
     />
   {:else if view.name === "start"}
+    {@const returnTo = view.returnTo}
     {#key `${view.initialOrigin ?? ""}:${view.prefill?.purchaseLineId ?? view.prefill?.seedStockId ?? ""}`}
       <StartBatch
         prefill={view.prefill}
@@ -1348,8 +1452,11 @@
           ? () => (view = { name: "manage", section: "purchases" })
           : undefined}
         onDone={(message, eventId, newLabel) =>
-          finishWork(message, eventId, newLabel)}
-        onCancel={goHome}
+          finishWork(message, eventId, newLabel, undefined, returnTo)}
+        onCancel={() => {
+          if (returnTo) view = returnTo;
+          else void goHome();
+        }}
       />
     {/key}
   {:else if view.name === "camera"}
@@ -1379,23 +1486,38 @@
         onCheckHealth={checkHealthHere}
         canManage={me.isOwner && !atBench}
         onBack={goHome}
-        onOpenTray={(code) => open(code)}
+        onOpenTray={(code) =>
+          open(
+            code,
+            view.name === "place"
+              ? { kind: "place", place: { id: view.id, inList: false } }
+              : false,
+          )}
         onOpenPlace={(id) => (view = { name: "place", id })}
-        onMoveTraysHere={(id) => (view = { name: "moveMany", destination: id })}
+        onMoveTraysHere={(id) => openMoveTraysHere({ id, inList: false })}
         onSeeInProduction={(id) => seeInProduction({ id, inList: false })}
         onOpenPlant={openPlant}
         onAsk={askAbout}
       />
     {/key}
   {:else if view.name === "moveMany"}
-    <MoveMany destination={view.destination} onFinished={goHome} />
+    {@const fromPlace = view.fromPlace}
+    <MoveMany
+      destination={view.destination}
+      onFinished={() => {
+        if (fromPlace) view = placeView(fromPlace);
+        else void goHome();
+      }}
+    />
   {:else if view.name === "labelSheets"}
     <LabelSheets onBack={goHome} trayLabels={view.trays ?? []} />
   {:else if view.name === "plants"}
     <Plants
       canManage={false}
       plantId={view.plantId}
-      onBack={goHome}
+      onBack={wide || atBench
+        ? goHome
+        : () => (view = { name: "manage", section: null })}
       onAsk={askAbout}
     />
   {:else if view.name === "ask"}
@@ -1447,7 +1569,13 @@
               fromPlace: fromLifecycles?.fromPlace,
             })}
       onLabels={(trays) => (view = { name: "labelSheets", trays })}
-      onNewBatch={() => (view = { name: "start" })}
+      onNewBatch={() => {
+        const returnTo =
+          view.name === "production"
+            ? { ...$state.snapshot(view), startWith: undefined }
+            : undefined;
+        view = { name: "start", returnTo };
+      }}
     />
   {:else if view.name === "settings"}
     <Settings
@@ -1462,6 +1590,7 @@
       onBecameStation={onSignedOut}
     />
   {:else if view.name === "container"}
+    {@const returnTo = trayReturnView(view.fromProduction)}
     {#key view.label}
       <ContainerView
         label={view.label}
@@ -1473,30 +1602,12 @@
         onPotSizes={me.isOwner && !atBench
           ? () => (view = { name: "settings", page: "potSizes" })
           : undefined}
-        onDone={finishWork}
-        onCancel={view.fromProduction && view.fromProduction.kind === "trays"
-          ? () => {
-              if (
-                view.name === "container" &&
-                view.fromProduction &&
-                view.fromProduction.kind === "trays"
-              ) {
-                view = traysView(view.fromProduction);
-              }
-            }
-          : view.fromProduction && view.fromProduction.kind === "lifecycles"
-            ? () => {
-                if (
-                  view.name === "container" &&
-                  view.fromProduction &&
-                  view.fromProduction.kind === "lifecycles"
-                )
-                  view = lifecyclesView(
-                    view.fromProduction,
-                    view.fromProduction.ref,
-                  );
-              }
-            : goHome}
+        onDone={(message, eventId, newLabel, madeTrays) =>
+          finishWork(message, eventId, newLabel, madeTrays, returnTo)}
+        onCancel={() => {
+          if (returnTo) view = returnTo;
+          else void goHome();
+        }}
         onNotFound={(message) => {
           problem = message;
           void goHome();
@@ -1557,38 +1668,7 @@
         {/each}
 
         {#if done}
-          <div class="card done" role="status">
-            <strong class="done-heading">
-              <CircleCheck size={22} aria-hidden="true" />{done.message}
-            </strong>
-            {#if done.madeTrays}
-              <ul class="made-trays">
-                {#each done.madeTrays as made (made.eventId)}
-                  <li>
-                    <span>{made.words}</span>
-                    <PrintButton
-                      href="/api/labels/containers/{encodeURIComponent(
-                        made.labelCode,
-                      )}"
-                      label={`Print label ${made.labelCode}`}
-                      onPrinted={() => scanBox?.focus({ preventScroll: true })}
-                    />
-                  </li>
-                {/each}
-              </ul>
-            {:else if done.newLabel}
-              <PrintButton
-                href="/api/labels/containers/{encodeURIComponent(
-                  done.newLabel,
-                )}"
-                label="Print label"
-                onPrinted={() => scanBox?.focus()}
-              />
-            {/if}
-            <button class="secondary" disabled={undoing} onclick={undoDone}>
-              Undo
-            </button>
-          </div>
+          {@render doneCard(done)}
         {/if}
         {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
         {#each othersWaiting as other (other.owner)}
@@ -1763,9 +1843,57 @@
   {/if}
 {/snippet}
 
+{#snippet doneCard(item: NonNullable<typeof done>)}
+  <div class="card done" role="status">
+    <strong class="done-heading">
+      <CircleCheck size={22} aria-hidden="true" />{item.message}
+    </strong>
+    {#if item.madeTrays}
+      <ul class="made-trays">
+        {#each item.madeTrays as made (made.eventId)}
+          <li>
+            <span>{made.words}</span>
+            <PrintButton
+              href="/api/labels/containers/{encodeURIComponent(made.labelCode)}"
+              label={`Print label ${made.labelCode}`}
+              onPrinted={() => scanBox?.focus({ preventScroll: true })}
+            />
+          </li>
+        {/each}
+      </ul>
+    {:else if item.newLabel}
+      <PrintButton
+        href="/api/labels/containers/{encodeURIComponent(item.newLabel)}"
+        label="Print label"
+        onPrinted={() => scanBox?.focus()}
+      />
+    {/if}
+    <button class="secondary" disabled={undoing} onclick={undoDone}>
+      Undo
+    </button>
+  </div>
+{/snippet}
+
+{#snippet workBanner()}
+  {#if view.name !== "home" && bannerViewSnapshot !== null && (done || notice || problem)}
+    <div
+      class="work-banner stack tight"
+      role="region"
+      aria-label="Recorded work"
+    >
+      {#if done}
+        {@render doneCard(done)}
+      {/if}
+      {#if notice}<p class="card notice" role="status">{notice}</p>{/if}
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#if atBench}
   <div class="bench-layout">
     <Breadcrumbs />
+    {@render workBanner()}
     {#key fresh}{@render screen()}{/key}
   </div>
 {:else}
@@ -1857,6 +1985,7 @@
       {#if !wide}
         <Breadcrumbs />
       {/if}
+      {@render workBanner()}
       {#key fresh}{@render screen()}{/key}
     </div>
     {#if showingAskPanel}
@@ -1868,23 +1997,51 @@
       />
     {/if}
     <BottomNav
-      {me}
       current={currentHub === "production"
         ? "production"
-        : view.name === "home" ||
-            view.name === "start" ||
-            view.name === "manage" ||
-            view.name === "settings" ||
-            view.name === "plants"
-          ? view.name
-          : null}
+        : view.name === "plants"
+          ? "manage"
+          : view.name === "home" ||
+              view.name === "start" ||
+              view.name === "manage" ||
+              view.name === "settings"
+            ? view.name
+            : null}
       onHome={goHome}
       newItems={starters}
       onPickNew={startNew}
       onManage={() => (view = { name: "manage", section: null })}
       onProduction={() => again({ name: "manage", section: "lifecycles" })}
-      onPlants={() => again({ name: "plants" })}
       onSettings={() => (view = { name: "settings", page: null })}
     />
   </div>
 {/if}
+
+<style>
+  .work-banner {
+    width: 100%;
+    max-width: var(--page-work);
+    margin-inline: auto;
+    padding: 0.75rem 1rem 0;
+  }
+
+  @media (max-width: 639.98px) {
+    .work-banner {
+      max-width: 100%;
+      padding-inline: 0.9rem;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 899.98px) {
+    .work-banner {
+      max-width: 46rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .work-banner {
+      max-width: var(--page-wide);
+      padding: 1rem 2.5rem 0;
+    }
+  }
+</style>

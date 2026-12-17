@@ -5,6 +5,8 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { rememberedPlaces } from "../../lib/offline";
+  import { trayPlaces, type Place } from "../../lib/places";
   import { nextPotSize, quantityPresets } from "../../lib/tray";
   import { layoutForRequest, trayLayoutShort } from "../../lib/trayLayout";
   import {
@@ -57,6 +59,8 @@
   let chosen = $state<string | null>(null);
   let potSizes = $state<Schemas["PotSizeResponse"][]>([]);
   let potSizeId = $state("");
+  let places = $state<{ id: string; label: string }[]>([]);
+  let chosenLocationId = $state("");
   let kind = $state<Schemas["ContainerKind"]>("PotGroup");
   let problem = $state("");
   let busy = $state(false);
@@ -135,7 +139,24 @@
 
   onMount(() => {
     void loadPots();
+    void loadPlaces();
   });
+
+  async function loadPlaces() {
+    let all: Place[];
+    try {
+      const { data } = await api.GET("/api/locations");
+      all = Array.isArray(data) ? data : (rememberedPlaces() as Place[]);
+    } catch {
+      all = rememberedPlaces() as Place[];
+    }
+    places = trayPlaces(all);
+    chosenLocationId =
+      container.locationId &&
+      places.some((place) => place.id === container.locationId)
+        ? container.locationId
+        : "";
+  }
 
   async function loadPots() {
     loading = true;
@@ -277,7 +298,7 @@
           quantity: first.quantity,
           containerKind: kind,
           potSizeId: potSizeId || null,
-          locationId: null,
+          locationId: chosenLocationId || null,
           leftInTray: counting ? left : null,
           leftRough,
           keepUncounted,
@@ -422,6 +443,19 @@
           {/each}
         </select>
       </label>
+      <label>
+        Place
+        <select bind:value={chosenLocationId}>
+          <option value="">
+            {container.locationName
+              ? `Keep current place (${container.locationName})`
+              : "Same as current tray"}
+          </option>
+          {#each places as place (place.id)}
+            <option value={place.id}>{place.label}</option>
+          {/each}
+        </select>
+      </label>
     </div>
     {#if counting}
       <p>
@@ -483,8 +517,8 @@
                 />
               </div>
               <div class="size-actions">
-                <button type="button" onclick={saveSize}>
-                  <Check size={18} aria-hidden="true" /> Save this tray size
+                <button type="button" class="secondary" onclick={saveSize}>
+                  <Check size={16} aria-hidden="true" /> Save this tray size
                 </button>
                 {@render addButton()}
               </div>
