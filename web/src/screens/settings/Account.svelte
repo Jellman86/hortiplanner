@@ -190,158 +190,159 @@
   <h1>My account</h1>
   <p class="muted">Signed in as {me.name}.</p>
 
-  <div class="stack narrow">
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if saved}<p class="muted" role="status">{saved}</p>{/if}
+  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if saved}<p class="muted" role="status">{saved}</p>{/if}
 
-    <h2>Appearance</h2>
-    <div class="segmented">
-      {#each themes as item (item.theme)}
-        <button
-          class={theme === item.theme ? "" : "secondary"}
-          aria-pressed={theme === item.theme}
-          onclick={() => onTheme(item.theme)}
-        >
-          {item.label}
-        </button>
-      {/each}
-    </div>
-  </div>
-
-  <section class="stack app-icon-section">
-    <h2>App icon</h2>
-    <p class="muted">
-      Choose the picture shown at the top of Hortiplanner and on your browser
-      tab on this device.
-    </p>
-    <div class="app-icon-grid" role="group" aria-label="App icon">
-      {#each appIcons as choice (choice.id)}
-        <button
-          type="button"
-          class="app-icon-choice"
-          aria-pressed={appIcon.id === choice.id}
-          onclick={() => chooseAppIcon(choice.id)}
-        >
-          <span class="app-icon-art">
-            <img src={choice.src} alt="" width="44" height="44" />
-          </span>
-          <span>{choice.label}</span>
-        </button>
-      {/each}
-    </div>
-  </section>
-
-  <div class="stack narrow">
-    {#if !me.isTeam}
-      <h2>Your picture</h2>
-      <div class="person-heading">
-        <Avatar id={me.id} name={me.name} {pictureAt} size={64} />
-        <span class="muted">
-          It's shown beside your name when you sign in, at a bench and in Staff.
-        </span>
+  <div class="split even">
+    <section class="stack">
+      <h2>Appearance</h2>
+      <div class="segmented">
+        {#each themes as item (item.theme)}
+          <button
+            class={theme === item.theme ? "" : "secondary"}
+            aria-pressed={theme === item.theme}
+            onclick={() => onTheme(item.theme)}
+          >
+            {item.label}
+          </button>
+        {/each}
       </div>
-      <label class="file-link">
-        <Camera size={16} aria-hidden="true" />
-        <span>{pictureAt ? "Change your picture" : "Choose a picture"}</span>
-        <input type="file" accept="image/*" onchange={choosePicture} />
-      </label>
-      {#if pictureAt}
-        <button class="secondary destructive" onclick={removePicture}>
-          Remove your picture
-        </button>
-      {/if}
-    {/if}
-
-    {#if settings?.hasTune && !me.isTeam}
-      <h2>Sign-in tune</h2>
-      <label class="tick">
-        <input
-          type="checkbox"
-          checked={settings.tuneOn}
-          onchange={switchTune}
-        />
-        Play my tune when I sign in
-      </label>
-      <p class="muted">
-        {me.isOwner
-          ? "You can change it under Staff."
-          : "The owner chose it for you."}
-      </p>
-    {/if}
-
-    {#if me.isTeam}
-      <p class="muted">
-        This device is signed in as the nursery team. To use your own account,
-        sign in as yourself.
-      </p>
-    {:else if settings}
-      <h2>Signing in</h2>
-      {#if settings.nameOnly}
+      <section class="stack app-icon-section">
+        <h2>App icon</h2>
         <p class="muted">
-          You sign in by tapping your name. A password or passkey lets you sign
-          in on other devices too.
+          Choose the picture shown at the top of Hortiplanner and on your
+          browser tab on this device.
+        </p>
+        <div class="app-icon-grid" role="group" aria-label="App icon">
+          {#each appIcons as choice (choice.id)}
+            <button
+              type="button"
+              class="app-icon-choice"
+              aria-pressed={appIcon.id === choice.id}
+              onclick={() => chooseAppIcon(choice.id)}
+            >
+              <span class="app-icon-art">
+                <img src={choice.src} alt="" width="44" height="44" />
+              </span>
+              <span>{choice.label}</span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    </section>
+    <section class="stack">
+      {#if !me.isTeam}
+        <h2>Your picture</h2>
+        <div class="person-heading">
+          <Avatar id={me.id} name={me.name} {pictureAt} size={64} />
+          <span class="muted">
+            It's shown beside your name when you sign in, at a bench and in
+            Staff.
+          </span>
+        </div>
+        <label class="file-link">
+          <Camera size={16} aria-hidden="true" />
+          <span>{pictureAt ? "Change your picture" : "Choose a picture"}</span>
+          <input type="file" accept="image/*" onchange={choosePicture} />
+        </label>
+        {#if pictureAt}
+          <button class="secondary destructive" onclick={removePicture}>
+            Remove your picture
+          </button>
+        {/if}
+      {/if}
+
+      {#if settings?.hasTune && !me.isTeam}
+        <h2>Sign-in tune</h2>
+        <label class="tick">
+          <input
+            type="checkbox"
+            checked={settings.tuneOn}
+            onchange={switchTune}
+          />
+          Play my tune when I sign in
+        </label>
+        <p class="muted">
+          {me.isOwner
+            ? "You can change it under Staff."
+            : "The owner chose it for you."}
         </p>
       {/if}
 
-      <form class="stack" onsubmit={savePassword}>
-        {#if settings.hasPassword}
+      {#if me.isTeam}
+        <p class="muted">
+          This device is signed in as the nursery team. To use your own account,
+          sign in as yourself.
+        </p>
+      {:else if settings}
+        <h2>Signing in</h2>
+        {#if settings.nameOnly}
+          <p class="muted">
+            You sign in by tapping your name. A password or passkey lets you
+            sign in on other devices too.
+          </p>
+        {/if}
+
+        <form class="stack" onsubmit={savePassword}>
+          {#if settings.hasPassword}
+            <label>
+              Current password
+              <input
+                type="password"
+                bind:value={currentPassword}
+                autocomplete="current-password"
+                required
+              />
+            </label>
+          {/if}
           <label>
-            Current password
+            New password (at least 8 characters)
             <input
               type="password"
-              bind:value={currentPassword}
-              autocomplete="current-password"
+              bind:value={newPassword}
+              autocomplete="new-password"
               required
             />
           </label>
-        {/if}
-        <label>
-          New password (at least 8 characters)
-          <input
-            type="password"
-            bind:value={newPassword}
-            autocomplete="new-password"
-            required
-          />
-        </label>
-        <button type="submit" class="secondary">
-          {settings.hasPassword ? "Change password" : "Set a password"}
-        </button>
-      </form>
-
-      {#if settings.externalSignInName}
-        {#if settings.hasExternalLogin}
-          <p class="muted">
-            Connected to your {settings.externalSignInName} login.
-          </p>
-        {:else}
-          <a class="button secondary" href="/api/account/external/link">
-            Connect my {settings.externalSignInName} login
-          </a>
-        {/if}
-      {/if}
-
-      <button class="secondary" onclick={addPasskey}>
-        {settings.hasPasskey
-          ? "Add a passkey on this device too"
-          : "Add a passkey on this device"}
-      </button>
-
-      {#if isOn("BenchStations")}
-        <form class="stack" onsubmit={savePin}>
-          <label>
-            {settings.hasPin ? "New bench PIN" : "Bench PIN"} (4 to 6 digits)
-            <input
-              bind:value={pin}
-              inputmode="numeric"
-              autocomplete="off"
-              required
-            />
-          </label>
-          <button type="submit" class="secondary">Save PIN</button>
+          <button type="submit" class="secondary">
+            {settings.hasPassword ? "Change password" : "Set a password"}
+          </button>
         </form>
+
+        {#if settings.externalSignInName}
+          {#if settings.hasExternalLogin}
+            <p class="muted">
+              Connected to your {settings.externalSignInName} login.
+            </p>
+          {:else}
+            <a class="button secondary" href="/api/account/external/link">
+              Connect my {settings.externalSignInName} login
+            </a>
+          {/if}
+        {/if}
+
+        <button class="secondary" onclick={addPasskey}>
+          {settings.hasPasskey
+            ? "Add a passkey on this device too"
+            : "Add a passkey on this device"}
+        </button>
+
+        {#if isOn("BenchStations")}
+          <form class="stack" onsubmit={savePin}>
+            <label>
+              {settings.hasPin ? "New bench PIN" : "Bench PIN"} (4 to 6 digits)
+              <input
+                bind:value={pin}
+                inputmode="numeric"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <button type="submit" class="secondary">Save PIN</button>
+          </form>
+        {/if}
       {/if}
-    {/if}
+    </section>
   </div>
 
   <button class="back mobile-only" onclick={onBack}>Back</button>

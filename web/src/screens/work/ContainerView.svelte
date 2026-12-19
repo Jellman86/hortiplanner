@@ -92,7 +92,7 @@
     onTrace?: (batchId: string) => void;
     /** Only for the owner: opens Purchases, where a batch's cost can come from. */
     onPurchases?: () => void;
-    /** Only for the owner: opens Settings, Pot sizes, where the cost of potting is set. */
+    /** Only for the owner: opens Seed store, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
     onDone: (
       message: string,

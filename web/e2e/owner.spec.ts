@@ -122,7 +122,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
 
   // Catalogue.
-  await openSettings(page, "Pot sizes");
+  await openManage(page, "Pot sizes");
   await page.getByLabel("New pot size").fill("9cm");
   await button(page, "Add this pot size").click();
   await expect(page.getByText("9cm", { exact: true })).toBeVisible();
@@ -147,6 +147,18 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("alert")).toHaveText(
     "That pot size is already on the list.",
   );
+  await leaveManage(page);
+
+  await openManage(page, "Consumables");
+  await page.getByLabel("Item name").fill("Seed compost");
+  await page.getByLabel("Unit", { exact: true }).fill("litres");
+  await button(page, "Add to stock").click();
+  await expect(page.getByText("Needs a count")).toBeVisible();
+  await button(page, "Count").click();
+  await page.getByLabel("Amount in stock (litres)").fill("52.5");
+  await button(page, "Save count").click();
+  await expect(page.getByText("52.5 litres")).toBeVisible();
+  await expectAccessible(page, "Consumables");
   await leaveManage(page);
 
   // Plants start from a search, and fall back to typing them in.
@@ -1119,11 +1131,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
   );
   await expectAccessible(page, "Unknown label");
 
-  // One press repeats a recent action.
-  await page
-    .locator(".card", { hasText: "Sowed 40 Lavender 'Munstead'" })
-    .getByRole("button", { name: "Do it again" })
-    .click();
+  // Bench stations show the full list so older work can be repeated in one press.
+  const repeatSowing = page
+    .locator(".home-recent .recent", {
+      hasText: "Sowed 40 Lavender 'Munstead'",
+    })
+    .getByRole("button", { name: "Do it again" });
+  await expect(repeatSowing).toBeVisible();
+  await expect(button(page, "Show all recent work")).toHaveCount(0);
+  await repeatSowing.click();
   await expect(page.getByRole("status")).toContainText("Again: Sowed 40");
   const repeated = /Label: (C\d+)/.exec(
     await page.getByRole("status").innerText(),
@@ -1176,6 +1192,16 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await phonePage.waitForFunction(() =>
     (localStorage.getItem("hortiplanner.containers") ?? "").includes("C"),
   );
+
+  // On a personal phone the same worker can expand and collapse the recent list.
+  const phoneEntries = phonePage.locator(".home-recent .recent");
+  await expect(phoneEntries).toHaveCount(3);
+  const showAll = button(phonePage, "Show all recent work");
+  await expect(showAll).toBeVisible();
+  await showAll.click();
+  await expect(phoneEntries.nth(3)).toBeVisible();
+  await button(phonePage, "Show fewer entries").click();
+  await expect(phoneEntries).toHaveCount(3);
 
   await phone.setOffline(true);
   await phonePage.reload();

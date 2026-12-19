@@ -33,6 +33,7 @@ internal static class LifecycleTimelineBuilder
         AddPurchaseItem(items, summary, purchaseLineId, data, showCosts);
         AddSeedStockItems(items, summary, stockDetail, data, showCosts, locationMedia);
         await AddWorkEventItemsAsync(items, batches, containers, locationMedia, db, cancellationToken);
+        await AddInputsAsync(items, batches, showCosts, currentUserId, db, cancellationToken);
         AddCostItems(items, batches, data, showCosts);
         await AddPassportItemsAsync(items, batches, stockDetail, showCosts, currentUserId, db, cancellationToken);
 
@@ -44,6 +45,40 @@ internal static class LifecycleTimelineBuilder
             .ToList();
 
         return ApplySeedStockLedger(ordered, stockDetail, batches);
+    }
+
+    private static async Task AddInputsAsync(List<LifecycleTimelineItem> items, List<Batch> batches, bool owner, Guid? userId,
+        HortiplannerDbContext db, CancellationToken token)
+    {
+        if (batches.Count == 0) return;
+        var ids = batches.Select(b => b.Id).ToArray();
+        var buying = owner && await db.IsOnAsync(NurseryFeature.Purchases, token);
+        var uses = await db.InputUses.AsNoTracking()
+            .Where(u => ids.Contains(u.BatchId) && u.UndoneAt == null)
+            .Select(u => new
+            {
+                Use = u,
+                Actor = db.Users.Where(p => p.Id == u.RecordedBy).Select(p => p.UserName).FirstOrDefault(),
+                Purchase = buying ? (from c in db.Consumables
+                                     join l in db.PurchaseLines on c.PurchaseLineId equals l.Id
+                                     where c.Id == u.ConsumableId
+                                     select (Guid?)l.PurchaseId).FirstOrDefault() : null,
+            }).ToListAsync(token);
+        foreach (var row in uses)
+        {
+            var use = row.Use;
+            var batch = batches.Single(b => b.Id == use.BatchId);
+            var unit = use.PotSizeId != null && use.Quantity == 1 ? "pot" : use.Unit;
+            var amount = use.Quantity is { } quantity
+                ? $"{(use.Estimated ? "About " : string.Empty)}{quantity.ToString("0.###", CultureInfo.InvariantCulture)} {unit}"
+                : "Amount unknown";
+            items.Add(new LifecycleTimelineItem(
+                $"input-{use.Id}", LifecycleTimelineKind.Input, LifecycleSegment.Growing, use.UsedAt,
+                "Supplies used", use.Name, amount, $"Batch {batch.TraceabilityCode}", row.Actor,
+                batch.Id, batch.TraceabilityCode, [batch.Id], null, null, null, null, null, null,
+                row.Purchase.HasValue ? "open-purchase" : null, null, [],
+                CanUndo: owner || userId == use.RecordedBy, PurchaseId: row.Purchase, InputUseId: use.Id));
+        }
     }
 
     private static int TimelineGroupOrder(LifecycleTimelineKind kind) => kind switch

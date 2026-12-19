@@ -269,6 +269,7 @@ internal static partial class AssistantTools
                 batchCount = line.BatchCount,
                 seedStockId = line.SeedStockId,
                 notForNursery = line.NotForNursery,
+                inConsumables = line.InConsumables,
             }).ToList(),
         };
     }

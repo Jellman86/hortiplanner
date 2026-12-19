@@ -24,6 +24,7 @@ internal static class LifecycleModels
         SeedStock,
         SeedAdjustment,
         WorkEvent,
+        Input,
         BatchCost,
         Sale,
         PassportIssued,
@@ -175,7 +176,8 @@ internal static class LifecycleModels
         Guid? PurchaseId = null,
         Guid? ReceiptId = null,
         TimelineLocationMedia? LocationMedia = null,
-        SeedStockAdjustmentKind? AdjustmentKind = null);
+        SeedStockAdjustmentKind? AdjustmentKind = null,
+        Guid? InputUseId = null);
 
     internal sealed record LifecycleDetail(
         LifecycleSummary Summary,

@@ -3,11 +3,12 @@
   import Hash from "@lucide/svelte/icons/hash";
   import Pencil from "@lucide/svelte/icons/pencil";
   import FormPanel from "../FormPanel.svelte";
-  import EntryPhotos from "../manage/EntryPhotos.svelte";
+  import EntryPhotos from "./EntryPhotos.svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
   import { stopUsing } from "../../lib/archive";
-  import ArchivedEntries from "../manage/ArchivedEntries.svelte";
+  import HubNav from "../HubNav.svelte";
+  import ArchivedEntries from "./ArchivedEntries.svelte";
   import PotAllowance from "./PotAllowance.svelte";
   import { isOn } from "../../lib/features.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
@@ -129,6 +130,7 @@
 
 <main>
   <h1>Pot sizes</h1>
+  <HubNav page="potSizes" />
 
   <div class="split">
     <section>
@@ -158,10 +160,14 @@
             {:else}
               <strong>{size.name}</strong>
               <span class="muted">
-                {size.quantityInStock === null ||
-                size.quantityInStock === undefined
-                  ? "These haven't been counted yet."
-                  : `There are ${size.quantityInStock} in stock.`}
+                {size.needsCount
+                  ? "Please count these pots again."
+                  : size.estimated
+                    ? `There are about ${size.quantityInStock} in stock.`
+                    : size.quantityInStock === null ||
+                        size.quantityInStock === undefined
+                      ? "These haven't been counted yet."
+                      : `There are ${size.quantityInStock} in stock.`}
               </span>
               {#if isOn("Costs")}
                 <PotAllowance

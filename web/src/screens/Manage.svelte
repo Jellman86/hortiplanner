@@ -18,6 +18,8 @@
   import Invoices from "./manage/Invoices.svelte";
   import Lifecycles from "./manage/Lifecycles.svelte";
   import Locations from "./manage/Locations.svelte";
+  import PotSizes from "./manage/PotSizes.svelte";
+  import Consumables from "./manage/Consumables.svelte";
   import Money from "./manage/Money.svelte";
   import Plants from "./manage/Plants.svelte";
   import CostsToFillIn from "./manage/CostsToFillIn.svelte";
@@ -216,12 +218,20 @@
     onOpenPlant={openPlant}
     {onAsk}
   />
+{:else if open === "potSizes" && isOwner}
+  <PotSizes onBack={back} />
+{:else if open === "consumables" && isOwner}
+  <Consumables
+    onBack={back}
+    onOpenPurchase={openPurchase}
+    onPurchases={() => onSection("purchases")}
+  />
 {:else if open === "figures"}
   <Figures onBack={back} onCosts={() => onSection("costs")} {onAsk} />
 {:else if open === "costs"}
   <CostsToFillIn onBack={() => onSection("figures")} />
 {:else if open === "money"}
-  <Money onBack={back} onFigures={() => onSection("figures")} {onAsk} />
+  <Money onBack={back} {onAsk} />
 {:else if open === "purchases"}
   <Purchases
     startNew={startNew && open === section}
@@ -325,8 +335,8 @@
     {/each}
     <p class="muted">
       Trace a batch is at the top of Production, and the jobs are on Record
-      work. The nursery's details, labels, pot sizes, staff and signing in are
-      under Settings.
+      work. The nursery's details, labels, staff and signing in are under
+      Settings.
     </p>
     <button class="back" onclick={onBack}>Back</button>
   </main>

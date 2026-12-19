@@ -164,6 +164,7 @@ app.MapFeatureEndpoints();
 app.MapClearRecordsEndpoints();
 app.MapProductionEndpoints();
 app.MapLifecycleEndpoints();
+app.MapInputEndpoints();
 app.MapSeedStockEndpoints();
 app.MapLabelEndpoints();
 app.MapFigureEndpoints();

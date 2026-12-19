@@ -463,6 +463,9 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
     ).toBeVisible();
   }
 
+  await expect(
+    launchers.getByRole("button", { name: /^Sale|^Consignment|^Customer/ }),
+  ).toHaveCount(0);
   await expectNoOverflow(page, "Owner Record work desktop");
   await expectAccessible(page, "Owner Lifecycle Bench Record work");
 
@@ -701,4 +704,94 @@ test("New batch can start from cuttings", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Cuttings", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the dashboard keeps stock counts in Seed store and puts urgent work beside the scanner", async ({
+  page,
+}) => {
+  await mockBenchServer(page, { isOwner: true });
+  await page.route("**/api/consumables*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "compost",
+          name: "Seed compost",
+          archived: false,
+          unit: "litres",
+          needsCount: true,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({
+      json: [
+        {
+          kind: "ClimateFrost",
+          where: "climate",
+          title: "Frost risk in Greenhouse 1",
+          why: "The last reading was 2 °C.",
+          level: "Problem",
+          count: 1,
+        },
+        {
+          kind: "SeedSowBy",
+          where: "seed-stock",
+          title: "Two packets are approaching their sow-by date",
+          why: "Check the packets before sowing.",
+          level: "Soon",
+          count: 2,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/jobs", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "water",
+          title: "Water the seedlings",
+          locationName: "Greenhouse 1",
+          daysLate: 1,
+          due: true,
+        },
+        {
+          id: "clean",
+          title: "Clean the seed trays",
+          locationName: "Potting shed",
+          daysLate: 0,
+          due: true,
+        },
+      ],
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  const scanner = page.locator(".home-lookup");
+  const frost = page.getByText("Frost risk in Greenhouse 1");
+  await expect(frost).toBeVisible();
+  await expect(page.getByText("Water the seedlings")).toBeVisible();
+  await expect(page.getByText("1 consumable needs a count")).toHaveCount(0);
+  expect((await frost.boundingBox())!.x).toBeGreaterThan(
+    (await scanner.boundingBox())!.x,
+  );
+  await page.screenshot({ path: "build/peek/desk-work.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await scanner.boundingBox())!.y).toBeLessThan(
+    (await frost.boundingBox())!.y,
+  );
+  expect((await frost.boundingBox())!.y).toBeLessThan(
+    (await page.locator(".home-launchers").boundingBox())!.y,
+  );
+  await page.screenshot({ path: "build/peek/phone-work.png" });
+  await page
+    .getByRole("region", { name: "Nursery stages" })
+    .getByRole("button", { name: /Seed store/ })
+    .click();
+  await page
+    .getByRole("button", { name: "1 consumable needs a count" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Seed compost" }),
+  ).toBeVisible();
 });

@@ -77,6 +77,14 @@ By default, marked lines are left out of spending on **Money**, item costs and s
 
 For something bought for home or family, use **Not for the nursery** on the line instead. Voided invoices stay visible: press the **Voided** filter on **Purchases** to see them, with who voided each one and why. Invoices replaced by **Change** aren't listed there, because the corrected copy takes their place.
 
+## Consumables and pot sizes
+
+Owners can open **Seed store** and choose **Consumables** for compost, feed or labels, or **Pot sizes** for pots and their usual potting costs. Choose **Add a consumable**, name the item and give it a unit such as litres. Leave the amount blank if you haven't counted it.
+
+With Purchases on, open a saved purchase in **Buying**. In **Overview**, choose **Add to Consumables** beside a nursery sundries item. Check the name and enter the unit you use when growing. If two 50 litre bags are still full, put 100 in stock and use litres. You can add each line once. Give separate lots distinctive names, for example by including the date.
+
+The compost can come from a different supplier to the seed. Record use on as many batches as needed in [Production](daily-work.md#recording-supplies-used). Owners can follow a linked supply back to its own purchase. This keeps the original seed history intact.
+
 ## Tracking seed stock before sowing
 
 Open **Seed store** (the **Seed stock** screen) to see packets, seeds, and grams held in storage before they are sown.

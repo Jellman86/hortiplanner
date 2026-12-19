@@ -137,13 +137,13 @@ internal static class PurchaseEndpoints
             .Select(purchase => purchase.ReplacesPurchaseId!.Value)
             .ToListAsync(cancellationToken)).ToHashSet();
 
-        var stockByLine = lineIds.Length == 0
-            ? []
-            : await db.SeedStock.AsNoTracking()
+        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && lineIds.Contains(c.PurchaseLineId.Value))
+            .Select(c => c.PurchaseLineId!.Value).ToHashSetAsync(cancellationToken);
+        var stockByLine = await db.SeedStock.AsNoTracking()
                 .Where(stock => stock.PurchaseLineId != null && lineIds.Contains(stock.PurchaseLineId.Value))
                 .ToDictionaryAsync(stock => stock.PurchaseLineId!.Value, stock => stock.Id, cancellationToken);
 
-        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine) with
+        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine, supplies) with
         {
             VoidedAt = purchase.VoidedAt,
             VoidedByName = purchase.VoidedBy is { } voider ? voiderNames.GetValueOrDefault(voider) : null,
@@ -158,7 +158,7 @@ internal static class PurchaseEndpoints
         HashSet<Guid> supplierLogos,
         ILookup<Guid, ReceiptSummary> receipts,
         Dictionary<Guid, int> batchCounts,
-        Dictionary<Guid, Guid> stockByLine)
+        Dictionary<Guid, Guid> stockByLine, HashSet<Guid> supplies)
     {
         var purchaseReceipts = receipts[purchase.Id].ToList();
         return new PurchaseResponse(
@@ -182,7 +182,7 @@ internal static class PurchaseEndpoints
                 line.Kind != PurchaseLineKind.Sundries,
                 line.Kind,
                 stockByLine.TryGetValue(line.Id, out var stockId) ? stockId : null,
-                line.NotForNursery)).ToList(),
+                line.NotForNursery, supplies.Contains(line.Id))).ToList(),
             purchaseReceipts.ConvertAll(receipt => receipt.Id),
             supplierLogos.Contains(purchase.SupplierId),
             purchaseReceipts);
@@ -325,6 +325,13 @@ internal static class PurchaseEndpoints
             return TypedResults.NoContent();
         }
 
+        var ids = purchase.Lines.Select(l => l.Id).ToArray();
+        var supplies = await db.Consumables.FromSql($"SELECT * FROM consumables WHERE purchase_line_id = ANY({ids}) FOR UPDATE").ToListAsync(cancellationToken);
+        if (supplies.Any(c => !c.Archived))
+        {
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", "This purchase includes supplies in stock. Stop using them in Consumables before voiding it."));
+        }
+
         // Serialise voids from this supplier so two copies cannot both turn each other into the last live copy.
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended('purchase-void:' || {purchase.SupplierId.ToString()}, 0))", cancellationToken);
@@ -336,6 +343,11 @@ internal static class PurchaseEndpoints
         }
 
         var now = DateTimeOffset.UtcNow;
+        // A restored item must never lead to a cancelled invoice.
+        foreach (var supply in supplies)
+        {
+            supply.PurchaseLineId = null;
+        }
         purchase.VoidedAt = now;
         purchase.VoidedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         purchase.VoidReason = reason;
@@ -648,7 +660,7 @@ internal static class PurchaseEndpoints
     internal sealed record VoidRequest(string? Reason);
 
     /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
-    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false);
+    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false, bool InConsumables = false);
 
     internal sealed record ParseSeedLinesRequest(IReadOnlyList<string> Descriptions);
 

@@ -99,10 +99,22 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     latestActivityAt: "2026-11-30T09:00:00Z",
   };
 
+  const inputs: unknown[] = [];
+  const compostId = "01940000-0000-7000-8000-000000000022";
   await page.route("**/api/**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
+    if (path === "/api/consumables")
+      return route.fulfill({
+        json: [
+          { id: compostId, name: "Compost", unit: "litres", quantity: 100 },
+        ],
+      });
+    if (path === `/api/batches/${batchId}/inputs`) {
+      inputs.push(req.postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
 
     if (req.method() === "PUT" && path === `/api/seed-stock/${stockId}`) {
       const body = req.postDataJSON() as { sourceReference?: string | null };
@@ -365,6 +377,24 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
   await expect(
     page.getByText("Stored in Seed Fridge · Lot YS-999"),
   ).toBeVisible();
+
+  await page.getByRole("button", { name: "Record supplies used" }).click();
+  await page.getByLabel("What did you use?").selectOption(compostId);
+  await page.getByLabel("Amount (litres)").fill("12.5");
+  await expectAccessible(page, "Supplies used on a batch");
+  await page.screenshot({ path: "build/peek/input-phone.png", fullPage: true });
+  await page.getByRole("button", { name: "Record use", exact: true }).click();
+  await expect.poll(() => inputs.length).toBe(1);
+  expect(inputs[0]).toMatchObject({
+    consumableId: compostId,
+    quantity: 12.5,
+    estimated: true,
+  });
+  await page.getByRole("button", { name: "Record supplies used" }).click();
+  await page.getByLabel("What did you use?").selectOption(compostId);
+  await page.getByRole("button", { name: "Record use", exact: true }).click();
+  await expect.poll(() => inputs.length).toBe(2);
+  expect(inputs[1]).toMatchObject({ consumableId: compostId, quantity: null });
 
   await expectAccessible(page, "Lifecycle timeline (phone)");
   expect(

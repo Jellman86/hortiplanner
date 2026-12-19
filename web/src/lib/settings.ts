@@ -1,5 +1,4 @@
 import Sparkles from "@lucide/svelte/icons/sparkles";
-import Cylinder from "@lucide/svelte/icons/cylinder";
 import DatabaseBackup from "@lucide/svelte/icons/database-backup";
 import Info from "@lucide/svelte/icons/info";
 import Printer from "@lucide/svelte/icons/printer";
@@ -28,7 +27,6 @@ export type SettingsPage =
   | "sensors"
   | "printers"
   | "labels"
-  | "potSizes"
   | "staff"
   | "signingIn"
   | "stations"
@@ -63,7 +61,6 @@ const groups: SettingsGroup[] = [
       { page: "email", label: "Email & alerts", icon: Mail },
       { page: "features", label: "Features", icon: ToggleRight },
       { page: "map", label: "Map", icon: MapIcon, feature: "PlacesMap" },
-      { page: "potSizes", label: "Pot sizes", icon: Cylinder },
       {
         page: "assistant",
         label: "AI assistant",
@@ -130,7 +127,6 @@ export const canOpen = (page: SettingsPage, isOwner: boolean) =>
 // Screens that used to be under Manage, so a reload or Back to one still lands in the right place.
 const moved: Record<string, SettingsPage> = {
   nursery: "nursery",
-  potSizes: "potSizes",
   staff: "staff",
   stations: "stations",
   signIn: "signingIn",

@@ -10,6 +10,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Shapes from "@lucide/svelte/icons/shapes";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import PlaceList from "../manage/PlaceList.svelte";
   import PlaceMiniMap from "../manage/PlaceMiniMap.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
@@ -546,7 +547,7 @@
   describePage(() => ({ page: place?.name, about: subject, showing: null }));
 </script>
 
-<main>
+<main class="page-wide">
   <div class="detail-top">
     <button type="button" class="secondary detail-back" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
@@ -738,15 +739,21 @@
                 ? "1 place inside"
                 : `${formatCount(inside.length)} places inside`}
             </h2>
-            <div class="inside-grid">
-              {#each shownInside as child (child.id)}
+            <PlaceList
+              {places}
+              entries={shownInside.map((place) => ({ place }))}
+              canManage={canManage && !fromDevice}
+              onMoved={load}
+              cards
+            >
+              {#snippet children(child)}
                 <InsidePlaceCard
                   place={child}
                   rows={growingInside.get(child.id) ?? []}
                   onOpen={() => onOpenPlace(child.id)}
                 />
-              {/each}
-            </div>
+              {/snippet}
+            </PlaceList>
             {#if inside.length > fewestInside}
               <button
                 class="secondary place-show-more"

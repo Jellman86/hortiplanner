@@ -1154,6 +1154,134 @@
         }
       }
     },
+    "/api/consumables": {
+      "get": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplyResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batches/{batchId}/inputs": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inputs/{id}/undo": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/figures": {
       "get": {
         "tags": [
@@ -6050,6 +6178,92 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LifecycleDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consumables/{id}": {
+      "put": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyCount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consumables/from-purchase/{lineId}": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
                 }
               }
             }
@@ -13244,6 +13458,17 @@
           }
         }
       },
+      "InputProblem": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "InspectionCheck": {
         "required": [
           "key",
@@ -15368,6 +15593,13 @@
                 "$ref": "#/components/schemas/SeedStockAdjustmentKind"
               }
             ]
+          },
+          "inputUseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15378,6 +15610,7 @@
           "SeedStock",
           "SeedAdjustment",
           "WorkEvent",
+          "Input",
           "BatchCost",
           "Sale",
           "PassportIssued",
@@ -15516,6 +15749,10 @@
             "format": "uuid"
           },
           "notForNursery": {
+            "type": "boolean",
+            "default": false
+          },
+          "inConsumables": {
             "type": "boolean",
             "default": false
           }
@@ -18923,6 +19160,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "estimated": {
+            "type": "boolean",
+            "default": false
+          },
+          "needsCount": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -19817,6 +20062,48 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RecordInput": {
+        "required": [
+          "requestId",
+          "consumableId",
+          "potSizeId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "consumableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "potSizeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -22712,6 +22999,135 @@
           }
         }
       },
+      "SupplyCount": {
+        "required": [
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "archived": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "SupplyRequest": {
+        "required": [
+          "name",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SupplyResponse": {
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "quantity",
+          "estimated",
+          "needsCount",
+          "archived",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "needsCount": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SupplySource"
+              }
+            ]
+          }
+        }
+      },
+      "SupplySource": {
+        "required": [
+          "id",
+          "supplierName",
+          "purchasedOn",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "purchasedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TakingCreated": {
         "required": [
           "id"
@@ -24028,6 +24444,9 @@
     },
     {
       "name": "ProductionEndpoints"
+    },
+    {
+      "name": "InputEndpoints"
     },
     {
       "name": "FigureEndpoints"

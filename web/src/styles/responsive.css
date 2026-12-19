@@ -461,6 +461,29 @@ select:not([multiple]) {
   }
 }
 
+/* The settings rail already uses a column. Let the remaining pane decide
+   whether two forms fit, and use all of it even when they stack. */
+.with-sidebar .settings-layout > main,
+.with-sidebar .settings-layout .split > *,
+.with-sidebar .settings-layout .app-icon-section {
+  min-width: 0;
+  max-width: none;
+}
+
+@container page (min-width: 45rem) {
+  .with-sidebar .settings-layout .split,
+  .with-sidebar .settings-layout .label-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .with-sidebar .settings-layout .split.even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Give wide tables more room than their add form once both fit beside one another. */
 @container page (min-width: 64rem) {
   .with-sidebar .split.wide-list {
@@ -1373,14 +1396,75 @@ button.link-button.ftree-leaf:focus-visible {
   color: var(--muted);
 }
 
-/* Record work on a desk: existing trays and places beside starting new batches and Recent, with the owner's view of
-   the nursery beneath as a row of cards, or in a third column when there's room. */
+/* Let the scanner lead on a phone. Keep the nursery totals above the work on a desk. */
+main.record-work {
+  container: page / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.record-work .home-header {
+  order: -2;
+}
+.home-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.home-welcome h1 {
+  margin: 0;
+}
+.home-welcome span {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  font-size: 0.93rem;
+}
+.home-actions:empty,
+.home-start-col:empty {
+  display: none;
+}
+.home-recent .recent {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.92rem;
+}
+.home-recent .link-button[aria-expanded] {
+  align-self: flex-start;
+}
+@container page (max-width: 55.999rem) {
+  .split.home > .home-existing-col,
+  .split.home > .home-start-col {
+    display: contents;
+  }
+  .split.home .home-launchers,
+  .split.home .home-actions {
+    order: 1;
+  }
+  .split.home .daily-tasks {
+    order: 2;
+  }
+  .split.home .home-recent {
+    order: 3;
+  }
+  .split.home .home-glance {
+    order: 4;
+  }
+  .with-sidebar .split.home {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 .with-sidebar .split.home > :first-child {
   max-width: none;
 }
 
 @container page (min-width: 56rem) {
   .with-sidebar .split.home {
+    display: grid;
+    align-items: start;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem;
   }
@@ -1458,7 +1542,7 @@ button.link-button.ftree-leaf:focus-visible {
       "actions main"
       "media main"
       "manage main";
-    column-gap: 2.5rem;
+    column-gap: 1.5rem;
   }
 
   /* With nothing growing there's no summary, and what's here starts level with the actions. */
@@ -1510,8 +1594,30 @@ button.link-button.ftree-leaf:focus-visible {
 /* The places inside, small and side by side, above what's growing. */
 .inside-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.55rem;
+}
+
+.inside-grid .inside-place {
+  flex: 1;
+  min-width: 0;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.inside-place .plant-names {
+  flex: 1;
+  font-size: 0.91rem;
+  overflow-wrap: anywhere;
+}
+
+.inside-place strong {
+  font-size: 1rem;
+}
+
+.inside-place .plant-thumb {
+  width: 3.2rem;
+  height: 3.2rem;
 }
 
 .place-show-more {

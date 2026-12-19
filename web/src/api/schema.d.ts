@@ -1344,6 +1344,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/consumables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeArchived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplyResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupplyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batchId}/inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordInput"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inputs/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/figures": {
         parameters: {
             query?: never;
@@ -7744,6 +7894,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/consumables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupplyCount"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consumables/from-purchase/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupplyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock": {
         parameters: {
             query?: never;
@@ -11998,6 +12244,9 @@ export interface components {
             traceabilityCode: null | string;
             originCountry: null | string;
         };
+        InputProblem: {
+            message: string;
+        };
         InspectionCheck: {
             key: string;
             title: string;
@@ -12487,9 +12736,11 @@ export interface components {
             receiptId?: null | string;
             locationMedia?: null | components["schemas"]["TimelineLocationMedia"];
             adjustmentKind?: null | components["schemas"]["SeedStockAdjustmentKind"];
+            /** Format: uuid */
+            inputUseId?: null | string;
         };
         /** @enum {unknown} */
-        LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
+        LifecycleTimelineKind: "ProvenanceGap" | "Purchase" | "SeedStock" | "SeedAdjustment" | "WorkEvent" | "Input" | "BatchCost" | "Sale" | "PassportIssued" | "PassportReceived";
         LineRequest: {
             description: string;
             /** Format: int32 */
@@ -12524,6 +12775,8 @@ export interface components {
             seedStockId?: null | string;
             /** @default false */
             notForNursery: boolean;
+            /** @default false */
+            inConsumables: boolean;
         };
         LineUseRequest: {
             notForNursery: boolean;
@@ -13326,6 +13579,10 @@ export interface components {
             /** Format: int32 */
             quantityInStock: null | number | string;
             photoIds: string[];
+            /** @default false */
+            estimated: boolean;
+            /** @default false */
+            needsCount: boolean;
         };
         PrinterAdded: {
             /** Format: uuid */
@@ -13548,6 +13805,18 @@ export interface components {
             /** Format: uuid */
             motherPlantId?: null | string;
             motherPlant?: null | string;
+        };
+        RecordInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            consumableId: null | string;
+            /** Format: uuid */
+            potSizeId: null | string;
+            /** Format: double */
+            quantity: null | number | string;
+            /** @default true */
+            estimated: boolean;
         };
         RegisterExamination: {
             /** Format: uuid */
@@ -14228,6 +14497,37 @@ export interface components {
             lastPurchaseOn?: null | string;
             /** Format: double */
             totalSpend?: null | number | string;
+        };
+        SupplyCount: {
+            /** Format: double */
+            quantity: null | number | string;
+            archived?: null | boolean;
+        };
+        SupplyRequest: {
+            name: string;
+            unit: string;
+            /** Format: double */
+            quantity: null | number | string;
+        };
+        SupplyResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            unit: string;
+            /** Format: double */
+            quantity: null | number | string;
+            estimated: boolean;
+            needsCount: boolean;
+            archived: boolean;
+            source: null | components["schemas"]["SupplySource"];
+        };
+        SupplySource: {
+            /** Format: uuid */
+            id: string;
+            supplierName: string;
+            /** Format: date */
+            purchasedOn: string;
+            reference: null | string;
         };
         TakingCreated: {
             /** Format: uuid */

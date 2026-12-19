@@ -17,6 +17,8 @@ test("staff see their own items under Needs a look on Record work", async ({
       },
       "/api/bench/people": null,
       "/api/jobs": [
+        { id: "due", title: "Check the vents", due: true, daysLate: 0 },
+        { id: "late", title: "Water the seedlings", due: true, daysLate: 3 },
         {
           id: "0193a6f0-0000-7000-8000-0000000000j1",
           title: "Water house 1",
@@ -32,6 +34,21 @@ test("staff see their own items under Needs a look on Record work", async ({
         },
       ],
       "/api/alerts": [
+        {
+          kind: "ClimateFrost",
+          title: "Frost risk in house 1",
+          why: "Check the temperature.",
+          where: "climate",
+          count: 1,
+          level: "Problem",
+        },
+        {
+          kind: "JobsLate",
+          title: "One job is late",
+          where: "jobs",
+          level: "Soon",
+          count: 1,
+        },
         {
           kind: "JobsDue",
           title: "1 job is due",
@@ -68,6 +85,18 @@ test("staff see their own items under Needs a look on Record work", async ({
   await expect(page.getByText("1 job is due")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Jobs due" })).toBeVisible();
   await expect(page.getByText("Water house 1")).toBeVisible();
+  await expect(page.getByText("One job is late")).toHaveCount(0);
+  await expect(
+    page.locator(".home-start-col .recent strong").first(),
+  ).toHaveText("Water the seedlings");
+  await expect(page.locator(".home-start-col h2")).toHaveText([
+    "Needs attention",
+    "Jobs due",
+    "Needs a look",
+  ]);
+  await expect(
+    page.getByRole("button", { name: "Open Climate" }),
+  ).toBeVisible();
   await expectAccessible(page, "Record work, staff with things to look at");
 
   await page.getByRole("button", { name: "Go to Production" }).click();

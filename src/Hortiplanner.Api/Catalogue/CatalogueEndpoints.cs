@@ -415,20 +415,28 @@ internal static class CatalogueEndpoints
         EnrichBotanicalRequest? request = null) =>
         TypedResults.Ok(await BotanicalNameEnricher.EnrichAsync(request?.PlantIds, db, sources, configuration, clock, cancellationToken));
 
-    private static async Task<List<PotSizeResponse>> ListPotSizesAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default) =>
-        await db.PotSizes
+    internal static async Task<List<PotSizeResponse>> ListPotSizesAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
+    {
+        var used = await InputEndpoints.BalancesAsync(true, db, cancellationToken);
+        var rows = await db.PotSizes
             .Where(size => includeArchived || size.ArchivedAt == null)
             .Select(size => new { Size = size, LastUsed = db.Events.Where(e => e.PotSizeId == size.Id).Max(e => (DateTimeOffset?)e.OccurredAt) })
             .OrderByDescending(row => row.LastUsed != null)
             .ThenByDescending(row => row.LastUsed)
             .ThenBy(row => row.Size.Name)
-            .Select(row => new PotSizeResponse(
-                row.Size.Id,
-                row.Size.Name,
-                row.Size.ArchivedAt != null,
-                row.Size.QuantityInStock,
-                db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == row.Size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList()))
+            .Select(row => new
+            {
+                row.Size,
+                Photos = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == row.Size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+            })
             .ToListAsync(cancellationToken);
+        return rows.ConvertAll(row =>
+        {
+            var size = row.Size;
+            var balance = InputEndpoints.Remaining(size.QuantityInStock, used.GetValueOrDefault((size.Id, size.CountId)));
+            return new PotSizeResponse(size.Id, size.Name, size.ArchivedAt != null, (int?)balance.Quantity, row.Photos, balance.Estimated, balance.NeedsCount && size.QuantityInStock != null);
+        });
+    }
 
     private static async Task<IResult> SetPotQuantityAsync(Guid id, PotQuantityRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
@@ -437,13 +445,17 @@ internal static class CatalogueEndpoints
             return TypedResults.BadRequest();
         }
 
-        if (await db.PotSizes.FindAsync([id], cancellationToken) is not { } size)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.PotSizes.FromSql($"SELECT * FROM pot_sizes WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(cancellationToken) is not { } size)
         {
             return TypedResults.NotFound();
         }
 
+        size.CountId = Guid.CreateVersion7();
         size.QuantityInStock = request.Quantity;
-        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> AddPotSizeAsync(PotSizeRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -893,7 +905,7 @@ internal static class CatalogueEndpoints
 
     internal sealed record ArchiveRefused(string Problem, int Count);
 
-    internal sealed record PotSizeResponse(Guid Id, string Name, bool Archived, int? QuantityInStock, IReadOnlyList<Guid> PhotoIds);
+    internal sealed record PotSizeResponse(Guid Id, string Name, bool Archived, int? QuantityInStock, IReadOnlyList<Guid> PhotoIds, bool Estimated = false, bool NeedsCount = false);
 
     internal sealed record PlantPriceDto(Guid PotSizeId, decimal Price);
 

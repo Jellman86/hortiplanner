@@ -13,6 +13,8 @@ export function correctionProblem(
 
   if (status === 409) {
     switch (reason) {
+      case "LineInUse":
+        return message || "Keep supplies that are in use on this purchase.";
       case "BatchLineRemoved":
         return "A batch has just been started from an item you removed, so your changes weren't saved. Please choose Cancel, then Change again to see which items have batches.";
       case "BatchLineNotPlants":

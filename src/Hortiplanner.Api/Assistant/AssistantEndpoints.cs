@@ -698,11 +698,12 @@ internal static partial class AssistantEndpoints
     {
         var off = context.FeaturesOff;
         var production = new List<string> { "Production lifecycles (in a rich list, equally rich cards without the faint place photo, or a sortable table, filtered by stage, provenance gaps or place, where a place includes every place inside it, showing where each crop grows and any plant health hold, including holds inherited from ancestor batches, with batch purpose, own-saved seed provenance, event icons, multi-packet drawdown, place photos & map previews (shown as small copies so the screen loads quickly, with the whole photo a tap away), treatments, plant health checks with minor problems told apart from suspected notifiable issues, and inline seed editing)", "Trays & bulk work (trays, groups of pots, bench lots and garden beds, filtered by stage, supplier, purpose or place, where a place includes every place inside it, with relative place names in the table, label codes for duplicate paths, and bulk actions including germinated, ready, move, treatment, note, full loss with confirmation, and label printing on the chosen containers; changing place clears that choice)", context.IsOwner ? "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts with optional linked invoice sync & stock adjustments)" : "Seed store (bought-in and own-saved seed with optional parent batch link that cannot point to a batch descended from the same seed, editable packet counts & stock adjustments)", "A place’s page (plants, containers by kind, crops and stages for the place and everything inside it; What’s here lists each crop with its trays and how they were laid out; the places inside come first; a busy place shows its four biggest crops with Show all here; Open in Production opens Production filtered to that place, from where Trays & bulk work opens for the same place; also Move trays here and Move everything; all signed-in staff can browse Places and Climate in navigation as well as scanning a place label or using Search)", "Search (finds trays, plants, places, Seed store packets and pages for everyone, plus batches, suppliers, purchases, customers and trade invoices for owners when enabled)" };
+        production.Add("In Production choose Record supplies used on a lifecycle for a batch. This is optional. Amounts are estimates unless marked exact. Leave the amount blank if unknown. Unknown or overdrawn stock needs a count. The recorder or owner can undo a use. It never adds a second cost.");
         production.Add("Seed stock opens in List or Cards, grouped by Box once there is one, otherwise Type of plant. Supplier and Nothing are also available. This device remembers the choices. Sow from this starts a batch. More offers Open lifecycle, Plant info when linked, Open details, Put in a box and Add a photo. Tick entries for Put away. Open in Seed store on a scanned box shows its contents including inner boxes.");
         if (context.IsOwner)
         {
             production.Add("Add a seed store or box in Places or during Put away. Choose Print place label in Places.");
-            production.Add("Figures");
+            production.Add("Figures is a tab beside Money when both are available");
         }
 
         var parts = new List<string>
@@ -710,8 +711,8 @@ internal static partial class AssistantEndpoints
             "Ask Hortiplanner (the top bar or Ctrl+J, or Command+J on a Mac, opens a panel alongside the current page on wide screens and over it on smaller screens; the toolbar has New conversation, Your conversations when available, Open full page for costs and privacy, and Close Ask Hortiplanner; Ask about this buttons set the next question's subject)",
             $"Production ({string.Join(", ", production)})",
             "Prick out starts with Tray. Pot on starts with Group of pots. To use trays, choose Tray under Going into. Save this tray size shows a summary with Change, even for one size. Add another tray size below the tray count keeps the current answers and opens another size (up to six). Another size in the cells question is for typing a cell count. Check that the plants fit. For uncounted or roughly counted trays answer Any left in the tray? after the sizes. Only Done records all sizes together with a count and label for each. It takes you to missing answers. Undo reverses the whole transfer.",
-            "+ New menu (top bar on a desk, bottom bar on a phone, also Start something new on Record work, N outside fields; Growing offers Batch, Treatment and Move trays; the owner away from a bench station also sees available Office and Lists forms)",
-            "Record work (Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions including frost, high temperature and silent climate sensor alerts when Climate is on, and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose, trays recorded as seed or module trays with a whole number of cells from 2 to 1,000 for module trays and a tray count in halves, with manual tray counts kept when returning to those questions and the original cells used shown in recent work for exact counts" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
+            "+ New menu (top bar on a desk, bottom bar on a phone, N outside fields; Growing offers Batch, Treatment and Move trays; the owner away from a bench station also sees available Office and Lists forms)",
+            "Record work (scan or find a tray first on a phone, urgent warnings and overdue jobs beside the scanner on a desk, Recent with Undo and Do it again, Start something new for growing shortcuts, + New for all forms, Lifecycle Bench, trays and garden beds, Needs a look with Alerts grouped into Needs attention and Housekeeping using task-specific actions including frost, high temperature and silent climate sensor alerts when Climate is on, and Missing details with filter guides, source-first New batch with For sale, Display or seed saving, or Personal use purpose, trays recorded as seed or module trays with a whole number of cells from 2 to 1,000 for module trays and a tray count in halves, with manual tray counts kept when returning to those questions and the original cells used shown in recent work for exact counts" + (off.Contains(NurseryFeature.Jobs) ? string.Empty : ", Jobs") + (off.Contains(NurseryFeature.Climate) ? string.Empty : ", Climate") + ")",
         };
 
         if (!off.Contains(NurseryFeature.Passports))
@@ -740,7 +741,12 @@ internal static partial class AssistantEndpoints
 
         nursery.Add("Places (the list says how many plants and trays are in each place, counting the places inside it; Rename sits beside the place’s name at the top of its page, and Change this place moves it, adds places inside, changes its type or stops using it)");
         nursery.Add("Suppliers");
-        nursery.Add("Pot sizes");
+        nursery.Add("In Places drag a place onto its new parent or select its move handle, then confirm. Sites stay fixed at the root.");
+        nursery.Add("Nursery overview totals open the relevant records. Seed store has Consumables and Pot sizes, with a quiet link to consumables needing a count. Enter a fresh count there to replace an estimate. Older uses stay in the history.");
+        if (!off.Contains(NurseryFeature.Purchases))
+        {
+            nursery.Add("Record work also offers Supplier invoice. Buying, Purchases, Overview offers Add to Consumables once per nursery sundries line. Enter the unit used when growing. Supplies can have a different invoice and supplier from the seed.");
+        }
         parts.Add($"Nursery & More ({string.Join(", ", nursery)})");
 
         var money = new List<string>();
@@ -769,7 +775,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Email & alerts, Features, Pot sizes, AI assistant, API access, Staff, Signing in, Data and backups)");
+        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Email & alerts, Features, Map, AI assistant, API access, Staff, Signing in, Data and backups)");
     }
 
     /// <summary>

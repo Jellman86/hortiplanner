@@ -292,6 +292,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "This tray is no longer in Production at the Sown stage. Open the tray to see what's been recorded.";
         case "Answered":
           return "Someone has already said what this batch cost, so yours wasn't saved. The owner can change it if it's wrong.";
+        case "SuppliesUsed":
+          return "Undo the supplies used on this batch in Production before undoing its start.";
         case "ExaminedForPassport":
           return "That examination belongs to a plant passport, so it can't be undone.";
         case "SeedStockUnavailable":

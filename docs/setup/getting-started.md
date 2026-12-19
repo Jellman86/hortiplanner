@@ -85,16 +85,16 @@ You should see `{"status":"ok"}`. The `/api/health/live` endpoint checks livenes
 
 Open Hortiplanner in your browser. On a fresh database, Hortiplanner opens the setup screen so you can create the first owner account (and optionally protect first-time setup with a `Setup__Token` environment variable on a shared network).
 
-Once signed in, work through these quick initial settings under **Settings**:
+Once signed in, start with **Nursery details** and **Features** in **Settings**.
 
 1. **Nursery details:** Add your nursery name, logo, VAT registration number, and UK Plant Passport registration number if you issue passports.
 2. **Features:** Turn off any areas your nursery does not use (for example, climate sensors, AI assistant, or invoices).
-3. **Pot sizes:** Review or add the pot sizes you pot on into, along with optional pot, compost, and label allowances for costing.
+3. Open **Seed store** and choose **Pot sizes** to add the pots you use and any potting allowances. Choose **Consumables** to add compost, labels or feed. You can leave quantities blank.
 4. **Places:** Create your site, greenhouses, polytunnels, benches, or bays under **Places**.
 
 Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.
 
-The **+ New** menu is in the top bar on a desk and the bottom bar on a phone. The menu and **Start something new** on **Record work** show the forms available to the signed-in person. Bench stations show growing work. Turn on **Plant passports** to make the plant health check wizard available.
+The **+ New** menu is in the top bar on a desk and the bottom bar on a phone. The menu lists all forms available to the signed-in person. **Start something new** on **Record work** shows growing shortcuts and, for owners with Purchases on, **Supplier invoice**. Bench stations show growing work. Turn on **Plant passports** to make the plant health check wizard available.
 
 ## 4. Optional: try Hortiplanner with example data
 

@@ -18,6 +18,7 @@ internal static class ClearRecordsEndpoints
     /// <summary>Every table of nursery records. Listed together so PostgreSQL refuses if a table that refers to them is left out.</summary>
     private static readonly string[] RecordTables =
     [
+        "input_uses", "consumables",
         "invoice_lines", "invoices", "customers",
         "till_takings", "purchase_receipts", "purchase_lines", "purchases", "received_passports", "issued_passports", "package_lines", "consignment_packages", "consignments",
         "seed_put_aways", "seed_stock_photos", "seed_stock_adjustments", "seed_stock_costs", "seed_stock",
