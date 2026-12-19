@@ -1131,12 +1131,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
   );
   await expectAccessible(page, "Unknown label");
 
-  // One press repeats a recent action. Older entries sit behind the full list.
-  await button(page, "Show all recent work").click();
-  await page
-    .locator(".card", { hasText: "Sowed 40 Lavender 'Munstead'" })
-    .getByRole("button", { name: "Do it again" })
-    .click();
+  // Bench stations show the full list so older work can be repeated in one press.
+  const repeatSowing = page
+    .locator(".home-recent .recent", {
+      hasText: "Sowed 40 Lavender 'Munstead'",
+    })
+    .getByRole("button", { name: "Do it again" });
+  await expect(repeatSowing).toBeVisible();
+  await expect(button(page, "Show all recent work")).toHaveCount(0);
+  await repeatSowing.click();
   await expect(page.getByRole("status")).toContainText("Again: Sowed 40");
   const repeated = /Label: (C\d+)/.exec(
     await page.getByRole("status").innerText(),
@@ -1189,6 +1192,16 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await phonePage.waitForFunction(() =>
     (localStorage.getItem("hortiplanner.containers") ?? "").includes("C"),
   );
+
+  // On a personal phone the same worker can expand and collapse the recent list.
+  const phoneEntries = phonePage.locator(".home-recent .recent");
+  await expect(phoneEntries).toHaveCount(3);
+  const showAll = button(phonePage, "Show all recent work");
+  await expect(showAll).toBeVisible();
+  await showAll.click();
+  await expect(phoneEntries.nth(3)).toBeVisible();
+  await button(phonePage, "Show fewer entries").click();
+  await expect(phoneEntries).toHaveCount(3);
 
   await phone.setOffline(true);
   await phonePage.reload();
