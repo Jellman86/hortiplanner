@@ -6,7 +6,7 @@
   import { aboutMoney, moneyProblem, readMoney } from "../../lib/costs";
   import type { Schemas } from "../../lib/types";
 
-  // What it costs to pot one plant into a size, under Settings, Pot sizes: the owner's alone.
+  // What it costs to pot one plant into a size, under Seed store, Pot sizes: the owner's alone.
   let {
     size,
     allowance,

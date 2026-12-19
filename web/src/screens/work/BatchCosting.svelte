@@ -44,7 +44,7 @@
   }: {
     line: Schemas["ContainerLine"];
     embedded?: boolean;
-    /** Opens Settings, Pot sizes, where the cost of potting is set. */
+    /** Opens Seed store, Pot sizes, where the cost of potting is set. */
     onPotSizes?: () => void;
     /** Opens Purchases, where a purchase's cost comes from, while Purchases is on. */
     onPurchases?: () => void;

@@ -49,6 +49,7 @@
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import AskAboutButton from "../AskAboutButton.svelte";
   import WizardSteps from "../WizardSteps.svelte";
+  import SupplyForm from "./SupplyForm.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
   let {
@@ -107,6 +108,7 @@
   const voided = $derived(purchase.voided);
 
   // Marking items as not for the nursery.
+  let addingSupply = $state("");
   let lineBusy = $state(false);
   let lineProblem = $state("");
 
@@ -892,9 +894,18 @@
                       <Undo2 size={16} aria-hidden="true" />
                       Count for the nursery
                     </button>
+                  {:else if line.kind === "Sundries" && line.inConsumables}
+                    <span class="status-pill paid">In Consumables</span>
                   {:else if line.kind === "Sundries"}
                     <div class="line-action-group">
-                      <span class="muted">Supplies</span>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => (addingSupply = line.id)}
+                      >
+                        <PackageOpen size={16} aria-hidden="true" />Add to
+                        Consumables
+                      </button>
                       <button
                         type="button"
                         class="secondary"
@@ -1002,6 +1013,18 @@
                   {/if}
                 </div>
               </li>
+              {#if addingSupply === line.id && !voided && !line.notForNursery}
+                <li>
+                  <SupplyForm
+                    {line}
+                    onCancel={() => (addingSupply = "")}
+                    onSaved={async () => {
+                      addingSupply = "";
+                      await onPurchaseChanged?.();
+                    }}
+                  />
+                </li>
+              {/if}
             {/each}
           </ul>
           {#if lineProblem}

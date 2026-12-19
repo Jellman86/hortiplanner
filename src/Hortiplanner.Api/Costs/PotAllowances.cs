@@ -9,7 +9,7 @@ using MoneyPair = Hortiplanner.Api.Costs.BatchCostings.MoneyPair;
 namespace Hortiplanner.Api.Costs;
 
 /// <summary>
-/// What it costs to pot one plant into each size, set under Settings, Pot sizes, and what potting has cost a batch.
+/// What it costs to pot one plant into each size, set under Seed store, Pot sizes, and what potting has cost a batch.
 /// The owner's alone: staff never see an allowance.
 /// </summary>
 internal static class PotAllowances

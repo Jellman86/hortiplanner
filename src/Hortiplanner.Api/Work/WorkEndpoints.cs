@@ -1017,6 +1017,21 @@ internal static partial class WorkEndpoints
         return await StoreCorrectionAsync(original, correction, db, store, cancellationToken);
     }
 
+    private static async Task<bool> WouldOrphanSuppliesAsync(Event original, Event correction, HortiplannerDbContext db, CancellationToken token)
+    {
+        if (correction.Lines.Count != 0 || original.Type is not (EventType.Sown or EventType.Received or EventType.CuttingsTaken))
+        {
+            return false;
+        }
+
+        // Lock in a consistent order against new uses. A batch can have several starting trays.
+        var ids = original.Lines.Select(l => l.BatchId).Distinct().ToArray();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM batches WHERE id = ANY({ids}) ORDER BY id FOR UPDATE", token);
+        return await db.InputUses.AnyAsync(u => ids.Contains(u.BatchId) && u.UndoneAt == null
+            && !db.EventLines.Any(l => l.BatchId == u.BatchId && l.EventId != original.Id
+                && !db.Events.Any(e => e.CorrectsEventId == l.EventId)), token);
+    }
+
     private static async Task<IResult> StoreCorrectionAsync(Event original, Event correction, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -1026,6 +1041,12 @@ internal static partial class WorkEndpoints
         {
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(correction.Id)) : Refused("IdInUse");
         }
+
+        if (await WouldOrphanSuppliesAsync(original, correction, db, cancellationToken))
+        {
+            return Refused("SuppliesUsed");
+        }
+
         using var details = JsonDocument.Parse(original.Payload);
         if (original.Type == EventType.Germinated && details.RootElement.TryGetProperty("countEventId", out var count))
         {

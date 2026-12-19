@@ -17,9 +17,13 @@ Choose **+ New**, then **Batch**, or choose **Batch** under **Start something ne
 
 **Record work** is the home screen for phones, bench tablets, and desktop browsers. Across desktop and phones (hidden on bench stations), an interactive **Lifecycle Bench** strip tracks active crops across **Buying** (owner only), **Seed store**, **Growing**, and **Ready** and jumps straight to each filtered view.
 
+On a phone, scan or find a tray first. On a desk, look beside the scanner for **Needs attention** and **Jobs due**. Plant health and climate warnings such as frost appear ahead of routine reminders. The most overdue jobs come first. Use **Done** as you work through them, or expand the list when more than three jobs are due. Open the bell for the full list of alerts.
+
+On a personal device, **Recent** shows your last three actions, with **Show all recent work** for older entries. On a desk, owners can open plant and tray totals, ready stock and supplier balances directly from **Nursery overview**. If consumables need a count, look in **Seed store**. Follow the count link to see those items first.
+
 ### Start something new
 
-Open **+ New** in the top bar on a desk or the bottom bar on a phone. On a keyboard, press **N** when you are outside a field. Use the arrow keys to move through the menu and Escape to close it. **Start something new** on **Record work** offers the same choices.
+Open **+ New** in the top bar on a desk or the bottom bar on a phone. On a keyboard, press **N** when you are outside a field. Use the arrow keys to move through the menu and Escape to close it. **Start something new** on **Record work** keeps the growing shortcuts and, for owners with Purchases on, **Supplier invoice**. Open **+ New** for the full list.
 
 **Growing** starts a batch, a plant health check when Plant passports is on, a treatment for several trays, or a move. Bench stations show Growing only. Owners also see **Office** for supplier invoices, trade invoices and consignments, and **Lists** for adding a plant, place, supplier, customer or job. The menu leaves out actions whose features are turned off. Each action opens the form or first step where you can begin.
 
@@ -84,11 +88,21 @@ Open **Production** in the sidebar (or bottom bar on a phone) to follow every cr
 
 ![Production overview screen showing stage filter pills with plant counts, place and supplier filters, and the tray table](../images/production-desktop-light.png)
 
+## Recording supplies used
+
+In **Production**, open the lifecycle and choose **Record supplies used** while online. Choose the batch if there is more than one, then the supply or pot size. This step is optional. Sowing, potting on and other work carry on as usual if you skip it.
+
+- Enter a rough amount and choose **Record use**. The remaining stock will say **About**. Tick **I measured the exact amount** only if you did.
+- Leave the amount empty to record just what you used. If the balance is unknown or would go below zero, it says **Needs a count**. You can still keep working.
+- The person who recorded a use or an owner can undo it on the timeline. Undo any supplies used before undoing the start of a batch. Owners can enter a fresh count in **Seed store**. Undoing older work leaves that new count alone.
+
 ## Places, climate, and repeating jobs
 
 - **Places:** arrange growing places (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Anyone signed in can browse **Places** and open a place's page to see what is growing there, move trays, print labels, or check plant health; owners can also add, rename, move, map, and archive places. Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with **Minor problem** or **I suspect a notifiable pest or disease** available for each tray. For a suspected notifiable problem, follow the separate instructions to report it to APHA. The list says how many plants and trays are in each place, counting the places inside it, and places with nothing growing stand back.
 - **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors (visible to all signed-in staff; owners add and manage sensors under **Settings** > **Sensors**). Active sensors automatically raise top-bar bell alerts for frost risk (at or below 2 °C), high temperature (at or above 38 °C), and silent sensors that have not reported for more than six hours.
 - **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.
+
+When online, owners can drag a place onto its new parent in **Places** or among the places inside a site. Check the destination and confirm. To use a keyboard or phone, select the move handle and choose the destination. A site stays at the top. Moving a place takes everything inside it along and leaves its map outline alone. You cannot put it inside itself or one of its own children.
 
 ## What's growing in a place
 

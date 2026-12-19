@@ -461,11 +461,8 @@ internal static partial class AssistantTools
     {
         var settings = await context.Db.GetNurserySettingsAsync(context.Cancellation);
         var allFeatures = Enum.GetValues<NurseryFeature>();
-        var potSizes = await context.Db.PotSizes.AsNoTracking()
-            .Where(size => size.ArchivedAt == null)
-            .OrderBy(size => size.Name)
-            .Select(size => new { size.Name, size.QuantityInStock })
-            .ToListAsync(context.Cancellation);
+        var potSizes = await CatalogueEndpoints.ListPotSizesAsync(context.Db, cancellationToken: context.Cancellation);
+        var supplies = await InputEndpoints.SuppliesAsync(false, false, context.Db, context.Cancellation);
 
         var backups = context.IsOwner
             ? await BackupStatusEndpoints.GetStatusAsync(context.Db, context.Clock, context.Cancellation)
@@ -477,7 +474,8 @@ internal static partial class AssistantTools
             nurseryName = settings.NurseryName,
             enabledFeatures = allFeatures.Where(feature => !context.FeaturesOff.Contains(feature)).Select(feature => feature.ToString()),
             disabledFeatures = context.FeaturesOff.Select(feature => feature.ToString()),
-            potStock = potSizes,
+            potStock = potSizes.Select(p => new { p.Name, p.QuantityInStock, p.Estimated, p.NeedsCount }),
+            consumables = supplies.Select(c => new { c.Name, c.Unit, c.Quantity, c.Estimated, c.NeedsCount }),
             backups = backups is null
                 ? null
                 : new

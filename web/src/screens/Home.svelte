@@ -128,8 +128,7 @@
   } from "../lib/lifecycleBench";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import CameraIcon from "@lucide/svelte/icons/camera";
-  import Move from "@lucide/svelte/icons/move";
-  import Printer from "@lucide/svelte/icons/printer";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import {
@@ -595,6 +594,10 @@
     const old = kept as
       { name?: string; section?: unknown; page?: unknown } | undefined;
 
+    if (old?.name === "settings" && old.page === "potSizes") {
+      return { name: "manage", section: "potSizes" };
+    }
+
     if (old?.name === "more") {
       return { name: "settings", page: "account" };
     }
@@ -630,6 +633,12 @@
   let lastStockRefresh = 0;
   let label = $state("");
   let scanBox = $state<HTMLInputElement | null>(null);
+  let showRecent = $state(false);
+  const dashboardDate = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
   let recent = $state<Schemas["RecentAction"][]>([]);
   let done = $state<{
     message: string;
@@ -1703,7 +1712,7 @@
           ? () => (view = { name: "manage", section: "purchases" })
           : undefined}
         onPotSizes={me.isOwner && !atBench
-          ? () => (view = { name: "settings", page: "potSizes" })
+          ? () => (view = { name: "manage", section: "potSizes" })
           : undefined}
         onDone={(message, eventId, newLabel, madeTrays) =>
           finishWork(message, eventId, newLabel, madeTrays, returnTo)}
@@ -1718,9 +1727,16 @@
       />
     {/key}
   {:else}
-    <main class="page-wide">
+    <main class="page-wide record-work">
       <div class="home-header stack tight">
-        <h1>Hello, {me.name}</h1>
+        <div class="home-welcome">
+          <h1>Hello, {me.name}</h1>
+          <span class="muted">
+            <CalendarDays size={17} aria-hidden="true" />{dashboardDate.format(
+              needs.checkedAt ?? Date.now(),
+            )}
+          </span>
+        </div>
 
         {#if offline}
           <p class="card notice" data-testid="offline">
@@ -1793,31 +1809,11 @@
           </p>
         {/each}
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-        {#if !atBench}
-          <LifecycleBenchBar
-            counts={benchCounts}
-            showBuying={me.isOwner && isOn("Purchases")}
-            onOpenPurchases={me.isOwner && isOn("Purchases")
-              ? () => (view = { name: "manage", section: "purchases" })
-              : undefined}
-            onOpenSeedStock={() =>
-              (view = { name: "manage", section: "seed-stock" })}
-            onOpenGrowing={() =>
-              (view = { name: "manage", section: "lifecycles" })}
-            onOpenReady={() =>
-              (view = {
-                name: "manage",
-                section: "lifecycles",
-                lifecycleStage: "ready",
-              })}
-          />
-        {/if}
       </div>
 
       <div class="split home">
         <section class="fill home-existing-col">
-          <h2 class="home-col-heading">Work on an existing tray or place</h2>
+          <h2 class="home-col-heading">Find a tray or place</h2>
           <div class="card home-lookup">
             <form class="stack tight" onsubmit={scan}>
               <label for="scan-label-input">Scan a label</label>
@@ -1849,24 +1845,14 @@
             <FindTray onOpen={(code) => open(code)} />
           </div>
 
+          <StartSomethingNew
+            items={starters}
+            onPick={startNew}
+            onPrint={atBench
+              ? undefined
+              : () => (view = { name: "labelSheets" })}
+          />
           <div class="home-actions">
-            <button
-              class="secondary"
-              use:tooltip={helpCopy.home.moveMany}
-              onclick={() => (view = { name: "moveMany" })}
-            >
-              <Move size={18} aria-hidden="true" /> Move several trays
-            </button>
-            {#if !atBench}
-              <button
-                class="secondary"
-                use:tooltip={helpCopy.home.printSheets}
-                onclick={() => (view = { name: "labelSheets" })}
-              >
-                <Printer size={18} aria-hidden="true" /> Print labels on A4
-              </button>
-            {/if}
-
             {#if atBench}
               <button
                 class="secondary"
@@ -1890,44 +1876,66 @@
               </button>
             {/if}
           </div>
+          {#if !atBench}
+            {@render recentWork()}
+          {/if}
         </section>
 
+        {#snippet recentWork()}
+          <div class="home-recent stack tight">
+            {#if recent.length > 0}
+              <h2>Recent</h2>
+              {#each atBench || showRecent ? recent : recent.slice(0, 3) as action (action.id)}
+                <div class="card recent">
+                  <span>{describeRecent(action)}</span>
+                  <div class="row">
+                    {#if repeatOf(action)}
+                      <button
+                        class="link-button"
+                        onclick={() => repeat(action)}
+                      >
+                        <Repeat size={16} aria-hidden="true" /> Do it again
+                      </button>
+                    {/if}
+                    {#if canUndo(action.type, action.details)}
+                      <button
+                        class="link-button"
+                        onclick={() => undoRecent(action)}
+                      >
+                        <Undo2 size={16} aria-hidden="true" /> Undo
+                      </button>
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+              {#if !atBench && recent.length > 3}
+                <button
+                  type="button"
+                  class="link-button"
+                  aria-expanded={showRecent}
+                  onclick={() => (showRecent = !showRecent)}
+                >
+                  {showRecent ? "Show fewer entries" : "Show all recent work"}
+                </button>
+              {/if}
+            {:else}
+              <p class="muted desktop-only">
+                Nothing has been recorded yet. Scan a label, find a tray, or
+                start a new batch.
+              </p>
+            {/if}
+          </div>
+        {/snippet}
+
         <section class="home-start-col">
-          <StartSomethingNew items={starters} onPick={startNew} />
           {#if !atBench}
             <JobsDue
               onGo={(where) => (view = needsView(where))}
               owner={me.isOwner}
               onAllJobs={() => (view = { name: "manage", section: "jobs" })}
             />
-          {/if}
-          {#if recent.length > 0}
-            <h2>Recent</h2>
-            {#each recent as action (action.id)}
-              <div class="card recent">
-                <span>{describeRecent(action)}</span>
-                <div class="row">
-                  {#if repeatOf(action)}
-                    <button class="link-button" onclick={() => repeat(action)}>
-                      <Repeat size={16} aria-hidden="true" /> Do it again
-                    </button>
-                  {/if}
-                  {#if canUndo(action.type, action.details)}
-                    <button
-                      class="link-button"
-                      onclick={() => undoRecent(action)}
-                    >
-                      <Undo2 size={16} aria-hidden="true" /> Undo
-                    </button>
-                  {/if}
-                </div>
-              </div>
-            {/each}
           {:else}
-            <p class="muted desktop-only">
-              Nothing has been recorded yet. Scan a label, find a tray, or start
-              a new batch.
-            </p>
+            {@render recentWork()}
           {/if}
         </section>
 
@@ -1950,6 +1958,26 @@
           </div>
         {/if}
       </div>
+
+      {#if !atBench}
+        <LifecycleBenchBar
+          counts={benchCounts}
+          showBuying={me.isOwner && isOn("Purchases")}
+          onOpenPurchases={me.isOwner && isOn("Purchases")
+            ? () => (view = { name: "manage", section: "purchases" })
+            : undefined}
+          onOpenSeedStock={() =>
+            (view = { name: "manage", section: "seed-stock" })}
+          onOpenGrowing={() =>
+            (view = { name: "manage", section: "lifecycles" })}
+          onOpenReady={() =>
+            (view = {
+              name: "manage",
+              section: "lifecycles",
+              lifecycleStage: "ready",
+            })}
+        />
+      {/if}
 
       {#if atBench}
         <button class="secondary" onclick={signOut}>Sign out</button>

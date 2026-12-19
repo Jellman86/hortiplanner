@@ -61,6 +61,10 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<PlantPrice> PlantPrices => Set<PlantPrice>();
 
+    public DbSet<Consumable> Consumables => Set<Consumable>();
+
+    public DbSet<InputUse> InputUses => Set<InputUse>();
+
     public DbSet<PotSize> PotSizes => Set<PotSize>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -150,6 +154,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
         ConfigureEvents(modelBuilder);
         ConfigureCatalogue(modelBuilder);
+        ConfigureInputs(modelBuilder);
         ConfigureSpeciesAndPhotos(modelBuilder);
         ConfigurePlantPhotos(modelBuilder);
         ConfigureSeedStockPhotos(modelBuilder);
@@ -814,6 +819,36 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Plant>().WithMany().HasForeignKey(e => e.PlantId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UploadedBy).OnDelete(DeleteBehavior.Restrict);
         });
+
+    private static void ConfigureInputs(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Consumable>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasColumnType("citext");
+            entity.HasIndex(e => e.Name).IsUnique().HasFilter("NOT archived");
+            entity.HasIndex(e => e.PurchaseLineId).IsUnique();
+            entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Quantity).HasPrecision(12, 3);
+            entity.ToTable(table => table.HasCheckConstraint("ck_consumables_quantity", "quantity >= 0"));
+        });
+
+        modelBuilder.Entity<InputUse>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Quantity).HasPrecision(12, 3);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("ck_input_uses_source", "num_nonnulls(consumable_id, pot_size_id) = 1");
+                table.HasCheckConstraint("ck_input_uses_quantity", "quantity > 0 AND (pot_size_id IS NULL OR quantity = trunc(quantity))");
+            });
+            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Consumable>().WithMany().HasForeignKey(e => e.ConsumableId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PotSize>().WithMany().HasForeignKey(e => e.PotSizeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.RecordedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.UndoneBy).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
 
     private static void ConfigureCatalogue(ModelBuilder modelBuilder)
     {

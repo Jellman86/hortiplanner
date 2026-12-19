@@ -1,6 +1,7 @@
 import ChartColumn from "@lucide/svelte/icons/chart-column";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
+import Cylinder from "@lucide/svelte/icons/cylinder";
 import Contact from "@lucide/svelte/icons/contact";
 import FileText from "@lucide/svelte/icons/file-text";
 import Flower2 from "@lucide/svelte/icons/flower-2";
@@ -30,6 +31,8 @@ import { anyOn, type Feature } from "./features.svelte";
 export type ManageSection =
   | "lifecycles"
   | "seed-stock"
+  | "potSizes"
+  | "consumables"
   | "plants"
   | "places"
   | "trace"
@@ -129,7 +132,16 @@ export const hubs: Hub[] = [
     label: "Seed store",
     icon: PackageOpen,
     inPhoneBar: false,
-    items: [{ page: "seed-stock", label: "Seed store", icon: PackageOpen }],
+    items: [
+      { page: "seed-stock", label: "Seed store", icon: PackageOpen },
+      { page: "potSizes", label: "Pot sizes", icon: Cylinder, ownerOnly: true },
+      {
+        page: "consumables",
+        label: "Consumables",
+        icon: Package,
+        ownerOnly: true,
+      },
+    ],
   },
   {
     hub: "plants",

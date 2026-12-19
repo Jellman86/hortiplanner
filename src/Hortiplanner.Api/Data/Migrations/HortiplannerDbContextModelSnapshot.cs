@@ -841,6 +841,57 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("consignment_packages", (string)null);
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.Consumable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("archived");
+
+                    b.Property<Guid>("CountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("count_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("PurchaseLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_line_id");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_consumables");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consumables_name")
+                        .HasFilter("NOT archived");
+
+                    b.HasIndex("PurchaseLineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_consumables_purchase_line_id");
+
+                    b.ToTable("consumables", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consumables_quantity", "quantity >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.Container", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1186,6 +1237,89 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("external_sign_in_settings", null, t =>
                         {
                             t.HasCheckConstraint("ck_external_sign_in_settings_single", "id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.InputUse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid?>("ConsumableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consumable_id");
+
+                    b.Property<Guid>("CountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("count_id");
+
+                    b.Property<bool>("Estimated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("estimated");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("PotSizeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pot_size_id");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone_at");
+
+                    b.Property<Guid?>("UndoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undone_by");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_input_uses");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_input_uses_batch_id");
+
+                    b.HasIndex("ConsumableId")
+                        .HasDatabaseName("ix_input_uses_consumable_id");
+
+                    b.HasIndex("PotSizeId")
+                        .HasDatabaseName("ix_input_uses_pot_size_id");
+
+                    b.HasIndex("RecordedBy")
+                        .HasDatabaseName("ix_input_uses_recorded_by");
+
+                    b.HasIndex("UndoneBy")
+                        .HasDatabaseName("ix_input_uses_undone_by");
+
+                    b.ToTable("input_uses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_input_uses_quantity", "quantity > 0 AND (pot_size_id IS NULL OR quantity = trunc(quantity))");
+
+                            t.HasCheckConstraint("ck_input_uses_source", "num_nonnulls(consumable_id, pot_size_id) = 1");
                         });
                 });
 
@@ -2230,6 +2364,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ArchivedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("archived_at");
+
+                    b.Property<Guid>("CountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("count_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -3940,6 +4078,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasConstraintName("fk_consignment_packages_consignments_consignment_id");
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.Consumable", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.PurchaseLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_consumables_purchase_lines_purchase_line_id");
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.CountAdjustment", b =>
                 {
                     b.HasOne("Hortiplanner.Api.Data.Batch", null)
@@ -4036,6 +4183,41 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_event_lines_events_event_id");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.InputUse", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_input_uses_batches_batch_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.Consumable", null)
+                        .WithMany()
+                        .HasForeignKey("ConsumableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_input_uses_consumables_consumable_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.PotSize", null)
+                        .WithMany()
+                        .HasForeignKey("PotSizeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_input_uses_pot_sizes_pot_size_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_input_uses_asp_net_users_recorded_by");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UndoneBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_input_uses_asp_net_users_undone_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Invoice", b =>

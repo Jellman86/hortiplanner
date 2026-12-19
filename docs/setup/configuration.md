@@ -45,6 +45,10 @@ Configure how staff sign in under **Settings** > **Signing in**, **Staff**, and 
 - **Bench stations:** Pair a shared potting-bench tablet under **Settings** > **Bench stations**. Staff switch quickly with a personal bench PIN, and the tablet layout puts the active tray side by side with its next actions. For [Prick out and Pot on](../usage/daily-work.md), tray sizes appear side by side when there is room. Press **Done** before switching staff to keep the work.
 - **OpenID Connect (OIDC):** Connect an existing identity provider either through the `Oidc__*` environment variables or in **Settings** > **Signing in**. Register `<Passkeys__Origin>/signin-oidc` as the redirect URI in your identity provider.
 
+Settings uses the space beside its menu, with related panels side by side where they fit. In **Email & alerts**, the help button beside **Security** explains how to connect to the mail server.
+
+Owners manage **Consumables** and **Pot sizes** under **Seed store**. Staff can record use on a batch without seeing purchase details. Manual entries work with Purchases switched off. Turning Purchases on also allows owners to add sundries from invoices. Back up the database before upgrading. The migration keeps existing pot counts and leaves old batches unchanged. The data export includes supplies and batch inputs.
+
 ## Turning features on or off
 
 Open **Settings** > **Features** to hide sections your nursery does not need (such as **Purchases**, **Invoices**, **Passports**, **Costs**, **Climate**, **PlacesMap**, **MotherPlants**, **Jobs**, **TraySales**, **BenchStations**, or **Assistant**).

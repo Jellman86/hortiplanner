@@ -13,7 +13,7 @@ import Truck from "@lucide/svelte/icons/truck";
 import type { Feature } from "./features.svelte";
 
 // Everything + New can start, in one list, so the menu in the top bar, the phone's sheet and Record work's "Start
-// something new" always offer the same things in the same words.
+// something new" shortcuts share the same words and permission checks.
 
 export type NewItemId =
   | "batch"

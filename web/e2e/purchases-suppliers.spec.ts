@@ -126,6 +126,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     },
   ];
 
+  let imported: unknown;
   let uploadedLogo = false;
   const tinyPng = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
@@ -145,6 +146,14 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, json: body });
 
+    if (
+      path === `/api/consumables/from-purchase/${purchases[1].lines[0].id}` &&
+      method === "POST"
+    ) {
+      imported = request.postDataJSON();
+      Object.assign(purchases[1].lines[0], { inConsumables: true });
+      return route.fulfill({ status: 204 });
+    }
     if (path === "/api/account/me") {
       return json({
         id: "owner",
@@ -228,6 +237,22 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expect(table.getByText("2 items · 2 seed")).toBeVisible();
   await expect(table.getByText("1 item · 1 sundry")).toBeVisible();
   await expectAccessible(page, "Purchases list desktop");
+
+  await table.getByRole("button", { name: /Abbey Compost/ }).click();
+  await button(page, "Add to Consumables").click();
+  await expect(page.getByLabel("Item name")).toHaveValue(
+    "Peat-free potting compost",
+  );
+  await page.getByLabel("Unit", { exact: true }).fill("litres");
+  await page.getByLabel("Amount in stock").fill("100");
+  await button(page, "Add to stock").click();
+  await expect(page.getByText("In Consumables", { exact: true })).toBeVisible();
+  expect(imported).toEqual({
+    name: "Peat-free potting compost",
+    unit: "litres",
+    quantity: 100,
+  });
+  await button(page, "Back to purchases").click();
 
   // Hovering a row shows its items and totals in a popover.
   await table.getByRole("button", { name: "2 items · 2 seed" }).hover();

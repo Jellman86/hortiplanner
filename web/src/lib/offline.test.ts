@@ -90,6 +90,8 @@ const samplePotSize = (
   name: `${index}cm`,
   archived: false,
   quantityInStock: 100,
+  needsCount: false,
+  estimated: false,
   photoIds: [],
   ...overrides,
 });

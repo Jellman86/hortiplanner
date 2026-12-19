@@ -5,7 +5,7 @@ import type { HubName, HubPage } from "./sections";
 export const helpCopy = {
   sidebar: {
     brand: "Go back to Record work so you can scan a label or log a job.",
-    home: "Scan a tray or bench label, record daily nursery jobs and see what needs a look today.",
+    home: "Scan a tray or place, see urgent alerts and tick off late jobs first. Use + New for the full list of actions.",
     production:
       "Follow every crop from seed packet or cutting through sowing, growing and potting on to ready plants.",
     "seed-stock":
@@ -23,7 +23,7 @@ export const helpCopy = {
     money:
       "See what you owe suppliers, what customers owe you and how well each plant is growing and selling.",
     settings:
-      "Change your account, nursery details, pot sizes, printers, team members and backups.",
+      "Change your account, nursery details, printers, team members and backups.",
     collapse:
       "Tuck the side menu down to icons so you have more room for tables and lists.",
     expand:
@@ -61,7 +61,7 @@ export const helpCopy = {
     benchBuying:
       "Open Purchases to check supplier invoices and start batches from bought-in plants.",
     benchSeedStore:
-      "Open Seed store to check the seed packets left on the shelf, confirm any packet balances that need checking and start sowing.",
+      "Open Seed store to check packets and start sowing. Owners can also check consumables and pots there.",
     benchGrowing:
       "Open Production to follow every crop currently growing across your benches.",
     benchReady:
@@ -87,6 +87,10 @@ export const helpCopy = {
       "Look up the complete history of any batch from where it came from to who bought it.",
     "seed-stock":
       "Check every seed packet and lot held in store before sowing.",
+    potSizes:
+      "Count the pots in stock and set the cost of potting a plant into each size.",
+    consumables:
+      "Add supplies such as compost and labels here or from a purchase. In Production, record an estimate or leave the amount blank. A fresh count replaces the estimate.",
     plants:
       "Browse the plants you grow, check care details and set pot prices and plant health rules.",
     mothers:
@@ -164,7 +168,7 @@ export const helpCopy = {
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
-      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything inside it. Put seed boxes inside a seed store or another box. Scan a box label to see the seed inside.",
+      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything inside it. Put seed boxes inside a seed store or another box. Scan a box label to see the seed inside. Owners can drag a place onto its new parent or use the move button. Everything inside moves with it. Sites stay at the top.",
     invoiceReading:
       "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
     lineKindSummary:

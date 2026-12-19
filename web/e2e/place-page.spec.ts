@@ -679,3 +679,52 @@ for (const width of [390, 1280]) {
     expect(await noSidewaysScroll(page)).toBe(true);
   });
 }
+
+test("owners can move a place by drag or keyboard, with fixed sites and no cycles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await openPlaces(page);
+  const site = placeRow(page, "Example Farm");
+  await expect(site.locator("..")).toHaveAttribute("draggable", "false");
+  const source = placeRow(page, "Greenhouse 2");
+  const dialog = page.getByRole("dialog");
+  await source.dragTo(placeRow(page, "Bay A"));
+  await expect(dialog).toHaveCount(0);
+  await source.dragTo(placeRow(page, "Greenhouse 1"));
+  await expect(dialog.getByRole("combobox")).toHaveValue(greenhouse1);
+  await expect(dialog.locator(`option[value="${bay}"]`)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await site.click();
+  const card = page.locator(".inside-place", { hasText: "Greenhouse 2" });
+  await expect(card).toBeVisible();
+  await page.screenshot({ path: "build/peek/site.png" });
+  await card.dragTo(page.locator(".inside-place", { hasText: "Greenhouse 1" }));
+  await expect(dialog.getByRole("combobox")).toHaveValue(greenhouse1);
+  await page.keyboard.press("Escape");
+  await card.locator("..").getByRole("button", { name: /Move/ }).press("Enter");
+  await dialog.getByRole("combobox").selectOption(greenhouse1);
+  let move: unknown;
+  await page.route(`**/api/locations/${greenhouse2}/parent`, (r) => {
+    move = r.request().postDataJSON();
+    return r.fulfill({ status: 204 });
+  });
+  await dialog.getByRole("button", { name: "Move this place" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(move).toEqual({ parentId: greenhouse1 });
+});
+
+test("staff can open a place but cannot drag it or move it", async ({
+  page,
+}) => {
+  await pretendNursery(page, { places, trays, owner: false });
+  await openPlaces(page, true);
+  await expect(placeRow(page, "Greenhouse 2").locator("..")).toHaveAttribute(
+    "draggable",
+    "false",
+  );
+  await expect(page.locator(".grip")).toHaveCount(0);
+  await placeRow(page, "Example Farm").click();
+  await expect(page.locator(".inside-place")).toHaveCount(3);
+  await expect(page.locator(".grip")).toHaveCount(0);
+});

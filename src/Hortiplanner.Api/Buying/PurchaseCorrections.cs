@@ -66,6 +66,25 @@ internal static class PurchaseCorrections
         return await SaveCorrectionAsync(old, request, newId, person, fingerprint, batches, stockState, db, transaction, cancellationToken);
     }
 
+    private static async Task<bool> MoveSuppliesAsync(Purchase old, Purchase corrected, Dictionary<Guid, Guid> moved,
+        HortiplannerDbContext db, CancellationToken token)
+    {
+        var ids = old.Lines.Select(l => l.Id).ToArray();
+        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && ids.Contains(c.PurchaseLineId.Value)).ToListAsync(token);
+        foreach (var supply in supplies)
+        {
+            if (!moved.TryGetValue(supply.PurchaseLineId!.Value, out var replacement)
+                || !corrected.Lines.Any(l => l.Id == replacement && !l.NotForNursery && l.Kind == PurchaseLineKind.Sundries))
+            {
+                return false;
+            }
+
+            supply.PurchaseLineId = replacement;
+        }
+
+        return true;
+    }
+
     private static async Task<IResult> SaveCorrectionAsync(
         Purchase old,
         CorrectionRequest request,
@@ -82,6 +101,11 @@ internal static class PurchaseCorrections
         var (corrected, moved, requestsByLine) = Corrected(request, old, newId, person, fingerprint);
         MarkReplaced(old, person, now);
         db.Purchases.Add(corrected);
+        if (!await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", "Keep each item in Consumables on the purchase as nursery sundries."));
+        }
+
         MoveBatches(batches, moved, person, db);
         var directBatchLines = batches.Select(batch => batch.PurchaseLineId!.Value).ToHashSet();
         await MoveSeedStockAsync(old, corrected, stockState, moved, requestsByLine, directBatchLines, now, person, db, cancellationToken);
@@ -134,6 +158,7 @@ internal static class PurchaseCorrections
         var batches = await db.Batches
             .Where(batch => batch.PurchaseLineId != null && oldLineIds.Contains(batch.PurchaseLineId.Value))
             .ToListAsync(cancellationToken);
+        await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken);
         MoveBatches(batches, moved, person, db);
 
         foreach (var stock in allPurchaseStock.Where(stock => stock.PurchaseLineId is { } oldLineId && moved.ContainsKey(oldLineId)))

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BatchInputs from "./BatchInputs.svelte";
   import { seedPlaces } from "../../lib/places";
   import { describePage } from "../../lib/pageContext.svelte";
   import { plantThumbUrl } from "../../lib/photo";
@@ -555,12 +556,9 @@
       return;
     }
 
-    if (
-      item.editKind === "open-purchase" &&
-      summary.purchaseId &&
-      onOpenPurchase
-    ) {
-      onOpenPurchase(summary.purchaseId);
+    const invoice = item.purchaseId ?? summary.purchaseId;
+    if (item.editKind === "open-purchase" && invoice && onOpenPurchase) {
+      onOpenPurchase(invoice);
       return;
     }
 
@@ -690,6 +688,27 @@
   }
 
   async function undoTimelineEvent(item: LifecycleTimelineItem) {
+    if (item.inputUseId) {
+      const id = item.inputUseId;
+      busy = true;
+      await attempt(
+        async () => {
+          const { response } = await api.POST("/api/inputs/{id}/undo", {
+            params: { path: { id } },
+          });
+          if (!response.ok) {
+            problem = "We couldn’t undo this use. Please try again.";
+            return;
+          }
+          confirmingUndoId = null;
+          notice = "We’ve undone this use.";
+          await onRefresh();
+        },
+        (m) => (problem = m),
+      );
+      busy = false;
+      return;
+    }
     if (!item.eventId) return;
     busy = true;
     problem = "";
@@ -1011,7 +1030,11 @@
   function canEdit(item: LifecycleTimelineItem): boolean {
     if (!item.editKind) return false;
     if (item.editKind === "open-purchase")
-      return canUsePurchases && !!summary.purchaseId && !!onOpenPurchase;
+      return (
+        canUsePurchases &&
+        !!(item.purchaseId ?? summary.purchaseId) &&
+        !!onOpenPurchase
+      );
     if (item.editKind === "link-seed-stock")
       return canUsePurchases && !!detail.seedStock;
     if (item.editKind === "link-source")
@@ -1369,6 +1392,19 @@
       </div>
     {/if}
 
+    {#if detail.batches.length}
+      {#key batchFilter}
+        <BatchInputs
+          batches={detail.batches}
+          filter={batchFilter}
+          onSaved={async () => {
+            notice = "We’ve recorded the supplies used.";
+            await onRefresh();
+          }}
+        />
+      {/key}
+    {/if}
+
     <!-- External vertical timeline spine + individual boxed event cards -->
     {#snippet confirmBalanceCallout(
       uncertainStock: NonNullable<typeof detail.seedStock>,
@@ -1576,7 +1612,7 @@
                       {openEditId === item.id ? "Close" : editLabel(item)}
                     </button>
                   {/if}
-                  {#if item.canUndo && item.eventId}
+                  {#if item.canUndo && (item.eventId || item.inputUseId)}
                     <button
                       type="button"
                       class="secondary compact-btn"
@@ -1608,7 +1644,7 @@
                 />
               {/if}
 
-              {#if confirmingUndoId === item.id && item.eventId}
+              {#if confirmingUndoId === item.id && (item.eventId || item.inputUseId)}
                 <div class="lifecycle-inline-callout">
                   <span>Undo this step?</span>
                   <div class="row lifecycle-callout-actions">
