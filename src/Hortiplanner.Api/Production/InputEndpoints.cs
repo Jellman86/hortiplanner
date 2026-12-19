@@ -41,7 +41,7 @@ internal static class InputEndpoints
         var current = pots
             ? uses.Where(u => db.PotSizes.Any(p => p.Id == u.PotSizeId && p.CountId == u.CountId))
             : uses.Where(u => db.Consumables.Any(c => c.Id == u.ConsumableId && c.CountId == u.CountId));
-        var totals = await current.GroupBy(u => new { Item = u.PotSizeId ?? u.ConsumableId!.Value, u.CountId })
+        var totals = await current.GroupBy(u => new { Item = u.PotSizeId.HasValue ? u.PotSizeId.Value : u.ConsumableId!.Value, u.CountId })
             .Select(g => new { g.Key.Item, g.Key.CountId, Used = g.Sum(u => u.Quantity), Estimated = g.Any(u => u.Estimated), Unknown = g.Any(u => u.Quantity == null) })
             .ToListAsync(token);
         return totals.ToDictionary(t => (t.Item, t.CountId), t => new Balance(t.Used, t.Estimated, t.Unknown));

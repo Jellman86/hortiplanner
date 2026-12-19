@@ -107,7 +107,7 @@ internal static class ExportEndpoints
     private static async Task<Sheet> InputsAsync(HortiplannerDbContext db, Names names, CancellationToken token) =>
         new("batch-inputs", ["Batch", "Item id", "Item", "Unit", "Quantity", "Estimate", "Recorded", "By", "Undone", "Undone by"],
             (await db.InputUses.AsNoTracking().OrderBy(u => u.UsedAt).ToListAsync(token))
-                .Select(u => new object?[] { names.Batch(u.BatchId), u.ConsumableId ?? u.PotSizeId, u.Name, u.Unit, u.Quantity, u.Estimated, u.UsedAt,
+                .Select(u => new object?[] { names.Batch(u.BatchId), u.ConsumableId.HasValue ? u.ConsumableId : u.PotSizeId, u.Name, u.Unit, u.Quantity, u.Estimated, u.UsedAt,
                     names.People.GetValueOrDefault(u.RecordedBy), u.UndoneAt, names.People.GetValueOrDefault(u.UndoneBy ?? Guid.Empty) }));
 
     private static async Task<Sheet> PlantsAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>

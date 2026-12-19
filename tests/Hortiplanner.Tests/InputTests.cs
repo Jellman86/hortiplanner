@@ -97,7 +97,7 @@ public sealed class InputTests(PostgresFixture database)
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var batch = await StartAsync(nursery);
         var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Example Supplies" })).GetProperty("id").GetGuid();
-        var line = new { description = "Compost", quantity = 2, netCost = 25m, vat = 5m, kind = "Sundries", replacesLineId = (Guid?)null };
+        var line = new { description = "Compost", quantity = 2, netCost = 25m, vat = 5m, kind = "Sundries", replacesLineId = default(Guid?) };
         var body = new { supplierId, purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow), lines = new[] { line } };
         var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", body)).GetProperty("id").GetGuid();
         var lineId = (await GetAsync(nursery.Owner, $"/api/purchases/{invoice}")).GetProperty("lines")[0].GetProperty("id").GetGuid();
