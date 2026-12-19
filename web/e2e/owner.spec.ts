@@ -1131,7 +1131,8 @@ test("the owner sets up the nursery and staff can sign in", async ({
   );
   await expectAccessible(page, "Unknown label");
 
-  // One press repeats a recent action.
+  // One press repeats a recent action. Older entries sit behind the full list.
+  await button(page, "Show all recent work").click();
   await page
     .locator(".card", { hasText: "Sowed 40 Lavender 'Munstead'" })
     .getByRole("button", { name: "Do it again" })
