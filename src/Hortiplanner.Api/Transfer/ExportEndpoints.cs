@@ -57,6 +57,8 @@ internal static class ExportEndpoints
             await BatchesAsync(db, names, cancellationToken),
             await BatchCostsAsync(db, names, cancellationToken),
             await PotSizeCostsAsync(db, names, cancellationToken),
+            await SuppliesAsync(db, cancellationToken),
+            await InputsAsync(db, names, cancellationToken),
             await TraysAsync(db, store, cancellationToken),
             await WorkAsync(db, names, cancellationToken),
             await AdjustmentsAsync(db, cancellationToken),
@@ -89,6 +91,24 @@ internal static class ExportEndpoints
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         return TypedResults.File(zipped.ToArray(), "application/zip", $"hortiplanner-records-{today:yyyy-MM-dd}.zip");
     }
+
+    private static async Task<Sheet> SuppliesAsync(HortiplannerDbContext db, CancellationToken token)
+    {
+        var supplies = await InputEndpoints.SuppliesAsync(true, true, db, token);
+        var pots = await CatalogueEndpoints.ListPotSizesAsync(db, true, token);
+        return new("supplies", ["Id", "Item", "Unit", "Remaining", "Estimate", "Needs count", "Archived", "Supplier", "Purchase date", "Reference"],
+            supplies.Select(c =>
+            {
+                var source = c.Source;
+                return new object?[] { c.Id, c.Name, c.Unit, c.Quantity, c.Estimated, c.NeedsCount, c.Archived, source?.SupplierName, source?.PurchasedOn, source?.Reference };
+            }).Concat(pots.Select(p => new object?[] { p.Id, p.Name, "pots", p.QuantityInStock, p.Estimated, p.QuantityInStock == null, p.Archived, null, null, null })));
+    }
+
+    private static async Task<Sheet> InputsAsync(HortiplannerDbContext db, Names names, CancellationToken token) =>
+        new("batch-inputs", ["Batch", "Item id", "Item", "Unit", "Quantity", "Estimate", "Recorded", "By", "Undone", "Undone by"],
+            (await db.InputUses.AsNoTracking().OrderBy(u => u.UsedAt).ToListAsync(token))
+                .Select(u => new object?[] { names.Batch(u.BatchId), u.ConsumableId ?? u.PotSizeId, u.Name, u.Unit, u.Quantity, u.Estimated, u.UsedAt,
+                    names.People.GetValueOrDefault(u.RecordedBy), u.UndoneAt, names.People.GetValueOrDefault(u.UndoneBy ?? Guid.Empty) }));
 
     private static async Task<Sheet> PlantsAsync(HortiplannerDbContext db, CancellationToken cancellationToken) =>
         new("plants", ["Common name", "Variety", "Botanical name", "Category", "Position", "Watering", "Hardiness", "Xylella host", "Protected variety", "VAT rate", "No longer used"],

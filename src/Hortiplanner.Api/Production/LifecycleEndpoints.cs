@@ -432,7 +432,22 @@ internal static class LifecycleEndpoints
                     LatestAt: group.Max(r => r.EffectiveAt),
                     SownQuantity: group.Where(r => r.EffectiveType == EventType.Sown && r.QuantityChange > 0).Sum(r => r.QuantityChange)));
 
+        await IncludeInputDatesAsync(batchIds, summaries, db, cancellationToken);
         return (summaries, activeBatches);
+    }
+
+    private static async Task IncludeInputDatesAsync(Guid[] batchIds, Dictionary<Guid, BatchEventSummary> summaries,
+        HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var latestInputs = await db.InputUses.AsNoTracking().Where(u => batchIds.Contains(u.BatchId) && u.UndoneAt == null)
+            .GroupBy(u => u.BatchId).Select(g => new { BatchId = g.Key, Latest = g.Max(u => u.UsedAt) }).ToListAsync(cancellationToken);
+        foreach (var input in latestInputs)
+        {
+            if (summaries.TryGetValue(input.BatchId, out var summary) && summary.LatestAt < input.Latest)
+            {
+                summaries[input.BatchId] = summary with { LatestAt = input.Latest };
+            }
+        }
     }
 
     private static async Task<Dictionary<Guid, int>> LoadGerminationCountsAsync(

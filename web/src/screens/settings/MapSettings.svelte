@@ -124,14 +124,14 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
-  <div class="stack narrow">
-    <p class={hasMapKey || onPicture ? "backup-ok" : ""} role="status">
-      {onPicture
-        ? "Places are drawn on your own picture."
-        : hasMapKey
-          ? "The map is showing satellite pictures from Esri."
-          : "The map is showing a street map from OpenStreetMap. Add a satellite key or your own picture to draw around greenhouses."}
-    </p>
+  <p class={hasMapKey || onPicture ? "backup-ok" : ""} role="status">
+    {onPicture
+      ? "Places are drawn on your own picture."
+      : hasMapKey
+        ? "The map is showing satellite pictures from Esri."
+        : "The map is showing a street map from OpenStreetMap. Add a satellite key or your own picture to draw around greenhouses."}
+  </p>
+  <div class="split even">
     <form
       class="form-card stack"
       onsubmit={(event) => saveMapKey(event, mapKey)}

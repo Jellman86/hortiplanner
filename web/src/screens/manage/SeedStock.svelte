@@ -41,6 +41,8 @@
   import { attempt, optional, type Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { BatchPrefill } from "../../lib/work";
+  import { getHubNav } from "../../lib/hubNav";
+  import Package from "@lucide/svelte/icons/package";
   import HubNav from "../HubNav.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
@@ -71,6 +73,20 @@
     onOpenPlant?: (plantId: string) => void;
     onAsk?: (about: import("../../lib/assistant.svelte").AskAbout) => void;
   } = $props();
+
+  const nav = getHubNav();
+  let uncounted = $state(0);
+  onMount(() => {
+    if (isOwner && nav && !nav.atBench) {
+      // An optional reminder must never slow down or interrupt sowing.
+      void api
+        .GET("/api/consumables")
+        .then(({ data }) => {
+          uncounted = data?.filter((c) => c.needsCount).length ?? 0;
+        })
+        .catch(() => {});
+    }
+  });
 
   const todayIso = isoDay(new Date());
 
@@ -885,15 +901,24 @@
     </div>
   {:else}
     <div class="seed-head">
-      <div>
-        <h1>Seed stock</h1>
-        <HubNav page="seed-stock" />
-      </div>
+      <h1>Seed stock</h1>
       <button type="button" class="inline-btn" onclick={startAdd}>
         <Plus size={18} aria-hidden="true" />
         Add seed stock
       </button>
     </div>
+    <HubNav page="seed-stock" />
+    {#if uncounted && nav && isOwner}
+      <div>
+        <button class="link-button" onclick={() => nav.open("consumables")}>
+          <Package size={16} aria-hidden="true" />
+          {uncounted === 1
+            ? "1 consumable needs a count"
+            : `${uncounted} consumables need a count`}
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+    {/if}
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -1047,7 +1072,7 @@
     justify-content: space-between;
   }
 
-  .seed-head > div {
+  .seed-head > h1 {
     flex: 1 1 14rem;
     min-width: 0;
   }

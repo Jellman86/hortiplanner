@@ -122,7 +122,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   ).toBeVisible();
 
   // Catalogue.
-  await openSettings(page, "Pot sizes");
+  await openManage(page, "Pot sizes");
   await page.getByLabel("New pot size").fill("9cm");
   await button(page, "Add this pot size").click();
   await expect(page.getByText("9cm", { exact: true })).toBeVisible();
@@ -147,6 +147,18 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("alert")).toHaveText(
     "That pot size is already on the list.",
   );
+  await leaveManage(page);
+
+  await openManage(page, "Consumables");
+  await page.getByLabel("Item name").fill("Seed compost");
+  await page.getByLabel("Unit", { exact: true }).fill("litres");
+  await button(page, "Add to stock").click();
+  await expect(page.getByText("Needs a count")).toBeVisible();
+  await button(page, "Count").click();
+  await page.getByLabel("Amount in stock (litres)").fill("52.5");
+  await button(page, "Save count").click();
+  await expect(page.getByText("52.5 litres")).toBeVisible();
+  await expectAccessible(page, "Consumables");
   await leaveManage(page);
 
   // Plants start from a search, and fall back to typing them in.

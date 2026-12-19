@@ -1,9 +1,6 @@
 <script lang="ts">
   import { isOn } from "../lib/features.svelte";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Clock from "@lucide/svelte/icons/clock";
-  import PackageCheck from "@lucide/svelte/icons/package-check";
-  import PoundSterling from "@lucide/svelte/icons/pound-sterling";
   import { onMount } from "svelte";
   import { api } from "../api/client";
   import {
@@ -89,6 +86,7 @@
   );
   /** How many slow trays are offered to open, so the card stays short. */
   const slowShown = 6;
+  let expanded = $state(false);
   const ready = $derived(
     trays.filter(
       (lines) =>
@@ -140,6 +138,15 @@
           <span class="skeleton-bar"></span>
         </div>
       {/each}
+      {#if today.length > 3}
+        <button
+          class="link-button"
+          aria-expanded={expanded}
+          onclick={() => (expanded = !expanded)}
+        >
+          {expanded ? "Show fewer entries" : "Show all of today’s work"}
+        </button>
+      {/if}
     </div>
   </section>
 {:else if unreachable}
@@ -151,6 +158,7 @@
   </section>
 {:else}
   <section class="stack overview" aria-label="The nursery at a glance">
+    <h2 class="home-col-heading">Nursery overview</h2>
     <div class="stat-tiles">
       <button
         type="button"
@@ -199,7 +207,7 @@
       </div>
     {/if}
 
-    {#if slow.length > 0 || ready.length > 0 || owed > 0}
+    {#if slow.length > 0}
       <div class="card">
         <h2>Worth a look</h2>
         <ul class="attention">
@@ -229,45 +237,13 @@
               </div>
             </li>
           {/if}
-          {#if ready.length > 0}
-            <li>
-              <PackageCheck size={18} aria-hidden="true" />
-              <div class="stack tight">
-                <p>
-                  {ready.length}
-                  {ready.length === 1 ? "tray is" : "trays are"} ready to sell.
-                </p>
-                {#if onTrays || onProduction}
-                  <button
-                    class="link-button"
-                    onclick={() => (onTrays ?? onProduction)?.("Ready")}
-                  >
-                    See ready trays <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                {/if}
-              </div>
-            </li>
-          {/if}
-          {#if owed > 0}
-            <li>
-              <PoundSterling size={18} aria-hidden="true" />
-              <div class="stack tight">
-                <p>{money(owed)} is still owed to suppliers.</p>
-                {#if onMoney}
-                  <button class="link-button" onclick={onMoney}>
-                    Go to Money <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                {/if}
-              </div>
-            </li>
-          {/if}
         </ul>
       </div>
     {/if}
 
     <div class="card">
       <h2>Today across the nursery</h2>
-      {#each today as action (action.id)}
+      {#each expanded ? today : today.slice(0, 3) as action (action.id)}
         <p>
           {describeRecent(action)}<span class="muted">
             {action.recordedBy ? ` · ${action.recordedBy}` : ""}
@@ -276,11 +252,36 @@
       {:else}
         <p class="muted">Nothing has been recorded yet today.</p>
       {/each}
+      {#if today.length > 3}
+        <button
+          class="link-button"
+          aria-expanded={expanded}
+          onclick={() => (expanded = !expanded)}
+        >
+          {expanded ? "Show fewer entries" : "Show all of today’s work"}
+        </button>
+      {/if}
     </div>
   </section>
 {/if}
 
 <style>
+  .overview {
+    gap: 0.8rem;
+  }
+  .overview > h2 {
+    grid-column: 1 / -1;
+  }
+  .stat-tile.stat-tile-button {
+    padding: 0.7rem 0.75rem;
+  }
+  .stat-tile strong {
+    font-size: 1.45rem;
+  }
+  .stat-tile span {
+    font-size: 0.84rem;
+  }
+
   /* A row of tray codes to open, beneath what's worth a look about them. */
   .tray-codes {
     display: flex;

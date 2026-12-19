@@ -1,7 +1,7 @@
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
-// The cost of potting one plant into each size is set under Settings, Pot sizes, on a phone: a first amount covers
+// The cost of potting one plant into each size is set under Seed store, Pot sizes, on a phone: a first amount covers
 // potting already recorded, the figure before VAT is shown as it's typed, and an amount can be taken away.
 test("the owner sets what it costs to pot one plant into a size", async ({
   page,
@@ -79,7 +79,7 @@ test("the owner sets what it costs to pot one plant into a size", async ({
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Phone" })
-    .getByRole("button", { name: "Settings" })
+    .getByRole("button", { name: "More" })
     .click();
   await page.getByRole("button", { name: "Pot sizes" }).click();
 

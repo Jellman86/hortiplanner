@@ -87,6 +87,11 @@ internal static class PurchaseLineUse
     /// <summary>Why a line is nursery stock that can't be marked as not for the nursery, or null if it can be.</summary>
     internal static async Task<PurchaseRefused?> InUseAsync(Guid lineId, Guid? stockId, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        if (await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, cancellationToken))
+        {
+            return new PurchaseRefused(LineInUse, "This item is linked to Consumables, so it counts as nursery stock.");
+        }
+
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == lineId, cancellationToken))
         {
             return new PurchaseRefused(LineInUse, "A batch was started from this item, so it is nursery stock and can't be marked as not for the nursery.");

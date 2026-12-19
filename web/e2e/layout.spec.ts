@@ -44,6 +44,9 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
             "figures",
             "production",
             "seed-stock",
+            "places",
+            "place",
+            "consumables",
             "new-lifecycle",
             "plants",
             "invoices",
@@ -51,10 +54,16 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
           ].includes(name)
         ? 92
         : 76;
+    if (name.startsWith("settings-")) {
+      const layout = await box(page.locator(".settings-layout"));
+      const nav = await box(page.getByRole("navigation", { name: "Settings" }));
+      expectWithinPixel(pageBox.width, layout.width - nav.width);
+      return;
+    }
     expect(pageBox.width, `${name} at ${width}px`).toBeLessThanOrEqual(
       pageWidth * rem + 1,
     );
-    if (!name.startsWith("settings-")) {
+    {
       const content = await box(page.locator(".with-sidebar > .content"));
       expectWithinPixel(
         pageBox.width,
@@ -170,6 +179,14 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
       await page.setViewportSize({ width, height: width < 900 ? 844 : 1000 });
       // Container queries and grids settle after the resize.
       await page.waitForTimeout(150);
+      if (name === "record-work" && (width === 390 || width === 1440)) {
+        await page.screenshot({ path: `build/peek/dashboard-${width}.png` });
+        if (width === 390) {
+          expect((await box(page.locator(".home-lookup"))).y).toBeLessThan(
+            (await box(page.locator(".lifecycle-bench-bar"))).y,
+          );
+        }
+      }
       const wide = await page.evaluate(
         () =>
           document.documentElement.scrollWidth -
@@ -272,7 +289,7 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     page.getByRole("navigation", { name: hub }).getByRole("button", { name });
   for (const [hub, pages] of [
     ["Production", ["Production"]],
-    ["Seed store", ["Seed stock"]],
+    ["Seed store", ["Seed stock", "Pot sizes", "Consumables"]],
     ["Plants", ["Plants", "Mother plants"]],
     ["Places", ["Places", "Climate"]],
     ["Selling", ["Invoices", "Customers"]],

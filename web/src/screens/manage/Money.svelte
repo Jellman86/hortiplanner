@@ -1,6 +1,5 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import FileDown from "@lucide/svelte/icons/file-down";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -43,12 +42,9 @@
 
   let {
     onBack,
-    onFigures,
     onAsk,
   }: {
     onBack: () => void;
-    /** Opens Figures, where what each batch cost and made is shown. */
-    onFigures?: () => void;
     onAsk?: (about: AskAbout) => void;
   } = $props();
 
@@ -216,20 +212,6 @@
 <main>
   <h1>Money</h1>
   <HubNav page="money" />
-
-  {#if isOn("Costs") && onFigures}
-    <div class="card done stack tight">
-      <p>
-        Money shows what the nursery took and spent. What each batch cost and
-        made is under Figures.
-      </p>
-      <div>
-        <button class="secondary" onclick={onFigures}>
-          Go to Figures <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  {/if}
 
   <div class="money-toolbar">
     <p class="muted money-subtitle">

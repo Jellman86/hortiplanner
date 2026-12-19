@@ -153,20 +153,14 @@ test("the owner sees what the plants cost and made, and goes on to fill in the c
   ).toBeVisible();
 });
 
-test("Money points the owner to Figures for what each batch cost and made", async ({
-  page,
-}) => {
+test("Money links to Figures once through its tab", async ({ page }) => {
   await standIn(page, []);
   await page.goto("/");
   await button(page, "More").click();
   await button(page, "Money").click();
+  await expect(button(page, "Go to Figures")).toHaveCount(0);
+  await button(page, "Figures").click();
 
-  await expect(
-    page.getByText(
-      "Money shows what the nursery took and spent. What each batch cost and made is under Figures.",
-    ),
-  ).toBeVisible();
-  await button(page, "Go to Figures").click();
   await expect(
     page.getByRole("heading", { name: "What the plants cost and made" }),
   ).toBeVisible();

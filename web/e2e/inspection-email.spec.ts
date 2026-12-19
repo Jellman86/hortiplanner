@@ -430,6 +430,21 @@ test("owner views inspection readiness, emails checklist to Steve on a phone, an
   ).toBeVisible();
   await expect(page.getByText("Password saved.")).toBeVisible();
 
+  for (const width of [1440, 1920, 1024, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.screenshot({ path: `build/peek/email-${width}.png` });
+    const left = await page.getByLabel("Port", { exact: true }).boundingBox();
+    const right = await page
+      .getByLabel("Security", { exact: true })
+      .boundingBox();
+    expect(Math.abs(left!.y - right!.y)).toBeLessThan(2);
+    const edge = await page.locator("main .split > :last-child").boundingBox();
+    expect(width - edge!.x - edge!.width).toBeLessThan(52);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel("SMTP host").fill("smtp.nursery.test");
   await page.getByLabel("Password").fill("new-synthetic-secret");
   await button(page, "Save email settings").click();

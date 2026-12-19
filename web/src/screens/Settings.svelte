@@ -14,7 +14,6 @@
   import Labels from "./settings/Labels.svelte";
   import MapSettings from "./settings/MapSettings.svelte";
   import NurseryDetails from "./settings/NurseryDetails.svelte";
-  import PotSizes from "./settings/PotSizes.svelte";
   import Printers from "./settings/Printers.svelte";
   import Sensors from "./settings/Sensors.svelte";
   import SigningIn from "./settings/SigningIn.svelte";
@@ -138,8 +137,6 @@
         onNurseryDetails={() => onPage("nursery")}
         onPrinters={() => onPage("printers")}
       />
-    {:else if shown === "potSizes"}
-      <PotSizes onBack={toList} />
     {:else if shown === "staff"}
       <Staff onBack={toList} onSigningIn={() => onPage("signingIn")} />
     {:else if shown === "signingIn"}

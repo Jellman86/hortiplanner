@@ -126,6 +126,7 @@
   .lifecycle-bench-bar {
     width: 100%;
     min-width: 0;
+    margin-top: 1rem;
   }
 
   .bench-stage-grid {
@@ -161,7 +162,7 @@
     gap: 0.25rem;
     width: 100%;
     min-width: 0;
-    padding: 0.7rem 0.85rem;
+    padding: 0.58rem 0.8rem;
     text-align: left;
   }
 
@@ -192,5 +193,26 @@
     font-size: 0.82rem;
     font-weight: 400;
     line-height: 1.3;
+  }
+
+  @container page (min-width: 48rem) {
+    .lifecycle-bench-bar {
+      order: -1;
+      margin: 0 0 1.35rem;
+    }
+    .bench-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.12rem 0.5rem;
+    }
+    .bench-stage-count {
+      grid-column: 2;
+      grid-row: 1/3;
+      font-size: 1.65rem;
+    }
+    .bench-stage-sub {
+      grid-column: 1;
+    }
   }
 </style>

@@ -7,6 +7,8 @@
   import FormPanel from "../FormPanel.svelte";
   import { onMount, untrack } from "svelte";
   import { api } from "../../api/client";
+  import PlaceList from "./PlaceList.svelte";
+  import { rememberPlaces } from "../../lib/offline";
   import { nestLocations } from "../../lib/locations";
   import { rowsByPlace, totalsWords } from "../../lib/placeTotals";
   import {
@@ -96,7 +98,13 @@
   async function load() {
     // The list doesn't wait for the totals, or go without its places if they can't be fetched.
     const production = api.GET("/api/production").catch(() => null);
-    places = (await api.GET("/api/locations")).data ?? [];
+    const { data } = await api.GET("/api/locations");
+    if (!data) {
+      problem = "We couldn’t load the places. Please try again.";
+      return;
+    }
+    places = data;
+    rememberPlaces(data);
     rows = (await production)?.data ?? null;
   }
 
@@ -149,74 +157,72 @@
   {#snippet placesList()}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-    <ul class="place-tree place-list">
-      {#each nested as { place, depth } (place.id)}
+    <PlaceList {places} entries={nested} {canManage} onMoved={load}>
+      {#snippet children(place)}
         {@const here = growing?.get(place.id)}
-        <li style:--depth={depth}>
-          <button
-            class="place-row"
-            class:quiet={here?.length === 0}
-            onclick={() => (openId = place.id)}
-          >
-            <span class="plant-names">
-              <strong>{place.name}</strong>
-              <em>{kindLabel(place.kind)} · {place.labelCode}</em>
-            </span>
-            {#if here && !seedOnly(place.kind)}
-              <span class="place-row-totals">{totalsWords(here)}</span>
-            {/if}
-            {#if place.photoIds.length > 0}
-              {@const stack = place.photoIds.slice(-3).reverse()}
-              {@const peek = place.photoIds.slice(-4).reverse()}
-              <span
-                class="photo-stack"
-                style:--cards={stack.length}
-                role="img"
-                aria-label="{place.photoIds.length} photo{place.photoIds
-                  .length === 1
-                  ? ''
-                  : 's'}"
-              >
-                {#each stack as photoId, index (photoId)}
-                  <img
-                    src="/api/catalogue-photos/{photoId}"
-                    alt=""
-                    loading="lazy"
-                    style:--card={index}
-                  />
-                {/each}
-                {#if place.photoIds.length > stack.length}
-                  <span class="photo-stack-more">
-                    +{place.photoIds.length - stack.length}
-                  </span>
-                {/if}
-                <!-- With a mouse, pointing at a place shows its newest photos larger. It repeats what the place's
+        <button
+          class="place-row"
+          class:quiet={here?.length === 0}
+          onclick={() => (openId = place.id)}
+        >
+          <span class="plant-names">
+            <strong>{place.name}</strong>
+            <em>{kindLabel(place.kind)} · {place.labelCode}</em>
+          </span>
+          {#if here && !seedOnly(place.kind)}
+            <span class="place-row-totals">{totalsWords(here)}</span>
+          {/if}
+          {#if place.photoIds.length > 0}
+            {@const stack = place.photoIds.slice(-3).reverse()}
+            {@const peek = place.photoIds.slice(-4).reverse()}
+            <span
+              class="photo-stack"
+              style:--cards={stack.length}
+              role="img"
+              aria-label="{place.photoIds.length} photo{place.photoIds
+                .length === 1
+                ? ''
+                : 's'}"
+            >
+              {#each stack as photoId, index (photoId)}
+                <img
+                  src="/api/catalogue-photos/{photoId}"
+                  alt=""
+                  loading="lazy"
+                  style:--card={index}
+                />
+              {/each}
+              {#if place.photoIds.length > stack.length}
+                <span class="photo-stack-more">
+                  +{place.photoIds.length - stack.length}
+                </span>
+              {/if}
+              <!-- With a mouse, pointing at a place shows its newest photos larger. It repeats what the place's
                      own page shows, so it's hidden from screen readers, which hear how many photos there are. -->
-                <span
-                  class="photo-peek"
-                  class:one={peek.length === 1}
-                  aria-hidden="true"
-                >
-                  <span class="photo-peek-grid">
-                    {#each peek as photoId (photoId)}
-                      <img
-                        src="/api/catalogue-photos/{photoId}"
-                        alt=""
-                        loading="lazy"
-                      />
-                    {/each}
-                  </span>
-                  <span class="photo-peek-caption">
-                    {peekCaption(place.name, place.photoIds.length)}
-                  </span>
+              <span
+                class="photo-peek"
+                class:one={peek.length === 1}
+                aria-hidden="true"
+              >
+                <span class="photo-peek-grid">
+                  {#each peek as photoId (photoId)}
+                    <img
+                      src="/api/catalogue-photos/{photoId}"
+                      alt=""
+                      loading="lazy"
+                    />
+                  {/each}
+                </span>
+                <span class="photo-peek-caption">
+                  {peekCaption(place.name, place.photoIds.length)}
                 </span>
               </span>
-            {/if}
-            <ChevronRight size={18} />
-          </button>
-        </li>
-      {/each}
-    </ul>
+            </span>
+          {/if}
+          <ChevronRight size={18} />
+        </button>
+      {/snippet}
+    </PlaceList>
     {#if nested.length === 0}
       <p class="note-empty muted">
         {canManage
@@ -229,7 +235,7 @@
     {/if}
   {/snippet}
 
-  <main>
+  <main class="page-wide">
     <div class="heading-with-help">
       <h1>Places</h1>
       <HelpTip
@@ -240,7 +246,7 @@
     <HubNav page="places" />
 
     {#if canManage}
-      <div class="split">
+      <div class="split arrange-places">
         <section>
           <FormPanel label="Add a place" open={startNew}>
             <div class="form-card stack">
@@ -274,6 +280,15 @@
 {/if}
 
 <style>
+  @container page (min-width: 48rem) {
+    :global(.with-sidebar) .split.arrange-places {
+      display: grid;
+      grid-template-columns: minmax(16rem, 27%) minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+  }
+
   .heading-with-help {
     display: flex;
     flex-wrap: wrap;

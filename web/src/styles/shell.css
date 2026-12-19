@@ -571,13 +571,15 @@ button.danger:hover:not(:disabled) {
     display: grid;
     grid-template-columns: 14rem minmax(0, 1fr);
     align-items: start;
-    min-height: 100vh;
-    max-width: var(--page-work);
+    min-height: calc(100dvh - var(--topbar-height));
   }
 
   /* Keep the page in its column before the settings list appears after resizing. */
   .with-sidebar .settings-layout > main {
     grid-column: 2;
+    min-width: 0;
+    max-width: none;
+    padding-inline: clamp(1.25rem, 2.4vw, 2.5rem);
   }
 
   .with-sidebar .settings-nav {
@@ -587,7 +589,8 @@ button.danger:hover:not(:disabled) {
     flex-direction: column;
     gap: 0.1rem;
     max-height: calc(100vh - var(--topbar-height) - env(safe-area-inset-top));
-    padding: 2rem 0.75rem 2rem 1.25rem;
+    padding: 1.6rem 0.85rem 1.5rem;
+    scrollbar-width: thin;
     overflow-y: auto;
     border-right: 1px solid var(--line);
   }
@@ -611,6 +614,7 @@ button.danger:hover:not(:disabled) {
   }
 
   .settings-nav button {
+    flex: none;
     justify-content: flex-start;
     gap: 0.65rem;
     min-height: 2.3rem;

@@ -258,7 +258,7 @@
         />
       </label>
 
-      <div class="field-grid">
+      <div class="field-grid connection">
         <label>
           Port
           <input
@@ -299,7 +299,7 @@
           bind:value={smtpPassword}
           autocomplete="new-password"
           placeholder={settings?.hasPassword
-            ? "Password saved. Leave blank to keep it."
+            ? "Leave blank to keep it."
             : "Enter SMTP password"}
         />
       </label>
@@ -519,6 +519,28 @@
 </main>
 
 <style>
+  .connection {
+    grid-template-columns: minmax(5rem, 1fr) minmax(0, 2fr);
+    align-items: end;
+  }
+
+  .label-with-help {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    margin-bottom: 0.25rem;
+  }
+
+  .field-with-help {
+    min-width: 0;
+  }
+
+  @media (max-width: 370px) {
+    .connection {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .email-heading-row {
     display: flex;
     flex-wrap: wrap;
