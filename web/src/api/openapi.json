@@ -10811,6 +10811,15 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/BatchPurpose"
+          },
+          "descendants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TraceDescendant"
+            }
           }
         }
       },
@@ -11185,6 +11194,10 @@
             "items": {
               "$ref": "#/components/schemas/PackageDetails"
             }
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11281,6 +11294,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -11337,6 +11354,10 @@
               "string"
             ],
             "format": "int32"
+          },
+          "overTenMiles": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14198,6 +14219,16 @@
           "propagatingMaterial": {
             "type": "boolean",
             "default": false
+          },
+          "authorisationNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14263,6 +14294,10 @@
             ]
           },
           "activeGrowthConfirmed": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationConfirmed": {
             "type": "boolean",
             "default": false
           }
@@ -17320,6 +17355,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "authorisationNeedsConfirmation": {
+            "type": "boolean",
+            "default": false
+          },
+          "authorisationWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17380,6 +17425,10 @@
               "null",
               "string"
             ]
+          },
+          "authorisationConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21299,7 +21348,10 @@
             "type": "string"
           },
           "partC": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "partD": {
             "type": "string"
@@ -23621,6 +23673,76 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TraceDescendant": {
+        "required": [
+          "id",
+          "traceabilityCode",
+          "commonName",
+          "variety",
+          "parentCode",
+          "depth",
+          "now",
+          "notCounted",
+          "places",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "traceabilityCode": {
+            "type": "string"
+          },
+          "commonName": {
+            "type": "string"
+          },
+          "variety": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "now": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "boolean"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

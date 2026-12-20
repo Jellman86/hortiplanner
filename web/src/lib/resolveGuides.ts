@@ -52,15 +52,15 @@ export const resolveCategoryGuides: Record<ResolveCategory, ResolveGuide> = {
   },
 
   SeedPassportMissing: {
-    title: "Recording received UK Plant Passports for regulated seed",
+    title: "Recording received UK Plant Passports",
     summary:
-      "Copy parts A to D from the supplier's seed packet or delivery note so sown batches carry lawful provenance.",
+      "Copy parts A to D from the supplier's plant label, seed packet or delivery note so incoming stock carries lawful provenance.",
     whyItMatters:
-      "Certain agricultural and vegetable seeds, such as tomato, pepper, chilli, sunflower, onion, leek, pea, bean and brassica crops, require a UK Plant Passport when traded. Hortiplanner checks incoming seed records for APHA inspection readiness.",
+      "Bought-in plants for planting and certain regulated seeds (such as tomato, pepper, chilli, annual sunflower, onion, leek, pea, bean and brassica crops) require a UK Plant Passport when traded in Great Britain. Hortiplanner checks incoming records for APHA inspection readiness.",
     howToResolve: [
-      "Check the seed packet label or supplier delivery paperwork for the UK Plant Passport box (parts A, B, C and D).",
-      "Enter the botanical name (Part A), supplier APHA registration number without a GB prefix (Part B), lot or traceability code (Part C), and two-letter ISO country of origin (Part D).",
-      "Save once per packet lot so every batch sown from that seed stock inherits the passport link automatically.",
+      "Check the plant label, seed packet or supplier delivery paperwork for the UK Plant Passport box (parts A, B, C and D).",
+      "Enter the botanical name (Part A), supplier APHA registration number without a GB prefix (Part B), lot or traceability code (Part C, if shown), and two-letter ISO country of origin (Part D).",
+      "Save once per bought-in batch or seed lot. Every batch sown from a seed lot inherits its passport link automatically.",
     ],
     links: [
       {

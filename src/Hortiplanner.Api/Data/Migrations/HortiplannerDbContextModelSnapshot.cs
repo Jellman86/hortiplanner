@@ -785,6 +785,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("number");
 
+                    b.Property<bool>("OverTenMiles")
+                        .HasColumnType("boolean")
+                        .HasColumnName("over_ten_miles");
+
                     b.Property<string>("RequestFingerprint")
                         .HasColumnType("text")
                         .HasColumnName("request_fingerprint");

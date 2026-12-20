@@ -186,7 +186,7 @@ internal static class ResolveQueueEndpoints
         var context = await LoadContextAsync(user, db, store, cancellationToken);
         var uncertainItems = await BuildUncertainSeedItemsAsync(context, db, cancellationToken);
         var unmatchedItems = BuildUnmatchedSeedItems(context);
-        var passportItems = context.IsOwner && context.PassportsOn ? BuildMissingPassportItems(context) : [];
+        var passportItems = context.IsOwner && context.PassportsOn ? await BuildMissingPassportItemsAsync(context, db, cancellationToken) : [];
         var trayItems = await BuildUncountedTrayItemsAsync(context.LiveStock, db, store, clock, cancellationToken);
         var provenanceItems = context.IsOwner ? await BuildBatchProvenanceGapItemsAsync(context, db, cancellationToken) : [];
         var costItems = context.IsOwner && context.CostsOn ? await BuildMissingCostItemsAsync(context.LiveStock, db, cancellationToken) : [];
@@ -420,8 +420,12 @@ internal static class ResolveQueueEndpoints
                 startedAt: item.CreatedAt))
             .ToList();
 
-    private static List<ResolveQueueItem> BuildMissingPassportItems(QueueContext context) =>
-        context.ActiveStock
+    private static async Task<List<ResolveQueueItem>> BuildMissingPassportItemsAsync(
+        QueueContext context,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var seedItems = context.ActiveStock
             .Where(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport)
             .OrderBy(item => item.CreatedAt)
             .ThenBy(item => item.Description, StringComparer.OrdinalIgnoreCase)
@@ -449,6 +453,73 @@ internal static class ResolveQueueEndpoints
                 botanicalName: item.BotanicalName,
                 hasPhoto: item.PlantId is { } pid && context.StockPhotos.Contains(pid)))
             .ToList();
+
+        var boughtInItems = await BuildMissingBoughtInPassportItemsAsync(context, db, cancellationToken);
+        return [.. boughtInItems, .. seedItems];
+    }
+
+    private static async Task<List<ResolveQueueItem>> BuildMissingBoughtInPassportItemsAsync(
+        QueueContext context,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var boughtIn = context.ActiveBatches
+            .Where(batch => batch.Source == BatchSource.BoughtIn && batch.Purpose != BatchPurpose.PersonalUse)
+            .ToList();
+        if (boughtIn.Count == 0) return [];
+
+        var boughtInIds = boughtIn.Select(batch => batch.Id).ToArray();
+        var withPassport = (await db.Set<ReceivedPassport>().AsNoTracking()
+            .Where(passport => passport.BatchId != null && boughtInIds.Contains(passport.BatchId.Value) && passport.Status != ReceivedPassportStatus.NoLongerValid)
+            .Select(passport => passport.BatchId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var missing = boughtIn.Where(batch => !withPassport.Contains(batch.Id))
+            .OrderBy(batch => batch.CreatedAt).ThenBy(batch => batch.TraceabilityCode, StringComparer.Ordinal).ToList();
+        if (missing.Count == 0) return [];
+
+        var plantIds = missing.Select(batch => batch.PlantId).Distinct().ToArray();
+        var plants = await db.Plants.AsNoTracking()
+            .Where(plant => plantIds.Contains(plant.Id))
+            .Select(plant => new BatchPlantInfo(
+                plant.Id, plant.CommonName, plant.Variety, plant.BotanicalName,
+                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+            .ToDictionaryAsync(plant => plant.Id, cancellationToken);
+        var supplierIds = missing.Select(batch => batch.SupplierId).OfType<Guid>().Distinct().ToArray();
+        var suppliers = supplierIds.Length == 0
+            ? []
+            : await db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+        var missingIds = missing.Select(batch => batch.Id).ToHashSet();
+        var missingIdArray = missingIds.ToArray();
+        var receivedAtByBatch = await db.EventLines.AsNoTracking()
+            .Where(line => missingIdArray.Contains(line.BatchId) && !db.Events.Any(c => c.CorrectsEventId == line.EventId))
+            .Join(db.Events.AsNoTracking(), line => line.EventId, e => e.Id, (line, e) => new { line.BatchId, At = line.EffectiveAt ?? e.OccurredAt })
+            .GroupBy(row => row.BatchId)
+            .Select(group => new { group.Key, StartedAt = group.Min(row => row.At) })
+            .ToDictionaryAsync(row => row.Key, row => row.StartedAt, cancellationToken);
+        var containerIds = context.LiveStock.Where(row => missingIds.Contains(row.BatchId)).Select(row => row.ContainerId).Distinct().ToArray();
+        var trayCodes = containerIds.Length == 0
+            ? []
+            : await db.Containers.AsNoTracking().Where(c => containerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.LabelCode, cancellationToken);
+        var traysByBatch = context.LiveStock.GroupBy(row => row.BatchId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(r => trayCodes.GetValueOrDefault(r.ContainerId)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+
+        return missing.ConvertAll(batch =>
+        {
+            var plant = plants.GetValueOrDefault(batch.PlantId);
+            return CreateItem(
+                id: $"BoughtInPassportMissing:{batch.Id}", category: ResolveCategory.SeedPassportMissing,
+                description: $"Bought-in plants ({batch.TraceabilityCode})",
+                supplierId: batch.SupplierId, supplierName: batch.SupplierId is { } sid ? suppliers.GetValueOrDefault(sid) : null,
+                sourceReference: batch.SourceReference, originCountry: batch.OriginCountry,
+                batchId: batch.Id, traceabilityCode: batch.TraceabilityCode, source: batch.Source,
+                startedAt: receivedAtByBatch.TryGetValue(batch.Id, out var receivedAt) ? receivedAt : batch.CreatedAt,
+                trays: traysByBatch.GetValueOrDefault(batch.Id),
+                plantId: batch.PlantId, plantName: plant is null ? batch.TraceabilityCode : FormatPlantName(plant.CommonName, plant.Variety),
+                botanicalName: plant?.BotanicalName, hasPhoto: plant?.HasPhoto ?? false);
+        });
+    }
 
     private static async Task<List<ResolveQueueItem>> BuildUncountedTrayItemsAsync(
         List<ContainerStock> liveStock,

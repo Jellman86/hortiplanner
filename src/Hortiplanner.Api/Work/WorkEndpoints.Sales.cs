@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,15 +37,22 @@ internal static partial class WorkEndpoints
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
-        await store.LockAsync([id], cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
         {
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
         }
 
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
+
         if (!IsValidQuantity(request.Quantity) || request.PriceEach is < 0 or > MostPriceEach || (request.PriceEach is { } price && decimal.Round(price, 2) != price))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (await PlantHealth.IsTrayHeldAsync(id, [request.BatchId], db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
         }
 
         if (await db.Batches.AsNoTracking().AnyAsync(batch => batch.Id == request.BatchId && batch.Purpose != BatchPurpose.ForSale, cancellationToken))

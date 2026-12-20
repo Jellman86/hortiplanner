@@ -416,6 +416,13 @@
             return;
           }
 
+          if (refused === "PlantHealthHold") {
+            problem =
+              (error as { message?: string } | undefined)?.message ??
+              "These plants are on a plant health hold. Keep them isolated and contact APHA before moving, selling or treating them.";
+            return;
+          }
+
           if (refused === "NotForSale") {
             problem =
               (error as { message?: string } | undefined)?.message ??

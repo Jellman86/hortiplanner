@@ -46,10 +46,32 @@ internal static class PlantHealth
     internal const int ReminderDays = 14;
     internal sealed record DueTray(string Code, string? Place);
 
+    internal static async Task<HashSet<Guid>> HeldContainerIdsAsync(
+        IReadOnlyList<Hold> holds, IReadOnlyList<ContainerStock> active, HortiplannerDbContext db, CancellationToken token)
+    {
+        var heldContainers = holds.Select(h => h.ContainerId).ToHashSet();
+        var heldBatches = holds.SelectMany(h => h.BatchIds).Distinct().ToArray();
+        if (heldBatches.Length == 0 || active.Count == 0)
+        {
+            return heldContainers;
+        }
+
+        var affectedBatches = (await BatchAncestry.DescendantIds(db, heldBatches).ToListAsync(token)).ToHashSet();
+        foreach (var row in active)
+        {
+            if (affectedBatches.Contains(row.BatchId))
+            {
+                heldContainers.Add(row.ContainerId);
+            }
+        }
+
+        return heldContainers;
+    }
+
     internal static async Task<List<DueTray>> DueAsync(HortiplannerDbContext db, EventStore store, DateTimeOffset now,
         List<ContainerStock> active, List<Hold> holds, CancellationToken token)
     {
-        var held = holds.Select(h => h.ContainerId).ToHashSet();
+        var held = await HeldContainerIdsAsync(holds, active, db, token);
         var trays = active.Where(r => !held.Contains(r.ContainerId)).ToLookup(r => r.ContainerId, r => r.BatchId);
         if (trays.Count == 0) return [];
 
@@ -116,6 +138,18 @@ internal static class PlantHealth
 
         var ancestors = await BatchAncestry.AncestorIds(db, checking).ToListAsync(cancellationToken);
         return ancestors.Any(held.Contains);
+    }
+
+    internal static async Task<bool> IsTrayHeldAsync(Guid trayId, IEnumerable<Guid>? batchIds, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    {
+        var holds = await HoldsAsync(db, cancellationToken);
+        if (holds.Count == 0)
+        {
+            return false;
+        }
+
+        var batches = batchIds ?? (await store.GetContainerStateAsync(trayId, cancellationToken)).Contents.Select(line => line.BatchId);
+        return await CoversAsync(holds, trayId, batches, db, cancellationToken);
     }
 
     internal sealed record Hold(Guid Id, Guid ContainerId, Guid[] BatchIds);

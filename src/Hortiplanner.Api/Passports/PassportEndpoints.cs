@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -17,7 +19,7 @@ internal static class PassportEndpoints
     private const int LongestText = 200;
 
     private static readonly string[] PropagatingWords = ["plug", "liner", "seed", "cutting", "rootstock"];
-    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut, EventType.Split];
+    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut];
     private static readonly LocationKind[] Covered = [LocationKind.Greenhouse, LocationKind.Polytunnel, LocationKind.ColdFrame];
 
     public static void MapPassportEndpoints(this IEndpointRouteBuilder app)
@@ -106,7 +108,25 @@ internal static class PassportEndpoints
             problems.Add("None of these plants are in this tray.");
         }
 
-        return new IssueDraft(partA, partB, found.Batch.TraceabilityCode, origin.Country, origin.Rule, available, found.XylellaHost, problems, origin.NeedsActiveGrowthConfirmation, await PropagatingAsync(found.Batch, containerId, db, cancellationToken));
+        var (authorisationNeedsConfirmation, authorisationWarning) = CheckAuthorisation(settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+
+        return new IssueDraft(partA, partB, found.Batch.TraceabilityCode, origin.Country, origin.Rule, available, found.XylellaHost, problems, origin.NeedsActiveGrowthConfirmation, await PropagatingAsync(found.Batch, containerId, db, cancellationToken), authorisationNeedsConfirmation, authorisationWarning);
+    }
+
+    internal static (bool NeedsConfirmation, string? Warning) CheckAuthorisation(NurserySettings settings, DateOnly today)
+    {
+        if (settings.AuthorisationRenewsOn is not { } renewsOn)
+        {
+            return (false, "Your plant health authorisation renewal date isn't recorded yet. Add it under Settings, Nursery details once you know it.");
+        }
+
+        if (renewsOn < today)
+        {
+            var day = renewsOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
+            return (true, $"Your plant health authorisation renewal date passed on {day}. Check it is still current on eDomero and update Settings, Nursery details, or confirm below that it is valid today.");
+        }
+
+        return (false, null);
     }
 
     internal static async Task<bool> PropagatingAsync(Batch batch, Guid containerId, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -330,6 +350,7 @@ internal static class PassportEndpoints
 
     private static string? Refusal(IssuePassportRequest request, IssueDraft draft) =>
         draft.Problems.Count > 0 ? "CannotIssue"
+        : draft.AuthorisationNeedsConfirmation && !request.AuthorisationConfirmed ? "AuthorisationUnconfirmed"
         : request.Quantity > draft.Available ? "TooMany"
         : request.ExpectedPartD is { } shown && !string.Equals(shown, draft.PartD, StringComparison.Ordinal) ? "Changed"
         : null;
@@ -422,7 +443,9 @@ internal static class PassportEndpoints
         bool? XylellaHost,
         IReadOnlyList<string> Problems,
         bool NeedsActiveGrowthConfirmation = false,
-        bool PropagatingMaterial = false);
+        bool PropagatingMaterial = false,
+        bool AuthorisationNeedsConfirmation = false,
+        string? AuthorisationWarning = null);
 
     /// <param name="Examined">That the plants were examined just now and found fit to move.</param>
     /// <param name="Findings">What the examination found, if more than "no pests or diseases seen".</param>
@@ -438,7 +461,8 @@ internal static class PassportEndpoints
         bool Examined,
         string? Findings,
         string? ExpectedPartD = null,
-        bool ActiveGrowthConfirmed = false);
+        bool ActiveGrowthConfirmed = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AuthorisationConfirmed = false);
 
     internal sealed record PassportIssued(Guid Id);
 

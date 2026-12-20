@@ -9,6 +9,9 @@ internal sealed class Consignment
 
     public required ConsignmentKind Kind { get; init; }
 
+    /// <summary>For own-site movements: whether the sites are more than 10 miles apart (or under a different registration), requiring a UK plant passport.</summary>
+    public bool OverTenMiles { get; init; }
+
     /// <summary>Who or where the plants went, as written at the time: a business name, or a site.</summary>
     public required string SentTo { get; init; }
 

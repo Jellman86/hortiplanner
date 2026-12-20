@@ -328,10 +328,10 @@ internal static class ExportEndpoints
     {
         var consignments = await db.Consignments.AsNoTracking().Include(c => c.Packages).ThenInclude(package => package.Lines).OrderBy(c => c.Number).ToListAsync(cancellationToken);
 
-        return new("consignments", ["Number", "How", "To", "Sent", "Package", "Tray or pot", "Batch", "Plants", "Notes"],
+        return new("consignments", ["Number", "How", "Over 10 miles", "To", "Sent", "Package", "Tray or pot", "Batch", "Plants", "Notes"],
             consignments.SelectMany(c => c.Packages.OrderBy(package => package.Number).SelectMany(package => package.Lines.Select(line => new object?[]
             {
-                c.Number, c.Kind, c.SentTo, c.SentOn, package.Number, names.Containers.GetValueOrDefault(line.ContainerId), names.Batch(line.BatchId), line.Quantity, c.Notes,
+                c.Number, c.Kind, c.Kind == ConsignmentKind.OwnSite ? c.OverTenMiles : null, c.SentTo, c.SentOn, package.Number, names.Containers.GetValueOrDefault(line.ContainerId), names.Batch(line.BatchId), line.Quantity, c.Notes,
             }))));
     }
 

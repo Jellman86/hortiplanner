@@ -11,6 +11,8 @@
     sownOn,
     hasSupplier,
     disabled,
+    kind = "SeedLot",
+    originCountry = "",
   }: {
     passport: Schemas["SeedPassportDetails"] | null;
     botanicalName: string;
@@ -19,7 +21,11 @@
     sownOn: string;
     hasSupplier: boolean;
     disabled: boolean;
+    kind?: "SeedLot" | "BoughtIn";
+    originCountry?: string;
   } = $props();
+
+  const boughtIn = $derived(kind === "BoughtIn");
 
   function add() {
     passport = {
@@ -27,38 +33,52 @@
       partA: botanicalName,
       partB: registration,
       partC: "",
-      partD: "",
+      partD: originCountry.trim().toUpperCase().slice(0, 2),
       partE: null,
     };
   }
 </script>
 
-<section class="card notice stack" aria-label="Seed plant passport">
-  <p>
-    Check the seed packet or supplier's paperwork for its UK Plant Passport.
-    Regulated seeds (such as tomato, pepper, chilli, sunflower, onion, leek, pea
-    and bean seed) need a supplier passport when moved for planting in Great
-    Britain.
-  </p>
+<section
+  class="card notice stack"
+  aria-label={boughtIn ? "Received plant passport" : "Seed plant passport"}
+>
+  {#if boughtIn}
+    <p>
+      Check the plants’ label or delivery note for their UK Plant Passport.
+      Bought-in plants for planting need a supplier passport when moved in Great
+      Britain.
+    </p>
+  {:else}
+    <p>
+      Check the seed packet or supplier's paperwork for its UK Plant Passport.
+      Regulated seeds (such as tomato, pepper, chilli, annual sunflower, onion,
+      leek, pea and bean seed) need a supplier passport when moved for planting
+      in Great Britain.
+    </p>
+  {/if}
   {#if !hasSupplier}
     <p>
-      If you bought this seed, choose its supplier under “Where from?” so the
-      passport can be linked to them.
+      {boughtIn
+        ? "Choose the supplier under “Where from?” so the passport can be linked to them."
+        : "If you bought this seed, choose its supplier under “Where from?” so the passport can be linked to them."}
     </p>
   {:else if !passport}
     <button type="button" class="secondary" {disabled} onclick={add}>
-      Add the seed’s passport
+      {boughtIn ? "Add the plants’ passport" : "Add the seed’s passport"}
     </button>
     <p>
       If you don’t have the supplier’s passport to hand, you can add it later
-      from the tray’s plant passports.
+      from the tray’s plant passports or Missing details.
     </p>
   {:else}
     <fieldset class="stack" {disabled}>
       <legend>What does the passport say?</legend>
       <DayPicker
         bind:value={passport.receivedOn}
-        label="When did the seed arrive?"
+        label={boughtIn
+          ? "When did the plants arrive?"
+          : "When did the seed arrive?"}
         max={sownOn}
       />
       <label>
@@ -76,10 +96,16 @@
         />
       </label>
       <label>
-        Part C, traceability code <input
-          bind:value={passport.partC}
+        {boughtIn
+          ? "Part C, traceability code (if shown)"
+          : "Part C, traceability code"}
+        <input
+          value={passport.partC ?? ""}
+          oninput={(event) => {
+            if (passport) passport.partC = event.currentTarget.value;
+          }}
           maxlength="200"
-          required
+          required={!boughtIn}
         />
       </label>
       <label>
@@ -114,7 +140,8 @@
     target="_blank"
     rel="noopener"
   >
-    <ExternalLink size={16} aria-hidden="true" />Check which seeds need a
-    passport
+    <ExternalLink size={16} aria-hidden="true" />{boughtIn
+      ? "Check which plants need a passport"
+      : "Check which seeds need a passport"}
   </a>
 </section>

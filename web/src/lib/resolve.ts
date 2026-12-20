@@ -37,7 +37,7 @@ export const resolveCategoryMeta: Record<
   SeedPassportMissing: {
     label: "Missing passports",
     shortLabel: "Passports",
-    help: "These regulated seeds need a received UK Plant Passport recorded before sown batches inherit it.",
+    help: "These bought-in plants and regulated seeds need a received UK Plant Passport recorded for APHA traceability.",
   },
   TrayUncounted: {
     label: "Uncounted trays",

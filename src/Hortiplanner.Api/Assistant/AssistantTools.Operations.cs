@@ -118,7 +118,9 @@ internal static partial class AssistantTools
 
     private static async Task<object> PlantHealthHoldsAsync(List<PlantHealth.Hold> holds, ToolContext context)
     {
-        var containerIds = holds.Select(hold => hold.ContainerId).Distinct().ToList();
+        var active = await context.Store.GetStockAsync(context.Cancellation);
+        var affectedContainerIds = await PlantHealth.HeldContainerIdsAsync(holds, active, context.Db, context.Cancellation);
+        var containerIds = affectedContainerIds.ToList();
         var trayLabels = containerIds.Count == 0
             ? []
             : await context.Db.Containers.AsNoTracking()
@@ -138,10 +140,12 @@ internal static partial class AssistantTools
                 .ToDictionaryAsync(item => item.Id, context.Cancellation);
         var placements = containerIds.Count == 0 ? [] : await context.Store.GetPlacementsAsync(containerIds, context.Cancellation);
         var places = await PlacePaths.LoadAsync(context.Db, context.Cancellation);
+        var directIds = holds.Select(hold => hold.ContainerId).ToHashSet();
 
         return new
         {
             activeHoldCount = holds.Count,
+            affectedTrayCount = affectedContainerIds.Count,
             holds = holds.Take(MostRows).Select(hold =>
             {
                 var tray = trayLabels.GetValueOrDefault(hold.ContainerId);
@@ -161,6 +165,11 @@ internal static partial class AssistantTools
                         ? new { code = info.TraceabilityCode, plant = info.Plant }
                         : new { code = bid.ToString(), plant = "Unknown plant" }),
                 };
+            }).ToList(),
+            relatedTrays = affectedContainerIds.Where(id => !directIds.Contains(id)).Take(MostRows).Select(id => new
+            {
+                tray = trayLabels.GetValueOrDefault(id),
+                place = placements.TryGetValue(id, out var placement) && placement.LocationId is { } lid ? places.GetValueOrDefault(lid) : null,
             }).ToList(),
         };
     }
@@ -252,6 +261,7 @@ internal static partial class AssistantTools
             {
                 consignment.Number,
                 consignment.Kind,
+                consignment.OverTenMiles,
                 consignment.SentTo,
                 consignment.SentOn,
                 consignment.Notes,
@@ -267,12 +277,13 @@ internal static partial class AssistantTools
             {
                 number = item.Number,
                 kind = item.Kind.ToString(),
+                overTenMiles = item.OverTenMiles,
                 sentTo = item.SentTo,
                 sentOn = item.SentOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
                 notes = item.Notes,
                 packages = item.Packages,
                 passportedPackages = item.Passported,
-                passportNeeded = ConsignmentEndpoints.PassportNeeded(item.Kind).Needed,
+                passportNeeded = ConsignmentEndpoints.PassportNeeded(item.Kind, item.OverTenMiles).Needed,
             }),
         };
     }

@@ -717,10 +717,10 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Passports))
         {
-            parts.Add("Plant health check wizard (The 14-day reminder is a planning aid. Each active nursery tray needs routine checks covering its current batches. A passport examination or hold release does not replace one. Inspection readiness shows tray labels and places, including outstanding checks elsewhere while a hold is active. Staff and owners can start from + New or a place’s page. Only the owner can start from the crop health reminder. + New and the owner’s reminder open Where are you checking? Scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
+            parts.Add("Plant health check wizard (The 14-day reminder is a planning aid. Each active nursery tray needs routine checks covering its current batches. A passport examination or hold release does not replace one. Inspection readiness shows tray labels and places, including sibling and descendant trays covered by a hold alongside outstanding checks elsewhere. Active plant health holds block moves, transfers, treatments, marking ready, tray sales, trade invoices, consignments and passport issue until the owner records inspector clearance. Staff and owners can start from + New or a place’s page. Only the owner can start from the crop health reminder.)");
             parts.Add(context.IsOwner
-                ? "Plant passports (Plant health register with Inspection readiness, Received passports, Issued passports, Consignments)"
-                : "Plant passports (Plant health register, Received passports)");
+                ? "Plant passports (Plant health register with Inspection readiness checking received passports for bought-in plants and regulated seeds, Received passports, Issued passports requiring confirmation when a recorded renewal date has passed, Consignments with a 10-mile choice for own-site moves, and Trace a batch with recursive trace-forward across descendant batches)"
+                : "Plant passports (Plant health register, Received passports for bought-in plants and regulated seeds)");
         }
 
         if (context.IsOwner)

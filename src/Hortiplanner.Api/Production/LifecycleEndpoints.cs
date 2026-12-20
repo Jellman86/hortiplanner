@@ -179,14 +179,9 @@ internal static class LifecycleEndpoints
         var placesMapEnabled = await db.IsOnAsync(NurseryFeature.PlacesMap, cancellationToken);
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
         var heldRoots = holds.SelectMany(hold => hold.BatchIds).Distinct().ToArray();
-        var heldBatchIds = heldRoots.Length == 0 ? [] : (await db.Database.SqlQuery<Guid>($"""
-            WITH RECURSIVE held AS (
-                SELECT id FROM batches WHERE id = ANY({heldRoots})
-                UNION
-                SELECT batch.id FROM batches batch JOIN held ON batch.parent_batch_id = held.id
-            )
-            SELECT id AS "Value" FROM held
-            """).ToListAsync(cancellationToken)).ToHashSet();
+        var heldBatchIds = heldRoots.Length == 0
+            ? []
+            : (await BatchAncestry.DescendantIds(db, heldRoots).ToListAsync(cancellationToken)).ToHashSet();
         var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
         var locationByContainer = placements
             .Where(pair => pair.Value.LocationId is not null)
@@ -620,9 +615,10 @@ internal static class LifecycleEndpoints
 
         var startedAt = ResolveStartedAt(activePurchase, metrics.FirstAt ?? batch.CreatedAt);
         var needsSeedPassport = batch.Purpose != BatchPurpose.PersonalUse
-            && batch.Source == BatchSource.SeedLot
-            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, null) == SeedPassportRequirement.Required
-            && !hasValidSeedPassport;
+            && !hasValidSeedPassport
+            && (batch.Source == BatchSource.BoughtIn
+                || (batch.Source == BatchSource.SeedLot
+                    && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, null) == SeedPassportRequirement.Required));
 
         return new LifecycleSummary(
             "batch", batch.Id, plant?.CommonName ?? batch.TraceabilityCode, plant?.Variety, plant?.BotanicalName,
@@ -710,13 +706,14 @@ internal static class LifecycleEndpoints
         bool ownSavedSeed = false,
         bool forSale = true)
     {
-        var missingRegulatedSeedPassport = !ownSavedSeed
-            && source == BatchSource.SeedLot
-            && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required
-            && !hasValidSeedPassport;
+        var missingReceivedPassport = !hasValidSeedPassport
+            && (source == BatchSource.BoughtIn
+                || (!ownSavedSeed
+                    && source == BatchSource.SeedLot
+                    && SeedPassportRules.Evaluate(plant?.BotanicalName, plant?.CommonName, description, notes) == SeedPassportRequirement.Required));
         var provenanceComplete = gapReason is null
             && !string.IsNullOrWhiteSpace(originCountry)
-            && !missingRegulatedSeedPassport;
+            && !missingReceivedPassport;
         var passportReady = forSale && IsPassportReady(source, plant, description, originCountry, hasValidSeedPassport, metrics, data, notes, ownSavedSeed);
         return (provenanceComplete, passportReady);
     }
@@ -739,6 +736,11 @@ internal static class LifecycleEndpoints
             || metrics.AnyNotCounted
             || metrics.GrowingNow <= 0
             || metrics.HasHealthHold)
+        {
+            return false;
+        }
+
+        if (source == BatchSource.BoughtIn && !hasValidSeedPassport)
         {
             return false;
         }

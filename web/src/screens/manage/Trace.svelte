@@ -367,7 +367,41 @@
               </span>
             </div>
           {/each}
-          {#if trace.children.length > 0}
+          {#if trace.descendants && trace.descendants.length > 0}
+            <h3>Propagated batches</h3>
+            <div class="stack tight">
+              {#each trace.descendants as descendant (descendant.id)}
+                <div class="card stack tight">
+                  <div class="row">
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={() => onChoose(descendant.id)}
+                    >
+                      {descendant.traceabilityCode}
+                    </button>
+                    <strong>
+                      {plantName(descendant.commonName, descendant.variety)}
+                    </strong>
+                    {#if Number(descendant.depth) > 1 && descendant.parentCode}
+                      <span class="muted">from {descendant.parentCode}</span>
+                    {/if}
+                  </div>
+                  <span class="muted">
+                    {descendant.notCounted
+                      ? "Growing (not counted yet)"
+                      : Number(descendant.now) > 0
+                        ? `${descendant.now} still growing`
+                        : "None left in trays"}{descendant.places.length > 0
+                      ? ` · ${descendant.places.join(", ")}`
+                      : ""}{descendant.recipients.length > 0
+                      ? ` · Went to ${descendant.recipients.join(", ")}`
+                      : ""}
+                  </span>
+                </div>
+              {/each}
+            </div>
+          {:else if trace.children.length > 0}
             <p>
               Split into batch{trace.children.length > 1 ? "es" : ""}
               {#each trace.children as child, index (child.id)}{index > 0

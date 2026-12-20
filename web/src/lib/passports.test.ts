@@ -4,6 +4,9 @@ import { issueHint, passportProblems } from "./passports";
 describe("passportProblems", () => {
   it("explains each refusal", () => {
     expect(passportProblems(409, "NotExamined")).toMatch(/Examine/);
+    expect(passportProblems(409, "AuthorisationUnconfirmed")).toMatch(
+      /authorisation is current/,
+    );
     expect(passportProblems(409, "TooMany")).toMatch(/that many/);
     expect(passportProblems(409, "Changed")).toMatch(/Part D has changed/);
     expect(passportProblems(400)).toMatch(/where the plants are going/);
@@ -28,5 +31,19 @@ describe("issueHint", () => {
       "To issue it, say where the plants are going and tick that you've examined them.",
     );
     expect(issueHint({ ...ready, quantity: 41 })).toMatch(/between 1 and 40/);
+    expect(
+      issueHint({
+        ...ready,
+        authorisationNeedsConfirmation: true,
+        authorisationConfirmed: false,
+      }),
+    ).toBe("To issue it, confirm your authorisation is current.");
+    expect(
+      issueHint({
+        ...ready,
+        authorisationNeedsConfirmation: true,
+        authorisationConfirmed: true,
+      }),
+    ).toBe("");
   });
 });

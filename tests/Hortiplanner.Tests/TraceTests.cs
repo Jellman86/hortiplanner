@@ -150,4 +150,112 @@ public sealed class TraceTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Forbidden, await GetStatusAsync(nursery.Staff, "/api/trace"));
         Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(nursery.Owner, $"/api/batches/{Guid.NewGuid()}/trace"));
     }
+
+    [Fact]
+    public async Task Tracing_from_a_supplier_passport_code_finds_multi_generation_descendants_places_and_recipients()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        settings.EnsureSuccessStatusCode();
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var house = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 2", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Rosemary", botanicalName = "Salvia rosmarinus", xylellaHost = true, protectedVariety = false })).GetProperty("id").GetGuid();
+        var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Heritage Plugs", passportRegistrationNumber = "GB-88776" })).GetProperty("id").GetGuid();
+
+        var parent = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-20), plantId = plant, quantity = 20, source = "BoughtIn", supplierId = supplier, originCountry = "GB", containerKind = "Tray", locationId = house,
+            seedPassport = new { receivedOn = DateOnly.FromDateTime(DateTime.Today.AddDays(-20)), partA = "Salvia rosmarinus", partB = "88776", partC = "SUP-TRACE-99", partD = "GB" },
+        }));
+        var parentId = parent.GetProperty("batchId").GetGuid();
+        var parentCode = parent.GetProperty("traceabilityCode").GetString()!;
+
+        var child = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-10), plantId = plant, quantity = 15, source = "Cuttings", parentBatchId = parentId, originCountry = "GB", containerKind = "Tray", locationId = house,
+        }));
+        var childId = child.GetProperty("batchId").GetGuid();
+        var childCode = child.GetProperty("traceabilityCode").GetString()!;
+
+        var grandchild = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId = plant, quantity = 12, source = "Cuttings", parentBatchId = childId, originCountry = "GB", containerKind = "Tray", locationId = house,
+        }));
+        var grandchildId = grandchild.GetProperty("batchId").GetGuid();
+        var grandchildCode = grandchild.GetProperty("traceabilityCode").GetString()!;
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/passports", new
+        {
+            passportId = Guid.NewGuid(), batchId = grandchildId, containerId = grandchild.GetProperty("containerId").GetGuid(), quantity = 6, issuedTo = "Meadowbrook Garden Centre", examined = true,
+        }));
+
+        var found = (await FindAsync(nursery.Owner, "SUP-TRACE-99")).ToHashSet();
+        Assert.Contains(parentId, found);
+        Assert.Contains(childId, found);
+        Assert.Contains(grandchildId, found);
+
+        var trace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{parentId}/trace"), Cancellation);
+        var descendants = trace.GetProperty("descendants").EnumerateArray().ToList();
+        Assert.Equal(2, descendants.Count);
+        var childEntry = descendants.Single(d => string.Equals(d.GetProperty("traceabilityCode").GetString(), childCode, StringComparison.Ordinal));
+        Assert.Equal((1, parentCode), (childEntry.GetProperty("depth").GetInt32(), childEntry.GetProperty("parentCode").GetString()));
+
+        var grandchildEntry = descendants.Single(d => string.Equals(d.GetProperty("traceabilityCode").GetString(), grandchildCode, StringComparison.Ordinal));
+        Assert.Equal((2, childCode, 12), (grandchildEntry.GetProperty("depth").GetInt32(), grandchildEntry.GetProperty("parentCode").GetString(), grandchildEntry.GetProperty("now").GetInt32()));
+        Assert.Contains(grandchildEntry.GetProperty("places").EnumerateArray(), p => p.GetString()!.Contains("Glasshouse 2", StringComparison.Ordinal));
+        Assert.Contains(grandchildEntry.GetProperty("recipients").EnumerateArray(), r => string.Equals(r.GetString(), "Meadowbrook Garden Centre", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Own_saved_seed_descendants_are_covered_by_both_holds_and_trace_forward()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Tomato", botanicalName = "Solanum lycopersicum", xylellaHost = false, protectedVariety = false })).GetProperty("id").GetGuid();
+        var supplier = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Seed Co", passportRegistrationNumber = "55443" })).GetProperty("id").GetGuid();
+
+        var parent = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-40), plantId = plant, quantity = 20, source = "BoughtIn", supplierId = supplier, originCountry = "GB", containerKind = "Tray",
+            seedPassport = new { receivedOn = DateOnly.FromDateTime(DateTime.Today.AddDays(-40)), partA = "Solanum lycopersicum", partB = "55443", partC = "SAVED-PARENT-1", partD = "GB" },
+        }));
+        var parentId = parent.GetProperty("batchId").GetGuid();
+        var parentTray = parent.GetProperty("containerId").GetGuid();
+
+        // Save own seed from the parent batch and sow it (normal UI passes parentBatchId: null, seedStockId: savedStockId).
+        var savedStockId = Json(await PostForTextAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            id = Guid.NewGuid(), description = "Saved tomato seed", plantId = plant, unit = "Packets", initialAmount = 1m, originCountry = "GB", ownSavedSeed = true, parentBatchId = parentId,
+        })).GetProperty("id").GetGuid();
+
+        var sown = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-5), plantId = plant, quantity = 15, source = "SeedLot", seedStockId = savedStockId, originCountry = "GB", containerKind = "Tray",
+        }));
+        var childId = sown.GetProperty("batchId").GetGuid();
+        var childTray = sown.GetProperty("containerId").GetGuid();
+
+        // Record an own-site consignment (without a passport) so we verify non-passported consignment destinations appear in trace-forward too.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/consignments", new
+        {
+            kind = "OwnSite", overTenMiles = false, sentTo = "South Paddock", packages = new[] { new { lines = new[] { new { containerId = childTray, batchId = childId, quantity = 5 } } } },
+        }));
+
+        var found = (await FindAsync(nursery.Owner, "SAVED-PARENT-1")).ToHashSet();
+        Assert.Contains(parentId, found);
+        Assert.Contains(childId, found);
+
+        var parentTrace = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{parentId}/trace"), Cancellation);
+        var descendant = Assert.Single(parentTrace.GetProperty("descendants").EnumerateArray());
+        Assert.Equal(childId, descendant.GetProperty("id").GetGuid());
+        Assert.Contains(descendant.GetProperty("recipients").EnumerateArray(), r => string.Equals(r.GetString(), "South Paddock", StringComparison.Ordinal));
+
+        // Putting the parent tray on hold blocks moving the saved-seed child tray too.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{parentTray}/plant-health",
+            new { eventId = Guid.NewGuid(), outcome = "Suspected", findings = "Suspected quarantine pest." }));
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
+        var bench = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Bench 1", kind = "Bench", parentId = site })).GetProperty("id").GetGuid();
+        using var moveChild = await PostAsync(nursery.Staff, $"/api/containers/{childTray}/move", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, locationId = bench });
+        Assert.Equal(HttpStatusCode.Conflict, moveChild.StatusCode);
+        Assert.Equal("PlantHealthHold", Json(await moveChild.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+    }
 }

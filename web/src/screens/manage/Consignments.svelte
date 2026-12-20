@@ -45,6 +45,7 @@
         : [],
   );
   let kind = $state<ConsignmentKind>("TradeSale");
+  let ownSiteOverTenMiles = $state<boolean | null>(null);
   let customerId = $state("");
   let sentTo = $state("");
   let sentOn = $state(isoDay(new Date()));
@@ -54,6 +55,7 @@
   let draftId = $state("");
   let examined = $state<Record<string, boolean>>({});
   let activeGrowthConfirmed = $state<Record<string, boolean>>({});
+  let authorisationConfirmed = $state<Record<string, boolean>>({});
   let findings = $state<Record<string, string>>({});
   let previews = $state<
     Record<string, { growth: boolean; draft: Schemas["PackagePassportDraft"] }>
@@ -77,10 +79,26 @@
       ? Number(invoiced.find((row) => invoicedKey(row) === tray)?.left ?? 0)
       : Number(trays.find((row) => trayKey(row) === tray)?.quantity ?? 0);
   const choice = $derived(kindChoices.find((item) => item.kind === kind)!);
+  const ownSiteNeedsPassport = $derived(
+    kind === "OwnSite" && ownSiteOverTenMiles === true,
+  );
+  const effectiveNeeded = $derived(
+    kind === "OwnSite" ? ownSiteNeedsPassport : choice.needed,
+  );
+  const effectiveWhy = $derived(
+    kind === "OwnSite"
+      ? ownSiteOverTenMiles === true
+        ? "Plants moved more than 10 miles between your own sites, or to another registered operator, need a UK plant passport."
+        : ownSiteOverTenMiles === false
+          ? "Moving plants between your own sites within 10 miles under the same registration needs no passport."
+          : "Choose whether the sites are within 10 miles under the same registration, or further apart."
+      : choice.why,
+  );
   const tooMany = $derived(overdrawn(packages, holds));
   const ready = $derived(
     packagesReady(packages) &&
       tooMany.length === 0 &&
+      (kind !== "OwnSite" || ownSiteOverTenMiles !== null) &&
       (customerId !== "" || sentTo.trim() !== ""),
   );
 
@@ -116,6 +134,7 @@
       writing = true;
       problem = "";
       kind = "TradeSale";
+      ownSiteOverTenMiles = null;
       customerId = "";
       sentTo = "";
       sentOn = isoDay(new Date());
@@ -134,6 +153,7 @@
           body: {
             id: draftId,
             kind,
+            overTenMiles: kind === "OwnSite" && ownSiteOverTenMiles === true,
             customerId: customerId || null,
             sentTo: customerId ? null : sentTo.trim(),
             sentOn,
@@ -239,25 +259,28 @@
               previewFingerprint: fingerprint,
               activeGrowthConfirmed: activeGrowthConfirmed[packageId] ?? false,
               findings: optional(findings[packageId] ?? ""),
+              authorisationConfirmed:
+                authorisationConfirmed[packageId] ?? false,
             },
           },
         );
         busy = false;
+        const refused = (error as { problem?: string } | undefined)?.problem;
         problem = response.ok
           ? ""
-          : consignmentProblem(
-              response.status,
-              (error as { problem?: string } | undefined)?.problem,
-            );
+          : consignmentProblem(response.status, refused);
         if (
           response.ok ||
-          (error as { problem?: string } | undefined)?.problem ===
-            "PassportPreviewChanged"
+          refused === "PassportPreviewChanged" ||
+          refused === "AuthorisationUnconfirmed"
         ) {
           delete previews[packageId];
         }
         await open(id);
         await load();
+        if (refused === "AuthorisationUnconfirmed") {
+          await preview(packageId);
+        }
       },
       (message) => {
         busy = false;
@@ -354,9 +377,10 @@
 
         {#if pack.lines.some((line) => line.propagatingMaterial)}
           <p class="caution">
-            Ornamental propagating material, including seeds, plugs, cuttings
-            and liners, must also travel with a separate supplier document. A
-            plant passport does not replace it.
+            Ornamental propagating material (including seeds, plugs, cuttings
+            and liners) and specified fruit or vegetable propagating material
+            must also travel with a separate supplier document. A plant passport
+            does not replace it.
           </p>
         {/if}
         {#if pack.passport}
@@ -411,6 +435,18 @@
           >
             {draft ? "Refresh the passport preview" : "Preview the passport"}
           </button>
+          {#if draft?.authorisationWarning}
+            <p class="caution">{draft.authorisationWarning}</p>
+          {/if}
+          {#if draft?.authorisationNeedsConfirmation}
+            <label class="tick">
+              <input
+                type="checkbox"
+                bind:checked={authorisationConfirmed[pack.id]}
+              />
+              I confirm our plant health authorisation is current today.
+            </label>
+          {/if}
           <label class="tick">
             <input type="checkbox" bind:checked={examined[pack.id]} />
             I've examined the plants in this package just now and they're fit to move
@@ -424,7 +460,11 @@
             />
           </label>
           <button
-            disabled={busy || !examined[pack.id] || !draft?.fingerprint}
+            disabled={busy ||
+              !examined[pack.id] ||
+              !draft?.fingerprint ||
+              (draft.authorisationNeedsConfirmation &&
+                !authorisationConfirmed[pack.id])}
             onclick={() => issue(pack.id)}
           >
             Issue its passport
@@ -463,8 +503,9 @@
     <h1>New consignment</h1>
     <p class="caution">
       If these are ornamental propagating material (including seeds, plugs,
-      cuttings or liners), prepare a separate supplier document to travel with
-      them. A passport does not replace it.
+      cuttings or liners) or specified fruit or vegetable propagating material,
+      prepare a separate supplier document to travel with them. A passport does
+      not replace it.
     </p>
     <form class="stack" onsubmit={record}>
       <fieldset class="form-card">
@@ -476,19 +517,44 @@
                 type="button"
                 class={kind === item.kind ? "" : "secondary"}
                 aria-pressed={kind === item.kind}
-                onclick={() => (kind = item.kind)}
+                onclick={() => {
+                  kind = item.kind;
+                  if (item.kind !== "OwnSite") ownSiteOverTenMiles = null;
+                }}
               >
                 {item.label}
               </button>
             {/each}
           </div>
-          <p class={choice.needed ? "card" : "muted"} role="status">
-            <strong>
-              {choice.needed
-                ? "A passport is needed."
-                : "No passport is needed."}
-            </strong>
-            {choice.why}
+          {#if kind === "OwnSite"}
+            <div class="segmented two">
+              <button
+                type="button"
+                class={ownSiteOverTenMiles === false ? "" : "secondary"}
+                aria-pressed={ownSiteOverTenMiles === false}
+                onclick={() => (ownSiteOverTenMiles = false)}
+              >
+                Within 10 miles (same registration)
+              </button>
+              <button
+                type="button"
+                class={ownSiteOverTenMiles === true ? "" : "secondary"}
+                aria-pressed={ownSiteOverTenMiles === true}
+                onclick={() => (ownSiteOverTenMiles = true)}
+              >
+                Over 10 miles (or different registration)
+              </button>
+            </div>
+          {/if}
+          <p class={effectiveNeeded ? "card" : "muted"} role="status">
+            {#if kind !== "OwnSite" || ownSiteOverTenMiles !== null}
+              <strong>
+                {effectiveNeeded
+                  ? "A passport is needed."
+                  : "No passport is needed."}
+              </strong>
+            {/if}
+            {effectiveWhy}
           </p>
         </div>
       </fieldset>

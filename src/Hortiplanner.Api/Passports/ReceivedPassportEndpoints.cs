@@ -9,7 +9,7 @@ namespace Hortiplanner.Api.Passports;
 
 internal static class ReceivedPassportEndpoints
 {
-    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut, EventType.Split];
+    private static readonly EventType[] ChangesThePlants = [EventType.PottedOn, EventType.PrickedOut];
 
     public static void MapReceivedPassportEndpoints(this IEndpointRouteBuilder app)
     {

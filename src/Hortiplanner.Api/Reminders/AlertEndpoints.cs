@@ -84,7 +84,7 @@ internal static class AlertEndpoints
         var trays = await TraysAsync(liveStock, purposes, db, clock, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
 
-        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, cancellationToken));
+        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, liveStock, purposes, cancellationToken));
 
         if (forOwner)
         {
@@ -179,14 +179,15 @@ internal static class AlertEndpoints
     {
         var alerts = new List<Alert>();
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
-        if (holds.Count > 0)
+        var heldIds = await PlantHealth.HeldContainerIdsAsync(holds, active, db, cancellationToken);
+        if (heldIds.Count > 0)
         {
             alerts.Add(new Alert(
                 "PlantHealthHold",
-                $"{Plural(holds.Count, "tray is", "trays are")} on a plant health hold",
+                $"{Plural(heldIds.Count, "tray is", "trays are")} on a plant health hold",
                 "Keep held plants isolated and check the register before moving or selling them.",
                 "register",
-                holds.Count,
+                heldIds.Count,
                 "Problem"));
         }
 
@@ -362,18 +363,17 @@ internal static class AlertEndpoints
         DateOnly today,
         bool forOwner,
         bool checkPassports,
+        List<ContainerStock> liveStock,
+        Dictionary<Guid, BatchPurpose> purposes,
         CancellationToken cancellationToken)
     {
-        var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
-        if (items.Count == 0)
-        {
-            return [];
-        }
-
-        // Never expose costs here; only stock status, sow-by dates and passport compliance are read.
-        var shaped = await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken);
-        var active = shaped.Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown).ToList();
         var alerts = new List<Alert>();
+        var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
+        var active = items.Count == 0
+            ? []
+            : (await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken))
+                .Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
+                .ToList();
 
         var dueSoon = active.Where(item => item.SowBy is { } sowBy && sowBy <= today.AddDays(30)).ToList();
         if (dueSoon.Count > 0)
@@ -392,22 +392,54 @@ internal static class AlertEndpoints
 
         if (forOwner && checkPassports)
         {
-            var missingPassport = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
-            if (missingPassport > 0)
-            {
-                alerts.Add(new Alert(
-                    "SeedPassportMissing",
-                    $"{Plural(missingPassport, "seed lot needs", "seed lots need")} a received plant passport",
-                    "These seeds are on the GB plant passport list and don't have a received passport recorded yet.",
-                    "resolve",
-                    missingPassport,
-                    "Soon"));
-            }
+            alerts.AddIfAny(await MissingPassportAlertAsync(db, active, liveStock, purposes, cancellationToken));
         }
 
         alerts.AddIfAny(SeedDetailsAlert(active));
 
         return alerts;
+    }
+
+    private static async Task<Alert?> MissingPassportAlertAsync(
+        HortiplannerDbContext db,
+        List<SeedStockReads.SeedStockResponse> active,
+        List<ContainerStock> liveStock,
+        Dictionary<Guid, BatchPurpose> purposes,
+        CancellationToken cancellationToken)
+    {
+        var missingSeedPassports = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
+        var nurseryBatchIds = liveStock
+            .Select(row => row.BatchId)
+            .Distinct()
+            .Where(id => purposes.GetValueOrDefault(id, BatchPurpose.ForSale) != BatchPurpose.PersonalUse)
+            .ToArray();
+        var missingBoughtInPassports = nurseryBatchIds.Length == 0
+            ? 0
+            : await db.Batches.AsNoTracking()
+                .Where(batch => nurseryBatchIds.Contains(batch.Id)
+                    && batch.Source == BatchSource.BoughtIn
+                    && !db.Set<ReceivedPassport>().Any(passport => passport.BatchId == batch.Id && passport.Status != ReceivedPassportStatus.NoLongerValid))
+                .CountAsync(cancellationToken);
+
+        var missingPassport = missingSeedPassports + missingBoughtInPassports;
+        if (missingPassport == 0)
+        {
+            return null;
+        }
+
+        var (title, why) = (missingBoughtInPassports, missingSeedPassports) switch
+        {
+            (> 0, > 0) => (
+                $"{Plural(missingPassport, "bought-in batch or seed lot needs", "bought-in batches and seed lots need")} a received plant passport",
+                "These bought-in plants and regulated seeds don't have a received UK plant passport recorded yet."),
+            (> 0, 0) => (
+                $"{Plural(missingBoughtInPassports, "bought-in batch needs", "bought-in batches need")} a received plant passport",
+                "Bought-in plants for planting need a received UK plant passport recorded."),
+            _ => (
+                $"{Plural(missingSeedPassports, "seed lot needs", "seed lots need")} a received plant passport",
+                "These seeds are on the GB plant passport list and don't have a received passport recorded yet."),
+        };
+        return new Alert("SeedPassportMissing", title, why, "resolve", missingPassport, "Soon");
     }
 
     private static async Task<Alert?> BatchProvenanceAlertAsync(

@@ -42,6 +42,12 @@ describe("consignments", () => {
 
   it("says why it wasn't recorded", () => {
     expect(consignmentProblem(409, "TooMany")).toMatch(/doesn't hold/);
+    expect(consignmentProblem(409, "PlantHealthHold")).toMatch(
+      /plant health hold/,
+    );
+    expect(consignmentProblem(409, "AuthorisationUnconfirmed")).toMatch(
+      /authorisation is current/,
+    );
     expect(consignmentProblem(400)).toMatch(/Say who/);
   });
 

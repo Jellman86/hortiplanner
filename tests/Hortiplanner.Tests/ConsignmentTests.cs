@@ -208,4 +208,46 @@ public sealed class ConsignmentTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, previewFingerprint = fingerprint }));
     }
+
+    [Fact]
+    public async Task Own_site_movements_over_ten_miles_require_and_issue_a_package_passport()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+
+        var nearbyId = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "OwnSite", overTenMiles = false, sentTo = "Lower Field", packages = new[] { new { lines = new[] { Line(tray, batch, 5) } } } });
+        var nearby = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{nearbyId}"), Cancellation);
+        Assert.False(nearby.GetProperty("passportNeeded").GetBoolean());
+        Assert.False(nearby.GetProperty("overTenMiles").GetBoolean());
+
+        var farId = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "OwnSite", overTenMiles = true, sentTo = "North Nursery (18 miles)", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } });
+        var far = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{farId}"), Cancellation);
+        Assert.True(far.GetProperty("passportNeeded").GetBoolean());
+        Assert.True(far.GetProperty("overTenMiles").GetBoolean());
+
+        var package = far.GetProperty("packages")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{farId}/packages/{package}/passport", new { examined = true }));
+    }
+
+    [Fact]
+    public async Task Package_passport_issue_requires_confirmation_when_authorisation_renewal_has_passed()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", authorisationRenewsOn = today.AddDays(-5), setsRenewal = true }, Cancellation);
+        settings.EnsureSuccessStatusCode();
+        var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } });
+        var package = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{id}"), Cancellation)).GetProperty("packages")[0].GetProperty("id").GetGuid();
+
+        var draft = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{id}/packages/{package}/passport-draft"), Cancellation);
+        Assert.True(draft.GetProperty("authorisationNeedsConfirmation").GetBoolean());
+
+        using var refused = await PostAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("AuthorisationUnconfirmed", Json(await refused.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, authorisationConfirmed = true }));
+    }
 }
