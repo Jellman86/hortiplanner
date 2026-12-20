@@ -162,11 +162,9 @@
     {#if sizeId && quantity}
       {#if selected?.quantityInStock != null}
         {@const total = Number(selected.quantityInStock) + quantity}
+        {@const summary = `${selected.estimated ? "about " : ""}${total.toLocaleString("en-GB")} ${total === 1 ? "pot" : "pots"}`}
         <p role="status">
-          After delivery you’ll have {selected.estimated
-            ? "about "
-            : ""}{total.toLocaleString("en-GB")}
-          {total === 1 ? "pot" : "pots"} of this size.
+          After delivery you’ll have {summary} of this size.
         </p>
       {:else}
         {#if canStart}
