@@ -7,9 +7,9 @@ Hortiplanner helps small nurseries in England and Wales keep UK Plant Passport t
 
 ## Received plant passports
 
-When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, sunflower *Helianthus*, onion, leek, runner/French/broad bean, garden pea, turnip, swede, oilseed, white mustard, sweet chestnut *Castanea*, flax, lucerne, soya or potato seed):
+When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, annual sunflower *Helianthus annuus*, onion, leek, runner/French/broad bean, garden pea, turnip, swede, oilseed, white mustard, sweet chestnut *Castanea*, flax, lucerne, soya or potato seed):
 
-- **New batch** prompts for the supplier's received UK Plant Passport fields (botanical name, supplier registration number, traceability code and ISO 3166-1 alpha-2 country of origin) across all GB regulated seeds.
+- **New batch** prompts for the supplier's received UK Plant Passport fields (botanical name, supplier registration number, traceability code where shown, and ISO 3166-1 alpha-2 country of origin) for both bought-in plants and GB regulated seeds, while staying optional at batch creation so staff aren't held up at the bench. Missing received passports for bought-in plants and regulated seeds then surface in **Needs a look**, **Missing details** and **Inspection readiness** for the owner to record.
 - Supplier invoice lines and seed stock descriptions carrying explicit plant passport blocks (such as `(PP A:...)` or `(PLANT PASSPORT ...)`) or regulated botanical names are flagged automatically as requiring a received passport, while non-regulated genera such as *Lathyrus* sweet peas avoid false alarms.
 - While Plant passports is on, **Plants** and each plant's card mark *Xylella* hosts and GB regulated seed species, the plant form keeps **Botanical name** editable when adding from search, and Hortiplanner automatically sets **Xylella host** whenever a plant has a clear botanical name on creation, editing, species linking, botanical enrichment, CSV import or MCP updates (setting **Yes** for *Coffea*, *Lavandula*, *Nerium*, *Rosmarinus*, *Olea europaea*, *Polygala myrtifolia*, *Prunus dulcis* and *Salvia rosmarinus*, **No** for clear non-hosts, and leaving only plants with missing or ambiguous botanical names such as `Salvia sp.` or `Prunus sp.` unchecked). The **Needs a look** bell surfaces missing APHA registration, crop health checks, holds, botanical names, and remaining unchecked Xylella items alongside filtered **Missing details** actions (including one-tap **Auto-fill botanical names**, **Auto-check Xylella hosts**, and bulk confirmation for non-high-risk Xylella checks). Filtering **Missing details** to **Passports**, **Botanical names**, or **Xylella checks** also opens an expandable plain-English guide explaining the legal rule, official GOV.UK and Defra links, and (for **Xylella checks**) offline photos of leaf scorch, dieback, and the meadow froghopper vector alongside APHA reporting details (`0300 1000 313`).
 - Plants linked only to a genus record (`Genus sp.`) or single-word name keep **Match to a specific species** open on their plant card so you can upgrade them later.
@@ -26,15 +26,17 @@ When issuing a UK Plant Passport (either from a tray or across a multi-package c
   - the 2-week indoor growth rule and 4-week outdoor growth rule (with active-growth confirmation where required), and
   - the 1-year growth rules for regulated *Xylella* host genera and plane trees (*Platanus*).
 - Issued passports are kept for at least 3 years and include printable labels and **Package passport previews** for single-species or multi-species packages.
-- Make sure your nursery's passport registration number and renewal date are set under **Settings** > **Nursery details**.
+- Make sure your nursery's passport registration number and renewal date are set under **Settings** > **Nursery details**. If your recorded authorisation renewal date has passed, Hortiplanner warns you and requires confirmation that your authorisation is current before issuing a tray or package passport.
+- Consignment and passport issue screens remind you that ornamental propagating material and specified fruit or vegetable propagating material also need a separate supplier document.
 
 ## Consignments and packages
 
 Under **Plant passports** > **Consignments**:
 
-1. Create a consignment for a trade buyer or distance-sale shipment and add the packages and batches going out.
-2. Hortiplanner checks automatically which items require a UK Plant Passport.
-3. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels.
+1. Create a consignment for a trade buyer, distance-sale shipment, in-person sale or movement to another of your own sites, and add the packages and batches going out.
+2. For movements to another of your own sites, choose whether the sites are within 10 miles under the same registration (no passport needed) or more than 10 miles apart or under another registration (UK Plant Passport needed).
+3. Hortiplanner checks automatically which items require a UK Plant Passport and blocks creating consignments from trays on a plant health hold.
+4. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels.
 
 ## Tray examinations and notifiable-pest holds
 
@@ -43,15 +45,21 @@ Under **Plant passports** > **Consignments**:
 - **What did you find?** Each tray, pot group, bench lot or garden bed starts as **No concerns**. Choose **Minor problem** or **I suspect a notifiable pest or disease** for affected trays and write what you saw. You can give every tray the same answer, then change any that differ. **Use this note on** copies a note to trays that still need one.
 - **Check and save.** Read the summary and save the check. Each tray gets its own examination in the register. Any tray that could not be saved stays listed so you can retry without creating duplicate examinations. You need a signal to save. Existing holds stay in place until the owner records the inspector’s clearance on the tray’s page. For a suspected notifiable pest or disease, follow the on-screen instructions to report it to APHA.
 - Minor problems show on the tray's timeline and in the **Plant health register** as "Minor problem noted, not notifiable", so they're kept apart from notifiable reports.
-- If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any descendant batches split from it, blocking passport issue and highlighting them until the owner explicitly clears the hold.
+- If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any other trays holding those batches or their descendants, blocking moves, potting on, pricking out, treatments, marking ready, tray sales, trade invoices, consignments and passport issue until the owner explicitly clears the hold. Counting, recording losses (such as destroying infected stock), adding notes and releasing the hold remain available.
+
+### Which trays still need checking?
+
+The owner’s bell and **Inspection readiness** check the current batches in each active nursery tray. A check in one greenhouse leaves other trays due. Open the crop health details to see the tray labels and places. Check the plants there using **Check plant health here**. Holds stay visible alongside checks due elsewhere.
+
+Hortiplanner uses 14 days as a reminder. This is a planning aid. Examine crops at the times appropriate to the plant and pest risk, and carry out the examination required before passport issue. A routine check records which batches were present. A clear result or minor problem counts for those batches in that tray. Issuing a passport or recording the release of a hold does not replace a routine check. Personal batches are excluded.
 
 ## Tracing and the Plant health register
 
 Both tools are owner-only:
 
-- **Trace a batch** (reached from **Production** > **Trace a batch**, from a tray, or from the register): search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including photos, corrections, examinations, and issued passports.
+- **Trace a batch** (reached from **Production** > **Trace a batch**, from a tray, or from the register): search by batch code, tray label, plant name, supplier, supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including all multi-generation descendant batches propagated from it, their remaining locations and their customers, alongside photos, corrections, examinations, and issued passports.
 - **Plant health register** (under **Plant passports** > **Plant health register**): displays your APHA professional operator authorisation banner (registration number, authorisation status, renewal date, and **Update in Nursery details** shortcut), clickable summary KPI cards (**Passports issued**, **Passports received**, **Examinations**) that jump straight to each section, quick date presets (defaulting to a 3-year inspection window), print layout without navigation, and CSV exports for APHA inspections or offline archiving.
-- **Inspection readiness** (inside **Plant passports** > **Plant health register**): runs live pre-inspection checks across operator registration and renewal dates, crop health examinations and active holds, Xylella host checks, botanical names on active growing batches, received seed passports on regulated lots (plus matched or sown seed lots needing review, without warning on unmatched non-regulated packets sitting unsown in **Seed store**), batch supplier/origin/invoice provenance (respecting confirmed own or leftover seed without an invoice), attached supplier invoice receipts, and unconfirmed seed stock balances. The **Needs a look** bell tracks the same owner compliance gaps alongside direct **Missing details** fixes, and **Send inspection checklist by email** emails a clear, sorted checklist to yourself or colleagues once outgoing mail is configured under **Settings** > **Email & alerts**.
+- **Inspection readiness** (inside **Plant passports** > **Plant health register**): runs live pre-inspection checks across operator registration and renewal dates, crop health examinations and active holds (including sibling and descendant trays covered by a hold), Xylella host checks, botanical names on active growing batches, received plant passports on both bought-in plant batches and regulated seed lots (plus matched or sown seed lots needing review, without warning on unmatched non-regulated packets sitting unsown in **Seed store**), batch supplier/origin/invoice provenance (respecting confirmed own or leftover seed without an invoice), attached supplier invoice receipts, and unconfirmed seed stock balances. The **Needs a look** bell tracks the same owner compliance gaps alongside direct **Missing details** fixes, and **Send inspection checklist by email** emails a clear, sorted checklist to yourself or colleagues once outgoing mail is configured under **Settings** > **Email & alerts**.
 
 ![Trace a batch report showing batch origin, supplier registration, received and issued passports, cost summary, and work history](../images/trace-batch-desktop-light.png)
 

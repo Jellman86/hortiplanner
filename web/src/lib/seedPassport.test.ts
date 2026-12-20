@@ -13,7 +13,6 @@ describe("evaluateSeedPassport", () => {
       ["Capsicum chinense", "Habanero chilli"],
       ["Castanea sativa", "Sweet chestnut"],
       ["Helianthus annuus", "Sunflower"],
-      ["Helianthus debilis", "Cucumber-leaf sunflower"],
       ["Allium cepa", "Onion"],
       ["Allium porrum", "Leek"],
       ["Brassica napus", "Swede"],
@@ -73,12 +72,14 @@ describe("evaluateSeedPassport", () => {
 
     for (const genus of [
       "Allium",
+      "Helianthus",
       "Solanum",
       "Brassica",
       "Phaseolus",
       "Pisum",
       "Vicia",
       "Allium sp.",
+      "Helianthus sp.",
       "Solanum spp.",
     ]) {
       expect(evaluateSeedPassport(genus, null)).toBe("NeedsReview");
@@ -88,6 +89,9 @@ describe("evaluateSeedPassport", () => {
   });
 
   it("does not raise false positives on non-regulated genera, sweet peas, or approx/spp", () => {
+    expect(
+      evaluateSeedPassport("Helianthus debilis", "Cucumber-leaf sunflower"),
+    ).toBe("NotRequired");
     expect(evaluateSeedPassport("Allium schoenoprasum", "Chives")).toBe(
       "NotRequired",
     );

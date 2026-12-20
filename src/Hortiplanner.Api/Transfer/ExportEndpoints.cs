@@ -28,6 +28,7 @@ internal static class ExportEndpoints
         Dictionary<Guid, string> Containers,
         Dictionary<Guid, string> Mothers,
         Dictionary<Guid, string?> People,
+        Dictionary<Guid, string> PotSizes,
         Dictionary<Guid, string> Places)
     {
         public static async Task<Names> LoadAsync(HortiplannerDbContext db, CancellationToken cancellationToken) => new(
@@ -37,6 +38,7 @@ internal static class ExportEndpoints
             await db.Containers.AsNoTracking().ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken),
             await db.MotherPlants.AsNoTracking().ToDictionaryAsync(mother => mother.Id, mother => mother.Name, cancellationToken),
             await db.Users.AsNoTracking().ToDictionaryAsync(user => user.Id, user => user.UserName, cancellationToken),
+            await db.PotSizes.AsNoTracking().ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken),
             await PlacePaths.LoadAsync(db, cancellationToken));
 
         public string? Supplier(Guid? id) => id is { } key ? Suppliers.GetValueOrDefault(key) : null;
@@ -118,7 +120,6 @@ internal static class ExportEndpoints
     /// <summary>Every pot size allowance ever set, with both figures for one plant.</summary>
     private static async Task<Sheet> PotSizeCostsAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken)
     {
-        var sizes = await db.PotSizes.AsNoTracking().ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken);
         var rows = await db.PotSizeCosts.AsNoTracking().OrderBy(row => row.SetAt).ThenBy(row => row.Id).ToListAsync(cancellationToken);
 
         return new("pot-size-costs", ["Pot size", "Amount typed", "Includes VAT", "VAT rate (%)", "With VAT", "Before VAT", "From", "Set by", "Set"],
@@ -127,7 +128,7 @@ internal static class ExportEndpoints
                 var each = row.CostEach is null ? null : Costs.PotAllowances.Each(row);
                 return new object?[]
                 {
-                    sizes[row.PotSizeId],
+                    names.PotSizes[row.PotSizeId],
                     row.CostEach is null ? "Taken away" : row.CostEach,
                     row.CostEach is null ? null : row.IncludesVat,
                     row.VatRate,
@@ -277,11 +278,12 @@ internal static class ExportEndpoints
                 .Select(count => new object?[] { count.EventId, count.ContainerId, count.BatchId, count.Counted }));
 
     private static async Task<Sheet> PurchasesAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
-        new("purchases", ["Bought", "Supplier", "Reference", "Item", "Quantity", "Cost before VAT", "VAT", "Paid", "Cancelled", "Notes", "Not for the nursery", "Why cancelled"],
+        new("purchases", ["Bought", "Supplier", "Reference", "Item", "Quantity", "Cost before VAT", "VAT", "Paid", "Cancelled", "Notes", "Not for the nursery", "Why cancelled", "Pot size id", "Pot size", "Pots received"],
             (await db.Purchases.AsNoTracking().Include(purchase => purchase.Lines).OrderBy(purchase => purchase.PurchasedOn).ToListAsync(cancellationToken))
                 .SelectMany(purchase => purchase.Lines.Select(line => new object?[]
                 {
                     purchase.PurchasedOn, names.Supplier(purchase.SupplierId), purchase.Reference, line.Description, line.Quantity, line.NetCost, line.Vat, purchase.PaidOn, purchase.VoidedAt != null, purchase.Notes, line.NotForNursery, purchase.VoidReason,
+                    line.StockPotSizeId, line.StockPotSizeId is { } pot ? names.PotSizes.GetValueOrDefault(pot) : null, line.PotsReceived,
                 })));
 
     private static async Task<Sheet> InvoicesAsync(HortiplannerDbContext db, Names names, CancellationToken cancellationToken) =>
@@ -326,10 +328,10 @@ internal static class ExportEndpoints
     {
         var consignments = await db.Consignments.AsNoTracking().Include(c => c.Packages).ThenInclude(package => package.Lines).OrderBy(c => c.Number).ToListAsync(cancellationToken);
 
-        return new("consignments", ["Number", "How", "To", "Sent", "Package", "Tray or pot", "Batch", "Plants", "Notes"],
+        return new("consignments", ["Number", "How", "Over 10 miles", "To", "Sent", "Package", "Tray or pot", "Batch", "Plants", "Notes"],
             consignments.SelectMany(c => c.Packages.OrderBy(package => package.Number).SelectMany(package => package.Lines.Select(line => new object?[]
             {
-                c.Number, c.Kind, c.SentTo, c.SentOn, package.Number, names.Containers.GetValueOrDefault(line.ContainerId), names.Batch(line.BatchId), line.Quantity, c.Notes,
+                c.Number, c.Kind, c.Kind == ConsignmentKind.OwnSite ? c.OverTenMiles : null, c.SentTo, c.SentOn, package.Number, names.Containers.GetValueOrDefault(line.ContainerId), names.Batch(line.BatchId), line.Quantity, c.Notes,
             }))));
     }
 

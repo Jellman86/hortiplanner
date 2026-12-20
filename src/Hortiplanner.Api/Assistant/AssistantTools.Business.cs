@@ -270,6 +270,8 @@ internal static partial class AssistantTools
                 seedStockId = line.SeedStockId,
                 notForNursery = line.NotForNursery,
                 inConsumables = line.InConsumables,
+                potSize = line.StockPotSizeName,
+                potsReceived = line.PotsReceived,
             }).ToList(),
         };
     }

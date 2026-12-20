@@ -4,7 +4,7 @@ namespace Hortiplanner.Api.Passports;
 
 /// <summary>
 /// The country of origin a passport gives (Part D), worked out when it is issued. Plants count as grown on here,
-/// and so take "GB", once they are potted on, pricked out or split here, or after two weeks under cover or four
+/// and so take "GB", once they are potted on or pricked out here, or after two weeks under cover or four
 /// weeks outside. Xylella hosts and Ceratocystis platani hosts (plane trees) take "GB" only after a year here; a
 /// plant nobody has checked for Xylella is treated as a host rather than assumed not to be one. The two and four
 /// weeks count only in active growth, which the person must confirm at issue. Plants raised here from seed
@@ -41,7 +41,7 @@ internal static class PassportOrigin
 
         if (facts.ChangedSince)
         {
-            return new(GreatBritain, "They were potted on, pricked out or split here, so they were grown on in Great Britain.");
+            return new(GreatBritain, "They were potted on or pricked out here, so they were grown on in Great Britain.");
         }
 
         var underCover = here >= UnderCover && facts.UnderCoverSince is { } since && facts.Now - since >= UnderCover;
@@ -73,7 +73,7 @@ internal static class PassportOrigin
     }
 
     /// <param name="ArrivedAt">When the plants arrived, or were sown or taken as cuttings.</param>
-    /// <param name="ChangedSince">Whether they have been potted on, pricked out or split here since.</param>
+    /// <param name="ChangedSince">Whether they have been potted on or pricked out here since.</param>
     /// <param name="UnderCoverSince">Since when the tray has been in a greenhouse, polytunnel or cold frame without a break, or null if it isn't now.</param>
     /// <param name="CeratocystisHost">Whether the plant is a plane tree, which hosts Ceratocystis platani.</param>
     internal sealed record Facts(

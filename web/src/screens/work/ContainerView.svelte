@@ -185,6 +185,16 @@
   const rest = $derived(
     container ? otherActions(container).filter(offered) : [],
   );
+  const holdBlockedActions = new Set<TrayAction>([
+    "move",
+    "potOn",
+    "prickOut",
+    "treat",
+    "ready",
+    "sold",
+  ]);
+  const actionDisabled = (item: TrayAction) =>
+    busy || (Boolean(health?.onHold) && holdBlockedActions.has(item));
   const careActionSet = new Set<TrayAction>([
     "treat",
     "note",
@@ -402,6 +412,12 @@
       viewingHistory ||
       activeTab !== "overview"
     ) {
+      return;
+    }
+
+    if (health?.onHold) {
+      problem =
+        "These plants are on a plant health hold. Keep them isolated and contact APHA before moving, selling or treating them.";
       return;
     }
 
@@ -877,7 +893,10 @@
                   <p class="tray-action-eyebrow">Likely next step</p>
                   <div class="next-actions">
                     {#each first as item (item)}
-                      <button disabled={busy} onclick={() => choose(item)}>
+                      <button
+                        disabled={actionDisabled(item)}
+                        onclick={() => choose(item)}
+                      >
                         {actionLabels[item]}
                       </button>
                     {/each}
@@ -923,7 +942,7 @@
                           {#each growActions as item (item)}
                             <button
                               class="secondary"
-                              disabled={busy}
+                              disabled={actionDisabled(item)}
                               onclick={() => choose(item)}
                             >
                               {actionLabels[item]}
@@ -939,7 +958,7 @@
                           {#each careActions as item (item)}
                             <button
                               class="secondary"
-                              disabled={busy}
+                              disabled={actionDisabled(item)}
                               onclick={() => choose(item)}
                             >
                               {actionLabels[item]}

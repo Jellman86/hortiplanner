@@ -14,7 +14,6 @@ internal static partial class SeedPassportRules
     [
         "capsicum",
         "castanea",
-        "helianthus",
     ];
 
     private static readonly string[] RegulatedSpecies =
@@ -48,6 +47,7 @@ internal static partial class SeedPassportRules
         "allium",
         "brassica",
         "glycine",
+        "helianthus",
         "linum",
         "medicago",
         "phaseolus",

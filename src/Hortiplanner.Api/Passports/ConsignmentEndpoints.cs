@@ -36,11 +36,12 @@ internal static class ConsignmentEndpoints
     }
 
     /// <summary>Whether plants going this way need a UK plant passport, and why, in words.</summary>
-    internal static (bool Needed, string Why) PassportNeeded(ConsignmentKind kind) => kind switch
+    internal static (bool Needed, string Why) PassportNeeded(ConsignmentKind kind, bool overTenMiles = false) => kind switch
     {
         ConsignmentKind.TradeSale => (true, "Plants moved to another business need a UK plant passport."),
         ConsignmentKind.DistanceSale => (true, "Plants sold at a distance (post, courier or online) need a UK plant passport, even to a home gardener."),
-        ConsignmentKind.OwnSite => (false, "Moving plants between your own sites usually needs no passport. If the sites are far apart, check with your plant health inspector."),
+        ConsignmentKind.OwnSite when overTenMiles => (true, "Plants moved more than 10 miles between your own sites, or to another registered operator, need a UK plant passport."),
+        ConsignmentKind.OwnSite => (false, "Moving plants between your own sites within 10 miles under the same registration needs no passport."),
         _ => (false, "Plants sold in person to someone who will grow them themselves need no passport."),
     };
 
@@ -56,6 +57,7 @@ internal static class ConsignmentEndpoints
                 consignment.Id,
                 consignment.Number,
                 consignment.Kind,
+                consignment.OverTenMiles,
                 consignment.SentTo,
                 consignment.SentOn,
                 Packages = consignment.Packages.Count,
@@ -63,7 +65,7 @@ internal static class ConsignmentEndpoints
             })
             .ToListAsync(cancellationToken);
 
-        return rows.ConvertAll(row => new ConsignmentSummary(row.Id, row.Number, row.Kind, row.SentTo, row.SentOn, row.Packages, PassportNeeded(row.Kind).Needed, row.Passported));
+        return rows.ConvertAll(row => new ConsignmentSummary(row.Id, row.Number, row.Kind, row.SentTo, row.SentOn, row.Packages, PassportNeeded(row.Kind, row.OverTenMiles).Needed, row.Passported, row.OverTenMiles));
     }
 
     private static async Task<IResult> GetAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) =>
@@ -92,7 +94,7 @@ internal static class ConsignmentEndpoints
             .Join(db.Invoices, line => line.InvoiceId, invoice => invoice.Id, (line, invoice) => new { line.Id, invoice.Number })
             .ToDictionaryAsync(row => row.Id, row => row.Number, cancellationToken);
 
-        var (needed, why) = PassportNeeded(consignment.Kind);
+        var (needed, why) = PassportNeeded(consignment.Kind, consignment.OverTenMiles);
 
         var propagating = new HashSet<(Guid BatchId, Guid ContainerId)>();
         foreach (var line in consignment.Packages.SelectMany(package => package.Lines))
@@ -123,7 +125,8 @@ internal static class ConsignmentEndpoints
                     line.Quantity,
                     line.InvoiceLineId is { } invoiceLine ? invoiceNumbers.GetValueOrDefault(invoiceLine) : null,
                     propagating.Contains((line.BatchId, line.ContainerId))))],
-                Combined(passports.Where(passport => passport.PackageId == package.Id).ToList())))]);
+                Combined(passports.Where(passport => passport.PackageId == package.Id).ToList())))],
+            consignment.OverTenMiles);
     }
 
     /// <summary>
@@ -176,6 +179,11 @@ internal static class ConsignmentEndpoints
         }
 
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE consignments IN EXCLUSIVE MODE", cancellationToken);
+        if (await HasHeldLineAsync(packages, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new PassportRefused("PlantHealthHold"));
+        }
+
         var number = (await db.Consignments.MaxAsync(item => (int?)item.Number, cancellationToken) ?? 0) + 1;
 
         if (!await InvoicedLeftAsync([.. packages.SelectMany(package => package).Where(line => line.InvoiceLineId is not null)], db, cancellationToken))
@@ -183,19 +191,7 @@ internal static class ConsignmentEndpoints
             return TypedResults.Conflict(new PassportRefused("TooMany"));
         }
 
-        var consignment = new Consignment
-        {
-            Id = request.Id ?? Guid.CreateVersion7(),
-            RequestFingerprint = RequestFingerprint.For(request),
-            Number = number,
-            Kind = request.Kind,
-            SentTo = sentTo,
-            CustomerId = request.CustomerId,
-            SentOn = request.SentOn ?? today,
-            Notes = Clean(request.Notes),
-            CreatedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
-        };
-
+        var consignment = NewConsignment(request, number, sentTo, today, user);
         AddPackages(consignment, packages);
 
         db.Consignments.Add(consignment);
@@ -203,6 +199,20 @@ internal static class ConsignmentEndpoints
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/consignments/{consignment.Id}", new ConsignmentAdded(consignment.Id, number));
     }
+
+    private static Consignment NewConsignment(ConsignmentRequest request, int number, string sentTo, DateOnly today, ClaimsPrincipal user) => new()
+    {
+        Id = request.Id ?? Guid.CreateVersion7(),
+        RequestFingerprint = RequestFingerprint.For(request),
+        Number = number,
+        Kind = request.Kind,
+        OverTenMiles = request.Kind == ConsignmentKind.OwnSite && request.OverTenMiles,
+        SentTo = sentTo,
+        CustomerId = request.CustomerId,
+        SentOn = request.SentOn ?? today,
+        Notes = Clean(request.Notes),
+        CreatedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
+    };
 
     /// <summary>Plants on invoices that can still go in a consignment: on an invoice not cancelled, from a tray.</summary>
     private static IQueryable<InvoiceLine> Consignable(HortiplannerDbContext db) =>
@@ -265,6 +275,26 @@ internal static class ConsignmentEndpoints
         return [.. packages.Select(package => package.Lines
             .Select(line => line.InvoiceLineId is { } id ? line with { ContainerId = invoiced[id].ContainerId!.Value, BatchId = invoiced[id].BatchId!.Value } : line)
             .ToList())];
+    }
+
+    private static async Task<bool> HasHeldLineAsync(List<List<ConsignmentLineRequest>> packages, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        await PlantHealth.LockAsync(db, cancellationToken);
+        var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        if (holds.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var group in packages.SelectMany(package => package).GroupBy(line => line.ContainerId))
+        {
+            if (await PlantHealth.CoversAsync(holds, group.Key, group.Select(line => line.BatchId), db, cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether every line not from an invoice is plants that are in that tray now.</summary>
@@ -381,7 +411,8 @@ internal static class ConsignmentEndpoints
         }
 
         var passport = DraftPassport(drafts, clock);
-        return TypedResults.Ok(new PackagePassportDraft(passport, RequestFingerprint.For(passport), []));
+        var first = drafts[0].Draft;
+        return TypedResults.Ok(new PackagePassportDraft(passport, RequestFingerprint.For(passport), [], first.AuthorisationNeedsConfirmation, first.AuthorisationWarning));
     }
 
     private static PackagePassport DraftPassport(List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts, TimeProvider clock) =>
@@ -446,7 +477,7 @@ internal static class ConsignmentEndpoints
         await store.LockPlacesAsync(cancellationToken);
         var (drafts, refused) = await DraftAllAsync(package, request.ActiveGrowthConfirmed, db, store, clock, cancellationToken);
 
-        if ((refused ?? PreviewChanged(request, drafts, clock)) is { } problem)
+        if ((refused ?? AuthorisationRefusal(request, drafts) ?? PreviewChanged(request, drafts, clock)) is { } problem)
         {
             return TypedResults.Conflict(new PassportRefused(problem));
         }
@@ -466,6 +497,10 @@ internal static class ConsignmentEndpoints
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/consignments/{id}", new { packageId });
     }
+
+    private static string? AuthorisationRefusal(PackagePassportRequest request, List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts) =>
+        drafts.Any(item => item.Draft.AuthorisationNeedsConfirmation) && !request.AuthorisationConfirmed
+            ? "AuthorisationUnconfirmed" : null;
 
     private static string? PreviewChanged(PackagePassportRequest request, List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts, TimeProvider clock) =>
         request.PreviewFingerprint is { } shown && !string.Equals(shown, RequestFingerprint.For(DraftPassport(drafts, clock)), StringComparison.Ordinal)
@@ -607,18 +642,21 @@ internal static class ConsignmentEndpoints
     /// <param name="SentTo">Who or where it went, when it isn't one of the owner's customers.</param>
     /// <param name="SentOn">The day it went, if not today.</param>
     /// <param name="Id">Made by the device, so sending it again after a lost reply finds the same consignment.</param>
-    internal sealed record ConsignmentRequest(ConsignmentKind Kind, string? SentTo, Guid? CustomerId, DateOnly? SentOn, string? Notes, IReadOnlyList<PackageRequest> Packages, Guid? Id = null);
+    internal sealed record ConsignmentRequest(ConsignmentKind Kind, string? SentTo, Guid? CustomerId, DateOnly? SentOn, string? Notes, IReadOnlyList<PackageRequest> Packages, Guid? Id = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool OverTenMiles = false);
 
     internal sealed record ConsignmentAdded(Guid Id, int Number);
 
     internal sealed record PackagePassportRequest(bool Examined, string? Findings, bool ActiveGrowthConfirmed = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewFingerprint = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewFingerprint = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AuthorisationConfirmed = false);
 
-    internal sealed record PackagePassportDraft(PackagePassport? Passport, string? Fingerprint, IReadOnlyList<string> Problems);
+    internal sealed record PackagePassportDraft(PackagePassport? Passport, string? Fingerprint, IReadOnlyList<string> Problems,
+        bool AuthorisationNeedsConfirmation = false, string? AuthorisationWarning = null);
 
     internal sealed record PassportRefused(string Problem);
 
-    internal sealed record ConsignmentSummary(Guid Id, int Number, ConsignmentKind Kind, string SentTo, DateOnly SentOn, int Packages, bool PassportNeeded, int PackagesPassported);
+    internal sealed record ConsignmentSummary(Guid Id, int Number, ConsignmentKind Kind, string SentTo, DateOnly SentOn, int Packages, bool PassportNeeded, int PackagesPassported, bool OverTenMiles = false);
 
     /// <param name="InvoiceNumber">The invoice the plants were sold on, when they'd left the tray before going.</param>
     internal sealed record PackageLineDetails(Guid BatchId, string TraceabilityCode, string PlantName, string LabelCode, int Quantity, int? InvoiceNumber = null, bool PropagatingMaterial = false);
@@ -639,5 +677,6 @@ internal static class ConsignmentEndpoints
         string? Notes,
         bool PassportNeeded,
         string Why,
-        IReadOnlyList<PackageDetails> Packages);
+        IReadOnlyList<PackageDetails> Packages,
+        bool OverTenMiles = false);
 }

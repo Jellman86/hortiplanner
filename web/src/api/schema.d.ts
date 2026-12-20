@@ -7990,6 +7990,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pot-sizes/from-purchase/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PotDelivery"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock": {
         parameters: {
             query?: never;
@@ -11606,6 +11673,7 @@ export interface components {
             sales: components["schemas"]["TraceSale"][];
             totals: components["schemas"]["TraceTotals"];
             purpose?: components["schemas"]["BatchPurpose"];
+            descendants?: null | components["schemas"]["TraceDescendant"][];
         };
         BenchSignInRequest: {
             /** Format: uuid */
@@ -11700,6 +11768,8 @@ export interface components {
             passportNeeded: boolean;
             why: string;
             packages: components["schemas"]["PackageDetails"][];
+            /** @default false */
+            overTenMiles: boolean;
         };
         /** @enum {unknown} */
         ConsignmentKind: "TradeSale" | "DistanceSale" | "InPerson" | "OwnSite";
@@ -11724,6 +11794,8 @@ export interface components {
             packages: components["schemas"]["PackageRequest"][];
             /** Format: uuid */
             id?: null | string;
+            /** @default false */
+            overTenMiles: boolean;
         };
         ConsignmentSummary: {
             /** Format: uuid */
@@ -11739,6 +11811,8 @@ export interface components {
             passportNeeded: boolean;
             /** Format: int32 */
             packagesPassported: number | string;
+            /** @default false */
+            overTenMiles: boolean;
         };
         ContainerCreated: {
             /** Format: uuid */
@@ -12408,6 +12482,9 @@ export interface components {
             needsActiveGrowthConfirmation: boolean;
             /** @default false */
             propagatingMaterial: boolean;
+            /** @default false */
+            authorisationNeedsConfirmation: boolean;
+            authorisationWarning?: null | string;
         };
         IssuePassportRequest: {
             /** Format: uuid */
@@ -12426,6 +12503,8 @@ export interface components {
             expectedPartD?: null | string;
             /** @default false */
             activeGrowthConfirmed: boolean;
+            /** @default false */
+            authorisationConfirmed: boolean;
         };
         IssueRefused: {
             problem: string;
@@ -12777,6 +12856,11 @@ export interface components {
             notForNursery: boolean;
             /** @default false */
             inConsumables: boolean;
+            /** Format: uuid */
+            stockPotSizeId?: null | string;
+            /** Format: int32 */
+            potsReceived?: null | number | string;
+            stockPotSizeName?: null | string;
         };
         LineUseRequest: {
             notForNursery: boolean;
@@ -13143,6 +13227,9 @@ export interface components {
             passport: null | components["schemas"]["PackagePassport"];
             fingerprint: null | string;
             problems: string[];
+            /** @default false */
+            authorisationNeedsConfirmation: boolean;
+            authorisationWarning?: null | string;
         };
         PackagePassportLine: {
             partA: string;
@@ -13158,6 +13245,8 @@ export interface components {
             /** @default false */
             activeGrowthConfirmed: boolean;
             previewFingerprint?: null | string;
+            /** @default false */
+            authorisationConfirmed: boolean;
         };
         PackageRequest: {
             lines: components["schemas"]["ConsignmentLineRequest"][];
@@ -13547,6 +13636,14 @@ export interface components {
             vatRate: number | string;
             each: null | components["schemas"]["MoneyPair"];
             set: boolean;
+        };
+        PotDelivery: {
+            /** Format: uuid */
+            potSizeId: string;
+            /** Format: int32 */
+            quantity: null | number | string;
+            /** @default false */
+            fromEmpty: boolean;
         };
         PotLine: {
             size: string;
@@ -14062,7 +14159,7 @@ export interface components {
             receivedOn: string;
             partA: string;
             partB: string;
-            partC: string;
+            partC: null | string;
             partD: string;
             partE?: null | string;
         };
@@ -14623,6 +14720,21 @@ export interface components {
             field: string;
             before: null | string;
             after: null | string;
+        };
+        TraceDescendant: {
+            /** Format: uuid */
+            id: string;
+            traceabilityCode: string;
+            commonName: string;
+            variety: null | string;
+            parentCode: null | string;
+            /** Format: int32 */
+            depth: number | string;
+            /** Format: int32 */
+            now: number | string;
+            notCounted: boolean;
+            places: string[];
+            recipients: string[];
         };
         TraceIssued: {
             /** Format: uuid */

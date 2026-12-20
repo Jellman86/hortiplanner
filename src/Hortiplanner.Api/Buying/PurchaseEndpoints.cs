@@ -137,13 +137,12 @@ internal static class PurchaseEndpoints
             .Select(purchase => purchase.ReplacesPurchaseId!.Value)
             .ToListAsync(cancellationToken)).ToHashSet();
 
-        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && lineIds.Contains(c.PurchaseLineId.Value))
-            .Select(c => c.PurchaseLineId!.Value).ToHashSetAsync(cancellationToken);
+        var (potNames, supplies) = await SupplyLinksAsync(purchases, lineIds, db, cancellationToken);
         var stockByLine = await db.SeedStock.AsNoTracking()
                 .Where(stock => stock.PurchaseLineId != null && lineIds.Contains(stock.PurchaseLineId.Value))
                 .ToDictionaryAsync(stock => stock.PurchaseLineId!.Value, stock => stock.Id, cancellationToken);
 
-        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine, supplies) with
+        return purchases.ConvertAll(purchase => ShapePurchase(purchase, supplierNames, supplierLogos, receipts, batchCounts, stockByLine, supplies, potNames) with
         {
             VoidedAt = purchase.VoidedAt,
             VoidedByName = purchase.VoidedBy is { } voider ? voiderNames.GetValueOrDefault(voider) : null,
@@ -152,13 +151,24 @@ internal static class PurchaseEndpoints
         });
     }
 
+    private static async Task<(Dictionary<Guid, string> PotNames, HashSet<Guid> Supplies)> SupplyLinksAsync(
+        List<Purchase> purchases, Guid[] lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var potIds = purchases.SelectMany(p => p.Lines).Select(l => l.StockPotSizeId).OfType<Guid>().Distinct().ToArray();
+        Dictionary<Guid, string> potNames = potIds.Length == 0 ? [] : await db.PotSizes.Where(p => potIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+        var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && lineIds.Contains(c.PurchaseLineId.Value))
+            .Select(c => c.PurchaseLineId!.Value).ToHashSetAsync(cancellationToken);
+        return (potNames, supplies);
+    }
+
     private static PurchaseResponse ShapePurchase(
         Purchase purchase,
         Dictionary<Guid, string> supplierNames,
         HashSet<Guid> supplierLogos,
         ILookup<Guid, ReceiptSummary> receipts,
         Dictionary<Guid, int> batchCounts,
-        Dictionary<Guid, Guid> stockByLine, HashSet<Guid> supplies)
+        Dictionary<Guid, Guid> stockByLine, HashSet<Guid> supplies, Dictionary<Guid, string> potNames)
     {
         var purchaseReceipts = receipts[purchase.Id].ToList();
         return new PurchaseResponse(
@@ -182,7 +192,8 @@ internal static class PurchaseEndpoints
                 line.Kind != PurchaseLineKind.Sundries,
                 line.Kind,
                 stockByLine.TryGetValue(line.Id, out var stockId) ? stockId : null,
-                line.NotForNursery, supplies.Contains(line.Id))).ToList(),
+                line.NotForNursery, supplies.Contains(line.Id), line.StockPotSizeId, line.PotsReceived,
+                line.StockPotSizeId is { } potId ? potNames.GetValueOrDefault(potId) : null)).ToList(),
             purchaseReceipts.ConvertAll(receipt => receipt.Id),
             supplierLogos.Contains(purchase.SupplierId),
             purchaseReceipts);
@@ -373,6 +384,11 @@ internal static class PurchaseEndpoints
         HortiplannerDbContext db,
         CancellationToken cancellationToken)
     {
+        if (purchase.Lines.Any(l => l.StockPotSizeId != null))
+        {
+            return ([], [], new PurchaseRefused("LineInUse", "Remove the pot links on this purchase before voiding it."));
+        }
+
         var lineIds = purchase.Lines.Select(line => line.Id).ToArray();
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId != null && lineIds.Contains(batch.PurchaseLineId.Value), cancellationToken))
         {
@@ -660,7 +676,7 @@ internal static class PurchaseEndpoints
     internal sealed record VoidRequest(string? Reason);
 
     /// <summary>A line as bought. <see cref="IsPlants"/> is kept for older apps: true for seed or plants.</summary>
-    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false, bool InConsumables = false);
+    internal sealed record LineResponse(Guid Id, string Description, int? Quantity, decimal NetCost, decimal Vat, int BatchCount, bool IsPlants, PurchaseLineKind Kind, Guid? SeedStockId = null, bool NotForNursery = false, bool InConsumables = false, Guid? StockPotSizeId = null, int? PotsReceived = null, string? StockPotSizeName = null);
 
     internal sealed record ParseSeedLinesRequest(IReadOnlyList<string> Descriptions);
 

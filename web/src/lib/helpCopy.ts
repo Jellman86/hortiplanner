@@ -88,7 +88,7 @@ export const helpCopy = {
     "seed-stock":
       "Check every seed packet and lot held in store before sowing.",
     potSizes:
-      "Count the pots in stock and set the cost of potting a plant into each size.",
+      "Count your pots and set the usual potting cost. In Buying, link pot deliveries to a size. Leave the number blank if you’ve already counted them.",
     consumables:
       "Add supplies such as compost and labels here or from a purchase. In Production, record an estimate or leave the amount blank. A fresh count replaces the estimate.",
     plants:
@@ -144,11 +144,11 @@ export const helpCopy = {
     issuedPassports:
       "These are the UK Plant Passports your nursery has printed for trade orders, kept here for at least three years for APHA checks.",
     plantHealthHolds:
-      "If a pest or disease is spotted during a check, you can put a tray on a plant health hold on the tray's page so those plants are not sold until an inspector clears them.",
+      "If a notifiable pest or disease is suspected during a check, putting a tray on a plant health hold isolates it and any related trays of those batches or their descendants, blocking moves, transfers, treatments, marking ready, sales, invoices, consignments and passport issue until the owner records inspector clearance.",
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     healthCheckWizard:
-      "Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
+      "Checks cover the batches in each tray. The 14-day reminder lists trays still due. Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:
@@ -160,7 +160,7 @@ export const helpCopy = {
     xylellaHost:
       "Xylella fastidiosa is a serious plant disease. Hortiplanner sets this automatically from clear botanical names against the GB high-risk host rules, and you can override it or confirm ambiguous entries so extra UK Plant Passport checks apply accurately.",
     seedPassportRule:
-      "Live plants moved for trade or distance sales always need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier. Seed saved from your own plants does not need a received supplier passport, though plants grown from it to sell still follow regular crop health checks and carry your own UK Plant Passport with origin GB.",
+      "Bought-in plants for planting always need a received UK Plant Passport, and live plants moved for trade, distance sales or own-site moves over 10 miles need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, annual sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier. Seed saved from your own plants does not need a received supplier passport, though plants grown from it to sell still follow regular crop health checks and carry your own UK Plant Passport with origin GB.",
     batchPurpose:
       "Choose whether a batch is For sale, Display or seed saving (kept on the nursery and included in crop health checks, never marked ready or sold), or Personal use (private garden stock kept out of sales, costs and commercial compliance lists).",
     ownSavedSeed:

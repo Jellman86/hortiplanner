@@ -10,6 +10,7 @@ namespace Hortiplanner.Api.Production;
 /// <summary>Physical supplies are independent of seed provenance, purchase costs and potting allowances.</summary>
 internal static class InputEndpoints
 {
+    internal sealed record PotDelivery(Guid PotSizeId, int? Quantity, bool FromEmpty = false);
     internal sealed record SupplyRequest(string Name, string Unit, decimal? Quantity);
     internal sealed record SupplyCount(decimal? Quantity, bool? Archived = null);
     internal sealed record SupplyResponse(Guid Id, string Name, string Unit, decimal? Quantity, bool Estimated, bool NeedsCount, bool Archived, SupplySource? Source);
@@ -26,6 +27,10 @@ internal static class InputEndpoints
         owner.MapPut("/{id:guid}", CountAsync).Produces(204).Produces<InputProblem>(409);
         owner.MapPost("/from-purchase/{lineId:guid}", ImportAsync).RequireFeature(NurseryFeature.Purchases)
             .Produces(204).Produces<InputProblem>(409);
+        var deliveries = app.MapGroup("/api/pot-sizes/from-purchase/{lineId:guid}")
+            .RequireAuthorization(AccountServices.OwnerPolicy).RequireFeature(NurseryFeature.Purchases);
+        deliveries.MapPost("/", ReceivePotsAsync).Produces(204).Produces<InputProblem>(409);
+        deliveries.MapDelete("/", RemoveDeliveryAsync).Produces(204);
         app.MapPost("/api/batches/{batchId:guid}/inputs", UseAsync).Produces(204).Produces<InputProblem>(409);
         app.MapPost("/api/inputs/{id:guid}/undo", UndoAsync).Produces(204);
     }
@@ -87,12 +92,11 @@ internal static class InputEndpoints
     private static async Task<IResult> ImportAsync(Guid lineId, SupplyRequest request, HortiplannerDbContext db, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(token);
-        // Same lock as changing, voiding or setting aside a purchase.
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = (SELECT purchase_id FROM purchase_lines WHERE id = {lineId}) FOR UPDATE", token);
-        if (!await db.PurchaseLines.AnyAsync(l => l.Id == lineId && !l.NotForNursery && l.Kind == PurchaseLineKind.Sundries
-            && db.Purchases.Any(p => p.Id == l.PurchaseId && p.VoidedAt == null), token))
+        var line = await LockSundriesAsync(lineId, db, token);
+        if (line is null) return TypedResults.NotFound();
+        if (line.StockPotSizeId != null)
         {
-            return TypedResults.NotFound();
+            return TypedResults.Conflict(new InputProblem("This item is already linked to Pot sizes."));
         }
 
         if (await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, token))
@@ -103,6 +107,70 @@ internal static class InputEndpoints
         var result = await CreateAsync(request, lineId, db, token);
         await tx.CommitAsync(token);
         return result;
+    }
+
+    private static async Task<PurchaseLine?> LockSundriesAsync(Guid lineId, HortiplannerDbContext db, CancellationToken token)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM purchases WHERE id = (SELECT purchase_id FROM purchase_lines WHERE id = {lineId}) FOR UPDATE", token);
+        return await db.PurchaseLines.SingleOrDefaultAsync(l => l.Id == lineId && !l.NotForNursery && l.Kind == PurchaseLineKind.Sundries
+            && db.Purchases.Any(p => p.Id == l.PurchaseId && p.VoidedAt == null), token);
+    }
+
+    // A delivery belongs to one physical count. Later recounts include those pots already.
+    private static async Task<IResult> ReceivePotsAsync(Guid lineId, PotDelivery request, HortiplannerDbContext db, CancellationToken token)
+    {
+        if (request.Quantity is <= 0 || (request.FromEmpty && request.Quantity is null)) return TypedResults.BadRequest();
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var line = await LockSundriesAsync(lineId, db, token);
+        if (line is null) return TypedResults.NotFound();
+        if (line.StockPotSizeId != null || await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, token))
+        {
+            return TypedResults.Conflict(new InputProblem("This item is already in stock. Refresh the purchase to check it."));
+        }
+
+        var size = await db.PotSizes.FromSql($"SELECT * FROM pot_sizes WHERE id = {request.PotSizeId} FOR UPDATE")
+            .SingleOrDefaultAsync(token);
+        if (size is null || size.ArchivedAt != null) return TypedResults.NotFound();
+        if (request.FromEmpty)
+        {
+            if (size.QuantityInStock != null || await db.PurchaseLines.AnyAsync(l => l.StockPotSizeId == size.Id && l.PotCountId == size.CountId, token))
+            {
+                return TypedResults.Conflict(new InputProblem("The stock count has changed. Check it before adding these pots."));
+            }
+
+            size.CountId = Guid.CreateVersion7();
+            size.QuantityInStock = 0;
+        }
+
+        if (request.Quantity is { } amount)
+        {
+            var received = await db.PurchaseLines.Where(l => l.StockPotSizeId == size.Id && l.PotCountId == size.CountId)
+                .SumAsync(l => (long?)l.PotsReceived, token);
+            if ((size.QuantityInStock ?? 0) + (received ?? 0) + amount > int.MaxValue)
+            {
+                return TypedResults.Conflict(new InputProblem("Check the number of pots or enter a fresh count for this size."));
+            }
+            line.PotCountId = size.CountId;
+            line.PotsReceived = amount;
+        }
+
+        line.StockPotSizeId = size.Id;
+        await db.SaveChangesAsync(token);
+        await tx.CommitAsync(token);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> RemoveDeliveryAsync(Guid lineId, HortiplannerDbContext db, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        var line = await LockSundriesAsync(lineId, db, token);
+        if (line is null) return TypedResults.NotFound();
+        line.StockPotSizeId = null;
+        line.PotCountId = null;
+        line.PotsReceived = null;
+        await db.SaveChangesAsync(token);
+        await tx.CommitAsync(token);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> CreateAsync(SupplyRequest request, Guid? lineId, HortiplannerDbContext db, CancellationToken token)

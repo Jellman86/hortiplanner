@@ -25,6 +25,7 @@
   let quantity = $state(1);
   let issuedTo = $state("");
   let activeGrowthConfirmed = $state(false);
+  let authorisationConfirmed = $state(false);
   let examined = $state(false);
   let findings = $state("");
   let problem = $state("");
@@ -41,6 +42,9 @@
       quantity,
       available,
       blocked: (draft?.problems.length ?? 0) > 0,
+      authorisationNeedsConfirmation:
+        draft?.authorisationNeedsConfirmation ?? false,
+      authorisationConfirmed,
     }),
   );
 
@@ -86,6 +90,7 @@
     issuedTo = "";
     examined = false;
     activeGrowthConfirmed = false;
+    authorisationConfirmed = false;
     findings = "";
     passportId = crypto.randomUUID();
     issuing = true;
@@ -121,6 +126,7 @@
               ? "GB"
               : (draft?.partD ?? null),
           activeGrowthConfirmed,
+          authorisationConfirmed,
         },
       });
 
@@ -132,7 +138,7 @@
       const reason = (error as { problem?: string } | undefined)?.problem;
       problem = passportProblems(response.status, reason);
 
-      if (reason === "Changed") {
+      if (reason === "Changed" || reason === "AuthorisationUnconfirmed") {
         await loadDraft();
       }
     } catch {
@@ -173,10 +179,20 @@
 
     {#if draft.propagatingMaterial}
       <p class="caution">
-        Ornamental propagating material, including seeds, plugs, cuttings and
-        liners, must also travel with a separate supplier document. A plant
-        passport does not replace it.
+        Ornamental propagating material (including seeds, plugs, cuttings and
+        liners) and specified fruit or vegetable propagating material must also
+        travel with a separate supplier document. A plant passport does not
+        replace it.
       </p>
+    {/if}
+    {#if draft.authorisationWarning}
+      <p class="caution">{draft.authorisationWarning}</p>
+    {/if}
+    {#if draft.authorisationNeedsConfirmation}
+      <label class="tick">
+        <input type="checkbox" bind:checked={authorisationConfirmed} />
+        I confirm our plant health authorisation is current today.
+      </label>
     {/if}
     {#if draft.needsActiveGrowthConfirmation}
       <label class="tick">

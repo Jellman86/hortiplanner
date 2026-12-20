@@ -18,8 +18,13 @@ internal sealed class PurchaseLine : IAudited
     public PurchaseLineKind Kind { get; init; } = PurchaseLineKind.Plants;
 
     /// <summary>
-    /// Bought on the invoice but not for the nursery, such as things for the family garden. The only part of a line that
-    /// can change after it is saved: it never becomes stock, and whether it counts in the money figures is a setting.
+    /// Bought on the invoice but not for the nursery, such as things for the family garden. A personal line never
+    /// becomes stock. Whether it counts in the money figures is a setting.
     /// </summary>
     public bool NotForNursery { get; set; }
+
+    /// <summary>Empty pots go into a shared size. A new physical count supersedes earlier deliveries.</summary>
+    public Guid? StockPotSizeId { get; set; }
+    public Guid? PotCountId { get; set; }
+    public int? PotsReceived { get; set; }
 }

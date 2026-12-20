@@ -633,14 +633,21 @@ internal static partial class WorkEndpoints
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
-        await store.LockAsync([id], cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
         {
             return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
         }
 
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
+
         var state = await store.GetContainerStateAsync(id, cancellationToken);
         var batchIds = state.Contents.Select(line => line.BatchId).Distinct().ToArray();
+        if (await PlantHealth.IsTrayHeldAsync(id, batchIds, db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+        }
+
         if (batchIds.Length > 0
             && await db.Batches.AsNoTracking().AnyAsync(batch => batchIds.Contains(batch.Id) && batch.Purpose != BatchPurpose.ForSale, cancellationToken))
         {
@@ -722,10 +729,30 @@ internal static partial class WorkEndpoints
     }
 
     /// <summary>A tray goes on a bench, bed or house that's still in use, never on the site as a whole.</summary>
-    private static Task<IResult> MoveAsync(Guid id, MoveRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> MoveAsync(Guid id, MoveRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await store.LockRequestAsync(request.EventId, cancellationToken);
+        if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
+        {
+            return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
+        }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
+        if (await PlantHealth.IsTrayHeldAsync(id, null, db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+        }
+
         var work = NewEvent(request.EventId, EventType.Moved, request.OccurredAt, user, id, request.LocationId);
-        return StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id)), move: true);
+        var result = await StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id)), move: true);
+        if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
     }
 
     /// <summary>Potting on or pricking out: moves plants into a new container, within the same batch.</summary>
@@ -739,16 +766,23 @@ internal static partial class WorkEndpoints
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
-        await store.LockAsync([id], cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
         {
             return repeated == AppendResult.AlreadyStored
                 ? TypedResults.Ok(await TransferCreatedAsync(request, countedSince: false, db, cancellationToken))
                 : Refused("IdInUse");
         }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
         if (!IsValidTransferRequest(request))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (await PlantHealth.IsTrayHeldAsync(id, [request.BatchId], db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
         }
 
         var locationId = request.LocationId ?? (await store.GetContainerStateAsync(id, cancellationToken)).LocationId;
@@ -928,7 +962,7 @@ internal static partial class WorkEndpoints
             () => Task.FromResult<object>(new WorkRecorded(work.Id)));
     }
 
-    private static async Task<IResult> RecordTreatmentAsync(Guid id, TreatmentRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> RecordTreatmentAsync(Guid id, TreatmentRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         if (Clean(request.Product) is not { Length: <= LongestShortText } product
             || Clean(request.Dose) is not { Length: <= LongestShortText } dose
@@ -937,7 +971,27 @@ internal static partial class WorkEndpoints
             return TypedResults.BadRequest();
         }
 
-        return await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Treated, request.OccurredAt, user, id, details: new { product, dose, area }), cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await store.LockRequestAsync(request.EventId, cancellationToken);
+        if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
+        {
+            return repeated == AppendResult.AlreadyStored ? TypedResults.Ok(new WorkRecorded(request.EventId)) : Refused("IdInUse");
+        }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync([id], cancellationToken);
+        if (await PlantHealth.IsTrayHeldAsync(id, null, db, store, cancellationToken))
+        {
+            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+        }
+
+        var result = await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Treated, request.OccurredAt, user, id, details: new { product, dose, area }), cancellationToken);
+        if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result;
     }
 
     private static async Task<IResult> RecordNoteAsync(Guid id, NoteRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)

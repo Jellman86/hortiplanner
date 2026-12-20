@@ -232,16 +232,17 @@
       : picked?.botanicalName,
   );
   const showSeedPassport = $derived(
-    source === "SeedLot" &&
-      purpose !== "PersonalUse" &&
+    purpose !== "PersonalUse" &&
       isOn("Passports") &&
-      !chosenStock?.hasValidPassport &&
-      !chosenStock?.ownSavedSeed &&
-      promptForSeedPassport(
-        seedBotanical,
-        picked?.commonName,
-        chosenStock?.description,
-      ),
+      (source === "BoughtIn" ||
+        (source === "SeedLot" &&
+          !chosenStock?.hasValidPassport &&
+          !chosenStock?.ownSavedSeed &&
+          promptForSeedPassport(
+            seedBotanical,
+            picked?.commonName,
+            chosenStock?.description,
+          ))),
   );
   const passportIncomplete = $derived(
     showSeedPassport &&
@@ -249,7 +250,7 @@
       (!supplierId ||
         !seedPassport.partA.trim().includes(" ") ||
         !seedPassport.partB.trim() ||
-        !seedPassport.partC.trim() ||
+        (source === "SeedLot" && !(seedPassport.partC ?? "").trim()) ||
         !/^[a-z]{2}$/i.test(seedPassport.partD.trim()) ||
         !seedPassport.receivedOn ||
         seedPassport.receivedOn > startedOn),
@@ -2296,6 +2297,8 @@
             sownOn={startedOn}
             hasSupplier={!!supplierId}
             disabled={busy}
+            kind={source === "BoughtIn" ? "BoughtIn" : "SeedLot"}
+            {originCountry}
           />
         {/if}
         <button

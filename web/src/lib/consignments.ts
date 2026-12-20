@@ -31,7 +31,7 @@ export const kindChoices: {
     kind: "OwnSite",
     label: "To our other site",
     needed: false,
-    why: "Moving plants between your own sites usually needs no passport. If the sites are far apart, check with your plant health inspector.",
+    why: "Moving plants between your own sites within 10 miles under the same registration needs no passport. Moves over 10 miles need a UK plant passport.",
   },
 ];
 
@@ -82,6 +82,10 @@ export function consignmentProblem(status: number, problem?: string): string {
       return "This form has already been used to record something else. Please start a new one.";
     case "TooMany":
       return "One of the trays doesn't hold that many plants now. Please check the numbers.";
+    case "PlantHealthHold":
+      return "One or more trays in this consignment are on a plant health hold. Keep them isolated and contact APHA before moving or selling them.";
+    case "AuthorisationUnconfirmed":
+      return "Confirm that your plant health authorisation is current today before issuing this passport.";
     case "NotExamined":
       return "Examine the plants in this package first, and tick to say so.";
     case "Issued":

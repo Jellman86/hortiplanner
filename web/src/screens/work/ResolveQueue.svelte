@@ -526,24 +526,38 @@
   }
 
   async function openPassportForm(item: ResolveQueueItem) {
-    if (!item.seedStockId) return;
+    if (!item.seedStockId && !item.batchId) return;
     busyId = item.id;
     problems[item.id] = "";
 
     try {
-      const [draftRes, stockRes] = await Promise.all([
-        api.GET("/api/seed-stock/{id}/received-passport-draft", {
-          params: { path: { id: item.seedStockId } },
-        }),
-        api
-          .GET("/api/seed-stock/{id}", {
+      let data: Schemas["PassportDraft"] | undefined;
+      let acquiredOn: string | null | undefined;
+      if (item.seedStockId) {
+        const [draftRes, stockRes] = await Promise.all([
+          api.GET("/api/seed-stock/{id}/received-passport-draft", {
             params: { path: { id: item.seedStockId } },
-          })
-          .catch(() => ({ data: undefined })),
-      ]);
-      const data = draftRes.data;
+          }),
+          api
+            .GET("/api/seed-stock/{id}", {
+              params: { path: { id: item.seedStockId } },
+            })
+            .catch(() => ({ data: undefined })),
+        ]);
+        data = draftRes.data;
+        acquiredOn = stockRes.data?.item?.acquiredOn;
+      } else if (item.batchId) {
+        const draftRes = await api.GET(
+          "/api/batches/{id}/received-passport-draft",
+          {
+            params: { path: { id: item.batchId } },
+          },
+        );
+        data = draftRes.data;
+        acquiredOn = item.startedAt ? isoDay(new Date(item.startedAt)) : null;
+      }
       ppSupplierId = data?.supplierId ?? item.supplierId ?? "";
-      ppReceivedOn = stockRes.data?.item?.acquiredOn ?? todayIso;
+      ppReceivedOn = acquiredOn ?? todayIso;
       ppPartA = data?.partA ?? item.botanicalName ?? "";
       ppPartB = data?.partB ?? "";
       ppPartC = data?.partC ?? item.sourceReference ?? "";
@@ -559,7 +573,7 @@
 
   async function savePassport(event: SubmitEvent, item: ResolveQueueItem) {
     event.preventDefault();
-    if (!item.seedStockId) return;
+    if (!item.seedStockId && !item.batchId) return;
 
     if (
       !ppSupplierId ||
@@ -579,8 +593,8 @@
     try {
       const { response } = await api.POST("/api/received-passports", {
         body: {
-          batchId: null,
-          seedStockId: item.seedStockId,
+          batchId: item.seedStockId ? null : (item.batchId ?? null),
+          seedStockId: item.seedStockId ?? null,
           supplierId: ppSupplierId,
           receivedOn: ppReceivedOn,
           partA: ppPartA.trim(),
@@ -1483,6 +1497,20 @@
                     Open seed details
                     <ArrowRight size={16} aria-hidden="true" />
                   </button>
+                {:else if onOpenLifecycle && item.batchId}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() =>
+                      onOpenLifecycle!({
+                        kind: "batch",
+                        id: item.batchId!,
+                      })}
+                  >
+                    Open batch
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
                 {/if}
               </div>
             </div>
@@ -1541,7 +1569,7 @@
                   </label>
                 </div>
                 <label>
-                  Part E (optional, protected zone)
+                  Part E (optional, if shown)
                   <input bind:value={ppPartE} />
                 </label>
                 <div class="row">
@@ -1578,6 +1606,20 @@
                     onclick={() => onOpenSeedStock!(item.seedStockId!)}
                   >
                     Open seed details
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                {:else if onOpenLifecycle && item.batchId}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={itemBusy}
+                    onclick={() =>
+                      onOpenLifecycle!({
+                        kind: "batch",
+                        id: item.batchId!,
+                      })}
+                  >
+                    Open batch
                     <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 {/if}

@@ -3,6 +3,8 @@ export function passportProblems(status: number, problem?: string): string {
   switch (problem) {
     case "NotExamined":
       return "Examine the plants first, and tick to say so.";
+    case "AuthorisationUnconfirmed":
+      return "Confirm that your plant health authorisation is current today before issuing this passport.";
     case "TooMany":
       return "There aren't that many in this tray now. Check the number.";
     case "Changed":
@@ -23,6 +25,8 @@ export function issueHint(state: {
   quantity: number;
   available: number;
   blocked: boolean;
+  authorisationNeedsConfirmation?: boolean;
+  authorisationConfirmed?: boolean;
 }): string {
   if (state.blocked) {
     return "Sort out what's missing above first.";
@@ -31,10 +35,16 @@ export function issueHint(state: {
   const needed = [
     state.issuedTo.trim() ? "" : "say where the plants are going",
     state.examined ? "" : "tick that you've examined them",
+    state.authorisationNeedsConfirmation && !state.authorisationConfirmed
+      ? "confirm your authorisation is current"
+      : "",
   ].filter(Boolean);
 
   if (needed.length > 0) {
-    const words = needed.join(" and ");
+    const words =
+      needed.length === 1
+        ? needed[0]
+        : `${needed.slice(0, -1).join(", ")} and ${needed[needed.length - 1]}`;
     return `To issue it, ${words}.`;
   }
 

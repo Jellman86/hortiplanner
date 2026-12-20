@@ -14,7 +14,6 @@ internal static class InspectionReadinessEndpoints
 {
     private const int MaxItemsPerCheck = 50;
     private const int RenewalWarningDays = 42;
-    private const int ExaminationStaleDays = 14;
 
     public static void MapInspectionReadinessEndpoints(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/inspection-readiness", GetAsync)
@@ -51,17 +50,17 @@ internal static class InspectionReadinessEndpoints
         var allSeedStock = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
         var shapedSeedStock = await SeedStockReads.ShapeAsync(allSeedStock, db, showCosts: false, cancellationToken);
 
-        var checks = await BuildChecksAsync(db, clock, now, today, settings, liveStock.Count > 0, activeBatches, plants, shapedSeedStock, cancellationToken);
+        var checks = await BuildChecksAsync(db, store, now, today, settings, liveStock, activeBatches, plants, shapedSeedStock, cancellationToken);
         return AssembleReport(now, settings, checks);
     }
 
     private static async Task<List<InspectionCheck>> BuildChecksAsync(
         HortiplannerDbContext db,
-        TimeProvider clock,
+        EventStore store,
         DateTimeOffset now,
         DateOnly today,
         NurserySettings settings,
-        bool hasActiveTrays,
+        List<ContainerStock> liveStock,
         List<Batch> activeBatches,
         Dictionary<Guid, Data.Plant> plants,
         List<SeedStockReads.SeedStockResponse> shapedSeedStock,
@@ -70,7 +69,7 @@ internal static class InspectionReadinessEndpoints
         var passportsOn = !settings.FeaturesOff.Contains(NurseryFeature.Passports);
         var purchasesOn = !settings.FeaturesOff.Contains(NurseryFeature.Purchases);
         var nurseryBatches = activeBatches.Where(batch => batch.Purpose != BatchPurpose.PersonalUse).ToList();
-        var hasNurseryTrays = hasActiveTrays && nurseryBatches.Count > 0;
+        var nurseryIds = nurseryBatches.Select(b => b.Id).ToHashSet();
         var activeGrowingPlantIds = nurseryBatches.Select(batch => batch.PlantId).ToHashSet();
         var personalOnlyPlantIds = activeBatches
             .Where(batch => batch.Purpose == BatchPurpose.PersonalUse && !activeGrowingPlantIds.Contains(batch.PlantId))
@@ -81,10 +80,11 @@ internal static class InspectionReadinessEndpoints
         var checks = new List<InspectionCheck> { BuildOperatorRegistrationCheck(settings, today) };
         if (passportsOn)
         {
-            checks.Add(await BuildHealthExaminationsCheckAsync(db, clock, now, hasNurseryTrays, cancellationToken));
+            var active = liveStock.Where(r => nurseryIds.Contains(r.BatchId)).ToList();
+            checks.Add(await BuildHealthExaminationsCheckAsync(db, store, now, active, cancellationToken));
             checks.Add(BuildXylellaCheck(plants.Values, activeGrowingPlantIds, personalOnlyPlantIds));
             checks.Add(BuildBotanicalNamesCheck(nurseryBatches, plants));
-            checks.Add(BuildReceivedPassportsCheck(shapedSeedStock));
+            checks.Add(await BuildReceivedPassportsCheckAsync(db, shapedSeedStock, nurseryBatches, plants, cancellationToken));
         }
 
         checks.Add(await BuildBatchProvenanceCheckAsync(db, nurseryBatches, plants, seedStockById, cancellationToken));
@@ -207,71 +207,39 @@ internal static class InspectionReadinessEndpoints
     }
 
     private static async Task<InspectionCheck> BuildHealthExaminationsCheckAsync(
-        HortiplannerDbContext db,
-        TimeProvider clock,
-        DateTimeOffset now,
-        bool hasActiveTrays,
-        CancellationToken cancellationToken)
+        HortiplannerDbContext db, EventStore store, DateTimeOffset now, List<ContainerStock> active, CancellationToken cancellationToken)
     {
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
-        if (holds.Count > 0)
+        var heldIds = await PlantHealth.HeldContainerIdsAsync(holds, active, db, cancellationToken);
+        var due = await PlantHealth.DueAsync(db, store, now, active, holds, cancellationToken);
+        var held = heldIds.Count > 0 ? await BuildHeldTraysCheckAsync(db, heldIds, cancellationToken) : null;
+        if (due.Count == 0)
         {
-            return await BuildHeldTraysCheckAsync(db, holds, cancellationToken);
+            return held ?? new InspectionCheck("health-examinations", "Crop health checks", "Pass", "Required",
+                active.Count == 0 ? "There are no active nursery trays." : "All active nursery trays have a recent routine check for the plants in them.",
+                0, "register", []);
         }
 
-        var standingExamEvents = await db.Events.AsNoTracking()
-            .Where(e => e.Type == EventType.Examined && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .OrderByDescending(e => e.OccurredAt)
-            .ThenByDescending(e => e.RecordedAt)
-            .ThenByDescending(e => e.Id)
-            .ToListAsync(cancellationToken);
-
-        var latestExam = standingExamEvents.FirstOrDefault(PlantHealth.IsRecordedExamination);
-        if (hasActiveTrays && latestExam is null)
-        {
-            return new InspectionCheck(
-                "health-examinations",
-                "Crop health checks",
-                "Warn",
-                "Required",
-                "Active trays are growing, but no routine plant health examination has been recorded yet.",
-                1,
-                "register",
-                [new InspectionCheckItem("No plant health check recorded yet", "Record a crop health check on an active tray so your examination log is current for an inspector.", null)]);
-        }
-
-        if (hasActiveTrays && latestExam is not null && now - latestExam.OccurredAt > TimeSpan.FromDays(ExaminationStaleDays))
-        {
-            var examDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(latestExam.OccurredAt, clock.LocalTimeZone).DateTime);
-            return new InspectionCheck(
-                "health-examinations",
-                "Crop health checks",
-                "Warn",
-                "Required",
-                $"The latest recorded plant health examination was on {Day(examDay)}, more than {ExaminationStaleDays} days ago.",
-                1,
-                "register",
-                [new InspectionCheckItem($"Last check on {Day(examDay)}", "Record a fresh plant health check across active growing trays before an inspection.", null)]);
-        }
-
-        var passSummary = latestExam is not null
-            ? $"No active plant health holds, and the latest examination was on {Day(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(latestExam.OccurredAt, clock.LocalTimeZone).DateTime))}."
-            : "No active plant health holds and no active trays requiring examination right now.";
-        return new InspectionCheck("health-examinations", "Crop health checks", "Pass", "Required", passSummary, 0, "register", []);
+        var items = due.Select(t => new InspectionCheckItem(t.Place ?? "No place recorded",
+            $"Check the plants in this tray. Some have no routine check here in the last {PlantHealth.ReminderDays} days.", t.Code));
+        var summary = $"{Plural(due.Count, "tray needs", "trays need")} a routine plant health check.";
+        return new InspectionCheck("health-examinations", "Crop health checks", held?.Status ?? "Warn", "Required",
+            held is null ? summary : $"{held.Summary} {summary}", heldIds.Count + due.Count, "register",
+            [.. (held?.Items ?? []).Concat(items).Take(MaxItemsPerCheck)]);
     }
 
     private static async Task<InspectionCheck> BuildHeldTraysCheckAsync(
         HortiplannerDbContext db,
-        List<PlantHealth.Hold> holds,
+        HashSet<Guid> heldContainerIds,
         CancellationToken cancellationToken)
     {
-        var containerIds = holds.Select(hold => hold.ContainerId).Distinct().ToArray();
+        var containerIds = heldContainerIds.ToArray();
         var trayCodes = await db.Containers.AsNoTracking()
             .Where(container => containerIds.Contains(container.Id))
             .ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
 
-        var holdItems = holds
-            .Select(hold => trayCodes.GetValueOrDefault(hold.ContainerId, hold.ContainerId.ToString()))
+        var holdItems = containerIds
+            .Select(id => trayCodes.GetValueOrDefault(id, id.ToString()))
             .OrderBy(code => code, StringComparer.Ordinal)
             .Take(MaxItemsPerCheck)
             .Select(code => new InspectionCheckItem(
@@ -285,8 +253,8 @@ internal static class InspectionReadinessEndpoints
             "Crop health checks",
             "Fail",
             "Required",
-            $"{Plural(holds.Count, "tray is", "trays are")} currently on a plant health hold.",
-            holds.Count,
+            $"{Plural(containerIds.Length, "tray is", "trays are")} currently on a plant health hold.",
+            containerIds.Length,
             "register",
             holdItems);
     }
@@ -389,7 +357,12 @@ internal static class InspectionReadinessEndpoints
             []);
     }
 
-    private static InspectionCheck BuildReceivedPassportsCheck(List<SeedStockReads.SeedStockResponse> shapedSeedStock)
+    private static async Task<InspectionCheck> BuildReceivedPassportsCheckAsync(
+        HortiplannerDbContext db,
+        List<SeedStockReads.SeedStockResponse> shapedSeedStock,
+        List<Batch> nurseryBatches,
+        Dictionary<Guid, Data.Plant> plants,
+        CancellationToken cancellationToken)
     {
         var active = shapedSeedStock
             .Where(item => !item.OwnSavedSeed
@@ -402,6 +375,8 @@ internal static class InspectionReadinessEndpoints
             .ThenBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        var (missingBoughtIn, boughtInSuppliers) = await LoadMissingBoughtInPassportsAsync(db, nurseryBatches, cancellationToken);
+
         var needsReview = active
             .Where(item => item.PassportRequirement == SeedPassportRequirement.NeedsReview
                 && (item.PlantId is not null || item.BatchCount > 0))
@@ -410,9 +385,11 @@ internal static class InspectionReadinessEndpoints
             .ThenBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (missingRequired.Count > 0)
+        var missingTotal = missingRequired.Count + missingBoughtIn.Count;
+        if (missingTotal > 0)
         {
-            var items = missingRequired.Select(BuildMissingPassportSeedItem)
+            var items = missingBoughtIn.Select(batch => BuildMissingPassportBoughtInItem(batch, plants, boughtInSuppliers))
+                .Concat(missingRequired.Select(BuildMissingPassportSeedItem))
                 .Concat(needsReview.Select(BuildNeedsReviewSeedItem))
                 .Take(MaxItemsPerCheck)
                 .ToList();
@@ -420,16 +397,15 @@ internal static class InspectionReadinessEndpoints
             var reviewNote = needsReview.Count > 0
                 ? $" Another {Plural(needsReview.Count, "seed lot needs", "seed lots need")} checking to confirm passport rules."
                 : string.Empty;
+            var summary = (missingBoughtIn.Count, missingRequired.Count) switch
+            {
+                ( > 0, > 0) => $"{Plural(missingBoughtIn.Count, "bought-in batch", "bought-in batches")} and {Plural(missingRequired.Count, "regulated seed lot", "regulated seed lots")} are missing a received plant passport.{reviewNote}",
+                ( > 0, 0) => $"{Plural(missingBoughtIn.Count, "bought-in plant batch is", "bought-in plant batches are")} missing a received plant passport.{reviewNote}",
+                _ => $"{Plural(missingRequired.Count, "regulated seed lot is", "regulated seed lots are")} missing a received plant passport.{reviewNote}",
+            };
 
-            return new InspectionCheck(
-                "received-passports",
-                "Received seed plant passports",
-                "Fail",
-                "Required",
-                $"{Plural(missingRequired.Count, "regulated seed lot is", "regulated seed lots are")} missing a received plant passport.{reviewNote}",
-                missingRequired.Count + needsReview.Count,
-                "seed-stock",
-                items);
+            return new InspectionCheck("received-passports", "Received plant passports", "Fail", "Required", summary,
+                missingTotal + needsReview.Count, missingBoughtIn.Count > 0 && missingRequired.Count == 0 ? "lifecycles" : "seed-stock", items);
         }
 
         if (needsReview.Count > 0)
@@ -438,18 +414,56 @@ internal static class InspectionReadinessEndpoints
             var summary = allUnmatched
                 ? $"{Plural(needsReview.Count, "seed packet needs", "seed packets need")} matching to a plant to confirm whether a received plant passport is required."
                 : $"{Plural(needsReview.Count, "seed lot needs", "seed lots need")} plant details checked to confirm whether a received plant passport is required.";
-            return new InspectionCheck(
-                "received-passports",
-                "Received seed plant passports",
-                "Warn",
-                "Required",
-                summary,
-                needsReview.Count,
-                "seed-stock",
-                needsReview.Take(MaxItemsPerCheck).Select(BuildNeedsReviewSeedItem).ToList());
+            return new InspectionCheck("received-passports", "Received plant passports", "Warn", "Required", summary,
+                needsReview.Count, "seed-stock", needsReview.Take(MaxItemsPerCheck).Select(BuildNeedsReviewSeedItem).ToList());
         }
 
-        return new InspectionCheck("received-passports", "Received seed plant passports", "Pass", "Required", "All regulated seed lots in store have a valid received plant passport on file.", 0, "seed-stock", []);
+        return new InspectionCheck("received-passports", "Received plant passports", "Pass", "Required", "All bought-in plant batches and regulated seed lots have a valid received plant passport on file.", 0, "seed-stock", []);
+    }
+
+    private static async Task<(List<Batch> Missing, Dictionary<Guid, string> Suppliers)> LoadMissingBoughtInPassportsAsync(
+        HortiplannerDbContext db,
+        List<Batch> nurseryBatches,
+        CancellationToken cancellationToken)
+    {
+        var boughtIn = nurseryBatches.Where(batch => batch.Source == BatchSource.BoughtIn).ToList();
+        var boughtInIds = boughtIn.Select(batch => batch.Id).ToArray();
+        if (boughtInIds.Length == 0)
+        {
+            return ([], []);
+        }
+
+        var withPassport = (await db.Set<ReceivedPassport>().AsNoTracking()
+            .Where(passport => passport.BatchId != null
+                && boughtInIds.Contains(passport.BatchId.Value)
+                && passport.Status != ReceivedPassportStatus.NoLongerValid)
+            .Select(passport => passport.BatchId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var missing = boughtIn
+            .Where(batch => !withPassport.Contains(batch.Id))
+            .OrderBy(batch => batch.TraceabilityCode, StringComparer.Ordinal)
+            .ToList();
+        var supplierIds = missing.Select(batch => batch.SupplierId).OfType<Guid>().Distinct().ToArray();
+        var suppliers = supplierIds.Length == 0
+            ? []
+            : await db.Suppliers.AsNoTracking()
+                .Where(supplier => supplierIds.Contains(supplier.Id))
+                .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
+        return (missing, suppliers);
+    }
+
+    private static InspectionCheckItem BuildMissingPassportBoughtInItem(
+        Batch batch,
+        Dictionary<Guid, Data.Plant> plants,
+        Dictionary<Guid, string> suppliers)
+    {
+        var plantName = plants.TryGetValue(batch.PlantId, out var plant) ? FormatPlantName(plant) : batch.TraceabilityCode;
+        var supplierName = batch.SupplierId is { } sid ? suppliers.GetValueOrDefault(sid) : null;
+        return new(
+            plantName,
+            $"Bought-in plants require a received GB plant passport{(supplierName is not null ? $" from {supplierName}" : string.Empty)}. Record it under Missing details or on the batch.",
+            batch.TraceabilityCode);
     }
 
     private static InspectionCheckItem BuildMissingPassportSeedItem(SeedStockReads.SeedStockResponse item) =>

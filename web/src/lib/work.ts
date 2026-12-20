@@ -300,6 +300,8 @@ export function outcomeProblem(outcome: Outcome, url = ""): string {
           return "That seed stock is already finished or discarded. Choose another packet or check Seed stock.";
         case "ExceedsRemainingSeed":
           return "That seed lot doesn't have enough remaining seed recorded for that sowing. Confirm the balance or record it as unmeasured.";
+        case "PlantHealthHold":
+          return "These plants are on a plant health hold. Keep them isolated and contact APHA before moving, selling or treating them.";
         case "NotForSale":
           if (url.endsWith("/sold")) {
             return "Display, seed saving and personal use batches cannot be sold. Edit the batch purpose first if you want to offer these plants for sale.";

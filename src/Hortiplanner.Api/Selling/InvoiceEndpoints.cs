@@ -4,6 +4,7 @@ using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Labels;
+using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -106,6 +107,11 @@ internal static class InvoiceEndpoints
         }
 
         var number = await NextNumberAsync(db, cancellationToken);
+        if (await HasHeldStockAsync(request.Lines, db, cancellationToken))
+        {
+            return TypedResults.Conflict(new IssueRefused("PlantHealthHold", PlantHealth.HoldProblem));
+        }
+
         var sold = await TakeFromStockAsync(request.Lines, user, store, clock, cancellationToken);
 
         if (sold is { Result: not AppendResult.Stored })
@@ -127,6 +133,32 @@ internal static class InvoiceEndpoints
         var batchIds = lines.Select(line => line.BatchId).OfType<Guid>().Distinct().ToArray();
         return batchIds.Length > 0
             && await db.Batches.AsNoTracking().AnyAsync(batch => batchIds.Contains(batch.Id) && batch.Purpose != BatchPurpose.ForSale, cancellationToken);
+    }
+
+    private static async Task<bool> HasHeldStockAsync(IReadOnlyList<InvoiceLineRequest> lines, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var stockLines = lines.Where(line => line.ContainerId is not null && line.BatchId is not null).ToList();
+        if (stockLines.Count == 0)
+        {
+            return false;
+        }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
+        if (holds.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var group in stockLines.GroupBy(line => line.ContainerId!.Value))
+        {
+            if (await PlantHealth.CoversAsync(holds, group.Key, group.Select(line => line.BatchId!.Value), db, cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Invoice BuildInvoice(

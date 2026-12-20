@@ -19,7 +19,6 @@ namespace Hortiplanner.Api.Reminders;
 internal static class AlertEndpoints
 {
     private const int RenewalWarningDays = 42;
-    private const int ExaminationStaleDays = 14;
     private const int ReadyTooLongDays = 28;
     internal const int UncountedTooLongDays = 21;
     private const int JobLateDays = 2;
@@ -54,7 +53,6 @@ internal static class AlertEndpoints
         var off = settings.FeaturesOff;
         var liveStock = await store.GetStockAsync(cancellationToken);
         var purposes = await LoadActiveBatchPurposesAsync(liveStock, db, cancellationToken);
-        var hasNurseryActiveTrays = liveStock.Any(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse);
         var passportsOn = !off.Contains(NurseryFeature.Passports);
 
         if (forOwner)
@@ -62,7 +60,8 @@ internal static class AlertEndpoints
             alerts.AddIfAny(await BackupsAsync(db, clock, cancellationToken));
             if (passportsOn)
             {
-                alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, hasNurseryActiveTrays, cancellationToken));
+                var active = liveStock.Where(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse).ToList();
+                alerts.AddRange(await PlantHealthAlertsAsync(db, store, settings, clock, today, active, cancellationToken));
             }
         }
 
@@ -85,7 +84,7 @@ internal static class AlertEndpoints
         var trays = await TraysAsync(liveStock, purposes, db, clock, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
 
-        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, cancellationToken));
+        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, liveStock, purposes, cancellationToken));
 
         if (forOwner)
         {
@@ -171,35 +170,41 @@ internal static class AlertEndpoints
 
     private static async Task<List<Alert>> PlantHealthAlertsAsync(
         HortiplannerDbContext db,
+        EventStore store,
         NurserySettings settings,
         TimeProvider clock,
         DateOnly today,
-        bool hasActiveTrays,
+        List<ContainerStock> active,
         CancellationToken cancellationToken)
     {
         var alerts = new List<Alert>();
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
-        if (holds.Count > 0)
+        var heldIds = await PlantHealth.HeldContainerIdsAsync(holds, active, db, cancellationToken);
+        if (heldIds.Count > 0)
         {
             alerts.Add(new Alert(
                 "PlantHealthHold",
-                $"{Plural(holds.Count, "tray is", "trays are")} on a plant health hold",
+                $"{Plural(heldIds.Count, "tray is", "trays are")} on a plant health hold",
                 "Keep held plants isolated and check the register before moving or selling them.",
                 "register",
-                holds.Count,
+                heldIds.Count,
                 "Problem"));
         }
 
-        if (hasActiveTrays)
+        if (active.Count > 0)
         {
             alerts.AddIfAny(OperatorRegistrationAlert(settings));
         }
 
         alerts.AddIfAny(RenewalAlert(settings, today));
 
-        if (hasActiveTrays && holds.Count == 0)
+        var due = await PlantHealth.DueAsync(db, store, clock.GetUtcNow(), active, holds, cancellationToken);
+        if (due.Count > 0)
         {
-            alerts.AddIfAny(await CropHealthCheckAlertAsync(db, clock, cancellationToken));
+            var places = due.Select(t => t.Place ?? t.Code).Distinct(StringComparer.OrdinalIgnoreCase).Take(3);
+            alerts.Add(new Alert("CropHealthCheckDue", $"{Plural(due.Count, "tray needs", "trays need")} a crop health check",
+                $"Check {string.Join(", ", places)}. These trays have plants without a routine check in the last {PlantHealth.ReminderDays} days.",
+                "register", due.Count, "Soon"));
         }
 
         return alerts;
@@ -248,41 +253,6 @@ internal static class AlertEndpoints
                 : $"It's due on {Day(date)}, which is in {Plural(days, "day", "days")}. Book the inspection, and once it's renewed, add the next date in Nursery details.";
 
         return new Alert("Authorisation", "Your plant health authorisation needs renewing", why, "nursery", 1, days < 0 ? "Problem" : "Soon");
-    }
-
-    private static async Task<Alert?> CropHealthCheckAlertAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
-    {
-        var standingExamEvents = await db.Events.AsNoTracking()
-            .Where(e => e.Type == EventType.Examined && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .OrderByDescending(e => e.OccurredAt)
-            .ThenByDescending(e => e.RecordedAt)
-            .ThenByDescending(e => e.Id)
-            .ToListAsync(cancellationToken);
-
-        var latestExam = standingExamEvents.FirstOrDefault(PlantHealth.IsRecordedExamination);
-        if (latestExam is null)
-        {
-            return new Alert(
-                "CropHealthCheckDue",
-                "No crop health check recorded yet",
-                "Active trays are growing, but no routine plant health examination has been recorded yet. Choose Check plant health to start a check.",
-                "register",
-                1,
-                "Soon");
-        }
-
-        if (clock.GetUtcNow() - latestExam.OccurredAt <= TimeSpan.FromDays(ExaminationStaleDays))
-        {
-            return null;
-        }
-
-        return new Alert(
-            "CropHealthCheckDue",
-            "Your crop health check is overdue",
-            $"The latest routine plant health examination was over {ExaminationStaleDays} days ago. Choose Check plant health to start a fresh check.",
-            "register",
-            1,
-            "Soon");
     }
 
     private static async Task<Alert?> NoCostAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
@@ -393,18 +363,17 @@ internal static class AlertEndpoints
         DateOnly today,
         bool forOwner,
         bool checkPassports,
+        List<ContainerStock> liveStock,
+        Dictionary<Guid, BatchPurpose> purposes,
         CancellationToken cancellationToken)
     {
-        var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
-        if (items.Count == 0)
-        {
-            return [];
-        }
-
-        // Never expose costs here; only stock status, sow-by dates and passport compliance are read.
-        var shaped = await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken);
-        var active = shaped.Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown).ToList();
         var alerts = new List<Alert>();
+        var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
+        var active = items.Count == 0
+            ? []
+            : (await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken))
+                .Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
+                .ToList();
 
         var dueSoon = active.Where(item => item.SowBy is { } sowBy && sowBy <= today.AddDays(30)).ToList();
         if (dueSoon.Count > 0)
@@ -423,22 +392,54 @@ internal static class AlertEndpoints
 
         if (forOwner && checkPassports)
         {
-            var missingPassport = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
-            if (missingPassport > 0)
-            {
-                alerts.Add(new Alert(
-                    "SeedPassportMissing",
-                    $"{Plural(missingPassport, "seed lot needs", "seed lots need")} a received plant passport",
-                    "These seeds are on the GB plant passport list and don't have a received passport recorded yet.",
-                    "resolve",
-                    missingPassport,
-                    "Soon"));
-            }
+            alerts.AddIfAny(await MissingPassportAlertAsync(db, active, liveStock, purposes, cancellationToken));
         }
 
         alerts.AddIfAny(SeedDetailsAlert(active));
 
         return alerts;
+    }
+
+    private static async Task<Alert?> MissingPassportAlertAsync(
+        HortiplannerDbContext db,
+        List<SeedStockReads.SeedStockResponse> active,
+        List<ContainerStock> liveStock,
+        Dictionary<Guid, BatchPurpose> purposes,
+        CancellationToken cancellationToken)
+    {
+        var missingSeedPassports = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
+        var nurseryBatchIds = liveStock
+            .Select(row => row.BatchId)
+            .Distinct()
+            .Where(id => purposes.GetValueOrDefault(id, BatchPurpose.ForSale) != BatchPurpose.PersonalUse)
+            .ToArray();
+        var missingBoughtInPassports = nurseryBatchIds.Length == 0
+            ? 0
+            : await db.Batches.AsNoTracking()
+                .Where(batch => nurseryBatchIds.Contains(batch.Id)
+                    && batch.Source == BatchSource.BoughtIn
+                    && !db.Set<ReceivedPassport>().Any(passport => passport.BatchId == batch.Id && passport.Status != ReceivedPassportStatus.NoLongerValid))
+                .CountAsync(cancellationToken);
+
+        var missingPassport = missingSeedPassports + missingBoughtInPassports;
+        if (missingPassport == 0)
+        {
+            return null;
+        }
+
+        var (title, why) = (missingBoughtInPassports, missingSeedPassports) switch
+        {
+            ( > 0, > 0) => (
+                $"{Plural(missingPassport, "bought-in batch or seed lot needs", "bought-in batches and seed lots need")} a received plant passport",
+                "These bought-in plants and regulated seeds don't have a received UK plant passport recorded yet."),
+            ( > 0, 0) => (
+                $"{Plural(missingBoughtInPassports, "bought-in batch needs", "bought-in batches need")} a received plant passport",
+                "Bought-in plants for planting need a received UK plant passport recorded."),
+            _ => (
+                $"{Plural(missingSeedPassports, "seed lot needs", "seed lots need")} a received plant passport",
+                "These seeds are on the GB plant passport list and don't have a received passport recorded yet."),
+        };
+        return new Alert("SeedPassportMissing", title, why, "resolve", missingPassport, "Soon");
     }
 
     private static async Task<Alert?> BatchProvenanceAlertAsync(
