@@ -503,7 +503,7 @@ internal static class ResolveQueueEndpoints
             ? []
             : await db.Containers.AsNoTracking().Where(c => containerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.LabelCode, cancellationToken);
         var traysByBatch = context.LiveStock.GroupBy(row => row.BatchId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)[.. g.Select(r => trayCodes.GetValueOrDefault(r.ContainerId)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+            .ToDictionary(g => g.Key, g => g.Select(r => trayCodes.GetValueOrDefault(r.ContainerId)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList());
 
         return missing.ConvertAll(batch =>
         {

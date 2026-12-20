@@ -664,6 +664,21 @@ public sealed class PassportTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Created, issuedNormally.StatusCode);
     }
 
+    private static async Task<Guid> StartBoughtInBatchAsync(HttpClient client, Guid plant, Guid supplier, int quantity, string purpose = "ForSale", object? seedPassport = null) =>
+        Json(await PostForTextAsync(client, "/api/batches", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = plant,
+            quantity,
+            source = "BoughtIn",
+            purpose,
+            supplierId = supplier,
+            originCountry = "GB",
+            containerKind = "Tray",
+            seedPassport,
+        })).GetProperty("batchId").GetGuid();
+
     [Fact]
     public async Task Bought_in_batches_track_received_passports_across_start_readiness_alerts_and_resolve_queue()
     {
@@ -672,22 +687,11 @@ public sealed class PassportTests(PostgresFixture database)
         var supplier = await AddAsync(nursery.Staff, "/api/suppliers", new { name = "Plug Growers Ltd", passportRegistrationNumber = "112233" });
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        var withPassport = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
-        {
-            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 20, source = "BoughtIn", supplierId = supplier, originCountry = "GB", containerKind = "Tray",
-            seedPassport = new { receivedOn = today, partA = "Lavandula angustifolia", partB = "112233", partC = (string?)null, partD = "GB" },
-        })).GetProperty("batchId").GetGuid();
+        var withPassport = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 20, seedPassport: new { receivedOn = today, partA = "Lavandula angustifolia", partB = "112233", partC = (string?)null, partD = "GB" });
         Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/received-passports?batchId={withPassport}"), Cancellation)).EnumerateArray());
 
-        _ = await PostForTextAsync(nursery.Staff, "/api/batches", new
-        {
-            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 5, source = "BoughtIn", purpose = "PersonalUse", supplierId = supplier, originCountry = "GB", containerKind = "Tray",
-        });
-
-        var missingBatch = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
-        {
-            eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 30, source = "BoughtIn", supplierId = supplier, originCountry = "GB", containerKind = "Tray",
-        })).GetProperty("batchId").GetGuid();
+        _ = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 5, purpose: "PersonalUse");
+        var missingBatch = await StartBoughtInBatchAsync(nursery.Staff, plant, supplier, 30);
 
         var readiness = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
         var receivedCheck = readiness.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "received-passports", StringComparison.Ordinal));
@@ -702,7 +706,13 @@ public sealed class PassportTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/received-passports", new
         {
-            batchId = missingBatch, supplierId = supplier, receivedOn = today, partA = "Lavandula angustifolia", partB = "112233", partC = "PLUG-77", partD = "GB",
+            batchId = missingBatch,
+            supplierId = supplier,
+            receivedOn = today,
+            partA = "Lavandula angustifolia",
+            partB = "112233",
+            partC = "PLUG-77",
+            partD = "GB",
         }));
 
         var afterReadiness = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);

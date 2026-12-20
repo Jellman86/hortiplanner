@@ -57,12 +57,9 @@ internal static class PlantHealth
         }
 
         var affectedBatches = (await BatchAncestry.DescendantIds(db, heldBatches).ToListAsync(token)).ToHashSet();
-        foreach (var row in active)
+        foreach (var containerId in active.Where(row => affectedBatches.Contains(row.BatchId)).Select(row => row.ContainerId))
         {
-            if (affectedBatches.Contains(row.BatchId))
-            {
-                heldContainers.Add(row.ContainerId);
-            }
+            heldContainers.Add(containerId);
         }
 
         return heldContainers;

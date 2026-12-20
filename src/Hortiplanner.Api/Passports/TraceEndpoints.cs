@@ -107,15 +107,17 @@ internal static class TraceEndpoints
             .Where(passport => passport.SeedStockId != null && fromSupplier.Contains(passport.SupplierId))
             .Select(passport => passport.SeedStockId!.Value);
 
-        var sourceRoots = await db.Batches.AsNoTracking()
+        var byBatch = db.Batches.AsNoTracking()
             .Where(batch => receivedCode.Contains(batch.Id)
-                || (batch.SeedStockId != null && stockReceivedCode.Contains(batch.SeedStockId.Value))
-                || (batch.SupplierId != null && fromSupplier.Contains(batch.SupplierId.Value))
                 || receivedFromSupplier.Contains(batch.Id)
-                || (batch.SeedStockId != null && stockFromSupplier.Contains(batch.SeedStockId.Value)))
-            .Select(batch => batch.Id)
-            .Distinct()
-            .ToArrayAsync(cancellationToken);
+                || (batch.SupplierId != null && fromSupplier.Contains(batch.SupplierId.Value)))
+            .Select(batch => batch.Id);
+        var byStock = db.Batches.AsNoTracking()
+            .Where(batch => batch.SeedStockId != null
+                && (stockReceivedCode.Contains(batch.SeedStockId.Value)
+                    || stockFromSupplier.Contains(batch.SeedStockId.Value)))
+            .Select(batch => batch.Id);
+        var sourceRoots = await byBatch.Union(byStock).ToArrayAsync(cancellationToken);
         var affected = sourceRoots.Length == 0 ? [] : await BatchAncestry.DescendantIds(db, sourceRoots).ToListAsync(cancellationToken);
         return (sourceRoots, affected);
     }
@@ -208,10 +210,11 @@ internal static class TraceEndpoints
             .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
             {
                 batch.Id,
-                EffectiveParentId = batch.ParentBatchId
-                    ?? (batch.SeedStockId != null
+                EffectiveParentId = batch.ParentBatchId.HasValue
+                    ? batch.ParentBatchId
+                    : batch.SeedStockId != null
                         ? db.SeedStock.Where(stock => stock.Id == batch.SeedStockId).Select(stock => stock.ParentBatchId).FirstOrDefault()
-                        : null),
+                        : null,
                 batch.TraceabilityCode,
                 batch.CreatedAt,
                 plant.CommonName,
@@ -242,7 +245,7 @@ internal static class TraceEndpoints
         return ordered;
     }
 
-    private static async Task<Dictionary<Guid, IReadOnlyList<string>>> LoadDescendantRecipientsAsync(
+    private static async Task<Dictionary<Guid, List<string>>> LoadDescendantRecipientsAsync(
         Guid[] descendantIds, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         var passportRecipients = await db.IssuedPassports.AsNoTracking()
@@ -261,7 +264,9 @@ internal static class TraceEndpoints
             .ToListAsync(cancellationToken);
         return passportRecipients.Concat(invoiceRecipients).Concat(consignmentRecipients)
             .GroupBy(row => row.BatchId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(row => row.Recipient).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)]);
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(row => row.Recipient).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>Where the batch came from: its plant, source, supplier and purchase, and the batches either side of it.</summary>

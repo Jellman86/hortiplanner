@@ -92,8 +92,14 @@ public sealed class NeedsALookTests(PostgresFixture database)
             var locationId = await AddAsync(nursery.Owner, "/api/locations", new { name, kind = "Greenhouse", parentId = site });
             return Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
             {
-                eventId = Guid.NewGuid(), occurredAt = clock.GetUtcNow(), locationId, plantId = plant, quantity = 10,
-                source = "SeedLot", originCountry = "GB", containerKind = "Tray",
+                eventId = Guid.NewGuid(),
+                occurredAt = clock.GetUtcNow(),
+                locationId,
+                plantId = plant,
+                quantity = 10,
+                source = "SeedLot",
+                originCountry = "GB",
+                containerKind = "Tray",
             })).GetProperty("containerId").GetGuid();
         }
 

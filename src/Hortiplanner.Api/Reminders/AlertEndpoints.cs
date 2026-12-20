@@ -429,10 +429,10 @@ internal static class AlertEndpoints
 
         var (title, why) = (missingBoughtInPassports, missingSeedPassports) switch
         {
-            (> 0, > 0) => (
+            ( > 0, > 0) => (
                 $"{Plural(missingPassport, "bought-in batch or seed lot needs", "bought-in batches and seed lots need")} a received plant passport",
                 "These bought-in plants and regulated seeds don't have a received UK plant passport recorded yet."),
-            (> 0, 0) => (
+            ( > 0, 0) => (
                 $"{Plural(missingBoughtInPassports, "bought-in batch needs", "bought-in batches need")} a received plant passport",
                 "Bought-in plants for planting need a received UK plant passport recorded."),
             _ => (

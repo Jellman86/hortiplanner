@@ -399,8 +399,8 @@ internal static class InspectionReadinessEndpoints
                 : string.Empty;
             var summary = (missingBoughtIn.Count, missingRequired.Count) switch
             {
-                (> 0, > 0) => $"{Plural(missingBoughtIn.Count, "bought-in batch", "bought-in batches")} and {Plural(missingRequired.Count, "regulated seed lot", "regulated seed lots")} are missing a received plant passport.{reviewNote}",
-                (> 0, 0) => $"{Plural(missingBoughtIn.Count, "bought-in plant batch is", "bought-in plant batches are")} missing a received plant passport.{reviewNote}",
+                ( > 0, > 0) => $"{Plural(missingBoughtIn.Count, "bought-in batch", "bought-in batches")} and {Plural(missingRequired.Count, "regulated seed lot", "regulated seed lots")} are missing a received plant passport.{reviewNote}",
+                ( > 0, 0) => $"{Plural(missingBoughtIn.Count, "bought-in plant batch is", "bought-in plant batches are")} missing a received plant passport.{reviewNote}",
                 _ => $"{Plural(missingRequired.Count, "regulated seed lot is", "regulated seed lots are")} missing a received plant passport.{reviewNote}",
             };
 
