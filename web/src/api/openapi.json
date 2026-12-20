@@ -6271,6 +6271,70 @@
         }
       }
     },
+    "/api/pot-sizes/from-purchase/{lineId}": {
+      "post": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PotDelivery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "InputEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/seed-stock": {
       "get": {
         "tags": [
@@ -15755,6 +15819,28 @@
           "inConsumables": {
             "type": "boolean",
             "default": false
+          },
+          "stockPotSizeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "potsReceived": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stockPotSizeName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19022,6 +19108,32 @@
           },
           "set": {
             "type": "boolean"
+          }
+        }
+      },
+      "PotDelivery": {
+        "required": [
+          "potSizeId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "potSizeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromEmpty": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -717,7 +717,7 @@ internal static partial class AssistantEndpoints
 
         if (!off.Contains(NurseryFeature.Passports))
         {
-            parts.Add("Plant health check wizard (Staff and owners can start from + New or a place’s page. Only the owner can start from the crop health reminder. + New and the owner’s reminder open Where are you checking? Scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
+            parts.Add("Plant health check wizard (The 14-day reminder is a planning aid. Each active nursery tray needs routine checks covering its current batches. A passport examination or hold release does not replace one. Inspection readiness shows tray labels and places, including outstanding checks elsewhere while a hold is active. Staff and owners can start from + New or a place’s page. Only the owner can start from the crop health reminder. + New and the owner’s reminder open Where are you checking? Scan or choose places with trays and include benches inside them. Check plant health here on a place opens What did you find? directly. Edit the findings and choose Check and save. Each tray gets one examination and any failed saves can be retried with a signal.)");
             parts.Add(context.IsOwner
                 ? "Plant passports (Plant health register with Inspection readiness, Received passports, Issued passports, Consignments)"
                 : "Plant passports (Plant health register, Received passports)");
@@ -745,7 +745,7 @@ internal static partial class AssistantEndpoints
         nursery.Add("Nursery overview totals open the relevant records. Seed store has Consumables and Pot sizes, with a quiet link to consumables needing a count. Enter a fresh count there to replace an estimate. Older uses stay in the history.");
         if (!off.Contains(NurseryFeature.Purchases))
         {
-            nursery.Add("Record work also offers Supplier invoice. Buying, Purchases, Overview offers Add to Consumables once per nursery sundries line. Enter the unit used when growing. Supplies can have a different invoice and supplier from the seed.");
+            nursery.Add("Record work also offers Supplier invoice. Buying, Purchases, Overview offers Add to Consumables or Add to Pot sizes once per nursery sundries line. Choose a size and enter individual pots delivered, or leave the number blank to link only. Remove pot link reverses additions since the latest count. Pot use draws on shared stock by size and cannot identify a particular delivery. Enter the unit used when growing. Supplies can have a different invoice and supplier from the seed.");
         }
         parts.Add($"Nursery & More ({string.Join(", ", nursery)})");
 

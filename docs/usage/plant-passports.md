@@ -45,6 +45,12 @@ Under **Plant passports** > **Consignments**:
 - Minor problems show on the tray's timeline and in the **Plant health register** as "Minor problem noted, not notifiable", so they're kept apart from notifiable reports.
 - If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any descendant batches split from it, blocking passport issue and highlighting them until the owner explicitly clears the hold.
 
+### Which trays still need checking?
+
+The owner’s bell and **Inspection readiness** check the current batches in each active nursery tray. A check in one greenhouse leaves other trays due. Open the crop health details to see the tray labels and places. Check the plants there using **Check plant health here**. Holds stay visible alongside checks due elsewhere.
+
+Hortiplanner uses 14 days as a reminder. This is a planning aid. Examine crops at the times appropriate to the plant and pest risk, and carry out the examination required before passport issue. A routine check records which batches were present. A clear result or minor problem counts for those batches in that tray. Issuing a passport or recording the release of a hold does not replace a routine check. Personal batches are excluded.
+
 ## Tracing and the Plant health register
 
 Both tools are owner-only:

@@ -81,6 +81,47 @@ public sealed class NeedsALookTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Checking_one_house_does_not_hide_unchecked_trays_elsewhere_even_with_a_hold()
+    {
+        var clock = new TestClock();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme" });
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Farm", kind = "Site" });
+        async Task<Guid> StartAsync(string name)
+        {
+            var locationId = await AddAsync(nursery.Owner, "/api/locations", new { name, kind = "Greenhouse", parentId = site });
+            return Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+            {
+                eventId = Guid.NewGuid(), occurredAt = clock.GetUtcNow(), locationId, plantId = plant, quantity = 10,
+                source = "SeedLot", originCountry = "GB", containerKind = "Tray",
+            })).GetProperty("containerId").GetGuid();
+        }
+
+        var first = await StartAsync("Glasshouse");
+        var second = await StartAsync("Propagation house");
+        async Task CheckAsync(Guid id, string outcome) =>
+            Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{id}/plant-health",
+                new { eventId = Guid.NewGuid(), outcome, findings = "Routine check" }));
+        await CheckAsync(first, "Clear");
+        var due = (await AlertsAsync(nursery.Owner)).Single(a => string.Equals(a.GetProperty("kind").GetString(), "CropHealthCheckDue", StringComparison.Ordinal));
+        Assert.Equal(1, due.GetProperty("count").GetInt32());
+        Assert.Contains("Propagation house", due.GetProperty("why").GetString(), StringComparison.Ordinal);
+        await CheckAsync(first, "Suspected");
+        var alerts = Kinds(await AlertsAsync(nursery.Owner));
+        Assert.Contains("PlantHealthHold", alerts, StringComparer.Ordinal);
+        Assert.Contains("CropHealthCheckDue", alerts, StringComparer.Ordinal);
+        var report = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        var check = report.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "health-examinations", StringComparison.Ordinal));
+        Assert.Equal("Fail", check.GetProperty("status").GetString());
+        Assert.Equal(2, check.GetProperty("count").GetInt32());
+        Assert.Contains("Propagation house", check.GetProperty("items").GetRawText(), StringComparison.Ordinal);
+        await CheckAsync(second, "MinorProblem");
+        Assert.DoesNotContain("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
+        clock.Advance(TimeSpan.FromDays(15));
+        Assert.Contains("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task The_owner_gets_every_kind_in_order_and_staff_get_only_theirs()
     {
         var clock = new TestClock();

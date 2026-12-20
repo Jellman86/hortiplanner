@@ -427,14 +427,16 @@ internal static class CatalogueEndpoints
             .Select(row => new
             {
                 row.Size,
+                Delivered = db.PurchaseLines.Where(l => l.StockPotSizeId == row.Size.Id && l.PotCountId == row.Size.CountId)
+                    .Sum(l => (long?)l.PotsReceived) ?? 0,
                 Photos = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == row.Size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
             })
             .ToListAsync(cancellationToken);
         return rows.ConvertAll(row =>
         {
             var size = row.Size;
-            var balance = InputEndpoints.Remaining(size.QuantityInStock, used.GetValueOrDefault((size.Id, size.CountId)));
-            return new PotSizeResponse(size.Id, size.Name, size.ArchivedAt != null, (int?)balance.Quantity, row.Photos, balance.Estimated, balance.NeedsCount && size.QuantityInStock != null);
+            var balance = InputEndpoints.Remaining(size.QuantityInStock + row.Delivered, used.GetValueOrDefault((size.Id, size.CountId)));
+            return new PotSizeResponse(size.Id, size.Name, size.ArchivedAt != null, (int?)balance.Quantity, row.Photos, balance.Estimated, balance.NeedsCount && (size.QuantityInStock != null || row.Delivered > 0));
         });
     }
 

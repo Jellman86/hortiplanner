@@ -7990,6 +7990,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pot-sizes/from-purchase/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PotDelivery"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InputProblem"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    lineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seed-stock": {
         parameters: {
             query?: never;
@@ -12777,6 +12844,11 @@ export interface components {
             notForNursery: boolean;
             /** @default false */
             inConsumables: boolean;
+            /** Format: uuid */
+            stockPotSizeId?: null | string;
+            /** Format: int32 */
+            potsReceived?: null | number | string;
+            stockPotSizeName?: null | string;
         };
         LineUseRequest: {
             notForNursery: boolean;
@@ -13547,6 +13619,14 @@ export interface components {
             vatRate: number | string;
             each: null | components["schemas"]["MoneyPair"];
             set: boolean;
+        };
+        PotDelivery: {
+            /** Format: uuid */
+            potSizeId: string;
+            /** Format: int32 */
+            quantity: null | number | string;
+            /** @default false */
+            fromEmpty: boolean;
         };
         PotLine: {
             size: string;

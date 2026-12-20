@@ -13,6 +13,7 @@
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Paperclip from "@lucide/svelte/icons/paperclip";
+  import Plus from "@lucide/svelte/icons/plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import ScanText from "@lucide/svelte/icons/scan-text";
   import Sparkles from "@lucide/svelte/icons/sparkles";
@@ -49,6 +50,7 @@
   import { money, plantName, type BatchPrefill } from "../../lib/work";
   import AskAboutButton from "../AskAboutButton.svelte";
   import WizardSteps from "../WizardSteps.svelte";
+  import PotDelivery from "./PotDelivery.svelte";
   import SupplyForm from "./SupplyForm.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
 
@@ -109,6 +111,7 @@
 
   // Marking items as not for the nursery.
   let addingSupply = $state("");
+  let potDelivery = $state(false);
   let lineBusy = $state(false);
   let lineProblem = $state("");
 
@@ -894,6 +897,24 @@
                       <Undo2 size={16} aria-hidden="true" />
                       Count for the nursery
                     </button>
+                  {:else if line.stockPotSizeId}
+                    <div class="line-action-group">
+                      <span class="status-pill paid">
+                        {line.stockPotSizeName}{line.potsReceived != null
+                          ? " · " + line.potsReceived + " received"
+                          : " · Linked"}
+                      </span>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => {
+                          potDelivery = true;
+                          addingSupply = line.id;
+                        }}
+                      >
+                        <Undo2 size={16} aria-hidden="true" /> Remove pot link
+                      </button>
+                    </div>
                   {:else if line.kind === "Sundries" && line.inConsumables}
                     <span class="status-pill paid">In Consumables</span>
                   {:else if line.kind === "Sundries"}
@@ -901,10 +922,23 @@
                       <button
                         type="button"
                         class="secondary"
-                        onclick={() => (addingSupply = line.id)}
+                        onclick={() => {
+                          potDelivery = false;
+                          addingSupply = line.id;
+                        }}
                       >
                         <PackageOpen size={16} aria-hidden="true" />Add to
                         Consumables
+                      </button>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => {
+                          potDelivery = true;
+                          addingSupply = line.id;
+                        }}
+                      >
+                        <Plus size={16} aria-hidden="true" /> Add to Pot sizes
                       </button>
                       <button
                         type="button"
@@ -1014,8 +1048,9 @@
                 </div>
               </li>
               {#if addingSupply === line.id && !voided && !line.notForNursery}
+                {@const StockForm = potDelivery ? PotDelivery : SupplyForm}
                 <li>
-                  <SupplyForm
+                  <StockForm
                     {line}
                     onCancel={() => (addingSupply = "")}
                     onSaved={async () => {

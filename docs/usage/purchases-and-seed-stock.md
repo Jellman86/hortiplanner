@@ -85,6 +85,14 @@ With Purchases on, open a saved purchase in **Buying**. In **Overview**, choose 
 
 The compost can come from a different supplier to the seed. Record use on as many batches as needed in [Production](daily-work.md#recording-supplies-used). Owners can follow a linked supply back to its own purchase. This keeps the original seed history intact.
 
+### Receiving pots from a supplier
+
+In **Buying**, open the saved invoice and choose **Add to Pot sizes** on a nursery sundries line. Pick an existing size or add a new one. Enter the individual pots delivered, for example 100 for two sleeves of 50. Leave the number blank if you already counted them or just want to keep the link. You can also leave the line alone and manage pots entirely in **Seed store**.
+
+A delivery adds to the balance for that size. If the starting stock is unknown, only confirm you had none if you are sure. Otherwise count the pots when convenient. Use **Remove pot link** on the invoice to undo a mistake before linking it again. A later stocktake stays intact. Correcting the invoice keeps the link. Remove it before voiding the invoice or setting that item aside.
+
+The purchases spreadsheet in the data export includes the linked size and number received. Use either **Pot sizes** or **Consumables** for a line. When recording supplies used on a batch, choose the pot size. Pots of the same size share a balance, so a batch does not claim a particular supplier’s delivery. Recording use does not add a second charge or change the usual potting allowance.
+
 ## Tracking seed stock before sowing
 
 Open **Seed store** (the **Seed stock** screen) to see packets, seeds, and grams held in storage before they are sown.

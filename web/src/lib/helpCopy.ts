@@ -88,7 +88,7 @@ export const helpCopy = {
     "seed-stock":
       "Check every seed packet and lot held in store before sowing.",
     potSizes:
-      "Count the pots in stock and set the cost of potting a plant into each size.",
+      "Count your pots and set the usual potting cost. In Buying, link pot deliveries to a size. Leave the number blank if you’ve already counted them.",
     consumables:
       "Add supplies such as compost and labels here or from a purchase. In Production, record an estimate or leave the amount blank. A fresh count replaces the estimate.",
     plants:
@@ -148,7 +148,7 @@ export const helpCopy = {
     inspectionReadiness:
       "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
     healthCheckWizard:
-      "Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
+      "Checks cover the batches in each tray. The 14-day reminder lists trays still due. Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
     examinations:
       "These are the routine crop checks and pre-passport inspections recorded on trays, showing plants were checked before passports were issued.",
     germination:

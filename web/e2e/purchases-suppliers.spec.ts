@@ -127,6 +127,7 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   ];
 
   let imported: unknown;
+  let delivery: unknown;
   let uploadedLogo = false;
   const tinyPng = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
@@ -146,6 +147,33 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, json: body });
 
+    if (path === "/api/pot-sizes")
+      return json([
+        {
+          id: "pot9",
+          name: "9 cm",
+          quantityInStock: 12,
+          archived: false,
+          estimated: true,
+        },
+      ]);
+    if (path === `/api/pot-sizes/from-purchase/${purchases[1].lines[0].id}`) {
+      if (method === "POST") {
+        delivery = request.postDataJSON();
+        Object.assign(purchases[1].lines[0], {
+          stockPotSizeId: "pot9",
+          stockPotSizeName: "9 cm",
+          potsReceived: 100,
+        });
+      } else if (method === "DELETE") {
+        Object.assign(purchases[1].lines[0], {
+          stockPotSizeId: null,
+          stockPotSizeName: null,
+          potsReceived: null,
+        });
+      }
+      return route.fulfill({ status: 204 });
+    }
     if (
       path === `/api/consumables/from-purchase/${purchases[1].lines[0].id}` &&
       method === "POST"
@@ -239,6 +267,23 @@ test("desktop purchases table, popover, detail page and 4-step supplier wizard w
   await expectAccessible(page, "Purchases list desktop");
 
   await table.getByRole("button", { name: /Abbey Compost/ }).click();
+  await button(page, "Add to Pot sizes").click();
+  const potSize = page.getByRole("combobox", { name: "Pot size", exact: true });
+  await expect(potSize).toBeVisible();
+  await potSize.selectOption("pot9");
+  await page.getByLabel("Number of pots to add").fill("100");
+  await expect(page.getByText(/about 112 pots/)).toBeVisible();
+  await expectAccessible(page, "Receive pots");
+  await button(page, "Add pots to stock").click();
+  await expect(page.getByText("9 cm · 100 received")).toBeVisible();
+  expect(delivery).toEqual({
+    potSizeId: "pot9",
+    quantity: 100,
+    fromEmpty: false,
+  });
+  await expect(button(page, "Add to Consumables")).toHaveCount(0);
+  await button(page, "Remove pot link").click();
+  await button(page, "Remove link").click();
   await button(page, "Add to Consumables").click();
   await expect(page.getByLabel("Item name")).toHaveValue(
     "Peat-free potting compost",

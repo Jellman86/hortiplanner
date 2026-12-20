@@ -36,6 +36,8 @@ internal static partial class AssistantHelpDocs
         ["trays"] = "daily-work",
         ["batches"] = "daily-work",
         ["purchases-and-seed-stock"] = "purchases-and-seed-stock",
+        ["pot-deliveries"] = "purchases-and-seed-stock",
+        ["consumables"] = "purchases-and-seed-stock",
         ["seed-stock"] = "purchases-and-seed-stock",
         ["packet-photos"] = "purchases-and-seed-stock",
         ["seed-box"] = "purchases-and-seed-stock",

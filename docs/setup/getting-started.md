@@ -89,7 +89,7 @@ Once signed in, start with **Nursery details** and **Features** in **Settings**.
 
 1. **Nursery details:** Add your nursery name, logo, VAT registration number, and UK Plant Passport registration number if you issue passports.
 2. **Features:** Turn off any areas your nursery does not use (for example, climate sensors, AI assistant, or invoices).
-3. Open **Seed store** and choose **Pot sizes** to add the pots you use and any potting allowances. Choose **Consumables** to add compost, labels or feed. You can leave quantities blank.
+3. Open **Seed store** and choose **Pot sizes** to add the pots you use and any potting allowances. Choose **Consumables** to add compost, labels or feed. You can leave quantities blank. If you already counted a pot delivery, leave the number blank when linking its invoice in **Buying**. With Plant passports on, check each growing area and use **Inspection readiness** to find any trays still due.
 4. **Places:** Create your site, greenhouses, polytunnels, benches, or bays under **Places**.
 
 Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.

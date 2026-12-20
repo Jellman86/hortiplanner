@@ -524,10 +524,15 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
         modelBuilder.Entity<PurchaseLine>(entity =>
         {
+            entity.HasOne<PotSize>().WithMany().HasForeignKey(e => e.StockPotSizeId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint("ck_purchase_lines_net_cost", "net_cost >= 0");
                 table.HasCheckConstraint("ck_purchase_lines_vat", "vat >= 0");
+                table.HasCheckConstraint("ck_purchase_lines_pots",
+                    "(stock_pot_size_id IS NULL AND pot_count_id IS NULL AND pots_received IS NULL) OR " +
+                    "(stock_pot_size_id IS NOT NULL AND kind = 'Sundries' AND NOT not_for_nursery AND " +
+                    "((pot_count_id IS NULL AND pots_received IS NULL) OR (pot_count_id IS NOT NULL AND pots_received IS NOT NULL AND pots_received > 0)))");
                 table.HasCheckConstraint("ck_purchase_lines_kind", "kind IN ('Seed', 'Plants', 'Sundries')");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();

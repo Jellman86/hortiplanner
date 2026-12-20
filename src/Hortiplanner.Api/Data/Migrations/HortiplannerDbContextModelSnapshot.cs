@@ -2590,6 +2590,14 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("not_for_nursery");
 
+                    b.Property<Guid?>("PotCountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pot_count_id");
+
+                    b.Property<int?>("PotsReceived")
+                        .HasColumnType("integer")
+                        .HasColumnName("pots_received");
+
                     b.Property<Guid>("PurchaseId")
                         .HasColumnType("uuid")
                         .HasColumnName("purchase_id");
@@ -2597,6 +2605,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<int?>("Quantity")
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
+
+                    b.Property<Guid?>("StockPotSizeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stock_pot_size_id");
 
                     b.Property<decimal>("Vat")
                         .HasPrecision(10, 2)
@@ -2609,11 +2621,16 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasIndex("PurchaseId")
                         .HasDatabaseName("ix_purchase_lines_purchase_id");
 
+                    b.HasIndex("StockPotSizeId")
+                        .HasDatabaseName("ix_purchase_lines_stock_pot_size_id");
+
                     b.ToTable("purchase_lines", null, t =>
                         {
                             t.HasCheckConstraint("ck_purchase_lines_kind", "kind IN ('Seed', 'Plants', 'Sundries')");
 
                             t.HasCheckConstraint("ck_purchase_lines_net_cost", "net_cost >= 0");
+
+                            t.HasCheckConstraint("ck_purchase_lines_pots", "(stock_pot_size_id IS NULL AND pot_count_id IS NULL AND pots_received IS NULL) OR (stock_pot_size_id IS NOT NULL AND kind = 'Sundries' AND NOT not_for_nursery AND ((pot_count_id IS NULL AND pots_received IS NULL) OR (pot_count_id IS NOT NULL AND pots_received IS NOT NULL AND pots_received > 0)))");
 
                             t.HasCheckConstraint("ck_purchase_lines_vat", "vat >= 0");
                         });
@@ -4531,6 +4548,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_purchase_lines_purchases_purchase_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.PotSize", null)
+                        .WithMany()
+                        .HasForeignKey("StockPotSizeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_purchase_lines_pot_sizes_stock_pot_size_id");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.PurchaseReceipt", b =>

@@ -19,7 +19,6 @@ namespace Hortiplanner.Api.Reminders;
 internal static class AlertEndpoints
 {
     private const int RenewalWarningDays = 42;
-    private const int ExaminationStaleDays = 14;
     private const int ReadyTooLongDays = 28;
     internal const int UncountedTooLongDays = 21;
     private const int JobLateDays = 2;
@@ -54,7 +53,6 @@ internal static class AlertEndpoints
         var off = settings.FeaturesOff;
         var liveStock = await store.GetStockAsync(cancellationToken);
         var purposes = await LoadActiveBatchPurposesAsync(liveStock, db, cancellationToken);
-        var hasNurseryActiveTrays = liveStock.Any(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse);
         var passportsOn = !off.Contains(NurseryFeature.Passports);
 
         if (forOwner)
@@ -62,7 +60,8 @@ internal static class AlertEndpoints
             alerts.AddIfAny(await BackupsAsync(db, clock, cancellationToken));
             if (passportsOn)
             {
-                alerts.AddRange(await PlantHealthAlertsAsync(db, settings, clock, today, hasNurseryActiveTrays, cancellationToken));
+                var active = liveStock.Where(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse).ToList();
+                alerts.AddRange(await PlantHealthAlertsAsync(db, store, settings, clock, today, active, cancellationToken));
             }
         }
 
@@ -171,10 +170,11 @@ internal static class AlertEndpoints
 
     private static async Task<List<Alert>> PlantHealthAlertsAsync(
         HortiplannerDbContext db,
+        EventStore store,
         NurserySettings settings,
         TimeProvider clock,
         DateOnly today,
-        bool hasActiveTrays,
+        List<ContainerStock> active,
         CancellationToken cancellationToken)
     {
         var alerts = new List<Alert>();
@@ -190,16 +190,20 @@ internal static class AlertEndpoints
                 "Problem"));
         }
 
-        if (hasActiveTrays)
+        if (active.Count > 0)
         {
             alerts.AddIfAny(OperatorRegistrationAlert(settings));
         }
 
         alerts.AddIfAny(RenewalAlert(settings, today));
 
-        if (hasActiveTrays && holds.Count == 0)
+        var due = await PlantHealth.DueAsync(db, store, clock.GetUtcNow(), active, holds, cancellationToken);
+        if (due.Count > 0)
         {
-            alerts.AddIfAny(await CropHealthCheckAlertAsync(db, clock, cancellationToken));
+            var places = due.Select(t => t.Place ?? t.Code).Distinct(StringComparer.OrdinalIgnoreCase).Take(3);
+            alerts.Add(new Alert("CropHealthCheckDue", $"{Plural(due.Count, "tray needs", "trays need")} a crop health check",
+                $"Check {string.Join(", ", places)}. These trays have plants without a routine check in the last {PlantHealth.ReminderDays} days.",
+                "register", due.Count, "Soon"));
         }
 
         return alerts;
@@ -248,41 +252,6 @@ internal static class AlertEndpoints
                 : $"It's due on {Day(date)}, which is in {Plural(days, "day", "days")}. Book the inspection, and once it's renewed, add the next date in Nursery details.";
 
         return new Alert("Authorisation", "Your plant health authorisation needs renewing", why, "nursery", 1, days < 0 ? "Problem" : "Soon");
-    }
-
-    private static async Task<Alert?> CropHealthCheckAlertAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
-    {
-        var standingExamEvents = await db.Events.AsNoTracking()
-            .Where(e => e.Type == EventType.Examined && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .OrderByDescending(e => e.OccurredAt)
-            .ThenByDescending(e => e.RecordedAt)
-            .ThenByDescending(e => e.Id)
-            .ToListAsync(cancellationToken);
-
-        var latestExam = standingExamEvents.FirstOrDefault(PlantHealth.IsRecordedExamination);
-        if (latestExam is null)
-        {
-            return new Alert(
-                "CropHealthCheckDue",
-                "No crop health check recorded yet",
-                "Active trays are growing, but no routine plant health examination has been recorded yet. Choose Check plant health to start a check.",
-                "register",
-                1,
-                "Soon");
-        }
-
-        if (clock.GetUtcNow() - latestExam.OccurredAt <= TimeSpan.FromDays(ExaminationStaleDays))
-        {
-            return null;
-        }
-
-        return new Alert(
-            "CropHealthCheckDue",
-            "Your crop health check is overdue",
-            $"The latest routine plant health examination was over {ExaminationStaleDays} days ago. Choose Check plant health to start a fresh check.",
-            "register",
-            1,
-            "Soon");
     }
 
     private static async Task<Alert?> NoCostAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)

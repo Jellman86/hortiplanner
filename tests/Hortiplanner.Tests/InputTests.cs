@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -89,6 +90,74 @@ public sealed class InputTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Staff, $"/api/inputs/{use.requestId}/undo"));
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/events/{startId}/correct", undo));
         Assert.Equal(HttpStatusCode.NotFound, await PostStatusAsync(nursery.Staff, path, use with { requestId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public async Task Pot_deliveries_use_whole_pots_once_across_corrections_uses_and_recounts()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var batch = await StartAsync(nursery);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "The Pot Shop" })).GetProperty("id").GetGuid();
+        var line = new { description = "Sleeve of pots", quantity = 2, netCost = 25m, vat = 5m, kind = "Sundries", replacesLineId = default(Guid?) };
+        var body = new { supplierId, purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow), lines = new[] { line } };
+        var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", body)).GetProperty("id").GetGuid();
+        var lineId = (await GetAsync(nursery.Owner, $"/api/purchases/{invoice}")).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var potSizeId = Json(await PostForTextAsync(nursery.Owner, "/api/pot-sizes", new { name = "9 cm", quantityInStock = 12 })).GetProperty("id").GetGuid();
+        var path = $"/api/pot-sizes/from-purchase/{lineId}";
+        var item = new { potSizeId, quantity = 100 };
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(nursery.Staff, path, item));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Owner, path, item with { quantity = 0 }));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, path, item));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, path, item));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/consumables/from-purchase/{lineId}", new { name = "Pots", unit = "pots" }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{invoice}/void", new { reason = "Duplicate" }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync(nursery.Owner, $"/api/purchases/{invoice}/lines/{lineId}/not-for-nursery", new { notForNursery = true }));
+        var use = new { requestId = Guid.NewGuid(), potSizeId, quantity = 8, estimated = true };
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Staff, $"/api/batches/{batch}/inputs", use));
+        var revised = body with { lines = [line with { replacesLineId = lineId, netCost = 30 }] };
+        var replacement = Json(await PostForTextAsync(nursery.Owner, $"/api/purchases/{invoice}/correct", revised)).GetProperty("id").GetGuid();
+        var moved = (await GetAsync(nursery.Owner, $"/api/purchases/{replacement}")).GetProperty("lines")[0];
+        Assert.Equal("9 cm", moved.GetProperty("stockPotSizeName").GetString());
+        Assert.Equal(100, moved.GetProperty("potsReceived").GetInt32());
+        using var export = await nursery.Owner.GetAsync(Route("/api/export"), Cancellation);
+        await using var stream = await export.Content.ReadAsStreamAsync(Cancellation);
+        using var zip = new ZipArchive(stream);
+        using var purchases = new StreamReader(zip.GetEntry("purchases.csv")!.Open(), System.Text.Encoding.UTF8);
+        Assert.Contains($"{potSizeId},9 cm,100", await purchases.ReadToEndAsync(Cancellation), StringComparison.Ordinal);
+        var pots = (await GetAsync(nursery.Staff, "/api/pot-sizes"))[0];
+        Assert.Equal(104, pots.GetProperty("quantityInStock").GetInt32());
+        Assert.True(pots.GetProperty("estimated").GetBoolean());
+        using var counted = await nursery.Owner.PutAsJsonAsync(Route($"/api/pot-sizes/{potSizeId}/quantity"), new { quantity = 73 }, Cancellation);
+        counted.EnsureSuccessStatusCode();
+        var newLine = moved.GetProperty("id").GetGuid();
+        using var removed = await nursery.Owner.DeleteAsync(Route($"/api/pot-sizes/from-purchase/{newLine}"), Cancellation);
+        removed.EnsureSuccessStatusCode();
+        Assert.Equal(73, (await GetAsync(nursery.Staff, "/api/pot-sizes"))[0].GetProperty("quantityInStock").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_pot_purchase_can_be_linked_without_counting_or_assuming_a_starting_balance()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Pots" })).GetProperty("id").GetGuid();
+        var line = new { description = "Pots", quantity = 3, netCost = 10m, vat = 2m, kind = "Sundries" };
+        var body = new { supplierId, purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow), lines = new[] { line } };
+        var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", body)).GetProperty("id").GetGuid();
+        var lineId = (await GetAsync(nursery.Owner, $"/api/purchases/{invoice}")).GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var potSizeId = Json(await PostForTextAsync(nursery.Owner, "/api/pot-sizes", new { name = "12 cm" })).GetProperty("id").GetGuid();
+        var path = $"/api/pot-sizes/from-purchase/{lineId}";
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, path, new { potSizeId }));
+        Assert.Equal(JsonValueKind.Null, (await GetAsync(nursery.Owner, "/api/pot-sizes"))[0].GetProperty("quantityInStock").ValueKind);
+        using var removed = await nursery.Owner.DeleteAsync(Route(path), Cancellation);
+        removed.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, path, new { potSizeId, quantity = 150 }));
+        var size = (await GetAsync(nursery.Owner, "/api/pot-sizes"))[0];
+        Assert.Equal(JsonValueKind.Null, size.GetProperty("quantityInStock").ValueKind);
+        Assert.True(size.GetProperty("needsCount").GetBoolean());
+        using var unlinked = await nursery.Owner.DeleteAsync(Route(path), Cancellation);
+        unlinked.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, path, new { potSizeId, quantity = 150, fromEmpty = true }));
+        Assert.Equal(150, (await GetAsync(nursery.Owner, "/api/pot-sizes"))[0].GetProperty("quantityInStock").GetInt32());
     }
 
     [Fact]

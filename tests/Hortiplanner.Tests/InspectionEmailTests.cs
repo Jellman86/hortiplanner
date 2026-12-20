@@ -46,6 +46,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
     private sealed record SeededGaps(
         Guid UncheckedPlantId,
         Guid ContainerId,
+        Guid LavenderContainerId,
         Guid BatchId,
         Guid TomatoSeedStockId,
         Guid ChilliSeedStockId,
@@ -196,7 +197,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             findings = "Spot observed on leaf",
         }));
 
-        var (tomatoStockId, chilliStockId, uncertainStockId) = await SeedSeedStoreGapsAsync(nursery, supplierId, clock);
+        var (tomatoStockId, chilliStockId, uncertainStockId, lavenderContainerId) = await SeedSeedStoreGapsAsync(nursery, supplierId, clock);
         var purchaseId = await AddIdAsync(nursery.Owner, "/api/purchases", new
         {
             supplierId,
@@ -209,10 +210,10 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             },
         });
 
-        return new SeededGaps(plantId, containerId, batchId, tomatoStockId, chilliStockId, uncertainStockId, purchaseId, supplierId);
+        return new SeededGaps(plantId, containerId, lavenderContainerId, batchId, tomatoStockId, chilliStockId, uncertainStockId, purchaseId, supplierId);
     }
 
-    private static async Task<(Guid TomatoStockId, Guid ChilliStockId, Guid UncertainStockId)> SeedSeedStoreGapsAsync(
+    private static async Task<(Guid TomatoStockId, Guid ChilliStockId, Guid UncertainStockId, Guid LavenderContainerId)> SeedSeedStoreGapsAsync(
         TwoPersonNursery nursery,
         Guid supplierId,
         TestClock clock)
@@ -251,7 +252,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             originCountry = "GB",
         });
 
-        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, "/api/batches", new
+        var lavender = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
         {
             eventId = Guid.NewGuid(),
             occurredAt = clock.GetUtcNow().AddDays(-1),
@@ -263,7 +264,7 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             containerKind = "Tray",
         }));
 
-        return (tomatoStockId, chilliStockId, uncertainStockId);
+        return (tomatoStockId, chilliStockId, uncertainStockId, lavender.GetProperty("containerId").GetGuid());
     }
 
     private static Task<Guid> CreatePlantAsync(
@@ -310,6 +311,14 @@ public sealed class InspectionEmailTests(PostgresFixture database)
             eventId = Guid.NewGuid(),
             outcome = "Clear",
             findings = "Routine check clear",
+        }));
+
+        var partial = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        AssertCheckStatus(partial, "health-examinations", "Warn");
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{gaps.LavenderContainerId}/plant-health", new
+        {
+            eventId = Guid.NewGuid(),
+            outcome = "Clear",
         }));
 
         using var updatePlant = await nursery.Owner.PutAsJsonAsync(Route($"/api/plants/{gaps.UncheckedPlantId}"), new

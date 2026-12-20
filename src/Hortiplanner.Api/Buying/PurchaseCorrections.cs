@@ -69,6 +69,22 @@ internal static class PurchaseCorrections
     private static async Task<bool> MoveSuppliesAsync(Purchase old, Purchase corrected, Dictionary<Guid, Guid> moved,
         HortiplannerDbContext db, CancellationToken token)
     {
+        foreach (var line in old.Lines.Where(l => l.StockPotSizeId != null))
+        {
+            if (!moved.TryGetValue(line.Id, out var replacement)
+                || corrected.Lines.FirstOrDefault(l => l.Id == replacement) is not { NotForNursery: false, Kind: PurchaseLineKind.Sundries } target)
+            {
+                return false;
+            }
+
+            target.StockPotSizeId = line.StockPotSizeId;
+            target.PotsReceived = line.PotsReceived;
+            target.PotCountId = line.PotCountId;
+            line.StockPotSizeId = null;
+            line.PotsReceived = null;
+            line.PotCountId = null;
+        }
+
         var ids = old.Lines.Select(l => l.Id).ToArray();
         var supplies = await db.Consumables.Where(c => c.PurchaseLineId != null && ids.Contains(c.PurchaseLineId.Value)).ToListAsync(token);
         foreach (var supply in supplies)
@@ -103,7 +119,7 @@ internal static class PurchaseCorrections
         db.Purchases.Add(corrected);
         if (!await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken))
         {
-            return TypedResults.Conflict(new PurchaseRefused("LineInUse", "Keep each item in Consumables on the purchase as nursery sundries."));
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", "Keep items linked to Consumables or Pot sizes as nursery sundries."));
         }
 
         MoveBatches(batches, moved, person, db);
