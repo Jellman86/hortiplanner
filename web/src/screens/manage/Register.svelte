@@ -1065,16 +1065,18 @@
 
     .register-tools {
       display: grid;
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-      gap: 0.4rem;
+      grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+      gap: 0.35rem;
     }
 
     .register-tools > button {
       width: 100%;
       min-width: 0;
-      gap: 0.28rem;
-      padding-inline: 0.3rem;
-      font-size: 0.84rem;
+      min-height: 2.75rem;
+      gap: 0.25rem;
+      padding: 0.35rem 0.25rem;
+      font-size: 0.78rem;
+      line-height: 1.2;
     }
 
     .register-tools > button:first-child:nth-last-child(2),
