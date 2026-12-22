@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Passports;
+using UglyToad.PdfPig;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -11,6 +13,8 @@ namespace Hortiplanner.Tests;
 
 public sealed class ConsignmentTests(PostgresFixture database)
 {
+    private static readonly string[] PassportLabels = ["PlantPassport"];
+
     [Theory]
     [InlineData("TradeSale", true)]
     [InlineData("DistanceSale", true)]
@@ -30,6 +34,64 @@ public sealed class ConsignmentTests(PostgresFixture database)
     }
 
     private static object Line(Guid tray, Guid batch, int quantity) => new { containerId = tray, batchId = batch, quantity };
+
+    [Fact]
+    public async Task A_large_package_requires_the_complete_pdf_before_any_bytes_go_to_the_printer()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, settings: [("Printing:AllowLocal", "true")]);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", registrationNumber = "123456", vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        settings.EnsureSuccessStatusCode();
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var printer = await AddAsync(nursery.Owner, "/api/printers", new
+        {
+            name = "Test printer",
+            address = "127.0.0.1",
+            port = ((IPEndPoint)listener.LocalEndpoint).Port,
+            language = "Zpl",
+            dotsPerInch = 300,
+            labels = PassportLabels,
+        });
+        var lines = new List<object>();
+        for (var i = 0; i < 30; i++)
+        {
+            var (batch, tray) = await SowAsync(nursery, $"Lavender {i}", "Lavandula angustifolia");
+            lines.Add(Line(tray, batch, 1));
+        }
+
+        var id = await AddAsync(nursery.Owner, "/api/consignments", new
+        {
+            kind = "TradeSale",
+            sentTo = "Example customer",
+            packages = new[] { new { lines }, new { lines = lines.Take(1).ToList() } },
+        });
+        var path = Route($"/api/consignments/{id}");
+        var packages = (await nursery.Owner.GetFromJsonAsync<JsonElement>(path, Cancellation)).GetProperty("packages");
+        var large = packages[0].GetProperty("id").GetGuid();
+        var small = packages[1].GetProperty("id").GetGuid();
+        foreach (var package in new[] { large, small })
+        {
+            Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true }));
+        }
+
+        var print = $"/api/printers/{printer}/print";
+        using var refused = await PostAsync(nursery.Owner, print, new { kind = "PlantPassport", target = large, copies = 2 });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Equal("MultiPagePassport", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        Assert.False(listener.Pending());
+
+        var codes = (await nursery.Owner.GetFromJsonAsync<JsonElement>(path, Cancellation)).GetProperty("packages")[0]
+            .GetProperty("passport").GetProperty("lines").EnumerateArray().Select(line => line.GetProperty("partC").GetString()!).ToList();
+        Assert.Equal(lines.Count, codes.Count);
+        var bytes = await nursery.Owner.GetByteArrayAsync(Route($"/api/labels/passports/{large}?copies=2"), Cancellation);
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.True(pdf.NumberOfPages > 2);
+        var words = pdf.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text).ToList();
+        Assert.All(codes, code => Assert.Equal(2, words.Count(word => string.Equals(word, code, StringComparison.Ordinal))));
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, print, new { kind = "PlantPassport", target = small, copies = 1 }));
+        Assert.True(listener.Pending());
+    }
 
     [Fact]
     public async Task Each_package_gets_one_passport_covering_every_batch_in_it()

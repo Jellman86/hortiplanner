@@ -74,7 +74,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
 
             var output = Path.Join(directory.FullName, asPicture ? "sheet.png" : "sheet.pdf");
             var page = asPicture
-                ? new Output("png", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, 72, FirstPageOnly: true)
+                ? new Output("png", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, 72, Pages: "1")
                 : new Output("pdf", LabelSheets.PageWidthMm, LabelSheets.PageHeightMm, null);
             await RunTypstAsync(page, directory.FullName, template, output, cancellationToken);
             return await File.ReadAllBytesAsync(output, cancellationToken);
@@ -93,7 +93,6 @@ internal sealed class LabelPrinter(IConfiguration configuration)
         try
         {
             var template = Path.Join(directory.FullName, "label.typ");
-            var file = Path.Join(directory.FullName, $"label.{output.Format}");
             var asPicture = !output.IsPdf;
             var logo = await WriteLogoAsync(directory.FullName, context, cancellationToken);
             var style = context.Style;
@@ -126,13 +125,33 @@ internal sealed class LabelPrinter(IConfiguration configuration)
                 await File.WriteAllTextAsync(Path.Join(directory.FullName, "qr.svg"), qr.Value.Svg, cancellationToken);
             }
 
-            await RunTypstAsync(output, directory.FullName, template, file, cancellationToken);
+            var file = await RenderLabelAsync(kind, output, directory.FullName, template, cancellationToken);
             return await File.ReadAllBytesAsync(file, cancellationToken);
         }
         finally
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private async Task<string> RenderLabelAsync(LabelKind kind, Output output, string root, string template, CancellationToken cancellationToken)
+    {
+        if (kind == LabelKind.PackagePassport && string.Equals(output.Format, "png", StringComparison.Ordinal))
+        {
+            // A direct job can carry one bitmap. Render at most two pages to detect overflow
+            // at the actual label size before sending anything to the printer.
+            await RunTypstAsync(output with { Pages = "1-2" }, root, template, Path.Join(root, "label-{p}.png"), cancellationToken);
+            if (File.Exists(Path.Join(root, "label-2.png")))
+            {
+                throw new MultiPagePassportException();
+            }
+
+            return Path.Join(root, "label-1.png");
+        }
+
+        var file = Path.Join(root, $"label.{output.Format}");
+        await RunTypstAsync(output, root, template, file, cancellationToken);
+        return file;
     }
 
     /// <summary>
@@ -208,7 +227,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             "--input", $"height={height}",
             .. size.IsPdf ? Array.Empty<string>() : ["--format", size.Format],
             .. size.PixelsPerInch is { } ppi ? ["--ppi", ppi.ToString(CultureInfo.InvariantCulture)] : Array.Empty<string>(),
-            .. size.FirstPageOnly ? ["--pages", "1"] : Array.Empty<string>(),
+            .. size.Pages is { } pages ? ["--pages", pages] : Array.Empty<string>(),
             template,
             output,
         ];
@@ -248,7 +267,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
     }
 
     /// <summary>What Typst makes: a PDF, a PNG at so many pixels an inch, or an SVG; and at what size.</summary>
-    private sealed record Output(string Format, decimal WidthMm, decimal HeightMm, int? PixelsPerInch, bool FirstPageOnly = false)
+    private sealed record Output(string Format, decimal WidthMm, decimal HeightMm, int? PixelsPerInch, string? Pages = null)
     {
         public bool IsPdf => string.Equals(Format, "pdf", StringComparison.Ordinal);
     }

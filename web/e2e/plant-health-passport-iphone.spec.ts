@@ -31,6 +31,18 @@ test("plant health hold and consignment passport preview work end to end", async
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, json: body });
 
+    if (path === "/api/printers") {
+      return json([
+        {
+          id: "00000000-0000-0000-0000-000000000801",
+          name: "Shed",
+          labels: ["PlantPassport"],
+        },
+      ]);
+    }
+    if (path.endsWith("/print") && method === "POST") {
+      return json({ problem: "MultiPagePassport" }, 422);
+    }
     if (path === "/api/account/me") {
       return json({
         id: "00000000-0000-0000-0000-000000000001",
@@ -262,5 +274,9 @@ test("plant health hold and consignment passport preview work end to end", async
   await expect(button(page, "Issue its passport")).toBeEnabled();
   await expectAccessible(page, "Consignment passport preview");
   await button(page, "Issue its passport").click();
-  await expect(page.getByText("Print the passport")).toBeVisible();
+  await button(page, "Print the passport").click();
+  await expect(page.getByRole("status")).toContainText("print every page");
+  await expect(
+    page.getByRole("link", { name: "Open the PDF instead" }),
+  ).toHaveAttribute("href", new RegExp("/api/labels/passports/" + packageId));
 });

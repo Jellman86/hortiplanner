@@ -245,6 +245,13 @@ describe("money seasonal ledger helpers", () => {
     ]);
   });
 
+  it("keeps unpaid balances gross even when comparing net amounts", () => {
+    expect(summaryOwed(sampleSummary)).toMatchObject({
+      owedToSuppliers: 240,
+      owedByCustomers: 180,
+    });
+  });
+
   it("falls back safely when optional net, kind and count fields are missing", () => {
     const legacy: MoneySummaryInput = {
       months: [{ month: "2026-03", income: 250, spending: 90 }],
@@ -265,7 +272,7 @@ describe("money seasonal ledger helpers", () => {
     ]);
     expect(series.spendingMix).toEqual([]);
 
-    expect(summaryOwed(legacy, "ex")).toEqual({
+    expect(summaryOwed(legacy)).toEqual({
       owedToSuppliers: 45,
       owedByCustomers: 80,
       unpaidPurchases: 0,

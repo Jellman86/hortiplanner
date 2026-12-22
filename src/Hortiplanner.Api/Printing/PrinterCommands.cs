@@ -15,12 +15,26 @@ internal static class PrinterCommands
 
     private static byte[] Zpl(LabelBitmap label, int copies)
     {
-        var total = label.Dots.Length;
+        // Zebra limits both byte counts in ^GF to 99,999. Keep complete rows in each
+        // field and position them on the same label, with one copy count for the job.
+        const int maxFieldBytes = 99_999;
+        var rowsPerField = maxFieldBytes / label.BytesPerRow;
+        if (rowsPerField == 0)
+        {
+            throw new ArgumentException("A label row exceeds the ZPL graphic field limit.", nameof(label));
+        }
+
         var command = new StringBuilder()
-            .Append(CultureInfo.InvariantCulture, $"^XA^PW{label.Width}^LL{label.Height}^LH0,0^FO0,0")
-            .Append(CultureInfo.InvariantCulture, $"^GFA,{total},{total},{label.BytesPerRow},")
-            .Append(Convert.ToHexString(label.Dots))
-            .Append(CultureInfo.InvariantCulture, $"^FS^PQ{copies}^XZ");
+            .Append(CultureInfo.InvariantCulture, $"^XA^PW{label.Width}^LL{label.Height}^LH0,0");
+        for (var row = 0; row < label.Height; row += rowsPerField)
+        {
+            var count = Math.Min(rowsPerField, label.Height - row) * label.BytesPerRow;
+            command.Append(CultureInfo.InvariantCulture, $"^FO0,{row}^GFA,{count},{count},{label.BytesPerRow},")
+                .Append(Convert.ToHexString(label.Dots, row * label.BytesPerRow, count))
+                .Append("^FS");
+        }
+
+        command.Append(CultureInfo.InvariantCulture, $"^PQ{copies}^XZ");
         return Encoding.ASCII.GetBytes(command.ToString());
     }
 

@@ -205,7 +205,13 @@ export const helpCopy = {
       Emerged: "This shows how many seedlings came up across the sown trays.",
       Growing:
         "This shows how many live plants are currently growing across active trays and pots.",
-      Sold: "This shows how many plants from this crop have been sold to customers.",
+      "Ready to sell":
+        "At least one tray or pot group is ready. The live count covers the whole crop.",
+      Sales:
+        "The count includes earlier sales. Plants can still be growing or ready to sell.",
+      Sold: "Sales were recorded and no live or uncounted plants remain. Some plants may have been lost.",
+      Finished:
+        "No live or uncounted plants remain and no sales were recorded.",
     } satisfies Record<string, string>,
   },
 
@@ -215,9 +221,9 @@ export const helpCopy = {
     exportCsv:
       "Download a spreadsheet with net, VAT and total columns for every taking, bill and trade invoice. Once the nursery is registered for VAT, takings show only their total, because a till total doesn't say how much VAT is in it.",
     vatToggle:
-      "Switch between amounts before VAT and full totals with VAT. Hortiplanner starts on whichever fits your VAT registration. Till takings stay as entered either way.",
+      "Compare invoice and purchase values with or without VAT. Till takings stay as entered. Balances due always include VAT and cover all unpaid invoices, whatever the period.",
     cashCurve:
-      "Bars show monthly income and spending, while the dark line tracks your running net total across winter stock buying and spring sales.",
+      "The bars use trade invoices and credit notes on their issue dates, till totals on the day taken and purchases on the purchase date. The line adds up income less spending from the start of this period. Recovery marks the first return to zero or above. Payments may fall in other months.",
     spendingMix:
       "See how much of your spending in this period went on compost and pots compared with seeds and bought-in young plants.",
   },

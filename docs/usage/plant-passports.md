@@ -36,7 +36,7 @@ Under **Plant passports** > **Consignments**:
 1. Create a consignment for a trade buyer, distance-sale shipment, in-person sale or movement to another of your own sites, and add the packages and batches going out.
 2. For movements to another of your own sites, choose whether the sites are within 10 miles under the same registration (no passport needed) or more than 10 miles apart or under another registration (UK Plant Passport needed).
 3. Hortiplanner checks automatically which items require a UK Plant Passport and blocks creating consignments from trays on a plant health hold.
-4. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels.
+4. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels. If a package passport needs several pages, choose **Open the PDF instead** and print all pages from the existing record.
 
 ## Tray examinations and notifiable-pest holds
 

@@ -1029,13 +1029,14 @@
 
               <ol class="lifecycle-path" aria-label="How far it has come">
                 {#each milestoneStops(item) as stop, index (index)}
-                  <li class="lifecycle-path-stop {stop.state}">
+                  <li
+                    class="lifecycle-path-stop {stop.state}"
+                    aria-current={stop.state === "now" ? "step" : undefined}
+                  >
                     <span class="lifecycle-path-dot" aria-hidden="true"></span>
-                    {stop.label}{#if stop.state === "now"}<span
-                        class="visually-hidden"
-                      >
-                        , where it is now
-                      </span>{:else if stop.state === "gap"}<span
+                    {stop.key === "Sold" && stop.state === "done"
+                      ? stop.sub
+                      : stop.label}{#if stop.state === "gap"}<span
                         class="visually-hidden"
                       >
                         , details missing

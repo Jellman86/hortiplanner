@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text;
 using Hortiplanner.Api.Labels;
+using Hortiplanner.Api.Printing;
 using Microsoft.Extensions.Configuration;
 using UglyToad.PdfPig;
 using Xunit;
@@ -13,6 +16,38 @@ public sealed class PassportLabelTests
     {
         using var document = PdfDocument.Open(pdf);
         return string.Join(" ", document.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text));
+    }
+
+    [Theory]
+    [InlineData(203)]
+    [InlineData(300)]
+    [InlineData(600)]
+    public async Task One_package_label_keeps_every_row_within_Zebra_graphic_field_limits(int dpi)
+    {
+        var png = await Printer().RenderAsync(LabelKind.PackagePassport,
+            new { partB = "123456", package = "Package 1", lines = new[] { new { partA = "Lavandula angustifolia", partC = "B000001", partD = "GB" } } }, null,
+            new LabelContext(LabelStyle.DefaultFor(LabelKind.PackagePassport), null, null, null), 1, TestContext.Current.CancellationToken, asPicture: true, dotsPerInch: dpi);
+        var label = LabelBitmap.FromPng(png);
+        var job = Encoding.ASCII.GetString(PrinterCommands.For(PrinterLanguage.Zpl, label, 2, dpi));
+        var header = FormattableString.Invariant($"^XA^PW{label.Width}^LL{label.Height}^LH0,0");
+        Assert.StartsWith(header, job, StringComparison.Ordinal);
+        var fields = job[header.Length..].Split("^FS", StringSplitOptions.None);
+        Assert.Equal("^PQ2^XZ", fields[^1]);
+
+        var row = 0;
+        foreach (var field in fields[..^1])
+        {
+            var parts = field.Split(',');
+            Assert.Equal(6, parts.Length);
+            var count = int.Parse(parts[2], CultureInfo.InvariantCulture);
+            Assert.InRange(count, 1, 99999);
+            Assert.Equal(0, count % label.BytesPerRow);
+            Assert.StartsWith(FormattableString.Invariant($"^FO0,{row}^GFA,{count},{count},{label.BytesPerRow},"), field, StringComparison.Ordinal);
+            Assert.Equal(Convert.ToHexString(label.Dots, row * label.BytesPerRow, count), parts[5]);
+            row += count / label.BytesPerRow;
+        }
+
+        Assert.Equal(label.Height, row);
     }
 
     [Fact]

@@ -441,28 +441,27 @@ test("Money shows the seasonal ledger on a desk with VAT switching, chart inspec
     "true",
   );
   await expect(
-    page.getByText(
-      "The nursery is registered for VAT, so the figures below leave out the VAT on trade invoices and purchases.",
-      { exact: false },
-    ),
+    page.getByText("Trade invoices and purchases exclude VAT.", {
+      exact: false,
+    }),
   ).toBeVisible();
 
   const kpis = page.locator(".money-kpis .stat-tile");
   await expect(kpis).toHaveCount(4);
   await expect(kpis.nth(0)).toContainText("£1,500.00");
   await expect(kpis.nth(1)).toContainText("£1,000.00");
-  await expect(kpis.nth(2)).toContainText("£300.00");
+  await expect(kpis.nth(2)).toContainText("£360.00");
   await expect(kpis.nth(2)).toContainText("2 unpaid supplier bills");
-  await expect(kpis.nth(3)).toContainText("£120.00");
+  await expect(kpis.nth(3)).toContainText("£144.00");
   await expect(kpis.nth(3)).toContainText("1 unpaid customer invoice");
 
   // SVG chart, milestones and interactive month inspector.
   const chart = page.getByRole("group", {
-    name: "Seasonal cash flow by month",
+    name: "Sales and purchases by month",
   });
   await expect(chart).toBeVisible();
   await expect(chart).toContainText("Season low: -£600.00");
-  await expect(chart).toContainText("Break-even:");
+  await expect(chart).toContainText("Back to zero or above:");
 
   const inspector = page.locator(".month-inspector");
   await expect(inspector).toContainText("Running net");
@@ -552,9 +551,21 @@ test("on a phone the seasonal ledger stacks cleanly, switches periods and saves 
   await expect(
     page.getByRole("heading", { name: "Money", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".money-kpis .stat-tile")).toHaveCount(4);
+  const balances = page.locator(".money-kpis .stat-tile");
+  await expect(balances).toHaveCount(4);
+  await expect(page.getByText(/their VAT split is unknown/)).toBeVisible();
+  for (const option of [
+    "Including VAT",
+    "Excluding VAT",
+    "All time",
+    "Last 12 months",
+  ]) {
+    await button(page, option).click();
+    await expect(balances.nth(2)).toContainText("£360.00");
+    await expect(balances.nth(3)).toContainText("£144.00");
+  }
   await expect(
-    page.getByRole("group", { name: "Seasonal cash flow by month" }),
+    page.getByRole("group", { name: "Sales and purchases by month" }),
   ).toBeVisible();
   await expect(page.locator(".spending-mix")).toContainText(
     "Compost, pots and sundries",

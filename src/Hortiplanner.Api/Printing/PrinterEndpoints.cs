@@ -24,7 +24,7 @@ internal static partial class PrinterEndpoints
         printers.MapPut("/{id:guid}", ChangeAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapDelete("/{id:guid}", RemoveAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/test", TestAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
-        printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway);
+        printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).Produces<PrintProblem>(StatusCodes.Status422UnprocessableEntity);
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
@@ -162,7 +162,16 @@ internal static partial class PrinterEndpoints
 
     private static async Task<IResult> SendAsync(Printer printer, LabelJob job, int copies, LabelPrinter renderer, PrinterConnection connection, CancellationToken cancellationToken)
     {
-        var picture = await renderer.RenderAsync(job.Kind, job.Data, job.QrText, job.Context, copies: 1, cancellationToken, asPicture: true, dotsPerInch: printer.DotsPerInch);
+        byte[] picture;
+        try
+        {
+            picture = await renderer.RenderAsync(job.Kind, job.Data, job.QrText, job.Context, copies: 1, cancellationToken, asPicture: true, dotsPerInch: printer.DotsPerInch);
+        }
+        catch (MultiPagePassportException)
+        {
+            return TypedResults.UnprocessableEntity(new PrintProblem("MultiPagePassport"));
+        }
+
         var commands = PrinterCommands.For(printer.Language, LabelBitmap.FromPng(picture), copies, printer.DotsPerInch);
 
         return await connection.SendAsync(printer.Address, printer.Port, commands, cancellationToken) switch

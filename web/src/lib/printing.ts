@@ -45,6 +45,8 @@ export function forgetPrinters() {
 }
 
 export const printProblems: Record<string, string> = {
+  MultiPagePassport:
+    "This passport needs several pages. Open the PDF instead and print every page. Nothing was sent to the printer.",
   LabelTooSmall:
     "The label stock is too small for this passport. Choose a larger label.",
   "not-found": "Hortiplanner couldn't find a printer at that address.",
