@@ -1063,11 +1063,23 @@
       padding-inline: 0.4rem;
     }
 
+    .register-tools {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
     .register-tools > button {
-      flex: 1 1 auto;
-      gap: 0.35rem;
+      width: 100%;
+      min-width: 0;
+      gap: 0.3rem;
       padding-inline: 0.35rem;
-      font-size: 0.94rem;
+      font-size: 0.88rem;
+    }
+
+    .register-tools > button:first-child:nth-last-child(2),
+    .register-dates-toggle {
+      grid-column: 1 / -1;
     }
 
     .register-dates-toggle {

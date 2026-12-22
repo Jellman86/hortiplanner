@@ -256,9 +256,6 @@ for (const held of [false, true]) {
     const tidying = page.getByText("2 purchases have no invoice attached.");
     await expect(tidying).toHaveCount(0);
 
-    await page.screenshot({
-      path: `build/peek/register-phone${held ? "-held" : ""}.png`,
-    });
     const nav = (await page.locator(".bottom-nav").boundingBox())!;
     const expectOnScreen = async (locator: Locator) => {
       const box = (await locator.boundingBox())!;
