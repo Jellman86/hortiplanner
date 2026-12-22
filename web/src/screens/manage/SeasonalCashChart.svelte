@@ -125,7 +125,7 @@
     const charWidth = isCompact ? 6.2 : 6.8;
 
     if (series.breakEven) {
-      const text = `Break-even: ${formatMonthAxis(series.breakEven.month, false)}`;
+      const text = `Back to zero or above: ${formatMonthAxis(series.breakEven.month, false)}`;
       const rawWidth = Math.max(106, text.length * charWidth + 16);
       requests.push({
         id: "breakEven",
@@ -237,8 +237,8 @@
   <div class="cash-head">
     <div class="stack tight">
       <div class="heading-with-help">
-        <h2 id="cash-flow-heading">Seasonal cash flow</h2>
-        <HelpTip topic="seasonal cash flow" text={helpCopy.money.cashCurve} />
+        <h2 id="cash-flow-heading">Sales and purchases</h2>
+        <HelpTip topic="sales and purchases" text={helpCopy.money.cashCurve} />
       </div>
       <p class="muted">
         {periodLabel} ({vatLabel.replace(/^./, (first) =>
@@ -260,7 +260,7 @@
   {#if series.rows.length === 0}
     <p class="note-empty muted">
       No income or spending has been recorded yet. Add a day's takings or record
-      a purchase to see your seasonal cash flow here.
+      a purchase to see your sales and purchases here.
     </p>
   {:else}
     {#if !series.hasActivity}
@@ -278,7 +278,7 @@
         width="100%"
         {height}
         role="group"
-        aria-label="Seasonal cash flow by month"
+        aria-label="Sales and purchases by month"
       >
         {#each ticks as tick (tick)}
           {@const tickY = y(tick)}
@@ -423,7 +423,9 @@
               <span class="inspector-badge trough">Season low</span>
             {/if}
             {#if isInspectedBreakEven}
-              <span class="inspector-badge break-even">Break-even month</span>
+              <span class="inspector-badge break-even">
+                Back to zero or above
+              </span>
             {/if}
           </div>
           <div class="inspector-nav">

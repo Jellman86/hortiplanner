@@ -130,7 +130,7 @@
   type Taking = Schemas["TakingResponse"];
 
   const ledger = $derived(buildLedgerSeries(summary, period, vatMode));
-  const owed = $derived(summaryOwed(summary, vatMode));
+  const owed = $derived(summaryOwed(summary));
   const ledgerRowsDesc = $derived([...ledger.rows].reverse());
   const visibleLedgerRows = $derived(
     showAllMonths ? ledgerRowsDesc : ledgerRowsDesc.slice(0, 6),
@@ -215,7 +215,8 @@
 
   <div class="money-toolbar">
     <p class="muted money-subtitle">
-      Track what the nursery has taken, spent and still owes across the seasons.
+      Sales and purchases use the dates on invoices, credit notes and till
+      records. Payment dates can differ.
     </p>
     <div class="money-toolbar-actions">
       <AskAboutButton about={subject} {onAsk} />
@@ -323,6 +324,7 @@
 
       <p class="muted ledger-vat-note">
         {vatModeSentence(owed.vatRegistered, vatMode)}
+        Current unpaid balances include VAT and cover all dates.
       </p>
     </section>
 

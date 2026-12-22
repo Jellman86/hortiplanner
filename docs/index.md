@@ -20,7 +20,7 @@ Hortiplanner is open-source record keeping for small plant nurseries in England 
 - [Daily work and production](usage/daily-work.md): the Lifecycle Bench, starting batches from Seed store or a supplier invoice (including **For sale**, **Display or seed saving**, and **Personal use** purposes and **Garden bed** containers), recording work on phones and bench tablets, checking tray sizes before finishing **Prick out** or **Pot on**, the Bell's **Alerts** and **Missing details** queues (including single-tap and bulk packet balance checks, botanical name auto-fill, and Xylella checks), offline queues, tray tabs, the 4-step edit batch wizard (with Seed store usage edits), unified plant lifecycles, own-saved seed provenance, linking batches with automatic drawdown, places, and repeating jobs.
 - [Purchases, invoices, and seed stock](usage/purchases-and-seed-stock.md): managing suppliers, recording purchases with VAT, local and optional AI invoice reading, the Seed store ledger with own-saved seed and parent batch traceability, honest **Check packet** indicators and cost allocation, seed packet photo reading, and linking stock to invoices.
 - [UK Plant Passports and plant health](usage/plant-passports.md): received and issued passports, country-of-origin growth rules, tray examinations, pest holds, consignments, tracing, the plant health register, and **Inspection readiness** checklists.
-- [Printing, costing, selling, and backups](usage/printing-and-costs.md): PDF labels, bench cards, A4 sheets, ZPL/TSPL thermal printers, batch costing, trade invoices, the Money seasonal ledger, figures, optional AI finance access, and CSV import/export.
+- [Printing, costing, selling, and backups](usage/printing-and-costs.md): PDF labels, bench cards, A4 sheets, ZPL/TSPL thermal printers, complete PDFs for multi-page package passports, batch costing, trade invoices, the Money seasonal ledger, figures, optional AI finance access, and CSV import/export.
 
 ## Reference and project docs
 
@@ -43,7 +43,7 @@ On a desktop screen, top-level places sit in the left sidebar and open onto a ro
 | **Selling** | **Invoices** and **Customers** | Owner |
 | **Buying** | **Purchases** and **Suppliers** | Owner |
 | **Plant passports** | **Plant health register** (including **Inspection readiness** and email checklists) and **Consignments** | Owner |
-| **Money and figures** | **Money** (seasonal ledger), **Figures**, and **Costs to fill in** (reached from the bell or **Figures**) | Owner |
+| **Money and figures** | **Money** (sales, purchases and current unpaid balances), **Figures**, and **Costs to fill in** (reached from the bell or **Figures**) | Owner |
 | **Settings** | **My account**, **Nursery details**, **Email & alerts**, **Features**, **Map**, **AI assistant**, **Sensors**, **API access**, **Printers**, **Labels**, **Staff**, **Signing in**, **Bench stations**, **Data and backups**, **About Hortiplanner** | Everyone (**My account** and **About Hortiplanner**); owner (all enabled settings) |
 
 Parts of Hortiplanner that a nursery does not use can be hidden under **Settings** > **Features**. Turning a feature off hides its screens without deleting existing records.

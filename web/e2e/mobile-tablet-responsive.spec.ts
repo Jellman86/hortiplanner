@@ -1054,7 +1054,7 @@ async function runUpgradedScreenAudit(
   );
   await verifyHelpTipClamp(
     page,
-    "seasonal cash flow",
+    "sales and purchases",
     helpCopy.money.cashCurve,
     width,
     height,

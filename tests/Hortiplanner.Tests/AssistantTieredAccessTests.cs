@@ -42,7 +42,7 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         var supplier = await AddAsync(owner, "/api/suppliers", new { name = "Moles Seeds", supplies = "Seed", email = "orders@moles.invalid", phone = "01234567890", address = "1 Seed Way", passportRegistrationNumber = "112233", typicalLeadTimeDays = 3 });
         var mother = await AddAsync(owner, "/api/mother-plants", new { plantId = plant, name = "Hidcote Mother 1", locationId = house, notes = "Stock plant" });
         var day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-5);
-        var purchase = await AddAsync(owner, "/api/purchases", new { supplierId = supplier, purchasedOn = day, reference = "INV-99881", notes = "Autumn order", lines = new[] { new { description = "Lavender seed", quantity = 2, netCost = 24.00m, vat = 0m, kind = "Seed" } } });
+        var purchase = await AddAsync(owner, "/api/purchases", new { supplierId = supplier, purchasedOn = day, reference = "INV-99881", notes = "Autumn order", lines = new[] { new { description = "Lavender seed", quantity = 2, netCost = 24.00m, vat = 4.80m, kind = "Seed" } } });
         var purchaseDetail = await owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{purchase}"), Cancellation);
         var lineId = purchaseDetail.GetProperty("lines").EnumerateArray().First().GetProperty("id").GetGuid();
 
@@ -140,8 +140,11 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         var optedInStatus = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/assistant/status"), Cancellation);
         Assert.True(optedInStatus.GetProperty("canAskBusinessData").GetBoolean());
 
-        var moneyBody = await RunToolAsync(nursery.Owner, openRouter, "money_summary", """{"period":"12m"}""");
+        var moneyBody = await RunToolAsync(nursery.Owner, openRouter, "money_summary", """{"period":"12m","vat_mode":"ex"}""");
         Assert.Contains("\"netPosition\":", ToolResult(moneyBody), StringComparison.Ordinal);
+        var summary = JsonNode.Parse(ToolResult(moneyBody))!;
+        Assert.Equal(28.80m, summary["owedToSuppliers"]!.GetValue<decimal>());
+        Assert.Equal(24m, summary["totalSpending"]!.GetValue<decimal>());
         var purchaseBody = await RunToolAsync(nursery.Owner, openRouter, "purchases", $$"""{"purchase_id":"{{data.PurchaseId}}"}""");
         Assert.Contains("INV-99881", ToolResult(purchaseBody), StringComparison.Ordinal);
         var invoiceBody = await RunToolAsync(nursery.Owner, openRouter, "invoices_summary", "{}");

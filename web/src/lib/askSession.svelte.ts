@@ -514,8 +514,8 @@ export function suggestionsFor(subject: AskAbout | null): string[] {
       case "money":
         return business
           ? [
-              "Summarise cash position, income vs spending mix, and unpaid totals.",
-              "Which months had the largest deficit or break-even point?",
+              "Summarise sales, spending and outstanding balances.",
+              "When was the running total lowest, and when did it recover?",
             ]
           : [];
       case "figures":

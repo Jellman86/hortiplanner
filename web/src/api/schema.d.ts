@@ -7246,6 +7246,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
                 /** @description Bad Gateway */
                 502: {
                     headers: {

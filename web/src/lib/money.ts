@@ -362,19 +362,13 @@ export function buildLedgerSeries(
   };
 }
 
-/** Extracts supplier and customer unpaid totals in the selected VAT mode with safe fallbacks for mocked responses. */
+/** Open invoices are payable in full, regardless of the period or VAT comparison. */
 export function summaryOwed(
   summary: MoneySummaryInput | null | undefined,
-  vatMode: VatMode,
 ): LedgerOwedSummary {
-  const owedGross = roundMoney(toNumber(summary?.owed, 0));
-  const owedToUsGross = roundMoney(toNumber(summary?.owedToUs, 0));
-  const owedNet = roundMoney(toNumber(summary?.owedNet, owedGross));
-  const owedToUsNet = roundMoney(toNumber(summary?.owedToUsNet, owedToUsGross));
-
   return {
-    owedToSuppliers: vatMode === "ex" ? owedNet : owedGross,
-    owedByCustomers: vatMode === "ex" ? owedToUsNet : owedToUsGross,
+    owedToSuppliers: roundMoney(toNumber(summary?.owed, 0)),
+    owedByCustomers: roundMoney(toNumber(summary?.owedToUs, 0)),
     unpaidPurchases: Math.max(
       0,
       Math.round(toNumber(summary?.unpaidPurchases, 0)),
@@ -526,13 +520,13 @@ export function vatModeSentence(
 ): string {
   if (vatRegistered) {
     return vatMode === "ex"
-      ? "The nursery is registered for VAT, so the figures below leave out the VAT on trade invoices and purchases. Till takings are shown as entered, because they don't record how much VAT is in them."
-      : "The nursery is registered for VAT, and you are viewing figures with VAT included to compare cash flow. Switch to Excluding VAT for figures without VAT.";
+      ? "Trade invoices and purchases exclude VAT. Till takings stay as entered because their VAT split is unknown. Totals that include them may still contain VAT."
+      : "Trade invoices and purchases include VAT. Till takings are shown as entered.";
   }
 
   return vatMode === "inc"
     ? "The nursery isn't registered for VAT, so the figures below include any VAT paid on purchases because it can't be claimed back."
-    : "The nursery isn't registered for VAT, and you are viewing figures before VAT to compare net costs. Switch to Including VAT for what actually left the bank.";
+    : "You are comparing purchases before VAT. Switch to Including VAT for their full cost.";
 }
 
 export interface MilestonePillRequest {
