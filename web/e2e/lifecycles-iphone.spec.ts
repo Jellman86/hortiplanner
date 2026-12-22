@@ -21,7 +21,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
     botanicalName: "Salvia splendens",
     plantId,
     hasPhoto: false,
-    stage: "Growing",
+    stage: "Ready",
     source: "SeedLot",
     supplierId: "01940000-0000-7000-8000-000000000030",
     supplierName: "Yorkshire Seeds",
@@ -223,7 +223,7 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
             traceabilityCode: "B000142",
             quantity: 64,
             notCounted: false,
-            stage: "PottedOn",
+            stage: "Ready",
             locationId,
             locationName: "Tunnel 2",
             potSizeId: null,
@@ -349,6 +349,9 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
   await expect(page.getByText("Salvia splendens 'Piccolo'")).toBeVisible();
   await expect(page.getByText("Courgette 'Romanesco'")).toHaveCount(0);
 
+  await expect(
+    page.locator(".lifecycle-path [aria-current='step']"),
+  ).toContainText("Ready to sell");
   await expectAccessible(page, "Lifecycles overview (phone)");
 
   // Open the timeline and edit seed stock inline.
@@ -363,7 +366,10 @@ test("Lifecycles pipeline and external-spine timeline support lookup, gap filter
 
   await expect(
     page.locator(".lifecycle-milestone-rail li[aria-current='step']"),
-  ).toContainText("Growing");
+  ).toContainText("Ready to sell");
+  await expect(
+    page.locator(".lifecycle-milestone-rail li").filter({ hasText: "8 sold" }),
+  ).toContainText("Recorded");
 
   await page.getByRole("button", { name: "Edit seed stock" }).click();
   await expect(page.getByLabel("Lot reference")).toBeVisible();

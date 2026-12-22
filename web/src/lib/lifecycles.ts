@@ -201,22 +201,16 @@ export function stageCounts(
 }
 
 export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
-  const stageOrder: Record<LifecycleStage, number> = {
-    SeedStore: 1,
-    Sown: 2,
-    Germinated: 3,
-    Growing: 4,
-    Ready: 5,
-    Sold: 6,
-    Finished: 6,
-  };
-  const currentRank = stageOrder[summary.stage];
+  const { stage, source } = summary;
+  const fromSeed = source !== "BoughtIn" && source !== "Cuttings";
+  const closed = stage === "Sold" || stage === "Finished";
   const batchCount = asNum(summary.batchCount);
   const seedInitial = asNum(summary.seedInitialAmount);
   const seedRemaining = asNum(summary.seedRemainingAmount);
   const germinated = asNum(summary.germinatedTotal);
   const growing = asNum(summary.growingNow);
   const sold = asNum(summary.soldTotal);
+  const lost = asNum(summary.lostTotal);
 
   const missingInvoice = summary.provenanceGapReason === "MissingInvoice";
   const missingPlant = summary.provenanceGapReason === "MissingPlant";
@@ -233,15 +227,6 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
         ? "done"
         : "idle";
 
-  const stopState = (
-    rank: number,
-    hasValue: boolean,
-  ): MilestoneStop["state"] => {
-    if (currentRank === rank) return "now";
-    if (currentRank > rank || hasValue) return "done";
-    return "idle";
-  };
-
   const isUnsownSeedStock =
     summary.kind === "seed-stock" &&
     batchCount === 0 &&
@@ -250,7 +235,7 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     summary.kind === "seed-stock" &&
     (missingOrigin || (missingPlant && batchCount > 0));
 
-  return [
+  const stops: MilestoneStop[] = [
     {
       key: "SeedStore",
       segment: "Office",
@@ -282,9 +267,7 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
                 : summary.seedInitialAmount != null
                   ? `${seedRemaining}/${seedInitial}`
                   : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
-      state: seedStoreGap
-        ? "gap"
-        : stopState(1, batchCount > 0 || seedInitial > 0),
+      state: seedStoreGap ? "gap" : stage === "SeedStore" ? "now" : "done",
     },
     {
       key: "Sown",
@@ -294,19 +277,24 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
         batchCount > 0
           ? `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`
           : "Not yet",
-      state: stopState(2, batchCount > 0),
+      state: stage === "Sown" ? "now" : batchCount > 0 ? "done" : "idle",
     },
     {
       key: "Germinated",
       segment: "Growing",
       label: "Emerged",
       sub: germinated > 0 ? `${germinated}` : "-",
-      state: stopState(3, germinated > 0),
+      state:
+        stage === "Germinated"
+          ? "now"
+          : germinated > 0 || stage === "Growing" || stage === "Ready"
+            ? "done"
+            : "idle",
     },
     {
-      key: "Growing",
+      key: stage === "Ready" ? "Ready" : "Growing",
       segment: "Growing",
-      label: "Growing",
+      label: stage === "Ready" ? lifecycleStageLabel(stage) : "Growing",
       sub:
         growing > 0 && summary.notCounted
           ? `${growing}+ live`
@@ -315,17 +303,32 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
             : summary.notCounted
               ? "Unmeasured"
               : "-",
-      state:
-        summary.stage === "Ready"
-          ? "done"
-          : stopState(4, growing > 0 || summary.stage === "Sold"),
-    },
-    {
-      key: "Sold",
-      segment: "Office",
-      label: "Sold",
-      sub: sold > 0 ? `${sold} sold` : "-",
-      state: summary.stage === "Ready" ? "now" : sold > 0 ? "done" : "idle",
+      state: stage === "Ready" || stage === "Growing" ? "now" : "idle",
     },
   ];
+
+  // A sale is a quantity while the crop is active. Only the server's terminal
+  // stage tells us that no live or uncounted trays remain.
+  if (stage === "Finished") {
+    stops.push({
+      key: stage,
+      segment: "Growing",
+      label: "Finished",
+      sub: lost > 0 ? `${lost} lost` : "No live plants",
+      state: "now",
+    });
+  } else {
+    stops.push({
+      key: "Sold",
+      segment: "Office",
+      label: stage === "Sold" ? "Sold" : "Sales",
+      sub: sold > 0 ? `${sold} sold` : "None recorded",
+      state: stage === "Sold" ? "now" : sold > 0 ? "done" : "idle",
+    });
+  }
+
+  return stops.filter(({ key, state }) => {
+    if (!fromSeed && (key === "Sown" || key === "Germinated")) return false;
+    return !closed || state !== "idle" || key === "SeedStore";
+  });
 }

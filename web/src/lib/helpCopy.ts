@@ -205,7 +205,13 @@ export const helpCopy = {
       Emerged: "This shows how many seedlings came up across the sown trays.",
       Growing:
         "This shows how many live plants are currently growing across active trays and pots.",
-      Sold: "This shows how many plants from this crop have been sold to customers.",
+      "Ready to sell":
+        "At least one tray or pot group is ready. The live count covers the whole crop.",
+      Sales:
+        "The count includes earlier sales. Plants can still be growing or ready to sell.",
+      Sold: "Sales were recorded and no live or uncounted plants remain. Some plants may have been lost.",
+      Finished:
+        "No live or uncounted plants remain and no sales were recorded.",
     } satisfies Record<string, string>,
   },
 

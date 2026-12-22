@@ -111,6 +111,63 @@ describe("lifecycles helpers", () => {
     expect(stops[0].sub).toBe("GB");
   });
 
+  it.each([0, 8])("keeps Ready current with %i sold", (soldTotal) => {
+    const stops = milestoneStops(sampleSummary({ stage: "Ready", soldTotal }));
+    expect(stops.filter((s) => s.state === "now").map((s) => s.label)).toEqual([
+      "Ready to sell",
+    ]);
+    expect(stops.find((s) => s.key === "Sold")).toMatchObject({
+      label: "Sales",
+      sub: soldTotal ? "8 sold" : "None recorded",
+      state: soldTotal ? "done" : "idle",
+    });
+  });
+
+  it("distinguishes uncounted stock from a crop with no live plants", () => {
+    const stages = (item: Partial<LifecycleSummary>) =>
+      milestoneStops(sampleSummary({ growingNow: 0, soldTotal: 0, ...item }));
+    expect(
+      stages({ stage: "Ready", notCounted: true }).find(
+        (s) => s.state === "now",
+      ),
+    ).toMatchObject({ key: "Ready", sub: "Unmeasured" });
+    expect(
+      stages({ stage: "Sold", soldTotal: 72 }).find((s) => s.state === "now"),
+    ).toMatchObject({ label: "Sold", sub: "72 sold" });
+    const lost = stages({
+      stage: "Finished",
+      lostTotal: 78,
+      germinatedTotal: 0,
+    });
+    expect(lost.find((s) => s.state === "now")).toMatchObject({
+      label: "Finished",
+      sub: "78 lost",
+    });
+    expect(lost.map((s) => s.key)).not.toContain("Sold");
+    expect(lost.map((s) => s.key)).not.toContain("Germinated");
+  });
+
+  it.each(["BoughtIn", "Cuttings"] as const)(
+    "skips seed stages for %s batches",
+    (source) => {
+      const stops = milestoneStops(
+        sampleSummary({
+          kind: "batch",
+          source,
+          germinatedTotal: 0,
+          seedInitialAmount: null,
+        }),
+      );
+      expect(stops.map((s) => s.label)).toEqual([
+        "Origin",
+        "Started",
+        "Growing",
+        "Sales",
+      ]);
+      expect(stops.find((s) => s.state === "now")?.key).toBe("Growing");
+    },
+  );
+
   it("builds six milestone stops and marks provenance gaps clearly", () => {
     const healthy = milestoneStops(sampleSummary());
     expect(healthy).toHaveLength(6);

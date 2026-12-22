@@ -1338,7 +1338,11 @@
         {/if}
       </div>
 
-      <ol class="lifecycle-milestone-rail" aria-label="Lifecycle stages">
+      <ol
+        class="lifecycle-milestone-rail"
+        aria-label="Lifecycle stages"
+        style:--stops={stops.length}
+      >
         {#each stops as stop (stop.label)}
           <li
             class="lifecycle-stop {stop.state} seg-{stop.segment.toLowerCase()}"
@@ -1348,7 +1352,11 @@
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
             <span class="lifecycle-stop-label">{stop.label}</span>
             <span class="lifecycle-stop-sub">{stop.sub}</span>
-            <span class="visually-hidden">({stopStatusText(stop.state)})</span>
+            <span class="visually-hidden">
+              ({stop.key === "Sold" && stop.state === "done"
+                ? "Recorded"
+                : stopStatusText(stop.state)})
+            </span>
           </li>
         {/each}
       </ol>
@@ -2700,7 +2708,7 @@
   .lifecycle-milestone-rail {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
     gap: 0.35rem;
     margin: 0;
     padding: 0.4rem 0 0;
@@ -2709,7 +2717,7 @@
 
   @media (max-width: 40rem) {
     .lifecycle-milestone-rail {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(min(3, var(--stops)), minmax(0, 1fr));
       row-gap: 0.75rem;
     }
 
@@ -2721,8 +2729,8 @@
   .lifecycle-milestone-rail::before {
     content: "";
     position: absolute;
-    left: 8%;
-    right: 8%;
+    left: calc(50% / var(--stops));
+    right: calc(50% / var(--stops));
     top: 0.9rem;
     height: 2px;
     background: var(--line);
