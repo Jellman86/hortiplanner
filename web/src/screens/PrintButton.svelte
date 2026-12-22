@@ -83,7 +83,7 @@
       };
     } finally {
       sending = false;
-      if (outcome?.ok) onPrinted?.();
+      onPrinted?.();
     }
   }
 </script>
