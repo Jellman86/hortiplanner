@@ -1029,7 +1029,7 @@
 
   @media (max-width: 639.98px) {
     main.register {
-      gap: 0.75rem;
+      gap: 0.5rem;
     }
 
     main.register > :global(:is(.hub-nav, .readiness-panel, .card)),
@@ -1039,7 +1039,7 @@
 
     .register-operator,
     .register-section {
-      padding: 0.95rem 0.9rem;
+      padding: 0.75rem 0.85rem;
     }
 
     .register-date-field {
@@ -1047,8 +1047,8 @@
     }
 
     .register-toolbar {
-      gap: 0.6rem;
-      padding: 0.75rem 0.8rem;
+      gap: 0.45rem;
+      padding: 0.6rem 0.7rem;
     }
 
     /* The spans share the width, so all three stay on one line. */
@@ -1059,7 +1059,7 @@
     }
 
     .register-presets :global(button) {
-      min-height: 2.75rem;
+      min-height: 2.6rem;
       padding-inline: 0.4rem;
     }
 
@@ -1072,9 +1072,9 @@
     .register-tools > button {
       width: 100%;
       min-width: 0;
-      min-height: 2.75rem;
+      min-height: 2.6rem;
       gap: 0.25rem;
-      padding: 0.35rem 0.25rem;
+      padding: 0.3rem 0.25rem;
       font-size: 0.78rem;
       line-height: 1.2;
     }
@@ -1216,8 +1216,13 @@
       flex-direction: column;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 0.2rem;
-      padding: 0.65rem 0.7rem;
+      gap: 0.12rem;
+      padding: 0.5rem 0.6rem;
+    }
+
+    .register-kpi-value {
+      font-size: 1.45rem;
+      line-height: 1.1;
     }
 
     .register-kpi-label {
