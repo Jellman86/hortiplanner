@@ -157,6 +157,53 @@ describe("WorkQueue", () => {
       expect(queue.failed).toEqual([]);
       expect(queue.next?.request).toEqual({ ...request("a"), actor: "Alex" });
     });
+
+    it("serialises overlapping reconnect flushes into a plant health hold without duplicates", async () => {
+      queue.add(request("held-move"));
+      queue.describe("held-move", "Move C0001");
+      queue.add(request("ok-loss"));
+      queue.describe("ok-loss", "Lost 2 Sage");
+
+      let releaseFirst!: () => void;
+      const gate = new Promise<void>((resolve) => (releaseFirst = resolve));
+      const sent: string[] = [];
+
+      const send = async (item: WorkRequest): Promise<Outcome> => {
+        sent.push(item.body.eventId);
+        if (item.body.eventId === "held-move") {
+          await gate;
+          return { kind: "refused", problem: "PlantHealthHold" };
+        }
+        return { kind: "stored", eventId: item.body.eventId };
+      };
+
+      const first = flush(queue, send, (outcome) =>
+        outcome.kind === "refused" && outcome.problem === "PlantHealthHold"
+          ? "On plant health hold"
+          : "Other",
+      );
+      const second = flush(queue, send, explain);
+      releaseFirst();
+      await Promise.all([first, second]);
+
+      expect(sent).toEqual(["held-move", "ok-loss"]);
+      expect(queue.waiting).toBe(0);
+      expect(queue.failed).toHaveLength(1);
+      expect(queue.failed[0]).toMatchObject({
+        eventId: "held-move",
+        reason: "On plant health hold",
+      });
+
+      // Retrying while still held keeps a single failed entry with no duplicate eventId.
+      queue.retry("held-move");
+      await flush(
+        queue,
+        async () => ({ kind: "refused", problem: "PlantHealthHold" }),
+        () => "Still on plant health hold",
+      );
+      expect(queue.failed).toHaveLength(1);
+      expect(queue.failed[0].reason).toBe("Still on plant health hold");
+    });
   });
 
   it("takes over work kept under a person's old key", () => {

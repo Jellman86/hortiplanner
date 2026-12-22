@@ -7,6 +7,7 @@ export type LabelKind = Schemas["LabelKind"];
 /** What a label link prints, so the same label can go straight to a printer instead. */
 export function labelOf(
   href: string,
+  kindOverride?: LabelKind,
 ): { kind: LabelKind; target: string; potSizeId: string | null } | null {
   const url = new URL(href, "https://hortiplanner.invalid");
   const [, , , what, target] = url.pathname.split("/");
@@ -17,7 +18,7 @@ export function labelOf(
     places: "PlaceLabel",
     passports: "PlantPassport",
   };
-  const kind = what ? kinds[what] : undefined;
+  const kind = kindOverride ?? (what ? kinds[what] : undefined);
 
   return kind && target
     ? {
@@ -69,5 +70,6 @@ export const printableKinds: { kind: LabelKind; label: string }[] = [
   { kind: "ContainerLabel", label: "Tray labels" },
   { kind: "BenchCard", label: "Bench cards" },
   { kind: "PlantPassport", label: "Plant passports" },
+  { kind: "PackagePassport", label: "Package passports" },
   { kind: "PlaceLabel", label: "Place labels" },
 ];

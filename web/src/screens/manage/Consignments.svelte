@@ -13,6 +13,7 @@
     overdrawn,
     packagesReady,
     passportsLeft,
+    recipientMismatchWarning,
     type ConsignmentKind,
     type DraftLine,
   } from "../../lib/consignments";
@@ -95,6 +96,17 @@
       : choice.why,
   );
   const tooMany = $derived(overdrawn(packages, holds));
+  const recipientName = $derived(
+    customerId
+      ? (customers.find((customer) => customer.id === customerId)?.name ?? "")
+      : sentTo,
+  );
+  const recipientWarning = $derived(
+    recipientMismatchWarning(packages, invoiced, {
+      customerId,
+      name: recipientName,
+    }),
+  );
   const ready = $derived(
     packagesReady(packages) &&
       tooMany.length === 0 &&
@@ -356,6 +368,9 @@
     <p class="card {consignment.passportNeeded ? '' : 'muted'}">
       {consignment.why}
     </p>
+    {#if consignment.recipientWarning}
+      <p class="caution" role="status">{consignment.recipientWarning}</p>
+    {/if}
     {#if consignment.notes}<p class="muted">{consignment.notes}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -368,7 +383,7 @@
               <strong>{line.quantity} {line.plantName}</strong>
               <span class="muted">
                 · batch {line.traceabilityCode}, from {line.labelCode}{line.invoiceNumber
-                  ? `, sold on invoice ${line.invoiceNumber}`
+                  ? `, sold on invoice ${line.invoiceNumber}${line.invoicedCustomerName ? ` (${line.invoicedCustomerName})` : ""}`
                   : ""}
               </span>
             </li>
@@ -396,6 +411,7 @@
           </PackagePassportCard>
           <PrintButton
             href="/api/labels/passports/{pack.id}"
+            kind="PackagePassport"
             label="Print the passport"
           />
         {:else if consignment.passportNeeded}
@@ -435,6 +451,9 @@
           >
             {draft ? "Refresh the passport preview" : "Preview the passport"}
           </button>
+          {#if draft?.recipientWarning && draft.recipientWarning !== consignment.recipientWarning}
+            <p class="caution">{draft.recipientWarning}</p>
+          {/if}
           {#if draft?.authorisationWarning}
             <p class="caution">{draft.authorisationWarning}</p>
           {/if}
@@ -685,6 +704,9 @@
         invoiced already. Recording a consignment doesn't change what's in the
         trays: an invoice or a loss does that.
       </p>
+      {#if recipientWarning}
+        <p class="caution" role="status">{recipientWarning}</p>
+      {/if}
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <div class="row">
         <button type="submit" disabled={busy || !ready}>

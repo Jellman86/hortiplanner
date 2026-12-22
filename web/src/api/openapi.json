@@ -11208,6 +11208,12 @@
           "overTenMiles": {
             "type": "boolean",
             "default": false
+          },
+          "recipientWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17310,6 +17316,12 @@
           "propagatingMaterial": {
             "type": "boolean",
             "default": false
+          },
+          "invoicedCustomerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17371,6 +17383,12 @@
             "default": false
           },
           "authorisationWarning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipientWarning": {
             "type": [
               "null",
               "string"

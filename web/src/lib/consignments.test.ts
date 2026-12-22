@@ -5,6 +5,7 @@ import {
   overdrawn,
   packagesReady,
   passportsLeft,
+  recipientMismatchWarning,
 } from "./consignments";
 
 describe("consignments", () => {
@@ -66,5 +67,61 @@ describe("consignments", () => {
         packagesPassported: 0,
       }),
     ).toBe(0);
+  });
+
+  it("warns without blocking when invoiced lines belong to a different customer", () => {
+    const invoiced = [
+      {
+        invoiceLineId: "line-1",
+        invoiceNumber: 12,
+        customerId: "cust-a",
+        customerName: "Oakwood Garden Centre",
+      },
+      {
+        invoiceLineId: "line-2",
+        invoiceNumber: 15,
+        customerId: "cust-b",
+        customerName: "Brookside Nursery",
+      },
+    ];
+
+    expect(
+      recipientMismatchWarning(
+        [[{ tray: "invoice:line-1", quantity: 5 }]],
+        invoiced,
+        { customerId: "cust-a", name: "Oakwood Garden Centre" },
+      ),
+    ).toBeNull();
+
+    expect(
+      recipientMismatchWarning(
+        [[{ tray: "invoice:line-1", quantity: 5 }]],
+        invoiced,
+        { customerId: "cust-b", name: "Brookside Nursery" },
+      ),
+    ).toMatch(
+      /Invoice 12 is billed to Oakwood Garden Centre rather than Brookside Nursery/,
+    );
+
+    expect(
+      recipientMismatchWarning(
+        [[{ tray: "invoice:line-1", quantity: 5 }]],
+        invoiced,
+        { customerId: "", name: "Third Party Site" },
+      ),
+    ).toMatch(/Third Party Site/);
+
+    expect(
+      recipientMismatchWarning(
+        [
+          [
+            { tray: "invoice:line-1", quantity: 2 },
+            { tray: "invoice:line-2", quantity: 2 },
+          ],
+        ],
+        invoiced,
+        { customerId: "", name: "" },
+      ),
+    ).toMatch(/different customers/);
   });
 });

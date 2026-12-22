@@ -11779,6 +11779,7 @@ export interface components {
             packages: components["schemas"]["PackageDetails"][];
             /** @default false */
             overTenMiles: boolean;
+            recipientWarning?: null | string;
         };
         /** @enum {unknown} */
         ConsignmentKind: "TradeSale" | "DistanceSale" | "InPerson" | "OwnSite";
@@ -13225,6 +13226,7 @@ export interface components {
             invoiceNumber?: null | number | string;
             /** @default false */
             propagatingMaterial: boolean;
+            invoicedCustomerName?: null | string;
         };
         PackagePassport: {
             partB: string;
@@ -13239,6 +13241,7 @@ export interface components {
             /** @default false */
             authorisationNeedsConfirmation: boolean;
             authorisationWarning?: null | string;
+            recipientWarning?: null | string;
         };
         PackagePassportLine: {
             partA: string;

@@ -110,3 +110,61 @@ export const passportsLeft = (consignment: {
   consignment.passportNeeded
     ? Number(consignment.packages) - Number(consignment.packagesPassported)
     : 0;
+
+/**
+ * Non-blocking heads-up when an invoiced line in a draft consignment is billed to a different
+ * customer than the recipient, or when lines come from more than one customer.
+ */
+export function recipientMismatchWarning(
+  packages: DraftLine[][],
+  invoiced: readonly {
+    invoiceLineId: string;
+    invoiceNumber: number | string;
+    customerId: string;
+    customerName: string;
+  }[],
+  recipient: { customerId: string; name: string },
+): string | null {
+  const chosen = packages
+    .flat()
+    .filter((line) => line.tray.startsWith("invoice:"))
+    .map((line) =>
+      invoiced.find((row) => `invoice:${row.invoiceLineId}` === line.tray),
+    )
+    .filter((row): row is NonNullable<typeof row> => row !== undefined);
+
+  if (chosen.length === 0) return null;
+
+  const targetName = recipient.name.trim();
+  const hasRecipient = recipient.customerId !== "" || targetName !== "";
+  const mismatched = hasRecipient
+    ? chosen.filter((row) =>
+        recipient.customerId
+          ? row.customerId !== recipient.customerId
+          : row.customerName.trim().toLowerCase() !== targetName.toLowerCase(),
+      )
+    : [];
+
+  if (mismatched.length > 0) {
+    const numbers = [
+      ...new Set(mismatched.map((row) => String(row.invoiceNumber))),
+    ];
+    const customers = [
+      ...new Set(mismatched.map((row) => row.customerName.trim())),
+    ];
+    const invoicesText =
+      numbers.length === 1
+        ? `Invoice ${numbers[0]} is`
+        : `Invoices ${numbers.join(", ")} are`;
+    return `${invoicesText} billed to ${customers.join(", ")} rather than ${targetName || "the chosen recipient"}. Check the recipient if this isn't a third-party delivery.`;
+  }
+
+  const distinctCustomers = [
+    ...new Set(chosen.map((row) => row.customerName.trim())),
+  ];
+  if (distinctCustomers.length > 1) {
+    return `These invoiced lines belong to different customers (${distinctCustomers.join(", ")}). Check before recording if they shouldn't share one consignment.`;
+  }
+
+  return null;
+}
