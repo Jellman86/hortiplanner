@@ -5,6 +5,8 @@ import {
   badgeText,
   bellName,
   forRecordWork,
+  isSetupNotice,
+  isUrgent,
   levelClass,
   withRefused,
   type Alert,
@@ -282,5 +284,29 @@ describe("alert presentation helpers", () => {
       actionLabel: "Go to Plants",
       urgent: false,
     });
+  });
+});
+
+describe("what comes before the day's jobs", () => {
+  const at = (kind: string, level: string): Alert => ({
+    ...alert(kind),
+    level,
+  });
+
+  it("puts holds, frost and an overdue renewal first", () => {
+    expect(isUrgent(at("PlantHealthHold", "Problem"))).toBe(true);
+    expect(isUrgent(at("ClimateHot", "Soon"))).toBe(true);
+    expect(isUrgent(at("CropHealthCheckDue", "Soon"))).toBe(true);
+    expect(isUrgent(at("Authorisation", "Problem"))).toBe(true);
+  });
+
+  it("leaves the owner's setting up until after them", () => {
+    expect(isSetupNotice(at("OperatorRegistrationMissing", "Problem"))).toBe(
+      true,
+    );
+    expect(isUrgent(at("OperatorRegistrationMissing", "Problem"))).toBe(false);
+    expect(isUrgent(at("Authorisation", "Soon"))).toBe(false);
+    expect(isUrgent(at("SeedSowBy", "Soon"))).toBe(false);
+    expect(isSetupNotice(at("PlantHealthHold", "Problem"))).toBe(false);
   });
 });

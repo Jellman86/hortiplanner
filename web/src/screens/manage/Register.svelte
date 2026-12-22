@@ -1,9 +1,11 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import CalendarRange from "@lucide/svelte/icons/calendar-range";
   import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
   import Download from "@lucide/svelte/icons/download";
   import Inbox from "@lucide/svelte/icons/inbox";
   import Printer from "@lucide/svelte/icons/printer";
+  import Route from "@lucide/svelte/icons/route";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Send from "@lucide/svelte/icons/send";
   import Settings from "@lucide/svelte/icons/settings";
@@ -18,6 +20,7 @@
     csvLink,
     operatorAuthorisationState,
     operatorSentences,
+    type OperatorAuthorisationState,
     receivedStatus,
     registerDatePresets,
     spanSentence,
@@ -36,6 +39,7 @@
   let {
     onBack,
     onTrace,
+    onOpenTrace,
     onOpenNurseryDetails,
     onOpenConsignments,
     onNavigate,
@@ -43,6 +47,8 @@
   }: {
     onBack: () => void;
     onTrace: (batchId: string) => void;
+    /** Opens Trace a batch, to look one up. */
+    onOpenTrace?: () => void;
     onOpenNurseryDetails?: () => void;
     onOpenConsignments?: () => void;
     onNavigate?: (where: string) => void;
@@ -58,6 +64,8 @@
   let register = $state<Register | null>(null);
   let problem = $state("");
   let busy = $state(false);
+  // On a phone the two date boxes wait behind a button, as one of the usual spans is nearly always enough.
+  let choosingDates = $state(false);
 
   const authState = $derived(
     register ? operatorAuthorisationState(register.operator, todayIso) : null,
@@ -120,6 +128,73 @@
       : row.originRule;
 </script>
 
+{#snippet operatorCard(shown: Register, state: OperatorAuthorisationState)}
+  <section
+    class="card register-operator"
+    class:is-attention={state.kind === "attention"}
+    aria-label="Operator registration"
+  >
+    <div class="register-operator-head">
+      <div class="register-operator-identity">
+        <span
+          class="register-operator-badge"
+          class:is-authorised={state.kind === "authorised"}
+          class:is-attention={state.kind === "attention"}
+          aria-hidden="true"
+        >
+          {#if state.kind === "authorised"}
+            <ShieldCheck size={22} />
+          {:else}
+            <ShieldExclamationPoint size={22} />
+          {/if}
+        </span>
+        <div class="register-operator-titles">
+          <span class="kicker-with-help">
+            <span class="register-operator-kicker">
+              APHA professional operator
+            </span>
+            <HelpTip
+              topic="APHA operator registration"
+              text={helpCopy.terms.operatorRegistration}
+            />
+          </span>
+          <strong class="register-operator-number">
+            {shown.operator.registrationNumber?.trim() ||
+              "Registration number not recorded"}
+          </strong>
+        </div>
+      </div>
+
+      <div class="register-operator-actions">
+        <span
+          class="register-status-pill"
+          class:is-authorised={state.kind === "authorised"}
+          class:is-attention={state.kind === "attention"}
+          use:tooltip={helpCopy.terms.operatorRegistration}
+        >
+          {state.label}
+        </span>
+        {#if onOpenNurseryDetails}
+          <button
+            type="button"
+            class="link-button no-print"
+            onclick={onOpenNurseryDetails}
+          >
+            <Settings size={16} aria-hidden="true" />
+            Update in Nursery details
+          </button>
+        {/if}
+      </div>
+    </div>
+
+    <div class="register-operator-copy">
+      {#each operatorSentences(shown.operator) as sentence (sentence)}
+        <p>{sentence}</p>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
 <main class="register">
   <h1>Plant health register</h1>
   <HubNav page="register" />
@@ -130,71 +205,9 @@
     years.
   </p>
 
-  {#if register && authState}
-    <section
-      class="card register-operator"
-      class:is-attention={authState.kind === "attention"}
-      aria-label="Operator registration"
-    >
-      <div class="register-operator-head">
-        <div class="register-operator-identity">
-          <span
-            class="register-operator-badge"
-            class:is-authorised={authState.kind === "authorised"}
-            class:is-attention={authState.kind === "attention"}
-            aria-hidden="true"
-          >
-            {#if authState.kind === "authorised"}
-              <ShieldCheck size={22} />
-            {:else}
-              <ShieldExclamationPoint size={22} />
-            {/if}
-          </span>
-          <div class="register-operator-titles">
-            <span class="kicker-with-help">
-              <span class="register-operator-kicker">
-                APHA professional operator
-              </span>
-              <HelpTip
-                topic="APHA operator registration"
-                text={helpCopy.terms.operatorRegistration}
-              />
-            </span>
-            <strong class="register-operator-number">
-              {register.operator.registrationNumber?.trim() ||
-                "Registration number not recorded"}
-            </strong>
-          </div>
-        </div>
-
-        <div class="register-operator-actions">
-          <span
-            class="register-status-pill"
-            class:is-authorised={authState.kind === "authorised"}
-            class:is-attention={authState.kind === "attention"}
-            use:tooltip={helpCopy.terms.operatorRegistration}
-          >
-            {authState.label}
-          </span>
-          {#if onOpenNurseryDetails}
-            <button
-              type="button"
-              class="link-button no-print"
-              onclick={onOpenNurseryDetails}
-            >
-              <Settings size={16} aria-hidden="true" />
-              Update in Nursery details
-            </button>
-          {/if}
-        </div>
-      </div>
-
-      <div class="register-operator-copy">
-        {#each operatorSentences(register.operator) as sentence (sentence)}
-          <p>{sentence}</p>
-        {/each}
-      </div>
-    </section>
+  <!-- A missing or overdue registration comes first. One in good order can wait beneath the figures. -->
+  {#if register && authState?.kind === "attention"}
+    {@render operatorCard(register, authState)}
   {/if}
 
   <InspectionReadiness
@@ -209,6 +222,67 @@
     }}
     {onOpenEmailSettings}
   />
+
+  <div class="card register-toolbar no-print">
+    <div
+      class="chips register-presets"
+      role="group"
+      aria-label="Quick date ranges"
+    >
+      {#each presets as preset (preset.key)}
+        <button
+          type="button"
+          aria-pressed={activePreset === preset.key}
+          disabled={busy}
+          onclick={() => applyPreset(preset)}
+        >
+          {preset.label}
+        </button>
+      {/each}
+    </div>
+
+    <div class="register-tools">
+      <button type="button" class="secondary" onclick={() => window.print()}>
+        <Printer size={16} aria-hidden="true" /> Print the register
+      </button>
+      {#if onOpenTrace}
+        <button type="button" class="secondary" onclick={onOpenTrace}>
+          <Route size={16} aria-hidden="true" /> Trace a batch
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="secondary register-dates-toggle"
+        aria-expanded={choosingDates}
+        aria-controls="register-dates"
+        onclick={() => (choosingDates = !choosingDates)}
+      >
+        <CalendarRange size={16} aria-hidden="true" />
+        {choosingDates ? "Hide the dates" : "Choose other dates"}
+      </button>
+    </div>
+
+    <form
+      id="register-dates"
+      class="register-span"
+      class:open={choosingDates}
+      onsubmit={show}
+    >
+      <label class="register-date-field">
+        From <input type="date" bind:value={from} max={to} required />
+      </label>
+      <label class="register-date-field">
+        To <input type="date" bind:value={to} min={from} required />
+      </label>
+      <div class="register-span-actions">
+        <button type="submit" class="secondary" disabled={busy}>
+          <RefreshCw size={16} aria-hidden="true" /> Show these dates
+        </button>
+      </div>
+    </form>
+  </div>
+
+  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   {#if register}
     <div class="register-summary" role="region" aria-label="Register summary">
@@ -269,48 +343,14 @@
     </div>
   {/if}
 
-  <div class="card register-toolbar no-print">
-    <div
-      class="chips register-presets"
-      role="group"
-      aria-label="Quick date ranges"
-    >
-      {#each presets as preset (preset.key)}
-        <button
-          type="button"
-          aria-pressed={activePreset === preset.key}
-          disabled={busy}
-          onclick={() => applyPreset(preset)}
-        >
-          {preset.label}
-        </button>
-      {/each}
-    </div>
-
-    <form class="register-span" onsubmit={show}>
-      <label class="register-date-field">
-        From <input type="date" bind:value={from} max={to} required />
-      </label>
-      <label class="register-date-field">
-        To <input type="date" bind:value={to} min={from} required />
-      </label>
-      <div class="register-span-actions">
-        <button type="submit" class="secondary" disabled={busy}>
-          <RefreshCw size={16} aria-hidden="true" /> Show these dates
-        </button>
-        <button type="button" class="secondary" onclick={() => window.print()}>
-          <Printer size={16} aria-hidden="true" /> Print the register
-        </button>
-      </div>
-    </form>
-  </div>
-
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
   {#if register}
     <p class="muted register-intro">
       {spanSentence(register.from, register.to)}
     </p>
+
+    {#if authState?.kind === "authorised"}
+      {@render operatorCard(register, authState)}
+    {/if}
 
     <section
       id="register-section-issued"
@@ -939,6 +979,16 @@
     align-items: center;
   }
 
+  .register-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .register-dates-toggle {
+    display: none;
+  }
+
   .register-presets :global(button) {
     min-height: 2.5rem;
     padding: 0.3rem 0.78rem;
@@ -978,6 +1028,15 @@
   }
 
   @media (max-width: 639.98px) {
+    main.register {
+      gap: 0.75rem;
+    }
+
+    main.register > :global(:is(.hub-nav, .readiness-panel, .card)),
+    .register-summary {
+      margin-block: 0;
+    }
+
     .register-operator,
     .register-section {
       padding: 0.95rem 0.9rem;
@@ -985,6 +1044,38 @@
 
     .register-date-field {
       max-width: none;
+    }
+
+    .register-toolbar {
+      gap: 0.6rem;
+      padding: 0.75rem 0.8rem;
+    }
+
+    /* The spans share the width, so all three stay on one line. */
+    .register-presets {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 0.4rem;
+    }
+
+    .register-presets :global(button) {
+      min-height: 2.75rem;
+      padding-inline: 0.4rem;
+    }
+
+    .register-tools > button {
+      flex: 1 1 auto;
+      gap: 0.35rem;
+      padding-inline: 0.35rem;
+      font-size: 0.94rem;
+    }
+
+    .register-dates-toggle {
+      display: inline-flex;
+    }
+
+    .register-span:not(.open) {
+      display: none;
     }
 
     .register-span-actions {
@@ -1084,6 +1175,47 @@
 
   .register-table td {
     vertical-align: top;
+  }
+
+  /* On a phone's screen the figures sit side by side and what the page is for gives way to what's on it. */
+  @media screen and (max-width: 639.98px) {
+    .register-subtitle {
+      display: none;
+    }
+
+    .register-operator {
+      gap: 0.6rem;
+    }
+
+    .register-operator.is-attention .register-operator-copy,
+    .register-operator.is-attention .register-operator-badge {
+      display: none;
+    }
+
+    .register-summary {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .register-kpi {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.2rem;
+      padding: 0.65rem 0.7rem;
+    }
+
+    .register-kpi-label {
+      font-size: 0.8rem;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .register-kpi-label :global(svg),
+    .register-kpi-note {
+      display: none;
+    }
   }
 
   @media print {

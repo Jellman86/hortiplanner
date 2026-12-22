@@ -494,6 +494,20 @@ export function describeRecent(action: Schemas["RecentAction"]): string {
   }
 }
 
+/**
+ * Recent work for a phone: the last thing done, to check or undo, and the last thing that can be done again if that's
+ * something else, so repeating it is one tap without scrolling past a list.
+ */
+export function recentInBrief(
+  recent: Schemas["RecentAction"][],
+): Schemas["RecentAction"][] {
+  const latest = recent.slice(0, 1);
+  const repeatable = recent.find((action) => repeatOf(action));
+  return repeatable && repeatable.id !== latest[0].id
+    ? [...latest, repeatable]
+    : latest;
+}
+
 /** The same work again, as new work, if it makes sense to repeat with one press. */
 export function repeatOf(action: Schemas["RecentAction"]): WorkRequest | null {
   const line = action.lines[0];

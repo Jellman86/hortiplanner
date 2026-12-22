@@ -22,12 +22,14 @@
   import {
     asNum,
     badgeSortKey,
+    cropPlaceWords,
     formatLifecycleTitle,
     isGrowingLifecycleStage,
     lifecycleBadges,
     lifecycleStageLabel,
     lifecycleStageOrder,
     milestoneStops,
+    plantsNowWords,
     provenanceGapMessage,
     stageCounts,
     type LifecycleDetail,
@@ -54,7 +56,12 @@
     type ProductionLayout,
   } from "../../lib/productionLayout";
   import { growingPlaces } from "../../lib/placeTotals";
-  import { withEverythingInside, type Place } from "../../lib/places";
+  import {
+    pathWords,
+    withEverythingInside,
+    type Place,
+  } from "../../lib/places";
+  import { phone } from "../../lib/screen";
   import HubNav from "../HubNav.svelte";
   import PlantThumb from "../work/PlantThumb.svelte";
   import LifecycleTimeline from "./LifecycleTimeline.svelte";
@@ -125,6 +132,8 @@
   let placesLoaded = $state(false);
   let wizardOpen = $state(false);
   let mobileToolsOpen = $state(false);
+  // The crops whose details a phone has open: elsewhere there's room to show them all.
+  let detailsOpen = $state<Record<string, boolean>>({});
   // List, cards or table, as this device last chose. A narrow screen always shows the list.
   let layout = $state<ProductionLayout>(readProductionLayout());
   let wide = $state(matchMedia(wideEnoughForLayouts).matches);
@@ -393,14 +402,6 @@
     placesOf(item).find((place) => place.media?.photoId)?.media ?? null;
   const trays = (count: number | string) =>
     `${count} ${asNum(count) === 1 ? "tray" : "trays"}`;
-  const placeWords = (item: LifecycleSummary) => {
-    const places = placesOf(item);
-    if (places.length === 0) return "";
-    return places.length === 1
-      ? places[0].name
-      : `${places[0].name} and ${places.length - 1} more`;
-  };
-
   const badgesOf = (item: LifecycleSummary) =>
     lifecycleBadges(item, batchPurposeBadge(item.purpose), isOn("Passports"));
 
@@ -473,7 +474,7 @@
     {
       label: "Where",
       value: (item) => placesOf(item)[0]?.path ?? null,
-      text: placeWords,
+      text: cropPlaceWords,
     },
     {
       label: "Status",
@@ -578,7 +579,9 @@
   <div
     class="lifecycle-places"
     role="group"
-    aria-label="Where {formatLifecycleTitle(item)} is growing"
+    aria-label="{phone.current ? 'Every place' : 'Where'} {formatLifecycleTitle(
+      item,
+    )} is growing"
   >
     {#each placesOf(item).slice(0, most) as place (place.locationId)}
       {#if place.media && (place.media.photoId || place.media.mapShapes.length > 0)}
@@ -590,7 +593,7 @@
         <div class="lifecycle-place lifecycle-place-plain">
           <span class="lifecycle-place-name">
             <MapPin size={13} aria-hidden="true" />
-            {place.path}
+            {pathWords(place.path)}
           </span>
           <span class="muted lifecycle-place-trays">{trays(place.trays)}</span>
         </div>
@@ -643,6 +646,277 @@
       {/each}
     {/if}
   </span>
+{/snippet}
+
+{#snippet openButton(item: LifecycleSummary)}
+  <button type="button" class="compact-btn" onclick={() => openItem(item)}>
+    Open timeline
+    <ArrowRight size={14} aria-hidden="true" />
+  </button>
+{/snippet}
+
+<!-- What someone standing at the bench wants of a crop: how many there are, and where. -->
+{#snippet glance(item: LifecycleSummary, key: string)}
+  <div class="crop-glance">
+    <p class="crop-now">
+      <strong>{plantsNowWords(item)}</strong>
+      {#if item.seedRemainingUncertain && seedLeft(item)}
+        <strong class="seed-check-text">{seedLeft(item)}</strong>
+      {:else if asNum(item.batchCount) === 0 && seedLeft(item)}
+        <span class="muted">{seedLeft(item)}</span>
+      {:else if asNum(item.soldTotal) > 0}
+        <span class="muted">{item.soldTotal} sold</span>
+      {/if}
+    </p>
+    {#if placesOf(item).length > 0}
+      <p
+        class="crop-where"
+        role="group"
+        aria-label="Where {formatLifecycleTitle(item)} is growing"
+      >
+        <MapPin size={16} aria-hidden="true" />
+        <span>{cropPlaceWords(item)}</span>
+      </p>
+    {/if}
+  </div>
+  <div class="crop-actions">
+    {@render openButton(item)}
+    <button
+      type="button"
+      class="secondary compact-btn"
+      aria-expanded={!!detailsOpen[key]}
+      onclick={() => (detailsOpen[key] = !detailsOpen[key])}
+    >
+      {detailsOpen[key] ? "Hide the details" : "More details"}
+      <ChevronDown size={14} aria-hidden="true" />
+    </button>
+  </div>
+{/snippet}
+
+{#snippet cropSource(item: LifecycleSummary)}
+  {#if asNum(item.batchCount) > 0}
+    {#if item.supplierName || item.purchaseReference || item.sourceReference}
+      <p class="muted lifecycle-row-sub">
+        {[
+          item.supplierName,
+          item.purchaseReference ? `Invoice ${item.purchaseReference}` : null,
+          item.sourceReference ? `Lot ${item.sourceReference}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+    {/if}
+  {:else if item.botanicalName || item.sourceReference}
+    <p class="muted lifecycle-row-sub">
+      {#if item.botanicalName}<em>
+          {item.botanicalName}
+        </em>{/if}{#if item.botanicalName && item.sourceReference}
+        ·
+      {/if}{#if item.sourceReference}Lot {item.sourceReference}{/if}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet cropDetails(item: LifecycleSummary)}
+  {@const hasBatches = asNum(item.batchCount) > 0}
+  {@const hasRemainingSeed =
+    item.seedInitialAmount != null &&
+    !!item.seedUnit &&
+    (asNum(item.seedRemainingAmount) > 0 || item.seedRemainingUncertain)}
+  <!-- A phone has already named the first place, so its details list them only when there's more to show. -->
+  {@const morePlaces =
+    placesOf(item).length > 1 || placesOf(item).some((place) => place.media)}
+  {#if !hasBatches}
+    <dl class="seed-store-strip">
+      <div class="seed-strip-item">
+        <dt>Seed store</dt>
+        <dd>
+          {#if item.seedInitialAmount != null && item.seedUnit}
+            <span class:seed-check-text={item.seedRemainingUncertain}>
+              {formatSeedRemainingCompact(
+                item.seedRemainingAmount ?? 0,
+                item.seedUnit as Schemas["SeedStockUnit"],
+                item.seedRemainingUncertain,
+                item.seedStatus as
+                  Schemas["SeedStockStatus"] | null | undefined,
+              )}
+            </span>
+          {:else if item.hasPurchaseLink}
+            Linked invoice
+          {:else}
+            {item.source ?? "Started"}
+          {/if}
+        </dd>
+      </div>
+      {#if isOwner && item.totalCost != null}
+        <div class="seed-strip-item">
+          <dt>Cost</dt>
+          <dd>{money(asNum(item.totalCost))}</dd>
+        </div>
+      {/if}
+      {#if item.supplierName || item.purchaseReference}
+        <div class="seed-strip-item seed-strip-wide">
+          <dt>
+            {item.supplierName && item.purchaseReference
+              ? "Supplier & invoice"
+              : item.supplierName
+                ? "Supplier"
+                : "Invoice"}
+          </dt>
+          <dd>
+            {[
+              item.supplierName,
+              item.purchaseReference
+                ? `Invoice ${item.purchaseReference}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </dd>
+        </div>
+      {:else if item.originCountry}
+        <div class="seed-strip-item">
+          <dt>Origin</dt>
+          <dd>{item.originCountry}</dd>
+        </div>
+      {/if}
+    </dl>
+
+    {#if placesOf(item).length > 0 && (!phone.current || morePlaces)}
+      {@render placesStrip(item, shown === "cards" ? 2 : 3)}
+    {/if}
+    <div class="row lifecycle-row-foot">
+      <div class="lifecycle-row-meta-group">
+        <span class="muted lifecycle-row-meta">
+          Last work {onDay(item.latestActivityAt)}
+        </span>
+        {#if item.provenanceGapReason === "MissingPlant"}
+          <span class="seed-inline-prompt">
+            <Link2 size={14} aria-hidden="true" />
+            Needs a plant match
+          </span>
+        {:else if item.hasProvenanceGap}
+          <span class="seed-inline-prompt">
+            <Link2 size={14} aria-hidden="true" />
+            {provenanceGapMessage(item.provenanceGapReason, item.source)}
+          </span>
+        {:else if item.sowBy}
+          <span class="muted lifecycle-row-meta">
+            Sow by {sowByWords(item.sowBy)}
+          </span>
+        {:else if item.originCountry && (item.supplierName || item.purchaseReference)}
+          <span class="muted lifecycle-row-meta">
+            Origin {item.originCountry}
+          </span>
+        {/if}
+      </div>
+      {#if !phone.current}
+        <div class="row lifecycle-row-actions">
+          {@render openButton(item)}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <div class="lifecycle-mini-funnel">
+      <div class="mini-cell">
+        <span class="muted">Batches</span>
+        <strong>{item.batchCount}</strong>
+      </div>
+      <div class="mini-cell">
+        <span class="muted">Emerged</span>
+        <strong>
+          {#if asNum(item.germinatedTotal) > 0}
+            {item.germinatedTotal}
+          {:else if item.notCounted}
+            Not counted
+          {:else}
+            None yet
+          {/if}
+        </strong>
+      </div>
+      <div class="mini-cell" class:now={asNum(item.growingNow) > 0}>
+        <span class="muted">Growing now</span>
+        <strong>
+          {item.notCounted && asNum(item.growingNow) === 0
+            ? "Not counted"
+            : item.notCounted && asNum(item.growingNow) > 0
+              ? `${item.growingNow}+`
+              : item.growingNow}
+        </strong>
+      </div>
+      {#if hasRemainingSeed}
+        <div class="mini-cell">
+          <span class="muted">Seed store</span>
+          <strong class:seed-check-text={item.seedRemainingUncertain}>
+            {formatSeedRemainingCompact(
+              item.seedRemainingAmount ?? 0,
+              item.seedUnit as Schemas["SeedStockUnit"],
+              item.seedRemainingUncertain,
+            )}
+          </strong>
+        </div>
+      {/if}
+      {#if isOwner && (item.unitCost != null || item.totalCost != null)}
+        <div class="mini-cell">
+          <span class="muted">
+            {item.unitCost != null ? "Unit cost" : "Cost"}
+          </span>
+          <strong>
+            {item.unitCost != null
+              ? money(asNum(item.unitCost))
+              : money(asNum(item.totalCost))}
+          </strong>
+        </div>
+      {:else if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
+        <div class="mini-cell">
+          <span class="muted">Sold / Lost</span>
+          <strong>{item.soldTotal} / {item.lostTotal}</strong>
+        </div>
+      {/if}
+    </div>
+
+    {#if placesOf(item).length > 0 && (!phone.current || morePlaces)}
+      {@render placesStrip(item, shown === "cards" ? 2 : 3)}
+    {/if}
+    <div class="row lifecycle-row-foot">
+      <div class="lifecycle-row-meta-group">
+        <span class="muted lifecycle-row-meta">
+          Last work {onDay(item.latestActivityAt)}
+        </span>
+        {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
+          <div class="lifecycle-code-chips">
+            {#each item.containerLabels.slice(0, 4) as label (label)}
+              <code class="lifecycle-code-chip">{label}</code>
+            {/each}
+            {#if item.containerLabels.length > 4}
+              <span class="muted lifecycle-row-meta">
+                +{item.containerLabels.length - 4} more
+              </span>
+            {/if}
+            {#each item.traceabilityCodes.slice(0, 3) as code (code)}
+              <code class="lifecycle-code-chip batch-chip">
+                {code}
+              </code>
+            {/each}
+          </div>
+        {:else}
+          <span class="muted lifecycle-row-meta">
+            Origin {item.originCountry || "GB"}
+          </span>
+        {/if}
+        {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
+          <span class="muted lifecycle-row-meta">
+            {item.soldTotal} sold, {item.lostTotal} lost
+          </span>
+        {/if}
+      </div>
+      {#if !phone.current}
+        <div class="row lifecycle-row-actions">
+          {@render openButton(item)}
+        </div>
+      {/if}
+    </div>
+  {/if}
 {/snippet}
 
 <main class="page-wide stack lifecycles-screen">
@@ -903,7 +1177,8 @@
       {#if place}
         <p class="lifecycles-place-note">
           <span>
-            Showing crops growing in {place.name} and the places inside it.
+            Showing crops growing in {pathWords(place.path || place.name)} and the
+            places inside it.
           </span>
           <button
             type="button"
@@ -958,12 +1233,7 @@
         {#each visibleItems as item (`${item.kind}:${item.id}`)}
           {@const growingStage = isGrowingLifecycleStage(item.stage)}
           {@const wash = shown === "list" ? washOf(item) : null}
-          {@const hasBatches = asNum(item.batchCount) > 0}
-          {@const hasRemainingSeed =
-            item.seedInitialAmount != null &&
-            !!item.seedUnit &&
-            (asNum(item.seedRemainingAmount) > 0 ||
-              item.seedRemainingUncertain)}
+          {@const key = `${item.kind}:${item.id}`}
           <li>
             <article
               class="card lifecycle-row-card rich"
@@ -981,31 +1251,7 @@
                   />
                   <div class="lifecycle-row-text">
                     <strong>{formatLifecycleTitle(item)}</strong>
-                    {#if hasBatches}
-                      {#if item.supplierName || item.purchaseReference || item.sourceReference}
-                        <p class="muted lifecycle-row-sub">
-                          {[
-                            item.supplierName,
-                            item.purchaseReference
-                              ? `Invoice ${item.purchaseReference}`
-                              : null,
-                            item.sourceReference
-                              ? `Lot ${item.sourceReference}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      {/if}
-                    {:else if item.botanicalName || item.sourceReference}
-                      <p class="muted lifecycle-row-sub">
-                        {#if item.botanicalName}<em>
-                            {item.botanicalName}
-                          </em>{/if}{#if item.botanicalName && item.sourceReference}
-                          ·
-                        {/if}{#if item.sourceReference}Lot {item.sourceReference}{/if}
-                      </p>
-                    {/if}
+                    {#if !phone.current}{@render cropSource(item)}{/if}
                   </div>
                 </div>
                 <div class="row lifecycle-row-badges">
@@ -1045,223 +1291,16 @@
                 {/each}
               </ol>
 
-              {#if !hasBatches}
-                <dl class="seed-store-strip">
-                  <div class="seed-strip-item">
-                    <dt>Seed store</dt>
-                    <dd>
-                      {#if item.seedInitialAmount != null && item.seedUnit}
-                        <span
-                          class:seed-check-text={item.seedRemainingUncertain}
-                        >
-                          {formatSeedRemainingCompact(
-                            item.seedRemainingAmount ?? 0,
-                            item.seedUnit as Schemas["SeedStockUnit"],
-                            item.seedRemainingUncertain,
-                            item.seedStatus as
-                              Schemas["SeedStockStatus"] | null | undefined,
-                          )}
-                        </span>
-                      {:else if item.hasPurchaseLink}
-                        Linked invoice
-                      {:else}
-                        {item.source ?? "Started"}
-                      {/if}
-                    </dd>
-                  </div>
-                  {#if isOwner && item.totalCost != null}
-                    <div class="seed-strip-item">
-                      <dt>Cost</dt>
-                      <dd>{money(asNum(item.totalCost))}</dd>
-                    </div>
-                  {/if}
-                  {#if item.supplierName || item.purchaseReference}
-                    <div class="seed-strip-item seed-strip-wide">
-                      <dt>
-                        {item.supplierName && item.purchaseReference
-                          ? "Supplier & invoice"
-                          : item.supplierName
-                            ? "Supplier"
-                            : "Invoice"}
-                      </dt>
-                      <dd>
-                        {[
-                          item.supplierName,
-                          item.purchaseReference
-                            ? `Invoice ${item.purchaseReference}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </dd>
-                    </div>
-                  {:else if item.originCountry}
-                    <div class="seed-strip-item">
-                      <dt>Origin</dt>
-                      <dd>{item.originCountry}</dd>
-                    </div>
-                  {/if}
-                </dl>
-
-                {#if placesOf(item).length > 0}
-                  {@render placesStrip(item, shown === "cards" ? 2 : 3)}
-                {/if}
-                <div class="row lifecycle-row-foot">
-                  <div class="lifecycle-row-meta-group">
-                    <span class="muted lifecycle-row-meta">
-                      Last work {onDay(item.latestActivityAt)}
-                    </span>
-                    {#if item.provenanceGapReason === "MissingPlant"}
-                      <span class="seed-inline-prompt">
-                        <Link2 size={14} aria-hidden="true" />
-                        Needs a plant match
-                      </span>
-                    {:else if item.hasProvenanceGap}
-                      <span class="seed-inline-prompt">
-                        <Link2 size={14} aria-hidden="true" />
-                        {provenanceGapMessage(
-                          item.provenanceGapReason,
-                          item.source,
-                        )}
-                      </span>
-                    {:else if item.sowBy}
-                      <span class="muted lifecycle-row-meta">
-                        Sow by {sowByWords(item.sowBy)}
-                      </span>
-                    {:else if item.originCountry && (item.supplierName || item.purchaseReference)}
-                      <span class="muted lifecycle-row-meta">
-                        Origin {item.originCountry}
-                      </span>
-                    {/if}
-                  </div>
-                  <div class="row lifecycle-row-actions">
-                    <button
-                      type="button"
-                      class="compact-btn"
-                      onclick={() =>
-                        openLifecycle({
-                          kind:
-                            item.kind === "seed-stock" ? "seed-stock" : "batch",
-                          id: item.id,
-                        })}
-                    >
-                      Open timeline
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+              {#if !phone.current}
+                {@render cropDetails(item)}
               {:else}
-                <div class="lifecycle-mini-funnel">
-                  <div class="mini-cell">
-                    <span class="muted">Batches</span>
-                    <strong>{item.batchCount}</strong>
+                {@render glance(item, key)}
+                {#if detailsOpen[key]}
+                  <div class="crop-details">
+                    {@render cropSource(item)}
+                    {@render cropDetails(item)}
                   </div>
-                  <div class="mini-cell">
-                    <span class="muted">Emerged</span>
-                    <strong>
-                      {#if asNum(item.germinatedTotal) > 0}
-                        {item.germinatedTotal}
-                      {:else if item.notCounted}
-                        Not counted
-                      {:else}
-                        None yet
-                      {/if}
-                    </strong>
-                  </div>
-                  <div class="mini-cell" class:now={asNum(item.growingNow) > 0}>
-                    <span class="muted">Growing now</span>
-                    <strong>
-                      {item.notCounted && asNum(item.growingNow) === 0
-                        ? "Not counted"
-                        : item.notCounted && asNum(item.growingNow) > 0
-                          ? `${item.growingNow}+`
-                          : item.growingNow}
-                    </strong>
-                  </div>
-                  {#if hasRemainingSeed}
-                    <div class="mini-cell">
-                      <span class="muted">Seed store</span>
-                      <strong
-                        class:seed-check-text={item.seedRemainingUncertain}
-                      >
-                        {formatSeedRemainingCompact(
-                          item.seedRemainingAmount ?? 0,
-                          item.seedUnit as Schemas["SeedStockUnit"],
-                          item.seedRemainingUncertain,
-                        )}
-                      </strong>
-                    </div>
-                  {/if}
-                  {#if isOwner && (item.unitCost != null || item.totalCost != null)}
-                    <div class="mini-cell">
-                      <span class="muted">
-                        {item.unitCost != null ? "Unit cost" : "Cost"}
-                      </span>
-                      <strong>
-                        {item.unitCost != null
-                          ? money(asNum(item.unitCost))
-                          : money(asNum(item.totalCost))}
-                      </strong>
-                    </div>
-                  {:else if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
-                    <div class="mini-cell">
-                      <span class="muted">Sold / Lost</span>
-                      <strong>{item.soldTotal} / {item.lostTotal}</strong>
-                    </div>
-                  {/if}
-                </div>
-
-                {#if placesOf(item).length > 0}
-                  {@render placesStrip(item, shown === "cards" ? 2 : 3)}
                 {/if}
-                <div class="row lifecycle-row-foot">
-                  <div class="lifecycle-row-meta-group">
-                    <span class="muted lifecycle-row-meta">
-                      Last work {onDay(item.latestActivityAt)}
-                    </span>
-                    {#if item.containerLabels.length > 0 || item.traceabilityCodes.length > 0}
-                      <div class="lifecycle-code-chips">
-                        {#each item.containerLabels.slice(0, 4) as label (label)}
-                          <code class="lifecycle-code-chip">{label}</code>
-                        {/each}
-                        {#if item.containerLabels.length > 4}
-                          <span class="muted lifecycle-row-meta">
-                            +{item.containerLabels.length - 4} more
-                          </span>
-                        {/if}
-                        {#each item.traceabilityCodes.slice(0, 3) as code (code)}
-                          <code class="lifecycle-code-chip batch-chip">
-                            {code}
-                          </code>
-                        {/each}
-                      </div>
-                    {:else}
-                      <span class="muted lifecycle-row-meta">
-                        Origin {item.originCountry || "GB"}
-                      </span>
-                    {/if}
-                    {#if asNum(item.soldTotal) > 0 || asNum(item.lostTotal) > 0}
-                      <span class="muted lifecycle-row-meta">
-                        {item.soldTotal} sold, {item.lostTotal} lost
-                      </span>
-                    {/if}
-                  </div>
-                  <div class="row lifecycle-row-actions">
-                    <button
-                      type="button"
-                      class="compact-btn"
-                      onclick={() =>
-                        openLifecycle({
-                          kind:
-                            item.kind === "seed-stock" ? "seed-stock" : "batch",
-                          id: item.id,
-                        })}
-                    >
-                      Open timeline
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
               {/if}
             </article>
           </li>
@@ -1547,7 +1586,7 @@
     margin-top: auto;
   }
 
-  /* In a card, or across a phone, the stops go three to a line rather than breaking after a dash. */
+  /* In a card, and across a phone further down, the stops go three to a line rather than breaking after a dash. */
   .card-layout .lifecycle-path {
     display: grid;
     grid-template-columns: repeat(3, max-content);
@@ -1556,33 +1595,6 @@
 
   .card-layout .lifecycle-path-stop:nth-child(3n + 1)::before {
     display: none;
-  }
-
-  @media (max-width: 599px) {
-    .lifecycle-path {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.3rem 0.25rem;
-    }
-
-    .lifecycle-path-stop {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .lifecycle-path-stop + .lifecycle-path-stop::before {
-      flex: none;
-      width: 0.75rem;
-      margin: 0 0.2rem 0 0;
-    }
-
-    .lifecycle-path-dot {
-      flex: none;
-    }
-
-    .lifecycle-path-stop:nth-child(3n + 1)::before {
-      display: none;
-    }
   }
 
   .layout-switch {
@@ -1664,6 +1676,33 @@
   .lifecycle-path-stop.gap .lifecycle-path-dot {
     border-color: currentColor;
     border-style: dashed;
+  }
+
+  /* After the rules above, which it changes. */
+  @media (max-width: 599px) {
+    .lifecycle-path {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 0.3rem 0.25rem;
+    }
+
+    .lifecycle-path-stop {
+      min-width: 0;
+    }
+
+    .lifecycle-path-stop + .lifecycle-path-stop::before {
+      flex: none;
+      width: 0.75rem;
+      margin: 0 0.2rem 0 0;
+    }
+
+    .lifecycle-path-dot {
+      flex: none;
+    }
+
+    .lifecycle-path-stop:nth-child(3n + 1)::before {
+      display: none;
+    }
   }
 
   .lifecycle-places {
@@ -1776,6 +1815,60 @@
     border-color: color-mix(in srgb, var(--primary) 48%, var(--growing-border));
   }
 
+  .crop-glance,
+  .crop-details {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .crop-details {
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .crop-now,
+  .crop-where {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+    align-items: baseline;
+    margin: 0;
+  }
+
+  .crop-now strong:first-child {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .crop-where {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  .crop-where :global(svg) {
+    flex: none;
+    margin-top: 0.2rem;
+    color: var(--muted);
+  }
+
+  .crop-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .crop-actions .compact-btn {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .crop-actions [aria-expanded="true"] :global(svg) {
+    transform: rotate(180deg);
+  }
+
   .lifecycle-row-top {
     display: flex;
     flex-wrap: wrap;
@@ -1793,6 +1886,14 @@
 
   .lifecycle-row-text {
     min-width: 0;
+  }
+
+  /* A thumbnail beside the name on a phone, so the stage, plants and place all fit above the fold. */
+  @media (max-width: 639.98px) {
+    .lifecycle-row-card.rich :global(.lifecycle-row-id .plant-thumb) {
+      width: 3rem;
+      height: 3rem;
+    }
   }
 
   .lifecycle-row-text strong,
@@ -2088,7 +2189,6 @@
       min-width: 0;
       justify-content: center;
       padding-inline: 0.6rem;
-      white-space: nowrap;
     }
 
     .lifecycle-mini-funnel {

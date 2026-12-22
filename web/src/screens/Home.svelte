@@ -33,6 +33,7 @@
     describeRecent,
     isRecorded,
     outcomeProblem,
+    recentInBrief,
     repeatOf,
     undoProblem,
     type BatchPrefill,
@@ -67,6 +68,7 @@
   } from "../lib/theme";
   import { currentAppIconSrc } from "../lib/appIcon.svelte";
   import { helpCopy } from "../lib/helpCopy";
+  import { phone, touch } from "../lib/screen";
   import { tooltip } from "../lib/tooltip.svelte";
   import { newItems, type NewItemId } from "../lib/newItems";
   import NewMenu from "./NewMenu.svelte";
@@ -88,6 +90,7 @@
   import Camera from "./work/Camera.svelte";
   import ContainerView from "./work/ContainerView.svelte";
   import FindTray from "./work/FindTray.svelte";
+  import LabelCodeForm from "./work/LabelCodeForm.svelte";
   import MoveMany from "./work/MoveMany.svelte";
   import LabelSheets from "./work/LabelSheets.svelte";
   import JobsDue from "./work/JobsDue.svelte";
@@ -172,6 +175,10 @@
   };
   const sendEvery = 30 * 1000;
   const cameraAvailable = !!navigator.mediaDevices?.getUserMedia;
+  // In the hand the camera is the scanner, so it leads. At a desk or bench a handheld scanner types into the box.
+  const cameraFirst = $derived(
+    cameraAvailable && (touch.current || phone.current),
+  );
 
   type TrayOrigin =
     | {
@@ -640,6 +647,14 @@
     month: "long",
   });
   let recent = $state<Schemas["RecentAction"][]>([]);
+  // A bench shows the whole list, a desk the last three, and a phone just what's worth checking or repeating.
+  const recentShown = $derived(
+    atBench || showRecent
+      ? recent
+      : phone.current
+        ? recentInBrief(recent)
+        : recent.slice(0, 3),
+  );
   let done = $state<{
     message: string;
     eventId: string;
@@ -1037,6 +1052,10 @@
       view = { name: "place", id: place.id };
     } else {
       problem = `No place has the label ${code.trim()}.`;
+      // Record work says so. The camera's screen has nowhere to, and has stopped scanning.
+      if (view.name === "camera") {
+        void goHome();
+      }
     }
   }
 
@@ -1052,11 +1071,6 @@
       bannerViewSnapshot = null;
       view = { name: "container", label: scanned, fromProduction };
     }
-  }
-
-  function scan(event: SubmitEvent) {
-    event.preventDefault();
-    open(label);
   }
 
   async function repeat(action: Schemas["RecentAction"]) {
@@ -1745,19 +1759,13 @@
           </p>
         {/if}
 
-        {#if backupStopped}
+        {#if backupStopped && !backupNeverReported}
           <div class="card problem" role="alert">
             <span>
-              {backupNeverReported
-                ? "Hortiplanner has never heard from the backups. Please check that the nursery's records are being backed up."
-                : "The backups may have stopped. The nursery's records aren't being protected until this is put right."}
+              The backups may have stopped. The nursery's records aren't being
+              protected until this is put right.
             </span>
-            <button
-              class="secondary"
-              onclick={() => (view = { name: "settings", page: "data" })}
-            >
-              See backups
-            </button>
+            {@render seeBackups()}
           </div>
         {/if}
 
@@ -1815,31 +1823,36 @@
         <section class="fill home-existing-col">
           <h2 class="home-col-heading">Find a tray or place</h2>
           <div class="card home-lookup">
-            <form class="stack tight" onsubmit={scan}>
-              <label for="scan-label-input">Scan a label</label>
-              <div class="scan-row">
-                <input
-                  id="scan-label-input"
-                  bind:this={scanBox}
-                  bind:value={label}
-                  autocomplete="off"
-                  autocapitalize="characters"
-                  placeholder="Tray or place code"
-                />
-                {#if cameraAvailable}
-                  <button
-                    type="button"
-                    class="secondary scan-camera"
-                    aria-label="Use camera"
-                    use:tooltip={helpCopy.home.camera}
-                    onclick={() => (view = { name: "camera" })}
-                  >
-                    <CameraIcon size={20} aria-hidden="true" />
-                  </button>
-                {/if}
-              </div>
-              <button type="submit">Open this label</button>
-            </form>
+            {#if cameraFirst}
+              <button
+                type="button"
+                class="scan-camera"
+                onclick={() => (view = { name: "camera" })}
+              >
+                <CameraIcon size={24} aria-hidden="true" />
+                Scan with the camera
+              </button>
+            {/if}
+            {#snippet useCamera()}
+              {#if cameraAvailable && !cameraFirst}
+                <button
+                  type="button"
+                  class="secondary"
+                  use:tooltip={helpCopy.home.camera}
+                  onclick={() => (view = { name: "camera" })}
+                >
+                  <CameraIcon size={18} aria-hidden="true" />
+                  Use the camera
+                </button>
+              {/if}
+            {/snippet}
+            <LabelCodeForm
+              bind:value={label}
+              bind:input={scanBox}
+              beside={cameraFirst}
+              onOpen={(code) => open(code)}
+              more={useCamera}
+            />
 
             <hr class="home-lookup-rule" />
             <FindTray onOpen={(code) => open(code)} />
@@ -1885,7 +1898,7 @@
           <div class="home-recent stack tight">
             {#if recent.length > 0}
               <h2>Recent</h2>
-              {#each atBench || showRecent ? recent : recent.slice(0, 3) as action (action.id)}
+              {#each recentShown as action (action.id)}
                 <div class="card recent">
                   <span>{describeRecent(action)}</span>
                   <div class="row">
@@ -1908,7 +1921,7 @@
                   </div>
                 </div>
               {/each}
-              {#if !atBench && recent.length > 3}
+              {#if !atBench && (showRecent || recent.length > recentShown.length)}
                 <button
                   type="button"
                   class="link-button"
@@ -1934,6 +1947,16 @@
               owner={me.isOwner}
               onAllJobs={() => (view = { name: "manage", section: "jobs" })}
             />
+            <!-- Setting backups up is the owner's job for a quiet moment, so it waits below the day's work. -->
+            {#if backupStopped && backupNeverReported}
+              <div class="card notice home-setup">
+                <span>
+                  Hortiplanner has never heard from the backups. Please check
+                  that the nursery's records are being backed up.
+                </span>
+                {@render seeBackups()}
+              </div>
+            {/if}
           {:else}
             {@render recentWork()}
           {/if}
@@ -1984,6 +2007,15 @@
       {/if}
     </main>
   {/if}
+{/snippet}
+
+{#snippet seeBackups()}
+  <button
+    class="secondary"
+    onclick={() => (view = { name: "settings", page: "data" })}
+  >
+    See backups
+  </button>
 {/snippet}
 
 {#snippet doneCard(item: NonNullable<typeof done>)}

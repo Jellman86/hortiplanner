@@ -9,6 +9,7 @@ import {
   overallHeadline,
   parseEmailList,
   todoActionCount,
+  urgentChecks,
   whereButtonLabel,
   type InspectionReadinessReport,
 } from "./inspection";
@@ -144,5 +145,33 @@ describe("inspection readiness helpers", () => {
         recentDeliveries: [],
       }),
     ).toBe(true);
+  });
+});
+
+describe("checks that stay in view", () => {
+  const withHealth = (status: string) => ({
+    ...sampleReport,
+    checks: [
+      ...sampleReport.checks,
+      {
+        key: "health-examinations",
+        title: "Crop health checks",
+        status,
+        priority: "Required",
+        summary: "2 trays are currently on a plant health hold.",
+        count: 2,
+        where: "register",
+        items: [],
+      },
+    ],
+  });
+
+  it("keeps holds and overdue checks, and leaves the rest to the checklist", () => {
+    const keys = (status: string) =>
+      urgentChecks(withHealth(status)).map((check) => check.key);
+    expect(keys("Fail")).toEqual(["health-examinations"]);
+    expect(keys("Warn")).toEqual(["health-examinations"]);
+    expect(keys("Pass")).toEqual([]);
+    expect(urgentChecks(sampleReport)).toEqual([]);
   });
 });

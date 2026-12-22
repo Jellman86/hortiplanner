@@ -127,3 +127,53 @@ export function byContainer<T extends { containerId: string }>(
 
   return [...trays.values()];
 }
+
+const betweenPlaces = " › ";
+
+/** A place's full name as the server sends it, "Tunnel 1, Bench A", written as a path: "Tunnel 1 › Bench A". */
+export const pathWords = (path: string) => path.replaceAll(", ", betweenPlaces);
+
+/**
+ * Each place's name after the names of the places it's inside, outermost first, so two benches called Bench A can be
+ * told apart. The site is left out, as most nurseries have one, unless two places would otherwise read the same.
+ */
+export function placeTrails(places: Place[]): Map<string, string[]> {
+  const byId = new Map(places.map((place) => [place.id, place]));
+
+  const trailOf = (place: Place, withSite: boolean) => {
+    const names = [place.name];
+    const seen = new Set([place.id]);
+    let above = place.parentId ? byId.get(place.parentId) : undefined;
+
+    while (above && !seen.has(above.id)) {
+      seen.add(above.id);
+      if (withSite || above.kind !== "Site") names.unshift(above.name);
+      above = above.parentId ? byId.get(above.parentId) : undefined;
+    }
+
+    return names;
+  };
+
+  const trails = new Map(
+    places.map((place) => [place.id, trailOf(place, false)]),
+  );
+  const alike = new Map<string, number>();
+  const wordsOf = (trail: string[]) => trail.join(betweenPlaces).toLowerCase();
+
+  for (const trail of trails.values()) {
+    alike.set(wordsOf(trail), (alike.get(wordsOf(trail)) ?? 0) + 1);
+  }
+
+  return new Map(
+    places.map((place) => {
+      const trail = trails.get(place.id)!;
+      return [
+        place.id,
+        alike.get(wordsOf(trail))! > 1 ? trailOf(place, true) : trail,
+      ];
+    }),
+  );
+}
+
+/** A place's whole path: "Tunnel 1 › Bench A". */
+export const trailWords = (trail: string[]) => trail.join(betweenPlaces);

@@ -10,6 +10,7 @@
   import {
     alertMeta,
     forRecordWork,
+    isUrgent,
     levelClass,
     placeNames,
     type Alert,
@@ -38,21 +39,14 @@
         a.kind !== "JobsLate" || !due.some((job) => Number(job.daysLate) > 0),
     ),
   );
-  const priority = (a: Alert) =>
-    a.level === "Problem" ||
-    (a.level === "Soon" &&
-      (a.kind.startsWith("Climate") || alertMeta(a).kicker === "Plant health"));
+  const byLevel = (a: Alert) =>
+    a.level === "Problem" ? 0 : a.level === "Soon" ? 1 : 2;
   const urgent = $derived(
-    alerts
-      .filter(priority)
-      .sort(
-        (a, b) => Number(b.level === "Problem") - Number(a.level === "Problem"),
-      ),
+    alerts.filter(isUrgent).sort((a, b) => byLevel(a) - byLevel(b)),
   );
+  // The owner's setting up waits here too, below the jobs, so it never pushes today's work down the screen.
   const reminders = $derived(
-    alerts
-      .filter((a) => !priority(a))
-      .sort((a, b) => Number(b.level === "Soon") - Number(a.level === "Soon")),
+    alerts.filter((a) => !isUrgent(a)).sort((a, b) => byLevel(a) - byLevel(b)),
   );
   let unavailable = $state(false);
   let loaded = $state(false);
@@ -144,7 +138,7 @@
       </div>
     </div>
     <button class="link-button" onclick={() => onGo(alert.where)}>
-      {priority(alert)
+      {isUrgent(alert)
         ? meta.actionLabel
         : `Go to ${placeNames[alert.where] ?? alert.where}`}
       <ArrowRight size={16} aria-hidden="true" />
@@ -235,10 +229,6 @@
     {/if}
   {/if}
 
-  {#if reminders.length}
-    <h2 class="home-col-heading">Needs a look</h2>
-    {#each reminders as alert (alert.kind)}{@render reminder(alert)}{/each}
-  {/if}
   {#if loaded && !unavailable && needs.loaded && !needs.failed && !needs.offline && !alerts.length && !due.length && !lastDone && !(owner && isOn("Jobs"))}
     <h2 class="home-col-heading">Today</h2>
     <p class="muted">
@@ -246,14 +236,24 @@
     </p>
   {/if}
 </div>
+{#if reminders.length}
+  <div class="daily-reminders stack">
+    <h2 class="home-col-heading">Needs a look</h2>
+    {#each reminders as alert (alert.kind)}{@render reminder(alert)}{/each}
+  </div>
+{/if}
 
 <style>
   .daily-tasks,
+  .daily-reminders,
   .priority-alerts {
     gap: 0.65rem;
   }
   .daily-tasks h2:not(:first-child) {
     margin-top: 0.55rem;
+  }
+  .daily-tasks:not(:empty) + .daily-reminders {
+    margin-top: 0.2rem;
   }
   .daily-tasks:empty {
     display: none;

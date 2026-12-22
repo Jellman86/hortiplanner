@@ -285,7 +285,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expectAccessible(page, "Places");
 
   // Each place has its own page, with what's inside it and a label to print.
-  await page.locator(".place-row", { hasText: "Greenhouse 2" }).click();
+  await page.locator(".place-row strong", { hasText: "Greenhouse 2" }).click();
   await expect(
     page.getByRole("heading", { name: "Greenhouse 2" }),
   ).toBeVisible();
@@ -297,7 +297,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await button(page, "Back to places").click();
 
   // A place's own page opens it on the map again, outline and all. Breadcrumbs show the way back up.
-  await page.locator(".place-row", { hasText: "Greenhouse 2" }).click();
+  await page.locator(".place-row strong", { hasText: "Greenhouse 2" }).click();
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(crumbs).toContainText("Places");
   await expect(crumbs).toContainText("Croft");
@@ -308,7 +308,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await expect(page.getByRole("heading", { name: "Croft" })).toBeVisible();
   await crumbs.getByRole("link", { name: "Places" }).click();
   await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
-  await page.locator(".place-row", { hasText: "Greenhouse 2" }).click();
+  await page.locator(".place-row strong", { hasText: "Greenhouse 2" }).click();
   await button(page, "Change it on the map").click();
   await expect(
     page.getByRole("heading", { name: "Where is Greenhouse 2?" }),
@@ -641,7 +641,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // A place label now prints on that printer, with a PDF still offered.
   await openManage(page, "Places");
-  await page.locator(".place-row", { hasText: "Greenhouse 2" }).click();
+  await page.locator(".place-row strong", { hasText: "Greenhouse 2" }).click();
   await expect(button(page, "Print place label")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open the PDF instead" }),
@@ -1195,13 +1195,14 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // On a personal phone the same worker can expand and collapse the recent list.
   const phoneEntries = phonePage.locator(".home-recent .recent");
-  await expect(phoneEntries).toHaveCount(3);
   const showAll = button(phonePage, "Show all recent work");
   await expect(showAll).toBeVisible();
+  // A phone shows only the last thing done, and the last that can be done again when that's something else.
+  await expect(phoneEntries.nth(2)).toHaveCount(0);
   await showAll.click();
   await expect(phoneEntries.nth(3)).toBeVisible();
   await button(phonePage, "Show fewer entries").click();
-  await expect(phoneEntries).toHaveCount(3);
+  await expect(phoneEntries.nth(2)).toHaveCount(0);
 
   await phone.setOffline(true);
   await phonePage.reload();

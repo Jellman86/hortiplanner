@@ -3,7 +3,13 @@
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import FolderInput from "@lucide/svelte/icons/folder-input";
   import { api } from "../../api/client";
-  import { mayContain, possibleParents, type Place } from "../../lib/places";
+  import {
+    mayContain,
+    placeTrails,
+    possibleParents,
+    trailWords,
+    type Place,
+  } from "../../lib/places";
   import { attempt } from "../../lib/types";
 
   let {
@@ -40,6 +46,9 @@
         )
       : [],
   );
+  const trails = $derived(placeTrails(places));
+  const whole = (place: Place) =>
+    trailWords(trails.get(place.id) ?? [place.name]);
   const allowed = $derived(new Set(choices.map((p) => p.id)));
   const movable = (p: Place) => canManage && !p.archived && p.kind !== "Site";
 
@@ -133,7 +142,7 @@
         }
         dialog.close();
         source = null;
-        message = `You moved ${from.name} into ${target.path || target.name}.`;
+        message = `You moved ${from.name} into ${whole(target)}.`;
         await onMoved();
         await tick();
         list
@@ -174,7 +183,7 @@
         <button
           class="icon-button grip"
           type="button"
-          aria-label="Move {place.path || place.name}"
+          aria-label="Move {whole(place)}"
           title="Drag to move, or choose a destination"
           onpointerdown={press}
           onpointermove={(e) => slide(e, place)}
@@ -207,16 +216,20 @@
 >
   {#if source}
     <form class="stack" onsubmit={move}>
-      <h2 id="move-title">Move {source.name}</h2>
+      <h2 id="move-title">Move {whole(source)}</h2>
       {#if choices.length}
-        <p>Everything inside {source.name} will move with it.</p>
+        <p>
+          This moves the place itself, so its trays and everything inside it go
+          with it. To move only trays, open the place and choose Move trays
+          here.
+        </p>
         <label>
           Move into
           <select bind:value={destination} required>
             <option value="">Choose a place</option>
             {#each choices as item (item.id)}
               <option value={item.id}>
-                {item.path || item.name} · {item.labelCode}
+                {whole(item)} · {item.labelCode}
               </option>
             {/each}
           </select>

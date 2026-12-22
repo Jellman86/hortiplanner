@@ -5,7 +5,7 @@ import type { HubName, HubPage } from "./sections";
 export const helpCopy = {
   sidebar: {
     brand: "Go back to Record work so you can scan a label or log a job.",
-    home: "Scan a tray or place, see urgent alerts and tick off late jobs first. Use + New for the full list of actions.",
+    home: "Scan a tray or place, see urgent alerts and tick off late jobs. Setting up waits below the work. Use + New for the full list of actions.",
     production:
       "Follow every crop from seed packet or cutting through sowing, growing and potting on to ready plants.",
     "seed-stock":
@@ -54,7 +54,7 @@ export const helpCopy = {
 
   home: {
     camera:
-      "Use your phone or tablet camera to scan the code on a tray or bench label.",
+      "Use your phone or tablet camera to scan the code on a tray or bench label. If the camera won't start, you can type the code or search instead.",
     moveMany: "Move a group of trays to a new bench, tunnel or bed in one go.",
     printSheets:
       "Print a full A4 sheet of blank tray or place labels ready for the potting bench.",
@@ -146,7 +146,7 @@ export const helpCopy = {
     plantHealthHolds:
       "If a notifiable pest or disease is suspected during a check, putting a tray on a plant health hold isolates it and any related trays of those batches or their descendants, blocking moves, transfers, treatments, marking ready, sales, invoices, consignments and passport issue until the owner records inspector clearance.",
     inspectionReadiness:
-      "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection.",
+      "This checks your registration, plant health checks, Xylella rules, botanical names, supplier links and receipts so you can spot anything missing before an APHA inspection. Holds and overdue crop checks always show here. Choose Show the checklist for the rest.",
     healthCheckWizard:
       "Checks cover the batches in each tray. The 14-day reminder lists trays still due. Start from + New or choose Check plant health here on a place’s page. The owner can also start from the crop health reminder. Choose one or more places, say what you found on their trays, then check and save. Choosing a place includes the trays in places inside it. You need a signal to save.",
     examinations:
@@ -168,7 +168,7 @@ export const helpCopy = {
     protectedVariety:
       "A variety protected by Plant Breeders' Rights cannot legally be propagated for sale without permission or a royalty agreement from the breeder.",
     placeHierarchy:
-      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. The plants and trays shown for a place include everything inside it. Put seed boxes inside a seed store or another box. Scan a box label to see the seed inside. Owners can drag a place onto its new parent or use the move button. Everything inside moves with it. Sites stay at the top.",
+      "Organise your nursery from big areas down to exact spots, such as Farm, then Greenhouse 1, then Bench A. Each spot gets its own scannable label. Places are listed with what they are inside, such as Greenhouse 1 › Bench A. The plants and trays shown for a place include everything inside it. Put seed boxes inside a seed store or another box. Scan a box label to see the seed inside. Owners can drag a place onto its new parent or use the move button. Everything inside moves with it. Sites stay at the top.",
     invoiceReading:
       "Upload a PDF, scan or clear photo of a supplier invoice and Hortiplanner will pull out the supplier, date, items and prices for you to check before saving.",
     lineKindSummary:

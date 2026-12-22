@@ -209,6 +209,22 @@ export function forRecordWork(alerts: Alert[]): Alert[] {
   );
 }
 
+/**
+ * Something for the owner to fill in once, or renew before long, rather than a risk to the plants today. It waits
+ * below the day's jobs. A renewal date that has already passed is a risk, so that one stays at the top.
+ */
+export const isSetupNotice = (alert: Alert) =>
+  alert.kind === "OperatorRegistrationMissing" ||
+  (alert.kind === "Authorisation" && alert.level !== "Problem");
+
+/** Whether an alert belongs above the day's jobs: a hold, frost, or anything else that can't wait. */
+export const isUrgent = (alert: Alert) =>
+  !isSetupNotice(alert) &&
+  (alert.level === "Problem" ||
+    (alert.level === "Soon" &&
+      (alert.kind.startsWith("Climate") ||
+        alertMeta(alert).kicker === "Plant health")));
+
 /** Work recorded on this device that the server refused, as an item of its own, first in the list. */
 export function withRefused(alerts: Alert[], refused: number): Alert[] {
   if (refused === 0) {

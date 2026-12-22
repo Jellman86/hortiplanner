@@ -25,7 +25,12 @@
   import Germinate from "./Germinate.svelte";
   import PlantCard from "./PlantCard.svelte";
   import { onMount } from "svelte";
-  import { findPlaceByCode, isPlaceCode, type Place } from "../../lib/places";
+  import {
+    findPlaceByCode,
+    isPlaceCode,
+    pathWords,
+    type Place,
+  } from "../../lib/places";
   import { rememberedPlaces } from "../../lib/offline";
   import {
     focusHeading,
@@ -642,8 +647,9 @@
         <h1>{container.labelCode}</h1>
         <p class="muted">
           {#if container.kind !== "Tray"}{containerKindLabel(container.kind)} ·
-          {/if}{container.locationName ??
-            "No place recorded"}{container.potSizeName
+          {/if}{container.locationName
+            ? pathWords(container.locationName)
+            : "No place recorded"}{container.potSizeName
             ? ` · ${container.potSizeName}`
             : ""}
         </p>
@@ -825,32 +831,6 @@
                       Originally sown: {seedOnly(line.sownOriginally)}
                     </span>
                   {/if}
-                  {#if asksCost(line)}
-                    <div class="card caution stack tight">
-                      <p>
-                        Nobody has said what this batch's {line.source ===
-                        "BoughtIn"
-                          ? "plants"
-                          : "seed"} cost yet.
-                      </p>
-                      <button
-                        type="button"
-                        onclick={() => openCost(line.batchId, false)}
-                      >
-                        <Plus size={16} aria-hidden="true" /> Add what it cost
-                      </button>
-                    </div>
-                  {/if}
-                  {#if isOn("BatchPhotos")}
-                    <BatchPhotos
-                      batchId={line.batchId}
-                      containerId={container.id}
-                      kinds={fromDevice ? [] : ["Growing"]}
-                      of={plantName(line.commonName, line.variety)}
-                      askWith={{ trayLabel: container.labelCode }}
-                      {onAsk}
-                    />
-                  {/if}
                 </div>
               {:else}
                 <p class="note-empty muted">This tray is empty.</p>
@@ -989,6 +969,43 @@
               />
               <AskAboutButton about={subject!} {onAsk} />
             </section>
+
+            <!-- Photos and costs help the records, but nobody has to add them to get on, so the work comes first. -->
+            {#if container.contents.some(asksCost) || (isOn("BatchPhotos") && container.contents.length > 0)}
+              <section class="tray-extras">
+                {#each container.contents as line (line.batchId)}
+                  {#if container.contents.length > 1 && (asksCost(line) || isOn("BatchPhotos"))}
+                    <h2>{plantName(line.commonName, line.variety)}</h2>
+                  {/if}
+                  {#if asksCost(line)}
+                    <div class="card caution stack tight">
+                      <p>
+                        Nobody has said what this batch's {line.source ===
+                        "BoughtIn"
+                          ? "plants"
+                          : "seed"} cost yet.
+                      </p>
+                      <button
+                        type="button"
+                        onclick={() => openCost(line.batchId, false)}
+                      >
+                        <Plus size={16} aria-hidden="true" /> Add what it cost
+                      </button>
+                    </div>
+                  {/if}
+                  {#if isOn("BatchPhotos")}
+                    <BatchPhotos
+                      batchId={line.batchId}
+                      containerId={container.id}
+                      kinds={fromDevice ? [] : ["Growing"]}
+                      of={plantName(line.commonName, line.variety)}
+                      askWith={{ trayLabel: container.labelCode }}
+                      {onAsk}
+                    />
+                  {/if}
+                {/each}
+              </section>
+            {/if}
 
             {#if history.length > 0}
               <section class="tray-history">

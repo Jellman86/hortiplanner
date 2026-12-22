@@ -388,7 +388,9 @@ test("owner views inspection readiness, emails checklist to Steve on a phone, an
   ).resolves.toBe(true);
   await expectAccessible(page, "Inspection readiness on a phone");
 
-  // Expand a check item list and confirm batch code is shown.
+  // The checklist opens from its summary, and each check from the checklist.
+  await button(page, "Show the checklist").click();
+  await expectAccessible(page, "Inspection checklist on a phone");
   await page.getByRole("button", { name: "Show 1 item" }).first().click();
   await expect(page.getByText("B000012").first()).toBeVisible();
 

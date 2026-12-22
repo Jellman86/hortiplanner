@@ -1,3 +1,4 @@
+import { pathWords } from "./places";
 import type { Stage } from "./production";
 import type { Schemas } from "./types";
 
@@ -157,6 +158,29 @@ export function formatLifecycleTitle(summary: LifecycleSummary): string {
   return summary.variety
     ? `${summary.title} '${summary.variety}'`
     : summary.title;
+}
+
+/** How many plants a crop has now, in a few words. A crop nobody has counted is never shown as none. */
+export function plantsNowWords(item: LifecycleSummary): string {
+  const now = asNum(item.growingNow);
+  if (asNum(item.batchCount) === 0) return "Not sown yet";
+  if (item.notCounted) {
+    return now === 0 ? "Not counted yet" : `At least ${plants(now)}`;
+  }
+  return now === 0 ? "No plants left" : plants(now);
+}
+
+const plants = (count: number) =>
+  `${count.toLocaleString("en-GB")} ${count === 1 ? "plant" : "plants"}`;
+
+/** Where a crop is, with the first place in full: "Tunnel 1 › Bench A and 2 more places". */
+export function cropPlaceWords(item: LifecycleSummary): string {
+  const [first, ...more] = item.places ?? [];
+  if (!first) return "";
+  const where = pathWords(first.path || first.name);
+  return more.length === 0
+    ? where
+    : `${where} and ${more.length} more ${more.length === 1 ? "place" : "places"}`;
 }
 
 export function elapsedDayLabel(

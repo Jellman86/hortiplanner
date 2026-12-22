@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   badgeSortKey,
+  cropPlaceWords,
   elapsedDayLabel,
   lifecycleBadges,
   lifecycleStageOrder,
@@ -9,6 +10,7 @@ import {
   lifecycleStageLabel,
   mapProductionStageToLifecycleFilter,
   milestoneStops,
+  plantsNowWords,
   provenanceGapMessage,
   stageCounts,
   type LifecycleSummary,
@@ -324,6 +326,47 @@ describe("lifecycles helpers", () => {
     );
     expect(lifecycleStageOrder("Ready")).toBeLessThan(
       lifecycleStageOrder("Sold"),
+    );
+  });
+});
+
+describe("a crop at a glance", () => {
+  it("says how many plants there are, or that nobody has counted", () => {
+    expect(plantsNowWords(sampleSummary())).toBe("64 plants");
+    expect(plantsNowWords(sampleSummary({ growingNow: 1 }))).toBe("1 plant");
+    expect(plantsNowWords(sampleSummary({ growingNow: 1200 }))).toBe(
+      "1,200 plants",
+    );
+    expect(plantsNowWords(sampleSummary({ growingNow: 0 }))).toBe(
+      "No plants left",
+    );
+    expect(
+      plantsNowWords(sampleSummary({ growingNow: 0, notCounted: true })),
+    ).toBe("Not counted yet");
+    expect(
+      plantsNowWords(sampleSummary({ growingNow: 40, notCounted: true })),
+    ).toBe("At least 40 plants");
+    expect(plantsNowWords(sampleSummary({ batchCount: 0 }))).toBe(
+      "Not sown yet",
+    );
+  });
+
+  it("gives the first place in full and counts the rest", () => {
+    const at = (name: string, path: string) => ({
+      locationId: path,
+      name,
+      path,
+      trays: 1,
+      media: null,
+    });
+    const first = at("Bench A", "Tunnel 1, Bench A");
+    const second = at("Bench A", "Tunnel 2, Bench A");
+    expect(cropPlaceWords(sampleSummary({ places: [] }))).toBe("");
+    expect(cropPlaceWords(sampleSummary({ places: [first] }))).toBe(
+      "Tunnel 1 › Bench A",
+    );
+    expect(cropPlaceWords(sampleSummary({ places: [first, second] }))).toBe(
+      "Tunnel 1 › Bench A and 1 more place",
     );
   });
 });
