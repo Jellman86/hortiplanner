@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pathWords } from "../../lib/places";
   import type { Snippet } from "svelte";
   import type { Schemas } from "../../lib/types";
   import { lineAmount } from "../../lib/sowing";
@@ -40,7 +41,7 @@
             `${lineAmount(line)} ${plantName(line.commonName, line.variety)}`,
         )
         .join(", ")}{container.locationName
-        ? ` · ${container.locationName}`
+        ? ` · ${pathWords(container.locationName)}`
         : ""}
     </p>
   {/if}

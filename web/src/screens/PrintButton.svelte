@@ -8,6 +8,7 @@
     labelOf,
     printers,
     printProblems,
+    type LabelKind,
     type PrinterDetails,
   } from "../lib/printing";
 
@@ -15,10 +16,12 @@
   let {
     href,
     label,
+    kind,
     onPrinted,
   }: {
     href: string;
     label: string;
+    kind?: LabelKind;
     // Called once a label has gone to a printer, so the home screen can put the scan box back in focus.
     onPrinted?: () => void;
   } = $props();
@@ -29,7 +32,7 @@
   let sending = $state(false);
   let outcome = $state<{ ok: boolean; message: string } | null>(null);
 
-  const what = $derived(labelOf(href));
+  const what = $derived(labelOf(href, kind));
   const chosen = $derived(choices.find((printer) => printer.id === chosenId));
 
   onMount(() => {

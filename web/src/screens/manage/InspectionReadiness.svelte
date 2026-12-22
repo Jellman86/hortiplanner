@@ -10,7 +10,7 @@
   import Settings from "@lucide/svelte/icons/settings";
   import ShieldAlert from "@lucide/svelte/icons/shield-alert";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import { momentLabel } from "../../lib/dates";
   import { helpCopy } from "../../lib/helpCopy";
@@ -22,6 +22,7 @@
     isInspectionReport,
     overallHeadline,
     parseEmailList,
+    urgentChecks,
     whereButtonLabel,
     type EmailSettings,
     type InspectionCheck,
@@ -42,6 +43,8 @@
   let loading = $state(false);
   let problem = $state("");
   let expanded = $state<Record<string, boolean>>({});
+  // The checklist is for getting ready for a visit. Day to day the register below it matters more, so it opens on asking.
+  let open = $state(false);
 
   let composerOpen = $state(false);
   let emailSettings = $state<EmailSettings | null>(null);
@@ -96,6 +99,16 @@
     if (composerOpen && emailSettings === null) {
       void attempt(loadEmailSettings, (message) => (sendProblem = message));
     }
+  }
+
+  /** Opens the checklist at one check, with everything it found. */
+  async function showCheck(key: string) {
+    open = true;
+    expanded = { ...expanded, [key]: true };
+    await tick();
+    const heading = document.getElementById(`readiness-${key}`);
+    heading?.scrollIntoView({ block: "center" });
+    heading?.focus({ preventScroll: true });
   }
 
   function toggleExpanded(key: string) {
@@ -204,7 +217,7 @@
               text={helpCopy.terms.inspectionReadiness}
             />
           </span>
-          <p class="muted readiness-meta">
+          <p class="muted readiness-meta" class:folded={!open}>
             Checked {momentLabel(report.generatedAt)}. {report.readyCount} ready,
             {report.attentionCount} worth checking, {report.actionNeededCount} needing
             action.
@@ -219,6 +232,45 @@
         >
           {overallHeadline(report)}
         </span>
+        <button
+          type="button"
+          class="secondary readiness-toggle no-print"
+          aria-expanded={open}
+          aria-controls={open ? "readiness-checklist" : undefined}
+          onclick={() => (open = !open)}
+        >
+          {#if open}
+            <ChevronUp size={16} aria-hidden="true" />
+            Hide the checklist
+          {:else}
+            <ChevronDown size={16} aria-hidden="true" />
+            Show the checklist
+          {/if}
+        </button>
+      </div>
+    </div>
+
+    {#if !open}
+      {#each urgentChecks(report) as check (check.key)}
+        <div class="readiness-urgent is-{check.status.toLowerCase()}">
+          <p>
+            <strong class="readiness-urgent-title">{check.title}:</strong>
+            {check.summary}
+          </p>
+          <button
+            type="button"
+            class="link-button no-print"
+            onclick={() => void showCheck(check.key)}
+          >
+            See which trays
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      {/each}
+    {/if}
+
+    {#if open}
+      <div id="readiness-checklist" class="readiness-checklist">
         <div class="readiness-buttons no-print">
           <button
             type="button"
@@ -235,316 +287,329 @@
             Email this checklist
           </button>
         </div>
-      </div>
-    </div>
 
-    {#if sentNotice}
-      <p class="card done no-print" role="status">{sentNotice}</p>
-    {/if}
+        {#if sentNotice}
+          <p class="card done no-print" role="status">{sentNotice}</p>
+        {/if}
 
-    {#if composerOpen}
-      <form
-        class="card readiness-composer no-print stack"
-        onsubmit={sendChecklistEmail}
-      >
-        <div class="readiness-composer-head">
-          <h3>Email pre-inspection checklist</h3>
-          <HelpTip
-            topic="Emailing the inspection checklist"
-            text={helpCopy.email.sendChecklist}
-          />
-        </div>
+        {#if composerOpen}
+          <form
+            class="card readiness-composer no-print stack"
+            onsubmit={sendChecklistEmail}
+          >
+            <div class="readiness-composer-head">
+              <h3>Email pre-inspection checklist</h3>
+              <HelpTip
+                topic="Emailing the inspection checklist"
+                text={helpCopy.email.sendChecklist}
+              />
+            </div>
 
-        {#if loadingEmailSettings}
-          <p class="muted">Checking outgoing mail settings...</p>
-        {:else if emailSettings?.disabledByEnvironment}
-          <div class="card notice" role="status">
-            <p>
-              Sending email is turned off on this server, so checklist emails
-              cannot go out from here.
-            </p>
-          </div>
-        {:else if emailSettings && !emailSettings.configured}
-          <div class="card notice" role="status">
-            <p>
-              Outgoing mail is not set up yet. Configure your SMTP server first
-              so Hortiplanner can email colleagues.
-            </p>
-            {#if onOpenEmailSettings}
+            {#if loadingEmailSettings}
+              <p class="muted">Checking outgoing mail settings...</p>
+            {:else if emailSettings?.disabledByEnvironment}
+              <div class="card notice" role="status">
+                <p>
+                  Sending email is turned off on this server, so checklist
+                  emails cannot go out from here.
+                </p>
+              </div>
+            {:else if emailSettings && !emailSettings.configured}
+              <div class="card notice" role="status">
+                <p>
+                  Outgoing mail is not set up yet. Configure your SMTP server
+                  first so Hortiplanner can email colleagues.
+                </p>
+                {#if onOpenEmailSettings}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={onOpenEmailSettings}
+                  >
+                    <Settings size={16} aria-hidden="true" />
+                    Set up email in Settings
+                  </button>
+                {/if}
+              </div>
+            {/if}
+
+            {#if sendProblem}
+              <p class="problem" role="alert">{sendProblem}</p>
+            {/if}
+
+            <div class="field-grid">
+              <label>
+                Recipient name (optional)
+                <input
+                  bind:value={recipientName}
+                  maxlength="120"
+                  placeholder="e.g. Steve"
+                />
+              </label>
+              <label>
+                Email address(es)
+                <input
+                  bind:value={recipientsText}
+                  placeholder="steve@example.com"
+                  autocomplete="email"
+                />
+              </label>
+            </div>
+
+            {#if emailSettings && emailSettings.knownRecipients.length > 0}
+              <div
+                class="recipient-picks"
+                role="group"
+                aria-label="Team email addresses"
+              >
+                <span class="muted recipient-picks-label">Quick pick:</span>
+                {#each emailSettings.knownRecipients as person (person.userId)}
+                  <button
+                    type="button"
+                    class="link-button"
+                    onclick={() => addRecipient(person.email)}
+                  >
+                    {person.name} ({person.email})
+                  </button>
+                {/each}
+              </div>
+            {/if}
+
+            <label>
+              Personal note (optional)
+              <textarea
+                bind:value={note}
+                rows="3"
+                maxlength="1000"
+                placeholder="Please sort these items before the APHA visit."
+              ></textarea>
+            </label>
+
+            <label class="tick">
+              <input type="checkbox" bind:checked={includeOptionalTidying} />
+              Include optional tidy-up items (missing invoice PDFs and packet balances)
+            </label>
+
+            {#if preview}
+              <details class="readiness-preview">
+                <summary>Preview what will be sent</summary>
+                <div class="readiness-preview-body stack">
+                  <p>
+                    {recipientName.trim()
+                      ? `Hi ${recipientName.trim()},`
+                      : "Hello,"}
+                  </p>
+                  {#if note.trim()}
+                    <p class="muted">Note: {note.trim()}</p>
+                  {/if}
+                  <div>
+                    <strong>Needs doing before the inspection</strong>
+                    {#if preview.requiredTodo.length === 0}
+                      <p class="muted">
+                        All required inspection checks are currently clear.
+                      </p>
+                    {:else}
+                      <ul>
+                        {#each preview.requiredTodo as check (check.key)}
+                          <li>
+                            <strong>{check.title}:</strong>
+                            {check.summary}
+                            {#if check.items.length > 0}
+                              <ul>
+                                {#each check.items as item, idx (`${check.key}-${idx}`)}
+                                  <li>
+                                    {#if item.code}<code>{item.code}</code>{/if}
+                                    <strong>{item.label}:</strong>
+                                    {item.detail}
+                                  </li>
+                                {/each}
+                              </ul>
+                            {/if}
+                          </li>
+                        {/each}
+                      </ul>
+                    {/if}
+                  </div>
+
+                  {#if includeOptionalTidying}
+                    <div>
+                      <strong>Worth tidying up</strong>
+                      {#if preview.optionalTodo.length === 0}
+                        <p class="muted">
+                          No optional tidy-up items are waiting.
+                        </p>
+                      {:else}
+                        <ul>
+                          {#each preview.optionalTodo as check (check.key)}
+                            <li>
+                              <strong>{check.title}:</strong>
+                              {check.summary}
+                              {#if check.items.length > 0}
+                                <ul>
+                                  {#each check.items as item, idx (`${check.key}-${idx}`)}
+                                    <li>
+                                      {#if item.code}<code>
+                                          {item.code}
+                                        </code>{/if}
+                                      <strong>{item.label}:</strong>
+                                      {item.detail}
+                                    </li>
+                                  {/each}
+                                </ul>
+                              {/if}
+                            </li>
+                          {/each}
+                        </ul>
+                      {/if}
+                    </div>
+                  {/if}
+
+                  <div>
+                    <strong>Already in good shape</strong>
+                    {#if preview.alreadyGood.length === 0}
+                      <p class="muted">Nothing has passed yet.</p>
+                    {:else}
+                      <ul>
+                        {#each preview.alreadyGood as check (check.key)}
+                          <li>
+                            <strong>{check.title}:</strong>
+                            {check.summary}
+                          </li>
+                        {/each}
+                      </ul>
+                    {/if}
+                  </div>
+                </div>
+              </details>
+            {/if}
+
+            <div class="form-actions">
+              <button type="submit" disabled={sending || !canSendEmail}>
+                <Send size={16} aria-hidden="true" />
+                {sending ? "Sending..." : "Send checklist email"}
+              </button>
               <button
                 type="button"
                 class="secondary"
-                onclick={onOpenEmailSettings}
+                onclick={() => (composerOpen = false)}
               >
-                <Settings size={16} aria-hidden="true" />
-                Set up email in Settings
+                Cancel
               </button>
-            {/if}
-          </div>
+            </div>
+          </form>
         {/if}
 
-        {#if sendProblem}
-          <p class="problem" role="alert">{sendProblem}</p>
-        {/if}
+        <div class="readiness-grid">
+          {#each report.checks as check (check.key)}
+            <article
+              class="card readiness-check is-{check.status.toLowerCase()}"
+            >
+              <div class="readiness-check-head">
+                <div class="readiness-check-title">
+                  <span
+                    class="readiness-check-icon is-{check.status.toLowerCase()}"
+                    aria-hidden="true"
+                  >
+                    {#if check.status === "Pass"}
+                      <CheckCircle2 size={18} />
+                    {:else if check.status === "Warn"}
+                      <AlertTriangle size={18} />
+                    {:else}
+                      <ShieldAlert size={18} />
+                    {/if}
+                  </span>
+                  <h3 id="readiness-{check.key}" tabindex="-1">
+                    {check.title}
+                  </h3>
+                </div>
+                <span
+                  class="readiness-check-pill is-{check.status.toLowerCase()}"
+                >
+                  {checkStatusLabel(check.status)}
+                </span>
+              </div>
 
-        <div class="field-grid">
-          <label>
-            Recipient name (optional)
-            <input
-              bind:value={recipientName}
-              maxlength="120"
-              placeholder="e.g. Steve"
-            />
-          </label>
-          <label>
-            Email address(es)
-            <input
-              bind:value={recipientsText}
-              placeholder="steve@example.com"
-              autocomplete="email"
-            />
-          </label>
-        </div>
+              <p class="readiness-check-summary">{check.summary}</p>
 
-        {#if emailSettings && emailSettings.knownRecipients.length > 0}
-          <div
-            class="recipient-picks"
-            role="group"
-            aria-label="Team email addresses"
-          >
-            <span class="muted recipient-picks-label">Quick pick:</span>
-            {#each emailSettings.knownRecipients as person (person.userId)}
-              <button
-                type="button"
-                class="link-button"
-                onclick={() => addRecipient(person.email)}
-              >
-                {person.name} ({person.email})
-              </button>
-            {/each}
-          </div>
-        {/if}
+              <div class="readiness-check-meta muted">
+                <span>
+                  {check.priority === "Required"
+                    ? "Required for inspection"
+                    : "Recommended tidy-up"}
+                </span>
+                {#if Number(check.count) > 0}
+                  <span>· {checkItemCountText(check)}</span>
+                {/if}
+              </div>
 
-        <label>
-          Personal note (optional)
-          <textarea
-            bind:value={note}
-            rows="3"
-            maxlength="1000"
-            placeholder="Please sort these items before the APHA visit."
-          ></textarea>
-        </label>
+              {#if check.items.length > 0}
+                <div class="readiness-check-actions no-print">
+                  <button
+                    type="button"
+                    class="link-button"
+                    aria-expanded={!!expanded[check.key]}
+                    onclick={() => toggleExpanded(check.key)}
+                  >
+                    {#if expanded[check.key]}
+                      <ChevronUp size={16} aria-hidden="true" />
+                      Hide details
+                    {:else}
+                      <ChevronDown size={16} aria-hidden="true" />
+                      Show {check.items.length === 1
+                        ? "1 item"
+                        : `${check.items.length} items`}
+                    {/if}
+                  </button>
 
-        <label class="tick">
-          <input type="checkbox" bind:checked={includeOptionalTidying} />
-          Include optional tidy-up items (missing invoice PDFs and packet balances)
-        </label>
+                  {#if onGo}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onclick={() => onGo(check.where)}
+                    >
+                      {whereButtonLabel(check.where)}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  {/if}
+                </div>
 
-        {#if preview}
-          <details class="readiness-preview">
-            <summary>Preview what will be sent</summary>
-            <div class="readiness-preview-body stack">
-              <p>
-                {recipientName.trim()
-                  ? `Hi ${recipientName.trim()},`
-                  : "Hello,"}
-              </p>
-              {#if note.trim()}
-                <p class="muted">Note: {note.trim()}</p>
-              {/if}
-              <div>
-                <strong>Needs doing before the inspection</strong>
-                {#if preview.requiredTodo.length === 0}
-                  <p class="muted">
-                    All required inspection checks are currently clear.
-                  </p>
-                {:else}
-                  <ul>
-                    {#each preview.requiredTodo as check (check.key)}
-                      <li>
-                        <strong>{check.title}:</strong>
-                        {check.summary}
-                        {#if check.items.length > 0}
-                          <ul>
-                            {#each check.items as item, idx (`${check.key}-${idx}`)}
-                              <li>
-                                {#if item.code}<code>{item.code}</code>{/if}
-                                <strong>{item.label}:</strong>
-                                {item.detail}
-                              </li>
-                            {/each}
-                          </ul>
-                        {/if}
+                {#if expanded[check.key]}
+                  <ul class="readiness-items">
+                    {#each check.items as item, idx (`${check.key}-item-${idx}`)}
+                      <li class="readiness-item">
+                        <div class="readiness-item-top">
+                          <strong>{item.label}</strong>
+                          {#if item.code}
+                            <code class="readiness-code">{item.code}</code>
+                          {/if}
+                        </div>
+                        <span class="muted">{item.detail}</span>
                       </li>
                     {/each}
                   </ul>
-                {/if}
-              </div>
-
-              {#if includeOptionalTidying}
-                <div>
-                  <strong>Worth tidying up</strong>
-                  {#if preview.optionalTodo.length === 0}
-                    <p class="muted">No optional tidy-up items are waiting.</p>
-                  {:else}
-                    <ul>
-                      {#each preview.optionalTodo as check (check.key)}
-                        <li>
-                          <strong>{check.title}:</strong>
-                          {check.summary}
-                          {#if check.items.length > 0}
-                            <ul>
-                              {#each check.items as item, idx (`${check.key}-${idx}`)}
-                                <li>
-                                  {#if item.code}<code>{item.code}</code>{/if}
-                                  <strong>{item.label}:</strong>
-                                  {item.detail}
-                                </li>
-                              {/each}
-                            </ul>
-                          {/if}
-                        </li>
-                      {/each}
-                    </ul>
+                  {#if Number(check.count) > check.items.length}
+                    <p class="muted readiness-more">
+                      Showing the first {check.items.length} of {check.count} items.
+                    </p>
                   {/if}
+                {/if}
+              {:else if onGo && check.status !== "Pass"}
+                <div class="readiness-check-actions no-print">
+                  <button
+                    type="button"
+                    class="link-button"
+                    onclick={() => onGo(check.where)}
+                  >
+                    {whereButtonLabel(check.where)}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
                 </div>
               {/if}
-
-              <div>
-                <strong>Already in good shape</strong>
-                {#if preview.alreadyGood.length === 0}
-                  <p class="muted">Nothing has passed yet.</p>
-                {:else}
-                  <ul>
-                    {#each preview.alreadyGood as check (check.key)}
-                      <li><strong>{check.title}:</strong> {check.summary}</li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-            </div>
-          </details>
-        {/if}
-
-        <div class="form-actions">
-          <button type="submit" disabled={sending || !canSendEmail}>
-            <Send size={16} aria-hidden="true" />
-            {sending ? "Sending..." : "Send checklist email"}
-          </button>
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => (composerOpen = false)}
-          >
-            Cancel
-          </button>
+            </article>
+          {/each}
         </div>
-      </form>
+      </div>
     {/if}
-
-    <div class="readiness-grid">
-      {#each report.checks as check (check.key)}
-        <article class="card readiness-check is-{check.status.toLowerCase()}">
-          <div class="readiness-check-head">
-            <div class="readiness-check-title">
-              <span
-                class="readiness-check-icon is-{check.status.toLowerCase()}"
-                aria-hidden="true"
-              >
-                {#if check.status === "Pass"}
-                  <CheckCircle2 size={18} />
-                {:else if check.status === "Warn"}
-                  <AlertTriangle size={18} />
-                {:else}
-                  <ShieldAlert size={18} />
-                {/if}
-              </span>
-              <h3>{check.title}</h3>
-            </div>
-            <span class="readiness-check-pill is-{check.status.toLowerCase()}">
-              {checkStatusLabel(check.status)}
-            </span>
-          </div>
-
-          <p class="readiness-check-summary">{check.summary}</p>
-
-          <div class="readiness-check-meta muted">
-            <span>
-              {check.priority === "Required"
-                ? "Required for inspection"
-                : "Recommended tidy-up"}
-            </span>
-            {#if Number(check.count) > 0}
-              <span>· {checkItemCountText(check)}</span>
-            {/if}
-          </div>
-
-          {#if check.items.length > 0}
-            <div class="readiness-check-actions no-print">
-              <button
-                type="button"
-                class="link-button"
-                aria-expanded={!!expanded[check.key]}
-                onclick={() => toggleExpanded(check.key)}
-              >
-                {#if expanded[check.key]}
-                  <ChevronUp size={16} aria-hidden="true" />
-                  Hide details
-                {:else}
-                  <ChevronDown size={16} aria-hidden="true" />
-                  Show {check.items.length === 1
-                    ? "1 item"
-                    : `${check.items.length} items`}
-                {/if}
-              </button>
-
-              {#if onGo}
-                <button
-                  type="button"
-                  class="link-button"
-                  onclick={() => onGo(check.where)}
-                >
-                  {whereButtonLabel(check.where)}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              {/if}
-            </div>
-
-            {#if expanded[check.key]}
-              <ul class="readiness-items">
-                {#each check.items as item, idx (`${check.key}-item-${idx}`)}
-                  <li class="readiness-item">
-                    <div class="readiness-item-top">
-                      <strong>{item.label}</strong>
-                      {#if item.code}
-                        <code class="readiness-code">{item.code}</code>
-                      {/if}
-                    </div>
-                    <span class="muted">{item.detail}</span>
-                  </li>
-                {/each}
-              </ul>
-              {#if Number(check.count) > check.items.length}
-                <p class="muted readiness-more">
-                  Showing the first {check.items.length} of {check.count} items.
-                </p>
-              {/if}
-            {/if}
-          {:else if onGo && check.status !== "Pass"}
-            <div class="readiness-check-actions no-print">
-              <button
-                type="button"
-                class="link-button"
-                onclick={() => onGo(check.where)}
-              >
-                {whereButtonLabel(check.where)}
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          {/if}
-        </article>
-      {/each}
-    </div>
   </section>
 {/if}
 
@@ -642,6 +707,37 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.55rem 0.75rem;
+  }
+
+  .readiness-checklist {
+    display: grid;
+    gap: 0.95rem;
+    min-width: 0;
+  }
+
+  /* A hold or an overdue check stays in view while the rest is folded away. */
+  .readiness-urgent {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--callout-warm-border);
+    border-radius: var(--radius);
+    background: var(--callout-warm);
+  }
+
+  .readiness-urgent.is-fail {
+    border-color: var(--callout-problem-border);
+    background: var(--callout-problem);
+  }
+
+  .readiness-urgent p {
+    flex: 1 1 15rem;
+    margin: 0;
+    font-size: 0.92rem;
+    overflow-wrap: anywhere;
   }
 
   .readiness-buttons {
@@ -865,7 +961,37 @@
 
   @media (max-width: 639.98px) {
     .readiness-panel {
+      gap: 0.6rem;
       padding: 0.95rem 0.9rem;
+    }
+
+    /* The summary keeps to what needs doing, so the register itself starts on the first screen. */
+    .readiness-meta.folded,
+    .readiness-urgent-title {
+      display: none;
+    }
+
+    /* Beside its button where there's room for the words, and above it where there isn't. */
+    .readiness-urgent p {
+      flex-basis: 6.5rem;
+    }
+
+    .readiness-head,
+    .readiness-actions {
+      gap: 0.5rem;
+    }
+
+    .readiness-badge {
+      display: none;
+    }
+
+    .readiness-actions {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .readiness-toggle {
+      flex: 1 1 auto;
     }
 
     .readiness-buttons {

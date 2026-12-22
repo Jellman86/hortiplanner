@@ -10,6 +10,7 @@ import {
   percent,
   placeLabel,
   plantName,
+  recentInBrief,
   repeatOf,
   retainIdentity,
   work,
@@ -416,5 +417,25 @@ describe("plants moved out of a tray nobody has counted", () => {
 
     expect(moved("PrickedOut", 0)).toMatch(/^Pricked out 12 /);
     expect(moved("PottedOn", 0)).toMatch(/^Potted on 12 /);
+  });
+});
+
+describe("recent work in brief", () => {
+  const sown = action({ id: "sown" });
+  const moved = action({ id: "moved", type: "Moved", lines: [] });
+
+  it("is the last thing done, when that can be done again", () => {
+    expect(recentInBrief([sown, moved]).map(({ id }) => id)).toEqual(["sown"]);
+  });
+
+  it("adds the last thing that can be repeated when the latest can't", () => {
+    expect(
+      recentInBrief([moved, sown, action({ id: "older" })]).map(({ id }) => id),
+    ).toEqual(["moved", "sown"]);
+  });
+
+  it("copes with nothing recorded, and nothing to repeat", () => {
+    expect(recentInBrief([])).toEqual([]);
+    expect(recentInBrief([moved])).toEqual([moved]);
   });
 });

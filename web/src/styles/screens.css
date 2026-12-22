@@ -548,6 +548,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .climate-chart svg {
   display: block;
+  max-width: 100%;
   touch-action: pan-y;
   user-select: none;
 }
@@ -1309,22 +1310,12 @@ button.icon-button:hover:not(:disabled) {
   gap: 0.75rem;
 }
 
-.scan-row {
-  display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-}
-
-.scan-row input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* The way to scan with a phone, drawn large enough for a gloved thumb. */
 button.scan-camera {
-  flex: none;
-  width: var(--target);
-  min-width: var(--target);
-  padding: 0;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: calc(var(--target) * 1.2);
+  font-size: 1.1rem;
 }
 
 .home-lookup-rule {

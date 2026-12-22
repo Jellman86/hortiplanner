@@ -411,6 +411,15 @@
     gap: 1.5rem 2.5rem;
   }
 
+  /* Beside the actions, with any spare height left at the bottom rather than between the parts. */
+  .with-sidebar .tray-layout:has(> .tray-extras) {
+    grid-template-areas:
+      "details actions"
+      "extras actions"
+      "history actions";
+    grid-template-rows: auto auto 1fr;
+  }
+
   .with-sidebar .tray-actions {
     position: sticky;
     top: calc(var(--topbar-height) + env(safe-area-inset-top) + 1.5rem);

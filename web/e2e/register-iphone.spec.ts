@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -73,6 +73,60 @@ const register = (from: string, to: string, empty = false) => ({
           forPassport: true,
         },
       ],
+});
+
+/** Receipts to tidy up, and perhaps a tray on hold. The rest of the checklist passes. */
+const readiness = (held: boolean) => ({
+  overallStatus: held ? "ActionNeeded" : "NeedsAttention",
+  readyCount: held ? 1 : 2,
+  attentionCount: 1,
+  actionNeededCount: held ? 1 : 0,
+  generatedAt: "2026-12-06T10:15:00Z",
+  nurseryName: "Croft View Nursery",
+  registrationNumber: "123456",
+  authorisationRenewsOn: "2027-04-01",
+  checks: [
+    {
+      key: "operator-registration",
+      title: "Operator registration",
+      status: "Pass",
+      priority: "Required",
+      summary: "Registered as operator 123456.",
+      count: 0,
+      where: "nursery",
+      items: [],
+    },
+    {
+      key: "health-examinations",
+      title: "Crop health checks",
+      status: held ? "Fail" : "Pass",
+      priority: "Required",
+      summary: held
+        ? "1 tray is on a plant health hold."
+        : "The latest examination was on 20 Nov 2026.",
+      count: held ? 1 : 0,
+      where: "register",
+      items: held
+        ? [
+            {
+              label: "Lavender 'Hidcote'",
+              detail: "C000040 has suspected aphids.",
+              code: "C000040",
+            },
+          ]
+        : [],
+    },
+    {
+      key: "purchase-receipts",
+      title: "Supplier purchase receipts",
+      status: "Warn",
+      priority: "Recommended",
+      summary: "2 purchases have no invoice attached.",
+      count: 2,
+      where: "purchases",
+      items: [],
+    },
+  ],
 });
 
 /** Stands in for the server: the owner signed in, passports on, and the register asked for. */
@@ -162,6 +216,8 @@ test("the owner shows an inspector the plant health register on a phone", async 
   await expectAccessible(page, "Plant health register");
 
   // Other dates, with nothing in them, say so in sentences and offer a link to Consignments.
+  await expect(page.getByLabel("From")).toBeHidden();
+  await button(page, "Choose other dates").click();
   await page.getByLabel("From").fill("2020-01-01");
   await button(page, "Show these dates").click();
   await expect(
@@ -175,6 +231,70 @@ test("the owner shows an inspector the plant health register on a phone", async 
     page.getByRole("link", { name: "Download as a spreadsheet (CSV)" }),
   ).toHaveCount(0);
 });
+
+// An inspector standing in the tunnel asks to see the passports: what's needed for that comes before the paperwork.
+for (const held of [false, true]) {
+  test(`the first phone screen gets on with the register, with ${held ? "a tray on hold" : "nothing on hold"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await standIn(page, []);
+    await page.route("**/api/inspection-readiness", (route) =>
+      route.fulfill({ json: readiness(held) }),
+    );
+    await page.goto("/");
+    await button(page, "More").click();
+    await button(page, "Plant health register").click();
+    const counts = page.locator(".register-kpi");
+    await expect(counts).toHaveCount(3);
+    await expect(button(page, "Show the checklist")).toBeVisible();
+
+    // A held tray is named without opening anything. Receipts to tidy up can wait until someone asks.
+    await expect(
+      page.getByText("1 tray is on a plant health hold."),
+    ).toHaveCount(held ? 1 : 0);
+    const tidying = page.getByText("2 purchases have no invoice attached.");
+    await expect(tidying).toHaveCount(0);
+
+    const nav = (await page.locator(".bottom-nav").boundingBox())!;
+    const expectOnScreen = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(nav.y);
+    };
+    await expectOnScreen(button(page, "Print the register"));
+    await expectOnScreen(button(page, "Trace a batch"));
+    // The two share a line, each with its words on one line.
+    const print = (await button(page, "Print the register").boundingBox())!;
+    const trace = (await button(page, "Trace a batch").boundingBox())!;
+    expect(print.y).toBe(trace.y);
+    expect(print.height).toBeLessThan(60);
+    if (!held) await expectOnScreen(counts.last());
+
+    // The whole checklist is one press away, and folds up again.
+    await button(page, "Show the checklist").click();
+    await expect(tidying).toBeVisible();
+    await expectAccessible(page, "Register with the checklist open");
+    await button(page, "Hide the checklist").click();
+    await expect(tidying).toHaveCount(0);
+
+    if (held) {
+      // On the narrowest phones the words go above the button rather than into a sliver beside it.
+      await page.setViewportSize({ width: 320, height: 844 });
+      const words = page.getByText("1 tray is on a plant health hold.");
+      expect((await words.boundingBox())!.width).toBeGreaterThan(100);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await button(page, "See which trays").click();
+      await expect(
+        page.getByText("C000040 has suspected aphids."),
+      ).toBeVisible();
+    }
+
+    await button(page, "Trace a batch").click();
+    await expect(
+      page.getByRole("heading", { name: "Trace a batch" }),
+    ).toBeVisible();
+  });
+}
 
 test("on a desk the register is three tables, and a batch opens its trace", async ({
   page,

@@ -1238,12 +1238,14 @@ async function runUpgradedScreenAudit(
     expectInsideWidth(regKpis.nth(0), width, `Register KPI 0 (${tag})`),
     expectInsideWidth(regKpis.nth(1), width, `Register KPI 1 (${tag})`),
   ]);
-  if (isPhone) {
-    expect(rk1.y).toBeGreaterThan(rk0.y + rk0.height - 2);
-  } else {
-    expect(Math.abs(rk0.y - rk1.y)).toBeLessThanOrEqual(2);
-  }
+  // Side by side even on a phone, so the counts don't push the passports down the page.
+  expect(Math.abs(rk0.y - rk1.y)).toBeLessThanOrEqual(2);
 
+  if (isPhone) {
+    await page
+      .getByRole("button", { name: "Choose other dates", exact: true })
+      .click();
+  }
   const presetBtn = page.locator(".register-presets button").first();
   await expectTouchHeight(presetBtn, `Register date preset (${tag})`);
   await expectTouchHeight(

@@ -344,6 +344,16 @@ internal static class LabelEndpoints
             },
             LabelKind.PlaceLabel => new { code = "P0001", name = "Bench 1", path = "Greenhouse 2, Bench 1" },
             LabelKind.PlantPassport => new { partA = "Lavandula angustifolia", partB = "123456", partC = "B000001", partD = "GB" },
+            LabelKind.PackagePassport => new
+            {
+                partB = "123456",
+                lines = new[]
+                {
+                    new { partA = "Lavandula angustifolia", partC = "B000001", partD = "GB" },
+                    new { partA = "Rosmarinus officinalis", partC = "B000002", partD = "GB" },
+                },
+                package = "Consignment 1, package 1",
+            },
             _ => new { code = "C000001", lines = new[] { new { plant = "Lavender 'Hidcote'", botanical = "Lavandula angustifolia", batch = "B000001" } } },
         };
 

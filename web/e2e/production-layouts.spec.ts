@@ -200,7 +200,7 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   const basil = page.getByRole("group", {
     name: "Where Basil 'Genovese' is growing",
   });
-  await expect(basil).toContainText("Croft View, Polytunnel 1, Bench 3");
+  await expect(basil).toContainText("Croft View › Polytunnel 1 › Bench 3");
   await expect(basil).toContainText("2 trays");
   await expect(
     basil.getByRole("img", {
@@ -337,4 +337,67 @@ test("a phone always shows the list, whatever a desk chose", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+// Someone checking crops from the path wants the stage, how many and where, without reading past the paperwork.
+test("a phone's crop card leads with the stage, the plants and the place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pretend(page);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "Production", exact: true })
+    .click();
+
+  const card = (name: string) =>
+    page.locator(".lifecycle-row-card").filter({ hasText: name });
+  const lettuce = card("Lettuce 'Little Gem'");
+  await expect(lettuce).toContainText("24 plants");
+  await expect(
+    lettuce.getByRole("group", {
+      name: "Where Lettuce 'Little Gem' is growing",
+    }),
+  ).toHaveText("Croft View › Polytunnel 1 › Bench 3 › Bay A");
+  await expect(lettuce.locator("[aria-current='step']")).toHaveText(/Sown/);
+  // The steps keep to three on a line, rather than running into one another.
+  const steps = lettuce.locator(".lifecycle-path-stop");
+  const [third, fourth] = await Promise.all([
+    steps.nth(2).boundingBox(),
+    steps.nth(3).boundingBox(),
+  ]);
+  expect(fourth!.y).toBeGreaterThan(third!.y + third!.height / 2);
+  // A hold is never folded away.
+  await expect(lettuce.getByText("On plant health hold")).toBeVisible();
+  await expect(lettuce).not.toContainText("SS299422");
+  await expect(card("Lavender 'Hidcote'")).toContainText("71 plants");
+  await expect(card("Lavender 'Hidcote'")).toContainText("18 sold");
+  // The words stay whole on the narrowest phones too, with nothing pushed off the side.
+  await page.setViewportSize({ width: 320, height: 844 });
+  for (const step of await steps.all())
+    expect((await step.boundingBox())!.height).toBeLessThan(24);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "build/peek/production-phone.png",
+    fullPage: true,
+  });
+
+  const open = (await lettuce
+    .getByRole("button", { name: "Open timeline" })
+    .boundingBox())!;
+  expect(open.height).toBeGreaterThanOrEqual(44);
+  expect((await lettuce.boundingBox())!.height).toBeLessThan(400);
+
+  const more = lettuce.getByRole("button", { name: "More details" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(lettuce).toContainText("Invoice SS299422");
+  await expect(lettuce).toContainText("C000103");
+  await expectAccessible(page, "Production on a phone with details open");
+  await lettuce.getByRole("button", { name: "Hide the details" }).click();
+  await expect(lettuce).not.toContainText("SS299422");
 });

@@ -6,7 +6,7 @@ Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send
 
 - **Individual PDFs:** print 50 x 25 mm container or plant labels, 100 x 150 mm bench cards, and place signs straight from a tray, plant, or place screen.
 - **A4 sticker sheets:** on **Record work**, press **Print labels on A4**, choose trays, places or plants, and print a sheet of labels on an ordinary office printer.
-- **Network thermal printers (ZPL and TSPL):** add your label printers under **Settings** > **Printers** and customise label sizes and templates under **Settings** > **Labels**.
+- **Network thermal printers (ZPL and TSPL):** add your label printers under **Settings** > **Printers** and customise label sizes and templates under **Settings** > **Labels**. Single **Plant passports** and larger **Package passports** have separate printer ticks so small tray rolls and wide dispatch rolls stay separate.
 
 If a package passport needs several pages, **Open the PDF instead** and print every page for that package. Hortiplanner checks the page count before sending a direct print job. For a reprint, use the original issued passport. Check the physical label before attaching it.
 

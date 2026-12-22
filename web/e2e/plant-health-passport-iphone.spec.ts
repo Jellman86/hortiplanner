@@ -38,9 +38,15 @@ test("plant health hold and consignment passport preview work end to end", async
           name: "Shed",
           labels: ["PlantPassport"],
         },
+        {
+          id: "00000000-0000-0000-0000-000000000802",
+          name: "Dispatch",
+          labels: ["PackagePassport"],
+        },
       ]);
     }
     if (path.endsWith("/print") && method === "POST") {
+      expect(path).toContain("00000000-0000-0000-0000-000000000802");
       return json({ problem: "MultiPagePassport" }, 422);
     }
     if (path === "/api/account/me") {

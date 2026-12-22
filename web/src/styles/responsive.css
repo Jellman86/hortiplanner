@@ -339,6 +339,15 @@ button.secondary.destructive:hover:not(:disabled) {
     gap: 1.5rem 2rem;
   }
 
+  /* Beside the actions, with any spare height left at the bottom rather than between the parts. */
+  .bench-layout .tray-layout:has(> .tray-extras) {
+    grid-template-areas:
+      "details actions"
+      "extras actions"
+      "history actions";
+    grid-template-rows: auto auto 1fr;
+  }
+
   .bench-layout .tray-actions {
     position: sticky;
     top: 1rem;
@@ -1450,6 +1459,24 @@ main.record-work {
   }
   .split.home .home-glance {
     order: 4;
+  }
+
+  /* On a person's own phone: the scanner, holds and warnings, the day's jobs, then the last work to repeat. Starting
+     something is on + New as well, and the owner's setting up can wait until after all of it. */
+  .with-sidebar .split.home .daily-tasks {
+    order: 1;
+  }
+  .with-sidebar .split.home .home-recent {
+    order: 2;
+  }
+  .with-sidebar .split.home :is(.home-launchers, .home-actions) {
+    order: 3;
+  }
+  .with-sidebar .split.home :is(.daily-reminders, .home-setup) {
+    order: 4;
+  }
+  .with-sidebar .split.home .home-glance {
+    order: 5;
   }
   .with-sidebar .split.home {
     display: flex;

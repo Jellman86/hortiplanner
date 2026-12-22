@@ -285,6 +285,9 @@
   <Register
     onBack={back}
     onTrace={(id) => onTrace(id)}
+    onOpenTrace={isManageSectionOn("trace")
+      ? () => onSection("trace")
+      : undefined}
     {onOpenNurseryDetails}
     onOpenConsignments={() => onSection("consignments")}
     onNavigate={(where) => {

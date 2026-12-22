@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from "../../api/client";
   import { findTrays } from "../../lib/findTray";
+  import { pathWords } from "../../lib/places";
   import { rememberContainers, rememberedContainers } from "../../lib/offline";
   import { stageLabel } from "../../lib/production";
   import { lineAmount } from "../../lib/sowing";
@@ -86,8 +87,9 @@
               <span class="plant-names">
                 <strong>{contents(container)}</strong>
                 <em>
-                  {container.labelCode} · {container.locationName ??
-                    "No place recorded"}{container.stage
+                  {container.labelCode} · {container.locationName
+                    ? pathWords(container.locationName)
+                    : "No place recorded"}{container.stage
                     ? ` · ${stageLabel(container.stage)}`
                     : ""}
                 </em>

@@ -13,7 +13,7 @@ namespace Hortiplanner.Tests;
 
 public sealed class ConsignmentTests(PostgresFixture database)
 {
-    private static readonly string[] PassportLabels = ["PlantPassport"];
+    private static readonly string[] PassportLabels = ["PackagePassport"];
 
     [Theory]
     [InlineData("TradeSale", true)]
@@ -75,7 +75,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
         }
 
         var print = $"/api/printers/{printer}/print";
-        using var refused = await PostAsync(nursery.Owner, print, new { kind = "PlantPassport", target = large, copies = 2 });
+        using var refused = await PostAsync(nursery.Owner, print, new { kind = "PackagePassport", target = large, copies = 2 });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         Assert.Equal("MultiPagePassport", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
         Assert.False(listener.Pending());
@@ -89,7 +89,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
         var words = pdf.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text).ToList();
         Assert.All(codes, code => Assert.Equal(2, words.Count(word => string.Equals(word, code, StringComparison.Ordinal))));
 
-        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, print, new { kind = "PlantPassport", target = small, copies = 1 }));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, print, new { kind = "PackagePassport", target = small, copies = 1 }));
         Assert.True(listener.Pending());
     }
 
@@ -311,5 +311,32 @@ public sealed class ConsignmentTests(PostgresFixture database)
         Assert.Equal("AuthorisationUnconfirmed", Json(await refused.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
 
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{id}/packages/{package}/passport", new { examined = true, authorisationConfirmed = true }));
+    }
+
+    [Fact]
+    public async Task A_consignment_warns_without_blocking_when_an_invoiced_line_belongs_to_another_customer()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        var billed = await AddAsync(nursery.Owner, "/api/customers", new { name = "Oakwood Garden Centre" });
+        var recipient = await AddAsync(nursery.Owner, "/api/customers", new { name = "Brookside Nursery" });
+        await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = billed, lines = new[] { new { description = "Lavender", quantity = 10, unitPrice = 3m, vatRate = 0m, containerId = tray, batchId = batch } } });
+        var invoicedLineId = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/consignments/invoiced"), Cancellation))[0].GetProperty("invoiceLineId").GetGuid();
+
+        var sameId = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", customerId = billed, packages = new[] { new { lines = new[] { new { containerId = tray, batchId = batch, quantity = 4, invoiceLineId = invoicedLineId } } } } });
+        var same = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{sameId}"), Cancellation);
+        Assert.Equal(JsonValueKind.Null, same.GetProperty("recipientWarning").ValueKind);
+
+        var dropShipId = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", customerId = recipient, packages = new[] { new { lines = new[] { new { containerId = tray, batchId = batch, quantity = 6, invoiceLineId = invoicedLineId } } } } });
+        var dropShip = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{dropShipId}"), Cancellation);
+        Assert.Contains("Oakwood Garden Centre", dropShip.GetProperty("recipientWarning").GetString(), StringComparison.Ordinal);
+        Assert.Contains("Brookside Nursery", dropShip.GetProperty("recipientWarning").GetString(), StringComparison.Ordinal);
+        Assert.Equal("Oakwood Garden Centre", dropShip.GetProperty("packages")[0].GetProperty("lines")[0].GetProperty("invoicedCustomerName").GetString());
+
+        var package = dropShip.GetProperty("packages")[0].GetProperty("id").GetGuid();
+        var draft = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{dropShipId}/packages/{package}/passport-draft"), Cancellation);
+        Assert.Contains("Oakwood Garden Centre", draft.GetProperty("recipientWarning").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/consignments/{dropShipId}/packages/{package}/passport", new { examined = true }));
     }
 }

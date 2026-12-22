@@ -133,7 +133,7 @@ test("a whole bench is checked at once, with problems noted on single trays", as
     .getByRole("button", { name: "More" })
     .click();
   await page.getByRole("button", { name: "Places" }).click();
-  await page.locator(".place-row", { hasText: "Bench 3" }).click();
+  await page.locator(".place-row strong", { hasText: "Bench 3" }).click();
   await expect(page.getByRole("heading", { name: "Bench 3" })).toBeVisible();
 
   await page.getByRole("button", { name: "Check plant health here" }).click();
@@ -248,7 +248,7 @@ test("every tray can be marked at once, given one note, and the odd one changed 
     .getByRole("button", { name: "More" })
     .click();
   await page.getByRole("button", { name: "Places" }).click();
-  await page.locator(".place-row", { hasText: "Bench 3" }).click();
+  await page.locator(".place-row strong", { hasText: "Bench 3" }).click();
   await page.getByRole("button", { name: "Check plant health here" }).click();
 
   await page

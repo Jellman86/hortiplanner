@@ -14,6 +14,7 @@
   import {
     seedOnly,
     kindLabel,
+    placeTrails,
     type AddedPlace,
     type Place,
   } from "../../lib/places";
@@ -92,6 +93,7 @@
   let problem = $state("");
 
   const nested = $derived(nestLocations(places));
+  const trails = $derived(placeTrails(places));
   const growing = $derived(rows && rowsByPlace(places, rows));
   const setProblem = (message: string) => (problem = message);
 
@@ -166,7 +168,15 @@
           onclick={() => (openId = place.id)}
         >
           <span class="plant-names">
-            <strong>{place.name}</strong>
+            <!-- Two tunnels can each have a Bench A, and on a phone the one above may have scrolled away. -->
+            <span class="place-trail">
+              {#each trails
+                .get(place.id)
+                ?.slice(0, -1) ?? [] as above, index (index)}
+                <span class="place-above">{above} ›</span>
+              {/each}
+              <strong>{place.name}</strong>
+            </span>
             <em>{kindLabel(place.kind)} · {place.labelCode}</em>
           </span>
           {#if here && !seedOnly(place.kind)}
@@ -287,6 +297,15 @@
       gap: 1.5rem;
       align-items: start;
     }
+  }
+
+  .place-trail {
+    overflow-wrap: anywhere;
+  }
+
+  .place-above {
+    color: var(--muted);
+    font-size: 0.92rem;
   }
 
   .heading-with-help {

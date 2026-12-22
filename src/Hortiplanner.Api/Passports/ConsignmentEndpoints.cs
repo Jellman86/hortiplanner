@@ -89,12 +89,9 @@ internal static class ConsignmentEndpoints
         var labels = await db.Containers.Where(container => containerIds.Contains(container.Id)).ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
         var passports = await db.IssuedPassports.AsNoTracking().Where(passport => passport.PackageId != null && packageIds.Contains(passport.PackageId.Value)).ToListAsync(cancellationToken);
         var invoiceLineIds = consignment.Packages.SelectMany(package => package.Lines).Select(line => line.InvoiceLineId).OfType<Guid>().ToList();
-        var invoiceNumbers = await db.InvoiceLines
-            .Where(line => invoiceLineIds.Contains(line.Id))
-            .Join(db.Invoices, line => line.InvoiceId, invoice => invoice.Id, (line, invoice) => new { line.Id, invoice.Number })
-            .ToDictionaryAsync(row => row.Id, row => row.Number, cancellationToken);
-
+        var invoices = await InvoiceInfoAsync(invoiceLineIds, db, cancellationToken);
         var (needed, why) = PassportNeeded(consignment.Kind, consignment.OverTenMiles);
+        var recipientWarning = RecipientWarningFor(consignment, consignment.Packages.SelectMany(package => package.Lines), invoices);
 
         var propagating = new HashSet<(Guid BatchId, Guid ContainerId)>();
         foreach (var line in consignment.Packages.SelectMany(package => package.Lines))
@@ -117,16 +114,23 @@ internal static class ConsignmentEndpoints
             [.. consignment.Packages.OrderBy(package => package.Number).Select(package => new PackageDetails(
                 package.Id,
                 package.Number,
-                [.. package.Lines.Select(line => new PackageLineDetails(
-                    line.BatchId,
-                    batches[line.BatchId].TraceabilityCode,
-                    batches[line.BatchId].Variety is { } variety ? $"{batches[line.BatchId].CommonName} '{variety}'" : batches[line.BatchId].CommonName,
-                    labels[line.ContainerId],
-                    line.Quantity,
-                    line.InvoiceLineId is { } invoiceLine ? invoiceNumbers.GetValueOrDefault(invoiceLine) : null,
-                    propagating.Contains((line.BatchId, line.ContainerId))))],
+                [.. package.Lines.Select(line =>
+                {
+                    var invoice = line.InvoiceLineId is { } invoiceLine ? invoices.GetValueOrDefault(invoiceLine) : null;
+                    var billedOther = invoice is not null && IsDifferentRecipient(consignment, invoice) ? invoice.CustomerName : null;
+                    return new PackageLineDetails(
+                        line.BatchId,
+                        batches[line.BatchId].TraceabilityCode,
+                        batches[line.BatchId].Variety is { } variety ? $"{batches[line.BatchId].CommonName} '{variety}'" : batches[line.BatchId].CommonName,
+                        labels[line.ContainerId],
+                        line.Quantity,
+                        invoice?.Number,
+                        propagating.Contains((line.BatchId, line.ContainerId)),
+                        billedOther);
+                })],
                 Combined(passports.Where(passport => passport.PackageId == package.Id).ToList())))],
-            consignment.OverTenMiles);
+            consignment.OverTenMiles,
+            recipientWarning);
     }
 
     /// <summary>
@@ -168,29 +172,32 @@ internal static class ConsignmentEndpoints
             return TypedResults.BadRequest();
         }
 
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE consignments IN EXCLUSIVE MODE", cancellationToken);
+        await LockInvoiceLinesAsync(lines.Select(line => line.InvoiceLineId).OfType<Guid>(), db, cancellationToken);
         if (await ResolveInvoicedAsync(request.Packages, db, cancellationToken) is not { } packages)
         {
             return TypedResults.BadRequest();
         }
+
+        await PlantHealth.LockAsync(db, cancellationToken);
+        await store.LockAsync(packages.SelectMany(package => package).Select(line => line.ContainerId), cancellationToken);
 
         if (!await InTraysAsync(packages.SelectMany(package => package).Where(line => line.InvoiceLineId is null).Select(line => (line.ContainerId, line.BatchId, line.Quantity)), store, cancellationToken))
         {
             return TypedResults.Conflict(new PassportRefused("TooMany"));
         }
 
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE consignments IN EXCLUSIVE MODE", cancellationToken);
-        if (await HasHeldLineAsync(packages, db, cancellationToken))
+        if (await HasHeldLineUnderLockAsync(packages, db, cancellationToken))
         {
             return TypedResults.Conflict(new PassportRefused("PlantHealthHold"));
         }
-
-        var number = (await db.Consignments.MaxAsync(item => (int?)item.Number, cancellationToken) ?? 0) + 1;
 
         if (!await InvoicedLeftAsync([.. packages.SelectMany(package => package).Where(line => line.InvoiceLineId is not null)], db, cancellationToken))
         {
             return TypedResults.Conflict(new PassportRefused("TooMany"));
         }
 
+        var number = (await db.Consignments.MaxAsync(item => (int?)item.Number, cancellationToken) ?? 0) + 1;
         var consignment = NewConsignment(request, number, sentTo, today, user);
         AddPackages(consignment, packages);
 
@@ -277,9 +284,23 @@ internal static class ConsignmentEndpoints
             .ToList())];
     }
 
-    private static async Task<bool> HasHeldLineAsync(List<List<ConsignmentLineRequest>> packages, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task LockInvoiceLinesAsync(IEnumerable<Guid> lineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        await PlantHealth.LockAsync(db, cancellationToken);
+        var ids = lineIds.Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
+        var invoiceIds = await db.InvoiceLines.Where(line => ids.Contains(line.Id)).Select(line => line.InvoiceId).Distinct().ToArrayAsync(cancellationToken);
+        if (invoiceIds.Length > 0)
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM invoices WHERE id = ANY({0}) ORDER BY id FOR UPDATE", [invoiceIds], cancellationToken);
+        }
+    }
+
+    private static async Task<bool> HasHeldLineUnderLockAsync(List<List<ConsignmentLineRequest>> packages, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
         if (holds.Count == 0)
         {
@@ -295,6 +316,48 @@ internal static class ConsignmentEndpoints
         }
 
         return false;
+    }
+
+    private static async Task<Dictionary<Guid, InvoicedLineMeta>> InvoiceInfoAsync(IEnumerable<Guid> invoiceLineIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var ids = invoiceLineIds.Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        return await db.InvoiceLines
+            .Where(line => ids.Contains(line.Id))
+            .Join(db.Invoices, line => line.InvoiceId, invoice => invoice.Id, (line, invoice) => new { line.Id, Meta = new InvoicedLineMeta(invoice.Number, invoice.CustomerId, invoice.CustomerName) })
+            .ToDictionaryAsync(row => row.Id, row => row.Meta, cancellationToken);
+    }
+
+    private static bool IsDifferentRecipient(Consignment consignment, InvoicedLineMeta invoice) =>
+        consignment.CustomerId is { } customerId
+            ? invoice.CustomerId != customerId
+            : !string.Equals(invoice.CustomerName.Trim(), consignment.SentTo.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string? RecipientWarningFor(Consignment consignment, IEnumerable<PackageLine> lines, Dictionary<Guid, InvoicedLineMeta> invoices)
+    {
+        var mismatched = lines
+            .Select(line => line.InvoiceLineId is { } id ? invoices.GetValueOrDefault(id) : null)
+            .OfType<InvoicedLineMeta>()
+            .Where(invoice => IsDifferentRecipient(consignment, invoice))
+            .DistinctBy(invoice => invoice.Number)
+            .OrderBy(invoice => invoice.Number)
+            .ToList();
+
+        if (mismatched.Count == 0)
+        {
+            return null;
+        }
+
+        var customers = string.Join(", ", mismatched.Select(invoice => invoice.CustomerName).Distinct(StringComparer.OrdinalIgnoreCase));
+        var invoiceWords = mismatched.Count == 1
+            ? $"Invoice {mismatched[0].Number:D4} is"
+            : $"Invoices {string.Join(", ", mismatched.Select(invoice => invoice.Number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)))} are";
+
+        return $"{invoiceWords} billed to {customers} rather than {consignment.SentTo}. Check the recipient if this isn't a third-party delivery.";
     }
 
     /// <summary>Whether every line not from an invoice is plants that are in that tray now.</summary>
@@ -412,7 +475,9 @@ internal static class ConsignmentEndpoints
 
         var passport = DraftPassport(drafts, clock);
         var first = drafts[0].Draft;
-        return TypedResults.Ok(new PackagePassportDraft(passport, RequestFingerprint.For(passport), [], first.AuthorisationNeedsConfirmation, first.AuthorisationWarning));
+        var invoices = await InvoiceInfoAsync(package.Lines.Select(line => line.InvoiceLineId).OfType<Guid>(), db, cancellationToken);
+        var recipientWarning = RecipientWarningFor(consignment, package.Lines, invoices);
+        return TypedResults.Ok(new PackagePassportDraft(passport, RequestFingerprint.For(passport), [], first.AuthorisationNeedsConfirmation, first.AuthorisationWarning, recipientWarning));
     }
 
     private static PackagePassport DraftPassport(List<(PackageLine Line, PassportEndpoints.IssueDraft Draft)> drafts, TimeProvider clock) =>
@@ -651,15 +716,18 @@ internal static class ConsignmentEndpoints
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviewFingerprint = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AuthorisationConfirmed = false);
 
+    private sealed record InvoicedLineMeta(int Number, Guid CustomerId, string CustomerName);
+
     internal sealed record PackagePassportDraft(PackagePassport? Passport, string? Fingerprint, IReadOnlyList<string> Problems,
-        bool AuthorisationNeedsConfirmation = false, string? AuthorisationWarning = null);
+        bool AuthorisationNeedsConfirmation = false, string? AuthorisationWarning = null, string? RecipientWarning = null);
 
     internal sealed record PassportRefused(string Problem);
 
     internal sealed record ConsignmentSummary(Guid Id, int Number, ConsignmentKind Kind, string SentTo, DateOnly SentOn, int Packages, bool PassportNeeded, int PackagesPassported, bool OverTenMiles = false);
 
     /// <param name="InvoiceNumber">The invoice the plants were sold on, when they'd left the tray before going.</param>
-    internal sealed record PackageLineDetails(Guid BatchId, string TraceabilityCode, string PlantName, string LabelCode, int Quantity, int? InvoiceNumber = null, bool PropagatingMaterial = false);
+    /// <param name="InvoicedCustomerName">The billed customer name when it differs from the consignment recipient.</param>
+    internal sealed record PackageLineDetails(Guid BatchId, string TraceabilityCode, string PlantName, string LabelCode, int Quantity, int? InvoiceNumber = null, bool PropagatingMaterial = false, string? InvoicedCustomerName = null);
 
     /// <param name="Rules">How each batch's country of origin was worked out.</param>
     internal sealed record PackagePassportLine(string PartA, string PartC, string PartD, string Rule, int Quantity);
@@ -678,5 +746,6 @@ internal static class ConsignmentEndpoints
         bool PassportNeeded,
         string Why,
         IReadOnlyList<PackageDetails> Packages,
-        bool OverTenMiles = false);
+        bool OverTenMiles = false,
+        string? RecipientWarning = null);
 }

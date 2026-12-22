@@ -306,7 +306,7 @@ test("Trays & bulk work shows the place from Production, and Back returns", asyn
   await page.getByRole("button", { name: "Back to Production" }).click();
   await expect(
     page.getByText(
-      "Showing crops growing in Bench 1 and the places inside it.",
+      "Showing crops growing in Greenhouse 2 › Bench 1 and the places inside it.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to Bench 1" }).click();
@@ -314,6 +314,25 @@ test("Trays & bulk work shows the place from Production, and Back returns", asyn
   await expect(page.getByText("in Greenhouse 2")).toBeVisible();
   await page.getByRole("button", { name: "Back to places" }).click();
   await expect(placeRow(page, "Cold frame")).toBeVisible();
+});
+
+// Both greenhouses have a Bench 1, and on a phone the greenhouse above may have scrolled away.
+test("places that share a name say what they're inside, in the list and when moving them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlaces(page, true);
+  await expect(placeRow(page, "Bench 1").nth(0)).toContainText(
+    /Greenhouse 1 ›\s+Bench 1/,
+  );
+  await expect(placeRow(page, "Bench 1").nth(1)).toContainText(
+    /Greenhouse 2 ›\s+Bench 1/,
+  );
+  await expect(noSidewaysScroll(page)).resolves.toBe(true);
+  await page.screenshot({ path: "build/peek/places-phone.png" });
+
+  await placeRow(page, "Bench 1").nth(1).click();
+  await expect(page.getByText("in Greenhouse 2")).toBeVisible();
 });
 
 test("the browser's own Back returns from Production to the place", async ({

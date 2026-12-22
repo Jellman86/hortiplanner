@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pathWords } from "../../lib/places";
   import MapPin from "@lucide/svelte/icons/map-pin";
   import X from "@lucide/svelte/icons/x";
   import { cataloguePhotoUrl } from "../../lib/photo";
@@ -74,7 +75,7 @@
     <div class="timeline-place-meta">
       <span class="timeline-place-label">
         <MapPin size={13} aria-hidden="true" />
-        <span>{media.locationPath}</span>
+        <span>{pathWords(media.locationPath)}</span>
       </span>
       {#if media.photoFromParent && media.photoSourceName}
         <small class="muted">Photo from {media.photoSourceName}</small>
@@ -146,7 +147,7 @@
     {#if zoomed}
       <div class="card place-lightbox-card">
         <div class="place-lightbox-head">
-          <strong>{media.locationPath}</strong>
+          <strong>{pathWords(media.locationPath)}</strong>
           <button
             type="button"
             class="secondary compact-btn"

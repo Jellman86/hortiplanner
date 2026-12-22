@@ -133,14 +133,13 @@ export class WorkQueue {
   }
 
   fail(item: QueuedWork, reason: string) {
+    const id = item.request.body.eventId;
     this.save(
-      this.items.filter(
-        (other) => other.request.body.eventId !== item.request.body.eventId,
-      ),
+      this.items.filter((other) => other.request.body.eventId !== id),
       [
-        ...this.failed,
+        ...this.failed.filter((other) => other.eventId !== id),
         {
-          eventId: item.request.body.eventId,
+          eventId: id,
           description: item.description,
           reason,
           request: item.request,
@@ -206,28 +205,47 @@ export class WorkQueue {
   }
 }
 
+const flushing = new WeakMap<WorkQueue, Promise<void>>();
+
 /** Sends waiting work in order, stopping as soon as sending is impossible. */
-export async function flush(
+export function flush(
   queue: WorkQueue,
   send: (request: WorkRequest) => Promise<Outcome>,
   /** Words for a refusal; the address says what kind of work it was. */
   explain: (outcome: Outcome, url: string) => string,
 ): Promise<void> {
-  for (let item = queue.next; item && !queue.stopped; item = queue.next) {
-    const request = item.request.actor
-      ? item.request
-      : { ...item.request, actor: queue.owner };
-    const outcome = await send(request);
-
-    if (outcome.kind === "stored") {
-      queue.remove(item.request.body.eventId);
-    } else if (outcome.kind === "unreachable" || outcome.kind === "signedOut") {
-      return;
-    } else {
-      // Kept where the person can see it, as it can't be sent as it stands.
-      queue.fail(item, explain(outcome, item.request.url));
-    }
+  const running = flushing.get(queue);
+  if (running) {
+    return running;
   }
+
+  const task = (async () => {
+    for (let item = queue.next; item && !queue.stopped; item = queue.next) {
+      const request = item.request.actor
+        ? item.request
+        : { ...item.request, actor: queue.owner };
+      const outcome = await send(request);
+
+      if (outcome.kind === "stored") {
+        queue.remove(item.request.body.eventId);
+      } else if (
+        outcome.kind === "unreachable" ||
+        outcome.kind === "signedOut"
+      ) {
+        return;
+      } else {
+        // Kept where the person can see it, as it can't be sent as it stands.
+        queue.fail(item, explain(outcome, item.request.url));
+      }
+    }
+  })().finally(() => {
+    if (flushing.get(queue) === task) {
+      flushing.delete(queue);
+    }
+  });
+
+  flushing.set(queue, task);
+  return task;
 }
 
 let active: WorkQueue | null = null;

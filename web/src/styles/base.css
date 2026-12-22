@@ -1643,12 +1643,36 @@ label.tick {
   grid-area: actions;
 }
 
+.tray-extras {
+  grid-area: extras;
+}
+
 .tray-history {
   grid-area: history;
 }
 
+/* On a phone what's in the tray comes first, then what to do with it, then anything worth adding. */
+.tray-layout:has(> .tray-extras) {
+  grid-template-areas:
+    "details"
+    "actions"
+    "extras"
+    "history";
+}
+
+.tray-extras h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* A plant with no photos to show or add has nothing under its name. */
+.tray-extras h2:is(:last-child, :has(+ h2)) {
+  display: none;
+}
+
 .tray-details,
 .tray-actions,
+.tray-extras,
 .tray-history {
   display: flex;
   flex-direction: column;

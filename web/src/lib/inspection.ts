@@ -99,6 +99,18 @@ export function overallHeadline(report: InspectionReadinessReport): string {
     : `${total} things to do before inspection`;
 }
 
+/**
+ * The checks that stay in view while the checklist is closed: trays on hold or overdue a check. The registration has a
+ * card of its own on the register, and the rest are counted in the headline.
+ */
+export function urgentChecks(
+  report: InspectionReadinessReport,
+): InspectionCheck[] {
+  return report.checks.filter(
+    (check) => check.key === "health-examinations" && check.status !== "Pass",
+  );
+}
+
 export function checkStatusLabel(status: string): string {
   switch (status) {
     case "Pass":
