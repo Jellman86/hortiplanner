@@ -548,6 +548,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .climate-chart svg {
   display: block;
+  max-width: 100%;
   touch-action: pan-y;
   user-select: none;
 }

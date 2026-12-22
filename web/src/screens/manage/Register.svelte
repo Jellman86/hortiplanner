@@ -1065,16 +1065,16 @@
 
     .register-tools {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.45rem;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: 0.4rem;
     }
 
     .register-tools > button {
       width: 100%;
       min-width: 0;
-      gap: 0.3rem;
-      padding-inline: 0.35rem;
-      font-size: 0.88rem;
+      gap: 0.28rem;
+      padding-inline: 0.3rem;
+      font-size: 0.84rem;
     }
 
     .register-tools > button:first-child:nth-last-child(2),
