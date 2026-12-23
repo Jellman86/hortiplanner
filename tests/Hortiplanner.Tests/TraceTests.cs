@@ -275,4 +275,62 @@ public sealed class TraceTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Conflict, moveChild.StatusCode);
         Assert.Equal("PlantHealthHold", Json(await moveChild.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
     }
+
+    [Fact]
+    public async Task Tracing_finds_batches_by_seed_lot_number_and_supplier_seed_marketing_registration()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Calendula", botanicalName = "Calendula officinalis", xylellaHost = false, protectedVariety = false });
+        var seedSupplier = await AddAsync(nursery.Owner, "/api/suppliers", new
+        {
+            name = "Meadow Seed House",
+            otherRegistrations = "APHA Seed Packer 7297",
+        });
+        var nurserySupplier = await AddAsync(nursery.Owner, "/api/suppliers", new
+        {
+            name = "Valley Plugs",
+            passportRegistrationNumber = "GB-40557",
+        });
+
+        var stockId = await AddAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            id = Guid.NewGuid(),
+            description = "Calendula English Marigold",
+            plantId = plant,
+            supplierId = seedSupplier,
+            unit = "Packets",
+            initialAmount = 2m,
+            sourceReference = "PKT-LOT-9042",
+            originCountry = "GB",
+        });
+
+        // Sow from the seed stock without repeating sourceReference or supplierId on the batch request.
+        var sown = await StartBatchAsync(nursery.Staff, plant, 25, "SeedLot", 12, seedStockId: stockId);
+        var sownId = sown.GetProperty("batchId").GetGuid();
+        var cutting = await StartBatchAsync(nursery.Staff, plant, 10, "Cuttings", 2, parentBatchId: sownId);
+        var cuttingId = cutting.GetProperty("batchId").GetGuid();
+
+        var bought = await StartBatchAsync(nursery.Owner, plant, 15, "BoughtIn", 8, supplier: nurserySupplier);
+        var boughtId = bought.GetProperty("batchId").GetGuid();
+
+        var bySeedLot = (await FindAsync(nursery.Owner, "PKT-LOT-9042")).ToHashSet();
+        Assert.Contains(sownId, bySeedLot);
+        Assert.Contains(cuttingId, bySeedLot);
+        Assert.DoesNotContain(boughtId, bySeedLot);
+
+        var byPackerNumber = (await FindAsync(nursery.Owner, "7297")).ToHashSet();
+        Assert.Contains(sownId, byPackerNumber);
+        Assert.Contains(cuttingId, byPackerNumber);
+        Assert.DoesNotContain(boughtId, byPackerNumber);
+
+        var byPassportRegistration = (await FindAsync(nursery.Owner, "40557")).ToHashSet();
+        Assert.Contains(boughtId, byPassportRegistration);
+        Assert.DoesNotContain(sownId, byPassportRegistration);
+
+        var trace = await TraceAsync(nursery.Owner, sownId);
+        Assert.Equal("PKT-LOT-9042", trace.GetProperty("sourceReference").GetString());
+        var supplier = trace.GetProperty("supplier");
+        Assert.Equal("Meadow Seed House", supplier.GetProperty("name").GetString());
+        Assert.Equal("APHA Seed Packer 7297", supplier.GetProperty("otherRegistrations").GetString());
+    }
 }
