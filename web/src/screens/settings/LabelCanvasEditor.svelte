@@ -174,7 +174,11 @@
     </div>
 
     {#if canDrag}
-      <div class="segmented mode-switch" role="group" aria-label="Preview mode">
+      <div
+        class="segmented two mode-switch"
+        role="group"
+        aria-label="Preview mode"
+      >
         <button
           type="button"
           class:secondary={mode !== "interactive"}
@@ -545,14 +549,19 @@
 <style>
   .canvas-panel {
     min-width: 0;
+    max-width: 100%;
   }
 
   .canvas-toolbar {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .canvas-toolbar > div {
+    min-width: 0;
   }
 
   .canvas-title {
@@ -565,17 +574,23 @@
   }
 
   .mode-switch {
-    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stock-stage {
-    padding: 1rem;
+    padding: 0.9rem;
     border-radius: var(--radius);
     background: var(--surface-subtle);
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   /* Release-liner backdrop behind self-adhesive pot stickers */
@@ -947,8 +962,23 @@
     margin: 0;
     font-size: 0.84rem;
     color: var(--muted);
-    flex: 1;
-    min-width: 12rem;
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  @media (max-width: 480px) {
+    .stock-stage {
+      padding: 0.6rem;
+    }
+
+    .printable-area {
+      padding: 0.45rem;
+    }
+
+    .stock-ruler-top {
+      padding-left: 1.1rem;
+      font-size: 0.72rem;
+    }
   }
 
   .density-tight {
