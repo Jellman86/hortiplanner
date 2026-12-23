@@ -637,14 +637,14 @@
   }
 
   .mini-diagram {
-    width: 3.4rem;
-    height: 1.5rem;
-    border: 1.5px solid var(--ink);
+    width: 3.6rem;
+    height: 1.55rem;
+    border: 1.5px solid var(--text);
     border-radius: 3px;
     display: flex;
     overflow: hidden;
     flex-shrink: 0;
-    background: var(--surface);
+    background: var(--paper);
   }
 
   .mini-diagram.stick-in-right {
@@ -664,19 +664,19 @@
   .mini-tip {
     background: repeating-linear-gradient(
       -45deg,
-      color-mix(in srgb, var(--ink) 18%, transparent),
-      color-mix(in srgb, var(--ink) 18%, transparent) 3px,
+      color-mix(in srgb, var(--warning) 26%, transparent),
+      color-mix(in srgb, var(--warning) 26%, transparent) 3px,
       transparent 3px,
       transparent 6px
     );
   }
 
   .mini-tip-right {
-    border-left: 1px dashed var(--ink);
+    border-left: 1.5px dashed var(--warning);
   }
 
   .mini-tip-left {
-    border-right: 1px dashed var(--ink);
+    border-right: 1.5px dashed var(--warning);
   }
 
   .stock-meta {

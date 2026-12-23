@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Crosshair from "@lucide/svelte/icons/crosshair";
+  import FlaskConical from "@lucide/svelte/icons/flask-conical";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Plus from "@lucide/svelte/icons/plus";
   import PrinterIcon from "@lucide/svelte/icons/printer";
@@ -27,6 +28,7 @@
   } from "../../lib/printing";
   import { attempt } from "../../lib/types";
   import LabelStockPanel from "./LabelStockPanel.svelte";
+  import PrinterTestPanel from "./PrinterTestPanel.svelte";
   import PrinterWizard from "./PrinterWizard.svelte";
 
   let { onBack, onLabels }: { onBack: () => void; onLabels: () => void } =
@@ -36,6 +38,8 @@
   let stocks = $state<LabelStockDetails[]>([]);
   let wizardOpen = $state(false);
   let wizardAnchor = $state<HTMLDivElement | null>(null);
+  let testBenchAnchor = $state<HTMLDivElement | null>(null);
+  let testingId = $state<string | null>(null);
   let editingPrinter = $state<PrinterDetails | null>(null);
   let tuningId = $state<string | null>(null);
   let tuning = $state<{
@@ -81,8 +85,24 @@
 
   onMount(() => void attempt(loadAll, setProblem));
 
+  const testingPrinter = $derived(
+    testingId ? (list.find((item) => item.id === testingId) ?? null) : null,
+  );
+
+  function openTestBench(printer: PrinterDetails) {
+    testingId = testingId === printer.id ? null : printer.id;
+    if (testingId) {
+      wizardOpen = false;
+      editingPrinter = null;
+      void tick().then(() =>
+        testBenchAnchor?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    }
+  }
+
   function openAddWizard() {
     editingPrinter = null;
+    testingId = null;
     wizardOpen = true;
     saved = "";
     problem = "";
@@ -93,6 +113,7 @@
 
   function openEditWizard(printer: PrinterDetails) {
     editingPrinter = printer;
+    testingId = null;
     wizardOpen = true;
     tuningId = null;
     saved = "";
@@ -386,7 +407,7 @@
       try {
         const { response, error } = await api.POST("/api/printers/{id}/test", {
           params: { path: { id: printer.id } },
-          body: { alignmentGrid },
+          body: { alignmentGrid, useLoadedStock: false },
         });
         results[printer.id] = response.ok
           ? {
@@ -471,6 +492,18 @@
           wizardOpen = false;
           editingPrinter = null;
         }}
+      />
+    </div>
+  {/if}
+
+  {#if testingPrinter}
+    <div bind:this={testBenchAnchor}>
+      <PrinterTestPanel
+        printer={testingPrinter}
+        {stocks}
+        onClose={() => (testingId = null)}
+        onPrinterUpdated={loadAll}
+        onLoadStock={loadStockIntoPrinter}
       />
     </div>
   {/if}
@@ -637,8 +670,10 @@
         <div class="muted tuning-summary">
           Sensor: {printer.mediaType
             ? mediaTypeLabels[printer.mediaType]
-            : "printer default"}{#if printer.gapMm !== null && printer.gapMm !== undefined}
-            ({printer.gapMm} mm){/if} · Darkness:
+            : "printer default"}{printer.gapMm !== null &&
+          printer.gapMm !== undefined
+            ? ` (${printer.gapMm} mm)`
+            : ""} · Darkness:
           {printer.darkness ?? "printer default"} · Speed:
           {printer.speedIps ? `${printer.speedIps} ips` : "printer default"} · Offset:
           {printer.offsetXMm ?? 0} / {printer.offsetYMm ?? 0} mm
@@ -646,6 +681,15 @@
         </div>
 
         <div class="row printer-actions">
+          <button
+            type="button"
+            class="small-button"
+            disabled={busyId === printer.id}
+            onclick={() => openTestBench(printer)}
+          >
+            <FlaskConical size={14} aria-hidden="true" />
+            {testingId === printer.id ? "Hide test bench" : "Test bench"}
+          </button>
           <button
             type="button"
             class="secondary small-button"
@@ -672,7 +716,7 @@
           </button>
           <button
             type="button"
-            class="small-button"
+            class="secondary small-button"
             disabled={busyId === printer.id}
             onclick={() => testPrint(printer, false)}
           >
@@ -954,7 +998,7 @@
     min-width: 2rem;
     border-radius: 999px;
     background: transparent;
-    color: var(--ink);
+    color: var(--text);
     border: none;
   }
 
@@ -999,7 +1043,7 @@
   .loaded-roll-box {
     padding: 0.65rem 0.75rem;
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+    background: color-mix(in srgb, var(--surface) 60%, var(--background));
     border: 1px solid var(--border);
     display: flex;
     flex-direction: column;

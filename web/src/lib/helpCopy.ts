@@ -295,11 +295,11 @@ export const helpCopy = {
     stockRolls:
       "Save the label rolls you buy, such as waterproof pot stickers and stick-in soil tags, along with their sensor type, resin ribbon note, darkness, speed and any unprintable soil-tip margin.",
     calibration:
-      "Use Check connection to test the network without using a label, Calibrate sensors to measure gaps or black marks, and Alignment ruler to check the print border and fine-tune X and Y offsets.",
+      "Open Test bench on any printer to run a 4-step stock-aware test: check the network connection, calibrate sensors, print an alignment ruler with live offset and darkness nudges, and print real sample labels sized to the loaded roll.",
     safeMargins:
       "Leave an unprintable margin on the pointed end of stick-in tags so plant names and prices stay above the compost.",
     fieldOrder:
-      "Drag fields or use the arrow buttons to set the order on Plant labels and Bench cards. Plant passports and Package passports keep their fixed APHA layout.",
+      "Drag fields directly inside the visual label stock or use the arrow buttons to set the order on Plant labels and Bench cards. Plant passports and Package passports keep their fixed APHA layout.",
   },
 } as const;
 

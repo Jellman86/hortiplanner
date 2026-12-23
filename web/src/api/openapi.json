@@ -24413,6 +24413,10 @@
           "alignmentGrid": {
             "type": "boolean",
             "default": false
+          },
+          "useLoadedStock": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

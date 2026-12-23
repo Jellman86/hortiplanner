@@ -285,7 +285,11 @@
     </button>
   </div>
 
-  <WizardSteps steps={stepLabels} current={step} />
+  <WizardSteps
+    steps={stepLabels}
+    current={step + 1}
+    onSelect={(n) => moveStep(n - 1)}
+  />
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -549,7 +553,7 @@
     border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--surface);
-    color: var(--ink);
+    color: var(--text);
     min-height: auto;
     font-weight: 400;
   }

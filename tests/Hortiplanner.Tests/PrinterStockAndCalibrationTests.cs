@@ -194,4 +194,37 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
             }
         }
     }
+
+    [Fact]
+    public async Task Test_print_with_use_loaded_stock_fits_sample_to_loaded_stick_in_roll()
+    {
+        await using var nursery = await NurseryAsync(database);
+        using var received = new PretendPrinter();
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/label-stocks", BluepointStickIn())).GetProperty("id").GetGuid();
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new
+        {
+            name = "Test Bench Zebra ZT230",
+            address = "127.0.0.1",
+            port = received.Port,
+            language = "Zpl",
+            dotsPerInch = 203,
+            labels = PlantLabelsOnly,
+            loadedStockId = stockId,
+            printMethod = "ThermalTransfer",
+            mediaType = "Gap",
+            gapMm = 3.0m,
+            darkness = 20,
+            speedIps = 3,
+        })).GetProperty("id").GetGuid();
+
+        var listening = received.ReceiveAsync();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(
+            nursery.Owner,
+            $"/api/printers/{printerId}/test",
+            new { kind = "ContainerLabel", alignmentGrid = false, useLoadedStock = true }));
+
+        var zpl = Encoding.ASCII.GetString(await listening);
+        Assert.Contains("^PW783", zpl, StringComparison.Ordinal);
+        Assert.Contains("^LL200", zpl, StringComparison.Ordinal);
+    }
 }

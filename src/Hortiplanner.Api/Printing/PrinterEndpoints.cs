@@ -62,23 +62,34 @@ internal static partial class PrinterEndpoints
             printer.MaxWidthMm));
     }
 
-    private static bool IsSensible(PrinterRequest request, IConfiguration configuration)
+    private static bool IsSensible(PrinterRequest request, IConfiguration configuration) =>
+        IsBasicProfileSensible(request, configuration) && IsCalibrationSensible(request);
+
+    private static bool IsBasicProfileSensible(PrinterRequest request, IConfiguration configuration)
     {
-        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > LongestName
-            || !IsAddressPortSensible(request.Address, request.Port, configuration)
-            || !Resolutions.Contains(request.DotsPerInch)
-            || !Enum.IsDefined(request.Language)
-            || request.Labels is null
-            || !request.Labels.All(Printable.Contains))
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > LongestName)
+        {
+            return false;
+        }
+
+        return IsAddressPortSensible(request.Address, request.Port, configuration)
+            && Resolutions.Contains(request.DotsPerInch)
+            && Enum.IsDefined(request.Language)
+            && request.Labels is not null
+            && request.Labels.All(Printable.Contains);
+    }
+
+    private static bool IsCalibrationSensible(PrinterRequest request)
+    {
+        if ((request.PrintMethod is not null && !Enum.IsDefined(request.PrintMethod.Value))
+            || (request.MediaType is not null && !Enum.IsDefined(request.MediaType.Value)))
         {
             return false;
         }
 
         var maxDarkness = request.Language == PrinterLanguage.Tspl ? 15 : 30;
         var maxOffsetY = PrinterCommands.MaxVerticalOffsetMm(request.Language, request.DotsPerInch);
-        return (request.PrintMethod is null || Enum.IsDefined(request.PrintMethod.Value))
-            && (request.MediaType is null || Enum.IsDefined(request.MediaType.Value))
-            && (request.GapMm is null or (>= 0m and <= 25m))
+        return (request.GapMm is null or (>= 0m and <= 25m))
             && (request.Darkness is null || (request.Darkness >= 0 && request.Darkness <= maxDarkness))
             && (request.SpeedIps is null or (>= 1 and <= 12))
             && request.OffsetXMm is >= -25m and <= 25m
@@ -269,7 +280,24 @@ internal static partial class PrinterEndpoints
         var kind = request?.Kind is { } chosen && Printable.Contains(chosen)
             ? chosen
             : printer.Labels.Length > 0 ? Enum.Parse<LabelKind>(printer.Labels[0]) : LabelKind.PlantLabel;
-        var job = LabelEndpoints.Sample(kind, await LabelSettings.LoadAsync(db, kind, cancellationToken));
+        var context = await LabelSettings.LoadAsync(db, kind, cancellationToken);
+        if (request?.UseLoadedStock == true && stock is not null)
+        {
+            context = context with
+            {
+                Style = context.Style with
+                {
+                    WidthMm = stock.WidthMm,
+                    HeightMm = stock.HeightMm,
+                    UnprintableLeftMm = kind == LabelKind.PackagePassport ? 0 : stock.UnprintableLeftMm,
+                    UnprintableRightMm = kind == LabelKind.PackagePassport ? 0 : stock.UnprintableRightMm,
+                    UnprintableTopMm = kind == LabelKind.PackagePassport ? 0 : stock.UnprintableTopMm,
+                    UnprintableBottomMm = kind == LabelKind.PackagePassport ? 0 : stock.UnprintableBottomMm,
+                },
+            };
+        }
+
+        var job = LabelEndpoints.Sample(kind, context);
         return await SendAsync(printer, stock, job, copies: 1, renderer, connection, cancellationToken);
     }
 
@@ -483,7 +511,10 @@ internal static partial class PrinterEndpoints
 
     internal sealed record PrinterPingResponse(int LatencyMs, string ResolvedAddress);
 
-    internal sealed record TestPrintRequest(LabelKind? Kind = null, bool AlignmentGrid = false);
+    internal sealed record TestPrintRequest(
+        LabelKind? Kind = null,
+        bool AlignmentGrid = false,
+        bool UseLoadedStock = false);
 
     internal sealed record PrinterAdded(Guid Id);
 

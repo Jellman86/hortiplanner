@@ -1,20 +1,14 @@
 <script lang="ts">
-  import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Lock from "@lucide/svelte/icons/lock";
   import PrinterIcon from "@lucide/svelte/icons/printer";
   import { isOn } from "../../lib/features.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api } from "../../api/client";
   import {
-    fieldLabels,
     kindsOfLabel,
     largestSize,
-    moveField,
     normalizeFieldOrder,
-    reorderField,
     sizeAdvice,
     sizeLabel,
     smallestSize,
@@ -33,6 +27,7 @@
     type PrinterDetails,
   } from "../../lib/printing";
   import { attempt, type Schemas } from "../../lib/types";
+  import LabelCanvasEditor from "./LabelCanvasEditor.svelte";
 
   let {
     onBack,
@@ -59,11 +54,15 @@
   let testResult = $state<{ ok: boolean; message: string } | null>(null);
   let ownSize = $state<Record<string, boolean>>({});
   let marginsOpen = $state<Record<string, boolean>>({});
-  let draggedField = $state<LabelFieldKey | null>(null);
 
   const style = $derived(styles[kind]);
   const about = $derived(kindsOfLabel.find((item) => item.kind === kind)!);
   const allowsSafeMargins = $derived(about.allowsSafeMargins !== false);
+  const linkedStock = $derived(
+    style?.stockId
+      ? (stocks.find((item) => item.id === style.stockId) ?? null)
+      : null,
+  );
   const size = $derived<LabelSize>({
     width: Number(style?.widthMm),
     height: Number(style?.heightMm),
@@ -77,12 +76,6 @@
           bottom: Number(style?.unprintableBottomMm ?? 0),
         }
       : { left: 0, right: 0, top: 0, bottom: 0 },
-  );
-  const hasSafeZone = $derived(
-    margins.left > 0 ||
-      margins.right > 0 ||
-      margins.top > 0 ||
-      margins.bottom > 0,
   );
   const advice = $derived(sizeAdvice(size, margins));
   const isPreset = $derived(
@@ -246,7 +239,7 @@
       }
       const { response, error } = await api.POST("/api/printers/{id}/test", {
         params: { path: { id: printer.id } },
-        body: { kind, alignmentGrid: false },
+        body: { kind, alignmentGrid: false, useLoadedStock: false },
       });
       testResult = response.ok
         ? {
@@ -340,12 +333,12 @@
     styles[kind] = { ...style, fieldOrder: [...nextVisible, ...rest] };
   }
 
-  function fieldEnabled(key: LabelFieldKey): boolean {
-    if (key === "plant") return true;
-    if (key === "botanical") return style.showBotanical;
-    if (key === "care") return style.showCare;
-    if (key === "price") return style.showPrice;
-    return style.showNurseryName;
+  function flipTipSide() {
+    styles[kind] = {
+      ...style,
+      unprintableLeftMm: margins.right,
+      unprintableRightMm: margins.left,
+    };
   }
 
   function toggleField(key: LabelFieldKey, checked: boolean) {
@@ -356,10 +349,6 @@
     if (key === "nursery")
       styles[kind] = { ...style, showNurseryName: checked };
   }
-
-  const pictureWidth = $derived(
-    `min(100%, ${size.width * 3}mm, ${(24 * size.width) / size.height}rem)`,
-  );
 </script>
 
 <main>
@@ -576,105 +565,17 @@
               </p>
             </div>
 
-            {#if reorderableOrder.length > 0}
+            {#if fixedSwitches.length > 0}
               <div class="stack tight">
-                <p class="field-label" id="field-order-heading">
-                  Fields and order (drag or use arrows to reorder)
+                <p class="field-label" id="label-shows">
+                  {reorderableOrder.length > 0 ? "Additional items" : "Show"}
                 </p>
-                <ul
-                  class="field-order-list"
-                  aria-labelledby="field-order-heading"
-                >
-                  {#each reorderableOrder as key, idx (key)}
-                    <li
-                      class="field-order-row"
-                      draggable="true"
-                      ondragstart={(event) => {
-                        draggedField = key;
-                        event.dataTransfer?.setData("text/plain", key);
-                      }}
-                      ondragover={(event) => event.preventDefault()}
-                      ondrop={(event) => {
-                        event.preventDefault();
-                        if (draggedField) {
-                          updateReorderableOrder(
-                            reorderField(reorderableOrder, draggedField, key),
-                          );
-                          draggedField = null;
-                        }
-                      }}
-                      ondragend={() => (draggedField = null)}
-                    >
-                      <span class="drag-handle" aria-hidden="true">
-                        <GripVertical size={15} />
-                      </span>
-                      <label class="field-toggle">
-                        <input
-                          type="checkbox"
-                          checked={fieldEnabled(key)}
-                          disabled={key === "plant"}
-                          onchange={(e) =>
-                            toggleField(key, e.currentTarget.checked)}
-                        />
-                        <span>{fieldLabels[key]}</span>
-                      </label>
-                      <span class="row order-buttons">
-                        <button
-                          type="button"
-                          class="secondary small-button icon-btn"
-                          disabled={idx === 0}
-                          aria-label="Move {fieldLabels[key]} up"
-                          onclick={() =>
-                            updateReorderableOrder(
-                              moveField(reorderableOrder, key, -1),
-                            )}
-                        >
-                          <ArrowUp size={14} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          class="secondary small-button icon-btn"
-                          disabled={idx === reorderableOrder.length - 1}
-                          aria-label="Move {fieldLabels[key]} down"
-                          onclick={() =>
-                            updateReorderableOrder(
-                              moveField(reorderableOrder, key, 1),
-                            )}
-                        >
-                          <ArrowDown size={14} aria-hidden="true" />
-                        </button>
-                      </span>
-                    </li>
-                  {/each}
-                </ul>
-                {#if fixedSwitches.length > 0}
-                  <div class="tick-row">
-                    {#each fixedSwitches as item (item.key)}
-                      <label class="tick">
-                        <input
-                          type="checkbox"
-                          checked={style[item.key]}
-                          onchange={(event) =>
-                            (styles[kind] = {
-                              ...style,
-                              [item.key]: event.currentTarget.checked,
-                            })}
-                        />
-                        {item.label}
-                      </label>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            {:else if about.switches.length > 0}
-              <div class="stack tight">
-                <p class="field-label" id="label-shows">Show</p>
                 <div
                   class="tick-row"
                   role="group"
                   aria-labelledby="label-shows"
                 >
-                  {#each about.switches as item (item.key)}
+                  {#each fixedSwitches as item (item.key)}
                     <label class="tick">
                       <input
                         type="checkbox"
@@ -753,59 +654,24 @@
           {/if}
         </div>
 
-        <figure class="label-preview" aria-busy={previewing}>
-          {#if picture && !advice.problem}
-            <div class="preview-frame" style:width={pictureWidth}>
-              <img
-                src={picture}
-                alt="A sample {about.label.toLowerCase()} as it will print"
-              />
-              {#if margins.right > 0}
-                <div
-                  class="safe-overlay safe-right"
-                  style:width={`${(margins.right / size.width) * 100}%`}
-                  aria-hidden="true"
-                >
-                  <span>Tip safe ({margins.right} mm)</span>
-                </div>
-              {/if}
-              {#if margins.left > 0}
-                <div
-                  class="safe-overlay safe-left"
-                  style:width={`${(margins.left / size.width) * 100}%`}
-                  aria-hidden="true"
-                >
-                  <span>Safe ({margins.left} mm)</span>
-                </div>
-              {/if}
-              {#if margins.top > 0}
-                <div
-                  class="safe-overlay safe-top"
-                  style:height={`${(margins.top / size.height) * 100}%`}
-                  aria-hidden="true"
-                ></div>
-              {/if}
-              {#if margins.bottom > 0}
-                <div
-                  class="safe-overlay safe-bottom"
-                  style:height={`${(margins.bottom / size.height) * 100}%`}
-                  aria-hidden="true"
-                ></div>
-              {/if}
-            </div>
-            <figcaption class="muted">
-              Sample {about.label.toLowerCase()}, {sizeLabel(size)} (shown larger
-              than actual size).
-              {#if hasSafeZone}
-                Shaded edge stays blank for the soil tip.
-              {/if}
-            </figcaption>
-          {:else if advice.problem}
-            <p class="muted">Choose a valid size to see a sample.</p>
-          {:else}
-            <p class="muted">Drawing a sample…</p>
-          {/if}
-        </figure>
+        <LabelCanvasEditor
+          {kind}
+          labelTitle={about.label}
+          {style}
+          {size}
+          {margins}
+          {linkedStock}
+          reorderableFields={about.reorderableFields ?? []}
+          {fieldOrder}
+          nurseryName={details?.name ?? ""}
+          lockedNotice={about.lockedNotice ?? ""}
+          {picture}
+          {previewing}
+          hasProblem={Boolean(advice.problem)}
+          onReorder={updateReorderableOrder}
+          onToggleField={toggleField}
+          onFlipTip={allowsSafeMargins ? flipTipSide : undefined}
+        />
       </div>
     {/if}
   </section>
@@ -826,113 +692,5 @@
     align-items: flex-start;
     gap: 0.55rem;
     margin: 0;
-  }
-
-  .field-order-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .field-order-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    cursor: grab;
-  }
-
-  .field-order-row:active {
-    cursor: grabbing;
-  }
-
-  .drag-handle {
-    color: var(--muted);
-    display: inline-flex;
-  }
-
-  .field-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex: 1;
-    margin: 0;
-    font-weight: 400;
-  }
-
-  .order-buttons {
-    gap: 0.25rem;
-  }
-
-  .icon-btn {
-    padding: 0.3rem 0.45rem;
-    min-height: 2rem;
-  }
-
-  .preview-frame {
-    position: relative;
-    display: inline-block;
-    max-width: 100%;
-  }
-
-  .preview-frame img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
-  .safe-overlay {
-    position: absolute;
-    overflow: hidden;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      -45deg,
-      rgba(140, 90, 20, 0.14),
-      rgba(140, 90, 20, 0.14) 5px,
-      rgba(255, 255, 255, 0.2) 5px,
-      rgba(255, 255, 255, 0.2) 10px
-    );
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: #5c3b08;
-    text-align: center;
-    padding: 0.2rem;
-  }
-
-  .safe-right {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    border-left: 2px dashed rgba(140, 90, 20, 0.7);
-  }
-
-  .safe-left {
-    top: 0;
-    left: 0;
-    bottom: 0;
-    border-right: 2px dashed rgba(140, 90, 20, 0.7);
-  }
-
-  .safe-top {
-    top: 0;
-    left: 0;
-    right: 0;
-    border-bottom: 2px dashed rgba(140, 90, 20, 0.7);
-  }
-
-  .safe-bottom {
-    bottom: 0;
-    left: 0;
-    right: 0;
-    border-top: 2px dashed rgba(140, 90, 20, 0.7);
   }
 </style>

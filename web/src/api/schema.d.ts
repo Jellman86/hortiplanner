@@ -15203,6 +15203,8 @@ export interface components {
             kind?: null | components["schemas"]["LabelKind"];
             /** @default false */
             alignmentGrid: boolean;
+            /** @default false */
+            useLoadedStock: boolean;
         };
         Till: {
             /** Format: double */
