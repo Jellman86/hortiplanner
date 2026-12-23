@@ -84,7 +84,7 @@ export const helpCopy = {
     production:
       "View active trays, pot groups, bench lots and garden beds by stage, purpose or place. Choose the containers you can see to print labels or update them together. Changing the place clears your choice.",
     trace:
-      "Look up the complete history of any batch from where it came from to who bought it.",
+      "Look up the complete history of any batch from where it came from to who bought it. Search by batch code, tray, plant, the seed lot number on the packet, the supplier, the supplier's plant passport or seed packer registration number, or the customer.",
     "seed-stock":
       "Check every seed packet and lot held in store before sowing.",
     potSizes:
@@ -136,7 +136,11 @@ export const helpCopy = {
     sowFromSeed:
       "Start a new sowing batch using this seed lot. Hortiplanner carries across the plant, supplier, lot number and seed cost for you.",
     passportRegistration:
-      "This is the supplier's official APHA plant health registration number, shown as Part B on a UK Plant Passport. Keeping it here saves typing it again.",
+      "This is the supplier's official APHA plant health registration number, shown as Part B on a UK Plant Passport. Keeping it here saves typing it again. A seed packer or seed marketing number is different, so keep that under Other registration numbers instead.",
+    otherRegistrations:
+      "Keep any other numbers the supplier is registered under here, one per line, such as an APHA seed packer or merchant number under the Seed Marketing Regulations, or an organic certification number. Seed-only suppliers often have one of these rather than a UK Plant Passport number. You can search for them in Trace a batch.",
+    receivedPartB:
+      "Part B is the supplier's APHA plant health number from their UK Plant Passport. A seed packer or seed marketing number is not the same thing and belongs on the supplier's details. Ordinary flower and unregulated vegetable seed doesn't need a plant passport at all.",
     operatorRegistration:
       "This is your nursery's official APHA professional operator number. It prints in Part B of every UK Plant Passport you issue and needs to stay up to date.",
     receivedPassports:
@@ -160,7 +164,7 @@ export const helpCopy = {
     xylellaHost:
       "Xylella fastidiosa is a serious plant disease. Hortiplanner sets this automatically from clear botanical names against the GB high-risk host rules, and you can override it or confirm ambiguous entries so extra UK Plant Passport checks apply accurately.",
     seedPassportRule:
-      "Bought-in plants for planting always need a received UK Plant Passport, and live plants moved for trade, distance sales or own-site moves over 10 miles need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, annual sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier. Seed saved from your own plants does not need a received supplier passport, though plants grown from it to sell still follow regular crop health checks and carry your own UK Plant Passport with origin GB.",
+      "Bought-in plants for planting always need a received UK Plant Passport, and live plants moved for trade, distance sales or own-site moves over 10 miles need an outgoing UK Plant Passport. Bought seed of regulated crops, such as tomato, pepper, annual sunflower, onion, leek, pea and bean seed, also needs a received passport from the supplier. Seed saved from your own plants does not need a received supplier passport, though plants grown from it to sell still follow regular crop health checks and carry your own UK Plant Passport with origin GB. Ordinary flower and unregulated vegetable seed doesn't need a plant passport. Keep the lot number printed on the packet under Lot or reference so you can still trace it, and keep a supplier's seed packer or seed marketing number under Other registration numbers on the supplier, never in Part B. A seed packer number never replaces a UK Plant Passport for regulated seed.",
     batchPurpose:
       "Choose whether a batch is For sale, Display or seed saving (kept on the nursery and included in crop health checks, never marked ready or sold), or Personal use (private garden stock kept out of sales, costs and commercial compliance lists).",
     ownSavedSeed:

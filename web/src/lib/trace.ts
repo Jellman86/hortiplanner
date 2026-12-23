@@ -1,5 +1,8 @@
 import type { Schemas } from "./types";
-import { momentLabel } from "./dates";
+import { dayLabel, momentLabel } from "./dates";
+import { isoDay } from "./days";
+import { sowByPassed, sowByWords } from "./sowBy";
+import { sowingWords } from "./sowing";
 import { creditReturnWords, isCreditReturn, lossReasons } from "./work";
 
 export type BatchTrace = Schemas["BatchTrace"];
@@ -124,6 +127,87 @@ export function correctionValue(
   }
 
   return correction.field === "Source" ? (sourceNames[value] ?? value) : value;
+}
+
+/** One line of "Where it came from". Rows marked `lines` keep the line breaks people typed, such as a list of registrations. */
+export type TraceOriginRow = { label: string; value: string; lines?: boolean };
+
+const ordinal = (n: number) =>
+  n % 100 >= 11 && n % 100 <= 13
+    ? `${n}th`
+    : `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
+/** Where a batch came from, as an inspector reads it: how it started, the seed lot, the supplier and its registrations. */
+export function originRows(
+  trace: BatchTrace,
+  now = new Date(),
+): TraceOriginRow[] {
+  const rows: TraceOriginRow[] = [
+    { label: "How it started", value: sourceLabels[trace.source] },
+    {
+      label: "Started",
+      value: dayLabel(isoDay(new Date(trace.startedAt)), now),
+    },
+    { label: "Country of origin", value: trace.originCountry },
+  ];
+
+  if (trace.mother) {
+    rows.push({
+      label: "Cuttings from",
+      value: `${trace.mother.name}, the ${ordinal(Number(trace.mother.round))} batch taken from it`,
+    });
+  }
+
+  const sown = sowingWords(trace);
+  if (sown) {
+    rows.push({ label: "Seed sown", value: sown });
+  }
+
+  if (trace.sowBy) {
+    rows.push({
+      label: "Sow by, from the packet",
+      value: `${sowByWords(trace.sowBy)}${sowByPassed(trace.sowBy, now) ? " (passed)" : ""}`,
+    });
+  }
+
+  const lot = trace.sourceReference?.trim();
+  if (lot) {
+    rows.push({ label: "Seed lot or reference", value: lot });
+  }
+
+  if (trace.motherPlant && !trace.mother) {
+    rows.push({ label: "Mother plant", value: trace.motherPlant });
+  }
+
+  if (trace.supplier) {
+    const registration = trace.supplier.passportRegistrationNumber?.trim();
+    rows.push({
+      label: "Supplier",
+      value: registration
+        ? `${trace.supplier.name} (registration ${registration})`
+        : trace.supplier.name,
+    });
+
+    const others = trace.supplier.otherRegistrations?.trim();
+    if (others) {
+      rows.push({
+        label: "Other supplier registrations",
+        value: others,
+        lines: true,
+      });
+    }
+  }
+
+  if (trace.purchase) {
+    rows.push({
+      label: "Bought",
+      value: trace.purchase.reference
+        ? `${dayLabel(trace.purchase.purchasedOn, now)}, ${trace.purchase.reference}`
+        : dayLabel(trace.purchase.purchasedOn, now),
+    });
+  }
+
+  return rows;
 }
 
 /** Plants still growing, in the containers that hold them. */

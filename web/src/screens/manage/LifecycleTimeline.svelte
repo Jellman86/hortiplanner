@@ -2431,6 +2431,7 @@
               >
                 <p class="muted" style="margin: 0">
                   This regulated seed needs a supplier plant passport on file.
+                  {helpCopy.terms.receivedPartB}
                 </p>
                 <div class="lifecycle-edit-grid">
                   <label>
@@ -2451,7 +2452,7 @@
                     <input type="text" bind:value={ppPartA} required />
                   </label>
                   <label>
-                    Operator registration (Part B)
+                    Supplier registration (Part B)
                     <input type="text" bind:value={ppPartB} required />
                   </label>
                   <label>
@@ -2468,7 +2469,7 @@
                     />
                   </label>
                   <label class="lifecycle-edit-full">
-                    Protected zone code (Part E, optional)
+                    Protected zone code (Part E, if shown)
                     <input type="text" bind:value={ppPartE} />
                   </label>
                 </div>

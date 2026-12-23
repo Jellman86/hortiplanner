@@ -3,6 +3,7 @@ import {
   containerOf,
   correctionValue,
   describeStep,
+  originRows,
   stillGrowing,
   type BatchTrace,
   type TraceStep,
@@ -112,6 +113,141 @@ describe("stillGrowing", () => {
     expect(stillGrowing(trace).map((container) => container.labelCode)).toEqual(
       ["C2"],
     );
+  });
+});
+
+describe("originRows", () => {
+  const now = new Date(2026, 11, 23);
+  const seedBatch = (extra: Partial<BatchTrace> = {}) =>
+    ({
+      source: "SeedLot",
+      startedAt: "2026-11-02T09:00:00Z",
+      originCountry: "GB",
+      mother: null,
+      sownAs: null,
+      sownAmount: null,
+      packetShare: null,
+      packetSays: null,
+      sowBy: null,
+      sourceReference: null,
+      motherPlant: null,
+      supplier: null,
+      purchase: null,
+      ...extra,
+    }) as unknown as BatchTrace;
+  const labels = (trace: BatchTrace) =>
+    originRows(trace, now).map((row) => row.label);
+
+  it("shows the seed lot from the packet and the supplier's other registrations below the supplier", () => {
+    const rows = originRows(
+      seedBatch({
+        sourceReference: "  LOT-2291  ",
+        supplier: {
+          id: "s1",
+          name: "Moles Seeds",
+          passportRegistrationNumber: "GB-12345",
+          otherRegistrations: "APHA seed packer 0123\nOrganic GB-ORG-05",
+        },
+      }),
+      now,
+    );
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "How it started",
+      "Started",
+      "Country of origin",
+      "Seed lot or reference",
+      "Supplier",
+      "Other supplier registrations",
+    ]);
+    expect(rows.find((row) => row.label === "Seed lot or reference")).toEqual({
+      label: "Seed lot or reference",
+      value: "LOT-2291",
+    });
+    expect(rows.find((row) => row.label === "Supplier")?.value).toBe(
+      "Moles Seeds (registration GB-12345)",
+    );
+    expect(
+      rows.find((row) => row.label === "Other supplier registrations"),
+    ).toEqual({
+      label: "Other supplier registrations",
+      value: "APHA seed packer 0123\nOrganic GB-ORG-05",
+      lines: true,
+    });
+  });
+
+  it("names a seed-only supplier without a plant passport number and still shows its seed packer number", () => {
+    const rows = originRows(
+      seedBatch({
+        supplier: {
+          id: "s2",
+          name: "Seed Packers Ltd",
+          passportRegistrationNumber: null,
+          otherRegistrations: "APHA seed packer 4567",
+        },
+      }),
+      now,
+    );
+
+    expect(rows.find((row) => row.label === "Supplier")?.value).toBe(
+      "Seed Packers Ltd",
+    );
+    expect(
+      rows.find((row) => row.label === "Other supplier registrations")?.value,
+    ).toBe("APHA seed packer 4567");
+  });
+
+  it("leaves out empty lots and registrations, including suppliers from before registrations were returned", () => {
+    expect(
+      labels(
+        seedBatch({
+          sourceReference: "   ",
+          supplier: {
+            id: "s3",
+            name: "Old Supplier",
+            passportRegistrationNumber: "",
+          },
+        }),
+      ),
+    ).toEqual(["How it started", "Started", "Country of origin", "Supplier"]);
+    expect(
+      labels(
+        seedBatch({
+          supplier: {
+            id: "s4",
+            name: "Blank Supplier",
+            passportRegistrationNumber: null,
+            otherRegistrations: "  ",
+          },
+        }),
+      ),
+    ).not.toContain("Other supplier registrations");
+  });
+
+  it("keeps the rest of where a batch came from in the order an inspector reads it", () => {
+    const rows = originRows(
+      seedBatch({
+        source: "Cuttings",
+        mother: { id: "m1", name: "Salvia Hot Lips", round: 2 },
+        motherPlant: "Should not show",
+        purchase: {
+          id: "p1",
+          purchasedOn: "2026-10-01",
+          reference: "INV-88",
+        },
+      } as unknown as Partial<BatchTrace>),
+      now,
+    );
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "How it started",
+      "Started",
+      "Country of origin",
+      "Cuttings from",
+      "Bought",
+    ]);
+    expect(rows[3].value).toBe("Salvia Hot Lips, the 2nd batch taken from it");
+    expect(rows[4].value).toBe("Thu 1 Oct, INV-88");
   });
 });
 
