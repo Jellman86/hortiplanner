@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultFieldOrder,
   kindsOfLabel,
+  moveField,
+  normalizeFieldOrder,
+  reorderField,
   sizeAdvice,
   sizeLabel,
   widestPrint,
@@ -33,12 +37,60 @@ describe("printing labels", () => {
     }
   });
 
-  it("refuses a size outside what can be saved and warns about one too wide to print", () => {
+  it("keeps plant and package passport layouts locked to APHA rules", () => {
+    const plantPassport = kindsOfLabel.find(
+      (item) => item.kind === "PlantPassport",
+    );
+    const packagePassport = kindsOfLabel.find(
+      (item) => item.kind === "PackagePassport",
+    );
+    expect(plantPassport?.canReorderFields).toBeFalsy();
+    expect(plantPassport?.lockedNotice).toContain("APHA");
+    expect(packagePassport?.canReorderFields).toBeFalsy();
+    expect(packagePassport?.lockedNotice).toContain("APHA");
+  });
+
+  it("refuses sizes or safe margins that leave too little printable area and warns above 104 mm", () => {
     expect(sizeAdvice({ width: 10, height: 25 }).problem).toContain(
-      "between 20 and 300 mm",
+      "between 15 and 300 mm",
     );
     expect(sizeAdvice({ width: 50, height: Number.NaN }).problem).not.toBe("");
+    expect(sizeAdvice({ width: 98, height: 25 }, { right: 25 })).toEqual({
+      problem: "",
+      warning: "",
+    });
+    expect(
+      sizeAdvice({ width: 30, height: 25 }, { left: 10, right: 10 }).problem,
+    ).toContain("15 × 15 mm");
     expect(sizeAdvice({ width: 105, height: 148 }).warning).toContain("104 mm");
     expect(sizeAdvice({ width: 105, height: 148 }).problem).toBe("");
+  });
+
+  it("normalises, moves and reorders draggable label fields safely", () => {
+    expect(normalizeFieldOrder(null)).toEqual(defaultFieldOrder);
+    expect(normalizeFieldOrder(["price", "plant", "unknown"])).toEqual([
+      "price",
+      "plant",
+      "botanical",
+      "care",
+      "nursery",
+    ]);
+    expect(moveField(defaultFieldOrder, "price", -1)).toEqual([
+      "plant",
+      "botanical",
+      "price",
+      "care",
+      "nursery",
+    ]);
+    expect(moveField(defaultFieldOrder, "plant", -1)).toEqual(
+      defaultFieldOrder,
+    );
+    expect(reorderField(defaultFieldOrder, "price", "plant")).toEqual([
+      "price",
+      "plant",
+      "botanical",
+      "care",
+      "nursery",
+    ]);
   });
 });

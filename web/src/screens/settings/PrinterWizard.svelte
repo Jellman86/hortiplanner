@@ -1,0 +1,531 @@
+<script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
+  import Wifi from "@lucide/svelte/icons/wifi";
+  import { untrack } from "svelte";
+  import { isOn } from "../../lib/features.svelte";
+  import { api } from "../../api/client";
+  import {
+    languages,
+    mediaTypeLabels,
+    printableKinds,
+    printerPresets,
+    printMethodLabels,
+    printProblems,
+    type LabelKind,
+    type LabelStockDetails,
+    type PrinterDetails,
+    type PrinterMediaType,
+    type PrinterPrintMethod,
+    type PrinterRequest,
+  } from "../../lib/printing";
+  import { attempt } from "../../lib/types";
+  import WizardSteps from "../WizardSteps.svelte";
+
+  let {
+    stocks,
+    editing = null,
+    onSaved,
+    onCancel,
+  }: {
+    stocks: LabelStockDetails[];
+    editing?: PrinterDetails | null;
+    onSaved: (message: string, createdId?: string) => Promise<void> | void;
+    onCancel: () => void;
+  } = $props();
+
+  const stepLabels = ["Printer model", "Network & test", "Stock & labels"];
+
+  const initialForm = (): PrinterRequest =>
+    editing
+      ? {
+          name: editing.name,
+          address: editing.address,
+          port: editing.port,
+          language: editing.language,
+          dotsPerInch: editing.dotsPerInch,
+          labels: [...editing.labels],
+          loadedStockId: editing.loadedStockId ?? null,
+          printMethod: editing.printMethod ?? "ThermalTransfer",
+          mediaType: editing.mediaType ?? "Gap",
+          gapMm: editing.gapMm ?? 2,
+          darkness: editing.darkness ?? null,
+          speedIps: editing.speedIps ?? null,
+          offsetXMm: editing.offsetXMm ?? 0,
+          offsetYMm: editing.offsetYMm ?? 0,
+          rotation: editing.rotation ?? 0,
+          maxWidthMm: editing.maxWidthMm ?? 104,
+        }
+      : {
+          name: "Zebra ZT230",
+          address: "",
+          port: 9100,
+          language: "Zpl",
+          dotsPerInch: 203,
+          labels: ["PlantLabel", "ContainerLabel", "PlantPassport"],
+          loadedStockId: stocks[0]?.id ?? null,
+          printMethod: "ThermalTransfer",
+          mediaType: "Gap",
+          gapMm: 2,
+          darkness: 20,
+          speedIps: 4,
+          offsetXMm: 0,
+          offsetYMm: 0,
+          rotation: 0,
+          maxWidthMm: 104,
+        };
+
+  let step = $state(0);
+  let selectedPreset = $state(
+    untrack(() => (editing ? "custom" : "zebra-zt230-203")),
+  );
+  let form = $state<PrinterRequest>(untrack(initialForm));
+  let problem = $state("");
+  let pinging = $state(false);
+  let pingResult = $state<{ ok: boolean; message: string } | null>(null);
+  let saving = $state(false);
+
+  const visibleKinds = $derived(
+    printableKinds.filter(
+      (item) =>
+        (item.kind !== "PlantPassport" && item.kind !== "PackagePassport") ||
+        isOn("Passports"),
+    ),
+  );
+
+  function choosePreset(presetId: string) {
+    selectedPreset = presetId;
+    const preset = printerPresets.find((item) => item.id === presetId);
+    if (!preset) {
+      return;
+    }
+
+    form = {
+      ...form,
+      ...preset.defaults,
+      labels: preset.defaults.labels
+        ? [...preset.defaults.labels]
+        : form.labels,
+    };
+  }
+
+  function toggleLabel(kind: LabelKind, on: boolean) {
+    form.labels = on
+      ? [...form.labels.filter((item) => item !== kind), kind]
+      : form.labels.filter((item) => item !== kind);
+  }
+
+  function applyLoadedStock(stockId: string) {
+    const chosen = stocks.find((item) => item.id === stockId) ?? null;
+    form.loadedStockId = chosen?.id ?? null;
+    if (chosen) {
+      form.mediaType = chosen.mediaType;
+      form.gapMm = chosen.gapMm;
+      form.printMethod = chosen.printMethod;
+      if (chosen.darkness !== null && chosen.darkness !== undefined) {
+        form.darkness = chosen.darkness;
+      }
+      if (chosen.speedIps !== null && chosen.speedIps !== undefined) {
+        form.speedIps = chosen.speedIps;
+      }
+    }
+  }
+
+  async function checkConnection() {
+    problem = "";
+    pingResult = null;
+    const address = form.address.trim();
+    if (!address) {
+      pingResult = {
+        ok: false,
+        message: "Enter the printer's IP address or network name first.",
+      };
+      return;
+    }
+
+    pinging = true;
+    try {
+      const { data, response, error } = await api.POST("/api/printers/ping", {
+        body: { address, port: Number(form.port) },
+      });
+      if (response.ok && data) {
+        pingResult = {
+          ok: true,
+          message: `Connected to ${data.resolvedAddress || address} in ${data.latencyMs} ms. No label was wasted.`,
+        };
+      } else {
+        const code = (error as { problem?: string } | undefined)?.problem ?? "";
+        pingResult = {
+          ok: false,
+          message:
+            printProblems[code] ??
+            "Check the address (for example 192.168.110.50, without http://) and port (usually 9100).",
+        };
+      }
+    } catch {
+      pingResult = {
+        ok: false,
+        message:
+          "Could not reach the server to test the printer. Check your connection and try again.",
+      };
+    } finally {
+      pinging = false;
+    }
+  }
+
+  function nextStep() {
+    problem = "";
+    if (step === 0 && !form.name.trim()) {
+      problem = "Give this printer a clear name first.";
+      return;
+    }
+    if (step === 1 && !form.address.trim()) {
+      problem =
+        "Enter the printer's IP address or network name (without http://).";
+      return;
+    }
+    step = Math.min(stepLabels.length - 1, step + 1);
+  }
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    saving = true;
+    problem = "";
+
+    await attempt(
+      async () => {
+        const body: PrinterRequest = {
+          ...$state.snapshot(form),
+          name: form.name.trim(),
+          address: form.address.trim(),
+          port: Number(form.port),
+          dotsPerInch: Number(form.dotsPerInch),
+          gapMm: Number(form.gapMm ?? 2),
+          darkness:
+            form.darkness === null ||
+            form.darkness === undefined ||
+            String(form.darkness) === ""
+              ? null
+              : Number(form.darkness),
+          speedIps:
+            form.speedIps === null ||
+            form.speedIps === undefined ||
+            String(form.speedIps) === ""
+              ? null
+              : Number(form.speedIps),
+          offsetXMm: Number(form.offsetXMm ?? 0),
+          offsetYMm: Number(form.offsetYMm ?? 0),
+          rotation: Number(form.rotation ?? 0),
+          maxWidthMm: Number(form.maxWidthMm ?? 104),
+        };
+
+        const { data, response } = editing
+          ? await api.PUT("/api/printers/{id}", {
+              params: { path: { id: editing.id } },
+              body,
+            })
+          : await api.POST("/api/printers", { body });
+
+        if (response.ok) {
+          const id =
+            (data as { id?: string } | undefined)?.id ??
+            editing?.id ??
+            undefined;
+          await onSaved(`${body.name} saved.`, id);
+        } else {
+          problem =
+            response.status === 409
+              ? "There's already a printer with that name."
+              : "Please check the printer address, port and calibration numbers.";
+        }
+      },
+      (message) => (problem = message),
+    );
+    saving = false;
+  }
+</script>
+
+<form class="form-card stack" onsubmit={submit}>
+  <div class="wizard-head">
+    <h2 class="form-heading">
+      {editing ? `Edit ${editing.name}` : "Set up a label printer"}
+    </h2>
+    <button type="button" class="secondary small-button" onclick={onCancel}>
+      Close
+    </button>
+  </div>
+
+  <WizardSteps steps={stepLabels} current={step} />
+
+  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+  {#if step === 0}
+    {#if !editing}
+      <div class="stack tight">
+        <p class="field-label">Choose a printer model preset</p>
+        <div class="preset-grid">
+          {#each printerPresets as preset (preset.id)}
+            <button
+              type="button"
+              class="preset-card"
+              class:selected={selectedPreset === preset.id}
+              aria-pressed={selectedPreset === preset.id}
+              onclick={() => choosePreset(preset.id)}
+            >
+              <strong>{preset.label}</strong>
+              <span class="muted">{preset.note}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    <label>
+      Printer name
+      <input
+        bind:value={form.name}
+        required
+        placeholder="Potting bench Zebra ZT230"
+      />
+    </label>
+
+    <div class="field-grid">
+      <label>
+        Printer language
+        <select bind:value={form.language}>
+          {#each languages as item (item.language)}
+            <option value={item.language}>{item.label}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        Print head resolution
+        <select bind:value={form.dotsPerInch}>
+          <option value={203}>203 dots an inch</option>
+          <option value={300}>300 dots an inch</option>
+          <option value={600}>600 dots an inch</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="field-grid">
+      <label>
+        Print method
+        <select
+          value={form.printMethod ?? "ThermalTransfer"}
+          onchange={(e) =>
+            (form.printMethod = e.currentTarget.value as PrinterPrintMethod)}
+        >
+          {#each Object.entries(printMethodLabels) as [value, text] (value)}
+            <option {value}>{text}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        Max printable width (mm)
+        <input
+          type="number"
+          min="20"
+          max="300"
+          inputmode="numeric"
+          bind:value={form.maxWidthMm}
+        />
+      </label>
+    </div>
+  {:else if step === 1}
+    <p class="muted">
+      Reserve a fixed IP address for the printer on your router so it never
+      changes. Most printers print their IP when you hold the feed or cancel
+      button.
+    </p>
+    <div class="field-grid">
+      <label>
+        IP address or network name
+        <input
+          bind:value={form.address}
+          required
+          autocomplete="off"
+          autocapitalize="none"
+          inputmode="url"
+          placeholder="192.168.110.50"
+        />
+      </label>
+      <label>
+        Port
+        <input
+          bind:value={form.port}
+          type="number"
+          min="1"
+          max="65535"
+          inputmode="numeric"
+          required
+        />
+      </label>
+    </div>
+
+    <div class="row">
+      <button
+        type="button"
+        class="secondary"
+        disabled={pinging}
+        onclick={checkConnection}
+      >
+        <Wifi size={16} aria-hidden="true" />
+        {pinging ? "Checking connection…" : "Check connection (no label)"}
+      </button>
+    </div>
+
+    {#if pingResult}
+      <p class={pingResult.ok ? "card done" : "problem"} role="status">
+        {pingResult.message}
+      </p>
+    {/if}
+
+    <div class="field-grid">
+      <label>
+        Media sensor
+        <select
+          value={form.mediaType ?? "Gap"}
+          onchange={(e) =>
+            (form.mediaType = e.currentTarget.value as PrinterMediaType)}
+        >
+          {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
+            <option {value}>{text}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        Gap or mark size (mm)
+        <input
+          type="number"
+          step="0.5"
+          min="0"
+          max="25"
+          bind:value={form.gapMm}
+        />
+      </label>
+    </div>
+  {:else}
+    <label>
+      Roll currently loaded in this printer
+      <select
+        value={form.loadedStockId ?? ""}
+        onchange={(e) => applyLoadedStock(e.currentTarget.value)}
+      >
+        <option value="">Not tracked yet</option>
+        {#each stocks as stock (stock.id)}
+          <option value={stock.id}>
+            {stock.name} ({stock.widthMm} × {stock.heightMm} mm)
+          </option>
+        {/each}
+      </select>
+    </label>
+    <p class="muted">
+      Choosing a loaded roll copies its sensor, ribbon and recommended
+      darkness/speed settings automatically. You can swap loaded rolls in one
+      tap later.
+    </p>
+
+    <fieldset class="stack tight">
+      <legend class="field-label">Which labels print here</legend>
+      <div class="tick-row">
+        {#each visibleKinds as item (item.kind)}
+          <label class="tick">
+            <input
+              type="checkbox"
+              checked={form.labels.includes(item.kind)}
+              onchange={(event) =>
+                toggleLabel(item.kind, event.currentTarget.checked)}
+            />
+            {item.label}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+
+    <div class="field-grid">
+      <label>
+        Darkness ({form.language === "Tspl" ? "0 to 15" : "0 to 30"}, blank for
+        printer default)
+        <input
+          type="number"
+          min="0"
+          max={form.language === "Tspl" ? 15 : 30}
+          bind:value={form.darkness}
+          placeholder="20 for resin"
+        />
+      </label>
+      <label>
+        Print speed (ips, 1 to 12)
+        <input
+          type="number"
+          min="1"
+          max="12"
+          bind:value={form.speedIps}
+          placeholder="3 or 4 for resin"
+        />
+      </label>
+    </div>
+  {/if}
+
+  <div class="row wizard-actions">
+    {#if step > 0}
+      <button type="button" class="secondary" onclick={() => (step -= 1)}>
+        Back
+      </button>
+    {/if}
+    {#if step < stepLabels.length - 1}
+      <button type="button" onclick={nextStep}>Continue</button>
+    {:else}
+      <button type="submit" disabled={saving}>
+        <Check size={16} aria-hidden="true" />
+        {saving ? "Saving…" : editing ? "Save changes" : "Save printer"}
+      </button>
+    {/if}
+  </div>
+</form>
+
+<style>
+  .wizard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.6rem;
+  }
+
+  .preset-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 0.25rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    min-height: auto;
+    font-weight: 400;
+  }
+
+  .preset-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  }
+
+  .preset-card span {
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+
+  .wizard-actions {
+    justify-content: flex-end;
+  }
+</style>

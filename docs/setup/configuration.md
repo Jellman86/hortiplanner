@@ -75,10 +75,10 @@ Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP
 
 ## Printing and labels
 
-Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm and package passports to 100 × 150 mm. Direct printing handles a single page. If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
+Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's native DPI (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
 
-- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Configure label and bench card dimensions under **Settings** > **Labels**.
-- **Network thermal printers (ZPL and TSPL):** Add raw TCP thermal printers (typically port `9100`) under **Settings** > **Printers** so container and plant labels print directly from the bench.
+- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Configure label sizes, stock roll links, soil-tip safe margins, and field ordering under **Settings** > **Labels**.
+- **Network thermal printers & label stock (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the 3-step setup wizard, live zero-waste TCP connection check, Stock Library (with stick-in soil-tip safe zones and resin darkness/speed defaults), drag-and-drop label routing, remote sensor calibration (`~JC` / `GAPDETECT`), alignment ruler prints, and X/Y offset and rotation tuning.
 
 ## Maps and greenhouse sensors
 
