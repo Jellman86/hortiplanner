@@ -290,6 +290,74 @@ export function sizeAdvice(
   };
 }
 
+export type VisualStockForm = "SelfAdhesive" | "StickIn" | "LoopLock" | "Card";
+
+export function inferStockForm(
+  kind: LabelKind,
+  size: LabelSize,
+  margins: { left?: number; right?: number; top?: number; bottom?: number },
+  linkedForm?: VisualStockForm | null,
+): VisualStockForm {
+  if (linkedForm) {
+    return linkedForm;
+  }
+  if (
+    kind === "BenchCard" ||
+    (size.height >= 100 && size.height > size.width)
+  ) {
+    return "Card";
+  }
+  if (
+    size.width >= 75 &&
+    size.height <= 35 &&
+    ((margins.left ?? 0) >= 10 || (margins.right ?? 0) >= 10)
+  ) {
+    return "StickIn";
+  }
+  return "SelfAdhesive";
+}
+
+export function labelDensityAdvice(
+  size: LabelSize,
+  margins: { left?: number; right?: number; top?: number; bottom?: number },
+  enabledCount: number,
+  layout: LabelStyle["layout"],
+): {
+  printableWidthMm: number;
+  printableHeightMm: number;
+  level: "good" | "tight";
+  message: string;
+} {
+  const printableWidthMm = Math.max(
+    0,
+    size.width - (margins.left ?? 0) - (margins.right ?? 0),
+  );
+  const printableHeightMm = Math.max(
+    0,
+    size.height - (margins.top ?? 0) - (margins.bottom ?? 0),
+  );
+  const tightHeight =
+    (printableHeightMm <= 26 &&
+      (enabledCount >= 5 || (enabledCount >= 4 && layout === "Large"))) ||
+    (printableHeightMm <= 20 && enabledCount >= 4);
+
+  if (tightHeight) {
+    return {
+      printableWidthMm,
+      printableHeightMm,
+      level: "tight",
+      message: `${printableWidthMm} × ${printableHeightMm} mm printable is snug for ${enabledCount} lines. Long names shrink automatically, or hide a field or switch to Small text for bolder print.`,
+    };
+  }
+
+  return {
+    printableWidthMm,
+    printableHeightMm,
+    level: "good",
+    message: `${printableWidthMm} × ${printableHeightMm} mm printable area · comfortable fit for ${enabledCount} ${enabledCount === 1 ? "line" : "lines"}.`,
+  };
+}
+
 /** Adds how many copies to print to a label's address. */
 export function withCopies(href: string, copies: number): string {
   return copies > 1

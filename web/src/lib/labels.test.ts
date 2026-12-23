@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultFieldOrder,
+  inferStockForm,
   kindsOfLabel,
+  labelDensityAdvice,
   moveField,
   normalizeFieldOrder,
   reorderField,
@@ -115,5 +117,38 @@ describe("printing labels", () => {
       "care",
       "nursery",
     ]);
+  });
+
+  it("infers physical stock form and reports printable-area density honestly", () => {
+    expect(
+      inferStockForm("PlantLabel", { width: 98, height: 25 }, { right: 25 }),
+    ).toBe("StickIn");
+    expect(inferStockForm("PlantLabel", { width: 51, height: 34 }, {})).toBe(
+      "SelfAdhesive",
+    );
+    expect(inferStockForm("BenchCard", { width: 100, height: 149 }, {})).toBe(
+      "Card",
+    );
+    expect(
+      inferStockForm("PlantLabel", { width: 98, height: 25 }, {}, "LoopLock"),
+    ).toBe("LoopLock");
+
+    const tight = labelDensityAdvice(
+      { width: 98, height: 25 },
+      { right: 25 },
+      5,
+      "Standard",
+    );
+    expect(tight.printableWidthMm).toBe(73);
+    expect(tight.printableHeightMm).toBe(25);
+    expect(tight.level).toBe("tight");
+
+    const comfortable = labelDensityAdvice(
+      { width: 51, height: 34 },
+      {},
+      4,
+      "Standard",
+    );
+    expect(comfortable.level).toBe("good");
   });
 });

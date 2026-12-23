@@ -482,3 +482,158 @@ export function stockMismatchWarning(
 
   return "";
 }
+
+export type SampleFitTier = "best" | "ok" | "wide-recommended";
+
+export function sampleFitForStock(
+  kind: LabelKind,
+  stock: LabelStockDetails | null | undefined,
+): { tier: SampleFitTier; badge: string; hint: string } {
+  if (!stock) {
+    switch (kind) {
+      case "PlantLabel":
+        return {
+          tier: "best",
+          badge: "Standard",
+          hint: "Name, Latin name, care and price",
+        };
+      case "ContainerLabel":
+        return {
+          tier: "best",
+          badge: "Standard",
+          hint: "Test scanning the QR with your phone or USB scanner",
+        };
+      case "PlantPassport":
+        return {
+          tier: "ok",
+          badge: "APHA",
+          hint: "Bordered UK Plant Passport Parts A to D",
+        };
+      case "PlaceLabel":
+        return {
+          tier: "ok",
+          badge: "Sign",
+          hint: "Bench or greenhouse place sign with QR",
+        };
+      default:
+        return {
+          tier: "ok",
+          badge: "Card",
+          hint: "Larger sales bench layout",
+        };
+    }
+  }
+
+  const w = Number(stock.widthMm);
+  const h = Number(stock.heightMm);
+  const isWide = w >= 90 && h >= 70;
+  const tipMm =
+    Number(stock.unprintableLeftMm ?? 0) +
+    Number(stock.unprintableRightMm ?? 0);
+
+  if (stock.form === "StickIn") {
+    switch (kind) {
+      case "PlantLabel":
+        return {
+          tier: "best",
+          badge: "Best fit",
+          hint:
+            tipMm > 0
+              ? `Name, Latin name and price with ${tipMm} mm soil tip kept blank`
+              : "Name, Latin name, care and price for soil tags",
+        };
+      case "ContainerLabel":
+        return {
+          tier: "best",
+          badge: "Best fit",
+          hint: "Scannable tray QR code kept clear of the pointed tip",
+        };
+      case "PlantPassport":
+        return {
+          tier: "ok",
+          badge: "Fits",
+          hint: "APHA Parts A to D inside the printable strip",
+        };
+      case "PlaceLabel":
+        return {
+          tier: "wide-recommended",
+          badge: "Wide roll better",
+          hint: "Better on a 100 × 149 mm roll",
+        };
+      default:
+        return {
+          tier: "wide-recommended",
+          badge: "Wide roll better",
+          hint: "Better on a 100 × 149 mm roll (prints scaled down here)",
+        };
+    }
+  }
+
+  if (isWide) {
+    switch (kind) {
+      case "BenchCard":
+        return {
+          tier: "best",
+          badge: "Best fit",
+          hint: "Full sales bench card with care notes and pot prices",
+        };
+      case "PlaceLabel":
+        return {
+          tier: "best",
+          badge: "Best fit",
+          hint: "Large greenhouse, tunnel or bench sign with QR",
+        };
+      case "PlantLabel":
+        return {
+          tier: "ok",
+          badge: "Oversized",
+          hint: "Prints larger than a standard pot sticker",
+        };
+      case "ContainerLabel":
+        return {
+          tier: "ok",
+          badge: "Oversized",
+          hint: "Large pallet or trolley tray QR label",
+        };
+      default:
+        return {
+          tier: "ok",
+          badge: "Fits",
+          hint: "Single APHA plant passport on wide stock",
+        };
+    }
+  }
+
+  switch (kind) {
+    case "PlantLabel":
+      return {
+        tier: "best",
+        badge: "Best fit",
+        hint: "Waterproof pot sticker with name, care and price",
+      };
+    case "ContainerLabel":
+      return {
+        tier: "best",
+        badge: "Best fit",
+        hint: "Crisp QR code to scan with your phone or USB scanner",
+      };
+    case "PlantPassport":
+      return {
+        tier: "best",
+        badge: "Best fit",
+        hint: "UK Plant Passport Parts A to D sized for pots and trays",
+      };
+    case "PlaceLabel":
+      return {
+        tier: "ok",
+        badge: "Compact",
+        hint: "Compact shelf or bench sticker with QR",
+      };
+    default:
+      return {
+        tier: "wide-recommended",
+        badge: "Wide roll better",
+        hint: "Better on a 100 × 149 mm roll",
+      };
+  }
+}

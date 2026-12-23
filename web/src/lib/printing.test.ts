@@ -3,6 +3,7 @@ import {
   describeStock,
   labelOf,
   maxVerticalOffsetMm,
+  sampleFitForStock,
   stockMismatchWarning,
   type LabelStockDetails,
   type PrinterDetails,
@@ -143,5 +144,51 @@ describe("printing", () => {
     expect(maxVerticalOffsetMm("Zpl", 300)).toBe(10);
     expect(maxVerticalOffsetMm("Zpl", 600)).toBe(5);
     expect(maxVerticalOffsetMm("Tspl", 300)).toBe(25);
+  });
+
+  it("ranks sample prints to match the loaded stock roll", () => {
+    const stickIn: LabelStockDetails = {
+      id: "s1",
+      name: "Bluepoint 98 × 25 mm stick-in tags",
+      form: "StickIn",
+      widthMm: 98,
+      heightMm: 25,
+      mediaType: "Gap",
+      gapMm: 3,
+      printMethod: "ThermalTransfer",
+      coreMm: 76,
+      ribbonNote: null,
+      unprintableLeftMm: 0,
+      unprintableRightMm: 25,
+      unprintableTopMm: 0,
+      unprintableBottomMm: 0,
+      darkness: 20,
+      speedIps: 3,
+      notes: null,
+    };
+    const potSticker: LabelStockDetails = {
+      ...stickIn,
+      id: "s2",
+      name: "Bluepoint 51 × 34 mm pot stickers",
+      form: "SelfAdhesive",
+      widthMm: 51,
+      heightMm: 34,
+      unprintableRightMm: 0,
+    };
+    const wideRoll: LabelStockDetails = {
+      ...potSticker,
+      id: "s3",
+      name: "100 × 149 mm bench & package labels",
+      widthMm: 100,
+      heightMm: 149,
+    };
+
+    expect(sampleFitForStock("PlantLabel", stickIn).tier).toBe("best");
+    expect(sampleFitForStock("BenchCard", stickIn).tier).toBe(
+      "wide-recommended",
+    );
+    expect(sampleFitForStock("PlantPassport", potSticker).tier).toBe("best");
+    expect(sampleFitForStock("BenchCard", wideRoll).tier).toBe("best");
+    expect(sampleFitForStock("PlaceLabel", wideRoll).tier).toBe("best");
   });
 });

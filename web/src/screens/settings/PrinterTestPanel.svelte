@@ -16,9 +16,11 @@
     maxVerticalOffsetMm,
     mediaTypeLabels,
     printProblems,
+    sampleFitForStock,
     type LabelKind,
     type LabelStockDetails,
     type PrinterDetails,
+    type SampleFitTier,
   } from "../../lib/printing";
 
   let {
@@ -45,35 +47,81 @@
     maxVerticalOffsetMm(printer.language, printer.dotsPerInch),
   );
   const maxDarkness = $derived(printer.language === "Tspl" ? 15 : 30);
+  const offsetX = $derived(Number(printer.offsetXMm ?? 0));
+  const offsetY = $derived(Number(printer.offsetYMm ?? 0));
+  const currentDarkness = $derived(
+    printer.darkness === null || printer.darkness === undefined
+      ? null
+      : Number(printer.darkness),
+  );
 
-  const sampleButtons = $derived<
-    Array<{ kind: LabelKind; label: string; hint: string }>
-  >([
-    {
-      kind: "PlantLabel",
-      label: "Sample plant label",
-      hint: "Name, Latin name, care and price",
-    },
-    {
-      kind: "ContainerLabel",
-      label: "Sample tray label (QR)",
-      hint: "Test scanning the QR with your phone or USB scanner",
-    },
-    ...(isOn("Passports")
-      ? [
-          {
-            kind: "PlantPassport" as LabelKind,
-            label: "Sample plant passport",
-            hint: "APHA bordered Parts A to D",
-          },
-        ]
-      : []),
-    {
-      kind: "BenchCard",
-      label: "Sample bench card",
-      hint: "Larger sales bench layout",
-    },
-  ]);
+  const loadedLeftTip = $derived(
+    Number(printer.loadedStock?.unprintableLeftMm ?? 0),
+  );
+  const loadedRightTip = $derived(
+    Number(printer.loadedStock?.unprintableRightMm ?? 0),
+  );
+  const loadedPrintableW = $derived(
+    printer.loadedStock
+      ? Math.max(
+          0,
+          Number(printer.loadedStock.widthMm) - loadedLeftTip - loadedRightTip,
+        )
+      : 0,
+  );
+  const loadedPrintableH = $derived(
+    printer.loadedStock
+      ? Math.max(
+          0,
+          Number(printer.loadedStock.heightMm) -
+            Number(printer.loadedStock.unprintableTopMm ?? 0) -
+            Number(printer.loadedStock.unprintableBottomMm ?? 0),
+        )
+      : 0,
+  );
+
+  const alignmentGuidance = $derived.by(() => {
+    const stock = printer.loadedStock;
+    if (!stock) {
+      return `Prints a full border, 5 mm/10 mm ticks and centre crosshair at ${printer.dotsPerInch} dpi. Use the nudge buttons to centre the border, then reprint.`;
+    }
+    if (stock.form === "StickIn") {
+      return `Prints a ${stock.widthMm} × ${stock.heightMm} mm alignment ruler at ${printer.dotsPerInch} dpi. Check that all four outer lines sit on the PVC tag and the hatched tip box sits cleanly over the pointed soil end.`;
+    }
+    if (stock.form === "SelfAdhesive") {
+      return `Prints a ${stock.widthMm} × ${stock.heightMm} mm alignment ruler at ${printer.dotsPerInch} dpi. Check that all four border lines sit inside the glossy sticker without spilling onto the backing liner.`;
+    }
+    return `Prints a ${stock.widthMm} × ${stock.heightMm} mm alignment ruler at ${printer.dotsPerInch} dpi. Check that all four outer lines sit evenly on the stock, then nudge below if needed.`;
+  });
+
+  const tierRank: Record<SampleFitTier, number> = {
+    best: 0,
+    ok: 1,
+    "wide-recommended": 2,
+  };
+
+  const sampleButtons = $derived.by(() => {
+    const base: Array<{ kind: LabelKind; label: string }> = [
+      { kind: "PlantLabel", label: "Sample plant label" },
+      { kind: "ContainerLabel", label: "Sample tray label (QR)" },
+      ...(isOn("Passports")
+        ? [
+            {
+              kind: "PlantPassport" as LabelKind,
+              label: "Sample plant passport",
+            },
+          ]
+        : []),
+      { kind: "BenchCard", label: "Sample bench card" },
+      { kind: "PlaceLabel", label: "Sample place label" },
+    ];
+    return base
+      .map((item) => ({
+        ...item,
+        fit: sampleFitForStock(item.kind, printer.loadedStock),
+      }))
+      .sort((a, b) => tierRank[a.fit.tier] - tierRank[b.fit.tier]);
+  });
 
   function addLog(step: string, ok: boolean, message: string) {
     seq += 1;
@@ -211,22 +259,14 @@
     note: string,
   ) {
     busy = "nudge";
-    const nextX = Math.max(
-      -25,
-      Math.min(25, patch.offsetXMm ?? Number(printer.offsetXMm ?? 0)),
-    );
-    const nextY = Math.max(
-      -maxY,
-      Math.min(maxY, patch.offsetYMm ?? Number(printer.offsetYMm ?? 0)),
-    );
+    const nextX = Math.max(-25, Math.min(25, patch.offsetXMm ?? offsetX));
+    const nextY = Math.max(-maxY, Math.min(maxY, patch.offsetYMm ?? offsetY));
     const nextDarkness =
       patch.darkness !== undefined
         ? patch.darkness === null
           ? null
           : Math.max(0, Math.min(maxDarkness, patch.darkness))
-        : printer.darkness === null || printer.darkness === undefined
-          ? null
-          : Number(printer.darkness);
+        : currentDarkness;
 
     try {
       const { response } = await api.PUT("/api/printers/{id}", {
@@ -279,8 +319,8 @@
       <h2 class="form-heading">Test bench: {printer.name}</h2>
       <p class="muted bench-sub">
         Run through these four checks when setting up the printer or switching
-        rolls. Every test label automatically uses the loaded roll's size and
-        soil-tip safe zone.
+        rolls. Every test label automatically adapts to the loaded roll's size
+        and soil-tip safe zone.
       </p>
     </div>
     <button type="button" class="secondary small-button" onclick={onClose}>
@@ -289,21 +329,58 @@
   </div>
 
   <div class="loaded-banner">
-    <label class="roll-switch">
-      <span class="field-label">Testing with loaded stock roll</span>
-      <select
-        value={printer.loadedStockId ?? ""}
-        disabled={!!busy}
-        onchange={(e) => void onLoadStock(printer.id, e.currentTarget.value)}
-      >
-        <option value="">No stock roll tracked (uses saved label size)</option>
-        {#each stocks as stock (stock.id)}
-          <option value={stock.id}>
-            {stock.name} ({stock.widthMm} × {stock.heightMm} mm)
+    <div class="banner-top">
+      <label class="roll-switch">
+        <span class="field-label">Testing with loaded stock roll</span>
+        <select
+          value={printer.loadedStockId ?? ""}
+          disabled={!!busy}
+          onchange={(e) => void onLoadStock(printer.id, e.currentTarget.value)}
+        >
+          <option value="">
+            No stock roll tracked (uses saved label size)
           </option>
-        {/each}
-      </select>
-    </label>
+          {#each stocks as stock (stock.id)}
+            <option value={stock.id}>
+              {stock.name} ({stock.widthMm} × {stock.heightMm} mm)
+            </option>
+          {/each}
+        </select>
+      </label>
+
+      {#if printer.loadedStock}
+        <div
+          class="bench-stock-preview"
+          class:bench-stickin-right={printer.loadedStock.form === "StickIn" &&
+            loadedRightTip >= loadedLeftTip}
+          class:bench-stickin-left={printer.loadedStock.form === "StickIn" &&
+            loadedLeftTip > loadedRightTip}
+          class:bench-sticker={printer.loadedStock.form === "SelfAdhesive"}
+          aria-hidden="true"
+        >
+          {#if loadedLeftTip > 0}
+            <span
+              class="bench-tip bench-tip-left"
+              style:width={`${Math.min(44, (loadedLeftTip / Math.max(1, Number(printer.loadedStock.widthMm))) * 100)}%`}
+            >
+              Tip
+            </span>
+          {/if}
+          <span class="bench-printable">
+            {loadedPrintableW} × {loadedPrintableH} mm
+          </span>
+          {#if loadedRightTip > 0}
+            <span
+              class="bench-tip bench-tip-right"
+              style:width={`${Math.min(44, (loadedRightTip / Math.max(1, Number(printer.loadedStock.widthMm))) * 100)}%`}
+            >
+              Tip
+            </span>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
     {#if printer.loadedStock}
       <p class="muted banner-meta">
         <strong>{describeStock(printer.loadedStock)}</strong>
@@ -311,7 +388,7 @@
         ({printer.loadedStock.gapMm} mm) · Darkness:
         {printer.darkness ?? "default"} · Speed:
         {printer.speedIps ? `${printer.speedIps} ips` : "default"} · Offset: X
-        {printer.offsetXMm ?? 0} mm / Y {printer.offsetYMm ?? 0} mm
+        {offsetX} mm / Y {offsetY} mm
         {#if printer.loadedStock.ribbonNote}
           · Ribbon: {printer.loadedStock.ribbonNote}
         {/if}
@@ -369,11 +446,7 @@
         <span class="step-num">3</span>
         <strong>Alignment ruler and live micro-nudge</strong>
       </div>
-      <p class="muted">
-        Prints a full border, 5 mm/10 mm ticks, centre crosshair and any
-        soil-tip safe zone at {printer.dotsPerInch} dpi. Use the nudge buttons to
-        centre the border, then reprint.
-      </p>
+      <p class="muted">{alignmentGuidance}</p>
       <div class="nudge-bar">
         <button type="button" disabled={!!busy} onclick={printAlignmentRuler}>
           <Crosshair size={15} aria-hidden="true" />
@@ -384,11 +457,11 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy || offsetX <= -25}
             onclick={() =>
               void nudge(
-                { offsetXMm: Number(printer.offsetXMm ?? 0) - 0.5 },
-                `Moved X offset left to ${(Number(printer.offsetXMm ?? 0) - 0.5).toFixed(1)} mm.`,
+                { offsetXMm: offsetX - 0.5 },
+                `Moved X offset left to ${(offsetX - 0.5).toFixed(1)} mm.`,
               )}
           >
             <ArrowLeft size={14} aria-hidden="true" /> Left 0.5 mm
@@ -396,11 +469,11 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy || offsetX >= 25}
             onclick={() =>
               void nudge(
-                { offsetXMm: Number(printer.offsetXMm ?? 0) + 0.5 },
-                `Moved X offset right to ${(Number(printer.offsetXMm ?? 0) + 0.5).toFixed(1)} mm.`,
+                { offsetXMm: offsetX + 0.5 },
+                `Moved X offset right to ${(offsetX + 0.5).toFixed(1)} mm.`,
               )}
           >
             <ArrowRight size={14} aria-hidden="true" /> Right 0.5 mm
@@ -408,11 +481,11 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy || offsetY <= -maxY}
             onclick={() =>
               void nudge(
-                { offsetYMm: Number(printer.offsetYMm ?? 0) - 0.5 },
-                `Moved Y offset up to ${(Number(printer.offsetYMm ?? 0) - 0.5).toFixed(1)} mm.`,
+                { offsetYMm: offsetY - 0.5 },
+                `Moved Y offset up to ${(offsetY - 0.5).toFixed(1)} mm.`,
               )}
           >
             <ArrowUp size={14} aria-hidden="true" /> Up 0.5 mm
@@ -420,11 +493,11 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy || offsetY >= maxY}
             onclick={() =>
               void nudge(
-                { offsetYMm: Number(printer.offsetYMm ?? 0) + 0.5 },
-                `Moved Y offset down to ${(Number(printer.offsetYMm ?? 0) + 0.5).toFixed(1)} mm.`,
+                { offsetYMm: offsetY + 0.5 },
+                `Moved Y offset down to ${(offsetY + 0.5).toFixed(1)} mm.`,
               )}
           >
             <ArrowDown size={14} aria-hidden="true" /> Down 0.5 mm
@@ -432,7 +505,7 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy || (offsetX === 0 && offsetY === 0)}
             onclick={() =>
               void nudge(
                 { offsetXMm: 0, offsetYMm: 0 },
@@ -446,17 +519,17 @@
         <div class="nudge-group" role="group" aria-label="Adjust darkness">
           <span class="muted darkness-readout">
             Darkness: <strong>
-              {printer.darkness ?? "default"}
+              {currentDarkness ?? "default"}
             </strong>/{maxDarkness}
           </span>
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy ||
+              (currentDarkness !== null && currentDarkness <= 0)}
             onclick={() => {
-              const base = Number(
-                printer.darkness ?? (printer.language === "Tspl" ? 10 : 18),
-              );
+              const base =
+                currentDarkness ?? (printer.language === "Tspl" ? 10 : 18);
               const next = Math.max(0, base - 2);
               void nudge({ darkness: next }, `Set darkness to ${next}.`);
             }}
@@ -466,11 +539,11 @@
           <button
             type="button"
             class="secondary small-button"
-            disabled={!!busy}
+            disabled={!!busy ||
+              (currentDarkness !== null && currentDarkness >= maxDarkness)}
             onclick={() => {
-              const base = Number(
-                printer.darkness ?? (printer.language === "Tspl" ? 10 : 18),
-              );
+              const base =
+                currentDarkness ?? (printer.language === "Tspl" ? 10 : 18);
               const next = Math.min(maxDarkness, base + 2);
               void nudge({ darkness: next }, `Set darkness to ${next}.`);
             }}
@@ -487,22 +560,31 @@
         <strong>Print real test labels on this roll</strong>
       </div>
       <p class="muted">
-        Check crispness, rub-test the resin ink with a wet thumb, and scan the
-        sample tray QR code with your phone or USB barcode scanner.
+        Ordered for {printer.loadedStock
+          ? printer.loadedStock.name
+          : "your printer"}. Check crispness, rub-test the resin ink with a wet
+        thumb, and scan the sample tray QR code with your phone or USB scanner.
       </p>
       <div class="sample-grid">
         {#each sampleButtons as item (item.kind)}
           <button
             type="button"
             class="secondary sample-btn"
+            class:sample-best={item.fit.tier === "best"}
+            class:sample-dim={item.fit.tier === "wide-recommended"}
             disabled={!!busy}
             onclick={() => void printSample(item.kind, item.label)}
           >
-            <span class="sample-btn-head">
-              <PrinterIcon size={15} aria-hidden="true" />
-              {busy === `sample-${item.kind}` ? "Sending…" : item.label}
+            <span class="sample-btn-top">
+              <span class="sample-btn-head">
+                <PrinterIcon size={15} aria-hidden="true" />
+                {busy === `sample-${item.kind}` ? "Sending…" : item.label}
+              </span>
+              <span class="fit-badge" class:fit-best={item.fit.tier === "best"}>
+                {item.fit.badge}
+              </span>
             </span>
-            <span class="muted sample-btn-hint">{item.hint}</span>
+            <span class="muted sample-btn-hint">{item.fit.hint}</span>
           </button>
         {/each}
       </div>
@@ -542,7 +624,15 @@
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.55rem;
+  }
+
+  .banner-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-wrap: wrap;
   }
 
   .roll-switch {
@@ -550,6 +640,69 @@
     flex-direction: column;
     gap: 0.25rem;
     margin: 0;
+    flex: 1;
+    min-width: 14rem;
+  }
+
+  .bench-stock-preview {
+    width: 8.5rem;
+    height: 2.5rem;
+    border: 1.5px solid var(--text);
+    border-radius: 5px;
+    background: var(--paper);
+    color: #18261c;
+    display: flex;
+    overflow: hidden;
+    flex: none;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .bench-stickin-right {
+    border-top-right-radius: 1.4rem 50%;
+    border-bottom-right-radius: 1.4rem 50%;
+  }
+
+  .bench-stickin-left {
+    border-top-left-radius: 1.4rem 50%;
+    border-bottom-left-radius: 1.4rem 50%;
+  }
+
+  .bench-sticker {
+    width: 5.5rem;
+    height: 3.1rem;
+    border-radius: 8px;
+  }
+
+  .bench-printable {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 0.2rem;
+  }
+
+  .bench-tip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #7c3817;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(148, 68, 32, 0.2),
+      rgba(148, 68, 32, 0.2) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+  }
+
+  .bench-tip-right {
+    border-left: 1.5px dashed var(--warning);
+  }
+
+  .bench-tip-left {
+    border-right: 1.5px dashed var(--warning);
   }
 
   .banner-meta {
@@ -624,7 +777,7 @@
 
   .sample-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(14.5rem, 100%), 1fr));
     gap: 0.55rem;
   }
 
@@ -633,9 +786,26 @@
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
-    gap: 0.2rem;
+    gap: 0.25rem;
     padding: 0.6rem 0.75rem;
     min-height: auto;
+  }
+
+  .sample-best {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    background: color-mix(in srgb, var(--growing-surface) 75%, var(--surface));
+  }
+
+  .sample-dim {
+    opacity: 0.78;
+  }
+
+  .sample-btn-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    width: 100%;
   }
 
   .sample-btn-head {
@@ -643,6 +813,23 @@
     align-items: center;
     gap: 0.4rem;
     font-weight: 600;
+  }
+
+  .fit-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    flex: none;
+  }
+
+  .fit-best {
+    background: var(--growing-tag-bg);
+    border-color: var(--growing-border);
+    color: var(--growing-tag-text);
   }
 
   .sample-btn-hint {
