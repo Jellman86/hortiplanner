@@ -2102,8 +2102,12 @@
                 Other registration numbers <textarea
                   bind:value={newOther}
                   rows="2"
-                  placeholder="Seed standards: 12345"></textarea>
+                  placeholder="Seed standards: 12345"
+                  aria-describedby="start-batch-other-reg-note"></textarea>
               </label>
+              <p class="muted" id="start-batch-other-reg-note">
+                {helpCopy.terms.otherRegistrations}
+              </p>
               <button class="secondary" onclick={addSupplier}>
                 Add supplier
               </button>

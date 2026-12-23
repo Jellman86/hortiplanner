@@ -191,7 +191,7 @@ export function originRows(
     const others = trace.supplier.otherRegistrations?.trim();
     if (others) {
       rows.push({
-        label: "Other supplier registrations",
+        label: "Other registrations",
         value: others,
         lines: true,
       });

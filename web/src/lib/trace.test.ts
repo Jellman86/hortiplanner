@@ -158,7 +158,7 @@ describe("originRows", () => {
       "Country of origin",
       "Seed lot or reference",
       "Supplier",
-      "Other supplier registrations",
+      "Other registrations",
     ]);
     expect(rows.find((row) => row.label === "Seed lot or reference")).toEqual({
       label: "Seed lot or reference",
@@ -167,10 +167,8 @@ describe("originRows", () => {
     expect(rows.find((row) => row.label === "Supplier")?.value).toBe(
       "Moles Seeds (registration GB-12345)",
     );
-    expect(
-      rows.find((row) => row.label === "Other supplier registrations"),
-    ).toEqual({
-      label: "Other supplier registrations",
+    expect(rows.find((row) => row.label === "Other registrations")).toEqual({
+      label: "Other registrations",
       value: "APHA seed packer 0123\nOrganic GB-ORG-05",
       lines: true,
     });
@@ -192,9 +190,9 @@ describe("originRows", () => {
     expect(rows.find((row) => row.label === "Supplier")?.value).toBe(
       "Seed Packers Ltd",
     );
-    expect(
-      rows.find((row) => row.label === "Other supplier registrations")?.value,
-    ).toBe("APHA seed packer 4567");
+    expect(rows.find((row) => row.label === "Other registrations")?.value).toBe(
+      "APHA seed packer 4567",
+    );
   });
 
   it("leaves out empty lots and registrations, including suppliers from before registrations were returned", () => {
@@ -221,7 +219,7 @@ describe("originRows", () => {
           },
         }),
       ),
-    ).not.toContain("Other supplier registrations");
+    ).not.toContain("Other registrations");
   });
 
   it("keeps the rest of where a batch came from in the order an inspector reads it", () => {

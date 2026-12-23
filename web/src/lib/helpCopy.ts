@@ -106,7 +106,7 @@ export const helpCopy = {
     purchases:
       "Upload supplier invoices, check the lines and costs, and track which bills are paid.",
     suppliers:
-      "Keep supplier contact details, plant passport numbers and order history in one place.",
+      "Keep supplier contact details, plant passport and seed packer numbers, and order history in one place.",
     register:
       "See the plant passports you have issued and received alongside crop health checks for APHA inspections.",
     consignments:
