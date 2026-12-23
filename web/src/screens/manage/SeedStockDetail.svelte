@@ -1260,7 +1260,11 @@
       <div class="field-row">
         <label>
           Lot or reference
-          <input bind:value={sourceReference} maxlength="200" />
+          <input
+            bind:value={sourceReference}
+            maxlength="200"
+            placeholder="The lot or batch number on the packet"
+          />
         </label>
         <label>
           Country of origin
@@ -1408,9 +1412,17 @@
             </label>
             <label>
               Part B (supplier registration)
-              <input bind:value={ppPartB} required placeholder="UK-12345" />
+              <input
+                bind:value={ppPartB}
+                required
+                placeholder="UK-12345"
+                aria-describedby="seed-passport-part-b-note"
+              />
             </label>
           </div>
+          <p class="muted part-b-note" id="seed-passport-part-b-note">
+            {helpCopy.terms.receivedPartB}
+          </p>
           <div class="field-row">
             <label>
               Part C (traceability code)
@@ -1427,7 +1439,7 @@
             </label>
           </div>
           <label>
-            Part E (optional, protected zone)
+            Part E (optional, if shown)
             <input bind:value={ppPartE} />
           </label>
           <div class="row">
@@ -1529,6 +1541,10 @@
 </div>
 
 <style>
+  .part-b-note {
+    margin: 0;
+  }
+
   .detail-back,
   .detail-actions button,
   .row button {

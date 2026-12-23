@@ -14838,6 +14838,7 @@ export interface components {
             id: string;
             name: string;
             passportRegistrationNumber: null | string;
+            otherRegistrations?: null | string;
         };
         TraceTotals: {
             /** Format: int32 */

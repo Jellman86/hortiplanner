@@ -1,5 +1,6 @@
 <script lang="ts">
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import { helpCopy } from "../../lib/helpCopy";
   import type { Schemas } from "../../lib/types";
   import DayPicker from "../DayPicker.svelte";
 
@@ -93,8 +94,12 @@
           bind:value={passport.partB}
           maxlength="200"
           required
+          aria-describedby="seed-passport-fields-part-b-note"
         />
       </label>
+      <p class="muted part-b-note" id="seed-passport-fields-part-b-note">
+        {helpCopy.terms.receivedPartB}
+      </p>
       <label>
         {boughtIn
           ? "Part C, traceability code (if shown)"
@@ -145,3 +150,9 @@
       : "Check which seeds need a passport"}
   </a>
 </section>
+
+<style>
+  .part-b-note {
+    margin: 0;
+  }
+</style>

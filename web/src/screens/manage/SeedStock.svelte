@@ -803,8 +803,17 @@
               </div>
               <label>
                 Lot or reference (optional)
-                <input bind:value={sourceReference} maxlength="200" />
+                <input
+                  bind:value={sourceReference}
+                  maxlength="200"
+                  placeholder="The lot or batch number on the packet"
+                  aria-describedby="seed-lot-note"
+                />
               </label>
+              <p class="muted seed-lot-note" id="seed-lot-note">
+                The lot number printed on the packet lets you trace seed that
+                didn't come with a plant passport.
+              </p>
             {:else}
               <label>
                 Country of origin
@@ -1060,6 +1069,10 @@
 </main>
 
 <style>
+  .seed-lot-note {
+    margin: 0;
+  }
+
   .seed-wizard {
     max-width: var(--page-focused);
   }

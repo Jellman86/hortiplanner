@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../../api/client";
+  import { helpCopy } from "../../lib/helpCopy";
   import type { Schemas } from "../../lib/types";
 
   // A supplier's registration numbers, shown beside the supplier and changeable by anyone recording work.
@@ -64,8 +65,12 @@
       Other registration numbers <textarea
         bind:value={other}
         rows="2"
-        placeholder="Seed standards: 12345"></textarea>
+        placeholder="Seed standards: 12345"
+        aria-describedby="supplier-other-reg-note"></textarea>
     </label>
+    <p class="muted" id="supplier-other-reg-note">
+      {helpCopy.terms.otherRegistrations}
+    </p>
     <p class="muted">They're saved for {supplier.name} straight away.</p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="row">

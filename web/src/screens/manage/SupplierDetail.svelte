@@ -205,7 +205,13 @@
         {/if}
         {#if supplier.otherRegistrations}
           <div>
-            <dt>Other registrations</dt>
+            <dt class="dt-with-help">
+              <span>Other registration numbers</span>
+              <HelpTip
+                topic="supplier other registration numbers"
+                text={helpCopy.terms.otherRegistrations}
+              />
+            </dt>
             <dd class="preserve">{supplier.otherRegistrations}</dd>
           </div>
         {/if}

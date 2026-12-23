@@ -161,7 +161,8 @@ public sealed class TraceTests(PostgresFixture database)
         Guid? parentBatchId = null,
         Guid? seedStockId = null,
         Guid? locationId = null,
-        object? seedPassport = null) =>
+        object? seedPassport = null,
+        string? sourceReference = null) =>
         Json(await PostForTextAsync(client, "/api/batches", new
         {
             eventId = Guid.NewGuid(),
@@ -172,6 +173,7 @@ public sealed class TraceTests(PostgresFixture database)
             supplierId = supplier,
             parentBatchId,
             seedStockId,
+            sourceReference,
             originCountry = "GB",
             containerKind = "Tray",
             locationId,
@@ -274,5 +276,44 @@ public sealed class TraceTests(PostgresFixture database)
         using var moveChild = await PostAsync(nursery.Staff, $"/api/containers/{childTray}/move", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, locationId = bench });
         Assert.Equal(HttpStatusCode.Conflict, moveChild.StatusCode);
         Assert.Equal("PlantHealthHold", Json(await moveChild.Content.ReadAsStringAsync(Cancellation)).GetProperty("problem").GetString());
+    }
+
+    [Fact]
+    public async Task Tracing_finds_batches_by_seed_lot_number_and_supplier_seed_marketing_registration()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Calendula", botanicalName = "Calendula officinalis", xylellaHost = false, protectedVariety = false });
+        var seedSupplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Meadow Seed House", otherRegistrations = "APHA Seed Packer 7297" });
+        var nurserySupplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Valley Plugs", passportRegistrationNumber = "GB-40557" });
+
+        var stockId = await AddAsync(nursery.Owner, "/api/seed-stock", new
+        {
+            id = Guid.NewGuid(),
+            description = "Calendula English Marigold",
+            plantId = plant,
+            supplierId = seedSupplier,
+            unit = "Packets",
+            initialAmount = 2m,
+            sourceReference = "PKT-LOT-9042",
+            originCountry = "GB",
+        });
+
+        // Sow from the seed stock without repeating sourceReference or supplierId on the batch request.
+        var sownId = (await StartBatchAsync(nursery.Staff, plant, 25, "SeedLot", 12, seedStockId: stockId)).GetProperty("batchId").GetGuid();
+        var cuttingId = (await StartBatchAsync(nursery.Staff, plant, 10, "Cuttings", 2, parentBatchId: sownId)).GetProperty("batchId").GetGuid();
+        var boughtId = (await StartBatchAsync(nursery.Owner, plant, 15, "BoughtIn", 8, supplier: nurserySupplier)).GetProperty("batchId").GetGuid();
+        var directBatchLot = (await StartBatchAsync(nursery.Staff, plant, 12, "SeedLot", 6, sourceReference: "DIRECT-LOT-331")).GetProperty("batchId").GetGuid();
+
+        // Direct match must rank ahead of the newer cutting descendant.
+        Assert.Equal([sownId, cuttingId], await FindAsync(nursery.Owner, "PKT-LOT-9042"));
+        Assert.Equal([directBatchLot], await FindAsync(nursery.Owner, "DIRECT-LOT-331"));
+        Assert.Equal([sownId, cuttingId], await FindAsync(nursery.Owner, "7297"));
+        Assert.Equal([boughtId], await FindAsync(nursery.Owner, "40557"));
+
+        var trace = await TraceAsync(nursery.Owner, sownId);
+        Assert.Equal("PKT-LOT-9042", trace.GetProperty("sourceReference").GetString());
+        var supplier = trace.GetProperty("supplier");
+        Assert.Equal("Meadow Seed House", supplier.GetProperty("name").GetString());
+        Assert.Equal("APHA Seed Packer 7297", supplier.GetProperty("otherRegistrations").GetString());
     }
 }

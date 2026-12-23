@@ -1550,9 +1550,13 @@
                       bind:value={ppPartB}
                       required
                       placeholder="UK-12345"
+                      aria-describedby="resolve-passport-part-b-note"
                     />
                   </label>
                 </div>
+                <p class="muted part-b-note" id="resolve-passport-part-b-note">
+                  {helpCopy.terms.receivedPartB}
+                </p>
                 <div class="field-row">
                   <label>
                     Part C (traceability code)
@@ -1874,6 +1878,10 @@
 </section>
 
 <style>
+  .part-b-note {
+    margin: 0;
+  }
+
   .resolve-heading {
     margin: 0;
   }

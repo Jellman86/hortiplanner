@@ -359,8 +359,15 @@
             <textarea
               bind:value={otherRegistrations}
               rows="3"
-              placeholder="Seed marketing, organic or APHA numbers"></textarea>
+              placeholder="Seed marketing, organic or APHA numbers"
+              aria-describedby="supplier-other-registrations-note"></textarea>
           </label>
+          <p class="muted field-note" id="supplier-other-registrations-note">
+            Seed-only suppliers often have an APHA seed packer or merchant
+            number, under the Seed Marketing Regulations, rather than a UK Plant
+            Passport number. Put that number here, not in Passport registration
+            number, because it isn't the Part B number on a plant passport.
+          </p>
         {:else}
           <label>
             What they supply

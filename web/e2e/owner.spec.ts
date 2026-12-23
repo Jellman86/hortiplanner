@@ -415,7 +415,7 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await openManage(page, "Trace a batch");
   await expect(page.getByText("There are no batches yet.")).toBeVisible();
   await page
-    .getByLabel("Batch, tray, plant, supplier or customer")
+    .getByLabel("Batch, tray, plant, seed lot, supplier or customer")
     .fill("B000001");
   await button(page, "Find").click();
   await expect(page.getByText("No batch matches that.")).toBeVisible();

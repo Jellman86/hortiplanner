@@ -24126,6 +24126,12 @@
               "null",
               "string"
             ]
+          },
+          "otherRegistrations": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

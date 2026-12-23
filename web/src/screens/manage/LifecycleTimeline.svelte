@@ -2451,9 +2451,21 @@
                     <input type="text" bind:value={ppPartA} required />
                   </label>
                   <label>
-                    Operator registration (Part B)
-                    <input type="text" bind:value={ppPartB} required />
+                    Supplier registration (Part B)
+                    <input
+                      type="text"
+                      bind:value={ppPartB}
+                      required
+                      aria-describedby="lifecycle-passport-part-b-note"
+                    />
                   </label>
+                  <p
+                    class="muted lifecycle-edit-full"
+                    id="lifecycle-passport-part-b-note"
+                    style="margin: 0"
+                  >
+                    {helpCopy.terms.receivedPartB}
+                  </p>
                   <label>
                     Traceability code / lot (Part C, optional)
                     <input type="text" bind:value={ppPartC} />
@@ -2468,7 +2480,7 @@
                     />
                   </label>
                   <label class="lifecycle-edit-full">
-                    Protected zone code (Part E, optional)
+                    Part E (optional, if shown)
                     <input type="text" bind:value={ppPartE} />
                   </label>
                 </div>

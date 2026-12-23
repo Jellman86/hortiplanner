@@ -16,13 +16,13 @@
     containerOf,
     correctionValue,
     describeStep,
+    originRows,
     passportStatusLabels,
     sourceLabels,
     stillGrowing,
     type BatchTrace,
   } from "../../lib/trace";
-  import { sowByPassed, sowByWords } from "../../lib/sowBy";
-  import { measured, seedOnly, sowingWords } from "../../lib/sowing";
+  import { measured, seedOnly } from "../../lib/sowing";
   import { attempt, type Schemas } from "../../lib/types";
   import PrintButton from "../PrintButton.svelte";
   import BatchPhotos from "../work/BatchPhotos.svelte";
@@ -112,68 +112,7 @@
   const xylella = (host: boolean | null) =>
     host === true ? "Yes" : host === false ? "No" : "Not checked";
 
-  const ordinal = (n: number) =>
-    n % 100 >= 11 && n % 100 <= 13
-      ? `${n}th`
-      : `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-
-  const origin = $derived.by(() => {
-    if (!trace) {
-      return [];
-    }
-
-    const rows: [string, string][] = [
-      ["How it started", sourceLabels[trace.source]],
-      ["Started", dayLabel(isoDay(new Date(trace.startedAt)), now)],
-      ["Country of origin", trace.originCountry],
-    ];
-
-    if (trace.mother) {
-      rows.push([
-        "Cuttings from",
-        `${trace.mother.name}, the ${ordinal(Number(trace.mother.round))} batch taken from it`,
-      ]);
-    }
-
-    if (sowingWords(trace)) {
-      rows.push(["Seed sown", sowingWords(trace)]);
-    }
-
-    if (trace.sowBy) {
-      rows.push([
-        "Sow by, from the packet",
-        `${sowByWords(trace.sowBy)}${sowByPassed(trace.sowBy, now) ? " (passed)" : ""}`,
-      ]);
-    }
-
-    if (trace.sourceReference) {
-      rows.push(["Seed lot or reference", trace.sourceReference]);
-    }
-
-    if (trace.motherPlant && !trace.mother) {
-      rows.push(["Mother plant", trace.motherPlant]);
-    }
-
-    if (trace.supplier) {
-      rows.push([
-        "Supplier",
-        trace.supplier.passportRegistrationNumber
-          ? `${trace.supplier.name} (registration ${trace.supplier.passportRegistrationNumber})`
-          : trace.supplier.name,
-      ]);
-    }
-
-    if (trace.purchase) {
-      rows.push([
-        "Bought",
-        trace.purchase.reference
-          ? `${dayLabel(trace.purchase.purchasedOn, now)}, ${trace.purchase.reference}`
-          : dayLabel(trace.purchase.purchasedOn, now),
-      ]);
-    }
-
-    return rows;
-  });
+  const origin = $derived(trace ? originRows(trace, now) : []);
   const subject = $derived(
     batchId && trace ? aboutBatch(batchId, trace.traceabilityCode) : null,
   );
@@ -226,9 +165,11 @@
         <section class="stack">
           <h2>Where it came from</h2>
           <dl class="facts card">
-            {#each origin as [name, value] (name)}
-              <dt>{name}</dt>
-              <dd>{value}</dd>
+            {#each origin as row (row.label)}
+              <dt>{row.label}</dt>
+              <dd class="origin-value" class:origin-lines={row.lines}>
+                {row.value}
+              </dd>
             {/each}
             <dt>Xylella host</dt>
             <dd>{xylella(trace.plant.xylellaHost ?? null)}</dd>
@@ -478,20 +419,25 @@
       This shows where a batch came from, every passport received with it, what
       was done to it and who bought it, which is what a plant health inspector
       asks to see. Find a batch by its code, a tray or pot it has been in, the
-      plant, a supplier's passport code, the supplier, or who the plants went
-      to.
+      plant, the seed lot number from the packet, the supplier, or who the
+      plants went to.
     </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <form class="row trace-search" onsubmit={find}>
       <label class="grow">
-        Batch, tray, plant, supplier or customer <input
+        Batch, tray, plant, seed lot, supplier or customer <input
           bind:value={query}
           autocomplete="off"
           placeholder="B000012"
+          aria-describedby="trace-search-hint"
         />
       </label>
       <button type="submit">Find</button>
     </form>
+    <p class="muted trace-search-hint" id="trace-search-hint">
+      You can also search by a supplier's plant passport number, or by their
+      seed packer or seed marketing registration number.
+    </p>
 
     {#if !searched && matches.length > 0}
       <h2>Newest batches</h2>
@@ -526,3 +472,20 @@
     <button class="back" onclick={onBack}>Back</button>
   </main>
 {/if}
+
+<style>
+  /* Long registration lists and lot numbers wrap inside their column on a phone rather than pushing the card wider. */
+  .origin-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Registrations typed one per line keep their line breaks. */
+  .origin-lines {
+    white-space: pre-line;
+  }
+
+  .trace-search-hint {
+    margin: 0;
+  }
+</style>
