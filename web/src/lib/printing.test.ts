@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeLiveStatus,
   describeStock,
   labelOf,
   maxVerticalOffsetMm,
@@ -7,6 +8,7 @@ import {
   stockMismatchWarning,
   type LabelStockDetails,
   type PrinterDetails,
+  type PrinterStatusResponse,
 } from "./printing";
 
 describe("printing", () => {
@@ -190,5 +192,53 @@ describe("printing", () => {
     expect(sampleFitForStock("PlantPassport", potSticker).tier).toBe("best");
     expect(sampleFitForStock("BenchCard", wideRoll).tier).toBe("best");
     expect(sampleFitForStock("PlaceLabel", wideRoll).tier).toBe("best");
+  });
+
+  it("summarises Zebra live host status flags in plain English", () => {
+    const ready: PrinterStatusResponse = {
+      online: true,
+      latencyMs: 4,
+      resolvedAddress: "192.168.110.50",
+      twoWaySupported: true,
+      identity: {
+        model: "ZT230-203dpi ZPL",
+        firmware: "V72.20.21Z",
+        dotsPerInch: 203,
+        memory: "2104KB",
+      },
+      liveStatus: {
+        paperOut: false,
+        paused: false,
+        headOpen: false,
+        ribbonOut: false,
+        bufferFull: false,
+        headTooHot: false,
+        headTooCold: false,
+        thermalTransferMode: true,
+        formatsInBuffer: 0,
+        labelLengthDots: 200,
+      },
+    };
+    expect(describeLiveStatus(ready).level).toBe("ready");
+    expect(describeLiveStatus(ready).summary).toContain("ribbon OK");
+
+    const ribbonFault: PrinterStatusResponse = {
+      ...ready,
+      liveStatus: { ...ready.liveStatus!, ribbonOut: true, paused: true },
+    };
+    expect(describeLiveStatus(ribbonFault).level).toBe("problem");
+    expect(describeLiveStatus(ribbonFault).alerts).toEqual([
+      "Out of ribbon",
+      "Printer is paused",
+    ]);
+
+    const oneWay: PrinterStatusResponse = {
+      ...ready,
+      twoWaySupported: false,
+      identity: null,
+      liveStatus: null,
+    };
+    expect(describeLiveStatus(oneWay).level).toBe("ready");
+    expect(describeLiveStatus(oneWay).summary).toContain("Online");
   });
 });

@@ -5,13 +5,19 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Crosshair from "@lucide/svelte/icons/crosshair";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import Flame from "@lucide/svelte/icons/flame";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
+  import Play from "@lucide/svelte/icons/play";
   import PrinterIcon from "@lucide/svelte/icons/printer";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import Wifi from "@lucide/svelte/icons/wifi";
   import { api } from "../../api/client";
   import { isOn } from "../../lib/features.svelte";
   import {
+    describeLiveStatus,
     describeStock,
     maxVerticalOffsetMm,
     mediaTypeLabels,
@@ -19,7 +25,9 @@
     sampleFitForStock,
     type LabelKind,
     type LabelStockDetails,
+    type PrinterAction,
     type PrinterDetails,
+    type PrinterStatusResponse,
     type SampleFitTier,
   } from "../../lib/printing";
 
@@ -38,10 +46,17 @@
   } = $props();
 
   let busy = $state("");
+  let liveStatus = $state<PrinterStatusResponse | null>(null);
+  let sweepLevels = $state<number[]>([]);
   let log = $state<
     Array<{ id: number; ok: boolean; step: string; message: string }>
   >([]);
   let seq = 0;
+
+  const isZpl = $derived(printer.language === "Zpl");
+  const statusSummary = $derived(
+    liveStatus ? describeLiveStatus(liveStatus) : null,
+  );
 
   const maxY = $derived(
     maxVerticalOffsetMm(printer.language, printer.dotsPerInch),
@@ -128,29 +143,69 @@
     log = [{ id: seq, ok, step, message }, ...log].slice(0, 6);
   }
 
-  async function runPing() {
-    busy = "ping";
+  async function runStatusCheck() {
+    busy = "status";
     try {
-      const { data, response, error } = await api.POST(
-        "/api/printers/{id}/ping",
+      const { data, response, error } = await api.GET(
+        "/api/printers/{id}/status",
         { params: { path: { id: printer.id } } },
       );
       if (response.ok && data) {
+        liveStatus = data;
+        const parsed = describeLiveStatus(data);
+        const modelText = data.identity?.model
+          ? `${data.identity.model}${data.identity.firmware ? ` (${data.identity.firmware})` : ""} · `
+          : "";
         addLog(
-          "Connection check",
-          true,
-          `Online at ${data.resolvedAddress || printer.address}:${printer.port} (${data.latencyMs} ms). No label used.`,
+          "Live printer status",
+          parsed.level !== "problem",
+          `${modelText}${parsed.summary}`,
         );
       } else {
+        liveStatus = null;
         const code = (error as { problem?: string } | undefined)?.problem ?? "";
         addLog(
-          "Connection check",
+          "Live printer status",
           false,
           printProblems[code] ?? "That printer did not answer.",
         );
       }
     } catch {
-      addLog("Connection check", false, "Could not reach the server.");
+      addLog("Live printer status", false, "Could not reach the server.");
+    } finally {
+      busy = "";
+    }
+  }
+
+  async function runAction(
+    action: PrinterAction,
+    label: string,
+    successText: string,
+  ) {
+    busy = `action-${action}`;
+    try {
+      const { data, response, error } = await api.POST(
+        "/api/printers/{id}/action",
+        {
+          params: { path: { id: printer.id } },
+          body: { action },
+        },
+      );
+      if (response.ok && data) {
+        if (action === "DarknessSweep" && data.levels?.length) {
+          sweepLevels = data.levels.map((value) => Number(value));
+        }
+        addLog(label, true, successText);
+      } else {
+        const code = (error as { problem?: string } | undefined)?.problem ?? "";
+        addLog(
+          label,
+          false,
+          printProblems[code] ?? `Could not run ${label.toLowerCase()}.`,
+        );
+      }
+    } catch {
+      addLog(label, false, "Could not reach the server.");
     } finally {
       busy = "";
     }
@@ -405,20 +460,44 @@
     <div class="step-card">
       <div class="step-title">
         <span class="step-num">1</span>
-        <strong>Check connection</strong>
+        <strong>Live status and connection</strong>
       </div>
       <p class="muted">
-        Verifies TCP port {printer.port} at {printer.address} without feeding a label.
+        {#if isZpl}
+          Queries {printer.address}:{printer.port} via ZPL (~HI / ~HS) for model,
+          firmware, ribbon, media and pause state without feeding a label.
+        {:else}
+          Verifies TCP port {printer.port} at {printer.address} without feeding a
+          label.
+        {/if}
       </p>
       <button
         type="button"
         class="secondary"
         disabled={!!busy}
-        onclick={runPing}
+        onclick={runStatusCheck}
       >
         <Wifi size={15} aria-hidden="true" />
-        {busy === "ping" ? "Checking…" : "Check connection (0 labels)"}
+        {busy === "status" ? "Checking…" : "Check live status (0 labels)"}
       </button>
+      {#if liveStatus && statusSummary}
+        <div
+          class="live-readout"
+          class:live-warn={statusSummary.level === "warn"}
+          class:live-problem={statusSummary.level === "problem"}
+          role="status"
+        >
+          {#if liveStatus.identity?.model}
+            <strong>
+              {liveStatus.identity.model}
+              {#if liveStatus.identity.dotsPerInch}
+                ({liveStatus.identity.dotsPerInch} dpi)
+              {/if}
+            </strong>
+          {/if}
+          <span>{statusSummary.summary}</span>
+        </div>
+      {/if}
     </div>
 
     <div class="step-card">
@@ -550,7 +629,47 @@
           >
             Darker (+2)
           </button>
+          <button
+            type="button"
+            class="secondary small-button"
+            disabled={!!busy}
+            onclick={() =>
+              void runAction(
+                "DarknessSweep",
+                "Darkness sweep",
+                "Sent 5 stepped darkness labels with a rub-test bar and QR code. Pick the sharpest smudge-proof number below.",
+              )}
+          >
+            <Flame size={14} aria-hidden="true" />
+            {busy === "action-DarknessSweep"
+              ? "Sending…"
+              : "Darkness sweep (5 labels)"}
+          </button>
         </div>
+
+        {#if sweepLevels.length > 0}
+          <div
+            class="nudge-group"
+            role="group"
+            aria-label="Save darkness from sweep"
+          >
+            <span class="muted darkness-readout">Save best darkness:</span>
+            {#each sweepLevels as level (level)}
+              <button
+                type="button"
+                class="secondary small-button"
+                disabled={!!busy}
+                onclick={() =>
+                  void nudge(
+                    { darkness: level },
+                    `Saved darkness ${level} from darkness sweep.`,
+                  )}
+              >
+                Save {level}
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
     </div>
 
@@ -587,6 +706,79 @@
             <span class="muted sample-btn-hint">{item.fit.hint}</span>
           </button>
         {/each}
+      </div>
+    </div>
+
+    <div class="step-card step-wide">
+      <div class="step-title">
+        <strong>Remote printer controls</strong>
+      </div>
+      <p class="muted">
+        {#if isZpl}
+          Send Zebra ZPL maintenance commands without walking over to the
+          printer.
+        {:else}
+          Print the printer's own built-in hardware self-test card.
+        {/if}
+      </p>
+      <div class="nudge-group">
+        {#if isZpl}
+          <button
+            type="button"
+            class="secondary small-button"
+            disabled={!!busy}
+            onclick={() =>
+              void runAction(
+                "Resume",
+                "Resume printer",
+                "Sent ~PS to unpause the printer.",
+              )}
+          >
+            <Play size={14} aria-hidden="true" /> Resume / unpause
+          </button>
+          <button
+            type="button"
+            class="secondary small-button"
+            disabled={!!busy}
+            onclick={() =>
+              void runAction(
+                "CancelQueue",
+                "Clear print queue",
+                "Sent ~JA to cancel all formats queued in printer memory.",
+              )}
+          >
+            <Trash2 size={14} aria-hidden="true" /> Clear print queue
+          </button>
+          <button
+            type="button"
+            class="secondary small-button"
+            disabled={!!busy}
+            onclick={() =>
+              void runAction(
+                "SaveDefaults",
+                "Save to printer memory",
+                "Saved current darkness, speed, sensor mode and offsets to Zebra non-volatile flash (^JUS).",
+              )}
+          >
+            <HardDrive size={14} aria-hidden="true" /> Save settings to printer
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="secondary small-button"
+          disabled={!!busy}
+          onclick={() =>
+            void runAction(
+              "PrintConfig",
+              isZpl ? "Zebra configuration label" : "Printer self-test",
+              isZpl
+                ? "Sent ~WC to print Zebra's internal configuration and sensor readout."
+                : "Sent SELFTEST to print the printer's hardware self-test.",
+            )}
+        >
+          <FileText size={14} aria-hidden="true" />
+          {isZpl ? "Print Zebra config (~WC)" : "Print self-test"}
+        </button>
       </div>
     </div>
   </div>
@@ -848,5 +1040,29 @@
 
   .log-ok {
     color: var(--success);
+  }
+
+  .live-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius);
+    background: var(--growing-surface);
+    border: 1px solid var(--growing-border);
+    color: var(--growing-tag-text);
+    font-size: 0.84rem;
+  }
+
+  .live-warn {
+    background: var(--callout-warm);
+    border-color: var(--callout-warm-border);
+    color: var(--warning);
+  }
+
+  .live-problem {
+    background: var(--callout-problem);
+    border-color: var(--callout-problem-border);
+    color: var(--problem);
   }
 </style>

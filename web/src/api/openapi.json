@@ -5739,6 +5739,45 @@
         }
       }
     },
+    "/api/printers/identify": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterStatusResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/printers/{id}/ping": {
       "post": {
         "tags": [
@@ -5779,6 +5818,46 @@
         }
       }
     },
+    "/api/printers/{id}/status": {
+      "get": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterStatusResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/printers/{id}/calibrate": {
       "post": {
         "tags": [
@@ -5796,6 +5875,56 @@
           }
         ],
         "responses": {
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/printers/{id}/action": {
+      "post": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterActionResponse"
+                }
+              }
+            }
+          },
           "502": {
             "description": "Bad Gateway",
             "content": {
@@ -13650,6 +13779,29 @@
           }
         }
       },
+      "IdentifyAddressRequest": {
+        "required": [
+          "address",
+          "port"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "language": {
+            "$ref": "#/components/schemas/PrinterLanguage"
+          }
+        }
+      },
       "ImportField": {
         "required": [
           "key",
@@ -20023,6 +20175,52 @@
           }
         }
       },
+      "PrinterAction": {
+        "enum": [
+          "Resume",
+          "CancelQueue",
+          "PrintConfig",
+          "SaveDefaults",
+          "DarknessSweep"
+        ]
+      },
+      "PrinterActionRequest": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/PrinterAction"
+          }
+        }
+      },
+      "PrinterActionResponse": {
+        "required": [
+          "action",
+          "levels"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/PrinterAction"
+          },
+          "levels": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        }
+      },
       "PrinterAdded": {
         "required": [
           "id"
@@ -20368,6 +20566,56 @@
             ],
             "format": "int32",
             "default": 104
+          }
+        }
+      },
+      "PrinterStatusResponse": {
+        "required": [
+          "online",
+          "latencyMs",
+          "resolvedAddress",
+          "twoWaySupported",
+          "identity",
+          "liveStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "online": {
+            "type": "boolean"
+          },
+          "latencyMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resolvedAddress": {
+            "type": "string"
+          },
+          "twoWaySupported": {
+            "type": "boolean"
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZplHostIdentity"
+              }
+            ]
+          },
+          "liveStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZplLiveStatus"
+              }
+            ]
           }
         }
       },
@@ -25573,6 +25821,92 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ZplHostIdentity": {
+        "required": [
+          "model",
+          "firmware",
+          "dotsPerInch",
+          "memory"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "firmware": {
+            "type": "string"
+          },
+          "dotsPerInch": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memory": {
+            "type": "string"
+          }
+        }
+      },
+      "ZplLiveStatus": {
+        "required": [
+          "paperOut",
+          "paused",
+          "headOpen",
+          "ribbonOut",
+          "bufferFull",
+          "headTooHot",
+          "headTooCold",
+          "thermalTransferMode",
+          "formatsInBuffer",
+          "labelLengthDots"
+        ],
+        "type": "object",
+        "properties": {
+          "paperOut": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "headOpen": {
+            "type": "boolean"
+          },
+          "ribbonOut": {
+            "type": "boolean"
+          },
+          "bufferFull": {
+            "type": "boolean"
+          },
+          "headTooHot": {
+            "type": "boolean"
+          },
+          "headTooCold": {
+            "type": "boolean"
+          },
+          "thermalTransferMode": {
+            "type": "boolean"
+          },
+          "formatsInBuffer": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "labelLengthDots": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       }

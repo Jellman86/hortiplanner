@@ -28,8 +28,11 @@ internal static partial class PrinterEndpoints
         printers.MapPatch("/{id:guid}/labels", SetLabelsAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapDelete("/{id:guid}", RemoveAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/ping", PingAddressAsync).Produces<PrinterPingResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
+        printers.MapPost("/identify", IdentifyAddressAsync).Produces<PrinterStatusResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/ping", PingSavedAsync).Produces<PrinterPingResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
+        printers.MapGet("/{id:guid}/status", StatusAsync).Produces<PrinterStatusResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/calibrate", CalibrateAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
+        printers.MapPost("/{id:guid}/action", ActionAsync).Produces<PrinterActionResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/test", TestAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).Produces<PrintProblem>(StatusCodes.Status422UnprocessableEntity);
     }
@@ -235,6 +238,153 @@ internal static partial class PrinterEndpoints
         }
 
         return ToPingResult(await connection.PingAsync(printer.Address, printer.Port, cancellationToken));
+    }
+
+    private static async Task<IResult> IdentifyAddressAsync(IdentifyAddressRequest request, IConfiguration configuration, PrinterConnection connection, CancellationToken cancellationToken)
+    {
+        if (!IsAddressPortSensible(request.Address, request.Port, configuration) || !Enum.IsDefined(request.Language))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        return await QueryStatusResultAsync(request.Address.Trim(), request.Port, request.Language, connection, cancellationToken);
+    }
+
+    private static async Task<IResult> StatusAsync(Guid id, HortiplannerDbContext db, PrinterConnection connection, CancellationToken cancellationToken)
+    {
+        if (await db.Printers.AsNoTracking().FirstOrDefaultAsync(printer => printer.Id == id, cancellationToken) is not { } printer)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return await QueryStatusResultAsync(printer.Address, printer.Port, printer.Language, connection, cancellationToken);
+    }
+
+    private static async Task<IResult> QueryStatusResultAsync(string address, int port, PrinterLanguage language, PrinterConnection connection, CancellationToken cancellationToken)
+    {
+        if (language != PrinterLanguage.Zpl)
+        {
+            var ping = await connection.PingAsync(address, port, cancellationToken);
+            if (ping.Outcome != PrintOutcome.Sent)
+            {
+                return ToPingResult(ping);
+            }
+
+            return TypedResults.Ok(new PrinterStatusResponse(
+                Online: true,
+                LatencyMs: ping.LatencyMs ?? 0,
+                ResolvedAddress: ping.ResolvedAddress ?? string.Empty,
+                TwoWaySupported: false,
+                Identity: null,
+                LiveStatus: null));
+        }
+
+        var query = await connection.QueryAsync(address, port, PrinterCommands.IdentifyAndStatus(), expectedFrames: 4, cancellationToken);
+        if (query.Outcome != PrintOutcome.Sent)
+        {
+            return query.Outcome switch
+            {
+                PrintOutcome.NotFound => Problem("not-found"),
+                PrintOutcome.NotAllowed => Problem("not-allowed"),
+                _ => Problem("unreachable"),
+            };
+        }
+
+        var (identity, liveStatus) = ZplStatusParser.Parse(query.Response);
+        return TypedResults.Ok(new PrinterStatusResponse(
+            Online: true,
+            LatencyMs: query.LatencyMs,
+            ResolvedAddress: query.ResolvedAddress,
+            TwoWaySupported: identity is not null || liveStatus is not null,
+            Identity: identity,
+            LiveStatus: liveStatus));
+    }
+
+    private static async Task<IResult> ActionAsync(
+        Guid id,
+        PrinterActionRequest request,
+        HortiplannerDbContext db,
+        LabelPrinter renderer,
+        PrinterConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(request.Action))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (await db.Printers.AsNoTracking().FirstOrDefaultAsync(printer => printer.Id == id, cancellationToken) is not { } printer)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var stock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
+        var options = EffectiveOptions(printer, stock);
+
+        if (request.Action == PrinterAction.DarknessSweep)
+        {
+            return await SendDarknessSweepAsync(printer, stock, options, db, renderer, connection, cancellationToken);
+        }
+
+        var command = PrinterCommands.ControlAction(printer.Language, request.Action, printer.DotsPerInch, options);
+        if (command is null)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var outcome = await connection.SendAsync(printer.Address, printer.Port, command, cancellationToken);
+        return outcome == PrintOutcome.Sent
+            ? TypedResults.Ok(new PrinterActionResponse(request.Action, null))
+            : ToSendResult(outcome);
+    }
+
+    private static async Task<IResult> SendDarknessSweepAsync(
+        Printer printer,
+        LabelStock? stock,
+        PrinterJobOptions options,
+        HortiplannerDbContext db,
+        LabelPrinter renderer,
+        PrinterConnection connection,
+        CancellationToken cancellationToken)
+    {
+        var fallbackKind = printer.Labels.Length > 0 ? Enum.Parse<LabelKind>(printer.Labels[0]) : LabelKind.PlantLabel;
+        var style = (await LabelSettings.LoadAsync(db, fallbackKind, cancellationToken)).Style;
+        var widthMm = stock?.WidthMm ?? style.WidthMm;
+        var heightMm = stock?.HeightMm ?? style.HeightMm;
+        var safeLeft = stock?.UnprintableLeftMm ?? style.UnprintableLeftMm;
+        var safeRight = stock?.UnprintableRightMm ?? style.UnprintableRightMm;
+        var safeTop = stock?.UnprintableTopMm ?? style.UnprintableTopMm;
+        var safeBottom = stock?.UnprintableBottomMm ?? style.UnprintableBottomMm;
+        var levels = PrinterCommands.DarknessSweepLevels(printer.Language, options.Darkness);
+
+        using var stream = new MemoryStream();
+        foreach (var level in levels)
+        {
+            var info = new
+            {
+                heading = string.Create(CultureInfo.InvariantCulture, $"DARKNESS {level}"),
+                sample = string.Create(CultureInfo.InvariantCulture, $"Lavender 'Hidcote' · £4.50 · {printer.DotsPerInch} dpi"),
+                safeLeft,
+                safeRight,
+                safeTop,
+                safeBottom,
+            };
+            var picture = await renderer.RenderDarknessSweepAsync(
+                widthMm,
+                heightMm,
+                printer.DotsPerInch,
+                info,
+                string.Create(CultureInfo.InvariantCulture, $"HP-TEST-D{level}"),
+                cancellationToken);
+            var stepOptions = options with { Darkness = level };
+            var bytes = PrinterCommands.For(printer.Language, LabelBitmap.FromPng(picture), copies: 1, printer.DotsPerInch, stepOptions);
+            stream.Write(bytes);
+        }
+
+        var outcome = await connection.SendAsync(printer.Address, printer.Port, stream.ToArray(), cancellationToken);
+        return outcome == PrintOutcome.Sent
+            ? TypedResults.Ok(new PrinterActionResponse(PrinterAction.DarknessSweep, levels))
+            : ToSendResult(outcome);
     }
 
     private static IResult ToPingResult(PrinterPingResult ping) => ping.Outcome switch
@@ -509,7 +659,21 @@ internal static partial class PrinterEndpoints
 
     internal sealed record PingAddressRequest(string Address, int Port);
 
+    internal sealed record IdentifyAddressRequest(string Address, int Port, PrinterLanguage Language = PrinterLanguage.Zpl);
+
     internal sealed record PrinterPingResponse(int LatencyMs, string ResolvedAddress);
+
+    internal sealed record PrinterStatusResponse(
+        bool Online,
+        int LatencyMs,
+        string ResolvedAddress,
+        bool TwoWaySupported,
+        ZplHostIdentity? Identity,
+        ZplLiveStatus? LiveStatus);
+
+    internal sealed record PrinterActionRequest(PrinterAction Action);
+
+    internal sealed record PrinterActionResponse(PrinterAction Action, int[]? Levels);
 
     internal sealed record TestPrintRequest(
         LabelKind? Kind = null,
