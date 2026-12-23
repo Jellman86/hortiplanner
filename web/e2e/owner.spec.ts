@@ -629,12 +629,15 @@ test("the owner sets up the nursery and staff can sign in", async ({
 
   // A network label printer; a test print to the server's own address is refused.
   await openSettings(page, "Printers");
-  await page.getByLabel("Name", { exact: true }).fill("Potting shed");
+  await button(page, "Set up a printer").click();
+  await page.getByLabel("Printer name").fill("Potting shed");
+  await button(page, "Continue").click();
   await page.getByLabel("IP address or network name").fill("127.0.0.1");
+  await button(page, "Continue").click();
   await page.getByLabel("Place labels").check();
-  await button(page, "Add this printer").click();
+  await button(page, "Save printer").click();
   await expect(page.getByText("Potting shed saved.")).toBeVisible();
-  await button(page, "Test print").click();
+  await button(page, "Test label").click();
   await expect(page.getByText("belongs to the server itself")).toBeVisible();
   await expectAccessible(page, "Printers");
   await leaveManage(page);

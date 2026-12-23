@@ -6,11 +6,14 @@
   import { withCopies } from "../lib/labels";
   import {
     labelOf,
+    labelStyles,
     printers,
     printProblems,
+    stockMismatchWarning,
     type LabelKind,
     type PrinterDetails,
   } from "../lib/printing";
+  import type { Schemas } from "../lib/types";
 
   // Prints a label, or several copies: straight to the nursery's printer for that label if it has one, or as a PDF.
   let {
@@ -28,19 +31,24 @@
 
   let copies = $state(1);
   let choices = $state<PrinterDetails[]>([]);
+  let styles = $state<Record<string, Schemas["LabelStyle"]>>({});
   let chosenId = $state("");
   let sending = $state(false);
   let outcome = $state<{ ok: boolean; message: string } | null>(null);
 
   const what = $derived(labelOf(href, kind));
   const chosen = $derived(choices.find((printer) => printer.id === chosenId));
+  const mismatch = $derived(
+    chosen && what ? stockMismatchWarning(chosen, styles[what.kind]) : "",
+  );
 
   onMount(() => {
-    void printers().then((all) => {
+    void Promise.all([printers(), labelStyles()]).then(([all, savedStyles]) => {
       choices = all.filter(
         (printer) => what && printer.labels.includes(what.kind),
       );
       chosenId = choices[0]?.id ?? "";
+      styles = savedStyles;
     });
   });
 
@@ -124,12 +132,17 @@
         <label>
           On <select bind:value={chosenId}>
             {#each choices as printer (printer.id)}
-              <option value={printer.id}>{printer.name}</option>
+              <option value={printer.id}>
+                {printer.name}{printer.loadedStock
+                  ? ` (${printer.loadedStock.name})`
+                  : ""}
+              </option>
             {/each}
           </select>
         </label>
       {:else}
-        It will print on {chosen.name}.
+        It will print on {chosen.name}{#if chosen.loadedStock}
+          ({chosen.loadedStock.name}){/if}.
       {/if}
       <a
         class="small-button"
@@ -140,6 +153,9 @@
         <FileDown size={16} aria-hidden="true" /> Open the PDF instead
       </a>
     </span>
+    {#if mismatch}
+      <span class="caution" role="status">{mismatch}</span>
+    {/if}
   {/if}
   {#if outcome}
     <span class={outcome.ok ? "muted" : "problem"} role="status">

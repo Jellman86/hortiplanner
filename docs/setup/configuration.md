@@ -75,10 +75,10 @@ Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP
 
 ## Printing and labels
 
-Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm and package passports to 100 × 150 mm. Direct printing handles a single page. If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
+Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's native DPI (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
 
-- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Configure label and bench card dimensions under **Settings** > **Labels**.
-- **Network thermal printers (ZPL and TSPL):** Add raw TCP thermal printers (typically port `9100`) under **Settings** > **Printers** so container and plant labels print directly from the bench.
+- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Configure label sizes, stock roll links, soil-tip safe margins, and drag-and-drop field ordering directly inside a visual representation of the physical label stock under **Settings** > **Labels**.
+- **Network thermal printers and label stock (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the 3-step setup wizard, Label stock rolls (with Bluepoint stick-in soil-tip safe zones and waterproof pot sticker presets), drag-and-drop label routing, and a 4-step stock-aware **Test bench** (live TCP connection check, remote sensor calibration `~JC` / `GAPDETECT` / `BLINEDETECT`, alignment ruler with live X/Y offset and darkness nudges, and sample prints sized to the loaded roll).
 
 ## Maps and greenhouse sensors
 

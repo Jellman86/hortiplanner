@@ -31,6 +31,26 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             asPicture ? 1 : copies,
             cancellationToken);
 
+    /// <summary>Renders a calibration and alignment ruler label at the printer's native DPI.</summary>
+    public async Task<byte[]> RenderAlignmentGridAsync(int widthMm, int heightMm, int dotsPerInch, object gridInfo, CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-align-");
+        try
+        {
+            var template = Path.Join(directory.FullName, "align.typ");
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync("AlignmentGrid", cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(gridInfo), cancellationToken);
+
+            var file = Path.Join(directory.FullName, "align.png");
+            await RunTypstAsync(new Output("png", widthMm, heightMm, dotsPerInch), directory.FullName, template, file, cancellationToken);
+            return await File.ReadAllBytesAsync(file, cancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// Labels laid out on A4 sticker sheets for an ordinary printer: each is drawn by its own design at the size of
     /// one sticker, then placed on the sheet's grid, starting at any sticker so part-used sheets can be finished.
@@ -113,6 +133,11 @@ internal sealed class LabelPrinter(IConfiguration configuration)
                     showBotanical = style.ShowBotanical,
                     showPrice = style.ShowPrice,
                     showCare = style.ShowCare,
+                    safeLeft = style.UnprintableLeftMm,
+                    safeRight = style.UnprintableRightMm,
+                    safeTop = style.UnprintableTopMm,
+                    safeBottom = style.UnprintableBottomMm,
+                    fieldOrder = kind is LabelKind.PlantPassport or LabelKind.PackagePassport ? null : style.FieldOrder,
                 },
             };
 
@@ -210,6 +235,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
     {
         var width = size.WidthMm.ToString(CultureInfo.InvariantCulture);
         var height = size.HeightMm.ToString(CultureInfo.InvariantCulture);
+        var dpi = (size.PixelsPerInch ?? 300).ToString(CultureInfo.InvariantCulture);
 
         var start = new ProcessStartInfo(configuration["Typst:Path"] ?? "typst")
         {
@@ -225,6 +251,7 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             "--ignore-system-fonts",
             "--input", $"width={width}",
             "--input", $"height={height}",
+            "--input", $"dpi={dpi}",
             .. size.IsPdf ? Array.Empty<string>() : ["--format", size.Format],
             .. size.PixelsPerInch is { } ppi ? ["--ppi", ppi.ToString(CultureInfo.InvariantCulture)] : Array.Empty<string>(),
             .. size.Pages is { } pages ? ["--pages", pages] : Array.Empty<string>(),
