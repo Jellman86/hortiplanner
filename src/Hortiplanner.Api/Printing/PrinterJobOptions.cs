@@ -2,9 +2,9 @@ namespace Hortiplanner.Api.Printing;
 
 /// <summary>Per-job printer hardware settings applied when encoding ZPL or TSPL commands.</summary>
 internal sealed record PrinterJobOptions(
-    PrinterPrintMethod PrintMethod = PrinterPrintMethod.ThermalTransfer,
-    PrinterMediaType MediaType = PrinterMediaType.Gap,
-    decimal GapMm = 2m,
+    PrinterPrintMethod? PrintMethod = null,
+    PrinterMediaType? MediaType = null,
+    decimal? GapMm = null,
     int? Darkness = null,
     int? SpeedIps = null,
     decimal OffsetXMm = 0m,

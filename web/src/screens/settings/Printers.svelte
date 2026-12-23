@@ -8,12 +8,13 @@
   import Wifi from "@lucide/svelte/icons/wifi";
   import X from "@lucide/svelte/icons/x";
   import { isOn } from "../../lib/features.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
   import {
     describeStock,
     forgetLabelStocks,
     forgetPrinters,
+    maxVerticalOffsetMm,
     mediaTypeLabels,
     printableKinds,
     printMethodLabels,
@@ -34,12 +35,13 @@
   let list = $state<PrinterDetails[]>([]);
   let stocks = $state<LabelStockDetails[]>([]);
   let wizardOpen = $state(false);
+  let wizardAnchor = $state<HTMLDivElement | null>(null);
   let editingPrinter = $state<PrinterDetails | null>(null);
   let tuningId = $state<string | null>(null);
   let tuning = $state<{
-    printMethod: PrinterPrintMethod;
-    mediaType: PrinterMediaType;
-    gapMm: number;
+    printMethod: PrinterPrintMethod | "";
+    mediaType: PrinterMediaType | "";
+    gapMm: number | null;
     darkness: number | null;
     speedIps: number | null;
     offsetXMm: number;
@@ -84,6 +86,9 @@
     wizardOpen = true;
     saved = "";
     problem = "";
+    void tick().then(() =>
+      wizardAnchor?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   }
 
   function openEditWizard(printer: PrinterDetails) {
@@ -92,6 +97,9 @@
     tuningId = null;
     saved = "";
     problem = "";
+    void tick().then(() =>
+      wizardAnchor?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   }
 
   async function handleWizardSaved(message: string) {
@@ -117,9 +125,12 @@
 
     tuningId = printer.id;
     tuning = {
-      printMethod: printer.printMethod ?? "ThermalTransfer",
-      mediaType: printer.mediaType ?? "Gap",
-      gapMm: Number(printer.gapMm ?? 2),
+      printMethod: printer.printMethod ?? "",
+      mediaType: printer.mediaType ?? "",
+      gapMm:
+        printer.gapMm === null || printer.gapMm === undefined
+          ? null
+          : Number(printer.gapMm),
       darkness:
         printer.darkness === null || printer.darkness === undefined
           ? null
@@ -143,6 +154,8 @@
 
     busyId = printer.id;
     problem = "";
+    const maxY = maxVerticalOffsetMm(printer.language, printer.dotsPerInch);
+    const maxDarkness = printer.language === "Tspl" ? 15 : 30;
     await attempt(async () => {
       const { response } = await api.PUT("/api/printers/{id}", {
         params: { path: { id: printer.id } },
@@ -154,15 +167,24 @@
           dotsPerInch: printer.dotsPerInch,
           labels: [...printer.labels],
           loadedStockId: printer.loadedStockId ?? null,
-          printMethod: tuning!.printMethod,
-          mediaType: tuning!.mediaType,
-          gapMm: Number(tuning!.gapMm),
+          printMethod: tuning!.printMethod || null,
+          mediaType: tuning!.mediaType || null,
+          gapMm:
+            tuning!.gapMm === null ||
+            tuning!.gapMm === undefined ||
+            String(tuning!.gapMm) === ""
+              ? null
+              : Number(tuning!.gapMm),
           darkness:
-            tuning!.darkness === null || String(tuning!.darkness) === ""
+            tuning!.darkness === null ||
+            tuning!.darkness === undefined ||
+            String(tuning!.darkness) === ""
               ? null
               : Number(tuning!.darkness),
           speedIps:
-            tuning!.speedIps === null || String(tuning!.speedIps) === ""
+            tuning!.speedIps === null ||
+            tuning!.speedIps === undefined ||
+            String(tuning!.speedIps) === ""
               ? null
               : Number(tuning!.speedIps),
           offsetXMm: Number(tuning!.offsetXMm),
@@ -183,8 +205,7 @@
       } else {
         results[printer.id] = {
           ok: false,
-          message:
-            "Check those tuning numbers (offsets between -25 and +25 mm, darkness 0 to 30, speed 1 to 12).",
+          message: `Check those tuning numbers (X offset -25 to +25 mm, Y offset -${maxY} to +${maxY} mm, darkness 0 to ${maxDarkness}, speed 1 to 12).`,
         };
       }
     }, setProblem);
@@ -420,11 +441,11 @@
 <main class="stack">
   <div class="page-head">
     <div>
-      <h1>Printers & label stock</h1>
+      <h1>Printers</h1>
       <p class="muted">
-        Set up network thermal printers, keep track of which roll is loaded, and
-        drag labels or stock rolls straight onto a printer. Every label can
-        still be printed as a PDF at any time.
+        Set up network thermal printers, keep track of which stock roll is
+        loaded, and assign labels to each printer. Every label can still be
+        printed as a PDF at any time.
       </p>
     </div>
     <div class="row">
@@ -441,33 +462,33 @@
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
   {#if wizardOpen}
-    <PrinterWizard
-      {stocks}
-      editing={editingPrinter}
-      onSaved={handleWizardSaved}
-      onCancel={() => {
-        wizardOpen = false;
-        editingPrinter = null;
-      }}
-    />
+    <div bind:this={wizardAnchor}>
+      <PrinterWizard
+        {stocks}
+        editing={editingPrinter}
+        onSaved={handleWizardSaved}
+        onCancel={() => {
+          wizardOpen = false;
+          editingPrinter = null;
+        }}
+      />
+    </div>
   {/if}
 
   <section class="card stack tight routing-tray" aria-label="Label routing">
     <div class="routing-head">
-      <strong>Drag labels onto a printer</strong>
+      <strong>Assign labels to a printer</strong>
       <span class="muted">
-        Drag any label pill onto a printer card below, or drop it on Print as
-        PDF. You can also assign labels with the buttons on each card.
+        On a computer, drag any label pill onto a printer card below or onto
+        Print as PDF. On a phone or keyboard, use the assign menu on each
+        printer card.
       </span>
     </div>
-    <div class="chip-row">
+    <ul class="chip-row chip-list">
       {#each visibleKinds as item (item.kind)}
-        <div
+        <li
           class="label-chip"
           draggable="true"
-          role="button"
-          tabindex="0"
-          aria-label="Drag {item.label} onto a printer"
           ondragstart={(event) => {
             event.dataTransfer?.setData("application/x-horti-label", item.kind);
             event.dataTransfer?.setData("text/plain", `label:${item.kind}`);
@@ -480,9 +501,9 @@
         >
           <GripVertical size={14} aria-hidden="true" />
           <span>{item.label}</span>
-        </div>
+        </li>
       {/each}
-    </div>
+    </ul>
   </section>
 
   <section class="printer-grid" aria-label="Network printers">
@@ -510,9 +531,9 @@
             <div class="muted printer-spec">
               {printer.address}:{printer.port} · {printer.language.toUpperCase()}
               · {printer.dotsPerInch} dpi ·
-              {printer.printMethod === "DirectThermal"
-                ? "Direct thermal"
-                : "Thermal transfer"}
+              {printer.printMethod
+                ? printMethodLabels[printer.printMethod]
+                : "Printer's own method"}
             </div>
           </div>
           <div class="row">
@@ -614,7 +635,10 @@
         </div>
 
         <div class="muted tuning-summary">
-          Sensor: {printer.mediaType ?? "Gap"} ({printer.gapMm ?? 2} mm) · Darkness:
+          Sensor: {printer.mediaType
+            ? mediaTypeLabels[printer.mediaType]
+            : "printer default"}{#if printer.gapMm !== null && printer.gapMm !== undefined}
+            ({printer.gapMm} mm){/if} · Darkness:
           {printer.darkness ?? "printer default"} · Speed:
           {printer.speedIps ? `${printer.speedIps} ips` : "printer default"} · Offset:
           {printer.offsetXMm ?? 0} / {printer.offsetYMm ?? 0} mm
@@ -663,15 +687,20 @@
         {/if}
 
         {#if tuningId === printer.id && tuning}
+          {@const maxY = maxVerticalOffsetMm(
+            printer.language,
+            printer.dotsPerInch,
+          )}
           <form
             class="tuning-panel stack tight"
             onsubmit={(event) => saveTuning(printer, event)}
           >
-            <strong>Hardware calibration & alignment</strong>
+            <strong>Hardware calibration and alignment</strong>
             <div class="field-grid">
               <label>
                 Print method
                 <select bind:value={tuning.printMethod}>
+                  <option value="">Leave printer's own setting</option>
                   {#each Object.entries(printMethodLabels) as [value, text] (value)}
                     <option {value}>{text}</option>
                   {/each}
@@ -680,6 +709,7 @@
               <label>
                 Media sensor
                 <select bind:value={tuning.mediaType}>
+                  <option value="">Leave printer's own setting</option>
                   {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
                     <option {value}>{text}</option>
                   {/each}
@@ -715,10 +745,11 @@
                   min="0"
                   max="25"
                   bind:value={tuning.gapMm}
+                  placeholder="Default"
                 />
               </label>
               <label>
-                X offset (mm)
+                X offset (mm, + moves right)
                 <input
                   type="number"
                   step="0.5"
@@ -728,12 +759,12 @@
                 />
               </label>
               <label>
-                Y offset (mm)
+                Y offset (mm, + moves down, ±{maxY})
                 <input
                   type="number"
                   step="0.5"
-                  min="-25"
-                  max="25"
+                  min={-maxY}
+                  max={maxY}
                   bind:value={tuning.offsetYMm}
                 />
               </label>
@@ -769,15 +800,11 @@
       <div class="card stack">
         <strong>No network printers added yet</strong>
         <p class="muted">
-          Press <strong>Set up a printer</strong> to run the 3-step setup wizard (with
-          presets for Zebra ZT230, Zebra desktop, TSC, Citizen and Raspberry Pi bridges).
-          Until a printer is added, every label opens as a PDF.
+          Choose <strong>Set up a printer</strong> at the top of this page to run
+          the 3-step setup wizard (with presets for Zebra ZT230, Zebra desktop, TSC,
+          Citizen and Raspberry Pi bridges). Until a printer is added, every label
+          opens as a PDF.
         </p>
-        <div>
-          <button type="button" onclick={openAddWizard}>
-            <Plus size={16} aria-hidden="true" /> Set up a printer
-          </button>
-        </div>
       </div>
     {/each}
 
@@ -842,9 +869,9 @@
       </li>
       <li>
         <strong>Check the alignment ruler:</strong> make sure all four border
-        lines appear cleanly and any soil-tip dashed box sits over the pointed
-        end. Use <strong>Tune</strong> to nudge X/Y offsets or darkness (around 18
-        to 22 for resin on a Zebra ZT230) and speed (3 to 4 ips).
+        lines appear cleanly and any soil-tip box sits over the pointed end. Use
+        <strong>Tune</strong> to nudge X/Y offsets or darkness (around 18 to 22 for
+        resin on a Zebra ZT230) and speed (3 to 4 ips).
       </li>
     </ol>
   </details>
@@ -875,6 +902,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+  }
+
+  .chip-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
 
   .label-chip {
@@ -917,8 +950,8 @@
     align-items: center;
     justify-content: center;
     padding: 0.15rem;
-    min-height: 1.5rem;
-    min-width: 1.5rem;
+    min-height: 2rem;
+    min-width: 2rem;
     border-radius: 999px;
     background: transparent;
     color: var(--ink);
@@ -927,7 +960,7 @@
 
   .printer-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
     gap: 1rem;
     align-items: start;
   }

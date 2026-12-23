@@ -14153,13 +14153,10 @@ export interface components {
             /** Format: uuid */
             loadedStockId?: null | string;
             loadedStock?: null | components["schemas"]["LabelStockDetails"];
-            printMethod?: components["schemas"]["PrinterPrintMethod"];
-            mediaType?: components["schemas"]["PrinterMediaType"];
-            /**
-             * Format: double
-             * @default 2
-             */
-            gapMm: number | string;
+            printMethod?: null | components["schemas"]["PrinterPrintMethod"];
+            mediaType?: null | components["schemas"]["PrinterMediaType"];
+            /** Format: double */
+            gapMm?: null | number | string;
             /** Format: int32 */
             darkness?: null | number | string;
             /** Format: int32 */
@@ -14210,13 +14207,10 @@ export interface components {
             labels: components["schemas"]["LabelKind"][];
             /** Format: uuid */
             loadedStockId?: null | string;
-            printMethod?: components["schemas"]["PrinterPrintMethod"];
-            mediaType?: components["schemas"]["PrinterMediaType"];
-            /**
-             * Format: double
-             * @default 2
-             */
-            gapMm: number | string;
+            printMethod?: null | components["schemas"]["PrinterPrintMethod"];
+            mediaType?: null | components["schemas"]["PrinterMediaType"];
+            /** Format: double */
+            gapMm?: null | number | string;
             /** Format: int32 */
             darkness?: null | number | string;
             /** Format: int32 */

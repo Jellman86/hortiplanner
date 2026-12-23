@@ -23,8 +23,7 @@ namespace Hortiplanner.Api.Data.Migrations
                 type: "numeric(5,2)",
                 precision: 5,
                 scale: 2,
-                nullable: false,
-                defaultValue: 2m);
+                nullable: true);
 
             migrationBuilder.AddColumn<Guid>(
                 name: "loaded_stock_id",
@@ -43,8 +42,7 @@ namespace Hortiplanner.Api.Data.Migrations
                 name: "media_type",
                 table: "printers",
                 type: "text",
-                nullable: false,
-                defaultValue: "Gap");
+                nullable: true);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "offset_x_mm",
@@ -68,8 +66,7 @@ namespace Hortiplanner.Api.Data.Migrations
                 name: "print_method",
                 table: "printers",
                 type: "text",
-                nullable: false,
-                defaultValue: "ThermalTransfer");
+                nullable: true);
 
             migrationBuilder.AddColumn<int>(
                 name: "rotation",

@@ -29,6 +29,11 @@ internal sealed class LabelBitmap
     public LabelBitmap Rotate(int degrees)
     {
         var angle = ((degrees % 360) + 360) % 360;
+        if (angle is not (0 or 90 or 180 or 270))
+        {
+            throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "Rotation must be 0, 90, 180 or 270.");
+        }
+
         if (angle == 0)
         {
             return this;
@@ -50,8 +55,7 @@ internal sealed class LabelBitmap
                 {
                     90 => (Height - 1 - y, x),
                     180 => (Width - 1 - x, Height - 1 - y),
-                    270 => (y, Width - 1 - x),
-                    _ => throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "Rotation must be 0, 90, 180 or 270."),
+                    _ => (y, Width - 1 - x),
                 };
                 rotated.Dots[ny * rotated.BytesPerRow + nx / 8] |= (byte)(0x80 >> (nx % 8));
             }

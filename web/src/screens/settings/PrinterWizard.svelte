@@ -1,7 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import Wifi from "@lucide/svelte/icons/wifi";
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { isOn } from "../../lib/features.svelte";
   import { api } from "../../api/client";
   import {
@@ -33,7 +33,14 @@
     onCancel: () => void;
   } = $props();
 
-  const stepLabels = ["Printer model", "Network & test", "Stock & labels"];
+  const stepLabels = ["Printer model", "Network and test", "Stock and labels"];
+
+  const filterLabelsForFeatures = (labels: readonly LabelKind[]): LabelKind[] =>
+    labels.filter(
+      (kind) =>
+        (kind !== "PlantPassport" && kind !== "PackagePassport") ||
+        isOn("Passports"),
+    );
 
   const initialForm = (): PrinterRequest =>
     editing
@@ -45,9 +52,9 @@
           dotsPerInch: editing.dotsPerInch,
           labels: [...editing.labels],
           loadedStockId: editing.loadedStockId ?? null,
-          printMethod: editing.printMethod ?? "ThermalTransfer",
-          mediaType: editing.mediaType ?? "Gap",
-          gapMm: editing.gapMm ?? 2,
+          printMethod: editing.printMethod ?? null,
+          mediaType: editing.mediaType ?? null,
+          gapMm: editing.gapMm ?? null,
           darkness: editing.darkness ?? null,
           speedIps: editing.speedIps ?? null,
           offsetXMm: editing.offsetXMm ?? 0,
@@ -61,8 +68,12 @@
           port: 9100,
           language: "Zpl",
           dotsPerInch: 203,
-          labels: ["PlantLabel", "ContainerLabel", "PlantPassport"],
-          loadedStockId: stocks[0]?.id ?? null,
+          labels: filterLabelsForFeatures([
+            "PlantLabel",
+            "ContainerLabel",
+            "PlantPassport",
+          ]),
+          loadedStockId: null,
           printMethod: "ThermalTransfer",
           mediaType: "Gap",
           gapMm: 2,
@@ -75,6 +86,8 @@
         };
 
   let step = $state(0);
+  let headingEl = $state<HTMLHeadingElement | null>(null);
+  let nameTouched = $state(untrack(() => Boolean(editing)));
   let selectedPreset = $state(
     untrack(() => (editing ? "custom" : "zebra-zt230-203")),
   );
@@ -83,6 +96,15 @@
   let pinging = $state(false);
   let pingResult = $state<{ ok: boolean; message: string } | null>(null);
   let saving = $state(false);
+
+  onMount(() => {
+    void tick().then(() => headingEl?.focus());
+  });
+
+  function moveStep(next: number) {
+    step = next;
+    void tick().then(() => headingEl?.focus());
+  }
 
   const visibleKinds = $derived(
     printableKinds.filter(
@@ -102,8 +124,11 @@
     form = {
       ...form,
       ...preset.defaults,
+      name: nameTouched ? form.name : (preset.defaults.name ?? ""),
+      darkness: preset.defaults.darkness ?? null,
+      speedIps: preset.defaults.speedIps ?? null,
       labels: preset.defaults.labels
-        ? [...preset.defaults.labels]
+        ? filterLabelsForFeatures(preset.defaults.labels)
         : form.labels,
     };
   }
@@ -122,7 +147,8 @@
       form.gapMm = chosen.gapMm;
       form.printMethod = chosen.printMethod;
       if (chosen.darkness !== null && chosen.darkness !== undefined) {
-        form.darkness = chosen.darkness;
+        const raw = Number(chosen.darkness);
+        form.darkness = form.language === "Tspl" ? Math.min(15, raw) : raw;
       }
       if (chosen.speedIps !== null && chosen.speedIps !== undefined) {
         form.speedIps = chosen.speedIps;
@@ -183,7 +209,7 @@
         "Enter the printer's IP address or network name (without http://).";
       return;
     }
-    step = Math.min(stepLabels.length - 1, step + 1);
+    moveStep(Math.min(stepLabels.length - 1, step + 1));
   }
 
   async function submit(event: SubmitEvent) {
@@ -199,7 +225,12 @@
           address: form.address.trim(),
           port: Number(form.port),
           dotsPerInch: Number(form.dotsPerInch),
-          gapMm: Number(form.gapMm ?? 2),
+          gapMm:
+            form.gapMm === null ||
+            form.gapMm === undefined ||
+            String(form.gapMm) === ""
+              ? null
+              : Number(form.gapMm),
           darkness:
             form.darkness === null ||
             form.darkness === undefined ||
@@ -246,7 +277,7 @@
 
 <form class="form-card stack" onsubmit={submit}>
   <div class="wizard-head">
-    <h2 class="form-heading">
+    <h2 class="form-heading" bind:this={headingEl} tabindex="-1">
       {editing ? `Edit ${editing.name}` : "Set up a label printer"}
     </h2>
     <button type="button" class="secondary small-button" onclick={onCancel}>
@@ -283,6 +314,7 @@
       Printer name
       <input
         bind:value={form.name}
+        oninput={() => (nameTouched = true)}
         required
         placeholder="Potting bench Zebra ZT230"
       />
@@ -311,10 +343,12 @@
       <label>
         Print method
         <select
-          value={form.printMethod ?? "ThermalTransfer"}
+          value={form.printMethod ?? ""}
           onchange={(e) =>
-            (form.printMethod = e.currentTarget.value as PrinterPrintMethod)}
+            (form.printMethod =
+              (e.currentTarget.value as PrinterPrintMethod) || null)}
         >
+          <option value="">Leave printer's own setting</option>
           {#each Object.entries(printMethodLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
@@ -384,10 +418,12 @@
       <label>
         Media sensor
         <select
-          value={form.mediaType ?? "Gap"}
+          value={form.mediaType ?? ""}
           onchange={(e) =>
-            (form.mediaType = e.currentTarget.value as PrinterMediaType)}
+            (form.mediaType =
+              (e.currentTarget.value as PrinterMediaType) || null)}
         >
+          <option value="">Leave printer's own setting</option>
           {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
@@ -469,7 +505,11 @@
 
   <div class="row wizard-actions">
     {#if step > 0}
-      <button type="button" class="secondary" onclick={() => (step -= 1)}>
+      <button
+        type="button"
+        class="secondary"
+        onclick={() => moveStep(step - 1)}
+      >
         Back
       </button>
     {/if}

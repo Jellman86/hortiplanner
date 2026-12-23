@@ -62,24 +62,34 @@ internal static partial class PrinterEndpoints
             printer.MaxWidthMm));
     }
 
-    private static bool IsSensible(PrinterRequest request, IConfiguration configuration) =>
-        !string.IsNullOrWhiteSpace(request.Name) && request.Name.Trim().Length <= LongestName
-        && IsAddressPortSensible(request.Address, request.Port, configuration)
-        && Resolutions.Contains(request.DotsPerInch)
-        && Enum.IsDefined(request.Language)
-        && Enum.IsDefined(request.PrintMethod)
-        && Enum.IsDefined(request.MediaType)
-        && request.GapMm is >= 0m and <= 25m
-        && (request.Darkness is null or (>= 0 and <= 30))
-        && (request.SpeedIps is null or (>= 1 and <= 12))
-        && request.OffsetXMm is >= -25m and <= 25m
-        && request.OffsetYMm is >= -25m and <= 25m
-        && Rotations.Contains(request.Rotation)
-        && request.MaxWidthMm is >= 20 and <= 300
-        && request.Labels.All(Printable.Contains);
+    private static bool IsSensible(PrinterRequest request, IConfiguration configuration)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > LongestName
+            || !IsAddressPortSensible(request.Address, request.Port, configuration)
+            || !Resolutions.Contains(request.DotsPerInch)
+            || !Enum.IsDefined(request.Language)
+            || request.Labels is null
+            || !request.Labels.All(Printable.Contains))
+        {
+            return false;
+        }
 
-    private static bool IsAddressPortSensible(string address, int port, IConfiguration configuration) =>
-        AddressPattern().IsMatch(address.Trim())
+        var maxDarkness = request.Language == PrinterLanguage.Tspl ? 15 : 30;
+        var maxOffsetY = PrinterCommands.MaxVerticalOffsetMm(request.Language, request.DotsPerInch);
+        return (request.PrintMethod is null || Enum.IsDefined(request.PrintMethod.Value))
+            && (request.MediaType is null || Enum.IsDefined(request.MediaType.Value))
+            && (request.GapMm is null or (>= 0m and <= 25m))
+            && (request.Darkness is null || (request.Darkness >= 0 && request.Darkness <= maxDarkness))
+            && (request.SpeedIps is null or (>= 1 and <= 12))
+            && request.OffsetXMm is >= -25m and <= 25m
+            && Math.Abs(request.OffsetYMm) <= maxOffsetY
+            && Rotations.Contains(request.Rotation)
+            && request.MaxWidthMm is >= 20 and <= 300;
+    }
+
+    private static bool IsAddressPortSensible(string? address, int port, IConfiguration configuration) =>
+        !string.IsNullOrWhiteSpace(address)
+        && AddressPattern().IsMatch(address.Trim())
         && (PrinterConnection.IsPrinterPort(port) || configuration.GetValue<bool>("Printing:AllowLocal") && port is > 0 and <= 65535);
 
     private static void Apply(PrinterRequest request, Printer printer)
@@ -154,9 +164,9 @@ internal static partial class PrinterEndpoints
             printer.MediaType = stock.MediaType;
             printer.GapMm = stock.GapMm;
             printer.PrintMethod = stock.PrintMethod;
-            if (stock.Darkness is not null)
+            if (stock.Darkness is { } darkness)
             {
-                printer.Darkness = stock.Darkness;
+                printer.Darkness = printer.Language == PrinterLanguage.Tspl ? Math.Min(15, darkness) : darkness;
             }
             if (stock.SpeedIps is not null)
             {
@@ -164,8 +174,7 @@ internal static partial class PrinterEndpoints
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
     private static async Task<IResult> SetLabelsAsync(Guid id, PrinterLabelsRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -175,7 +184,7 @@ internal static partial class PrinterEndpoints
             return TypedResults.NotFound();
         }
 
-        if (!request.Labels.All(Printable.Contains))
+        if (request.Labels is null || !request.Labels.All(Printable.Contains))
         {
             return TypedResults.BadRequest();
         }
@@ -232,7 +241,8 @@ internal static partial class PrinterEndpoints
             return TypedResults.NotFound();
         }
 
-        var commands = PrinterCommands.Calibrate(printer.Language);
+        var stock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
+        var commands = PrinterCommands.Calibrate(printer.Language, EffectiveOptions(printer, stock));
         return ToSendResult(await connection.SendAsync(printer.Address, printer.Port, commands, cancellationToken));
     }
 
@@ -332,10 +342,11 @@ internal static partial class PrinterEndpoints
 
     private static async Task<IResult> SendAsync(Printer printer, LabelStock? stock, LabelJob job, int copies, LabelPrinter renderer, PrinterConnection connection, CancellationToken cancellationToken)
     {
+        var context = WithLoadedStockSafeMargins(job.Kind, job.Context, stock, printer.Rotation);
         byte[] picture;
         try
         {
-            picture = await renderer.RenderAsync(job.Kind, job.Data, job.QrText, job.Context, copies: 1, cancellationToken, asPicture: true, dotsPerInch: printer.DotsPerInch);
+            picture = await renderer.RenderAsync(job.Kind, job.Data, job.QrText, context, copies: 1, cancellationToken, asPicture: true, dotsPerInch: printer.DotsPerInch);
         }
         catch (MultiPagePassportException)
         {
@@ -344,6 +355,42 @@ internal static partial class PrinterEndpoints
 
         var commands = PrinterCommands.For(printer.Language, LabelBitmap.FromPng(picture), copies, printer.DotsPerInch, EffectiveOptions(printer, stock));
         return ToSendResult(await connection.SendAsync(printer.Address, printer.Port, commands, cancellationToken));
+    }
+
+    /// <summary>
+    /// If the loaded roll matches the label size and defines an unprintable soil-tip dead zone while the label style
+    /// left safe margins at 0, inherit the loaded roll's safe margins so ink never prints onto the pointed tip.
+    /// </summary>
+    private static LabelContext WithLoadedStockSafeMargins(LabelKind kind, LabelContext context, LabelStock? stock, int rotation)
+    {
+        if (stock is null || kind == LabelKind.PackagePassport)
+        {
+            return context;
+        }
+
+        var style = context.Style;
+        var styleHasMargins = style.UnprintableLeftMm > 0 || style.UnprintableRightMm > 0 || style.UnprintableTopMm > 0 || style.UnprintableBottomMm > 0;
+        var stockHasMargins = stock.UnprintableLeftMm > 0 || stock.UnprintableRightMm > 0 || stock.UnprintableTopMm > 0 || stock.UnprintableBottomMm > 0;
+        if (styleHasMargins || !stockHasMargins)
+        {
+            return context;
+        }
+
+        var sameSize = Math.Abs(stock.WidthMm - style.WidthMm) <= 3 && Math.Abs(stock.HeightMm - style.HeightMm) <= 3;
+        var rotatedSize = rotation is 90 or 270 && Math.Abs(stock.WidthMm - style.HeightMm) <= 3 && Math.Abs(stock.HeightMm - style.WidthMm) <= 3;
+        if (!sameSize && !rotatedSize)
+        {
+            return context;
+        }
+
+        var updated = style with
+        {
+            UnprintableLeftMm = stock.UnprintableLeftMm,
+            UnprintableRightMm = stock.UnprintableRightMm,
+            UnprintableTopMm = stock.UnprintableTopMm,
+            UnprintableBottomMm = stock.UnprintableBottomMm,
+        };
+        return updated.IsSensible ? context with { Style = updated } : context;
     }
 
     private static PrinterJobOptions EffectiveOptions(Printer printer, LabelStock? stock) => new(
@@ -400,9 +447,9 @@ internal static partial class PrinterEndpoints
         IReadOnlyList<LabelKind> Labels,
         Guid? LoadedStockId = null,
         LabelStockEndpoints.LabelStockDetails? LoadedStock = null,
-        PrinterPrintMethod PrintMethod = PrinterPrintMethod.ThermalTransfer,
-        PrinterMediaType MediaType = PrinterMediaType.Gap,
-        decimal GapMm = 2m,
+        PrinterPrintMethod? PrintMethod = null,
+        PrinterMediaType? MediaType = null,
+        decimal? GapMm = null,
         int? Darkness = null,
         int? SpeedIps = null,
         decimal OffsetXMm = 0m,
@@ -418,9 +465,9 @@ internal static partial class PrinterEndpoints
         int DotsPerInch,
         IReadOnlyList<LabelKind> Labels,
         Guid? LoadedStockId = null,
-        PrinterPrintMethod PrintMethod = PrinterPrintMethod.ThermalTransfer,
-        PrinterMediaType MediaType = PrinterMediaType.Gap,
-        decimal GapMm = 2m,
+        PrinterPrintMethod? PrintMethod = null,
+        PrinterMediaType? MediaType = null,
+        decimal? GapMm = null,
         int? Darkness = null,
         int? SpeedIps = null,
         decimal OffsetXMm = 0m,

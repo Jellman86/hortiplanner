@@ -6,7 +6,7 @@
   import Lock from "@lucide/svelte/icons/lock";
   import PrinterIcon from "@lucide/svelte/icons/printer";
   import { isOn } from "../../lib/features.svelte";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { api } from "../../api/client";
   import {
     fieldLabels,
@@ -58,20 +58,26 @@
   let testingPrinter = $state(false);
   let testResult = $state<{ ok: boolean; message: string } | null>(null);
   let ownSize = $state<Record<string, boolean>>({});
+  let marginsOpen = $state<Record<string, boolean>>({});
   let draggedField = $state<LabelFieldKey | null>(null);
 
   const style = $derived(styles[kind]);
   const about = $derived(kindsOfLabel.find((item) => item.kind === kind)!);
+  const allowsSafeMargins = $derived(about.allowsSafeMargins !== false);
   const size = $derived<LabelSize>({
     width: Number(style?.widthMm),
     height: Number(style?.heightMm),
   });
-  const margins = $derived({
-    left: Number(style?.unprintableLeftMm ?? 0),
-    right: Number(style?.unprintableRightMm ?? 0),
-    top: Number(style?.unprintableTopMm ?? 0),
-    bottom: Number(style?.unprintableBottomMm ?? 0),
-  });
+  const margins = $derived(
+    allowsSafeMargins
+      ? {
+          left: Number(style?.unprintableLeftMm ?? 0),
+          right: Number(style?.unprintableRightMm ?? 0),
+          top: Number(style?.unprintableTopMm ?? 0),
+          bottom: Number(style?.unprintableBottomMm ?? 0),
+        }
+      : { left: 0, right: 0, top: 0, bottom: 0 },
+  );
   const hasSafeZone = $derived(
     margins.left > 0 ||
       margins.right > 0 ||
@@ -89,6 +95,28 @@
     JSON.stringify(style) !== JSON.stringify(kept[kind]),
   );
   const fieldOrder = $derived(normalizeFieldOrder(style?.fieldOrder));
+  const reorderableOrder = $derived(
+    about.reorderableFields
+      ? fieldOrder.filter((key) => about.reorderableFields!.includes(key))
+      : [],
+  );
+  const fixedSwitches = $derived(
+    about.reorderableFields
+      ? about.switches.filter((item) => {
+          const fieldKey: LabelFieldKey | null =
+            item.key === "showBotanical"
+              ? "botanical"
+              : item.key === "showCare"
+                ? "care"
+                : item.key === "showPrice"
+                  ? "price"
+                  : item.key === "showNurseryName"
+                    ? "nursery"
+                    : null;
+          return !fieldKey || !about.reorderableFields!.includes(fieldKey);
+        })
+      : about.switches,
+  );
   const matchingPrinters = $derived(
     printerList.filter((printer) => printer.labels.includes(kind)),
   );
@@ -108,9 +136,25 @@
     kept = structuredClone($state.snapshot(styles));
     stocks = stockRows;
     printerList = printerRows;
+    for (const [k, row] of Object.entries(styles)) {
+      const hasAny =
+        Number(row.unprintableLeftMm ?? 0) > 0 ||
+        Number(row.unprintableRightMm ?? 0) > 0 ||
+        Number(row.unprintableTopMm ?? 0) > 0 ||
+        Number(row.unprintableBottomMm ?? 0) > 0;
+      if (hasAny) {
+        marginsOpen[k] = true;
+      }
+    }
   }
 
   onMount(() => void attempt(load, setProblem));
+
+  onDestroy(() => {
+    clearTimeout(timer);
+    if (picture) URL.revokeObjectURL(picture);
+    if (testLabel) URL.revokeObjectURL(testLabel);
+  });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
@@ -159,29 +203,46 @@
     }
   }
 
-  const saveStyle = () =>
-    attempt(async () => {
+  async function saveStyle(): Promise<boolean> {
+    let ok = false;
+    await attempt(async () => {
+      const payload = allowsSafeMargins
+        ? style
+        : {
+            ...style,
+            unprintableLeftMm: 0,
+            unprintableRightMm: 0,
+            unprintableTopMm: 0,
+            unprintableBottomMm: 0,
+          };
       const { response } = await api.PUT("/api/settings/labels/{kind}", {
         params: { path: { kind } },
-        body: style,
+        body: payload,
       });
+      ok = response.ok;
       saved = response.ok ? `${about.label} saved. New labels use it now.` : "";
       problem = response.ok
         ? ""
         : `Sizes must be between ${smallestSize} and ${largestSize} mm, leaving at least 15 × 15 mm printable.`;
 
       if (response.ok) {
-        kept[kind] = structuredClone($state.snapshot(style)) as LabelStyle;
+        styles[kind] = payload;
+        kept[kind] = structuredClone($state.snapshot(payload)) as LabelStyle;
         forgetLabelStyles();
       }
     }, setProblem);
+    return ok;
+  }
 
   async function testOnPrinter(printer: PrinterDetails) {
     testingPrinter = true;
     testResult = null;
     try {
       if (changed) {
-        await saveStyle();
+        const savedOk = await saveStyle();
+        if (!savedOk) {
+          return;
+        }
       }
       const { response, error } = await api.POST("/api/printers/{id}/test", {
         params: { path: { id: printer.id } },
@@ -199,6 +260,12 @@
                 (error as { problem?: string } | undefined)?.problem ?? ""
               ] ?? "That didn't print.",
           };
+    } catch {
+      testResult = {
+        ok: false,
+        message:
+          "Could not reach the server to test print. Check your connection and try again.",
+      };
     } finally {
       testingPrinter = false;
     }
@@ -216,16 +283,25 @@
     }
 
     ownSize[kind] = false;
+    const left = allowsSafeMargins ? Number(roll.unprintableLeftMm ?? 0) : 0;
+    const right = allowsSafeMargins ? Number(roll.unprintableRightMm ?? 0) : 0;
+    const top = allowsSafeMargins ? Number(roll.unprintableTopMm ?? 0) : 0;
+    const bottom = allowsSafeMargins
+      ? Number(roll.unprintableBottomMm ?? 0)
+      : 0;
     styles[kind] = {
       ...style,
       stockId: roll.id,
       widthMm: roll.widthMm,
       heightMm: roll.heightMm,
-      unprintableLeftMm: roll.unprintableLeftMm,
-      unprintableRightMm: roll.unprintableRightMm,
-      unprintableTopMm: roll.unprintableTopMm,
-      unprintableBottomMm: roll.unprintableBottomMm,
+      unprintableLeftMm: left,
+      unprintableRightMm: right,
+      unprintableTopMm: top,
+      unprintableBottomMm: bottom,
     };
+    if (left + right + top + bottom > 0) {
+      marginsOpen[kind] = true;
+    }
   }
 
   function choosePreset(value: string) {
@@ -237,17 +313,31 @@
     const preset = about.sizes.find((item) => sizeLabel(item) === value);
     if (preset) {
       ownSize[kind] = false;
+      const left = allowsSafeMargins ? (preset.defaultMargins?.left ?? 0) : 0;
+      const right = allowsSafeMargins ? (preset.defaultMargins?.right ?? 0) : 0;
+      const top = allowsSafeMargins ? (preset.defaultMargins?.top ?? 0) : 0;
+      const bottom = allowsSafeMargins
+        ? (preset.defaultMargins?.bottom ?? 0)
+        : 0;
       styles[kind] = {
         ...style,
         stockId: null,
         widthMm: preset.width,
         heightMm: preset.height,
+        unprintableLeftMm: left,
+        unprintableRightMm: right,
+        unprintableTopMm: top,
+        unprintableBottomMm: bottom,
       };
+      if (left + right + top + bottom > 0) {
+        marginsOpen[kind] = true;
+      }
     }
   }
 
-  function updateFieldOrder(next: LabelFieldKey[]) {
-    styles[kind] = { ...style, fieldOrder: next };
+  function updateReorderableOrder(nextVisible: LabelFieldKey[]) {
+    const rest = fieldOrder.filter((key) => !nextVisible.includes(key));
+    styles[kind] = { ...style, fieldOrder: [...nextVisible, ...rest] };
   }
 
   function fieldEnabled(key: LabelFieldKey): boolean {
@@ -279,7 +369,7 @@
     label. Changes apply to every label printed after you save.
   </p>
   <button class="link-button" onclick={onPrinters}>
-    <ArrowRight size={16} aria-hidden="true" />Go to Printers & label stock
+    <ArrowRight size={16} aria-hidden="true" />Go to Printers
   </button>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if saved}<p class="card done" role="status">{saved}</p>{/if}
@@ -308,7 +398,7 @@
 
           {#if stocks.length > 0}
             <label>
-              Use a roll from your Stock Library
+              Use a saved stock roll
               <select
                 value={style.stockId ?? ""}
                 onchange={(e) => applyStockRoll(e.currentTarget.value)}
@@ -332,7 +422,7 @@
               {#each about.sizes as preset, index (sizeLabel(preset))}
                 <option value={sizeLabel(preset)}>
                   {sizeLabel(preset)}{preset.note
-                    ? ` (${preset.note})`
+                    ? ` (${preset.note}${index === 0 ? ", suggested" : ""})`
                     : index === 0
                       ? " (suggested)"
                       : ""}
@@ -381,73 +471,79 @@
             </p>
           {/if}
 
-          <details open={hasSafeZone}>
-            <summary class="field-label">
-              Soil-tip / unprintable safe margins (mm)
-            </summary>
-            <p class="muted">
-              Keep ink off the pointed end of stick-in tags (for example, 25 mm
-              on the right of Bluepoint 98 × 25 mm tags).
-            </p>
-            <div class="margin-grid">
-              <label>
-                Left
-                <input
-                  type="number"
-                  min="0"
-                  max="150"
-                  value={style.unprintableLeftMm ?? 0}
-                  onchange={(e) =>
-                    (styles[kind] = {
-                      ...style,
-                      unprintableLeftMm: Number(e.currentTarget.value),
-                    })}
-                />
-              </label>
-              <label>
-                Right (tip)
-                <input
-                  type="number"
-                  min="0"
-                  max="150"
-                  value={style.unprintableRightMm ?? 0}
-                  onchange={(e) =>
-                    (styles[kind] = {
-                      ...style,
-                      unprintableRightMm: Number(e.currentTarget.value),
-                    })}
-                />
-              </label>
-              <label>
-                Top
-                <input
-                  type="number"
-                  min="0"
-                  max="150"
-                  value={style.unprintableTopMm ?? 0}
-                  onchange={(e) =>
-                    (styles[kind] = {
-                      ...style,
-                      unprintableTopMm: Number(e.currentTarget.value),
-                    })}
-                />
-              </label>
-              <label>
-                Bottom
-                <input
-                  type="number"
-                  min="0"
-                  max="150"
-                  value={style.unprintableBottomMm ?? 0}
-                  onchange={(e) =>
-                    (styles[kind] = {
-                      ...style,
-                      unprintableBottomMm: Number(e.currentTarget.value),
-                    })}
-                />
-              </label>
-            </div>
-          </details>
+          {#if allowsSafeMargins}
+            <details
+              open={marginsOpen[kind] ?? false}
+              ontoggle={(e) => (marginsOpen[kind] = e.currentTarget.open)}
+            >
+              <summary class="field-label">
+                Soil-tip / unprintable safe margins (mm)
+              </summary>
+              <p class="muted">
+                Keep ink off the pointed end of stick-in tags (for example, 25
+                mm on whichever end carries the pointed tip of Bluepoint 98 × 25
+                mm tags).
+              </p>
+              <div class="margin-grid">
+                <label>
+                  Left (or left tip)
+                  <input
+                    type="number"
+                    min="0"
+                    max="150"
+                    value={style.unprintableLeftMm ?? 0}
+                    oninput={(e) =>
+                      (styles[kind] = {
+                        ...style,
+                        unprintableLeftMm: Number(e.currentTarget.value || 0),
+                      })}
+                  />
+                </label>
+                <label>
+                  Right (or right tip)
+                  <input
+                    type="number"
+                    min="0"
+                    max="150"
+                    value={style.unprintableRightMm ?? 0}
+                    oninput={(e) =>
+                      (styles[kind] = {
+                        ...style,
+                        unprintableRightMm: Number(e.currentTarget.value || 0),
+                      })}
+                  />
+                </label>
+                <label>
+                  Top
+                  <input
+                    type="number"
+                    min="0"
+                    max="150"
+                    value={style.unprintableTopMm ?? 0}
+                    oninput={(e) =>
+                      (styles[kind] = {
+                        ...style,
+                        unprintableTopMm: Number(e.currentTarget.value || 0),
+                      })}
+                  />
+                </label>
+                <label>
+                  Bottom
+                  <input
+                    type="number"
+                    min="0"
+                    max="150"
+                    value={style.unprintableBottomMm ?? 0}
+                    oninput={(e) =>
+                      (styles[kind] = {
+                        ...style,
+                        unprintableBottomMm: Number(e.currentTarget.value || 0),
+                      })}
+                  />
+                </label>
+              </div>
+            </details>
+          {/if}
 
           {#if advice.problem}
             <p class="problem" role="alert">{advice.problem}</p>
@@ -480,16 +576,16 @@
               </p>
             </div>
 
-            {#if about.canReorderFields}
+            {#if reorderableOrder.length > 0}
               <div class="stack tight">
                 <p class="field-label" id="field-order-heading">
-                  Fields and order (drag to reorder)
+                  Fields and order (drag or use arrows to reorder)
                 </p>
                 <ul
                   class="field-order-list"
                   aria-labelledby="field-order-heading"
                 >
-                  {#each fieldOrder as key, idx (key)}
+                  {#each reorderableOrder as key, idx (key)}
                     <li
                       class="field-order-row"
                       draggable="true"
@@ -501,8 +597,8 @@
                       ondrop={(event) => {
                         event.preventDefault();
                         if (draggedField) {
-                          updateFieldOrder(
-                            reorderField(fieldOrder, draggedField, key),
+                          updateReorderableOrder(
+                            reorderField(reorderableOrder, draggedField, key),
                           );
                           draggedField = null;
                         }
@@ -529,17 +625,21 @@
                           disabled={idx === 0}
                           aria-label="Move {fieldLabels[key]} up"
                           onclick={() =>
-                            updateFieldOrder(moveField(fieldOrder, key, -1))}
+                            updateReorderableOrder(
+                              moveField(reorderableOrder, key, -1),
+                            )}
                         >
                           <ArrowUp size={14} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           class="secondary small-button icon-btn"
-                          disabled={idx === fieldOrder.length - 1}
+                          disabled={idx === reorderableOrder.length - 1}
                           aria-label="Move {fieldLabels[key]} down"
                           onclick={() =>
-                            updateFieldOrder(moveField(fieldOrder, key, 1))}
+                            updateReorderableOrder(
+                              moveField(reorderableOrder, key, 1),
+                            )}
                         >
                           <ArrowDown size={14} aria-hidden="true" />
                         </button>
@@ -547,18 +647,24 @@
                     </li>
                   {/each}
                 </ul>
-                <label class="tick">
-                  <input
-                    type="checkbox"
-                    checked={style.showLogo}
-                    onchange={(e) =>
-                      (styles[kind] = {
-                        ...style,
-                        showLogo: e.currentTarget.checked,
-                      })}
-                  />
-                  Show nursery logo
-                </label>
+                {#if fixedSwitches.length > 0}
+                  <div class="tick-row">
+                    {#each fixedSwitches as item (item.key)}
+                      <label class="tick">
+                        <input
+                          type="checkbox"
+                          checked={style[item.key]}
+                          onchange={(event) =>
+                            (styles[kind] = {
+                              ...style,
+                              [item.key]: event.currentTarget.checked,
+                            })}
+                        />
+                        {item.label}
+                      </label>
+                    {/each}
+                  </div>
+                {/if}
               </div>
             {:else if about.switches.length > 0}
               <div class="stack tight">
@@ -619,7 +725,9 @@
                 <PrinterIcon size={16} aria-hidden="true" />
                 {testingPrinter
                   ? "Sending…"
-                  : `Test on ${matchingPrinters[0].name}`}
+                  : changed
+                    ? `Save and test on ${matchingPrinters[0].name}`
+                    : `Test on ${matchingPrinters[0].name}`}
               </button>
             {/if}
             {#if testLabel && !advice.problem}
@@ -781,6 +889,7 @@
 
   .safe-overlay {
     position: absolute;
+    overflow: hidden;
     pointer-events: none;
     background: repeating-linear-gradient(
       -45deg,

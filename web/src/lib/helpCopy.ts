@@ -23,7 +23,7 @@ export const helpCopy = {
     money:
       "See what you owe suppliers, what customers owe you and how well each plant is growing and selling.",
     settings:
-      "Change your account, nursery details, printers, team members and backups.",
+      "Change your account, nursery details, printers, stock rolls, label layouts, team members and backups.",
     collapse:
       "Tuck the side menu down to icons so you have more room for tables and lists.",
     expand:
@@ -289,6 +289,17 @@ export const helpCopy = {
       "Choose whether Hortiplanner sends an automatic weekly or daily summary of urgent reminders and inspection checks to your team.",
     sendChecklist:
       "Send the live inspection checklist by email to yourself or a colleague so they know which trays, seeds or invoices need sorting.",
+  },
+
+  printing: {
+    stockRolls:
+      "Save the label rolls you buy, such as waterproof pot stickers and stick-in soil tags, along with their sensor type, resin ribbon note, darkness, speed and any unprintable soil-tip margin.",
+    calibration:
+      "Use Check connection to test the network without using a label, Calibrate sensors to measure gaps or black marks, and Alignment ruler to check the print border and fine-tune X and Y offsets.",
+    safeMargins:
+      "Leave an unprintable margin on the pointed end of stick-in tags so plant names and prices stay above the compost.",
+    fieldOrder:
+      "Drag fields or use the arrow buttons to set the order on Plant labels and Bench cards. Plant passports and Package passports keep their fixed APHA layout.",
   },
 } as const;
 

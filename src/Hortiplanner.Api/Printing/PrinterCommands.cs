@@ -5,6 +5,11 @@ namespace Hortiplanner.Api.Printing;
 
 internal static class PrinterCommands
 {
+    /// <summary>Maximum absolute Y offset in mm supported by ZPL ^LT (-120..120 dots) at the given DPI.</summary>
+    internal static decimal MaxVerticalOffsetMm(PrinterLanguage language, int dotsPerInch) => language == PrinterLanguage.Zpl
+        ? Math.Floor(120m * 25.4m / dotsPerInch * 2m) / 2m
+        : 25m;
+
     /// <summary>The label as one picture, then how many copies, so the printer does the repeating.</summary>
     public static byte[] For(PrinterLanguage language, LabelBitmap label, int copies, int dotsPerInch) =>
         For(language, label, copies, dotsPerInch, PrinterJobOptions.Default);
@@ -21,13 +26,34 @@ internal static class PrinterCommands
         };
     }
 
-    /// <summary>Sends the printer's native media and ribbon sensor calibration command.</summary>
-    public static byte[] Calibrate(PrinterLanguage language) => language switch
+    /// <summary>Sends the printer's native media and ribbon sensor calibration command, applying configured sensor mode first.</summary>
+    public static byte[] Calibrate(PrinterLanguage language, PrinterJobOptions? options = null)
     {
-        PrinterLanguage.Zpl => Encoding.ASCII.GetBytes("~JC\r\n"),
-        PrinterLanguage.Tspl => Encoding.ASCII.GetBytes("GAPDETECT\r\n"),
-        _ => throw new ArgumentOutOfRangeException(nameof(language)),
-    };
+        options ??= PrinterJobOptions.Default;
+        if (language == PrinterLanguage.Zpl)
+        {
+            var setup = new StringBuilder();
+            if (options.PrintMethod is { } method)
+            {
+                setup.Append(method == PrinterPrintMethod.DirectThermal ? "^MTD" : "^MTT");
+            }
+
+            if (options.MediaType is { } media)
+            {
+                setup.Append(ZplMediaCommand(media));
+            }
+
+            var prefix = setup.Length > 0 ? $"^XA{setup}^XZ\r\n" : string.Empty;
+            return Encoding.ASCII.GetBytes($"{prefix}~JC\r\n");
+        }
+
+        if (language == PrinterLanguage.Tspl)
+        {
+            return Encoding.ASCII.GetBytes(options.MediaType == PrinterMediaType.BlackMark ? "BLINEDETECT\r\n" : "GAPDETECT\r\n");
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(language));
+    }
 
     private static byte[] Zpl(LabelBitmap label, int copies, int dotsPerInch, PrinterJobOptions options)
     {
@@ -63,31 +89,34 @@ internal static class PrinterCommands
 
     private static void AppendZplProfile(StringBuilder command, int dotsPerInch, PrinterJobOptions options)
     {
-        command.Append(options.PrintMethod == PrinterPrintMethod.DirectThermal ? "^MTD" : "^MTT");
-        command.Append(options.MediaType switch
+        if (options.PrintMethod is { } method)
         {
-            PrinterMediaType.BlackMark => "^MNM",
-            PrinterMediaType.Continuous => "^MNN",
-            _ => "^MNY",
-        });
+            command.Append(method == PrinterPrintMethod.DirectThermal ? "^MTD" : "^MTT");
+        }
+
+        if (options.MediaType is { } media)
+        {
+            command.Append(ZplMediaCommand(media));
+        }
 
         if (options.SpeedIps is { } speed)
         {
             command.Append(CultureInfo.InvariantCulture, $"^PR{Math.Clamp(speed, 1, 12)}");
         }
 
-        var shiftX = DotsFromMm(options.OffsetXMm, dotsPerInch);
-        if (shiftX != 0)
-        {
-            command.Append(CultureInfo.InvariantCulture, $"^LS{Math.Clamp(shiftX, -9999, 9999)}");
-        }
-
-        var shiftY = DotsFromMm(options.OffsetYMm, dotsPerInch);
-        if (shiftY != 0)
-        {
-            command.Append(CultureInfo.InvariantCulture, $"^LT{Math.Clamp(shiftY, -120, 120)}");
-        }
+        // In ZPL II, positive ^LS shifts left; negate OffsetXMm so positive OffsetXMm always moves right.
+        // Always emit ^LS and ^LT (including 0) because Zebra retains both in printer RAM across jobs.
+        var shiftX = Math.Clamp(-DotsFromMm(options.OffsetXMm, dotsPerInch), -9999, 9999);
+        var shiftY = Math.Clamp(DotsFromMm(options.OffsetYMm, dotsPerInch), -120, 120);
+        command.Append(CultureInfo.InvariantCulture, $"^LS{shiftX}^LT{shiftY}");
     }
+
+    private static string ZplMediaCommand(PrinterMediaType media) => media switch
+    {
+        PrinterMediaType.BlackMark => "^MNM",
+        PrinterMediaType.Continuous => "^MNN",
+        _ => "^MNY",
+    };
 
     /// <summary>TSPL's bitmap marks white dots, the opposite of ours, so each byte is flipped.</summary>
     private static byte[] Tspl(LabelBitmap label, int copies, int dotsPerInch, PrinterJobOptions options)
@@ -95,7 +124,7 @@ internal static class PrinterCommands
         static string Millimetres(int dots, int dpi) =>
             (dots * 25.4 / dpi).ToString("0.#", CultureInfo.InvariantCulture);
 
-        var gap = Math.Clamp(options.GapMm, 0m, 25m).ToString("0.##", CultureInfo.InvariantCulture);
+        var gap = Math.Clamp(options.GapMm ?? 2m, 0m, 25m).ToString("0.##", CultureInfo.InvariantCulture);
         var mediaLine = options.MediaType switch
         {
             PrinterMediaType.BlackMark => $"BLINE {gap} mm,0 mm\r\n",
@@ -117,13 +146,11 @@ internal static class PrinterCommands
             header.Append(CultureInfo.InvariantCulture, $"SPEED {Math.Clamp(speed, 1, 12)}\r\n");
         }
 
+        // Always emit SHIFT (including 0) because TSPL retains SHIFT across subsequent jobs.
         var shiftY = DotsFromMm(options.OffsetYMm, dotsPerInch);
-        if (shiftY != 0)
-        {
-            header.Append(CultureInfo.InvariantCulture, $"SHIFT {shiftY}\r\n");
-        }
+        header.Append(CultureInfo.InvariantCulture, $"SHIFT {shiftY}\r\n");
 
-        var bitmapX = Math.Max(0, DotsFromMm(options.OffsetXMm, dotsPerInch));
+        var bitmapX = DotsFromMm(options.OffsetXMm, dotsPerInch);
         header.Append(CultureInfo.InvariantCulture, $"DIRECTION 1\r\nCLS\r\nBITMAP {bitmapX},0,{label.BytesPerRow},{label.Height},0,");
 
         using var command = new MemoryStream();

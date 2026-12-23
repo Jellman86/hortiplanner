@@ -100,16 +100,16 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.Empty(await pingReceive);
         Assert.True(Json(await adHocPing.Content.ReadAsStringAsync(Cancellation)).GetProperty("latencyMs").GetInt32() >= 0);
 
-        var zplId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "Zebra ZT230", address = "127.0.0.1", port = zplPrinter.Port, language = "Zpl", dotsPerInch = 203, labels = PlantLabelsOnly })).GetProperty("id").GetGuid();
-        var tsplId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "TSC TE310", address = "127.0.0.1", port = tsplPrinter.Port, language = "Tspl", dotsPerInch = 300, labels = PlantLabelsOnly })).GetProperty("id").GetGuid();
+        var zplId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "Zebra ZT230", address = "127.0.0.1", port = zplPrinter.Port, language = "Zpl", dotsPerInch = 203, labels = PlantLabelsOnly, printMethod = "ThermalTransfer", mediaType = "Gap" })).GetProperty("id").GetGuid();
+        var tsplId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "TSC TE310", address = "127.0.0.1", port = tsplPrinter.Port, language = "Tspl", dotsPerInch = 300, labels = PlantLabelsOnly, mediaType = "BlackMark" })).GetProperty("id").GetGuid();
 
         var zplCalReceive = zplPrinter.ReceiveAsync();
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/printers/{zplId}/calibrate"));
-        Assert.Equal("~JC\r\n", Encoding.ASCII.GetString(await zplCalReceive));
+        Assert.Equal("^XA^MTT^MNY^XZ\r\n~JC\r\n", Encoding.ASCII.GetString(await zplCalReceive));
 
         var tsplCalReceive = tsplPrinter.ReceiveAsync();
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/printers/{tsplId}/calibrate"));
-        Assert.Equal("GAPDETECT\r\n", Encoding.ASCII.GetString(await tsplCalReceive));
+        Assert.Equal("BLINEDETECT\r\n", Encoding.ASCII.GetString(await tsplCalReceive));
     }
 
     [Fact]
@@ -146,8 +146,13 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.StartsWith("~SD22\n^XA^PW", job, StringComparison.Ordinal);
         // Rotated 90 degrees: 25 mm (~200 dots) becomes width, 98 mm (~783 dots) becomes height.
         Assert.Contains("^PW200^LL783", job, StringComparison.Ordinal);
-        Assert.Contains("^MTT^MNM^PR3^LS12^LT-8", job, StringComparison.Ordinal);
+        // Positive OffsetXMm moves right (negative ZPL ^LS); negative OffsetYMm moves up (negative ZPL ^LT).
+        Assert.Contains("^MTT^MNM^PR3^LS-12^LT-8", job, StringComparison.Ordinal);
         Assert.EndsWith("^PQ1^XZ", job, StringComparison.Ordinal);
+
+        // Reject Y offset beyond ZPL ^LT ±120 dot limit (±15 mm at 203 dpi) and TSPL darkness > 15.
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Owner, "/api/printers", new { name = "Too far Y", address = "127.0.0.1", port = 9100, language = "Zpl", dotsPerInch = 203, labels = PlantLabelsOnly, offsetYMm = 20m }));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostStatusAsync(nursery.Owner, "/api/printers", new { name = "Too dark TSPL", address = "127.0.0.1", port = 9100, language = "Tspl", dotsPerInch = 300, labels = PlantLabelsOnly, darkness = 20 }));
     }
 
     [Fact]
@@ -159,7 +164,7 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
             WidthMm = 98,
             HeightMm = 25,
             UnprintableRightMm = 25,
-            FieldOrder = ["price", "plant", "botanical"],
+            FieldOrder = ["price", "plant", "botanical", "care", "nursery"],
             ShowPrice = true,
             ShowBotanical = true,
         };

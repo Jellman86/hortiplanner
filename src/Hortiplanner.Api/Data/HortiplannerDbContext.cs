@@ -565,9 +565,9 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Name).HasColumnType("citext");
             entity.HasIndex(e => e.Name).IsUnique();
             entity.Property(e => e.Language).HasConversion<string>();
-            entity.Property(e => e.PrintMethod).HasConversion<string>().HasDefaultValue(PrinterPrintMethod.ThermalTransfer);
-            entity.Property(e => e.MediaType).HasConversion<string>().HasDefaultValue(PrinterMediaType.Gap);
-            entity.Property(e => e.GapMm).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.PrintMethod).HasConversion<string>();
+            entity.Property(e => e.MediaType).HasConversion<string>();
+            entity.Property(e => e.GapMm).HasPrecision(5, 2);
             entity.Property(e => e.OffsetXMm).HasPrecision(5, 2).HasDefaultValue(0m);
             entity.Property(e => e.OffsetYMm).HasPrecision(5, 2).HasDefaultValue(0m);
             entity.Property(e => e.Rotation).HasDefaultValue(0);

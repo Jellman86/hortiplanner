@@ -44,7 +44,10 @@ export function printers(): Promise<PrinterDetails[]> {
   knownPrinters ??= api
     .GET("/api/printers")
     .then(({ data }) => data ?? [])
-    .catch(() => []);
+    .catch(() => {
+      knownPrinters = null;
+      return [];
+    });
   return knownPrinters;
 }
 
@@ -58,7 +61,10 @@ export function labelStocks(): Promise<LabelStockDetails[]> {
   knownStocks ??= api
     .GET("/api/label-stocks")
     .then(({ data }) => data ?? [])
-    .catch(() => []);
+    .catch(() => {
+      knownStocks = null;
+      return [];
+    });
   return knownStocks;
 }
 
@@ -71,7 +77,10 @@ export function labelStyles(): Promise<Record<string, Schemas["LabelStyle"]>> {
   knownStyles ??= api
     .GET("/api/settings/labels")
     .then(({ data }) => (data ?? {}) as Record<string, Schemas["LabelStyle"]>)
-    .catch(() => ({}));
+    .catch(() => {
+      knownStyles = null;
+      return {};
+    });
   return knownStyles;
 }
 
@@ -383,6 +392,19 @@ export const stockPresets: StockPreset[] = [
   },
 ];
 
+export function maxVerticalOffsetMm(
+  language: Schemas["PrinterLanguage"],
+  dotsPerInch: number | string,
+): number {
+  if (language === "Tspl") {
+    return 25;
+  }
+  const dpi = Number(dotsPerInch);
+  if (dpi >= 600) return 5;
+  if (dpi >= 300) return 10;
+  return 15;
+}
+
 export function describeStock(stock: LabelStockDetails): string {
   const parts = [
     `${stock.widthMm} × ${stock.heightMm} mm`,
@@ -394,18 +416,32 @@ export function describeStock(stock: LabelStockDetails): string {
     Number(stock.unprintableTopMm ?? 0) +
     Number(stock.unprintableBottomMm ?? 0);
   if (deadZone > 0) {
-    parts.push(`${deadZone} mm tip safe zone`);
+    parts.push(
+      stock.form === "StickIn"
+        ? `${deadZone} mm tip safe zone`
+        : `${deadZone} mm safe margin`,
+    );
   }
   return parts.join(" · ");
 }
 
 /**
  * Warns when a printer has a tracked loaded roll whose size doesn't match the label being printed
- * (allowing 3 mm slack for nominal vs exact stock sizes such as 149 mm vs 150 mm).
+ * (allowing 3 mm slack for nominal vs exact stock sizes such as 149 mm vs 150 mm), or notes when a
+ * loaded stick-in roll has a tip safe zone that the label layout has not linked yet.
  */
 export function stockMismatchWarning(
   printer: PrinterDetails,
-  style: { widthMm: number | string; heightMm: number | string } | undefined,
+  style:
+    | {
+        widthMm: number | string;
+        heightMm: number | string;
+        unprintableLeftMm?: number | string;
+        unprintableRightMm?: number | string;
+        unprintableTopMm?: number | string;
+        unprintableBottomMm?: number | string;
+      }
+    | undefined,
 ): string {
   const loaded = printer.loadedStock;
   if (!loaded || !style) {
@@ -425,9 +461,24 @@ export function stockMismatchWarning(
     Math.abs(loadedW - styleH) <= 3 &&
     Math.abs(loadedH - styleW) <= 3;
 
-  if (sameOrientation || rotatedOrientation) {
-    return "";
+  if (!sameOrientation && !rotatedOrientation) {
+    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Swap the roll under Printers or open the PDF instead.`;
   }
 
-  return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Swap the roll under Printers or open the PDF instead.`;
+  const loadedMargin =
+    Number(loaded.unprintableLeftMm ?? 0) +
+    Number(loaded.unprintableRightMm ?? 0) +
+    Number(loaded.unprintableTopMm ?? 0) +
+    Number(loaded.unprintableBottomMm ?? 0);
+  const styleMargin =
+    Number(style.unprintableLeftMm ?? 0) +
+    Number(style.unprintableRightMm ?? 0) +
+    Number(style.unprintableTopMm ?? 0) +
+    Number(style.unprintableBottomMm ?? 0);
+
+  if (loadedMargin > 0 && styleMargin === 0) {
+    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically; link the roll under Settings > Labels to preview it.`;
+  }
+
+  return "";
 }

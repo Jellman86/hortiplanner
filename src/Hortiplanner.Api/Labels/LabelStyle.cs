@@ -37,7 +37,10 @@ internal sealed record LabelStyle(
         && UnprintableBottomMm is >= 0 and <= 150
         && WidthMm - UnprintableLeftMm - UnprintableRightMm >= SmallestPrintable
         && HeightMm - UnprintableTopMm - UnprintableBottomMm >= SmallestPrintable
-        && (FieldOrder is null || FieldOrder.All(AllowedFields.Contains));
+        && (FieldOrder is null
+            || (FieldOrder.Count == AllowedFields.Count
+                && FieldOrder.Distinct(StringComparer.Ordinal).Count() == AllowedFields.Count
+                && FieldOrder.All(AllowedFields.Contains)));
 
     /// <summary>
     /// What each label looks like before the nursery chooses anything. The sizes are stock that is

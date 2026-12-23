@@ -8,7 +8,17 @@ type Switch = keyof Pick<
   "showLogo" | "showNurseryName" | "showBotanical" | "showPrice" | "showCare"
 >;
 
-export type LabelSize = { width: number; height: number; note?: string };
+export type LabelSize = {
+  width: number;
+  height: number;
+  note?: string;
+  defaultMargins?: {
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+  };
+};
 
 export type LabelFieldKey =
   "plant" | "botanical" | "care" | "price" | "nursery";
@@ -40,7 +50,8 @@ export const kindsOfLabel: {
   use: string;
   sizes: LabelSize[];
   switches: { key: Switch; label: string }[];
-  canReorderFields?: boolean;
+  reorderableFields?: LabelFieldKey[];
+  allowsSafeMargins?: boolean;
   lockedNotice?: string;
 }[] = [
   {
@@ -49,7 +60,12 @@ export const kindsOfLabel: {
     use: "Sticks on the pot or pokes into the compost for customers to read, with the name and price.",
     sizes: [
       { width: 51, height: 34, note: "Bluepoint pot sticker" },
-      { width: 98, height: 25, note: "Bluepoint stick-in tag" },
+      {
+        width: 98,
+        height: 25,
+        note: "Bluepoint stick-in tag",
+        defaultMargins: { right: 25 },
+      },
       { width: 50, height: 25 },
       { width: 57, height: 32 },
       { width: 76, height: 51 },
@@ -62,7 +78,7 @@ export const kindsOfLabel: {
       { key: "showLogo", label: "Logo" },
       { key: "showNurseryName", label: "Nursery name" },
     ],
-    canReorderFields: true,
+    reorderableFields: ["plant", "botanical", "care", "price", "nursery"],
   },
   {
     kind: "BenchCard",
@@ -82,7 +98,7 @@ export const kindsOfLabel: {
       { key: "showLogo", label: "Logo" },
       { key: "showNurseryName", label: "Nursery name" },
     ],
-    canReorderFields: true,
+    reorderableFields: ["plant", "botanical", "care"],
   },
   {
     kind: "ContainerLabel",
@@ -142,6 +158,7 @@ export const kindsOfLabel: {
       { width: 100, height: 100 },
     ],
     switches: [],
+    allowsSafeMargins: false,
     lockedNotice:
       "Package passport layout is fixed by APHA rules. If a package needs several pages, Hortiplanner opens the full PDF so nothing is missed.",
   },

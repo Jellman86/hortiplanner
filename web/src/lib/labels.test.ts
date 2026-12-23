@@ -38,16 +38,39 @@ describe("printing labels", () => {
   });
 
   it("keeps plant and package passport layouts locked to APHA rules", () => {
+    const plantLabel = kindsOfLabel.find((item) => item.kind === "PlantLabel");
+    const benchCard = kindsOfLabel.find((item) => item.kind === "BenchCard");
     const plantPassport = kindsOfLabel.find(
       (item) => item.kind === "PlantPassport",
     );
     const packagePassport = kindsOfLabel.find(
       (item) => item.kind === "PackagePassport",
     );
-    expect(plantPassport?.canReorderFields).toBeFalsy();
+    expect(plantLabel?.reorderableFields).toEqual([
+      "plant",
+      "botanical",
+      "care",
+      "price",
+      "nursery",
+    ]);
+    expect(benchCard?.reorderableFields).toEqual([
+      "plant",
+      "botanical",
+      "care",
+    ]);
+    expect(plantPassport?.reorderableFields).toBeUndefined();
     expect(plantPassport?.lockedNotice).toContain("APHA");
-    expect(packagePassport?.canReorderFields).toBeFalsy();
+    expect(packagePassport?.reorderableFields).toBeUndefined();
+    expect(packagePassport?.allowsSafeMargins).toBe(false);
     expect(packagePassport?.lockedNotice).toContain("APHA");
+  });
+
+  it("includes default 25 mm tip safe margin on the Bluepoint stick-in preset", () => {
+    const plantLabel = kindsOfLabel.find((item) => item.kind === "PlantLabel");
+    const stickIn = plantLabel?.sizes.find(
+      (item) => item.width === 98 && item.height === 25,
+    );
+    expect(stickIn?.defaultMargins).toEqual({ right: 25 });
   });
 
   it("refuses sizes or safe margins that leave too little printable area and warns above 104 mm", () => {

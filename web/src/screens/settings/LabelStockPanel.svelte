@@ -184,10 +184,14 @@
 
     await attempt(
       async () => {
-        await api.DELETE("/api/label-stocks/{id}", {
+        const { response } = await api.DELETE("/api/label-stocks/{id}", {
           params: { path: { id: stock.id } },
         });
-        await onChanged(`${stock.name} removed.`);
+        if (response.ok) {
+          await onChanged(`${stock.name} removed.`);
+        } else {
+          problem = `Could not remove ${stock.name}.`;
+        }
       },
       (msg) => (problem = msg),
     );
@@ -222,13 +226,15 @@
         {@const added = presetAlreadyAdded(preset.stock.name)}
         <button
           type="button"
-          class="secondary small-button"
+          class="secondary preset-pill"
           disabled={busy || added}
           onclick={() => addPreset(preset)}
-          title={preset.summary}
         >
-          <Plus size={14} aria-hidden="true" />
-          {preset.stock.name}{added ? " (added)" : ""}
+          <span class="preset-pill-title">
+            <Plus size={14} aria-hidden="true" />
+            {preset.stock.name}{added ? " (added)" : ""}
+          </span>
+          <span class="muted preset-pill-summary">{preset.summary}</span>
         </button>
       {/each}
     </div>
@@ -341,12 +347,12 @@
         </legend>
         <p class="muted" style="margin: 0">
           For pointed stick-in tags (such as Bluepoint 98 × 25 mm), set 25 mm on
-          the side with the pointed tip so names and prices stay above the
-          compost.
+          whichever end carries the pointed tip so names and prices stay above
+          the compost.
         </p>
         <div class="margin-grid">
           <label>
-            Left
+            Left (or left tip)
             <input
               type="number"
               min="0"
@@ -355,7 +361,7 @@
             />
           </label>
           <label>
-            Right (soil tip)
+            Right (or right tip)
             <input
               type="number"
               min="0"
@@ -439,19 +445,23 @@
     <div class="stock-grid">
       {#each stocks as stock (stock.id)}
         {@const loadedOn = loadedPrintersOf(stock.id)}
-        <div
-          class="card stack tight stock-card"
-          draggable="true"
-          role="group"
-          aria-label={stock.name}
-          ondragstart={(event) => {
-            event.dataTransfer?.setData("application/x-horti-stock", stock.id);
-            event.dataTransfer?.setData("text/plain", `stock:${stock.id}`);
-            onDragStockStart(stock.id);
-          }}
-          ondragend={onDragEnd}
-        >
-          <div class="stock-card-top">
+        {@const leftTip = Number(stock.unprintableLeftMm ?? 0)}
+        {@const rightTip = Number(stock.unprintableRightMm ?? 0)}
+        <article class="card stack tight stock-card" aria-label={stock.name}>
+          <div
+            class="stock-card-top"
+            role="group"
+            draggable="true"
+            ondragstart={(event) => {
+              event.dataTransfer?.setData(
+                "application/x-horti-stock",
+                stock.id,
+              );
+              event.dataTransfer?.setData("text/plain", `stock:${stock.id}`);
+              onDragStockStart(stock.id);
+            }}
+            ondragend={onDragEnd}
+          >
             <span class="drag-handle" aria-hidden="true">
               <GripVertical size={16} />
             </span>
@@ -461,14 +471,23 @@
             </div>
             <div
               class="mini-diagram"
-              class:stick-in={stock.form === "StickIn"}
+              class:stick-in-right={stock.form === "StickIn" &&
+                rightTip >= leftTip}
+              class:stick-in-left={stock.form === "StickIn" &&
+                leftTip > rightTip}
               aria-hidden="true"
             >
-              <span class="mini-printable"></span>
-              {#if Number(stock.unprintableRightMm ?? 0) > 0}
+              {#if leftTip > 0}
                 <span
-                  class="mini-tip"
-                  style:width={`${Math.min(45, (Number(stock.unprintableRightMm ?? 0) / Math.max(1, Number(stock.widthMm))) * 100)}%`}
+                  class="mini-tip mini-tip-left"
+                  style:width={`${Math.min(45, (leftTip / Math.max(1, Number(stock.widthMm))) * 100)}%`}
+                ></span>
+              {/if}
+              <span class="mini-printable"></span>
+              {#if rightTip > 0}
+                <span
+                  class="mini-tip mini-tip-right"
+                  style:width={`${Math.min(45, (rightTip / Math.max(1, Number(stock.widthMm))) * 100)}%`}
                 ></span>
               {/if}
             </div>
@@ -529,7 +548,7 @@
               Remove
             </button>
           </div>
-        </div>
+        </article>
       {/each}
     </div>
   {:else if !showForm}
@@ -554,9 +573,32 @@
   }
 
   .preset-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 0.5rem;
+  }
+
+  .preset-pill {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 0.2rem;
+    padding: 0.55rem 0.75rem;
+    min-height: auto;
+  }
+
+  .preset-pill-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+  }
+
+  .preset-pill-summary {
+    font-size: 0.82rem;
+    font-weight: 400;
+    line-height: 1.3;
   }
 
   .margin-grid {
@@ -567,22 +609,19 @@
 
   .stock-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
     gap: 0.75rem;
-  }
-
-  .stock-card {
-    cursor: grab;
-  }
-
-  .stock-card:active {
-    cursor: grabbing;
   }
 
   .stock-card-top {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    cursor: grab;
+  }
+
+  .stock-card-top:active {
+    cursor: grabbing;
   }
 
   .drag-handle {
@@ -608,9 +647,14 @@
     background: var(--surface);
   }
 
-  .mini-diagram.stick-in {
+  .mini-diagram.stick-in-right {
     border-top-right-radius: 0.75rem;
     border-bottom-right-radius: 0.75rem;
+  }
+
+  .mini-diagram.stick-in-left {
+    border-top-left-radius: 0.75rem;
+    border-bottom-left-radius: 0.75rem;
   }
 
   .mini-printable {
@@ -625,7 +669,14 @@
       transparent 3px,
       transparent 6px
     );
+  }
+
+  .mini-tip-right {
     border-left: 1px dashed var(--ink);
+  }
+
+  .mini-tip-left {
+    border-right: 1px dashed var(--ink);
   }
 
   .stock-meta {

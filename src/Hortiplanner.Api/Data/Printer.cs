@@ -26,14 +26,14 @@ internal sealed class Printer : IAudited
     /// <summary>The physical roll currently loaded in this printer, if tracked.</summary>
     public Guid? LoadedStockId { get; set; }
 
-    /// <summary>Thermal transfer (with ribbon) or direct thermal (no ribbon).</summary>
-    public PrinterPrintMethod PrintMethod { get; set; } = PrinterPrintMethod.ThermalTransfer;
+    /// <summary>Thermal transfer (with ribbon), direct thermal (no ribbon), or null to leave the printer's own setting.</summary>
+    public PrinterPrintMethod? PrintMethod { get; set; }
 
-    /// <summary>How the printer senses label boundaries: gap/web, black mark or continuous.</summary>
-    public PrinterMediaType MediaType { get; set; } = PrinterMediaType.Gap;
+    /// <summary>How the printer senses label boundaries: gap/web, black mark, continuous, or null to leave the printer's own setting.</summary>
+    public PrinterMediaType? MediaType { get; set; }
 
-    /// <summary>Gap or black-mark length in millimetres (used by TSPL and diagnostics).</summary>
-    public decimal GapMm { get; set; } = 2m;
+    /// <summary>Gap or black-mark length in millimetres (null defaults to 2 mm for TSPL gap sensing).</summary>
+    public decimal? GapMm { get; set; }
 
     /// <summary>Optional printhead darkness override (0-30 for ZPL, 0-15 for TSPL). Null leaves the printer's own setting.</summary>
     public int? Darkness { get; set; }

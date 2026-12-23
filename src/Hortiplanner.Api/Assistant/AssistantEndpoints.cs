@@ -777,7 +777,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Printers & label stock with 3-step setup wizard, stock roll presets such as stick-in soil tags with safe tip margins and pot stickers, drag-and-drop label routing and roll loading, live TCP ping, sensor calibration, alignment ruler and darkness/speed/offset/rotation tuning, Labels with stock linking, soil-tip safe margins and drag-and-drop field order while keeping Plant passports fixed, Email & alerts, Features, Map, AI assistant, API access, Staff, Signing in, Data and backups)");
+        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Printers with 3-step setup wizard, label stock roll presets such as stick-in soil tags with safe tip margins and pot stickers, drag-and-drop label routing and roll loading, live TCP ping, sensor calibration, alignment ruler and darkness/speed/offset/rotation tuning, Labels with stock roll linking, soil-tip safe margins on single-label formats and drag-and-drop field order on Plant labels and Bench cards while keeping Plant passports and Package passports fixed, Email & alerts, Features, Map, AI assistant, API access, Staff, Signing in, Data and backups)");
     }
 
     /// <summary>

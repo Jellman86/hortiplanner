@@ -16,7 +16,7 @@
 #set page(width: width, height: height, margin: 0mm)
 #set text(font: "DejaVu Sans Mono", lang: "en", region: "GB", fill: black)
 
-// Outer border right near the label edge so any clipping is immediately obvious.
+// Outer 2-dot border right near the label edge so any clipping is immediately obvious.
 #place(
   top + left,
   dx: inset,
@@ -46,7 +46,7 @@
       width: calc.max(1mm, safe-right - inset),
       height: height - inset * 2,
       stroke: (paint: black, thickness: thin, dash: "dashed"),
-      align(center + horizon, text(size: 5.5pt, weight: "bold", "TIP\nSAFE")),
+      if safe-right >= 9mm { align(center + horizon, text(size: 5.5pt, weight: "bold", "TIP\nSAFE")) },
     ),
   )
 }
@@ -59,7 +59,7 @@
       width: calc.max(1mm, safe-left - inset),
       height: height - inset * 2,
       stroke: (paint: black, thickness: thin, dash: "dashed"),
-      align(center + horizon, text(size: 5.5pt, weight: "bold", "TIP\nSAFE")),
+      if safe-left >= 9mm { align(center + horizon, text(size: 5.5pt, weight: "bold", "TIP\nSAFE")) },
     ),
   )
 }
@@ -72,7 +72,7 @@
       width: width - inset * 2,
       height: calc.max(1mm, safe-top - inset),
       stroke: (paint: black, thickness: thin, dash: "dashed"),
-      align(center + horizon, text(size: 5.5pt, weight: "bold", "SAFE")),
+      if safe-top >= 8mm { align(center + horizon, text(size: 5.5pt, weight: "bold", "SAFE")) },
     ),
   )
 }
@@ -85,7 +85,7 @@
       width: width - inset * 2,
       height: calc.max(1mm, safe-bottom - inset),
       stroke: (paint: black, thickness: thin, dash: "dashed"),
-      align(center + horizon, text(size: 5.5pt, weight: "bold", "SAFE")),
+      if safe-bottom >= 8mm { align(center + horizon, text(size: 5.5pt, weight: "bold", "SAFE")) },
     ),
   )
 }
@@ -105,9 +105,14 @@
   top + left,
   dx: safe-left + 3mm,
   dy: safe-top + 3mm,
-  box(width: calc.max(6mm, pw - 6mm), height: calc.max(6mm, ph - 6mm), align(center + horizon, {
-    block(below: 0.3em, text(size: font-size, weight: "bold", info.heading))
-    block(below: 0.25em, text(size: calc.max(5pt, font-size * 0.82), info.dimensions))
-    block(text(size: calc.max(5pt, font-size * 0.78), info.settings))
-  })),
+  block(
+    width: calc.max(6mm, pw - 6mm),
+    height: calc.max(6mm, ph - 6mm),
+    clip: true,
+    align(center + horizon, {
+      block(below: 0.3em, text(size: font-size, weight: "bold", info.heading))
+      block(below: 0.25em, text(size: calc.max(5pt, font-size * 0.82), info.dimensions))
+      block(text(size: calc.max(5pt, font-size * 0.78), info.settings))
+    }),
+  ),
 )

@@ -20100,19 +20100,33 @@
             ]
           },
           "printMethod": {
-            "$ref": "#/components/schemas/PrinterPrintMethod"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterPrintMethod"
+              }
+            ]
           },
           "mediaType": {
-            "$ref": "#/components/schemas/PrinterMediaType"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterMediaType"
+              }
+            ]
           },
           "gapMm": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 2
+            "format": "double"
           },
           "darkness": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -20273,19 +20287,33 @@
             "format": "uuid"
           },
           "printMethod": {
-            "$ref": "#/components/schemas/PrinterPrintMethod"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterPrintMethod"
+              }
+            ]
           },
           "mediaType": {
-            "$ref": "#/components/schemas/PrinterMediaType"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrinterMediaType"
+              }
+            ]
           },
           "gapMm": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 2
+            "format": "double"
           },
           "darkness": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

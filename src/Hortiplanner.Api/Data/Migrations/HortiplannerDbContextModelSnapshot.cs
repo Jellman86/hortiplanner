@@ -2552,11 +2552,9 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("dots_per_inch");
 
-                    b.Property<decimal>("GapMm")
-                        .ValueGeneratedOnAdd()
+                    b.Property<decimal?>("GapMm")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
-                        .HasDefaultValue(2m)
                         .HasColumnName("gap_mm");
 
                     b.PrimitiveCollection<string[]>("Labels")
@@ -2580,10 +2578,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnName("max_width_mm");
 
                     b.Property<string>("MediaType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("text")
-                        .HasDefaultValue("Gap")
                         .HasColumnName("media_type");
 
                     b.Property<string>("Name")
@@ -2610,10 +2605,7 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnName("port");
 
                     b.Property<string>("PrintMethod")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("text")
-                        .HasDefaultValue("ThermalTransfer")
                         .HasColumnName("print_method");
 
                     b.Property<int>("Rotation")

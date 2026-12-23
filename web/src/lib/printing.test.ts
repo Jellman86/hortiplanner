@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeStock,
   labelOf,
+  maxVerticalOffsetMm,
   stockMismatchWarning,
   type LabelStockDetails,
   type PrinterDetails,
@@ -106,5 +107,41 @@ describe("printing", () => {
     expect(
       stockMismatchWarning(rotatedPrinter, { widthMm: 34, heightMm: 51 }),
     ).toBe("");
+
+    const stickInRoll: LabelStockDetails = {
+      ...potRoll,
+      id: "s3",
+      name: "Bluepoint 98 × 25 mm stick-in tags",
+      form: "StickIn",
+      widthMm: 98,
+      heightMm: 25,
+      unprintableRightMm: 25,
+    };
+    const stickInPrinter: PrinterDetails = {
+      ...printer,
+      loadedStockId: stickInRoll.id,
+      loadedStock: stickInRoll,
+    };
+    expect(
+      stockMismatchWarning(stickInPrinter, {
+        widthMm: 98,
+        heightMm: 25,
+        unprintableRightMm: 0,
+      }),
+    ).toContain("25 mm safe zone");
+    expect(
+      stockMismatchWarning(stickInPrinter, {
+        widthMm: 98,
+        heightMm: 25,
+        unprintableRightMm: 25,
+      }),
+    ).toBe("");
+  });
+
+  it("returns DPI-aware ZPL vertical offset limits and 25 mm for TSPL", () => {
+    expect(maxVerticalOffsetMm("Zpl", 203)).toBe(15);
+    expect(maxVerticalOffsetMm("Zpl", 300)).toBe(10);
+    expect(maxVerticalOffsetMm("Zpl", 600)).toBe(5);
+    expect(maxVerticalOffsetMm("Tspl", 300)).toBe(25);
   });
 });

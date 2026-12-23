@@ -138,14 +138,21 @@ internal static class NurserySettingsEndpoints
 
     private static async Task<IResult> SaveLabelStyleAsync(LabelKind kind, LabelStyle style, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        if (!style.IsSensible)
+        var hasSafeMargin = style.UnprintableLeftMm > 0
+            || style.UnprintableRightMm > 0
+            || style.UnprintableTopMm > 0
+            || style.UnprintableBottomMm > 0;
+        if (!style.IsSensible || (kind == LabelKind.PackagePassport && hasSafeMargin))
         {
             return TypedResults.BadRequest();
         }
 
+        var cleaned = kind is LabelKind.PlantPassport or LabelKind.PackagePassport
+            ? style with { FieldOrder = null }
+            : style;
         var settings = await RowAsync(db, cancellationToken);
         var styles = LabelSettings.Read(settings.LabelStyles);
-        styles[kind] = style;
+        styles[kind] = cleaned;
         settings.LabelStyles = LabelSettings.Write(styles);
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
