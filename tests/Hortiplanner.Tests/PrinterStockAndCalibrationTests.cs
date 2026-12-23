@@ -227,4 +227,167 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.Contains("^PW783", zpl, StringComparison.Ordinal);
         Assert.Contains("^LL200", zpl, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Zpl_status_parser_reads_host_identity_and_status_flags()
+    {
+        const string ready =
+            "\u0002ZT230-203dpi ZPL,V72.20.21Z,8,2104KB\u0003\r\n" +
+            "\u0002014,0,0,0200,000,0,0,0,000,0,0,0\u0003\r\n" +
+            "\u0002001,0,0,0,1,2,4,0,00000000,1,000\u0003\r\n" +
+            "\u00021234,0\u0003\r\n";
+
+        var (identity, status) = ZplStatusParser.Parse(ready);
+        Assert.NotNull(identity);
+        Assert.Equal("ZT230-203dpi ZPL", identity.Model);
+        Assert.Equal("V72.20.21Z", identity.Firmware);
+        Assert.Equal(203, identity.DotsPerInch);
+        Assert.Equal("2104KB", identity.Memory);
+
+        Assert.NotNull(status);
+        Assert.False(status.PaperOut);
+        Assert.False(status.Paused);
+        Assert.False(status.HeadOpen);
+        Assert.False(status.RibbonOut);
+        Assert.True(status.ThermalTransferMode);
+        Assert.Equal(0, status.FormatsInBuffer);
+        Assert.Equal(200, status.LabelLengthDots);
+
+        const string faults =
+            "\u0002014,1,1,0200,003,1,0,0,000,0,1,0\u0003\r\n" +
+            "\u0002001,0,1,1,1,2,4,0,00000000,1,000\u0003\r\n" +
+            "\u00021234,0\u0003\r\n";
+        var (noId, faultStatus) = ZplStatusParser.Parse(faults);
+        Assert.Null(noId);
+        Assert.NotNull(faultStatus);
+        Assert.True(faultStatus.PaperOut);
+        Assert.True(faultStatus.Paused);
+        Assert.True(faultStatus.HeadOpen);
+        Assert.True(faultStatus.RibbonOut);
+        Assert.True(faultStatus.BufferFull);
+        Assert.True(faultStatus.HeadTooHot);
+        Assert.Equal(3, faultStatus.FormatsInBuffer);
+
+        Assert.Equal((null, null), ZplStatusParser.Parse(string.Empty));
+    }
+
+    [Fact]
+    public void Control_actions_and_darkness_sweep_levels_match_printer_language()
+    {
+        var opts = new PrinterJobOptions(PrinterPrintMethod.ThermalTransfer, PrinterMediaType.Gap, 3m, Darkness: 20, SpeedIps: 3, OffsetXMm: 0m, OffsetYMm: 0m);
+        Assert.Equal("~PS\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.Resume, 203, opts)!));
+        Assert.Equal("~JA\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.CancelQueue, 203, opts)!));
+        Assert.Equal("~WC\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.PrintConfig, 203, opts)!));
+        Assert.Equal("SELFTEST\r\n", Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Tspl, PrinterAction.PrintConfig, 300, opts)!));
+        Assert.Null(PrinterCommands.ControlAction(PrinterLanguage.Tspl, PrinterAction.Resume, 300, opts));
+
+        var saved = Encoding.ASCII.GetString(PrinterCommands.ControlAction(PrinterLanguage.Zpl, PrinterAction.SaveDefaults, 203, opts)!);
+        Assert.Contains("~SD20\n", saved, StringComparison.Ordinal);
+        Assert.Contains("^MTT^MNY^PR3^LS0^LT0^JUS^XZ", saved, StringComparison.Ordinal);
+
+        Assert.Equal([16, 18, 20, 22, 24], PrinterCommands.DarknessSweepLevels(PrinterLanguage.Zpl, 20));
+        Assert.Equal([0, 2, 4, 6, 8], PrinterCommands.DarknessSweepLevels(PrinterLanguage.Zpl, 1));
+        Assert.Equal([6, 8, 10, 12, 14], PrinterCommands.DarknessSweepLevels(PrinterLanguage.Tspl, 10));
+    }
+
+    private static async Task<string> AnswerOnceAsync(TcpListener listener, string? reply)
+    {
+        using var client = await listener.AcceptTcpClientAsync(Cancellation);
+        await using var stream = client.GetStream();
+        if (reply is not null)
+        {
+            var buf = new byte[1024];
+            var n = await stream.ReadAsync(buf, Cancellation);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(reply), Cancellation);
+            await stream.FlushAsync(Cancellation);
+            return Encoding.ASCII.GetString(buf, 0, n);
+        }
+
+        using var received = new MemoryStream();
+        await stream.CopyToAsync(received, Cancellation);
+        return Encoding.ASCII.GetString(received.ToArray());
+    }
+
+    [Fact]
+    public async Task Printer_status_and_identify_parse_zebra_two_way_replies()
+    {
+        await using var nursery = await NurseryAsync(database);
+        using var zebra = new TcpListener(IPAddress.Loopback, 0);
+        zebra.Start();
+        var port = ((IPEndPoint)zebra.LocalEndpoint).Port;
+
+        const string fakeZebraReply =
+            "\u0002ZT230-203dpi ZPL,V72.20.21Z,8,2104KB\u0003\r\n" +
+            "\u0002014,0,1,0200,002,0,0,0,000,0,0,0\u0003\r\n" +
+            "\u0002001,0,0,0,1,2,4,0,00000000,1,000\u0003\r\n" +
+            "\u00021234,0\u0003\r\n";
+
+        var identifyTask = AnswerOnceAsync(zebra, fakeZebraReply);
+        var identified = Json(await PostForTextAsync(nursery.Owner, "/api/printers/identify", new { address = "127.0.0.1", port, language = "Zpl" }));
+        Assert.Contains("~HI", await identifyTask, StringComparison.Ordinal);
+        Assert.True(identified.GetProperty("twoWaySupported").GetBoolean());
+        Assert.Equal("ZT230-203dpi ZPL", identified.GetProperty("identity").GetProperty("model").GetString());
+        Assert.Equal(203, identified.GetProperty("identity").GetProperty("dotsPerInch").GetInt32());
+        Assert.True(identified.GetProperty("liveStatus").GetProperty("paused").GetBoolean());
+
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new
+        {
+            name = "Zebra ZT230 Status",
+            address = "127.0.0.1",
+            port,
+            language = "Zpl",
+            dotsPerInch = 203,
+            labels = PlantLabelsOnly,
+        })).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await nursery.Staff.GetAsync($"/api/printers/{printerId}/status", Cancellation)).StatusCode);
+
+        var statusTask = AnswerOnceAsync(zebra, fakeZebraReply);
+        var statusJson = Json(await nursery.Owner.GetStringAsync($"/api/printers/{printerId}/status", Cancellation));
+        await statusTask;
+        Assert.Equal(2, statusJson.GetProperty("liveStatus").GetProperty("formatsInBuffer").GetInt32());
+    }
+
+    [Fact]
+    public async Task Printer_control_actions_and_darkness_sweep_send_expected_zpl()
+    {
+        await using var nursery = await NurseryAsync(database);
+        using var zebra = new TcpListener(IPAddress.Loopback, 0);
+        zebra.Start();
+        var port = ((IPEndPoint)zebra.LocalEndpoint).Port;
+
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/label-stocks", BluepointStickIn())).GetProperty("id").GetGuid();
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new
+        {
+            name = "Zebra ZT230 Actions",
+            address = "127.0.0.1",
+            port,
+            language = "Zpl",
+            dotsPerInch = 203,
+            labels = PlantLabelsOnly,
+            loadedStockId = stockId,
+            printMethod = "ThermalTransfer",
+            mediaType = "Gap",
+            gapMm = 3.0m,
+            darkness = 20,
+            speedIps = 3,
+        })).GetProperty("id").GetGuid();
+
+        var resumeTask = AnswerOnceAsync(zebra, null);
+        Assert.Equal(HttpStatusCode.OK, await PostStatusAsync(nursery.Owner, $"/api/printers/{printerId}/action", new { action = "Resume" }));
+        Assert.Equal("~PS\r\n", await resumeTask);
+
+        var sweepTask = AnswerOnceAsync(zebra, null);
+        var sweepResponse = await PostForTextAsync(nursery.Owner, $"/api/printers/{printerId}/action", new { action = "DarknessSweep" });
+        var sweepZpl = await sweepTask;
+        var levels = Json(sweepResponse).GetProperty("levels").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+        Assert.Equal([16, 18, 20, 22, 24], levels);
+        foreach (var level in levels)
+        {
+            Assert.Contains($"~SD{level:00}\n", sweepZpl, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("^PW783", sweepZpl, StringComparison.Ordinal);
+        Assert.Contains("^LL200", sweepZpl, StringComparison.Ordinal);
+    }
 }

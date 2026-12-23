@@ -5,6 +5,7 @@
   import { isOn } from "../../lib/features.svelte";
   import { api } from "../../api/client";
   import {
+    describeLiveStatus,
     languages,
     mediaTypeLabels,
     printableKinds,
@@ -94,7 +95,11 @@
   let form = $state<PrinterRequest>(untrack(initialForm));
   let problem = $state("");
   let pinging = $state(false);
-  let pingResult = $state<{ ok: boolean; message: string } | null>(null);
+  let pingResult = $state<{
+    ok: boolean;
+    message: string;
+    detectedDpi?: number | null;
+  } | null>(null);
   let saving = $state(false);
 
   onMount(() => {
@@ -170,13 +175,42 @@
 
     pinging = true;
     try {
-      const { data, response, error } = await api.POST("/api/printers/ping", {
-        body: { address, port: Number(form.port) },
-      });
+      const { data, response, error } = await api.POST(
+        "/api/printers/identify",
+        {
+          body: {
+            address,
+            port: Number(form.port),
+            language: form.language,
+          },
+        },
+      );
       if (response.ok && data) {
+        const parts: string[] = [
+          `Connected to ${data.resolvedAddress || address} in ${data.latencyMs} ms (no label used).`,
+        ];
+        if (data.identity?.model) {
+          const dpiNote = data.identity.dotsPerInch
+            ? `, ${data.identity.dotsPerInch} dpi`
+            : "";
+          const fwNote = data.identity.firmware
+            ? `, firmware ${data.identity.firmware}`
+            : "";
+          parts.push(`Detected ${data.identity.model}${dpiNote}${fwNote}.`);
+        }
+        if (data.twoWaySupported && data.liveStatus) {
+          parts.push(describeLiveStatus(data).summary);
+        }
+        const detected = data.identity?.dotsPerInch
+          ? Number(data.identity.dotsPerInch)
+          : null;
         pingResult = {
           ok: true,
-          message: `Connected to ${data.resolvedAddress || address} in ${data.latencyMs} ms. No label was wasted.`,
+          message: parts.join(" "),
+          detectedDpi:
+            detected === 203 || detected === 300 || detected === 600
+              ? detected
+              : null,
         };
       } else {
         const code = (error as { problem?: string } | undefined)?.problem ?? "";
@@ -413,9 +447,25 @@
     </div>
 
     {#if pingResult}
-      <p class={pingResult.ok ? "card done" : "problem"} role="status">
-        {pingResult.message}
-      </p>
+      <div
+        class={pingResult.ok ? "card done stack tight" : "problem"}
+        role="status"
+      >
+        <span>{pingResult.message}</span>
+        {#if pingResult.ok && pingResult.detectedDpi && pingResult.detectedDpi !== Number(form.dotsPerInch)}
+          <div>
+            <button
+              type="button"
+              class="secondary small-button"
+              onclick={() => {
+                form.dotsPerInch = pingResult!.detectedDpi!;
+              }}
+            >
+              Use detected {pingResult.detectedDpi} dpi
+            </button>
+          </div>
+        {/if}
+      </div>
     {/if}
 
     <div class="field-grid">

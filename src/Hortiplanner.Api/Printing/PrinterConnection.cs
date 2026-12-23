@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
 
 namespace Hortiplanner.Api.Printing;
 
@@ -9,6 +10,8 @@ namespace Hortiplanner.Api.Printing;
 internal sealed class PrinterConnection(IConfiguration configuration)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan QueryReadTimeout = TimeSpan.FromMilliseconds(1500);
+    private const int MaxQueryBytes = 4096;
 
     public async Task<PrintOutcome> SendAsync(string address, int port, byte[] job, CancellationToken cancellationToken)
     {
@@ -62,6 +65,80 @@ internal sealed class PrinterConnection(IConfiguration configuration)
         {
             return new PrinterPingResult(PrintOutcome.Unreachable);
         }
+    }
+
+    /// <summary>
+    /// Sends a short two-way host query (such as Zebra ~HI / ~HS) and reads up to expectedFrames STX..ETX frames.
+    /// Falls back gracefully with an empty response if a bridge does not return two-way data over port 9100.
+    /// </summary>
+    public async Task<PrinterQueryResult> QueryAsync(string address, int port, byte[] command, int expectedFrames, CancellationToken cancellationToken)
+    {
+        var (outcome, usable) = await ResolveAsync(address, port, cancellationToken);
+        if (outcome != PrintOutcome.Sent)
+        {
+            return new PrinterQueryResult(outcome);
+        }
+
+        using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        connectTimeout.CancelAfter(Timeout);
+        var started = Stopwatch.StartNew();
+
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync(usable, port, connectTimeout.Token);
+            started.Stop();
+            var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? usable[0].ToString();
+
+            await using var stream = client.GetStream();
+            await stream.WriteAsync(command, connectTimeout.Token);
+            await stream.FlushAsync(connectTimeout.Token);
+
+            var response = await ReadReplyAsync(stream, expectedFrames, cancellationToken);
+            return new PrinterQueryResult(PrintOutcome.Sent, (int)started.ElapsedMilliseconds, remote, response);
+        }
+        catch (Exception error) when (error is SocketException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return new PrinterQueryResult(PrintOutcome.Unreachable);
+        }
+    }
+
+    private static async Task<string> ReadReplyAsync(NetworkStream stream, int expectedFrames, CancellationToken cancellationToken)
+    {
+        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        readTimeout.CancelAfter(QueryReadTimeout);
+
+        var buffer = new byte[512];
+        using var received = new MemoryStream();
+        var etxCount = 0;
+
+        try
+        {
+            while (received.Length < MaxQueryBytes && etxCount < expectedFrames)
+            {
+                var read = await stream.ReadAsync(buffer, readTimeout.Token);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                var toWrite = Math.Min(read, MaxQueryBytes - (int)received.Length);
+                received.Write(buffer, 0, toWrite);
+                for (var i = 0; i < toWrite; i++)
+                {
+                    if (buffer[i] == 0x03)
+                    {
+                        etxCount++;
+                    }
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            // Normal when a printer sends fewer frames or a unidirectional USB bridge sends no reply.
+        }
+
+        return received.Length == 0 ? string.Empty : Encoding.ASCII.GetString(received.ToArray());
     }
 
     private async Task<(PrintOutcome Outcome, IPAddress[] Usable)> ResolveAsync(string address, int port, CancellationToken cancellationToken)

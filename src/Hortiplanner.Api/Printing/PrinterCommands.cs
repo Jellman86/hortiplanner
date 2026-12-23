@@ -55,6 +55,44 @@ internal static class PrinterCommands
         throw new ArgumentOutOfRangeException(nameof(language));
     }
 
+    /// <summary>Requests Zebra Host Identification (~HI) and Host Status (~HS) in one two-way exchange.</summary>
+    public static byte[] IdentifyAndStatus() => Encoding.ASCII.GetBytes("~HI\r\n~HS\r\n");
+
+    /// <summary>Returns the printer's native immediate control or diagnostic command, or null if unsupported on that language.</summary>
+    public static byte[]? ControlAction(PrinterLanguage language, PrinterAction action, int dotsPerInch, PrinterJobOptions options) =>
+        (language, action) switch
+        {
+            (PrinterLanguage.Zpl, PrinterAction.Resume) => Encoding.ASCII.GetBytes("~PS\r\n"),
+            (PrinterLanguage.Zpl, PrinterAction.CancelQueue) => Encoding.ASCII.GetBytes("~JA\r\n"),
+            (PrinterLanguage.Zpl, PrinterAction.PrintConfig) => Encoding.ASCII.GetBytes("~WC\r\n"),
+            (PrinterLanguage.Tspl, PrinterAction.PrintConfig) => Encoding.ASCII.GetBytes("SELFTEST\r\n"),
+            (PrinterLanguage.Zpl, PrinterAction.SaveDefaults) => ZplSaveDefaults(dotsPerInch, options),
+            _ => null,
+        };
+
+    /// <summary>Returns five stepped darkness levels centred on the current setting so resin heat can be tuned in one sweep.</summary>
+    public static int[] DarknessSweepLevels(PrinterLanguage language, int? currentDarkness)
+    {
+        var max = language == PrinterLanguage.Tspl ? 15 : 30;
+        var centre = Math.Clamp(currentDarkness ?? (language == PrinterLanguage.Tspl ? 10 : 20), 4, max - 4);
+        int[] offsets = [-4, -2, 0, 2, 4];
+        return offsets.Select(delta => Math.Clamp(centre + delta, 0, max)).Distinct().Order().ToArray();
+    }
+
+    private static byte[] ZplSaveDefaults(int dotsPerInch, PrinterJobOptions options)
+    {
+        var command = new StringBuilder();
+        if (options.Darkness is { } darkness)
+        {
+            command.Append(CultureInfo.InvariantCulture, $"~SD{Math.Clamp(darkness, 0, 30):00}\n");
+        }
+
+        command.Append("^XA");
+        AppendZplProfile(command, dotsPerInch, options);
+        command.Append("^JUS^XZ\r\n");
+        return Encoding.ASCII.GetBytes(command.ToString());
+    }
+
     private static byte[] Zpl(LabelBitmap label, int copies, int dotsPerInch, PrinterJobOptions options)
     {
         // Zebra limits both byte counts in ^GF to 99,999. Keep complete rows in each

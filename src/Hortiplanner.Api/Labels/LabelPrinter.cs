@@ -51,6 +51,27 @@ internal sealed class LabelPrinter(IConfiguration configuration)
         }
     }
 
+    /// <summary>Renders one stepped darkness-sweep calibration label with a rub-test bar and QR code.</summary>
+    public async Task<byte[]> RenderDarknessSweepAsync(int widthMm, int heightMm, int dotsPerInch, object info, string qrText, CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-darkness-");
+        try
+        {
+            var template = Path.Join(directory.FullName, "darkness.typ");
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync("DarknessSweep", cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(info), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "qr.svg"), Qr(qrText).Svg, cancellationToken);
+
+            var file = Path.Join(directory.FullName, "darkness.png");
+            await RunTypstAsync(new Output("png", widthMm, heightMm, dotsPerInch), directory.FullName, template, file, cancellationToken);
+            return await File.ReadAllBytesAsync(file, cancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// Labels laid out on A4 sticker sheets for an ordinary printer: each is drawn by its own design at the size of
     /// one sticker, then placed on the sheet's grid, starting at any sticker so part-used sheets can be finished.

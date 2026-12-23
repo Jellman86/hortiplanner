@@ -299,7 +299,7 @@ export const helpCopy = {
     stockRolls:
       "Save the label rolls you buy, such as waterproof pot stickers and stick-in soil tags, along with their sensor type, resin ribbon note, darkness, speed and any unprintable soil-tip margin.",
     calibration:
-      "Open Test bench on any printer to run a 4-step stock-aware test: check the network connection, calibrate sensors, print an alignment ruler with live offset and darkness nudges, and print real sample labels sized to the loaded roll.",
+      "Open Test bench on any printer to check live two-way Zebra health (model, ribbon, media and pause state), calibrate sensors, print an alignment ruler with live offset nudges, run a 5-label darkness sweep, print real sample labels sized to the loaded roll, or send remote Zebra maintenance commands.",
     safeMargins:
       "Leave an unprintable margin on the pointed end of stick-in tags so plant names and prices stay above the compost.",
     fieldOrder:

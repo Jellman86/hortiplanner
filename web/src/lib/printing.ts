@@ -9,6 +9,10 @@ export type LabelKind = Schemas["LabelKind"];
 export type LabelStockForm = Schemas["LabelStockForm"];
 export type PrinterMediaType = Schemas["PrinterMediaType"];
 export type PrinterPrintMethod = Schemas["PrinterPrintMethod"];
+export type PrinterAction = Schemas["PrinterAction"];
+export type PrinterStatusResponse = Schemas["PrinterStatusResponse"];
+export type ZplLiveStatus = Schemas["ZplLiveStatus"];
+export type ZplHostIdentity = Schemas["ZplHostIdentity"];
 
 /** What a label link prints, so the same label can go straight to a printer instead. */
 export function labelOf(
@@ -636,4 +640,63 @@ export function sampleFitForStock(
         hint: "Better on a 100 × 149 mm roll",
       };
   }
+}
+
+export function describeLiveStatus(status: PrinterStatusResponse): {
+  level: "ready" | "warn" | "problem";
+  summary: string;
+  alerts: string[];
+} {
+  if (!status.twoWaySupported || !status.liveStatus) {
+    return {
+      level: "ready",
+      summary: `Online (${status.resolvedAddress}, ${status.latencyMs} ms). Two-way sensor status was not returned by this connection.`,
+      alerts: [],
+    };
+  }
+
+  const live = status.liveStatus;
+  const alerts: string[] = [];
+  if (live.paperOut) alerts.push("Out of labels");
+  if (live.ribbonOut) alerts.push("Out of ribbon");
+  if (live.headOpen) alerts.push("Printhead latch is open");
+  if (live.paused) alerts.push("Printer is paused");
+  if (live.headTooHot) alerts.push("Printhead too hot");
+  if (live.headTooCold) alerts.push("Printhead too cold");
+  if (live.bufferFull) alerts.push("Receive buffer is full");
+  const queued = Number(live.formatsInBuffer ?? 0);
+  if (queued > 0) {
+    alerts.push(
+      queued === 1
+        ? "1 label queued in printer"
+        : `${queued} labels queued in printer`,
+    );
+  }
+
+  const hasHardFault =
+    live.paperOut || live.ribbonOut || live.headOpen || live.headTooHot;
+  if (hasHardFault) {
+    return {
+      level: "problem",
+      summary: alerts.join(" · "),
+      alerts,
+    };
+  }
+
+  if (alerts.length > 0) {
+    return {
+      level: "warn",
+      summary: alerts.join(" · "),
+      alerts,
+    };
+  }
+
+  const mode = live.thermalTransferMode
+    ? "Thermal transfer (ribbon OK)"
+    : "Direct thermal";
+  return {
+    level: "ready",
+    summary: `Ready · ${mode} · Media OK (${status.latencyMs} ms)`,
+    alerts: [],
+  };
 }

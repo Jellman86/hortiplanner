@@ -7311,6 +7311,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/printers/identify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentifyAddressRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrinterStatusResponse"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/printers/{id}/ping": {
         parameters: {
             query?: never;
@@ -7357,6 +7405,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/printers/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrinterStatusResponse"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/printers/{id}/calibrate": {
         parameters: {
             query?: never;
@@ -7377,6 +7471,56 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printers/{id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PrinterActionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrinterActionResponse"];
+                    };
+                };
                 /** @description Bad Gateway */
                 502: {
                     headers: {
@@ -12609,6 +12753,12 @@ export interface components {
             undone: boolean;
             sown?: null | components["schemas"]["SeedSown"];
         };
+        IdentifyAddressRequest: {
+            address: string;
+            /** Format: int32 */
+            port: number | string;
+            language?: components["schemas"]["PrinterLanguage"];
+        };
         ImportField: {
             key: string;
             label: string;
@@ -14135,6 +14285,15 @@ export interface components {
             /** @default false */
             needsCount: boolean;
         };
+        /** @enum {unknown} */
+        PrinterAction: "Resume" | "CancelQueue" | "PrintConfig" | "SaveDefaults" | "DarknessSweep";
+        PrinterActionRequest: {
+            action: components["schemas"]["PrinterAction"];
+        };
+        PrinterActionResponse: {
+            action: components["schemas"]["PrinterAction"];
+            levels: null | (number | string)[];
+        };
         PrinterAdded: {
             /** Format: uuid */
             id: string;
@@ -14235,6 +14394,15 @@ export interface components {
              * @default 104
              */
             maxWidthMm: number | string;
+        };
+        PrinterStatusResponse: {
+            online: boolean;
+            /** Format: int32 */
+            latencyMs: number | string;
+            resolvedAddress: string;
+            twoWaySupported: boolean;
+            identity: null | components["schemas"]["ZplHostIdentity"];
+            liveStatus: null | components["schemas"]["ZplLiveStatus"];
         };
         PrintProblem: {
             problem: string;
@@ -15497,6 +15665,27 @@ export interface components {
             thisMonth: number | string;
             /** Format: double */
             inAll: number | string;
+        };
+        ZplHostIdentity: {
+            model: string;
+            firmware: string;
+            /** Format: int32 */
+            dotsPerInch: null | number | string;
+            memory: string;
+        };
+        ZplLiveStatus: {
+            paperOut: boolean;
+            paused: boolean;
+            headOpen: boolean;
+            ribbonOut: boolean;
+            bufferFull: boolean;
+            headTooHot: boolean;
+            headTooCold: boolean;
+            thermalTransferMode: boolean;
+            /** Format: int32 */
+            formatsInBuffer: number | string;
+            /** Format: int32 */
+            labelLengthDots: number | string;
         };
     };
     responses: never;

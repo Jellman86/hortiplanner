@@ -777,7 +777,7 @@ internal static partial class AssistantEndpoints
             parts.Add($"Money & buying ({string.Join(", ", money)})");
         }
 
-        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Printers with 3-step setup wizard, label stock roll presets such as Bluepoint 98 x 25 mm stick-in soil tags and 51 x 34 mm pot stickers, drag-and-drop label routing and roll loading, and a 4-step stock-aware Test bench with live TCP ping, sensor calibration, alignment ruler with live offset/darkness nudges and loaded-stock sample prints, Labels with interactive visual label-stock drag-and-drop field layout, soil-tip safe margins and tip-side flip on single-label formats while keeping Plant passports and Package passports fixed, Email & alerts, Features, Map, AI assistant, API access, Staff, Signing in, Data and backups)");
+        parts.Add("Settings (Nursery details with Count spending on things not for the nursery, Printers with 3-step setup wizard and automatic Zebra model/DPI detection, label stock roll presets such as Bluepoint 98 x 25 mm stick-in soil tags and 51 x 34 mm pot stickers, drag-and-drop label routing and roll loading, and a stock-aware Test bench with live two-way ZPL status checks, sensor calibration, alignment ruler with live offset nudges, 5-label resin darkness sweep, loaded-stock sample prints and remote Zebra resume/queue-clear/config-label/save-to-memory controls, Labels with interactive visual label-stock drag-and-drop field layout, soil-tip safe margins and tip-side flip on single-label formats while keeping Plant passports and Package passports fixed, Email & alerts, Features, Map, AI assistant, API access, Staff, Signing in, Data and backups)");
     }
 
     /// <summary>
