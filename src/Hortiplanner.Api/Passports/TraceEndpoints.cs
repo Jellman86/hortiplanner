@@ -308,7 +308,7 @@ internal static class TraceEndpoints
             return null;
         }
 
-        var supplier = await LoadSupplierAsync(origin.Batch.SupplierId ?? origin.Stock?.SupplierId, db, cancellationToken);
+        var supplier = await LoadSupplierAsync(origin.Batch.SupplierId, origin.Stock?.SupplierId, db, cancellationToken);
         var sourceReference = string.IsNullOrWhiteSpace(origin.Batch.SourceReference)
             ? origin.Stock?.SourceReference
             : origin.Batch.SourceReference;
@@ -346,14 +346,17 @@ internal static class TraceEndpoints
             origin.Batch.Purpose);
     }
 
-    private static Task<TraceSupplier?> LoadSupplierAsync(Guid? supplierId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        supplierId is { } resolvedId
+    private static Task<TraceSupplier?> LoadSupplierAsync(Guid? batchSupplierId, Guid? stockSupplierId, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var supplierId = batchSupplierId.HasValue ? batchSupplierId : stockSupplierId;
+        return supplierId is { } resolvedId
             ? db.Suppliers
                 .AsNoTracking()
                 .Where(row => row.Id == resolvedId)
                 .Select(row => new TraceSupplier(row.Id, row.Name, row.PassportRegistrationNumber, row.OtherRegistrations))
                 .FirstOrDefaultAsync(cancellationToken)
             : Task.FromResult<TraceSupplier?>(null);
+    }
 
     private static async Task<(TraceBatchLink? Parent, List<TraceBatchLink> Children)> LoadRelatedBatchesAsync(
         Guid id, Batch current, HortiplannerDbContext db, CancellationToken cancellationToken)
