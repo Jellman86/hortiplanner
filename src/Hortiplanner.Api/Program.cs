@@ -154,6 +154,7 @@ app.MapPlaceMapEndpoints();
 app.MapMapPictureEndpoints();
 app.MapAssistantEndpoints();
 app.MapPrinterEndpoints();
+app.MapLabelStockEndpoints();
 app.MapNurserySettingsEndpoints();
 app.MapVatRateEndpoints();
 app.MapCostEndpoints();

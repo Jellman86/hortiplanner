@@ -7185,7 +7185,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/printers/{id}/test": {
+    "/api/printers/{id}/loaded-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoadedStockRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/printers/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PrinterLabelsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/printers/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PingAddressRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrinterPingResponse"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printers/{id}/ping": {
         parameters: {
             query?: never;
             header?: never;
@@ -7204,6 +7330,93 @@ export interface paths {
                 cookie?: never;
             };
             requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrinterPingResponse"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printers/{id}/calibrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrintProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["TestPrintRequest"];
+                };
+            };
             responses: {
                 /** @description Bad Gateway */
                 502: {
@@ -7267,6 +7480,122 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/label-stocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabelStockDetails"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelStockRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabelStockAdded"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/label-stocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelStockRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -12608,6 +12937,85 @@ export interface components {
             kind: components["schemas"]["ReadableLabel"];
             image: string;
         };
+        LabelStockAdded: {
+            /** Format: uuid */
+            id: string;
+        };
+        LabelStockDetails: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            form: components["schemas"]["LabelStockForm"];
+            /** Format: int32 */
+            widthMm: number | string;
+            /** Format: int32 */
+            heightMm: number | string;
+            mediaType: components["schemas"]["PrinterMediaType"];
+            /** Format: double */
+            gapMm: number | string;
+            printMethod: components["schemas"]["PrinterPrintMethod"];
+            /** Format: int32 */
+            coreMm: null | number | string;
+            ribbonNote: null | string;
+            /** Format: int32 */
+            unprintableLeftMm: number | string;
+            /** Format: int32 */
+            unprintableRightMm: number | string;
+            /** Format: int32 */
+            unprintableTopMm: number | string;
+            /** Format: int32 */
+            unprintableBottomMm: number | string;
+            /** Format: int32 */
+            darkness: null | number | string;
+            /** Format: int32 */
+            speedIps: null | number | string;
+            notes: null | string;
+        };
+        /** @enum {unknown} */
+        LabelStockForm: "SelfAdhesive" | "StickIn" | "LoopLock" | "Card";
+        LabelStockRequest: {
+            name: string;
+            form: components["schemas"]["LabelStockForm"];
+            /** Format: int32 */
+            widthMm: number | string;
+            /** Format: int32 */
+            heightMm: number | string;
+            mediaType?: components["schemas"]["PrinterMediaType"];
+            /**
+             * Format: double
+             * @default 2
+             */
+            gapMm: number | string;
+            printMethod?: components["schemas"]["PrinterPrintMethod"];
+            /** Format: int32 */
+            coreMm?: null | number | string;
+            ribbonNote?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableLeftMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableRightMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableTopMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableBottomMm: number | string;
+            /** Format: int32 */
+            darkness?: null | number | string;
+            /** Format: int32 */
+            speedIps?: null | number | string;
+            notes?: null | string;
+        };
         LabelStyle: {
             layout: components["schemas"]["LabelLayout"];
             /** Format: int32 */
@@ -12619,6 +13027,29 @@ export interface components {
             showBotanical: boolean;
             showPrice: boolean;
             showCare: boolean;
+            /** Format: uuid */
+            stockId?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableLeftMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableRightMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableTopMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unprintableBottomMm: number | string;
+            fieldOrder?: null | string[];
             isSensible?: boolean;
         };
         LifecycleBatch: {
@@ -12910,6 +13341,12 @@ export interface components {
         LinkSpeciesRequest: {
             /** Format: uuid */
             speciesId: string;
+        };
+        LoadedStockRequest: {
+            /** Format: uuid */
+            stockId: null | string;
+            /** @default true */
+            applyStockSettings: boolean;
         };
         /** @enum {unknown} */
         LocationKind: "Site" | "Greenhouse" | "Polytunnel" | "Bench" | "Bay" | "StandingBed" | "ColdFrame" | "SalesArea" | "Area" | "SeedStore" | "SeedBox";
@@ -13421,6 +13858,11 @@ export interface components {
         PictureSize: "Small" | "Medium" | null;
         /** @enum {unknown} */
         PictureSource: "Packet" | "Plant" | "Species";
+        PingAddressRequest: {
+            address: string;
+            /** Format: int32 */
+            port: number | string;
+        };
         PlaceClimate: {
             /** Format: uuid */
             locationId: string;
@@ -13708,9 +14150,55 @@ export interface components {
             /** Format: int32 */
             dotsPerInch: number | string;
             labels: components["schemas"]["LabelKind"][];
+            /** Format: uuid */
+            loadedStockId?: null | string;
+            loadedStock?: null | components["schemas"]["LabelStockDetails"];
+            printMethod?: components["schemas"]["PrinterPrintMethod"];
+            mediaType?: components["schemas"]["PrinterMediaType"];
+            /**
+             * Format: double
+             * @default 2
+             */
+            gapMm: number | string;
+            /** Format: int32 */
+            darkness?: null | number | string;
+            /** Format: int32 */
+            speedIps?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            offsetXMm: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            offsetYMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            rotation: number | string;
+            /**
+             * Format: int32
+             * @default 104
+             */
+            maxWidthMm: number | string;
+        };
+        PrinterLabelsRequest: {
+            labels: components["schemas"]["LabelKind"][];
         };
         /** @enum {unknown} */
         PrinterLanguage: "Zpl" | "Tspl";
+        /** @enum {unknown} */
+        PrinterMediaType: "Gap" | "BlackMark" | "Continuous";
+        PrinterPingResponse: {
+            /** Format: int32 */
+            latencyMs: number | string;
+            resolvedAddress: string;
+        };
+        /** @enum {unknown} */
+        PrinterPrintMethod: "ThermalTransfer" | "DirectThermal";
         PrinterRequest: {
             name: string;
             address: string;
@@ -13720,6 +14208,39 @@ export interface components {
             /** Format: int32 */
             dotsPerInch: number | string;
             labels: components["schemas"]["LabelKind"][];
+            /** Format: uuid */
+            loadedStockId?: null | string;
+            printMethod?: components["schemas"]["PrinterPrintMethod"];
+            mediaType?: components["schemas"]["PrinterMediaType"];
+            /**
+             * Format: double
+             * @default 2
+             */
+            gapMm: number | string;
+            /** Format: int32 */
+            darkness?: null | number | string;
+            /** Format: int32 */
+            speedIps?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            offsetXMm: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            offsetYMm: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            rotation: number | string;
+            /**
+             * Format: int32
+             * @default 104
+             */
+            maxWidthMm: number | string;
         };
         PrintProblem: {
             problem: string;
@@ -14683,6 +15204,11 @@ export interface components {
             rank: string;
             scientificName: string;
             commonName: null | string;
+        };
+        TestPrintRequest: {
+            kind?: null | components["schemas"]["LabelKind"];
+            /** @default false */
+            alignmentGrid: boolean;
         };
         Till: {
             /** Format: double */

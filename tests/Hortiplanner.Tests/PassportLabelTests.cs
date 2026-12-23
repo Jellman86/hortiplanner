@@ -29,7 +29,7 @@ public sealed class PassportLabelTests
             new LabelContext(LabelStyle.DefaultFor(LabelKind.PackagePassport), null, null, null), 1, TestContext.Current.CancellationToken, asPicture: true, dotsPerInch: dpi);
         var label = LabelBitmap.FromPng(png);
         var job = Encoding.ASCII.GetString(PrinterCommands.For(PrinterLanguage.Zpl, label, 2, dpi));
-        var header = FormattableString.Invariant($"^XA^PW{label.Width}^LL{label.Height}^LH0,0");
+        var header = FormattableString.Invariant($"^XA^PW{label.Width}^LL{label.Height}^LH0,0^MTT^MNY");
         Assert.StartsWith(header, job, StringComparison.Ordinal);
         var fields = job[header.Length..].Split("^FS", StringSplitOptions.None);
         Assert.Equal("^PQ2^XZ", fields[^1]);

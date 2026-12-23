@@ -1,4 +1,5 @@
 using Hortiplanner.Api.Accounts;
+using Hortiplanner.Api.Printing;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -122,6 +123,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
     public DbSet<PersonPicture> PersonPictures => Set<PersonPicture>();
 
     public DbSet<Printer> Printers => Set<Printer>();
+
+    public DbSet<LabelStock> LabelStocks => Set<LabelStock>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 
@@ -543,15 +546,39 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         });
     }
 
-    private static void ConfigureSettings(ModelBuilder modelBuilder)
+    private static void ConfigurePrinting(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<LabelStock>(entity =>
+        {
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Name).HasColumnType("citext");
+            entity.HasIndex(e => e.Name).IsUnique();
+            entity.Property(e => e.Form).HasConversion<string>();
+            entity.Property(e => e.MediaType).HasConversion<string>();
+            entity.Property(e => e.PrintMethod).HasConversion<string>();
+            entity.Property(e => e.GapMm).HasPrecision(5, 2);
+        });
+
         modelBuilder.Entity<Printer>(entity =>
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).HasColumnType("citext");
             entity.HasIndex(e => e.Name).IsUnique();
             entity.Property(e => e.Language).HasConversion<string>();
+            entity.Property(e => e.PrintMethod).HasConversion<string>().HasDefaultValue(PrinterPrintMethod.ThermalTransfer);
+            entity.Property(e => e.MediaType).HasConversion<string>().HasDefaultValue(PrinterMediaType.Gap);
+            entity.Property(e => e.GapMm).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.OffsetXMm).HasPrecision(5, 2).HasDefaultValue(0m);
+            entity.Property(e => e.OffsetYMm).HasPrecision(5, 2).HasDefaultValue(0m);
+            entity.Property(e => e.Rotation).HasDefaultValue(0);
+            entity.Property(e => e.MaxWidthMm).HasDefaultValue(104);
+            entity.HasOne<LabelStock>().WithMany().HasForeignKey(e => e.LoadedStockId).OnDelete(DeleteBehavior.SetNull);
         });
+    }
+
+    private static void ConfigureSettings(ModelBuilder modelBuilder)
+    {
+        ConfigurePrinting(modelBuilder);
 
         modelBuilder.Entity<ExternalSignInSetting>(entity =>
         {

@@ -12,13 +12,32 @@ internal sealed record LabelStyle(
     bool ShowNurseryName,
     bool ShowBotanical,
     bool ShowPrice,
-    bool ShowCare)
+    bool ShowCare,
+    Guid? StockId = null,
+    int UnprintableLeftMm = 0,
+    int UnprintableRightMm = 0,
+    int UnprintableTopMm = 0,
+    int UnprintableBottomMm = 0,
+    IReadOnlyList<string>? FieldOrder = null)
 {
-    public const int Smallest = 20;
+    public const int Smallest = 15;
     public const int Largest = 300;
+    public const int SmallestPrintable = 15;
+
+    internal static readonly string[] DefaultFieldOrder = ["plant", "botanical", "care", "price", "nursery"];
+
+    private static readonly HashSet<string> AllowedFields = new(DefaultFieldOrder, StringComparer.Ordinal);
 
     public bool IsSensible =>
-        WidthMm is >= Smallest and <= Largest && HeightMm is >= Smallest and <= Largest;
+        WidthMm is >= Smallest and <= Largest
+        && HeightMm is >= Smallest and <= Largest
+        && UnprintableLeftMm is >= 0 and <= 150
+        && UnprintableRightMm is >= 0 and <= 150
+        && UnprintableTopMm is >= 0 and <= 150
+        && UnprintableBottomMm is >= 0 and <= 150
+        && WidthMm - UnprintableLeftMm - UnprintableRightMm >= SmallestPrintable
+        && HeightMm - UnprintableTopMm - UnprintableBottomMm >= SmallestPrintable
+        && (FieldOrder is null || FieldOrder.All(AllowedFields.Contains));
 
     /// <summary>
     /// What each label looks like before the nursery chooses anything. The sizes are stock that is

@@ -25,6 +25,41 @@ internal sealed class LabelBitmap
     /// <summary>Rows of <see cref="BytesPerRow"/> bytes, top first.</summary>
     public byte[] Dots { get; }
 
+    /// <summary>Rotates the monochrome bitmap clockwise by 0, 90, 180 or 270 degrees for portrait or reversed rolls.</summary>
+    public LabelBitmap Rotate(int degrees)
+    {
+        var angle = ((degrees % 360) + 360) % 360;
+        if (angle == 0)
+        {
+            return this;
+        }
+
+        var (newWidth, newHeight) = angle is 90 or 270 ? (Height, Width) : (Width, Height);
+        var rotated = new LabelBitmap(newWidth, newHeight, new byte[((newWidth + 7) / 8) * newHeight]);
+
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                if ((Dots[y * BytesPerRow + x / 8] & (0x80 >> (x % 8))) == 0)
+                {
+                    continue;
+                }
+
+                var (nx, ny) = angle switch
+                {
+                    90 => (Height - 1 - y, x),
+                    180 => (Width - 1 - x, Height - 1 - y),
+                    270 => (y, Width - 1 - x),
+                    _ => throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "Rotation must be 0, 90, 180 or 270."),
+                };
+                rotated.Dots[ny * rotated.BytesPerRow + nx / 8] |= (byte)(0x80 >> (nx % 8));
+            }
+        }
+
+        return rotated;
+    }
+
     /// <summary>
     /// Reads the 8-bit, non-interlaced PNG that Typst writes, laying any transparency over white paper.
     /// It is a small reader for that one case, so Hortiplanner needs no image library.

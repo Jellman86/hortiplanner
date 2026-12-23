@@ -1618,6 +1618,91 @@ namespace Hortiplanner.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.LabelStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("CoreMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("core_mm");
+
+                    b.Property<int?>("Darkness")
+                        .HasColumnType("integer")
+                        .HasColumnName("darkness");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("form");
+
+                    b.Property<decimal>("GapMm")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("gap_mm");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("height_mm");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("media_type");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("PrintMethod")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("print_method");
+
+                    b.Property<string>("RibbonNote")
+                        .HasColumnType("text")
+                        .HasColumnName("ribbon_note");
+
+                    b.Property<int?>("SpeedIps")
+                        .HasColumnType("integer")
+                        .HasColumnName("speed_ips");
+
+                    b.Property<int>("UnprintableBottomMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("unprintable_bottom_mm");
+
+                    b.Property<int>("UnprintableLeftMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("unprintable_left_mm");
+
+                    b.Property<int>("UnprintableRightMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("unprintable_right_mm");
+
+                    b.Property<int>("UnprintableTopMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("unprintable_top_mm");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("integer")
+                        .HasColumnName("width_mm");
+
+                    b.HasKey("Id")
+                        .HasName("pk_label_stocks");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_label_stocks_name");
+
+                    b.ToTable("label_stocks", (string)null);
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.LegacyCount", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -2459,9 +2544,20 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address");
 
+                    b.Property<int?>("Darkness")
+                        .HasColumnType("integer")
+                        .HasColumnName("darkness");
+
                     b.Property<int>("DotsPerInch")
                         .HasColumnType("integer")
                         .HasColumnName("dots_per_inch");
+
+                    b.Property<decimal>("GapMm")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(2m)
+                        .HasColumnName("gap_mm");
 
                     b.PrimitiveCollection<string[]>("Labels")
                         .IsRequired()
@@ -2473,17 +2569,68 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("language");
 
+                    b.Property<Guid?>("LoadedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("loaded_stock_id");
+
+                    b.Property<int>("MaxWidthMm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(104)
+                        .HasColumnName("max_width_mm");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Gap")
+                        .HasColumnName("media_type");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("citext")
                         .HasColumnName("name");
 
+                    b.Property<decimal>("OffsetXMm")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("offset_x_mm");
+
+                    b.Property<decimal>("OffsetYMm")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("offset_y_mm");
+
                     b.Property<int>("Port")
                         .HasColumnType("integer")
                         .HasColumnName("port");
 
+                    b.Property<string>("PrintMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ThermalTransfer")
+                        .HasColumnName("print_method");
+
+                    b.Property<int>("Rotation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("rotation");
+
+                    b.Property<int?>("SpeedIps")
+                        .HasColumnType("integer")
+                        .HasColumnName("speed_ips");
+
                     b.HasKey("Id")
                         .HasName("pk_printers");
+
+                    b.HasIndex("LoadedStockId")
+                        .HasDatabaseName("ix_printers_loaded_stock_id");
 
                     b.HasIndex("Name")
                         .IsUnique()
@@ -4513,6 +4660,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_pot_size_costs_asp_net_users_set_by");
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.Printer", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.LabelStock", null)
+                        .WithMany()
+                        .HasForeignKey("LoadedStockId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_printers_label_stocks_loaded_stock_id");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.Purchase", b =>

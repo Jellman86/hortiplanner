@@ -10,11 +10,19 @@
 #let serif = "Libertinus Serif"
 #let mono = "DejaVu Sans Mono"
 
-// One dot of a 300 dpi print head. Lines and QR squares are made from whole dots, so the printer
-// never has to round a thin line away or smear the edge of a square.
-#let dot = 25.4mm / 300
+// One dot of the target print head (203, 300 or 600 dpi). Lines and QR squares are made from whole
+// dots, so the printer never has to round a thin line away or smear the edge of a square.
+#let dpi = float(sys.inputs.at("dpi", default: "300"))
+#let dot = 25.4mm / dpi
 #let snap(length) = calc.max(1, calc.round(length / dot)) * dot
-#let rule = 4 * dot
+#let rule = calc.max(1, calc.round(0.34mm / dot)) * dot
+
+#let safe-left = float(style.at("safeLeft", default: 0)) * 1mm
+#let safe-right = float(style.at("safeRight", default: 0)) * 1mm
+#let safe-top = float(style.at("safeTop", default: 0)) * 1mm
+#let safe-bottom = float(style.at("safeBottom", default: 0)) * 1mm
+#let printable-width = calc.max(10mm, width - safe-left - safe-right)
+#let printable-height = calc.max(10mm, height - safe-top - safe-bottom)
 
 // A thermal head prints solid black only, and small type breaks up below about this size.
 #let smallest = 6pt
@@ -90,9 +98,20 @@
   }
 })
 
-/// Sets up the page at the label's size and prints the design once per copy.
+/// Sets up the page at the label's size and prints the design once per copy, keeping ink out of any
+/// configured unprintable margin (such as the tapered soil tip on stick-in plant tags).
 #let sheet(margin: 2mm, body) = {
-  set page(width: width, height: height, margin: snap(margin))
+  let edge = snap(margin)
+  set page(
+    width: width,
+    height: height,
+    margin: (
+      left: edge + safe-left,
+      right: edge + safe-right,
+      top: edge + safe-top,
+      bottom: edge + safe-bottom,
+    ),
+  )
   set text(font: serif, lang: "en", region: "GB", hyphenate: false, fill: black)
   set par(leading: 0.38em, spacing: 0.55em, justify: false)
   set block(spacing: 0.45em)
