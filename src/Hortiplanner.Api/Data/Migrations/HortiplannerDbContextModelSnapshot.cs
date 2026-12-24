@@ -2274,6 +2274,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("hardiness");
 
+                    b.Property<bool>("HideSpeciesPhoto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hide_species_photo");
+
                     b.Property<string>("Position")
                         .HasColumnType("text")
                         .HasColumnName("position");

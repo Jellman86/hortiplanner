@@ -11,7 +11,7 @@
     uploadPacket,
     type PendingPhoto,
   } from "../../lib/packetPhoto";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { plantPhotoUrl, shrinkPhoto } from "../../lib/photo";
   import { sowByWords } from "../../lib/sowBy";
   import { attempt, type Schemas } from "../../lib/types";
   import type { SeedStockItem } from "../../lib/seedStock";
@@ -265,7 +265,7 @@
     <div class="fallback-picture">
       <img
         class="fallback-thumb"
-        src="/api/plants/{item.plantId}/photo?size=Medium"
+        src={plantPhotoUrl(item.plantId, "Medium")}
         alt=""
         loading="lazy"
         decoding="async"

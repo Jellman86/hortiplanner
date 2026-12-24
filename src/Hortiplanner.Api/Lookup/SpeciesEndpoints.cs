@@ -316,7 +316,8 @@ internal static class SpeciesEndpoints
                 plant.CommonName,
                 plant.Variety,
                 plant.BotanicalName,
-                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
             .ToListAsync(cancellationToken);
 
     /// <summary>Specific species, hybrids and varieties come before broad genus groups, then best match and popularity.</summary>

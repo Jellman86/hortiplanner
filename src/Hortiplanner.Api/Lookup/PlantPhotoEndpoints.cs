@@ -23,6 +23,7 @@ internal static class PlantPhotoEndpoints
         app.MapPut("/api/plant-photos/{id:guid}", DescribeAsync).Produces<PlantPhotoSummary>();
         app.MapPut("/api/plant-photos/{id:guid}/main", MakeMainAsync);
         app.MapDelete("/api/plant-photos/{id:guid}", RemoveAsync);
+        app.MapPut("/api/plants/{id:guid}/species-photo", SetSpeciesPhotoHiddenAsync);
 
         // Kept for New batch's photo of the plant itself: it adds a photo, which becomes the main picture only if the
         // plant has none.
@@ -51,22 +52,22 @@ internal static class PlantPhotoEndpoints
             photo.Size <= AssistantEndpoints.LargestImage));
     }
 
-    private static async Task<IResult> AddAsync(Guid id, PlantPhotoKind? kind, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await AddPhotoAsync(id, kind ?? PlantPhotoKind.Other, request, user, db, cancellationToken) switch
+    private static async Task<IResult> AddAsync(Guid id, PlantPhotoKind? kind, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken, bool makeMain = false) =>
+        await AddPhotoAsync(id, kind ?? PlantPhotoKind.Other, makeMain, request, user, db, cancellationToken) switch
         {
             (null, var refusal) => TypedResults.StatusCode(refusal),
             ({ } photo, _) => TypedResults.Created($"/api/plant-photos/{photo.Id}", Summary(photo, canRemove: true)),
         };
 
     private static async Task<IResult> AddFromNewBatchAsync(Guid id, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await AddPhotoAsync(id, PlantPhotoKind.Other, request, user, db, cancellationToken) switch
+        await AddPhotoAsync(id, PlantPhotoKind.Other, makeMain: false, request, user, db, cancellationToken) switch
         {
             (null, var refusal) => TypedResults.StatusCode(refusal),
             _ => TypedResults.NoContent(),
         };
 
-    /// <summary>Adds a photo, the plant's main picture if it has none yet. The plant is locked meanwhile, so two photos added at once can't both become main.</summary>
-    private static async Task<(PlantPhoto? Photo, int Refusal)> AddPhotoAsync(Guid id, PlantPhotoKind kind, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
+    /// <summary>Adds a photo, making it the plant's main picture when it is the first photo or <paramref name="makeMain"/> is true. The plant is locked meanwhile, so two photos added at once can't both become main.</summary>
+    private static async Task<(PlantPhoto? Photo, int Refusal)> AddPhotoAsync(Guid id, PlantPhotoKind kind, bool makeMain, HttpRequest request, ClaimsPrincipal user, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(kind))
         {
@@ -94,11 +95,19 @@ internal static class PlantPhotoEndpoints
             return (null, StatusCodes.Status409Conflict);
         }
 
+        var isMain = makeMain || count == 0;
+        if (isMain && count > 0)
+        {
+            await db.PlantPhotos
+                .Where(existing => existing.PlantId == id && existing.IsMain)
+                .ExecuteUpdateAsync(set => set.SetProperty(existing => existing.IsMain, false), cancellationToken);
+        }
+
         var photo = new PlantPhoto
         {
             PlantId = id,
             Kind = kind,
-            IsMain = count == 0,
+            IsMain = isMain,
             ContentType = image.ContentType,
             Content = image.Content,
             UploadedBy = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!),
@@ -198,6 +207,28 @@ internal static class PlantPhotoEndpoints
         return TypedResults.NoContent();
     }
 
+    /// <summary>Hides or restores the online species fallback picture for a plant when the upstream photo is wrong.</summary>
+    private static async Task<IResult> SetSpeciesPhotoHiddenAsync(Guid id, SpeciesPhotoVisibilityRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.Plants.FirstOrDefaultAsync(plant => plant.Id == id, cancellationToken) is not { } plant)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.Hidden && plant.SpeciesId is null)
+        {
+            return TypedResults.NoContent();
+        }
+
+        if (plant.HideSpeciesPhoto != request.Hidden)
+        {
+            plant.HideSpeciesPhoto = request.Hidden;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return TypedResults.NoContent();
+    }
+
     private static async Task<IResult> GetAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         await db.PlantPhotos.AsNoTracking().FirstOrDefaultAsync(photo => photo.Id == id, cancellationToken) is { } photo
             ? SpeciesEndpoints.Picture(context, photo.Content, photo.ContentType, permanent: true)
@@ -219,6 +250,7 @@ internal static class PlantPhotoEndpoints
                 .Where(photo => photo.PlantId == id)
                 .OrderByDescending(photo => photo.IsMain)
                 .ThenByDescending(photo => photo.CreatedAt)
+                .ThenByDescending(photo => photo.Id)
                 .Select(photo => (Guid?)photo.Id)
                 .FirstOrDefaultAsync(cancellationToken) is { } own)
         {
@@ -231,7 +263,12 @@ internal static class PlantPhotoEndpoints
                 cancellationToken);
         }
 
-        if (await db.Plants.Where(plant => plant.Id == id).Select(plant => plant.SpeciesId).FirstOrDefaultAsync(cancellationToken) is not { } species)
+        var plantPhoto = await db.Plants
+            .Where(plant => plant.Id == id)
+            .Select(plant => new { plant.SpeciesId, plant.HideSpeciesPhoto })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (plantPhoto is null || plantPhoto.HideSpeciesPhoto || plantPhoto.SpeciesId is not { } species)
         {
             return TypedResults.NotFound();
         }
@@ -271,6 +308,8 @@ internal static class PlantPhotoEndpoints
     internal sealed record PlantPhotoSummary(Guid Id, PlantPhotoKind Kind, string? Caption, bool IsMain, DateTimeOffset TakenAt, bool CanRemove, bool CanBeAsked);
 
     internal sealed record PlantPhotoDescription(PlantPhotoKind Kind, string? Caption);
+
+    internal sealed record SpeciesPhotoVisibilityRequest(bool Hidden);
 
     internal sealed record PlantBatchPhoto(Guid Id, Guid BatchId, string TraceabilityCode, DateTimeOffset TakenAt, Production.ProductionStage? Stage, bool CanBeAsked);
 }

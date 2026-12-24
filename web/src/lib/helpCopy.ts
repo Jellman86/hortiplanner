@@ -92,7 +92,7 @@ export const helpCopy = {
     consumables:
       "Add supplies such as compost and labels here or from a purchase. In Production, record an estimate or leave the amount blank. A fresh count replaces the estimate.",
     plants:
-      "Browse the plants you grow, check care details and set pot prices and plant health rules.",
+      "Browse the plants you grow, change or hide wrong photos, check care details and set pot prices and plant health rules.",
     mothers:
       "Keep track of the stock plants you take cuttings from and where they live.",
     places:
@@ -238,7 +238,7 @@ export const helpCopy = {
     putAway:
       "Tick up to 500 entries, then choose where they go. They all move together. The owner can add a store or box here before moving them.",
     photos:
-      "The main packet photo comes first, then a nursery plant photo or a species picture. A species picture may look different from your variety. Ask Hortiplanner can read a photo with your agreement and fill in missing details after you check them.",
+      "The main packet photo comes first, then a nursery plant photo or a species picture. A species picture may look different from your variety; open the plant's page to change it or hide a wrong online photo. Ask Hortiplanner can read a photo with your agreement and fill in missing details after you check them.",
     needsChecking:
       "Show packets with no plant match, a missing required passport, a sow-by date near or past, or a balance to check.",
     sowFromThis:

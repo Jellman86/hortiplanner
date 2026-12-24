@@ -126,8 +126,9 @@ internal static class SeedStockReads
             {
                 p.Id,
                 Own = db.PlantPhotos.Any(photo => photo.PlantId == p.Id),
-                Species = db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
-                    || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId),
+                Species = !p.HideSpeciesPhoto
+                    && (db.Species.Any(s => s.Id == p.SpeciesId && s.PhotoUrl != null)
+                        || db.SpeciesPhotos.Any(photo => photo.SpeciesId == p.SpeciesId)),
             }).ToDictionaryAsync(p => p.Id, cancellationToken);
         return items.ConvertAll(item => ShapeItem(item, lookups, showCosts, redactInvoiceDetails) with
         {

@@ -37,7 +37,7 @@
     stepOf,
   } from "../../lib/steps";
   import { api } from "../../api/client";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { plantThumbUrl, shrinkPhoto } from "../../lib/photo";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import {
     formatSpeciesBotanical,
@@ -634,7 +634,7 @@
     new Map(
       plants.map((plant) => [
         plant.id,
-        plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null,
+        plant.hasPhoto ? plantThumbUrl(plant.id) : null,
       ]),
     ),
   );
@@ -725,7 +725,7 @@
           commonName: match.commonName,
           variety: match.variety ?? null,
           botanicalName: match.botanicalName ?? null,
-          photoUrl: match.hasPhoto ? `/api/plants/${match.id}/photo` : null,
+          photoUrl: match.hasPhoto ? plantThumbUrl(match.id) : null,
         };
         plantId = match.id;
         if (autoAdvance) {

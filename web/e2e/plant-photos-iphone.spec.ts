@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -149,6 +151,8 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
         protectedVariety: false,
         archived: false,
         hasPhoto: photos.length > 0,
+        usingSpeciesPhoto: false,
+        speciesPhotoHidden: false,
         photoCredit: null,
         linkedToSpecies: false,
         family: null,
@@ -315,4 +319,344 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+const wrongSpeciesSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <rect width="640" height="480" fill="#dbe5cf"/>
+  <path d="M120 380 C210 250, 320 190, 480 120" stroke="#507241" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <ellipse cx="260" cy="240" rx="58" ry="26" transform="rotate(-24 260 240)" fill="#6b8f53"/>
+  <ellipse cx="385" cy="185" rx="54" ry="24" transform="rotate(20 385 185)" fill="#5f834a"/>
+  <circle cx="320" cy="285" r="46" fill="#7cb342" stroke="#558b2f" stroke-width="6"/>
+  <text x="320" y="438" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#2f3f29">Generic online species photo</text>
+</svg>`;
+
+const ownChilliSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <rect width="640" height="480" fill="#f2ece0"/>
+  <path d="M315 110 C320 140, 330 155, 335 170" stroke="#4a6b35" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <path d="M260 190 C235 260, 265 365, 325 385 C390 365, 415 260, 385 190 C360 160, 285 160, 260 190 Z" fill="#5b2c1a" stroke="#3e1d10" stroke-width="6"/>
+  <path d="M295 210 C285 260, 295 320, 320 345" stroke="#85442b" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.6"/>
+  <text x="320" y="438" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" fill="#3b2a1e">Nursery photo: 7 Pot Congo Chocolate</text>
+</svg>`;
+
+test("a wrong online species photo can be hidden, replaced directly below the hero, or re-matched", async ({
+  page,
+}, testInfo) => {
+  const plantId = "0193a6f0-0000-7000-8000-0000000000c7";
+  const shotsDir = process.env.PLANT_PHOTO_SHOTS;
+  const captureShot = async (name: string) => {
+    if (!shotsDir || testInfo.project.name !== "chromium") return;
+    fs.mkdirSync(shotsDir, { recursive: true });
+    await page.screenshot({
+      path: path.join(shotsDir, `${name}.png`),
+      animations: "disabled",
+    });
+  };
+
+  type Photo = {
+    id: string;
+    kind: string;
+    caption: string | null;
+    isMain: boolean;
+    takenAt: string;
+    canRemove: boolean;
+    canBeAsked: boolean;
+  };
+  const photos: Photo[] = [];
+  let speciesPhotoHidden = false;
+  const botanicalName = "Capsicum chinense";
+  let photoCredit = "no rights reserved";
+  const visibilityCalls: boolean[] = [];
+  const makeMainCalls: string[] = [];
+  const linkCalls: string[] = [];
+  let next = 1;
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const pathname = url.pathname;
+
+    if (pathname === `/api/plants/${plantId}/species-photo`) {
+      const body = request.postDataJSON() as { hidden: boolean };
+      speciesPhotoHidden = body.hidden;
+      visibilityCalls.push(body.hidden);
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (pathname === `/api/plants/${plantId}/species`) {
+      const body = request.postDataJSON() as { speciesId: string };
+      linkCalls.push(body.speciesId);
+      speciesPhotoHidden = false;
+      photoCredit = "GBIF Botanical Photo";
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (pathname === `/api/plants/${plantId}/photos`) {
+      if (request.method() === "POST") {
+        const makeMain = url.searchParams.get("makeMain") === "true";
+        makeMainCalls.push(
+          `${url.searchParams.get("kind") ?? "Other"}:${makeMain}`,
+        );
+        if (makeMain) {
+          photos.forEach((item) => (item.isMain = false));
+        }
+        const photo: Photo = {
+          id: `0193a6f0-0000-7000-8000-00000000e00${next++}`,
+          kind: url.searchParams.get("kind") ?? "Other",
+          caption: null,
+          isMain: makeMain || photos.length === 0,
+          takenAt: "2026-12-24T09:30:00Z",
+          canRemove: true,
+          canBeAsked: true,
+        };
+        photos.unshift(photo);
+        await route.fulfill({ status: 201, json: photo });
+      } else {
+        await route.fulfill({ json: photos });
+      }
+      return;
+    }
+
+    if (pathname === `/api/plants/${plantId}/photo`) {
+      if (photos.length > 0) {
+        await route.fulfill({
+          contentType: "image/svg+xml",
+          body: ownChilliSvg,
+        });
+      } else if (!speciesPhotoHidden) {
+        await route.fulfill({
+          contentType: "image/svg+xml",
+          body: wrongSpeciesSvg,
+        });
+      } else {
+        await route.fulfill({ status: 404 });
+      }
+      return;
+    }
+
+    if (pathname.startsWith("/api/plant-photos/")) {
+      await route.fulfill({
+        contentType: "image/svg+xml",
+        body: ownChilliSvg,
+      });
+      return;
+    }
+
+    if (pathname === "/api/species/search") {
+      await route.fulfill({
+        json: {
+          plants: [],
+          species: [
+            {
+              id: "0193a6f0-0000-7000-8000-000000005555",
+              commonName: "Habanero chilli",
+              scientificName: "Capsicum chinense Jacq.",
+              rank: "species",
+              hasPhoto: true,
+            },
+          ],
+          onlineUnavailable: false,
+        },
+      });
+      return;
+    }
+
+    const hasOwn = photos.length > 0;
+    const usingSpeciesPhoto = !hasOwn && !speciesPhotoHidden;
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Test owner",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/plants": [
+        {
+          id: plantId,
+          commonName: "Chilli Pepper",
+          variety: "7 Pot Congo Chocolate",
+          botanicalName,
+          category: "Vegetable",
+          position: "Full sun",
+          watering: "Moderate",
+          hardiness: "Tender",
+          xylellaHost: false,
+          protectedVariety: false,
+          regulatedSeed: true,
+          archived: false,
+          hasPhoto: hasOwn || usingSpeciesPhoto,
+        },
+      ],
+      [`/api/plants/${plantId}/card`]: {
+        id: plantId,
+        commonName: "Chilli Pepper",
+        variety: "7 Pot Congo Chocolate",
+        botanicalName,
+        category: "Vegetable",
+        position: "Full sun",
+        watering: "Moderate",
+        hardiness: "Tender",
+        xylellaHost: false,
+        protectedVariety: false,
+        regulatedSeed: true,
+        archived: false,
+        hasPhoto: hasOwn || usingSpeciesPhoto,
+        usingSpeciesPhoto,
+        speciesPhotoHidden: !hasOwn && speciesPhotoHidden,
+        photoCredit: usingSpeciesPhoto ? photoCredit : null,
+        linkedToSpecies: true,
+        speciesRank: "species",
+        family: "Solanaceae",
+        nativeToUk: false,
+        description: null,
+        growing: null,
+        notes: [],
+        lookupUnavailable: false,
+      },
+      [`/api/plants/${plantId}/family-tree`]: {
+        linked: true,
+        unavailable: false,
+        lineage: [],
+        relatives: [],
+      },
+    };
+    await route.fulfill({
+      json: Object.hasOwn(data, pathname) ? data[pathname] : [],
+    });
+  });
+
+  if (testInfo.project.name === "chromium") {
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "More" })
+    .click();
+  await page
+    .getByRole("button", { name: /^Plants/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /Chilli Pepper '7 Pot Congo Chocolate'/ })
+    .click();
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Chilli Pepper '7 Pot Congo Chocolate'",
+    }),
+  ).toBeVisible();
+
+  // Online species photo caption and immediate hero controls are visible above the fold.
+  await expect(
+    page.getByText("Online species photo · no rights reserved"),
+  ).toBeVisible();
+  const heroActions = page.locator(".plant-hero-actions");
+  await expect(heroActions.getByText("Change photo")).toBeVisible();
+  await expect(
+    heroActions.getByRole("button", { name: "Hide wrong photo" }),
+  ).toBeVisible();
+  await expectAccessible(page, "Plant card with wrong online species photo");
+  await captureShot("phone-before-species-photo");
+
+  if (testInfo.project.name === "chromium") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await captureShot("desktop-before-species-photo");
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+
+  // Hide the wrong online photo in one tap.
+  await heroActions.getByRole("button", { name: "Hide wrong photo" }).click();
+  await expect.poll(() => visibilityCalls).toEqual([true]);
+  await expect(
+    heroActions.getByRole("button", { name: "Show online photo" }),
+  ).toBeVisible();
+  await expect(heroActions.getByText("Add a photo")).toBeVisible();
+  await expect(
+    page.getByText("The online species photo is hidden for this plant."),
+  ).toBeVisible();
+  await captureShot("phone-hidden-species-photo");
+
+  // Restore it again.
+  await heroActions.getByRole("button", { name: "Show online photo" }).click();
+  await expect.poll(() => visibilityCalls).toEqual([true, false]);
+  await expect(
+    heroActions.getByRole("button", { name: "Hide wrong photo" }),
+  ).toBeVisible();
+
+  // Upload a real photo directly from the hero bar; it becomes main immediately and updates the strip below.
+  await heroActions
+    .locator("input[type=file]")
+    .setInputFiles({ name: "chilli.png", mimeType: "image/png", buffer: png });
+  await expect.poll(() => makeMainCalls).toEqual(["Habit:true"]);
+  await expect(
+    page.getByText("Your photo is now this plant's main picture."),
+  ).toBeVisible();
+  await expect(
+    heroActions.getByRole("button", { name: "Hide wrong photo" }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("list", {
+        name: "Photos of Chilli Pepper '7 Pot Congo Chocolate'",
+      })
+      .locator("li"),
+  ).toHaveCount(1);
+  await captureShot("phone-after-own-photo");
+
+  // Upload a second replacement photo from the hero bar; it becomes main straight away too.
+  await heroActions.locator("input[type=file]").setInputFiles({
+    name: "chilli-2.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect.poll(() => makeMainCalls).toEqual(["Habit:true", "Habit:true"]);
+  await expect(
+    page
+      .getByRole("list", {
+        name: "Photos of Chilli Pepper '7 Pot Congo Chocolate'",
+      })
+      .locator("li"),
+  ).toHaveCount(2);
+
+  // Owners can also re-match an already-linked plant from the collapsed disclosure.
+  const rematch = page.locator("details.plant-rematch");
+  await rematch
+    .locator("summary", { hasText: "Wrong online details or species match?" })
+    .click();
+  await rematch.getByRole("button", { name: /Habanero chilli/ }).click();
+  await expect
+    .poll(() => linkCalls)
+    .toEqual(["0193a6f0-0000-7000-8000-000000005555"]);
+  await expect(
+    page.getByText(
+      "Online species details updated. Your saved botanical name and care fields were kept.",
+    ),
+  ).toBeVisible();
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+
+  if (testInfo.project.name === "chromium") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expectAccessible(page, "Plant card desktop with hero photo actions");
+    await captureShot("desktop-after-own-photo");
+  }
+
+  // Going back to Plants shows the cache-busted thumbnail URL so lists refresh straight away.
+  await page.getByRole("button", { name: "Back to plants" }).click();
+  await expect(
+    page
+      .getByRole("button", { name: /Chilli Pepper '7 Pot Congo Chocolate'/ })
+      .locator("img"),
+  ).toHaveAttribute(
+    "src",
+    new RegExp(`/api/plants/${plantId}/photo\\?size=Small&v=\\d+`),
+  );
 });

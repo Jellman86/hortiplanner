@@ -163,7 +163,8 @@ internal static class CatalogueEndpoints
                 row.Plant.VatBand,
                 row.Plant.ArchivedAt != null,
                 row.Plant.Prices.Select(price => new PlantPriceDto(price.PotSizeId, price.Price)).ToList(),
-                db.PlantPhotos.Any(photo => photo.PlantId == row.Plant.Id) || db.Species.Any(species => species.Id == row.Plant.SpeciesId && species.PhotoUrl != null)))
+                db.PlantPhotos.Any(photo => photo.PlantId == row.Plant.Id)
+                    || (!row.Plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == row.Plant.SpeciesId && species.PhotoUrl != null))))
             .ToListAsync(cancellationToken);
 
     private static bool IsValid(PlantRequest request) =>

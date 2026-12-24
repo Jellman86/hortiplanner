@@ -25,6 +25,8 @@
     plantId,
     plant,
     hasPicture,
+    speciesPhotoHidden = false,
+    refreshKey = 0,
     onAsk,
     onChanged,
   }: {
@@ -33,6 +35,10 @@
     plant: string;
     /** Whether the plant shows a picture at all, which with no photos of its own is the species picture. */
     hasPicture: boolean;
+    /** Whether the online species fallback picture is currently hidden. */
+    speciesPhotoHidden?: boolean;
+    /** Incremented when the hero control uploads a new main photo so this list reloads in step. */
+    refreshKey?: number;
     /** Asks Ask Hortiplanner about a photo, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     /** The main picture may have changed, so the page shows it afresh. */
@@ -60,8 +66,11 @@
   let captionBox = $state<HTMLInputElement>();
   let heading = $state<HTMLHeadingElement>();
 
+  let loadSeq = 0;
+
   /** Both lists, shown only once both have come back, so a half-loaded page never says there are no photos. */
   async function load() {
+    const seq = ++loadSeq;
     const own = await api.GET("/api/plants/{id}/photos", {
       params: { path: { id: plantId } },
     });
@@ -77,6 +86,10 @@
         params: { path: { id: plantId } },
       });
       batches = fromTrays.response.ok ? (fromTrays.data ?? []) : [];
+    }
+
+    if (seq !== loadSeq) {
+      return;
     }
 
     photos = own.data ?? [];
@@ -95,6 +108,14 @@
   }
 
   onMount(retry);
+
+  let seenRefresh = $state(0);
+  $effect(() => {
+    if (refreshKey > seenRefresh) {
+      seenRefresh = refreshKey;
+      void retry();
+    }
+  });
 
   /** Shows the page afresh after a change that has already been saved, so a slow signal can't make it look unsaved. */
   async function refresh() {
@@ -277,9 +298,16 @@
     </button>
   {:else if loaded && photos.length === 0}
     <p class="note-empty muted">
-      {hasPicture
-        ? "Nobody has added a photo of this plant yet, so the picture above comes from the online plant details. Add one and it will be used instead."
-        : "There are no photos of this plant yet. Add one below so everyone can recognise it."}
+      {#if speciesPhotoHidden}
+        The online species photo is hidden for this plant. Add a photo below, or
+        choose Show online photo above to bring it back.
+      {:else if hasPicture}
+        Nobody has added a photo of this plant yet, so the picture above comes
+        from the online plant details. Add one and it will be used instead.
+      {:else}
+        There are no photos of this plant yet. Add one below so everyone can
+        recognise it.
+      {/if}
     </p>
   {/if}
 

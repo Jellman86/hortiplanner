@@ -264,7 +264,8 @@ internal static class LifecycleEndpoints
                     p.CommonName,
                     p.Variety,
                     p.BotanicalName,
-                    db.PlantPhotos.Any(photo => photo.PlantId == p.Id) || db.Species.Any(species => species.Id == p.SpeciesId && species.PhotoUrl != null),
+                    db.PlantPhotos.Any(photo => photo.PlantId == p.Id)
+                        || (!p.HideSpeciesPhoto && db.Species.Any(species => species.Id == p.SpeciesId && species.PhotoUrl != null)),
                     p.ArchivedAt != null))
                 .ToDictionaryAsync(info => info.Id, cancellationToken);
 
