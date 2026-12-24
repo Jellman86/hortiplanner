@@ -25,6 +25,7 @@ internal static partial class PrinterEndpoints
         printers.MapPost("/", AddAsync).Produces<PrinterAdded>(StatusCodes.Status201Created).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPut("/{id:guid}", ChangeAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPatch("/{id:guid}/loaded-stock", SetLoadedStockAsync).RequireAuthorization(AccountServices.OwnerPolicy);
+        printers.MapPatch("/{id:guid}/darkness", SetDarknessAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPatch("/{id:guid}/labels", SetLabelsAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapDelete("/{id:guid}", RemoveAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         printers.MapPost("/ping", PingAddressAsync).Produces<PrinterPingResponse>().Produces<PrintProblem>(StatusCodes.Status502BadGateway).RequireAuthorization(AccountServices.OwnerPolicy);
@@ -90,16 +91,24 @@ internal static partial class PrinterEndpoints
             return false;
         }
 
-        var maxDarkness = request.Language == PrinterLanguage.Tspl ? 15 : 30;
         var maxOffsetY = PrinterCommands.MaxVerticalOffsetMm(request.Language, request.DotsPerInch);
         return (request.GapMm is null or (>= 0m and <= 25m))
-            && (request.Darkness is null || (request.Darkness >= 0 && request.Darkness <= maxDarkness))
-            && (request.SpeedIps is null or (>= 1 and <= 12))
+            && IsDarknessAndSpeedSensible(request.Language, request.Darkness, request.SpeedIps)
             && request.OffsetXMm is >= -25m and <= 25m
             && Math.Abs(request.OffsetYMm) <= maxOffsetY
             && Rotations.Contains(request.Rotation)
             && request.MaxWidthMm is >= 20 and <= 300;
     }
+
+    private static int MaxDarkness(PrinterLanguage language) => language == PrinterLanguage.Tspl ? 15 : 30;
+
+    private static bool IsDarknessAndSpeedSensible(PrinterLanguage language, int? darkness, int? speedIps) =>
+        (darkness is null || (darkness >= 0 && darkness <= MaxDarkness(language)))
+        && (speedIps is null or (>= 1 and <= 12));
+
+    /// <summary>A roll's darkness as this printer uses it: rolls are kept on a scale to 30, and TSPL printers stop at 15.</summary>
+    private static int? DarknessOn(PrinterLanguage language, int? darkness) =>
+        darkness is { } value ? Math.Min(MaxDarkness(language), value) : null;
 
     private static bool IsAddressPortSensible(string? address, int port, IConfiguration configuration) =>
         !string.IsNullOrWhiteSpace(address)
@@ -178,14 +187,48 @@ internal static partial class PrinterEndpoints
             printer.MediaType = stock.MediaType;
             printer.GapMm = stock.GapMm;
             printer.PrintMethod = stock.PrintMethod;
-            if (stock.Darkness is { } darkness)
+            if (stock.Darkness is not null)
             {
-                printer.Darkness = printer.Language == PrinterLanguage.Tspl ? Math.Min(15, darkness) : darkness;
+                printer.Darkness = DarknessOn(printer.Language, stock.Darkness);
             }
             if (stock.SpeedIps is not null)
             {
                 printer.SpeedIps = stock.SpeedIps;
             }
+        }
+
+        return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets how dark and how fast this printer prints, and keeps both on the loaded roll when asked, so loading that
+    /// roll again brings them back rather than undoing the tuning.
+    /// </summary>
+    private static async Task<IResult> SetDarknessAsync(Guid id, PrinterDarknessRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.Printers.FindAsync([id], cancellationToken) is not { } printer)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!IsDarknessAndSpeedSensible(printer.Language, request.Darkness, request.SpeedIps))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        printer.Darkness = request.Darkness;
+        printer.SpeedIps = request.SpeedIps;
+
+        if (request.SaveToRoll && printer.LoadedStockId is { } stockId
+            && await db.LabelStocks.FindAsync([stockId], cancellationToken) is { } stock)
+        {
+            // Changing only the speed on a TSPL printer mustn't lower the darkness a Zebra uses with the same roll.
+            if (DarknessOn(printer.Language, stock.Darkness) != request.Darkness)
+            {
+                stock.Darkness = request.Darkness;
+            }
+
+            stock.SpeedIps = request.SpeedIps;
         }
 
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
@@ -654,6 +697,11 @@ internal static partial class PrinterEndpoints
         int MaxWidthMm = 104);
 
     internal sealed record LoadedStockRequest(Guid? StockId, bool ApplyStockSettings = true);
+
+    /// <param name="Darkness">Null leaves the printer's own setting.</param>
+    /// <param name="SpeedIps">Null leaves the printer's own setting.</param>
+    /// <param name="SaveToRoll">Also keeps both on the loaded roll, for the next time it's loaded.</param>
+    internal sealed record PrinterDarknessRequest(int? Darkness, int? SpeedIps, bool SaveToRoll = false);
 
     internal sealed record PrinterLabelsRequest(IReadOnlyList<LabelKind> Labels);
 

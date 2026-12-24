@@ -49,6 +49,9 @@ describe("documentation alignment", () => {
       "Passports -> Register",
       "Selling -> Trade invoices",
       "Selling -> Cash takings",
+      // Now each printer's Adjust and test page, and Label rolls.
+      "Test bench",
+      "Label stock rolls",
     ];
 
     for (const stale of stalePaths) {

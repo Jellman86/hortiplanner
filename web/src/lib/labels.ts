@@ -290,6 +290,27 @@ export function sizeAdvice(
   };
 }
 
+/** The edges left blank, on one line, such as "Left blank: 25 mm on the right." */
+export function describeMargins(margins: {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+}): string {
+  const edges = [
+    ["on the left", margins.left ?? 0],
+    ["on the right", margins.right ?? 0],
+    ["at the top", margins.top ?? 0],
+    ["at the bottom", margins.bottom ?? 0],
+  ] as const;
+  const blank = edges
+    .filter(([, mm]) => mm > 0)
+    .map(([edge, mm]) => `${mm} mm ${edge}`);
+  return blank.length > 0
+    ? `Left blank: ${new Intl.ListFormat("en-GB").format(blank)}.`
+    : "No edges are left blank.";
+}
+
 export type VisualStockForm = "SelfAdhesive" | "StickIn" | "LoopLock" | "Card";
 
 export function inferStockForm(

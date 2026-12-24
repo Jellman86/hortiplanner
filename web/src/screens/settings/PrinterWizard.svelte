@@ -2,13 +2,12 @@
   import Check from "@lucide/svelte/icons/check";
   import Wifi from "@lucide/svelte/icons/wifi";
   import { onMount, tick, untrack } from "svelte";
-  import { isOn } from "../../lib/features.svelte";
   import { api } from "../../api/client";
   import {
     describeLiveStatus,
+    kindsInUse,
     languages,
     mediaTypeLabels,
-    printableKinds,
     printerPresets,
     printMethodLabels,
     printProblems,
@@ -34,14 +33,12 @@
     onCancel: () => void;
   } = $props();
 
-  const stepLabels = ["Printer model", "Network and test", "Stock and labels"];
+  const stepLabels = ["Printer model", "Network and test", "Roll and labels"];
+
+  const visibleKinds = $derived(kindsInUse());
 
   const filterLabelsForFeatures = (labels: readonly LabelKind[]): LabelKind[] =>
-    labels.filter(
-      (kind) =>
-        (kind !== "PlantPassport" && kind !== "PackagePassport") ||
-        isOn("Passports"),
-    );
+    labels.filter((kind) => visibleKinds.some((item) => item.kind === kind));
 
   const initialForm = (): PrinterRequest =>
     editing
@@ -87,6 +84,7 @@
         };
 
   let step = $state(0);
+  let formEl = $state<HTMLFormElement | null>(null);
   let headingEl = $state<HTMLHeadingElement | null>(null);
   let nameTouched = $state(untrack(() => Boolean(editing)));
   let selectedPreset = $state(
@@ -102,22 +100,19 @@
   } | null>(null);
   let saving = $state(false);
 
-  onMount(() => {
-    void tick().then(() => headingEl?.focus());
-  });
+  /** Brings the top of the step into view below the bar along the top, and starts the keyboard there. */
+  async function showStep() {
+    await tick();
+    formEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    headingEl?.focus({ preventScroll: true });
+  }
+
+  onMount(() => void showStep());
 
   function moveStep(next: number) {
     step = next;
-    void tick().then(() => headingEl?.focus());
+    void showStep();
   }
-
-  const visibleKinds = $derived(
-    printableKinds.filter(
-      (item) =>
-        (item.kind !== "PlantPassport" && item.kind !== "PackagePassport") ||
-        isOn("Passports"),
-    ),
-  );
 
   function choosePreset(presetId: string) {
     selectedPreset = presetId;
@@ -187,16 +182,16 @@
       );
       if (response.ok && data) {
         const parts: string[] = [
-          `Connected to ${data.resolvedAddress || address} in ${data.latencyMs} ms (no label used).`,
+          `Hortiplanner reached the printer at ${data.resolvedAddress || address}.`,
         ];
         if (data.identity?.model) {
           const dpiNote = data.identity.dotsPerInch
-            ? `, ${data.identity.dotsPerInch} dpi`
+            ? ` printing ${data.identity.dotsPerInch} dots an inch`
             : "";
           const fwNote = data.identity.firmware
-            ? `, firmware ${data.identity.firmware}`
+            ? `, with firmware ${data.identity.firmware}`
             : "";
-          parts.push(`Detected ${data.identity.model}${dpiNote}${fwNote}.`);
+          parts.push(`It's a ${data.identity.model}${dpiNote}${fwNote}.`);
         }
         if (data.twoWaySupported && data.liveStatus) {
           parts.push(describeLiveStatus(data).summary);
@@ -309,12 +304,12 @@
   }
 </script>
 
-<form class="form-card stack" onsubmit={submit}>
+<form class="form-card stack wizard" bind:this={formEl} onsubmit={submit}>
   <div class="wizard-head">
     <h2 class="form-heading" bind:this={headingEl} tabindex="-1">
       {editing ? `Edit ${editing.name}` : "Set up a label printer"}
     </h2>
-    <button type="button" class="secondary small-button" onclick={onCancel}>
+    <button type="button" class="small-button" onclick={onCancel}>
       Close
     </button>
   </div>
@@ -456,12 +451,12 @@
           <div>
             <button
               type="button"
-              class="secondary small-button"
+              class="small-button"
               onclick={() => {
                 form.dotsPerInch = pingResult!.detectedDpi!;
               }}
             >
-              Use detected {pingResult.detectedDpi} dpi
+              Use {pingResult.detectedDpi} dots an inch
             </button>
           </div>
         {/if}
@@ -470,7 +465,7 @@
 
     <div class="field-grid">
       <label>
-        Media sensor
+        How it finds each label
         <select
           value={form.mediaType ?? ""}
           onchange={(e) =>
@@ -501,18 +496,17 @@
         value={form.loadedStockId ?? ""}
         onchange={(e) => applyLoadedStock(e.currentTarget.value)}
       >
-        <option value="">Not tracked yet</option>
+        <option value="">No roll chosen</option>
         {#each stocks as stock (stock.id)}
           <option value={stock.id}>
-            {stock.name} ({stock.widthMm} × {stock.heightMm} mm)
+            {stock.name}
           </option>
         {/each}
       </select>
     </label>
     <p class="muted">
-      Choosing a loaded roll copies its sensor, ribbon and recommended
-      darkness/speed settings automatically. You can swap loaded rolls in one
-      tap later.
+      The printer takes on the roll's own settings, such as darkness and speed.
+      You can choose another roll later under Adjust and test.
     </p>
 
     <fieldset class="stack tight">
@@ -545,7 +539,7 @@
         />
       </label>
       <label>
-        Print speed (ips, 1 to 12)
+        Speed in inches a second, 1 to 12
         <input
           type="number"
           min="1"
@@ -555,6 +549,29 @@
         />
       </label>
     </div>
+
+    {#if !editing}
+      <div class="first-day">
+        <h3>On the first day</h3>
+        <ol>
+          <li>
+            Reserve the printer's address on your router, so it never changes.
+          </li>
+          <li>
+            Load a full resin ribbon, ink side out, so labels last outdoors.
+          </li>
+          <li>
+            Once it's saved here, open Adjust and test. Choose the roll,
+            calibrate the sensors and print the alignment ruler.
+          </li>
+          <li>
+            Print a sample and rub it with a wet thumb. If the ink smudges, try
+            a darkness sweep. Resin on a Zebra ZT230 is usually best at 18 to
+            22.
+          </li>
+        </ol>
+      </div>
+    {/if}
   {/if}
 
   <div class="row wizard-actions">
@@ -579,6 +596,36 @@
 </form>
 
 <style>
+  .wizard {
+    scroll-margin-top: calc(
+      var(--topbar-height) + env(safe-area-inset-top) + 1rem
+    );
+  }
+
+  .wizard-head h2:focus {
+    outline: none;
+  }
+
+  .first-day {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+
+  .first-day h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+  }
+
+  .first-day ol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+
   .wizard-head {
     display: flex;
     align-items: center;

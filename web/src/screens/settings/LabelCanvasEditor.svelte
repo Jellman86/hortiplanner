@@ -152,7 +152,7 @@
   );
 </script>
 
-<div class="canvas-panel stack">
+<div class="canvas-panel stack" role="group" aria-label="Preview">
   <div class="canvas-toolbar">
     <div>
       <strong class="canvas-title">
@@ -165,10 +165,10 @@
           ].toLowerCase()}
           to reorder them, or hide fields to open up space.
         {:else if lockedNotice}
-          Statutory APHA layout is fixed so Parts A to E stay clear and
+          This layout is fixed by APHA rules, so Parts A to E stay clear and
           separate.
         {:else}
-          Scaled preview of how this label sits on the physical stock roll.
+          This is how the label will look on the roll.
         {/if}
       </p>
     </div>
@@ -185,7 +185,7 @@
           aria-pressed={mode === "interactive"}
           onclick={() => (mode = "interactive")}
         >
-          Drag on stock
+          Arrange the fields
         </button>
         <button
           type="button"
@@ -405,7 +405,7 @@
           {#each hiddenKeys as key (key)}
             <button
               type="button"
-              class="secondary small-button restore-chip"
+              class="small-button"
               onclick={() => onToggleField(key, true)}
             >
               <Plus size={13} aria-hidden="true" />
@@ -424,67 +424,15 @@
           {density.message}
         </p>
         {#if (margins.left > 0 || margins.right > 0) && onFlipTip}
-          <button
-            type="button"
-            class="secondary small-button"
-            onclick={onFlipTip}
-          >
+          <button type="button" class="small-button" onclick={onFlipTip}>
             <ArrowLeftRight size={14} aria-hidden="true" />
             Flip tip side ({tipSide === "left"
-              ? "left → right"
-              : "right → left"})
+              ? "left to right"
+              : "right to left"})
           </button>
         {/if}
       </div>
     </div>
-
-    {#if picture}
-      <details class="typst-strip" open>
-        <summary class="field-label">
-          Live monochrome print preview ({sizeLabel(size)})
-        </summary>
-        <figure class="label-preview compact-preview" aria-busy={previewing}>
-          <div class="preview-frame" style:width={pictureWidth}>
-            <img
-              src={picture}
-              alt="Exact monochrome sample {labelTitle.toLowerCase()} as it will print"
-            />
-            {#if margins.right > 0}
-              <div
-                class="safe-overlay safe-right"
-                style:width={`${(margins.right / size.width) * 100}%`}
-                aria-hidden="true"
-              >
-                <span>Tip safe ({margins.right} mm)</span>
-              </div>
-            {/if}
-            {#if margins.left > 0}
-              <div
-                class="safe-overlay safe-left"
-                style:width={`${(margins.left / size.width) * 100}%`}
-                aria-hidden="true"
-              >
-                <span>Safe ({margins.left} mm)</span>
-              </div>
-            {/if}
-            {#if margins.top > 0}
-              <div
-                class="safe-overlay safe-top"
-                style:height={`${(margins.top / size.height) * 100}%`}
-                aria-hidden="true"
-              ></div>
-            {/if}
-            {#if margins.bottom > 0}
-              <div
-                class="safe-overlay safe-bottom"
-                style:height={`${(margins.bottom / size.height) * 100}%`}
-                aria-hidden="true"
-              ></div>
-            {/if}
-          </div>
-        </figure>
-      </details>
-    {/if}
   {:else}
     <figure class="label-preview" aria-busy={previewing}>
       {#if lockedNotice}
@@ -944,12 +892,6 @@
     font-size: 0.82rem;
   }
 
-  .restore-chip {
-    min-height: 1.9rem;
-    padding: 0.25rem 0.55rem;
-    font-size: 0.82rem;
-  }
-
   .stage-footer {
     display: flex;
     align-items: center;
@@ -984,17 +926,6 @@
   .density-tight {
     color: var(--warning);
     font-weight: 500;
-  }
-
-  .typst-strip {
-    padding: 0.75rem 0.9rem;
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    background: var(--surface);
-  }
-
-  .compact-preview {
-    margin: 0.65rem 0 0;
   }
 
   .locked-banner {

@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   describeLiveStatus,
+  describeOffset,
+  describePrints,
   describeStock,
   labelOf,
+  maxDarknessFor,
   maxVerticalOffsetMm,
+  numberOrNull,
+  presetsToAdd,
+  printableKinds,
+  printerRequest,
   sampleFitForStock,
+  samplesFor,
+  stockPresets,
   stockMismatchWarning,
   type LabelStockDetails,
   type PrinterDetails,
@@ -192,6 +201,82 @@ describe("printing", () => {
     expect(sampleFitForStock("PlantPassport", potSticker).tier).toBe("best");
     expect(sampleFitForStock("BenchCard", wideRoll).tier).toBe("best");
     expect(sampleFitForStock("PlaceLabel", wideRoll).tier).toBe("best");
+    expect(sampleFitForStock("PackagePassport", wideRoll).tier).toBe("best");
+    expect(sampleFitForStock("PackagePassport", stickIn).tier).toBe(
+      "wide-recommended",
+    );
+
+    const first = (labels: PrinterDetails["labels"], roll: LabelStockDetails) =>
+      samplesFor({ labels, loadedStock: roll }, printableKinds)[0].kind;
+    // Of the kinds that fit the roll best, one this printer is used for comes first.
+    expect(first(["PlantLabel", "BenchCard"], wideRoll)).toBe("BenchCard");
+    expect(first(["PlaceLabel"], wideRoll)).toBe("PlaceLabel");
+    expect(first(["BenchCard", "ContainerLabel"], stickIn)).toBe(
+      "ContainerLabel",
+    );
+    expect(
+      samplesFor({ labels: [], loadedStock: null }, printableKinds),
+    ).toHaveLength(6);
+  });
+
+  it("says what a printer is for and where its printing has moved to", () => {
+    expect(
+      describePrints({ labels: ["PlaceLabel", "PlantLabel"] }, printableKinds),
+    ).toBe("Prints plant labels and place labels.");
+    expect(describePrints({ labels: [] }, printableKinds)).toBe(
+      "No labels are sent to this printer yet.",
+    );
+    expect(describeOffset(0, 0)).toBe("Printing hasn't been moved.");
+    expect(describeOffset(1.5, -0.5)).toBe(
+      "Printing is moved 1.5 mm right and 0.5 mm up.",
+    );
+    expect(describeOffset(-2, 0)).toBe("Printing is moved 2 mm left.");
+  });
+
+  it("sends a printer back as it was, with empty settings left to the printer", () => {
+    const printer: PrinterDetails = {
+      id: "p1",
+      name: "Zebra ZT230",
+      address: "192.168.110.50",
+      port: 9100,
+      language: "Zpl",
+      dotsPerInch: 203,
+      labels: ["PlantLabel"],
+      loadedStockId: null,
+      loadedStock: null,
+      printMethod: null,
+      mediaType: "Gap",
+      gapMm: 2,
+      darkness: 0,
+      speedIps: null,
+      offsetXMm: 1.5,
+      offsetYMm: 0,
+      rotation: 90,
+      maxWidthMm: 104,
+    };
+    const request = printerRequest(printer);
+    expect(request).not.toHaveProperty("id");
+    expect(request).not.toHaveProperty("loadedStock");
+    expect(request).toMatchObject({
+      darkness: 0,
+      speedIps: null,
+      offsetXMm: 1.5,
+      rotation: 90,
+      maxWidthMm: 104,
+    });
+    expect(numberOrNull("")).toBeNull();
+    expect(numberOrNull(0)).toBe(0);
+    expect(maxDarknessFor("Tspl")).toBe(15);
+    expect(maxDarknessFor("Zpl")).toBe(30);
+  });
+
+  it("offers only the ready-made rolls that aren't added yet", () => {
+    expect(presetsToAdd([])).toEqual(stockPresets);
+    const added = [{ name: ` ${stockPresets[0].stock.name.toUpperCase()} ` }];
+    expect(presetsToAdd(added)).toEqual(stockPresets.slice(1));
+    expect(presetsToAdd(stockPresets.map((preset) => preset.stock))).toEqual(
+      [],
+    );
   });
 
   it("summarises Zebra live host status flags in plain English", () => {
@@ -220,7 +305,9 @@ describe("printing", () => {
       },
     };
     expect(describeLiveStatus(ready).level).toBe("ready");
-    expect(describeLiveStatus(ready).summary).toContain("ribbon OK");
+    expect(describeLiveStatus(ready).summary).toBe(
+      "It's ready to print, with labels and ribbon loaded.",
+    );
 
     const ribbonFault: PrinterStatusResponse = {
       ...ready,
@@ -228,9 +315,18 @@ describe("printing", () => {
     };
     expect(describeLiveStatus(ribbonFault).level).toBe("problem");
     expect(describeLiveStatus(ribbonFault).alerts).toEqual([
-      "Out of ribbon",
-      "Printer is paused",
+      "It has run out of ribbon.",
+      "It's paused.",
     ]);
+
+    const waiting: PrinterStatusResponse = {
+      ...ready,
+      liveStatus: { ...ready.liveStatus!, formatsInBuffer: 1 },
+    };
+    expect(describeLiveStatus(waiting)).toMatchObject({
+      level: "warn",
+      summary: "1 label is waiting to print.",
+    });
 
     const oneWay: PrinterStatusResponse = {
       ...ready,
@@ -239,6 +335,8 @@ describe("printing", () => {
       liveStatus: null,
     };
     expect(describeLiveStatus(oneWay).level).toBe("ready");
-    expect(describeLiveStatus(oneWay).summary).toContain("Online");
+    expect(describeLiveStatus(oneWay).summary).toContain(
+      "It's switched on and answering.",
+    );
   });
 });

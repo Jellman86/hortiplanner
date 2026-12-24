@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canOpen, movedToSettings, settingsGroups } from "./settings";
+import {
+  canOpen,
+  movedToSettings,
+  settingsGroups,
+  settingsLabel,
+} from "./settings";
 
 describe("settings", () => {
   it("gives staff their own account and About only", () => {
@@ -25,6 +30,24 @@ describe("settings", () => {
     expect(canOpen("apiAccess", false)).toBe(false);
     expect(canOpen("email", true)).toBe(true);
     expect(canOpen("email", false)).toBe(false);
+  });
+
+  it("keeps the list to four groups, with printing in the order it's set up", () => {
+    const groups = settingsGroups(true);
+    expect(groups.map((group) => group.heading)).toEqual([
+      "You",
+      "The nursery",
+      "Printing",
+      "People",
+    ]);
+    expect(groups[2].items.map((item) => item.label)).toEqual([
+      "Printers",
+      "Label rolls",
+      "Labels",
+    ]);
+    expect(groups[1].items.map((item) => item.page)).toContain("data");
+    expect(settingsLabel("labelRolls")).toBe("Label rolls");
+    expect(canOpen("labelRolls", false)).toBe(false);
   });
 
   it("finds the screens that used to be under Manage", () => {

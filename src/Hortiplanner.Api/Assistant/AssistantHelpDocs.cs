@@ -54,6 +54,8 @@ internal static partial class AssistantHelpDocs
         ["printing-and-costs"] = "printing-and-costs",
         ["printing"] = "printing-and-costs",
         ["labels"] = "printing-and-costs",
+        ["printers"] = "printing-and-costs",
+        ["label-rolls"] = "printing-and-costs",
         ["costs"] = "printing-and-costs",
         ["money"] = "printing-and-costs",
         ["figures"] = "printing-and-costs",

@@ -2,10 +2,10 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Lock from "@lucide/svelte/icons/lock";
   import PrinterIcon from "@lucide/svelte/icons/printer";
-  import { isOn } from "../../lib/features.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api } from "../../api/client";
   import {
+    describeMargins,
     kindsOfLabel,
     largestSize,
     normalizeFieldOrder,
@@ -20,6 +20,7 @@
   } from "../../lib/labels";
   import {
     forgetLabelStyles,
+    kindsInUse,
     labelStocks,
     printers,
     printProblems,
@@ -46,7 +47,8 @@
   let printerList = $state<PrinterDetails[]>([]);
   let kind = $state<LabelKind>("PlantLabel");
   let problem = $state("");
-  let saved = $state("");
+  /** How saving went, shown beside the button that did it. */
+  let saved = $state<{ ok: boolean; message: string } | null>(null);
   let picture = $state("");
   let testLabel = $state("");
   let previewing = $state(false);
@@ -55,6 +57,11 @@
   let ownSize = $state<Record<string, boolean>>({});
   let marginsOpen = $state<Record<string, boolean>>({});
 
+  const kindsShown = $derived(
+    kindsOfLabel.filter((item) =>
+      kindsInUse().some((used) => used.kind === item.kind),
+    ),
+  );
   const style = $derived(styles[kind]);
   const about = $derived(kindsOfLabel.find((item) => item.kind === kind)!);
   const allowsSafeMargins = $derived(about.allowsSafeMargins !== false);
@@ -129,16 +136,6 @@
     kept = structuredClone($state.snapshot(styles));
     stocks = stockRows;
     printerList = printerRows;
-    for (const [k, row] of Object.entries(styles)) {
-      const hasAny =
-        Number(row.unprintableLeftMm ?? 0) > 0 ||
-        Number(row.unprintableRightMm ?? 0) > 0 ||
-        Number(row.unprintableTopMm ?? 0) > 0 ||
-        Number(row.unprintableBottomMm ?? 0) > 0;
-      if (hasAny) {
-        marginsOpen[k] = true;
-      }
-    }
   }
 
   onMount(() => void attempt(load, setProblem));
@@ -198,32 +195,40 @@
 
   async function saveStyle(): Promise<boolean> {
     let ok = false;
-    await attempt(async () => {
-      const payload = allowsSafeMargins
-        ? style
-        : {
-            ...style,
-            unprintableLeftMm: 0,
-            unprintableRightMm: 0,
-            unprintableTopMm: 0,
-            unprintableBottomMm: 0,
-          };
-      const { response } = await api.PUT("/api/settings/labels/{kind}", {
-        params: { path: { kind } },
-        body: payload,
-      });
-      ok = response.ok;
-      saved = response.ok ? `${about.label} saved. New labels use it now.` : "";
-      problem = response.ok
-        ? ""
-        : `Sizes must be between ${smallestSize} and ${largestSize} mm, leaving at least 15 × 15 mm printable.`;
+    await attempt(
+      async () => {
+        const payload = allowsSafeMargins
+          ? style
+          : {
+              ...style,
+              unprintableLeftMm: 0,
+              unprintableRightMm: 0,
+              unprintableTopMm: 0,
+              unprintableBottomMm: 0,
+            };
+        const { response } = await api.PUT("/api/settings/labels/{kind}", {
+          params: { path: { kind } },
+          body: payload,
+        });
+        ok = response.ok;
+        saved = response.ok
+          ? {
+              ok: true,
+              message: `The ${about.label.toLowerCase()} is saved. New labels use it now.`,
+            }
+          : {
+              ok: false,
+              message: `Please check the size. It can be ${smallestSize} to ${largestSize} mm each way, with at least 15 × 15 mm left to print on.`,
+            };
 
-      if (response.ok) {
-        styles[kind] = payload;
-        kept[kind] = structuredClone($state.snapshot(payload)) as LabelStyle;
-        forgetLabelStyles();
-      }
-    }, setProblem);
+        if (response.ok) {
+          styles[kind] = payload;
+          kept[kind] = structuredClone($state.snapshot(payload)) as LabelStyle;
+          forgetLabelStyles();
+        }
+      },
+      (message) => (saved = message ? { ok: false, message } : null),
+    );
     return ok;
   }
 
@@ -292,9 +297,6 @@
       unprintableTopMm: top,
       unprintableBottomMm: bottom,
     };
-    if (left + right + top + bottom > 0) {
-      marginsOpen[kind] = true;
-    }
   }
 
   function choosePreset(value: string) {
@@ -322,9 +324,6 @@
         unprintableTopMm: top,
         unprintableBottomMm: bottom,
       };
-      if (left + right + top + bottom > 0) {
-        marginsOpen[kind] = true;
-      }
     }
   }
 
@@ -351,27 +350,27 @@
   }
 </script>
 
-<main>
+<main class="page-wide">
   <h1>Labels</h1>
   <p class="muted">
-    Set the roll size, safe soil-tip margins and field order for each kind of
-    label. Changes apply to every label printed after you save.
+    Choose the size of each kind of label and what's on it. Every label printed
+    after you save uses the change.
   </p>
   <button class="link-button" onclick={onPrinters}>
     <ArrowRight size={16} aria-hidden="true" />Go to Printers
   </button>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
   <section class="stack">
     <div class="segmented label-kinds" role="group" aria-label="Which label">
-      {#each kindsOfLabel.filter((item) => (item.kind !== "PlantPassport" && item.kind !== "PackagePassport") || isOn("Passports")) as item (item.kind)}
+      {#each kindsShown as item (item.kind)}
         <button
           class:secondary={kind !== item.kind}
           aria-pressed={kind === item.kind}
           onclick={() => {
             kind = item.kind;
             testResult = null;
+            saved = null;
           }}
         >
           {item.label}
@@ -382,82 +381,88 @@
     {#if style}
       <div class="label-editor">
         <div class="form-card stack">
-          <h3 class="form-heading">{about.label}</h3>
+          <h2 class="form-heading">{about.label}</h2>
           <p class="muted">{about.use}</p>
 
           {#if stocks.length > 0}
             <label>
-              Use a saved stock roll
+              Label roll
               <select
                 value={style.stockId ?? ""}
                 onchange={(e) => applyStockRoll(e.currentTarget.value)}
               >
-                <option value="">Choose a size manually</option>
+                <option value="">No roll, choose a size instead</option>
                 {#each stocks as roll (roll.id)}
                   <option value={roll.id}>
-                    {roll.name} ({roll.widthMm} × {roll.heightMm} mm)
+                    {roll.name}
                   </option>
                 {/each}
               </select>
             </label>
           {/if}
 
-          <label>
-            Label size
-            <select
-              value={custom ? "own" : sizeLabel(size)}
-              onchange={(event) => choosePreset(event.currentTarget.value)}
-            >
-              {#each about.sizes as preset, index (sizeLabel(preset))}
-                <option value={sizeLabel(preset)}>
-                  {sizeLabel(preset)}{preset.note
-                    ? ` (${preset.note}${index === 0 ? ", suggested" : ""})`
-                    : index === 0
-                      ? " (suggested)"
-                      : ""}
-                </option>
-              {/each}
-              <option value="own">Another size…</option>
-            </select>
-          </label>
-
-          {#if custom}
-            <div class="field-grid">
-              <label>
-                Width (mm) <input
-                  type="number"
-                  inputmode="numeric"
-                  min={smallestSize}
-                  max={largestSize}
-                  value={style.widthMm}
-                  onchange={(event) =>
-                    (styles[kind] = {
-                      ...style,
-                      stockId: null,
-                      widthMm: Number(event.currentTarget.value),
-                    })}
-                />
-              </label>
-              <label>
-                Height (mm) <input
-                  type="number"
-                  inputmode="numeric"
-                  min={smallestSize}
-                  max={largestSize}
-                  value={style.heightMm}
-                  onchange={(event) =>
-                    (styles[kind] = {
-                      ...style,
-                      stockId: null,
-                      heightMm: Number(event.currentTarget.value),
-                    })}
-                />
-              </label>
-            </div>
+          {#if linkedStock}
             <p class="muted">
-              Measure one label, not the backing paper. Width is across the
-              roll.
+              The size comes from the roll, so this label is {sizeLabel(size)}.
             </p>
+          {:else}
+            <label>
+              Label size
+              <select
+                value={custom ? "own" : sizeLabel(size)}
+                onchange={(event) => choosePreset(event.currentTarget.value)}
+              >
+                {#each about.sizes as preset, index (sizeLabel(preset))}
+                  <option value={sizeLabel(preset)}>
+                    {sizeLabel(preset)}{preset.note
+                      ? ` (${preset.note}${index === 0 ? ", suggested" : ""})`
+                      : index === 0
+                        ? " (suggested)"
+                        : ""}
+                  </option>
+                {/each}
+                <option value="own">Another size…</option>
+              </select>
+            </label>
+
+            {#if custom}
+              <div class="field-grid">
+                <label>
+                  Width (mm) <input
+                    type="number"
+                    inputmode="numeric"
+                    min={smallestSize}
+                    max={largestSize}
+                    value={style.widthMm}
+                    onchange={(event) =>
+                      (styles[kind] = {
+                        ...style,
+                        stockId: null,
+                        widthMm: Number(event.currentTarget.value),
+                      })}
+                  />
+                </label>
+                <label>
+                  Height (mm) <input
+                    type="number"
+                    inputmode="numeric"
+                    min={smallestSize}
+                    max={largestSize}
+                    value={style.heightMm}
+                    onchange={(event) =>
+                      (styles[kind] = {
+                        ...style,
+                        stockId: null,
+                        heightMm: Number(event.currentTarget.value),
+                      })}
+                  />
+                </label>
+              </div>
+              <p class="muted">
+                Measure one label, not the backing paper. Width is across the
+                roll.
+              </p>
+            {/if}
           {/if}
 
           {#if allowsSafeMargins}
@@ -465,17 +470,18 @@
               open={marginsOpen[kind] ?? false}
               ontoggle={(e) => (marginsOpen[kind] = e.currentTarget.open)}
             >
-              <summary class="field-label">
-                Soil-tip / unprintable safe margins (mm)
+              <summary>
+                <span class="field-label">Margins</span>
+                <span class="muted">{describeMargins(margins)}</span>
               </summary>
               <p class="muted">
-                Keep ink off the pointed end of stick-in tags (for example, 25
-                mm on whichever end carries the pointed tip of Bluepoint 98 × 25
-                mm tags).
+                Leave the pointed end of a stick-in tag blank, so nothing is
+                printed on the part that goes in the compost. These are in
+                millimetres.
               </p>
               <div class="margin-grid">
                 <label>
-                  Left (or left tip)
+                  Left
                   <input
                     type="number"
                     min="0"
@@ -489,7 +495,7 @@
                   />
                 </label>
                 <label>
-                  Right (or right tip)
+                  Right
                   <input
                     type="number"
                     min="0"
@@ -642,6 +648,14 @@
               </a>
             {/if}
           </div>
+          {#if saved}
+            <p
+              class={saved.ok ? "card done" : "problem"}
+              role={saved.ok ? "status" : "alert"}
+            >
+              {saved.message}
+            </p>
+          {/if}
           {#if testResult}
             <p class={testResult.ok ? "muted" : "problem"} role="status">
               {testResult.message}
@@ -680,6 +694,14 @@
 </main>
 
 <style>
+  /* A printer's name can be long, so on a phone each button takes a line rather than squeezing in beside another. */
+  @container page (max-width: 30rem) {
+    .label-editor .form-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
   .margin-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
