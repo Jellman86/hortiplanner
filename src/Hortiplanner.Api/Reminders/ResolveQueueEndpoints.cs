@@ -301,7 +301,7 @@ internal static class ResolveQueueEndpoints
             : (await db.Plants.AsNoTracking()
                 .Where(plant => plantIds.Contains(plant.Id)
                     && (db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
-                        || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+                        || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
                 .Select(plant => plant.Id)
                 .ToListAsync(cancellationToken))
                 .ToHashSet();
@@ -484,7 +484,8 @@ internal static class ResolveQueueEndpoints
             .Where(plant => plantIds.Contains(plant.Id))
             .Select(plant => new BatchPlantInfo(
                 plant.Id, plant.CommonName, plant.Variety, plant.BotanicalName,
-                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
             .ToDictionaryAsync(plant => plant.Id, cancellationToken);
         var supplierIds = missing.Select(batch => batch.SupplierId).OfType<Guid>().Distinct().ToArray();
         var suppliers = supplierIds.Length == 0
@@ -588,7 +589,7 @@ internal static class ResolveQueueEndpoints
                 plant.Variety,
                 plant.BotanicalName,
                 db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
-                    || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)),
                 batch.SownAs,
                 batch.SownAmount,
                 batch.PacketShare,
@@ -807,7 +808,7 @@ internal static class ResolveQueueEndpoints
                 batch.Source,
                 CanLinkSource = batch.Source != BatchSource.Cuttings && batch.SeedStockId == null && batch.PurchaseLineId == null,
                 HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
-                    || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)),
                 StartedAt = db.EventLines
                     .Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
                     .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => (DateTimeOffset?)(line.EffectiveAt ?? e.OccurredAt))
@@ -975,7 +976,7 @@ internal static class ResolveQueueEndpoints
                     plant.Variety,
                     plant.BotanicalName,
                     db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
-                        || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+                        || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
                 .ToDictionaryAsync(plant => plant.Id, cancellationToken);
 
     private static Task<Dictionary<Guid, DateTimeOffset>> LoadStartedAtAsync(

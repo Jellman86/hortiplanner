@@ -33,6 +33,8 @@ internal static partial class AssistantHelpDocs
         ["ask"] = "daily-work",
         ["assistant"] = "daily-work",
         ["production"] = "daily-work",
+        ["plants"] = "daily-work",
+        ["plant-photos"] = "daily-work",
         ["trays"] = "daily-work",
         ["batches"] = "daily-work",
         ["purchases-and-seed-stock"] = "purchases-and-seed-stock",

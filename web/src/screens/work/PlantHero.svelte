@@ -3,10 +3,26 @@
   import { shortCredit } from "../../lib/work";
 
   // Decorative: the plant's name is always written next to it.
-  let { url, credit }: { url?: string | null; credit?: string | null } =
-    $props();
+  let {
+    url,
+    credit,
+    usingSpeciesPhoto = false,
+  }: {
+    url?: string | null;
+    credit?: string | null;
+    usingSpeciesPhoto?: boolean;
+  } = $props();
 
   let failedUrl = $state<string | null>(null);
+  const caption = $derived.by(() => {
+    const cleanCredit = credit ? shortCredit(credit) : "";
+    if (usingSpeciesPhoto) {
+      return cleanCredit
+        ? `Online species photo (${cleanCredit})`
+        : "Online species photo";
+    }
+    return cleanCredit;
+  });
 </script>
 
 <figure class="plant-hero">
@@ -15,7 +31,7 @@
   {:else}
     <span class="plant-hero-empty"><Flower2 size={56} /></span>
   {/if}
-  {#if credit}<figcaption class="muted credit">
-      {shortCredit(credit)}
+  {#if caption}<figcaption class="muted credit">
+      {caption}
     </figcaption>{/if}
 </figure>

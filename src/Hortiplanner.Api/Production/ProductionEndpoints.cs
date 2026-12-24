@@ -80,7 +80,8 @@ internal static class ProductionEndpoints
                 plant.Variety,
                 plant.BotanicalName,
                 db.Suppliers.Where(supplier => supplier.Id == batch.SupplierId).Select(supplier => supplier.Name).FirstOrDefault(),
-                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
+                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)),
                 batch.SownAs,
                 batch.SownAmount,
                 batch.PacketShare,

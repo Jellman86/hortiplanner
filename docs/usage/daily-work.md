@@ -126,6 +126,17 @@ Scan a store or box label from **Record work**, including at a bench station. **
 
 Trays, mother plants, sensors and repeating jobs need a growing place. Move any of these elsewhere before changing a place to seed storage. Move remaining seed and deal with places inside before choosing **Stop using**.
 
+## Plant photos and species matches
+
+When a plant is matched to a species from iNaturalist or GBIF, Hortiplanner shows that species' online photo until you upload one of your own. Varieties of the same species share that online species photo, and occasionally an online photo is a poor match for the variety you grow.
+
+Open any plant from **Plants** or from a tray's **About this plant** tab:
+
+- **Change photo / Add a photo:** directly beneath the main picture at the top of the plant's page, choose **Change photo** (or **Add a photo** when there is no picture yet) to take or upload a photo. It becomes the plant's main picture straight away across the plant list, trays, Production and Places.
+- **Hide wrong photo / Show online photo:** when a plant is showing an online species photo, the caption below it says **Online species photo** and **Hide wrong photo** sits beside **Change photo**. Choose **Hide wrong photo** to remove that online photo everywhere until you add your own; choose **Show online photo** if you want it back.
+- **Photos of this plant:** further down the page, you can keep up to 30 photos of each plant (marked as Flower, Foliage, Whole plant, Label or Something else), add captions, switch which saved photo is the main picture, ask **Ask Hortiplanner** about a photo, or remove photos you added (owners can remove any photo).
+- **Wrong online details or species match?** *(owner only)*: if a plant is linked to the wrong species altogether, open **Wrong online details or species match?** near the bottom of the plant's page to search for and link the right species.
+
 ## Ask Hortiplanner
 
 Choose **Ask Hortiplanner** in the top bar, or press **Ctrl+J** or **⌘+J** on a Mac. The panel sits beside your work on a wide screen, opens over it on a tablet and fills the screen on a phone. Close it or press **Esc** to return to what you were doing. If you leave the panel open, it comes back the next time you open Hortiplanner on that device.

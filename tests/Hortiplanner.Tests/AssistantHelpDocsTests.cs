@@ -36,6 +36,7 @@ public sealed class AssistantHelpDocsTests
         Assert.NotEmpty(AssistantHelpDocs.Search("own-saved seed received passport", "passports", isOwner: true, []));
         Assert.Contains(AssistantHelpDocs.Search("where are label rolls in settings", "overview", isOwner: true, []), match => match.Content.Contains("Label rolls", StringComparison.Ordinal));
         Assert.Contains(AssistantHelpDocs.Search("adjust and test darkness sweep", "printing-and-costs", isOwner: true, []), match => match.Content.Contains("Save darkness and speed for this roll", StringComparison.Ordinal));
+        Assert.Contains(AssistantHelpDocs.Search("change wrong plant photo", "plant-photos", isOwner: false, []), match => match.Content.Contains("Change photo", StringComparison.Ordinal) && match.Content.Contains("Hide wrong photo", StringComparison.Ordinal));
     }
 
     [Fact]

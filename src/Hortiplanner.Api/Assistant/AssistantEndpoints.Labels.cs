@@ -313,7 +313,8 @@ internal static partial class AssistantEndpoints
                 .ThenBy(plant => plant.CommonName)
                 .Take(MostPlantMatches)
                 .Select(plant => new PlantMatch(plant.Id, plant.CommonName, plant.Variety, plant.BotanicalName,
-                    db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)))
+                    db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                        || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
                 .ToListAsync(cancellationToken);
 
         var suppliers = await db.Suppliers.AsNoTracking()

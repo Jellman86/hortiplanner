@@ -277,6 +277,14 @@
             "schema": {
               "$ref": "#/components/schemas/PlantPhotoKind"
             }
+          },
+          {
+            "name": "makeMain",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -424,6 +432,39 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/plants/{id}/species-photo": {
+      "put": {
+        "tags": [
+          "PlantPhotoEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeciesPhotoVisibilityRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -19288,6 +19329,14 @@
               "null",
               "string"
             ]
+          },
+          "usingSpeciesPhoto": {
+            "type": "boolean",
+            "default": false
+          },
+          "speciesPhotoHidden": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -23791,6 +23840,17 @@
           "highRiskXylellaHost": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "SpeciesPhotoVisibilityRequest": {
+        "required": [
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
           }
         }
       },

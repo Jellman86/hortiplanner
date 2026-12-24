@@ -318,6 +318,7 @@ export interface paths {
             parameters: {
                 query?: {
                     kind?: components["schemas"]["PlantPhotoKind"];
+                    makeMain?: boolean;
                 };
                 header?: never;
                 path: {
@@ -478,6 +479,45 @@ export interface paths {
                 cookie?: never;
             };
             requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plants/{id}/species-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpeciesPhotoVisibilityRequest"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -14119,6 +14159,10 @@ export interface components {
             notes: components["schemas"]["PlantNoteResponse"][];
             lookupUnavailable: boolean;
             speciesRank?: null | string;
+            /** @default false */
+            usingSpeciesPhoto: boolean;
+            /** @default false */
+            speciesPhotoHidden: boolean;
         };
         PlantComplianceRequest: {
             botanicalName?: null | string;
@@ -15194,6 +15238,9 @@ export interface components {
             unavailable: boolean;
             /** @default false */
             highRiskXylellaHost: boolean;
+        };
+        SpeciesPhotoVisibilityRequest: {
+            hidden: boolean;
         };
         SpeciesResult: {
             /** Format: uuid */

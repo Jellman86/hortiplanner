@@ -45,7 +45,8 @@ internal static class MissingCostEndpoints
                 plant.Variety,
                 batch.Source,
                 CanLinkSource = batch.Source != BatchSource.Cuttings && batch.SeedStockId == null && batch.PurchaseLineId == null,
-                HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id) || db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null),
+                HasPhoto = db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null)),
                 StartedAt = db.EventLines.Where(line => line.BatchId == batch.Id && !db.Events.Any(correction => correction.CorrectsEventId == line.EventId))
                     .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => line.EffectiveAt ?? e.OccurredAt)
                     .Min(occurredAt => (DateTimeOffset?)occurredAt),

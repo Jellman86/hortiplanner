@@ -14,6 +14,9 @@ internal sealed class Plant : IAudited, IArchivable
     /// <summary>The species chosen by a person or matched by botanical name, if any. Holds the source and licence of its names and picture.</summary>
     public Guid? SpeciesId { get; set; }
 
+    /// <summary>When true, never fall back to the linked species' online picture (for example when it is wrong or misleading).</summary>
+    public bool HideSpeciesPhoto { get; set; }
+
     public string? Category { get; set; }
 
     public string? Position { get; set; }

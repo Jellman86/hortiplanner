@@ -9,7 +9,7 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import { photoCaption } from "../../lib/batchPhotos";
   import { isOn } from "../../lib/features.svelte";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { bumpPlantPhoto, shrinkPhoto } from "../../lib/photo";
   import {
     plantPhotoAlt,
     plantPhotoKindLabel,
@@ -25,6 +25,8 @@
     plantId,
     plant,
     hasPicture,
+    speciesPhotoHidden = false,
+    refreshKey = 0,
     onAsk,
     onChanged,
   }: {
@@ -33,6 +35,10 @@
     plant: string;
     /** Whether the plant shows a picture at all, which with no photos of its own is the species picture. */
     hasPicture: boolean;
+    /** Whether the online species fallback picture is currently hidden. */
+    speciesPhotoHidden?: boolean;
+    /** Incremented when the hero control uploads a new main photo so this list reloads in step. */
+    refreshKey?: number;
     /** Asks Ask Hortiplanner about a photo, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     /** The main picture may have changed, so the page shows it afresh. */
@@ -96,8 +102,17 @@
 
   onMount(retry);
 
+  let seenRefresh = $state(0);
+  $effect(() => {
+    if (refreshKey > seenRefresh) {
+      seenRefresh = refreshKey;
+      void retry();
+    }
+  });
+
   /** Shows the page afresh after a change that has already been saved, so a slow signal can't make it look unsaved. */
   async function refresh() {
+    bumpPlantPhoto(plantId);
     try {
       await load();
       await onChanged();
@@ -277,9 +292,16 @@
     </button>
   {:else if loaded && photos.length === 0}
     <p class="note-empty muted">
-      {hasPicture
-        ? "Nobody has added a photo of this plant yet, so the picture above comes from the online plant details. Add one and it will be used instead."
-        : "There are no photos of this plant yet. Add one below so everyone can recognise it."}
+      {#if speciesPhotoHidden}
+        The online species photo is hidden for this plant. Add a photo below, or
+        choose Show online photo above to bring it back.
+      {:else if hasPicture}
+        Nobody has added a photo of this plant yet, so the picture above comes
+        from the online plant details. Add one and it will be used instead.
+      {:else}
+        There are no photos of this plant yet. Add one below so everyone can
+        recognise it.
+      {/if}
     </p>
   {/if}
 

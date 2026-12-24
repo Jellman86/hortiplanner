@@ -805,7 +805,7 @@ button:is(.link-button, .small-button).danger-link:hover:not(:disabled) {
 
 /* With a mouse, a small button is as tidy as the text beside it. A finger keeps the full height above. */
 @media (pointer: fine) and (min-width: 900px) {
-  :is(button, a).small-button {
+  :is(button, a, label).small-button {
     min-height: 2.1rem;
     padding: 0.2rem 0.7rem;
     font-size: 0.92rem;
