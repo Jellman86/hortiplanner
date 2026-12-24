@@ -5667,6 +5667,39 @@
         }
       }
     },
+    "/api/printers/{id}/darkness": {
+      "patch": {
+        "tags": [
+          "PrinterEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterDarknessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/printers/{id}/labels": {
       "patch": {
         "tags": [
@@ -20230,6 +20263,37 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "PrinterDarknessRequest": {
+        "required": [
+          "darkness",
+          "speedIps"
+        ],
+        "type": "object",
+        "properties": {
+          "darkness": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speedIps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "saveToRoll": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

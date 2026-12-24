@@ -82,6 +82,7 @@
       .sort-button,
       .pill-button,
       .link-button,
+      .small-button,
       .back,
       .icon-button,
       .app-icon-choice
@@ -111,7 +112,7 @@
     min-width: 8rem;
   }
 
-  .with-sidebar .row > .link-button {
+  .with-sidebar .row > :is(.link-button, .small-button) {
     min-width: 0;
   }
 
@@ -230,7 +231,7 @@ label.file-link:has(input:disabled):hover {
 }
 
 /* Something that can't be undone, such as voiding: quiet, but in the problem colour. */
-button.link-button.danger-link:not(:disabled),
+button:is(.link-button, .small-button).danger-link:not(:disabled),
 button.secondary.destructive:not(:disabled) {
   color: var(--problem);
 }
@@ -470,18 +471,16 @@ select:not([multiple]) {
   }
 }
 
-/* The settings rail already uses a column. Let the remaining pane decide
+/* Settings' own list already uses a column. Let the remaining page decide
    whether two forms fit, and use all of it even when they stack. */
-.with-sidebar .settings-layout > main,
 .with-sidebar .settings-layout .split > *,
 .with-sidebar .settings-layout .app-icon-section {
   min-width: 0;
   max-width: none;
 }
 
-@container page (min-width: 45rem) {
-  .with-sidebar .settings-layout .split,
-  .with-sidebar .settings-layout .label-editor {
+@container page (min-width: 52rem) {
+  .with-sidebar .settings-layout .split {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 1.5rem;
@@ -2058,14 +2057,10 @@ button.place-row.quiet {
   min-width: 0;
 }
 
-/* The kinds of label, never one left alone: two to a row on a phone, where a fifth runs the width; then four on one
-   row, or five as three and two; then all five on one row. */
+/* The kinds of label, in rows of equal length whether there are four, or six with the passports: two to a row on a
+   phone, then four on one row or six as three and three, then all six on one row. */
 .segmented.label-kinds {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.segmented.label-kinds > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
 }
 
 @container page (min-width: 30rem) {
@@ -2073,30 +2068,14 @@ button.place-row.quiet {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .segmented.label-kinds > :last-child:nth-child(odd) {
-    grid-column: auto;
-  }
-
   .segmented.label-kinds:has(> :nth-child(5)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .segmented.label-kinds:has(> :nth-child(5)) > * {
-    grid-column: span 2;
-  }
-
-  .segmented.label-kinds:has(> :nth-child(5)) > :nth-child(n + 4) {
-    grid-column: span 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container page (min-width: 43rem) {
+@container page (min-width: 52rem) {
   .segmented.label-kinds:has(> :nth-child(5)) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .segmented.label-kinds:has(> :nth-child(5)) > :nth-child(n) {
-    grid-column: auto;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 

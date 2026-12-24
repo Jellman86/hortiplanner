@@ -1,4 +1,5 @@
 import { api } from "../api/client";
+import { isOn } from "./features.svelte";
 import type { Schemas } from "./types";
 
 export type PrinterDetails = Schemas["PrinterDetails"];
@@ -96,7 +97,7 @@ export const printProblems: Record<string, string> = {
   MultiPagePassport:
     "This passport needs several pages. Open the PDF instead and print every page. Nothing was sent to the printer.",
   LabelTooSmall:
-    "The label stock is too small for this passport. Choose a larger label.",
+    "This roll is too small for this passport. Choose a larger roll.",
   "not-found": "Hortiplanner couldn't find a printer at that address.",
   "not-allowed":
     "That address belongs to the server itself, so it can't be a printer.",
@@ -129,11 +130,19 @@ export const printableKinds: {
   { kind: "PlaceLabel", label: "Place labels", shortLabel: "Place" },
 ];
 
+/** The kinds of label this nursery prints: the passports only while plant passports are turned on. */
+export const kindsInUse = () =>
+  printableKinds.filter(
+    (item) =>
+      (item.kind !== "PlantPassport" && item.kind !== "PackagePassport") ||
+      isOn("Passports"),
+  );
+
 export const stockFormLabels: Record<LabelStockForm, string> = {
   SelfAdhesive: "Self-adhesive sticker",
   StickIn: "Stick-in soil tag",
   LoopLock: "Loop-lock tie tag",
-  Card: "Bench card / tag",
+  Card: "Bench card or tag",
 };
 
 export const mediaTypeLabels: Record<PrinterMediaType, string> = {
@@ -212,7 +221,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "tsc-300",
     label: "TSC TE310 / TTP-345 (300 dpi, TSPL)",
-    note: "Native TSPL desktop printer supporting 300 m resin ribbons.",
+    note: "A desktop printer that takes 300 m resin ribbons and uses TSPL.",
     defaults: {
       name: "TSC label printer",
       port: 9100,
@@ -230,7 +239,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "citizen-cls631",
     label: "Citizen CL-S631 (300 dpi, ZPL)",
-    note: "All-metal mechanism, 360 m ribbons and thick stick-in tag support via ZPL emulation.",
+    note: "A metal printer that takes 360 m ribbons and thick stick-in tags. It speaks Zebra's language (ZPL).",
     defaults: {
       name: "Citizen CL-S631",
       port: 9100,
@@ -248,7 +257,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "pi-bridge",
     label: "USB printer via Raspberry Pi (p910nd)",
-    note: "Uses raw TCP ports 9100, 9101 or 9102 on a Raspberry Pi bridged to a USB label printer.",
+    note: "Connects a USB label printer through a Raspberry Pi on port 9100, 9101 or 9102.",
     defaults: {
       name: "Bench printer (Pi)",
       port: 9100,
@@ -264,7 +273,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "custom",
     label: "Other network label printer",
-    note: "Enter your own language, resolution and port.",
+    note: "Choose the language, resolution and port yourself.",
     defaults: {
       name: "",
       port: 9100,
@@ -466,7 +475,7 @@ export function stockMismatchWarning(
     Math.abs(loadedH - styleW) <= 3;
 
   if (!sameOrientation && !rotatedOrientation) {
-    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Swap the roll under Printers or open the PDF instead.`;
+    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Change the roll under Settings > Printers > Adjust and test, or open the PDF instead.`;
   }
 
   const loadedMargin =
@@ -481,7 +490,7 @@ export function stockMismatchWarning(
     Number(style.unprintableBottomMm ?? 0);
 
   if (loadedMargin > 0 && styleMargin === 0) {
-    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically; link the roll under Settings > Labels to preview it.`;
+    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically. You can choose this roll under Settings > Labels to see the blank tip in the preview.`;
   }
 
   return "";
@@ -489,214 +498,195 @@ export function stockMismatchWarning(
 
 export type SampleFitTier = "best" | "ok" | "wide-recommended";
 
+const sampleHints: Partial<Record<LabelKind, string>> = {
+  PlantLabel:
+    "Check that the name and price are crisp, then rub the ink with a wet thumb.",
+  ContainerLabel:
+    "Scan the square code with a phone or USB scanner to check that it reads.",
+  BenchCard: "Check that the prices and care notes can be read a step away.",
+  PlantPassport: "Check that every part from A to D is clear and complete.",
+  PackagePassport:
+    "Check that every plant is listed with its own passport details.",
+  PlaceLabel: "Scan the square code from as far away as people will stand.",
+};
+
+/** How well a kind of label suits the loaded roll, and what to look for once a sample has printed. */
 export function sampleFitForStock(
   kind: LabelKind,
   stock: LabelStockDetails | null | undefined,
-): { tier: SampleFitTier; badge: string; hint: string } {
+): { tier: SampleFitTier; hint: string } {
+  const lookFor = sampleHints[kind] ?? "";
+  const everyday = kind === "PlantLabel" || kind === "ContainerLabel";
   if (!stock) {
-    switch (kind) {
-      case "PlantLabel":
-        return {
-          tier: "best",
-          badge: "Standard",
-          hint: "Name, Latin name, care and price",
-        };
-      case "ContainerLabel":
-        return {
-          tier: "best",
-          badge: "Standard",
-          hint: "Test scanning the QR with your phone or USB scanner",
-        };
-      case "PlantPassport":
-        return {
-          tier: "ok",
-          badge: "APHA",
-          hint: "Bordered UK Plant Passport Parts A to D",
-        };
-      case "PlaceLabel":
-        return {
-          tier: "ok",
-          badge: "Sign",
-          hint: "Bench or greenhouse place sign with QR",
-        };
-      default:
-        return {
-          tier: "ok",
-          badge: "Card",
-          hint: "Larger sales bench layout",
-        };
-    }
+    return { tier: everyday ? "best" : "ok", hint: lookFor };
   }
 
-  const w = Number(stock.widthMm);
-  const h = Number(stock.heightMm);
-  const isWide = w >= 90 && h >= 70;
-  const tipMm =
-    Number(stock.unprintableLeftMm ?? 0) +
-    Number(stock.unprintableRightMm ?? 0);
-
-  if (stock.form === "StickIn") {
-    switch (kind) {
-      case "PlantLabel":
-        return {
-          tier: "best",
-          badge: "Best fit",
-          hint:
-            tipMm > 0
-              ? `Name, Latin name and price with ${tipMm} mm soil tip kept blank`
-              : "Name, Latin name, care and price for soil tags",
-        };
-      case "ContainerLabel":
-        return {
-          tier: "best",
-          badge: "Best fit",
-          hint: "Scannable tray QR code kept clear of the pointed tip",
-        };
-      case "PlantPassport":
-        return {
-          tier: "ok",
-          badge: "Fits",
-          hint: "APHA Parts A to D inside the printable strip",
-        };
-      case "PlaceLabel":
-        return {
-          tier: "wide-recommended",
-          badge: "Wide roll better",
-          hint: "Better on a 100 × 149 mm roll",
-        };
-      default:
-        return {
-          tier: "wide-recommended",
-          badge: "Wide roll better",
-          hint: "Better on a 100 × 149 mm roll (prints scaled down here)",
-        };
-    }
-  }
-
+  const isWide = Number(stock.widthMm) >= 90 && Number(stock.heightMm) >= 70;
   if (isWide) {
-    switch (kind) {
-      case "BenchCard":
-        return {
-          tier: "best",
-          badge: "Best fit",
-          hint: "Full sales bench card with care notes and pot prices",
-        };
-      case "PlaceLabel":
-        return {
-          tier: "best",
-          badge: "Best fit",
-          hint: "Large greenhouse, tunnel or bench sign with QR",
-        };
-      case "PlantLabel":
-        return {
-          tier: "ok",
-          badge: "Oversized",
-          hint: "Prints larger than a standard pot sticker",
-        };
-      case "ContainerLabel":
-        return {
-          tier: "ok",
-          badge: "Oversized",
-          hint: "Large pallet or trolley tray QR label",
-        };
-      default:
-        return {
-          tier: "ok",
-          badge: "Fits",
-          hint: "Single APHA plant passport on wide stock",
-        };
-    }
+    const suitsWide =
+      kind === "BenchCard" ||
+      kind === "PlaceLabel" ||
+      kind === "PackagePassport";
+    return { tier: suitsWide ? "best" : "ok", hint: lookFor };
   }
 
-  switch (kind) {
-    case "PlantLabel":
-      return {
-        tier: "best",
-        badge: "Best fit",
-        hint: "Waterproof pot sticker with name, care and price",
-      };
-    case "ContainerLabel":
-      return {
-        tier: "best",
-        badge: "Best fit",
-        hint: "Crisp QR code to scan with your phone or USB scanner",
-      };
-    case "PlantPassport":
-      return {
-        tier: "best",
-        badge: "Best fit",
-        hint: "UK Plant Passport Parts A to D sized for pots and trays",
-      };
-    case "PlaceLabel":
-      return {
-        tier: "ok",
-        badge: "Compact",
-        hint: "Compact shelf or bench sticker with QR",
-      };
-    default:
-      return {
-        tier: "wide-recommended",
-        badge: "Wide roll better",
-        hint: "Better on a 100 × 149 mm roll",
-      };
+  if (kind === "BenchCard" || kind === "PackagePassport") {
+    return {
+      tier: "wide-recommended",
+      hint: "This kind is made for a wider roll, such as 100 × 149 mm, so it may be too small to read here.",
+    };
   }
+
+  if (stock.form === "StickIn" && kind === "PlaceLabel") {
+    return {
+      tier: "wide-recommended",
+      hint: "A place label is easier to scan on a wider roll, such as 100 × 149 mm.",
+    };
+  }
+
+  const best =
+    everyday || (kind === "PlantPassport" && stock.form !== "StickIn");
+  return { tier: best ? "best" : "ok", hint: lookFor };
 }
 
+/** What a printer said about itself, in sentences for whoever is standing beside it. */
 export function describeLiveStatus(status: PrinterStatusResponse): {
   level: "ready" | "warn" | "problem";
   summary: string;
   alerts: string[];
 } {
-  if (!status.twoWaySupported || !status.liveStatus) {
+  const live = status.liveStatus;
+  if (!status.twoWaySupported || !live) {
     return {
       level: "ready",
-      summary: `Online (${status.resolvedAddress}, ${status.latencyMs} ms). Two-way sensor status was not returned by this connection.`,
+      summary:
+        "It's switched on and answering. It can't tell Hortiplanner about its labels or ribbon, so please check those by eye.",
       alerts: [],
     };
   }
 
-  const live = status.liveStatus;
   const alerts: string[] = [];
-  if (live.paperOut) alerts.push("Out of labels");
-  if (live.ribbonOut) alerts.push("Out of ribbon");
-  if (live.headOpen) alerts.push("Printhead latch is open");
-  if (live.paused) alerts.push("Printer is paused");
-  if (live.headTooHot) alerts.push("Printhead too hot");
-  if (live.headTooCold) alerts.push("Printhead too cold");
-  if (live.bufferFull) alerts.push("Receive buffer is full");
+  if (live.paperOut) alerts.push("It has run out of labels.");
+  if (live.ribbonOut) alerts.push("It has run out of ribbon.");
+  if (live.headOpen) alerts.push("Its print head is open.");
+  if (live.paused) alerts.push("It's paused.");
+  if (live.headTooHot) alerts.push("Its print head is too hot.");
+  if (live.headTooCold) alerts.push("Its print head is too cold.");
+  if (live.bufferFull) alerts.push("Its memory is full.");
   const queued = Number(live.formatsInBuffer ?? 0);
   if (queued > 0) {
     alerts.push(
       queued === 1
-        ? "1 label queued in printer"
-        : `${queued} labels queued in printer`,
+        ? "1 label is waiting to print."
+        : `${queued} labels are waiting to print.`,
     );
   }
 
-  const hasHardFault =
-    live.paperOut || live.ribbonOut || live.headOpen || live.headTooHot;
-  if (hasHardFault) {
-    return {
-      level: "problem",
-      summary: alerts.join(" · "),
-      alerts,
-    };
-  }
-
   if (alerts.length > 0) {
+    const stopped =
+      live.paperOut || live.ribbonOut || live.headOpen || live.headTooHot;
     return {
-      level: "warn",
-      summary: alerts.join(" · "),
+      level: stopped ? "problem" : "warn",
+      summary: alerts.join(" "),
       alerts,
     };
   }
 
-  const mode = live.thermalTransferMode
-    ? "Thermal transfer (ribbon OK)"
-    : "Direct thermal";
   return {
     level: "ready",
-    summary: `Ready · ${mode} · Media OK (${status.latencyMs} ms)`,
+    summary: live.thermalTransferMode
+      ? "It's ready to print, with labels and ribbon loaded."
+      : "It's ready to print, with labels loaded.",
     alerts: [],
   };
+}
+
+const listed = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const inWords = (kinds: readonly { label: string }[]) =>
+  listed.format(kinds.map((item) => item.label.toLowerCase()));
+
+/** What a printer is for, such as "Prints plant labels and tray labels." */
+export function describePrints(
+  printer: Pick<PrinterDetails, "labels">,
+  kinds: readonly { kind: LabelKind; label: string }[],
+): string {
+  const here = kinds.filter((item) => printer.labels.includes(item.kind));
+  return here.length > 0
+    ? `Prints ${inWords(here)}.`
+    : "No labels are sent to this printer yet.";
+}
+
+/** Everything about a printer as it stands, ready to send back with one thing changed. */
+export const printerRequest = (printer: PrinterDetails): PrinterRequest => ({
+  name: printer.name,
+  address: printer.address,
+  port: printer.port,
+  language: printer.language,
+  dotsPerInch: printer.dotsPerInch,
+  labels: [...printer.labels],
+  loadedStockId: printer.loadedStockId ?? null,
+  printMethod: printer.printMethod ?? null,
+  mediaType: printer.mediaType ?? null,
+  gapMm: printer.gapMm ?? null,
+  darkness: printer.darkness ?? null,
+  speedIps: printer.speedIps ?? null,
+  offsetXMm: Number(printer.offsetXMm ?? 0),
+  offsetYMm: Number(printer.offsetYMm ?? 0),
+  rotation: Number(printer.rotation ?? 0),
+  maxWidthMm: Number(printer.maxWidthMm ?? 104),
+});
+
+/** A number box left empty means the printer's own setting. */
+export const numberOrNull = (
+  value: number | string | null | undefined,
+): number | null =>
+  value === null || value === undefined || String(value).trim() === ""
+    ? null
+    : Number(value);
+
+/** The darkest a printer goes: TSPL printers stop at 15. */
+export const maxDarknessFor = (language: Schemas["PrinterLanguage"]): number =>
+  language === "Tspl" ? 15 : 30;
+
+/** The labels to try on a printer, the best fit for its loaded roll first, and then what it's used for. */
+export function samplesFor(
+  printer: Pick<PrinterDetails, "labels" | "loadedStock">,
+  kinds: readonly { kind: LabelKind; label: string }[],
+) {
+  const rank: Record<SampleFitTier, number> = {
+    best: 0,
+    ok: 1,
+    "wide-recommended": 2,
+  };
+  return kinds
+    .map((item) => ({
+      ...item,
+      fit: sampleFitForStock(item.kind, printer.loadedStock),
+      used: printer.labels.includes(item.kind),
+    }))
+    .sort(
+      (a, b) =>
+        rank[a.fit.tier] - rank[b.fit.tier] || Number(b.used) - Number(a.used),
+    );
+}
+
+/** The ready-made rolls the nursery hasn't added yet. */
+export const presetsToAdd = (stocks: readonly { name: string }[]) =>
+  stockPresets.filter(
+    (preset) =>
+      !stocks.some(
+        (stock) =>
+          stock.name.trim().toLowerCase() === preset.stock.name.toLowerCase(),
+      ),
+  );
+
+/** Where printing has been nudged to, in words: right and down are plus. */
+export function describeOffset(across: number, down: number): string {
+  const moves = [
+    across !== 0 && `${Math.abs(across)} mm ${across > 0 ? "right" : "left"}`,
+    down !== 0 && `${Math.abs(down)} mm ${down > 0 ? "down" : "up"}`,
+  ].filter((move) => move !== false);
+  return moves.length > 0
+    ? `Printing is moved ${moves.join(" and ")}.`
+    : "Printing hasn't been moved.";
 }

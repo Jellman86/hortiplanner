@@ -637,9 +637,30 @@ test("the owner sets up the nursery and staff can sign in", async ({
   await page.getByLabel("Place labels").check();
   await button(page, "Save printer").click();
   await expect(page.getByText("Potting shed saved.")).toBeVisible();
-  await button(page, "Test label").click();
-  await expect(page.getByText("belongs to the server itself")).toBeVisible();
+  // Each kind of label has a tick for each printer, and the kind chosen in the wizard is already ticked.
+  await expect(
+    page.getByLabel("Print place labels on Potting shed"),
+  ).toBeChecked();
+  await page.getByLabel("Print bench cards on Potting shed").check();
+  await expect(
+    page.getByText("Saved. These now print on Potting shed."),
+  ).toBeVisible();
+  await page.getByLabel("Print bench cards on Potting shed").uncheck();
+  await expect(
+    page.getByText("Saved. These no longer print on Potting shed."),
+  ).toBeVisible();
   await expectAccessible(page, "Printers");
+  await button(page, "Adjust and test Potting shed").click();
+  await expect(
+    page.getByRole("heading", { name: "Adjust and test Potting shed" }),
+  ).toBeVisible();
+  await button(page, "Print sample").click();
+  await expect(page.getByText("belongs to the server itself")).toBeVisible();
+  await expectAccessible(page, "Adjust and test");
+  await button(page, "Back").click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Printers" }),
+  ).toBeVisible();
   await leaveManage(page);
 
   // A place label now prints on that printer, with a PDF still offered.

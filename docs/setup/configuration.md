@@ -3,7 +3,7 @@
 Hortiplanner splits configuration into two layers:
 
 - **Deployment settings** passed as container environment variables (database connection, hostname, timezone, optional OCR sidecar, optional OIDC defaults, Data Protection certificate, and evaluation mode).
-- **Nursery settings** changed inside the app under **Settings** (nursery details and whether spending on items not for the nursery counts, email and alerts, enabled features, sign-in level, staff accounts, printers, label sizes, sensors, maps, and AI assistant).
+- **Nursery settings** changed inside the app under **Settings** (nursery details and whether spending on items not for the nursery counts, email and alerts, enabled features, sign-in level, staff accounts, printers, label rolls, label sizes, sensors, maps, and AI assistant).
 
 ## Environment variables
 
@@ -75,10 +75,12 @@ Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP
 
 ## Printing and labels
 
-Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's native DPI (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
+Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's resolution in dots an inch (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
 
-- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Configure label sizes, stock roll links, soil-tip safe margins, and drag-and-drop field ordering directly inside a visual representation of the physical label stock under **Settings** > **Labels**.
-- **Network thermal printers and label stock (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the 3-step setup wizard (with automatic Zebra `~HI` model and DPI detection), Label stock rolls (with Bluepoint stick-in soil-tip safe zones and waterproof pot sticker presets), drag-and-drop label routing, and a stock-aware **Test bench** (live two-way ZPL `~HS` status, remote sensor calibration `~JC` / `GAPDETECT` / `BLINEDETECT`, alignment ruler with live X/Y offset nudges, 5-label resin darkness sweep, loaded-stock sample prints, and remote Zebra `~PS`/`~JA`/`~WC`/`^JUS` controls).
+- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Choose label sizes, linked rolls, soil-tip margins and the order of the fields under **Settings** > **Labels**.
+- **Network thermal printers (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the three-step setup wizard, which detects a Zebra printer's model and dots an inch over its two-way connection. Tick which printer prints each kind of label in the table beneath. A kind with no ticks opens as a PDF.
+- **Label rolls:** Save the rolls you buy under **Settings** > **Label rolls**, with presets for Bluepoint stick-in soil tags and waterproof pot stickers.
+- **Adjust and test:** Open a printer's own page from **Printers** to check its status, choose its roll, calibrate its sensors, line up the print, set its darkness and speed, and print a sample. Only Zebra printers report their model and status.
 
 ## Maps and greenhouse sensors
 

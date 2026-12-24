@@ -146,12 +146,12 @@ export const kindsOfLabel: {
     ],
     switches: [],
     lockedNotice:
-      "UK Plant Passport layout is fixed by APHA rules so Parts A to E stay clear and separate from marketing text.",
+      "The UK Plant Passport layout is fixed by APHA rules, so Parts A to E stay clear and separate from marketing text.",
   },
   {
     kind: "PackagePassport",
     label: "Package passport",
-    use: "The multi-line UK Plant Passport printed for a consignment box or trolley.",
+    use: "Prints on a consignment box or trolley as a multi-line UK Plant Passport.",
     sizes: [
       { width: 100, height: 150 },
       { width: 100, height: 149, note: "Bluepoint wide sticker" },
@@ -160,7 +160,7 @@ export const kindsOfLabel: {
     switches: [],
     allowsSafeMargins: false,
     lockedNotice:
-      "Package passport layout is fixed by APHA rules. If a package needs several pages, Hortiplanner opens the full PDF so nothing is missed.",
+      "The package passport layout is fixed by APHA rules. If a package needs several pages, Hortiplanner opens the full PDF so nothing is missed.",
   },
 ];
 
@@ -276,7 +276,7 @@ export function sizeAdvice(
     size.height - top - bottom < smallestPrintable
   ) {
     return {
-      problem: `Safe margins must leave at least ${smallestPrintable} × ${smallestPrintable} mm of printable area.`,
+      problem: `The blank edges must leave at least ${smallestPrintable} × ${smallestPrintable} mm to print on.`,
       warning: "",
     };
   }
@@ -288,6 +288,27 @@ export function sizeAdvice(
         ? `Most 4-inch label printers print ${widestPrint} mm wide at most, so the edges of a ${size.width} mm label would be cut off.`
         : "",
   };
+}
+
+/** The edges left blank, on one line, such as "Left blank: 25 mm on the right." */
+export function describeMargins(margins: {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+}): string {
+  const edges = [
+    ["on the left", margins.left ?? 0],
+    ["on the right", margins.right ?? 0],
+    ["at the top", margins.top ?? 0],
+    ["at the bottom", margins.bottom ?? 0],
+  ] as const;
+  const blank = edges
+    .filter(([, mm]) => mm > 0)
+    .map(([edge, mm]) => `${mm} mm ${edge}`);
+  return blank.length > 0
+    ? `Left blank: ${new Intl.ListFormat("en-GB").format(blank)}.`
+    : "No edges are left blank.";
 }
 
 export type VisualStockForm = "SelfAdhesive" | "StickIn" | "LoopLock" | "Card";
@@ -346,7 +367,7 @@ export function labelDensityAdvice(
       printableWidthMm,
       printableHeightMm,
       level: "tight",
-      message: `${printableWidthMm} × ${printableHeightMm} mm printable is snug for ${enabledCount} lines. Long names shrink automatically, or hide a field or switch to Small text for bolder print.`,
+      message: `${printableWidthMm} × ${printableHeightMm} mm is tight for ${enabledCount} lines. Long names shrink to fit, or you can hide a field or choose Small text for bolder print.`,
     };
   }
 
@@ -354,7 +375,7 @@ export function labelDensityAdvice(
     printableWidthMm,
     printableHeightMm,
     level: "good",
-    message: `${printableWidthMm} × ${printableHeightMm} mm printable area · comfortable fit for ${enabledCount} ${enabledCount === 1 ? "line" : "lines"}.`,
+    message: `${printableWidthMm} × ${printableHeightMm} mm leaves plenty of room for ${enabledCount} ${enabledCount === 1 ? "line" : "lines"}.`,
   };
 }
 

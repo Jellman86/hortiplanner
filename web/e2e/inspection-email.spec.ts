@@ -441,7 +441,10 @@ test("owner views inspection readiness, emails checklist to Steve on a phone, an
       .boundingBox();
     expect(Math.abs(left!.y - right!.y)).toBeLessThan(2);
     const edge = await page.locator("main .split > :last-child").boundingBox();
-    expect(width - edge!.x - edge!.width).toBeLessThan(52);
+    // The panels fill the page, which on a wide desk stops at the ordinary page width beside the list of settings.
+    const main = await page.locator("main").boundingBox();
+    expect(main!.x + main!.width - edge!.x - edge!.width).toBeLessThan(52);
+    expect(main!.width).toBeLessThanOrEqual(76 * 16 + 1);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);

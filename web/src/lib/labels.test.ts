@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultFieldOrder,
+  describeMargins,
   inferStockForm,
   kindsOfLabel,
   labelDensityAdvice,
@@ -26,6 +27,16 @@ describe("printing labels", () => {
 
   it("names sizes width first", () => {
     expect(sizeLabel({ width: 70, height: 25 })).toBe("70 × 25 mm");
+  });
+
+  it("sums up the blank edges on one line", () => {
+    expect(describeMargins({})).toBe("No edges are left blank.");
+    expect(describeMargins({ right: 25 })).toBe(
+      "Left blank: 25 mm on the right.",
+    );
+    expect(describeMargins({ left: 2, right: 25, top: 1 })).toBe(
+      "Left blank: 2 mm on the left, 25 mm on the right and 1 mm at the top.",
+    );
   });
 
   it("only offers roll sizes the printer can print", () => {

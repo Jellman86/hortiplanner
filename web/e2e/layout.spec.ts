@@ -3,12 +3,12 @@ import { mkdirSync } from "node:fs";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
-// The everyday screens and every Settings page, with the example data, at a phone, a tablet, a small laptop and two
+// The everyday screens and every Settings page, with the example data, at a phone, a tablet, a small laptop and four
 // desks: none may scroll sideways, and nothing may stick out past the page's edge.
 // It needs its own example data in each browser. Run with npm run e2e:layout or npm run e2e:layout:webkit.
 // Set LAYOUT_SHOTS to a folder to save a picture of each screen at each width.
 const shots = process.env.LAYOUT_SHOTS;
-const widths = [390, 768, 1024, 1440, 1920];
+const widths = [390, 768, 1024, 1280, 1440, 1512, 1920];
 
 async function box(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -57,7 +57,20 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     if (name.startsWith("settings-")) {
       const layout = await box(page.locator(".settings-layout"));
       const nav = await box(page.getByRole("navigation", { name: "Settings" }));
-      expectWithinPixel(pageBox.width, layout.width - nav.width);
+      // The label pages may use the wide cap. The others keep to the ordinary one, right beside the list of pages.
+      const cap = [
+        "settings-printers",
+        "settings-label-rolls",
+        "settings-labels",
+        "settings-adjust-and-test",
+      ].includes(name)
+        ? 92
+        : 76;
+      expectWithinPixel(pageBox.x, nav.x + nav.width);
+      expectWithinPixel(
+        pageBox.width,
+        Math.min(layout.width - nav.width, cap * rem),
+      );
       return;
     }
     expect(pageBox.width, `${name} at ${width}px`).toBeLessThanOrEqual(
@@ -242,7 +255,8 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
           overflowing.push(`${name}: the bottom bar is ${bar}px too wide`);
         }
       }
-      if (width >= 1440 && name !== "setup") {
+      const desk = name.startsWith("settings-") ? 1280 : 1440;
+      if (width >= desk && name !== "setup") {
         await checkDesktop(name, width);
       }
       if (shots) {
@@ -404,6 +418,48 @@ test("the screens fit the width of a phone, a tablet and a desk", async ({
     await expect(page.locator("main h1").last()).toBeVisible();
     await check(`settings-${name.toLowerCase().replaceAll(" ", "-")}`);
   }
+
+  // A printer's own page, with a roll loaded so every part of it has something to show.
+  const added = await page.request.post("/api/label-stocks", {
+    data: {
+      name: "Stick-in tags",
+      form: "StickIn",
+      widthMm: 98,
+      heightMm: 25,
+      mediaType: "Gap",
+      gapMm: 3,
+      printMethod: "ThermalTransfer",
+      unprintableRightMm: 25,
+      darkness: 22,
+    },
+  });
+  expect(added.ok()).toBe(true);
+  const saved = await page.request.post("/api/printers", {
+    data: {
+      name: "Potting shed",
+      address: "192.168.1.20",
+      port: 9100,
+      language: "Zpl",
+      dotsPerInch: 300,
+      labels: ["PlantLabel"],
+      loadedStockId: (await added.json()).id,
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  for (const name of ["Printers", "Label rolls"]) {
+    await settings.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByText("Stick-in tags").first()).toBeVisible();
+    await check(`settings-${name.toLowerCase().replaceAll(" ", "-")}`);
+  }
+  await settings.getByRole("button", { name: "Printers", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Adjust and test Potting shed" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Adjust and test Potting shed" }),
+  ).toBeVisible();
+  await page.getByText("More printer controls").click();
+  await check("settings-adjust-and-test");
 
   expect(overflowing, "screens that don't fit").toEqual([]);
 });

@@ -219,7 +219,12 @@
         returnTo?: Exclude<View, { name: "start" }>;
       }
     | { name: "camera" }
-    | { name: "settings"; page: SettingsPage | null }
+    | {
+        name: "settings";
+        page: SettingsPage | null;
+        /** The printer being adjusted and tested, under Printers. */
+        printerId?: string;
+      }
     | {
         name: "production";
         stage?: Stage | null;
@@ -579,7 +584,14 @@
             label: "Settings",
             go: () => again({ name: "settings", page: null }),
           },
-          ...(current.page ? [{ label: settingsLabel(current.page) }] : []),
+          ...(current.page
+            ? [
+                {
+                  label: settingsLabel(current.page),
+                  go: () => again({ name: "settings", page: current.page }),
+                },
+              ]
+            : []),
         ];
     }
   });
@@ -671,6 +683,14 @@
   let backupNeverReported = $state(false);
   let backupStopped = $state(false);
   let collapsed = $state(savedCollapsed());
+  // Settings has its own list beside the page, so the sidebar folds down to icons while it's open. Opening it out there
+  // lasts for that visit and leaves the kept choice alone.
+  let openedInSettings = $state(false);
+  const inSettings = $derived(view.name === "settings");
+  const rail = $derived(inSettings ? !openedInSettings : collapsed);
+  $effect(() => {
+    if (!inSettings) openedInSettings = false;
+  });
   let theme = $state<Theme>(savedTheme());
   let benchCounts = $state<LifecycleBenchCounts>({
     buyingWaitingCount: 0,
@@ -795,6 +815,11 @@
   }
 
   function toggleCollapsed() {
+    if (inSettings) {
+      openedInSettings = !openedInSettings;
+      return;
+    }
+
     collapsed = !collapsed;
     saveCollapsed(collapsed);
   }
@@ -1708,8 +1733,10 @@
       {me}
       onPictureChanged={(pictureAt) => onMeChanged({ ...me, pictureAt })}
       page={view.page}
+      printerId={view.printerId}
       {theme}
-      onPage={(page) => (view = { name: "settings", page })}
+      onPage={(page, printerId) =>
+        (view = { name: "settings", page, printerId })}
       onTheme={setTheme}
       onBack={goHome}
       onSignOut={signOut}
@@ -2072,10 +2099,14 @@
     {#key fresh}{@render screen()}{/key}
   </div>
 {:else}
-  <div class="with-sidebar" class:collapsed class:ask-docked={showingAskPanel}>
+  <div
+    class="with-sidebar"
+    class:collapsed={rail}
+    class:ask-docked={showingAskPanel}
+  >
     <Sidebar
       {me}
-      {collapsed}
+      collapsed={rail}
       current={currentHub}
       onHome={goHome}
       onHub={(hub: Hub) => openPage(firstPage(hub, me.isOwner))}

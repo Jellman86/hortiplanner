@@ -228,6 +228,69 @@ public sealed class PrinterStockAndCalibrationTests(PostgresFixture database)
         Assert.Contains("^LL200", zpl, StringComparison.Ordinal);
     }
 
+    private static async Task<JsonElement> OnlyAsync(TwoPersonNursery nursery, string path) =>
+        Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(path), Cancellation)).EnumerateArray());
+
+    private static async Task<HttpStatusCode> PatchStatusAsync(HttpClient client, string path, object body)
+    {
+        using var response = await client.PatchAsJsonAsync(Route(path), body, Cancellation);
+        return response.StatusCode;
+    }
+
+    private static (int Darkness, int Speed) DarknessAndSpeed(JsonElement row) =>
+        (row.GetProperty("darkness").GetInt32(), row.GetProperty("speedIps").GetInt32());
+
+    [Fact]
+    public async Task Tuned_darkness_saved_to_the_roll_survives_loading_that_roll_again()
+    {
+        await using var nursery = await NurseryAsync(database);
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/label-stocks", BluepointStickIn())).GetProperty("id").GetGuid();
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "Zebra ZT230", address = "127.0.0.1", port = 9100, language = "Zpl", dotsPerInch = 203, labels = PlantLabelsOnly, loadedStockId = stockId, darkness = 20, speedIps = 3 })).GetProperty("id").GetGuid();
+        var darkness = $"/api/printers/{printerId}/darkness";
+        var loadedStock = $"/api/printers/{printerId}/loaded-stock";
+
+        // On the printer alone, loading the roll again puts back what the roll says.
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, darkness, new { darkness = 26, speedIps = 5 }));
+        Assert.Equal((26, 5), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
+        Assert.Equal((20, 3), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, loadedStock, new { stockId }));
+        Assert.Equal((20, 3), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
+
+        // Kept on the roll, both come back with it, and nothing else about the roll changes.
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, darkness, new { darkness = 24, speedIps = 2, saveToRoll = true }));
+        var roll = await OnlyAsync(nursery, "/api/label-stocks");
+        Assert.Equal((24, 2), DarknessAndSpeed(roll));
+        Assert.Equal(25, roll.GetProperty("unprintableRightMm").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, loadedStock, new { stockId = (Guid?)null }));
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, loadedStock, new { stockId }));
+        Assert.Equal((24, 2), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
+
+        // Out of range, not the owner, and no such printer.
+        Assert.Equal(HttpStatusCode.BadRequest, await PatchStatusAsync(nursery.Owner, darkness, new { darkness = 31, speedIps = 3 }));
+        Assert.Equal(HttpStatusCode.BadRequest, await PatchStatusAsync(nursery.Owner, darkness, new { darkness = 20, speedIps = 13 }));
+        Assert.Equal(HttpStatusCode.Forbidden, await PatchStatusAsync(nursery.Staff, darkness, new { darkness = 20, speedIps = 3 }));
+        Assert.Equal(HttpStatusCode.NotFound, await PatchStatusAsync(nursery.Owner, $"/api/printers/{Guid.NewGuid()}/darkness", new { darkness = 20, speedIps = 3 }));
+    }
+
+    [Fact]
+    public async Task Changing_only_the_speed_on_a_tspl_printer_keeps_the_rolls_own_darkness()
+    {
+        await using var nursery = await NurseryAsync(database);
+        var stockId = Json(await PostForTextAsync(nursery.Owner, "/api/label-stocks", BluepointStickIn())).GetProperty("id").GetGuid();
+        var printerId = Json(await PostForTextAsync(nursery.Owner, "/api/printers", new { name = "TSC TE310", address = "127.0.0.1", port = 9100, language = "Tspl", dotsPerInch = 300, labels = PlantLabelsOnly })).GetProperty("id").GetGuid();
+
+        // The roll's darkness of 20 is as dark as this printer goes, 15.
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/loaded-stock", new { stockId }));
+        Assert.Equal((15, 3), DarknessAndSpeed(await OnlyAsync(nursery, "/api/printers")));
+
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 15, speedIps = 4, saveToRoll = true }));
+        Assert.Equal((20, 4), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 16, speedIps = 4 }));
+        Assert.Equal(HttpStatusCode.NoContent, await PatchStatusAsync(nursery.Owner, $"/api/printers/{printerId}/darkness", new { darkness = 12, speedIps = 4, saveToRoll = true }));
+        Assert.Equal((12, 4), DarknessAndSpeed(await OnlyAsync(nursery, "/api/label-stocks")));
+    }
+
     [Fact]
     public void Zpl_status_parser_reads_host_identity_and_status_flags()
     {

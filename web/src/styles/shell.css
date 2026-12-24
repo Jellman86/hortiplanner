@@ -40,7 +40,7 @@
   min-width: 0;
 }
 
-/* The chosen botanical icon sits directly on the deep spruce chrome with a gentle natural shadow — no pasted-on white square. */
+/* The chosen botanical icon sits directly on the deep spruce chrome with a gentle natural shadow, with no pasted-on white square. */
 .brand-icon {
   display: block;
   flex: none;
@@ -583,11 +583,12 @@ button.danger:hover:not(:disabled) {
     min-height: calc(100dvh - var(--topbar-height));
   }
 
-  /* Keep the page in its column before the settings list appears after resizing. */
+  /* Beside the list of settings, however wide the window. It keeps to its column before the list appears after
+     resizing. */
   .with-sidebar .settings-layout > main {
     grid-column: 2;
     min-width: 0;
-    max-width: none;
+    margin-inline: 0;
     padding-inline: clamp(1.25rem, 2.4vw, 2.5rem);
   }
 

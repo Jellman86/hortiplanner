@@ -6,11 +6,33 @@ Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send
 
 - **Individual PDFs:** print pot stickers (such as 51 × 34 mm or 50 × 25 mm), stick-in soil tags (such as 98 × 25 mm), 100 × 150 mm bench cards, and place signs straight from a tray, plant, or place screen.
 - **A4 sticker sheets:** on **Record work**, press **Print labels on A4**, choose trays, places or plants, and print a sheet of labels on an ordinary office printer.
-- **Network thermal printers and label stock rolls (ZPL and TSPL):** open **Settings** > **Printers** to run the 3-step printer setup wizard (with presets for Zebra ZT230, Zebra desktop, TSC, Citizen, and Raspberry Pi `p910nd` USB bridges), test TCP connectivity without wasting a label (**Check connection**), add your physical rolls to **Label stock rolls** (including presets for Bluepoint 98 × 25 mm stick-in soil tags with a 25 mm tip safe zone and 51 × 34 mm waterproof pot stickers), and drag label kinds or stock rolls straight onto printer cards (with full tap and dropdown controls on phones and keyboards). Single **Plant passports** and larger **Package passports** route separately.
-- **Calibration, alignment and stock-aware Test bench:** each printer card offers a stock-aware **Test bench** tailored to the currently loaded stock roll: **Live status and connection** (0 labels; queries Zebra ZPL `~HI` / `~HS` for model, firmware, DPI, ribbon, media, printhead latch and pause state, and auto-detects DPI during setup), **Calibrate sensors** (sending ZPL `~JC` with your media settings, or TSPL `GAPDETECT` / `BLINEDETECT`), **Alignment ruler** with live ±0.5 mm X/Y nudge buttons plus a **Darkness sweep (5 labels)** with rub-test bars and QR codes to pick the sharpest resin heat setting in one go, real sample prints (**Plant label**, **Tray label with scannable QR**, **Plant passport**, **Bench card**, **Place label**) ranked for the loaded roll, and **Remote printer controls** (**Resume / unpause** `~PS`, **Clear print queue** `~JA`, **Save settings to printer** `^JUS`, and **Print Zebra config** `~WC` / TSPL `SELFTEST`). Print buttons show the loaded roll and warn before printing if the loaded roll size does not match the label being printed.
-- **Interactive visual label studio:** under **Settings** > **Labels**, link any label kind to a saved stock roll and drag fields directly inside a scaled visual representation of the physical label stock (shaped as a pointed stick-in soil tag with a one-tap **Flip tip side** button, a pot sticker, or a bench card), toggle fields on or off, inspect the live monochrome Typst preview alongside it, and save-and-test straight to your network printer. **Plant passports** and **Package passports** stay locked to the statutory APHA layout so Parts A to E remain compliant.
+- **Checking the roll before you print:** print buttons show the loaded roll and warn you if its size does not match the label.
 
-If a package passport needs several pages, **Open the PDF instead** and print every page for that package. Hortiplanner checks the page count before sending a direct print job. For a reprint, use the original issued passport. Check the physical label before attaching it.
+If a package passport needs several pages, press **Open the PDF instead** and print every page for that package. Hortiplanner checks the page count before sending a direct print job. For a reprint, use the original issued passport. Check the physical label before attaching it.
+
+## Setting up printers and label rolls
+
+These pages are in **Settings**, for the owner.
+
+- **Setting up a network printer (ZPL and TSPL):** open **Settings** > **Printers** and press **Set up a printer**. Three steps ask for the printer's model, its address on your network, and the roll and kinds of label it prints. There are presets for the Zebra ZT230, Zebra desktop, TSC and Citizen printers, and for Raspberry Pi `p910nd` USB bridges. The connection is checked without printing a label, and a Zebra printer that answers also tells Hortiplanner its model and dots an inch. The last step lists what to do on the first day.
+- **Which printer prints each label:** **Printers** has a table with a row for each kind of label and a tick box for each printer. A kind with no ticks opens as a PDF. Single **Plant passports** and larger **Package passports** have their own rows, so each can go to a different printer.
+- **Label rolls:** open **Settings** > **Label rolls** to save the rolls you buy. **Add a roll** offers common sizes to start from, such as Bluepoint 98 × 25 mm stick-in soil tags with a 25 mm tip left blank, and 51 × 34 mm waterproof pot stickers. Each roll says which printer it is loaded in. To change the roll in a printer, open **Printers** and press **Adjust and test** beside it.
+
+## Adjusting and testing a printer
+
+Each printer has its own **Adjust and test** page. Open **Settings** > **Printers** and press **Adjust and test** beside the printer. Work down the page after setting up a printer or changing its roll:
+
+1. **Is it ready?** Check the printer without using a label. A Zebra printer reports its model, firmware, dots an inch, and whether it is out of labels or ribbon, open or paused. If it is paused, press **Resume printing**.
+2. **Roll:** choose the roll that is loaded, then press **Calibrate sensors** so the printer finds the gap or black mark between labels.
+3. **Line it up:** print the alignment ruler, then move the print 0.5 mm at a time or type the exact distances. You can turn the print here too.
+4. **Darkness and speed:** press **Lighter** or **Darker**, or print a darkness sweep of five labels, rub them and scan their QR codes, then save the best one with one press. Leave **Save darkness and speed for this roll** ticked to keep the darkness and speed with the roll, so they come back whenever that roll is loaded.
+5. **Print a sample:** choose a kind of label and press **Print sample**. The sample is drawn to fit the loaded roll.
+
+**More printer controls** holds the print method, media sensor and gap, along with clearing the print queue, saving to the printer's memory, printing its configuration and removing the printer.
+
+## Designing your labels
+
+Under **Settings** > **Labels**, link any label kind to a saved label roll and drag fields directly inside a drawing of the label itself (a pointed stick-in soil tag with a one-tap **Flip tip side** button, a pot sticker, or a bench card), toggle fields on or off, switch between **Arrange the fields** and **Exact print preview**, and save and test straight on your network printer. When a kind of label follows a saved roll, its size comes from that roll. **Margins** stays folded away with a line saying which edges are left blank. **Plant passports** and **Package passports** stay locked to the statutory APHA layout so Parts A to E remain compliant.
 
 ## Batch costing and Costs to fill in
 

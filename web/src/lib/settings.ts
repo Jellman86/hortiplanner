@@ -6,6 +6,7 @@ import KeyRound from "@lucide/svelte/icons/key-round";
 import Mail from "@lucide/svelte/icons/mail";
 import MapIcon from "@lucide/svelte/icons/map";
 import Plug from "@lucide/svelte/icons/plug";
+import ScrollText from "@lucide/svelte/icons/scroll-text";
 import Store from "@lucide/svelte/icons/store";
 import Tablet from "@lucide/svelte/icons/tablet";
 import Tag from "@lucide/svelte/icons/tag";
@@ -26,6 +27,7 @@ export type SettingsPage =
   | "map"
   | "sensors"
   | "printers"
+  | "labelRolls"
   | "labels"
   | "staff"
   | "signingIn"
@@ -51,7 +53,10 @@ const groups: SettingsGroup[] = [
   {
     heading: "You",
     ownerOnly: false,
-    items: [{ page: "account", label: "My account", icon: UserRound }],
+    items: [
+      { page: "account", label: "My account", icon: UserRound },
+      { page: "about", label: "About Hortiplanner", icon: Info },
+    ],
   },
   {
     heading: "The nursery",
@@ -74,6 +79,7 @@ const groups: SettingsGroup[] = [
         feature: "Climate",
       },
       { page: "apiAccess", label: "API access", icon: Plug },
+      { page: "data", label: "Data and backups", icon: DatabaseBackup },
     ],
   },
   {
@@ -81,6 +87,7 @@ const groups: SettingsGroup[] = [
     ownerOnly: true,
     items: [
       { page: "printers", label: "Printers", icon: Printer },
+      { page: "labelRolls", label: "Label rolls", icon: ScrollText },
       { page: "labels", label: "Labels", icon: Tag },
     ],
   },
@@ -97,16 +104,6 @@ const groups: SettingsGroup[] = [
         feature: "BenchStations",
       },
     ],
-  },
-  {
-    heading: "Records",
-    ownerOnly: true,
-    items: [{ page: "data", label: "Data and backups", icon: DatabaseBackup }],
-  },
-  {
-    heading: "Hortiplanner",
-    ownerOnly: false,
-    items: [{ page: "about", label: "About Hortiplanner", icon: Info }],
   },
 ];
 

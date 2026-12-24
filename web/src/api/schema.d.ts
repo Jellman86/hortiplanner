@@ -7224,6 +7224,45 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/printers/{id}/darkness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PrinterDarknessRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/printers/{id}/labels": {
         parameters: {
             query?: never;
@@ -14297,6 +14336,14 @@ export interface components {
         PrinterAdded: {
             /** Format: uuid */
             id: string;
+        };
+        PrinterDarknessRequest: {
+            /** Format: int32 */
+            darkness: null | number | string;
+            /** Format: int32 */
+            speedIps: null | number | string;
+            /** @default false */
+            saveToRoll: boolean;
         };
         PrinterDetails: {
             /** Format: uuid */

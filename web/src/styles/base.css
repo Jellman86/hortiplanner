@@ -770,6 +770,7 @@ textarea:focus-visible {
 /* A smaller action, such as Undo, Change or Remove: a quiet tonal button, never bare underlined text, calmer than
    page-level primary and secondary buttons so cards stay easy to scan. */
 button.link-button,
+button.small-button,
 a.small-button,
 label.file-link {
   display: inline-flex;
@@ -789,6 +790,7 @@ label.file-link {
 }
 
 button.link-button:hover:not(:disabled),
+button.small-button:hover:not(:disabled),
 a.small-button:hover,
 label.file-link:hover {
   border-color: var(--primary);
@@ -796,12 +798,21 @@ label.file-link:hover {
   color: var(--primary);
 }
 
-button.link-button.danger-link:hover:not(:disabled) {
+button:is(.link-button, .small-button).danger-link:hover:not(:disabled) {
   border-color: var(--problem);
   background: color-mix(in srgb, var(--problem) 8%, var(--surface));
 }
 
-button.link-button:disabled {
+/* With a mouse, a small button is as tidy as the text beside it. A finger keeps the full height above. */
+@media (pointer: fine) and (min-width: 900px) {
+  :is(button, a).small-button {
+    min-height: 2.1rem;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.92rem;
+  }
+}
+
+button:is(.link-button, .small-button):disabled {
   border-color: var(--line);
   background: color-mix(in srgb, var(--line) 60%, var(--surface));
   color: var(--muted);
@@ -1214,39 +1225,29 @@ button.stat-tile-button:focus-visible {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.printing-tips summary {
-  min-height: 2.5rem;
-  font-family: var(--heading);
-  font-size: 1.1rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.printing-tips ol {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin: 0.5rem 0 0.75rem;
-  padding-left: 1.4rem;
-}
-
 @media (min-width: 640px) {
   .segmented.four {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-/* With room to spare, the sample stays in view beside the choices while they change. */
-@container page (min-width: 56rem) {
+/* With room to spare, the preview stays in view beside the choices while they change. One taller than the window, such
+   as a bench card on a small laptop, scrolls by itself. */
+@container page (min-width: 52rem) {
   .with-sidebar .label-editor {
     display: grid;
     grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr);
+    gap: 1.5rem;
     align-items: start;
   }
 
-  .with-sidebar .label-preview {
+  .with-sidebar .canvas-panel {
+    --above: calc(var(--topbar-height) + env(safe-area-inset-top) + 1rem);
+
     position: sticky;
-    top: calc(var(--topbar-height) + 1rem);
+    top: var(--above);
+    max-height: calc(100dvh - var(--above) - 1rem);
+    overflow-y: auto;
   }
 }
 
@@ -1438,7 +1439,14 @@ button.sort-button:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.data-table td :is(button.link-button, a.small-button, label.file-link) {
+.data-table
+  td
+  :is(
+    button.link-button,
+    button.small-button,
+    a.small-button,
+    label.file-link
+  ) {
   min-height: 2.25rem;
   padding: 0.2rem 0.65rem;
 }

@@ -11,9 +11,11 @@
   import DataAndBackups from "./settings/DataAndBackups.svelte";
   import EmailSettings from "./settings/EmailSettings.svelte";
   import Features from "./settings/Features.svelte";
+  import LabelRolls from "./settings/LabelRolls.svelte";
   import Labels from "./settings/Labels.svelte";
   import MapSettings from "./settings/MapSettings.svelte";
   import NurseryDetails from "./settings/NurseryDetails.svelte";
+  import PrinterAdjust from "./settings/PrinterAdjust.svelte";
   import Printers from "./settings/Printers.svelte";
   import Sensors from "./settings/Sensors.svelte";
   import SigningIn from "./settings/SigningIn.svelte";
@@ -23,6 +25,7 @@
   let {
     me,
     page,
+    printerId = null,
     theme,
     onPage,
     onTheme,
@@ -33,8 +36,10 @@
   }: {
     me: Me;
     page: SettingsPage | null;
+    /** Under Printers, the one to adjust and test. */
+    printerId?: string | null;
     theme: Theme;
-    onPage: (page: SettingsPage | null) => void;
+    onPage: (page: SettingsPage | null, printerId?: string) => void;
     onTheme: (theme: Theme) => void;
     onPictureChanged?: (pictureAt: string | null) => void;
     onBack: () => void;
@@ -129,8 +134,23 @@
       <ApiAccess onBack={toList} />
     {:else if shown === "map"}
       <MapSettings onBack={toList} />
+    {:else if shown === "printers" && printerId}
+      {#key printerId}
+        <PrinterAdjust
+          {printerId}
+          onPrinters={() => onPage("printers")}
+          onLabelRolls={() => onPage("labelRolls")}
+        />
+      {/key}
     {:else if shown === "printers"}
-      <Printers onBack={toList} onLabels={() => onPage("labels")} />
+      <Printers
+        onBack={toList}
+        onLabels={() => onPage("labels")}
+        onLabelRolls={() => onPage("labelRolls")}
+        onAdjust={(id) => onPage("printers", id)}
+      />
+    {:else if shown === "labelRolls"}
+      <LabelRolls onBack={toList} onPrinters={() => onPage("printers")} />
     {:else if shown === "labels"}
       <Labels
         onBack={toList}
