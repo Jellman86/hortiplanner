@@ -9,7 +9,7 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import { photoCaption } from "../../lib/batchPhotos";
   import { isOn } from "../../lib/features.svelte";
-  import { bumpPlantPhoto, shrinkPhoto } from "../../lib/photo";
+  import { shrinkPhoto } from "../../lib/photo";
   import {
     plantPhotoAlt,
     plantPhotoKindLabel,
@@ -66,8 +66,11 @@
   let captionBox = $state<HTMLInputElement>();
   let heading = $state<HTMLHeadingElement>();
 
+  let loadSeq = 0;
+
   /** Both lists, shown only once both have come back, so a half-loaded page never says there are no photos. */
   async function load() {
+    const seq = ++loadSeq;
     const own = await api.GET("/api/plants/{id}/photos", {
       params: { path: { id: plantId } },
     });
@@ -83,6 +86,10 @@
         params: { path: { id: plantId } },
       });
       batches = fromTrays.response.ok ? (fromTrays.data ?? []) : [];
+    }
+
+    if (seq !== loadSeq) {
+      return;
     }
 
     photos = own.data ?? [];
@@ -112,7 +119,6 @@
 
   /** Shows the page afresh after a change that has already been saved, so a slow signal can't make it look unsaved. */
   async function refresh() {
-    bumpPlantPhoto(plantId);
     try {
       await load();
       await onChanged();

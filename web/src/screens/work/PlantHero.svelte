@@ -18,7 +18,7 @@
     const cleanCredit = credit ? shortCredit(credit) : "";
     if (usingSpeciesPhoto) {
       return cleanCredit
-        ? `Online species photo (${cleanCredit})`
+        ? `Online species photo · ${cleanCredit}`
         : "Online species photo";
     }
     return cleanCredit;

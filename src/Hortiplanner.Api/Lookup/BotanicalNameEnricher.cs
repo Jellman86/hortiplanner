@@ -431,6 +431,11 @@ internal static partial class BotanicalNameEnricher
             }
             if (update.SpeciesId is { } sid && (entity.SpeciesId is null || update.ReplaceGenusSpecies))
             {
+                if (entity.SpeciesId != sid)
+                {
+                    entity.HideSpeciesPhoto = false;
+                }
+
                 entity.SpeciesId = sid;
             }
 

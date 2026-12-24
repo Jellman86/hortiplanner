@@ -424,4 +424,38 @@ public sealed class PlantPhotoTests(PostgresFixture database)
         using var missingPlant = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{Guid.CreateVersion7()}/species-photo"), new { hidden = true }, Cancellation);
         Assert.Equal(HttpStatusCode.NotFound, missingPlant.StatusCode);
     }
+
+    [Fact]
+    public async Task Hiding_a_species_photo_also_clears_hasPhoto_across_production_lifecycles_and_seed_stock()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = await AddPlantAsync(nursery.Owner);
+        await SeedTwoSpeciesAsync(nursery, plant);
+
+        await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow, plantId = plant, quantity = 10, source = "SeedLot", originCountry = "GB", containerKind = "Tray" });
+        await PostForTextAsync(nursery.Owner, "/api/seed-stock", new { description = "Chilli packet", plantId = plant, unit = "Packets", initialAmount = 2m, originCountry = "GB" });
+
+        using (var hide = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{plant}/species-photo"), new { hidden = true }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+        }
+
+        var production = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/production"), Cancellation);
+        Assert.False(production.EnumerateArray().Single(item => item.GetProperty("plantId").GetGuid() == plant).GetProperty("hasPhoto").GetBoolean());
+
+        var lifecycles = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles"), Cancellation))
+            .EnumerateArray().Where(item => item.GetProperty("plantId").GetGuid() == plant).ToList();
+        Assert.NotEmpty(lifecycles);
+        Assert.All(lifecycles, item => Assert.False(item.GetProperty("hasPhoto").GetBoolean()));
+
+        var stock = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/seed-stock?plantId={plant}"), Cancellation);
+        Assert.Equal(JsonValueKind.Null, stock.EnumerateArray().Single().GetProperty("picture").ValueKind);
+
+        // Hiding on an unlinked plant is a harmless no-op so it never leaves HideSpeciesPhoto set without a species.
+        var unlinked = await AddPlantAsync(nursery.Owner);
+        using var hideUnlinked = await nursery.Staff.PutAsJsonAsync(Route($"/api/plants/{unlinked}/species-photo"), new { hidden = true }, Cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, hideUnlinked.StatusCode);
+        var unlinkedCard = await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/plants/{unlinked}/card"), Cancellation);
+        Assert.False(unlinkedCard.GetProperty("speciesPhotoHidden").GetBoolean());
+    }
 }

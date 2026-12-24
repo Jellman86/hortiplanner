@@ -85,7 +85,10 @@ internal sealed partial class SpeciesMatcher(IServiceScopeFactory scopes, IConfi
                 {
                     var speciesId = matches[0];
                     await db.Plants.Where(p => p.ArchivedAt == null && p.SpeciesId == null && p.BotanicalName == name)
-                        .ExecuteUpdateAsync(set => set.SetProperty(p => p.SpeciesId, speciesId), token);
+                        .ExecuteUpdateAsync(
+                            set => set.SetProperty(p => p.SpeciesId, speciesId)
+                                .SetProperty(p => p.HideSpeciesPhoto, false),
+                            token);
                 }
 
                 if (matches.Count != 0)

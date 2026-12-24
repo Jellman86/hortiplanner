@@ -59,10 +59,13 @@
   let note = $state("");
   let problem = $state("");
   let busy = $state(false);
-  let photoVersion = $state(0);
+  let heroVersion = $state(0);
+  let stripRefreshKey = $state(0);
+  let speciesVersion = $state(0);
   let photoAction = $state<"upload" | "hide" | "show" | null>(null);
   const photoBusy = $derived(photoAction !== null);
   let photoNotice = $state<{ ok: boolean; message: string } | null>(null);
+  let linkBusy = $state(false);
   let rematchOpen = $state(false);
   let rematchNotice = $state("");
 
@@ -168,10 +171,18 @@
     }, setProblem);
   };
 
-  // A photo added, removed or made the main one: the hero and its credit are shown afresh.
-  async function photosChanged() {
+  // Refresh hero + card after an edit inside PlantPhotos (PlantPhotos already reloaded its own list).
+  async function stripPhotosChanged() {
     bumpPlantPhoto(plantId);
-    photoVersion += 1;
+    heroVersion += 1;
+    await load();
+  }
+
+  // Refresh hero + card + PlantPhotos strip after an action from the hero bar or species re-match.
+  async function heroPhotosChanged() {
+    bumpPlantPhoto(plantId);
+    heroVersion += 1;
+    stripRefreshKey += 1;
     await load();
   }
 
@@ -185,6 +196,7 @@
 
     photoAction = "upload";
     photoNotice = null;
+    rematchNotice = "";
     try {
       const response = await fetch(
         `/api/plants/${plantId}/photos?kind=Habit&makeMain=true`,
@@ -199,7 +211,7 @@
         return;
       }
 
-      await photosChanged();
+      await heroPhotosChanged();
       photoNotice = {
         ok: true,
         message: "Your photo is now this plant's main picture.",
@@ -216,6 +228,7 @@
   async function setSpeciesPhotoHidden(hidden: boolean) {
     photoAction = hidden ? "hide" : "show";
     photoNotice = null;
+    rematchNotice = "";
     try {
       const { response } = await api.PUT("/api/plants/{id}/species-photo", {
         params: { path: { id: plantId } },
@@ -232,7 +245,7 @@
         return;
       }
 
-      await photosChanged();
+      await heroPhotosChanged();
       photoNotice = {
         ok: true,
         message: hidden
@@ -251,23 +264,31 @@
   }
 
   const link = (choice: PickedPlant) => {
-    if (choice.kind !== "species") {
+    if (choice.kind !== "species" || linkBusy) {
       return;
     }
 
     return attempt(async () => {
-      const { response } = await api.PUT("/api/plants/{id}/species", {
-        params: { path: { id: plantId } },
-        body: { speciesId: choice.id },
-      });
+      linkBusy = true;
+      rematchNotice = "";
+      try {
+        const { response } = await api.PUT("/api/plants/{id}/species", {
+          params: { path: { id: plantId } },
+          body: { speciesId: choice.id },
+        });
 
-      if (response.ok) {
-        problem = "";
-        rematchOpen = false;
-        rematchNotice = "Online species details updated.";
-        await photosChanged();
-      } else {
-        problem = "That plant couldn't be matched. Please try again.";
+        if (response.ok) {
+          problem = "";
+          rematchOpen = false;
+          rematchNotice =
+            "Online species details updated. Your saved botanical name and care fields were kept.";
+          speciesVersion += 1;
+          await heroPhotosChanged();
+        } else {
+          problem = "That plant couldn't be matched. Please try again.";
+        }
+      } finally {
+        linkBusy = false;
       }
     }, setProblem);
   };
@@ -314,7 +335,7 @@
     <div class="plant-page" class:unlinked={!card.linkedToSpecies}>
       <div class="plant-page-media">
         <div class="plant-page-hero stack tight">
-          {#key photoVersion}
+          {#key heroVersion}
             <PlantHero
               url={card.hasPhoto ? plantPhotoUrl(plantId) : null}
               credit={card.photoCredit}
@@ -322,11 +343,7 @@
             />
           {/key}
           <div class="plant-hero-actions">
-            <label
-              class="file-link small-button"
-              class:disabled={photoBusy}
-              aria-disabled={photoBusy}
-            >
+            <label class="file-link small-button">
               <Camera size={16} aria-hidden="true" />
               <span>
                 {photoAction === "upload"
@@ -342,25 +359,21 @@
                 onchange={replaceMainPhoto}
               />
             </label>
-            {#if card.usingSpeciesPhoto}
+            {#if card.usingSpeciesPhoto || card.speciesPhotoHidden}
               <button
                 type="button"
                 class="small-button"
                 disabled={photoBusy}
-                onclick={() => setSpeciesPhotoHidden(true)}
+                onclick={() =>
+                  setSpeciesPhotoHidden(Boolean(card?.usingSpeciesPhoto))}
               >
-                <EyeOff size={16} aria-hidden="true" />
-                {photoAction === "hide" ? "Hiding…" : "Hide wrong photo"}
-              </button>
-            {:else if card.speciesPhotoHidden}
-              <button
-                type="button"
-                class="small-button"
-                disabled={photoBusy}
-                onclick={() => setSpeciesPhotoHidden(false)}
-              >
-                <Eye size={16} aria-hidden="true" />
-                {photoAction === "show" ? "Showing…" : "Show online photo"}
+                {#if card.usingSpeciesPhoto}
+                  <EyeOff size={16} aria-hidden="true" />
+                  {photoAction === "hide" ? "Hiding…" : "Hide wrong photo"}
+                {:else}
+                  <Eye size={16} aria-hidden="true" />
+                  {photoAction === "show" ? "Showing…" : "Show online photo"}
+                {/if}
               </button>
             {/if}
           </div>
@@ -440,9 +453,9 @@
             plant={plantName(card.commonName, card.variety)}
             hasPicture={card.hasPhoto}
             speciesPhotoHidden={card.speciesPhotoHidden}
-            refreshKey={photoVersion}
+            refreshKey={stripRefreshKey}
             {onAsk}
-            onChanged={photosChanged}
+            onChanged={stripPhotosChanged}
           />
         </div>
       </div>
@@ -486,8 +499,8 @@
         </div>
 
         <div class="plant-wide">
-          <!-- Fetched again once the plant is matched to a species from this page. -->
-          {#key `${card.linkedToSpecies}-${photoVersion}`}
+          <!-- Fetched again once the plant is matched or re-matched to a species from this page. -->
+          {#key `${card.linkedToSpecies}-${speciesVersion}`}
             <FamilyTree
               {plantId}
               plantName={plantName(card.commonName, card.variety)}
@@ -531,7 +544,10 @@
             <details
               class="card plant-rematch"
               open={rematchOpen}
-              ontoggle={(event) => (rematchOpen = event.currentTarget.open)}
+              ontoggle={(event) => {
+                rematchOpen = event.currentTarget.open;
+                if (rematchOpen) rematchNotice = "";
+              }}
             >
               <summary>Wrong online details or species match?</summary>
               {#if rematchOpen}
@@ -539,14 +555,22 @@
                   <p class="muted" style="margin: 0">
                     If the online description, family tree or species photo is
                     for the wrong plant, search for the right species below.
+                    Your saved botanical name and care fields stay as they are;
+                    edit those under Change this plant's details if needed.
                   </p>
-                  <PlantSearch
-                    recent={[]}
-                    onPick={link}
-                    speciesOnly
-                    initialQuery={card.botanicalName ?? card.commonName}
-                    label="Search for the right species"
-                  />
+                  {#if linkBusy}
+                    <p class="muted" role="status" style="margin: 0">
+                      Updating online species details…
+                    </p>
+                  {:else}
+                    <PlantSearch
+                      recent={[]}
+                      onPick={link}
+                      speciesOnly
+                      initialQuery={card.botanicalName ?? card.commonName}
+                      label="Search for the right species"
+                    />
+                  {/if}
                 </div>
               {/if}
             </details>

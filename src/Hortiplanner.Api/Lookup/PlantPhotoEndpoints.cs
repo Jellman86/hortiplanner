@@ -215,6 +215,11 @@ internal static class PlantPhotoEndpoints
             return TypedResults.NotFound();
         }
 
+        if (request.Hidden && plant.SpeciesId is null)
+        {
+            return TypedResults.NoContent();
+        }
+
         if (plant.HideSpeciesPhoto != request.Hidden)
         {
             plant.HideSpeciesPhoto = request.Hidden;
@@ -245,6 +250,7 @@ internal static class PlantPhotoEndpoints
                 .Where(photo => photo.PlantId == id)
                 .OrderByDescending(photo => photo.IsMain)
                 .ThenByDescending(photo => photo.CreatedAt)
+                .ThenByDescending(photo => photo.Id)
                 .Select(photo => (Guid?)photo.Id)
                 .FirstOrDefaultAsync(cancellationToken) is { } own)
         {

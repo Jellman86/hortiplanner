@@ -3,6 +3,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
+  import { plantThumbUrl } from "../../lib/photo";
   import {
     defaultVatBandForCategory,
     plantCategories,
@@ -111,7 +112,7 @@
         id: match.id,
         title: plantName(match.commonName, match.variety),
         botanicalName: match.botanicalName ?? null,
-        photoUrl: match.hasPhoto ? `/api/plants/${match.id}/photo` : null,
+        photoUrl: match.hasPhoto ? plantThumbUrl(match.id) : null,
       };
     }
     if (pickedDisplay && pickedDisplay.id === plantId) {
@@ -336,7 +337,7 @@
               title: plantName(created.commonName, created.variety),
               botanicalName: created.botanicalName ?? fallback.botanicalName,
               photoUrl: created.hasPhoto
-                ? `/api/plants/${created.id}/photo`
+                ? plantThumbUrl(created.id)
                 : source.photoUrl,
             };
             plantId = created.id;
@@ -387,9 +388,7 @@
             id: created.id,
             title: plantName(created.commonName, created.variety),
             botanicalName: created.botanicalName ?? null,
-            photoUrl: created.hasPhoto
-              ? `/api/plants/${created.id}/photo`
-              : null,
+            photoUrl: created.hasPhoto ? plantThumbUrl(created.id) : null,
           };
           plantId = created.id;
           changing = false;

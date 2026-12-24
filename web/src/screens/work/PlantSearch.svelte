@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { plantThumbUrl } from "../../lib/photo";
   import type { Schemas } from "../../lib/types";
   import { plantName, type PickedPlant } from "../../lib/work";
   import Loading from "./Loading.svelte";
@@ -127,7 +128,7 @@
       commonName: plant.commonName,
       variety: plant.variety ?? null,
       botanicalName: plant.botanicalName ?? null,
-      photoUrl: plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null,
+      photoUrl: plant.hasPhoto ? plantThumbUrl(plant.id) : null,
     });
   }
 
@@ -274,9 +275,7 @@
     <div class="card-grid appear">
       {#each shown as plant (plant.id)}
         <button type="button" class="plant-card" onclick={() => pickOwn(plant)}>
-          <PlantThumb
-            url={plant.hasPhoto ? `/api/plants/${plant.id}/photo` : null}
-          />
+          <PlantThumb url={plant.hasPhoto ? plantThumbUrl(plant.id) : null} />
           <span class="plant-names">
             <strong>{plantName(plant.commonName, plant.variety)}</strong>
             {#if plant.botanicalName}<em>{plant.botanicalName}</em>{/if}

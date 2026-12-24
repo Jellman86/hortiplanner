@@ -363,7 +363,7 @@ test("a wrong online species photo can be hidden, replaced directly below the he
   };
   const photos: Photo[] = [];
   let speciesPhotoHidden = false;
-  let botanicalName = "Capsicum chinense";
+  const botanicalName = "Capsicum chinense";
   let photoCredit = "no rights reserved";
   const visibilityCalls: boolean[] = [];
   const makeMainCalls: string[] = [];
@@ -387,7 +387,6 @@ test("a wrong online species photo can be hidden, replaced directly below the he
       const body = request.postDataJSON() as { speciesId: string };
       linkCalls.push(body.speciesId);
       speciesPhotoHidden = false;
-      botanicalName = "Capsicum chinense Jacq.";
       photoCredit = "GBIF Botanical Photo";
       await route.fulfill({ status: 204 });
       return;
@@ -553,7 +552,7 @@ test("a wrong online species photo can be hidden, replaced directly below the he
 
   // Online species photo caption and immediate hero controls are visible above the fold.
   await expect(
-    page.getByText("Online species photo (no rights reserved)"),
+    page.getByText("Online species photo · no rights reserved"),
   ).toBeVisible();
   const heroActions = page.locator(".plant-hero-actions");
   await expect(heroActions.getByText("Change photo")).toBeVisible();
@@ -608,6 +607,21 @@ test("a wrong online species photo can be hidden, replaced directly below the he
   ).toHaveCount(1);
   await captureShot("phone-after-own-photo");
 
+  // Upload a second replacement photo from the hero bar; it becomes main straight away too.
+  await heroActions.locator("input[type=file]").setInputFiles({
+    name: "chilli-2.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect.poll(() => makeMainCalls).toEqual(["Habit:true", "Habit:true"]);
+  await expect(
+    page
+      .getByRole("list", {
+        name: "Photos of Chilli Pepper '7 Pot Congo Chocolate'",
+      })
+      .locator("li"),
+  ).toHaveCount(2);
+
   // Owners can also re-match an already-linked plant from the collapsed disclosure.
   const rematch = page.locator("details.plant-rematch");
   await rematch
@@ -617,7 +631,11 @@ test("a wrong online species photo can be hidden, replaced directly below the he
   await expect
     .poll(() => linkCalls)
     .toEqual(["0193a6f0-0000-7000-8000-000000005555"]);
-  await expect(page.getByText("Online species details updated.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Online species details updated. Your saved botanical name and care fields were kept.",
+    ),
+  ).toBeVisible();
 
   expect(
     await page.evaluate(
@@ -630,4 +648,15 @@ test("a wrong online species photo can be hidden, replaced directly below the he
     await expectAccessible(page, "Plant card desktop with hero photo actions");
     await captureShot("desktop-after-own-photo");
   }
+
+  // Going back to Plants shows the cache-busted thumbnail URL so lists refresh straight away.
+  await page.getByRole("button", { name: "Back to plants" }).click();
+  await expect(
+    page
+      .getByRole("button", { name: /Chilli Pepper '7 Pot Congo Chocolate'/ })
+      .locator("img"),
+  ).toHaveAttribute(
+    "src",
+    new RegExp(`/api/plants/${plantId}/photo\\?size=Small&v=\\d+`),
+  );
 });
