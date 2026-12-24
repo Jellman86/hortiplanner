@@ -83,12 +83,11 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
     public async Task Seed_stock_usage_backfill_resolves_deterministic_within_pool_rows_and_skips_ambiguous_or_reversed()
     {
         await using var db = await database.CreateMigratedDatabaseAsync();
-        await db.GetService<IMigrator>().MigrateAsync("20261206212255_AssistantShareBusinessData", Cancellation);
-
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Backfill tester" };
         var plant = new Plant { CommonName = "Cornflower" };
         db.AddRange(person, plant);
         await db.SaveChangesAsync(Cancellation);
+        await db.GetService<IMigrator>().MigrateAsync("20261206212255_AssistantShareBusinessData", Cancellation);
 
         // Inserted as the schema stood then: today's model has container columns this migration hasn't got yet.
         var tray = new { Id = Guid.CreateVersion7() };
@@ -133,12 +132,11 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
     public async Task Batch_purpose_own_seed_and_garden_bed_migration_defaults_existing_rows_and_rolls_back()
     {
         await using var db = await database.CreateMigratedDatabaseAsync();
-        await db.GetService<IMigrator>().MigrateAsync("20261206215720_BackfillSeedStockUsageAndConfirmKind", Cancellation);
-
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Purpose tester" };
         var plant = new Plant { CommonName = "Tomato", Variety = "Gardener's Delight", BotanicalName = "Solanum lycopersicum" };
         db.AddRange(person, plant);
         await db.SaveChangesAsync(Cancellation);
+        await db.GetService<IMigrator>().MigrateAsync("20261206215720_BackfillSeedStockUsageAndConfirmKind", Cancellation);
 
         var stockId = await InsertLegacySeedStockAsync(db, "Tomato seed", plant.Id, person.Id);
         var batchId = await InsertLegacyBatchAsync(db, "B-PRE", plant.Id, stockId, "Whole");
