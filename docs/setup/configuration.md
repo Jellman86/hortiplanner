@@ -75,7 +75,7 @@ Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP
 
 ## Printing and labels
 
-Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's native DPI (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
+Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's resolution in dots an inch (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
 
 - **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Choose label sizes, linked rolls, soil-tip margins and the order of the fields under **Settings** > **Labels**.
 - **Network thermal printers (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the three-step setup wizard, which detects a Zebra printer's model and dots an inch over its two-way connection. Tick which printer prints each kind of label in the table beneath. A kind with no ticks opens as a PDF.

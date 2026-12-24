@@ -214,7 +214,7 @@
         saved = response.ok
           ? {
               ok: true,
-              message: `The ${about.label.toLowerCase()} is saved. New labels use it now.`,
+              message: `Your ${about.label.toLowerCase()} layout is saved. New labels use it now.`,
             }
           : {
               ok: false,

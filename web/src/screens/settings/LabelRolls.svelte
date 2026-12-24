@@ -298,7 +298,7 @@
         />
       </label>
       <label>
-        Kind of label
+        Label shape
         <select
           value={form.form}
           onchange={(e) =>

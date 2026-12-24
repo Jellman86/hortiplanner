@@ -11,7 +11,7 @@ namespace Hortiplanner.Api.Assistant;
 /// </summary>
 internal static partial class AssistantHelpDocs
 {
-    private const int MaxSectionBodyLength = 1600;
+    private const int MaxSectionBodyLength = 4000;
     private const int MaxMatches = 3;
 
     private static readonly Lazy<IReadOnlyList<HelpSection>> CachedSections = new(LoadAllSections);

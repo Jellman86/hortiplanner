@@ -201,7 +201,8 @@
 
   {#if hasProblem}
     <p class="muted">
-      Choose a valid size and safe margins to preview this label.
+      Choose a size and blank edges that leave at least 15 × 15 mm to preview
+      this label.
     </p>
   {:else if canDrag && mode === "interactive"}
     <div

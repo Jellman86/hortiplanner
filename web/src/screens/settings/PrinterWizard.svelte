@@ -381,7 +381,7 @@
             (form.printMethod =
               (e.currentTarget.value as PrinterPrintMethod) || null)}
         >
-          <option value="">Leave printer's own setting</option>
+          <option value="">Leave the printer's own setting</option>
           {#each Object.entries(printMethodLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
@@ -401,8 +401,8 @@
   {:else if step === 1}
     <p class="muted">
       Reserve a fixed IP address for the printer on your router so it never
-      changes. Most printers print their IP when you hold the feed or cancel
-      button.
+      changes. Most printers print their IP address when you hold the feed or
+      cancel button.
     </p>
     <div class="field-grid">
       <label>
@@ -437,7 +437,7 @@
         onclick={checkConnection}
       >
         <Wifi size={16} aria-hidden="true" />
-        {pinging ? "Checking connection…" : "Check connection (no label)"}
+        {pinging ? "Checking…" : "Check the printer (no label)"}
       </button>
     </div>
 
@@ -472,7 +472,7 @@
             (form.mediaType =
               (e.currentTarget.value as PrinterMediaType) || null)}
         >
-          <option value="">Leave printer's own setting</option>
+          <option value="">Leave the printer's own setting</option>
           {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
@@ -528,8 +528,8 @@
 
     <div class="field-grid">
       <label>
-        Darkness ({form.language === "Tspl" ? "0 to 15" : "0 to 30"}, blank for
-        printer default)
+        Darkness ({form.language === "Tspl" ? "0 to 15" : "0 to 30"}, leave
+        blank for the printer's own)
         <input
           type="number"
           min="0"

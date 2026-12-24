@@ -402,6 +402,13 @@ test("a printer is checked, lined up, tuned and tested on its own page", async (
   expect(sent.at(-1)!.body).toMatchObject({ offsetXMm: 0.5, darkness: 22 });
 
   await button(page, "Print darkness sweep").click();
+  // Choosing the same darkness it already has must still report the darkness, not the speed.
+  await button(page, "Save 22").click();
+  await expect(
+    page.getByText(
+      "The darkness is now 22, and it's kept for Bluepoint 98 × 25 mm stick-in tags.",
+    ),
+  ).toBeVisible();
   await button(page, "Save 26").click();
   await expect(
     page.getByText("The darkness is 26, on a scale of 0 to 30."),
@@ -413,7 +420,7 @@ test("a printer is checked, lined up, tuned and tested on its own page", async (
   });
   expect(state.rolls[0].darkness).toBe(26);
 
-  await page.getByLabel("Save this darkness for this roll").uncheck();
+  await page.getByLabel("Save darkness and speed for this roll").uncheck();
   await button(page, "Lighter").click();
   await expect(
     page.getByText("The darkness is 24, on a scale of 0 to 30."),

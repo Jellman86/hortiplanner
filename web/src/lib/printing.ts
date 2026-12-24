@@ -97,7 +97,7 @@ export const printProblems: Record<string, string> = {
   MultiPagePassport:
     "This passport needs several pages. Open the PDF instead and print every page. Nothing was sent to the printer.",
   LabelTooSmall:
-    "The label stock is too small for this passport. Choose a larger label.",
+    "This roll is too small for this passport. Choose a larger roll.",
   "not-found": "Hortiplanner couldn't find a printer at that address.",
   "not-allowed":
     "That address belongs to the server itself, so it can't be a printer.",
@@ -142,7 +142,7 @@ export const stockFormLabels: Record<LabelStockForm, string> = {
   SelfAdhesive: "Self-adhesive sticker",
   StickIn: "Stick-in soil tag",
   LoopLock: "Loop-lock tie tag",
-  Card: "Bench card / tag",
+  Card: "Bench card or tag",
 };
 
 export const mediaTypeLabels: Record<PrinterMediaType, string> = {
@@ -221,7 +221,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "tsc-300",
     label: "TSC TE310 / TTP-345 (300 dpi, TSPL)",
-    note: "Native TSPL desktop printer supporting 300 m resin ribbons.",
+    note: "A desktop printer that takes 300 m resin ribbons and uses TSPL.",
     defaults: {
       name: "TSC label printer",
       port: 9100,
@@ -239,7 +239,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "citizen-cls631",
     label: "Citizen CL-S631 (300 dpi, ZPL)",
-    note: "All-metal mechanism, 360 m ribbons and thick stick-in tag support via ZPL emulation.",
+    note: "A metal printer that takes 360 m ribbons and thick stick-in tags. It speaks Zebra's language (ZPL).",
     defaults: {
       name: "Citizen CL-S631",
       port: 9100,
@@ -257,7 +257,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "pi-bridge",
     label: "USB printer via Raspberry Pi (p910nd)",
-    note: "Uses raw TCP ports 9100, 9101 or 9102 on a Raspberry Pi bridged to a USB label printer.",
+    note: "Connects a USB label printer through a Raspberry Pi on port 9100, 9101 or 9102.",
     defaults: {
       name: "Bench printer (Pi)",
       port: 9100,
@@ -273,7 +273,7 @@ export const printerPresets: PrinterPreset[] = [
   {
     id: "custom",
     label: "Other network label printer",
-    note: "Enter your own language, resolution and port.",
+    note: "Choose the language, resolution and port yourself.",
     defaults: {
       name: "",
       port: 9100,
@@ -475,7 +475,7 @@ export function stockMismatchWarning(
     Math.abs(loadedH - styleW) <= 3;
 
   if (!sameOrientation && !rotatedOrientation) {
-    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Change the roll under Settings, Printers, or open the PDF instead.`;
+    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Change the roll under Settings > Printers > Adjust and test, or open the PDF instead.`;
   }
 
   const loadedMargin =
@@ -490,7 +490,7 @@ export function stockMismatchWarning(
     Number(style.unprintableBottomMm ?? 0);
 
   if (loadedMargin > 0 && styleMargin === 0) {
-    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically. You can choose the roll under Settings, Labels to see it in the preview.`;
+    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically. You can choose this roll under Settings > Labels to see the blank tip in the preview.`;
   }
 
   return "";

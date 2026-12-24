@@ -301,9 +301,9 @@ export const helpCopy = {
     calibration:
       "Work down this page after setting up a printer or changing its roll. Check that it is ready, choose the roll, line up the print, set how dark it prints, then print a sample.",
     safeMargins:
-      "Leave an unprintable margin on the pointed end of stick-in tags so plant names and prices stay above the compost.",
+      "Leave a blank edge on the pointed end of stick-in tags so plant names and prices stay above the compost.",
     fieldOrder:
-      "Drag fields directly inside the visual label stock or use the arrow buttons to set the order on Plant labels and Bench cards. Plant passports and Package passports keep their fixed APHA layout.",
+      "Drag fields inside the label preview, or use the arrow buttons, to set their order on Plant labels and Bench cards. Plant passports and Package passports keep their fixed APHA layout.",
   },
 } as const;
 

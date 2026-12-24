@@ -8,7 +8,7 @@ Hortiplanner generates crisp PDFs via the bundled Typst engine and can also send
 - **A4 sticker sheets:** on **Record work**, press **Print labels on A4**, choose trays, places or plants, and print a sheet of labels on an ordinary office printer.
 - **Checking the roll before you print:** print buttons show the loaded roll and warn you if its size does not match the label.
 
-If a package passport needs several pages, **Open the PDF instead** and print every page for that package. Hortiplanner checks the page count before sending a direct print job. For a reprint, use the original issued passport. Check the physical label before attaching it.
+If a package passport needs several pages, press **Open the PDF instead** and print every page for that package. Hortiplanner checks the page count before sending a direct print job. For a reprint, use the original issued passport. Check the physical label before attaching it.
 
 ## Setting up printers and label rolls
 
@@ -25,14 +25,14 @@ Each printer has its own **Adjust and test** page. Open **Settings** > **Printer
 1. **Is it ready?** Check the printer without using a label. A Zebra printer reports its model, firmware, dots an inch, and whether it is out of labels or ribbon, open or paused. If it is paused, press **Resume printing**.
 2. **Roll:** choose the roll that is loaded, then press **Calibrate sensors** so the printer finds the gap or black mark between labels.
 3. **Line it up:** print the alignment ruler, then move the print 0.5 mm at a time or type the exact distances. You can turn the print here too.
-4. **Darkness and speed:** press **Lighter** or **Darker**, or print a darkness sweep of five labels, rub them and scan their QR codes, then save the best one with one press. Leave **Save this darkness for this roll** ticked to keep the darkness and speed with the roll, so they come back whenever that roll is loaded.
+4. **Darkness and speed:** press **Lighter** or **Darker**, or print a darkness sweep of five labels, rub them and scan their QR codes, then save the best one with one press. Leave **Save darkness and speed for this roll** ticked to keep the darkness and speed with the roll, so they come back whenever that roll is loaded.
 5. **Print a sample:** choose a kind of label and press **Print sample**. The sample is drawn to fit the loaded roll.
 
 **More printer controls** holds the print method, media sensor and gap, along with clearing the print queue, saving to the printer's memory, printing its configuration and removing the printer.
 
 ## Designing your labels
 
-Under **Settings** > **Labels**, link any label kind to a saved stock roll and drag fields directly inside a scaled visual representation of the physical label stock (shaped as a pointed stick-in soil tag with a one-tap **Flip tip side** button, a pot sticker, or a bench card), toggle fields on or off, switch between arranging the fields and seeing the label exactly as it prints, and save and test straight on your network printer. When a kind of label follows a saved roll, its size comes from that roll. **Margins** stays folded away with a line saying which edges are left blank. **Plant passports** and **Package passports** stay locked to the statutory APHA layout so Parts A to E remain compliant.
+Under **Settings** > **Labels**, link any label kind to a saved label roll and drag fields directly inside a drawing of the label itself (a pointed stick-in soil tag with a one-tap **Flip tip side** button, a pot sticker, or a bench card), toggle fields on or off, switch between **Arrange the fields** and **Exact print preview**, and save and test straight on your network printer. When a kind of label follows a saved roll, its size comes from that roll. **Margins** stays folded away with a line saying which edges are left blank. **Plant passports** and **Package passports** stay locked to the statutory APHA layout so Parts A to E remain compliant.
 
 ## Batch costing and Costs to fill in
 

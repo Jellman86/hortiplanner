@@ -36,6 +36,7 @@
   let problem = $state("");
   /** The printer being edited, "new" while one is set up, or null with the wizard closed. */
   let wizard = $state<PrinterDetails | "new" | null>(null);
+  let wizardKey = $state(0);
   let saved = $state<{ id: string; message: string; isNew: boolean } | null>(
     null,
   );
@@ -64,6 +65,7 @@
 
   function openWizard(which: PrinterDetails | "new") {
     wizard = which;
+    wizardKey += 1;
     saved = null;
     routing = null;
   }
@@ -86,8 +88,9 @@
     item: { kind: LabelKind; label: string },
     on: boolean,
   ) {
+    const before = [...printer.labels];
     printer.labels = on
-      ? [...printer.labels, item.kind]
+      ? [...new Set([...printer.labels, item.kind])]
       : printer.labels.filter((kind) => kind !== item.kind);
     const labels = [...printer.labels];
 
@@ -117,7 +120,10 @@
           }
         },
         (message) => {
-          if (message) routing = { kind: item.kind, ok: false, message };
+          if (message) {
+            printer.labels = before;
+            routing = { kind: item.kind, ok: false, message };
+          }
         },
       ),
     );
@@ -149,7 +155,7 @@
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   {#if wizard}
-    {#key wizard === "new" ? "new" : wizard.id}
+    {#key wizardKey}
       <PrinterWizard
         {stocks}
         editing={wizard === "new" ? null : wizard}

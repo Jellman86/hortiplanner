@@ -317,10 +317,14 @@
     if (saved) fillExact();
   }
 
-  const saveDarkness = (level: number | null, speedIps: number | null) => {
+  const saveDarkness = (
+    level: number | null,
+    speedIps: number | null,
+    changed: "darkness" | "speed",
+  ) => {
     const roll = keepOnRoll ? printer!.loadedStock : null;
     const what =
-      level === darkness
+      changed === "speed"
         ? "The speed is saved"
         : `The darkness is now ${level ?? "the printer's own"}`;
     return send(
@@ -343,7 +347,7 @@
 
   async function saveSpeed(event: SubmitEvent) {
     event.preventDefault();
-    if (await saveDarkness(darkness, numberOrNull(speed))) fillSpeed();
+    if (await saveDarkness(darkness, numberOrNull(speed), "speed")) fillSpeed();
   }
 
   async function saveHardware(event: SubmitEvent) {
@@ -646,7 +650,7 @@
         {#if printer.loadedStock}
           <label class="tick">
             <input type="checkbox" bind:checked={keepOnRoll} />
-            Save this darkness for this roll
+            Save darkness and speed for this roll
           </label>
           <p class="muted">
             {keepOnRoll
@@ -663,6 +667,7 @@
               void saveDarkness(
                 Math.max(0, (darkness ?? startingDarkness) - 2),
                 savedSpeed,
+                "darkness",
               )}
           >
             <Sun size={16} aria-hidden="true" /> Lighter
@@ -675,6 +680,7 @@
               void saveDarkness(
                 Math.min(darkest, (darkness ?? startingDarkness) + 2),
                 savedSpeed,
+                "darkness",
               )}
           >
             <Moon size={16} aria-hidden="true" /> Darker
@@ -707,7 +713,7 @@
                 type="button"
                 class="small-button"
                 disabled={!!busy}
-                onclick={() => void saveDarkness(level, savedSpeed)}
+                onclick={() => void saveDarkness(level, savedSpeed, "darkness")}
               >
                 Save {level}
               </button>
