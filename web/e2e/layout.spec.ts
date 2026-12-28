@@ -848,7 +848,8 @@ test("point 6: focused form fields stay clear of floating FormFooter on a 393x65
       .click();
     await page.getByRole("button", { name: "Add a mother plant" }).click();
   }, "Add a mother plant, in wide letters");
-  // Safari can scroll by itself a moment after a field is chosen, and leave it behind the bar again.
+  // Safari can scroll by itself a moment after a field is chosen, and leave it behind the bar again. On a slow phone
+  // that moment is a long one. Once somebody touches the page, it stays where they put it.
   const behindBar = await page.evaluate(async () => {
     const field = document.querySelector<HTMLElement>("main form textarea")!;
     const bar = document.querySelector(".form-footer.sticky")!;
@@ -859,14 +860,23 @@ test("point 6: focused form fields stay clear of floating FormFooter on a 393x65
       field.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
     field.blur();
     field.focus();
-    await frames(3);
-    while (covered() < 20 && scrollY > 0) scrollBy(0, -10);
-    const atFirst = covered();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const putBehind = () => {
+      while (covered() < 20 && scrollY > 0) scrollBy(0, -10);
+      return covered();
+    };
+    const atFirst = putBehind();
     await frames(10);
-    return { atFirst, after: covered() };
+    const after = covered();
+    field.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    const byHand = putBehind();
+    await frames(10);
+    return { atFirst, after, byHand, afterByHand: covered() };
   });
   expect(behindBar.atFirst).toBeGreaterThan(0);
   expect(behindBar.after).toBeLessThanOrEqual(2);
+  expect(behindBar.byHand).toBeGreaterThan(0);
+  expect(behindBar.afterByHand).toBe(behindBar.byHand);
   await wide.evaluate((style) => (style as Element).remove());
 
   await countHiddenFields(async () => {
