@@ -4,24 +4,34 @@
   import Camera from "@lucide/svelte/icons/camera";
   import Eye from "@lucide/svelte/icons/eye";
   import EyeOff from "@lucide/svelte/icons/eye-off";
+  import Sprout from "@lucide/svelte/icons/sprout";
   import type { Snippet } from "svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
   import { aboutPlant, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { isOn } from "../../lib/features.svelte";
   import { helpCopy } from "../../lib/helpCopy";
+  import { formatDateWithYear, i18n } from "../../lib/i18n";
   import { bumpPlantPhoto, plantPhotoUrl, shrinkPhoto } from "../../lib/photo";
   import { plantPhotoProblem } from "../../lib/plantPhotos";
+  import { plantCategoryWord } from "../../lib/plantCreation";
+  import { stageLabel, type ProductionRow } from "../../lib/production";
+  import { lineAmount } from "../../lib/sowing";
   import {
     evaluateSeedPassport,
     promptForSeedPassport,
   } from "../../lib/seedPassport";
   import { formatSeedRemaining, type SeedStockItem } from "../../lib/seedStock";
   import {
+    hardinessWords,
     hasFullBotanicalName,
     plantName,
+    type BatchPrefill,
     type PickedPlant,
   } from "../../lib/work";
   import HelpTip from "../HelpTip.svelte";
@@ -36,10 +46,12 @@
     plantId,
     canManage = false,
     embedded = false,
-    backLabel = "Back",
+    backLabel,
     onBack,
     onAsk,
     onOpenPlant,
+    onOpenTray,
+    onStartBatch,
     actions,
   }: {
     plantId: string;
@@ -51,11 +63,21 @@
     onAsk?: (about: AskAbout) => void;
     /** Opens another of the nursery's plants, such as a relative in its family tree. */
     onOpenPlant?: (id: string) => void;
+    /** Opens a tray currently growing this plant. */
+    onOpenTray?: (labelCode: string) => void;
+    /** Starts a new batch of this plant. */
+    onStartBatch?: (prefill?: BatchPrefill) => void;
     actions?: Snippet;
   } = $props();
+  const resolvedBackLabel = $derived(backLabel ?? i18n.m.common.back);
 
   let card = $state<Schemas["PlantCardResponse"] | null>(null);
   let seedInStock = $state<SeedStockItem[]>([]);
+  let seedStockFailed = $state(false);
+  let growingTrays = $state<ProductionRow[]>([]);
+  let productionFailed = $state(false);
+  let prodLoadSeq = 0;
+  let speciesPhotoBtn = $state<HTMLButtonElement | null>(null);
   let note = $state("");
   let problem = $state("");
   let busy = $state(false);
@@ -71,20 +93,51 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    const [cardRes, stockRes] = await Promise.all([
-      api.GET("/api/plants/{id}/card", {
-        params: { path: { id: plantId } },
-      }),
-      api.GET("/api/seed-stock", {
-        params: { query: { plantId } },
-      }),
-    ]);
-    card = cardRes.data ?? null;
-    seedInStock = stockRes.data ?? [];
+  const loader = createLoader(i18n.m.work.plantCard.loadFailed);
+
+  async function loadProduction() {
+    if (embedded) return;
+    const seq = ++prodLoadSeq;
+    try {
+      const prodRes = await api.GET("/api/production");
+      if (seq !== prodLoadSeq) return;
+      if (prodRes.response.ok && prodRes.data) {
+        growingTrays = prodRes.data.filter((row) => row.plantId === plantId);
+        productionFailed = false;
+      } else {
+        growingTrays = [];
+        productionFailed = true;
+      }
+    } catch {
+      if (seq !== prodLoadSeq) return;
+      growingTrays = [];
+      productionFailed = true;
+    }
   }
 
-  onMount(() => void attempt(load, setProblem));
+  async function load(reset = false) {
+    if (!embedded) {
+      void loadProduction();
+    }
+    await loader.run(
+      async () => {
+        const [cardRes, stockRes] = await Promise.all([
+          api.GET("/api/plants/{id}/card", {
+            params: { path: { id: plantId } },
+          }),
+          api.GET("/api/seed-stock", {
+            params: { query: { plantId } },
+          }),
+        ]);
+        card = expectLoaded(cardRes, i18n.m.work.plantCard.loadFailed);
+        seedInStock = stockRes.response.ok ? (stockRes.data ?? []) : [];
+        seedStockFailed = !stockRes.response.ok;
+      },
+      { failedMessage: i18n.m.work.plantCard.loadFailed, reset },
+    );
+  }
+
+  onMount(() => void load());
 
   const seedPassportFact = $derived.by(() => {
     if (!card || !isOn("Passports")) {
@@ -96,54 +149,94 @@
       card.commonName,
     );
     if (requirement === "Required") {
-      return "Live plants and bought seed need a passport";
+      return i18n.m.work.plantCard.seedPassportRequired;
     }
 
     if (
       promptForSeedPassport(card.botanicalName, card.commonName) ||
       requirement === "NeedsReview"
     ) {
-      return "Live plants need a passport; check whether bought seed needs one";
+      return i18n.m.work.plantCard.seedPassportReview;
     }
 
-    return "Live plants need a passport (seed exempt)";
+    return i18n.m.work.plantCard.seedPassportNotSeed;
   });
 
-  const facts = $derived(
-    card
-      ? (
-          [
-            ["Family", card.family],
-            ["Native to the UK", nativeWords(card.nativeToUk)],
-            ["Category", card.category],
-            ["Position", card.position],
-            ["Watering", card.watering],
-            ["Hardiness", card.hardiness],
-            [
-              "Xylella host",
-              card.xylellaHost === true
-                ? "Yes"
-                : card.xylellaHost === false
-                  ? "No"
-                  : "Not checked yet",
-            ],
-            ["UK Plant Passport", seedPassportFact],
-            ["Protected variety", card.protectedVariety ? "Yes" : null],
-          ] as [string, string | null | undefined][]
-        ).filter(([, value]) => value)
-      : [],
-  );
+  type PlantFactKey =
+    | "family"
+    | "nativeToUk"
+    | "category"
+    | "position"
+    | "watering"
+    | "hardiness"
+    | "xylellaHost"
+    | "ukPlantPassport"
+    | "protectedVariety";
+
+  const facts = $derived.by(() => {
+    if (!card) return [];
+    const m = i18n.m.work.plantCard;
+    const rows: {
+      key: PlantFactKey;
+      name: string;
+      value: string | null | undefined;
+    }[] = [
+      { key: "family", name: m.facts.family, value: card.family },
+      {
+        key: "nativeToUk",
+        name: m.facts.nativeToUk,
+        value: nativeWords(card.nativeToUk),
+      },
+      {
+        key: "category",
+        name: m.facts.category,
+        value: card.category && plantCategoryWord(card.category),
+      },
+      { key: "position", name: m.facts.position, value: card.position },
+      { key: "watering", name: m.facts.watering, value: card.watering },
+      {
+        key: "hardiness",
+        name: m.facts.hardiness,
+        value: hardinessWords(card.hardiness),
+      },
+      {
+        key: "xylellaHost",
+        name: m.facts.xylellaHost,
+        value: !isOn("Passports")
+          ? null
+          : card.xylellaHost === true
+            ? i18n.m.common.yes
+            : card.xylellaHost === false
+              ? i18n.m.common.no
+              : m.xylellaNotMarked,
+      },
+      {
+        key: "ukPlantPassport",
+        name: m.facts.ukPlantPassport,
+        value: seedPassportFact,
+      },
+      {
+        key: "protectedVariety",
+        name: m.facts.protectedVariety,
+        value: card.protectedVariety ? i18n.m.common.yes : null,
+      },
+    ];
+    return rows.filter(
+      (row): row is { key: PlantFactKey; name: string; value: string } =>
+        Boolean(row.value),
+    );
+  });
 
   function nativeWords(native: boolean | null | undefined) {
-    return native === true ? "Yes" : native === false ? "No, introduced" : null;
+    return native === true
+      ? i18n.m.work.plantCard.nativeYes
+      : native === false
+        ? i18n.m.work.plantCard.nativeNo
+        : null;
   }
 
   function when(date: string) {
-    return new Date(date).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    return formatDateWithYear(date, i18n.locale);
   }
 
   const addNote = (event: SubmitEvent) => {
@@ -163,7 +256,7 @@
           problem = "";
           await load();
         } else {
-          problem = "Please write something first.";
+          problem = i18n.m.work.plantCard.noteEmptyError;
         }
       } finally {
         busy = false;
@@ -214,7 +307,7 @@
       await heroPhotosChanged();
       photoNotice = {
         ok: true,
-        message: "Your photo is now this plant's main picture.",
+        message: i18n.m.work.plantCard.photoNowMain,
       };
     } catch {
       photoNotice = { ok: false, message: plantPhotoProblem(0) };
@@ -239,8 +332,8 @@
         photoNotice = {
           ok: false,
           message: hidden
-            ? "The online photo couldn't be hidden. Please try again."
-            : "The online photo couldn't be shown again. Please try again.",
+            ? i18n.m.work.plantCard.hideOnlineFailed
+            : i18n.m.work.plantCard.showOnlineFailed,
         };
         return;
       }
@@ -249,14 +342,14 @@
       photoNotice = {
         ok: true,
         message: hidden
-          ? "The online species photo is hidden. Add your own photo whenever you're ready."
-          : "The online species photo is showing again.",
+          ? i18n.m.work.plantCard.onlinePhotoHidden
+          : i18n.m.work.plantCard.onlinePhotoShowing,
       };
+      void tick().then(() => speciesPhotoBtn?.focus());
     } catch {
       photoNotice = {
         ok: false,
-        message:
-          "That change couldn't be saved. Please check the connection and try again.",
+        message: i18n.m.work.plantCard.photoChangeOffline,
       };
     } finally {
       photoAction = null;
@@ -280,12 +373,11 @@
         if (response.ok) {
           problem = "";
           rematchOpen = false;
-          rematchNotice =
-            "Online species details updated. Your saved botanical name and care fields were kept.";
+          rematchNotice = i18n.m.work.plantCard.speciesUpdated;
           speciesVersion += 1;
           await heroPhotosChanged();
         } else {
-          problem = "That plant couldn't be matched. Please try again.";
+          problem = i18n.m.work.plantCard.matchFailed;
         }
       } finally {
         linkBusy = false;
@@ -306,7 +398,7 @@
     <div class="detail-top">
       <button type="button" class="secondary detail-back" onclick={onBack}>
         <ArrowLeft size={16} aria-hidden="true" />
-        {backLabel}
+        {resolvedBackLabel}
       </button>
     </div>
   {/if}
@@ -324,12 +416,12 @@
         </p>{/if}
     </header>
 
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#if card.lookupUnavailable}
-      <p class="muted">
-        We can't reach the online plant details just now, so some may be
-        missing.
-      </p>
+      <p class="muted">{i18n.m.work.plantCard.lookupUnavailable}</p>
     {/if}
 
     <div class="plant-page" class:unlinked={!card.linkedToSpecies}>
@@ -347,10 +439,10 @@
               <Camera size={16} aria-hidden="true" />
               <span>
                 {photoAction === "upload"
-                  ? "Saving photo…"
+                  ? i18n.m.work.plantCard.savingPhoto
                   : card.hasPhoto
-                    ? "Change photo"
-                    : "Add a photo"}
+                    ? i18n.m.work.plantCard.changePhoto
+                    : i18n.m.work.plantCard.addPhoto}
               </span>
               <input
                 type="file"
@@ -361,6 +453,7 @@
             </label>
             {#if card.usingSpeciesPhoto || card.speciesPhotoHidden}
               <button
+                bind:this={speciesPhotoBtn}
                 type="button"
                 class="small-button"
                 disabled={photoBusy}
@@ -369,10 +462,14 @@
               >
                 {#if card.usingSpeciesPhoto}
                   <EyeOff size={16} aria-hidden="true" />
-                  {photoAction === "hide" ? "Hiding…" : "Hide wrong photo"}
+                  {photoAction === "hide"
+                    ? i18n.m.work.plantCard.hidingPhoto
+                    : i18n.m.work.plantCard.hideWrongPhoto}
                 {:else}
                   <Eye size={16} aria-hidden="true" />
-                  {photoAction === "show" ? "Showing…" : "Show online photo"}
+                  {photoAction === "show"
+                    ? i18n.m.work.plantCard.showingPhoto
+                    : i18n.m.work.plantCard.showOnlinePhoto}
                 {/if}
               </button>
             {/if}
@@ -391,57 +488,125 @@
         <div class="plant-page-aside">
           {#if facts.length > 0}
             <dl class="facts card">
-              {#each facts as [name, value] (name)}
-                {#if name === "Xylella host"}
+              {#each facts as fact (fact.key)}
+                {#if fact.key === "xylellaHost"}
                   <dt class="fact-with-help">
-                    <span>{name}</span>
+                    <span>{fact.name}</span>
                     <HelpTip
-                      topic="Xylella host"
+                      topic={i18n.m.work.plantCard.helpTopics.xylellaHost}
                       text={helpCopy.terms.xylellaHost}
                     />
                   </dt>
-                {:else if name === "UK Plant Passport"}
-                  <dt class="fact-with-help">
-                    <span>{name}</span>
+                {:else if fact.key === "ukPlantPassport"}
+                  <dt class="fact-with-help fact-sentence">
+                    <span>{fact.name}</span>
                     <HelpTip
-                      topic="UK Plant Passport"
+                      topic={i18n.m.work.plantCard.helpTopics.ukPlantPassport}
                       text={helpCopy.terms.seedPassportRule}
                     />
                   </dt>
-                {:else if name === "Protected variety"}
+                {:else if fact.key === "protectedVariety"}
                   <dt class="fact-with-help">
-                    <span>{name}</span>
+                    <span>{fact.name}</span>
                     <HelpTip
-                      topic="protected variety"
+                      topic={i18n.m.work.plantCard.helpTopics.protectedVariety}
                       text={helpCopy.terms.protectedVariety}
                     />
                   </dt>
                 {:else}
-                  <dt>{name}</dt>
+                  <dt>{fact.name}</dt>
                 {/if}
-                <dd>{value}</dd>
+                <dd class:fact-sentence={fact.key === "ukPlantPassport"}>
+                  {fact.value}
+                </dd>
               {/each}
             </dl>
           {/if}
 
-          {#if seedInStock.length > 0}
+          {#if !embedded}
+            {#if productionFailed}
+              <LoadError
+                message={i18n.m.work.plantCard.productionLoadFailed}
+                onRetry={() => void loadProduction()}
+              />
+            {:else if growingTrays.length > 0}
+              <div class="card stack tight">
+                <strong>
+                  {i18n.plural(
+                    i18n.m.work.plantCard.growingNowCount,
+                    growingTrays.length,
+                  )}
+                </strong>
+                <ul class="plain-list stack tight">
+                  {#each growingTrays.slice(0, 6) as tray (`${tray.containerId}/${tray.batchId}`)}
+                    <li>
+                      {#if onOpenTray}
+                        <button
+                          type="button"
+                          class="link-button"
+                          onclick={() => onOpenTray(tray.labelCode)}
+                        >
+                          {tray.labelCode} · {lineAmount(tray)} · {stageLabel(
+                            tray.stage,
+                          )}{tray.locationName ? ` · ${tray.locationName}` : ""}
+                        </button>
+                      {:else}
+                        <span class="muted">
+                          {tray.labelCode} · {lineAmount(tray)} · {stageLabel(
+                            tray.stage,
+                          )}{tray.locationName ? ` · ${tray.locationName}` : ""}
+                        </span>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+          {/if}
+
+          {#if seedStockFailed}
+            <LoadError
+              message={i18n.m.work.plantCard.seedStockLoadFailed}
+              onRetry={() => void load()}
+            />
+          {:else if seedInStock.length > 0}
             <div class="card stack tight">
-              <strong>Seed in stock</strong>
+              <strong>{i18n.m.work.plantCard.inSeedStore}</strong>
               {#each seedInStock as stock (stock.id)}
                 <p class="muted" style="margin: 0">
-                  {formatSeedRemaining(
-                    stock.remainingAmount,
-                    stock.unit,
-                    stock.remainingUncertain,
-                  )}{#if stock.locationName}
-                    · {stock.locationName}{/if}{#if stock.supplierName}
-                    · {stock.supplierName}{/if}
+                  {[
+                    formatSeedRemaining(
+                      stock.remainingAmount,
+                      stock.unit,
+                      stock.remainingUncertain,
+                    ),
+                    stock.locationName,
+                    stock.supplierName,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               {/each}
             </div>
           {/if}
 
           <div class="plant-actions">
+            {#if !embedded && onStartBatch && card.category !== "Sundry"}
+              <button
+                type="button"
+                onclick={() =>
+                  onStartBatch({
+                    plantId: card!.id,
+                    supplierId: "",
+                    quantity: 0,
+                    description: plantName(card!.commonName, card!.variety),
+                    source: "SeedLot",
+                  })}
+              >
+                <Sprout size={16} aria-hidden="true" />
+                {i18n.m.work.plantCard.startBatch}
+              </button>
+            {/if}
             <AskAboutButton about={subject!} {onAsk} />
             {@render actions?.()}
           </div>
@@ -463,13 +628,15 @@
       <div class="plant-page-notes">
         <div class="plant-page-read">
           <section class="stack">
-            <h2>Growing notes</h2>
+            <h2>{i18n.m.work.plantCard.growingNotesHeading}</h2>
             <form class="card note-form" onsubmit={addNote}>
               <label>
-                Add a growing note
+                {i18n.m.work.plantCard.addGrowingNoteLabel}
                 <textarea bind:value={note} rows="3" required></textarea>
               </label>
-              <button type="submit" disabled={busy}>Add note</button>
+              <button type="submit" disabled={busy}>
+                {i18n.m.work.plantCard.addNoteButton}
+              </button>
             </form>
 
             {#each card.notes as item (item.id)}
@@ -481,20 +648,22 @@
               </article>
             {:else}
               <p class="note-empty muted">
-                There are no notes yet. Add what you've learned about growing
-                it.
+                {i18n.m.work.plantCard.noNotesYet}
               </p>
             {/each}
           </section>
 
           {#if card.description}
             <ArticleSection
-              title="About this plant"
+              title={i18n.m.work.plantCard.aboutThisPlant}
               article={card.description}
             />
           {/if}
           {#if card.growing}
-            <ArticleSection title="Growing it" article={card.growing} />
+            <ArticleSection
+              title={i18n.m.work.plantCard.growingIt}
+              article={card.growing}
+            />
           {/if}
         </div>
 
@@ -519,14 +688,12 @@
             <section class="stack plant-find">
               <h2>
                 {needsSpeciesUpgrade
-                  ? "Match to a specific species"
-                  : "Find this plant's details"}
+                  ? i18n.m.work.plantCard.matchSpecificSpecies
+                  : i18n.m.work.plantCard.findPlantDetails}
               </h2>
               {#if needsSpeciesUpgrade}
                 <p class="muted">
-                  This plant is linked to a genus or incomplete botanical name.
-                  Pick the exact species below to keep UK Plant Passports
-                  accurate.
+                  {i18n.m.work.plantCard.genusUpgradeHint}
                 </p>
               {/if}
               <PlantSearch
@@ -537,7 +704,7 @@
                   ? (card.botanicalName?.replace(/\s+sp\.?$/i, "") ??
                     card.commonName)
                   : ""}
-                label="Search for this plant"
+                label={i18n.m.work.plantCard.searchForThisPlant}
               />
             </section>
           {:else if canManage}
@@ -549,18 +716,15 @@
                 if (rematchOpen) rematchNotice = "";
               }}
             >
-              <summary>Wrong online details or species match?</summary>
+              <summary>{i18n.m.work.plantCard.wrongOnlineDetails}</summary>
               {#if rematchOpen}
                 <div class="stack tight rematch-body">
                   <p class="muted" style="margin: 0">
-                    If the online description, family tree or species photo is
-                    for the wrong plant, search for the right species below.
-                    Your saved botanical name and care fields stay as they are;
-                    edit those under Change this plant's details if needed.
+                    {i18n.m.work.plantCard.rematchHint}
                   </p>
                   {#if linkBusy}
                     <p class="muted" role="status" style="margin: 0">
-                      Updating online species details…
+                      {i18n.m.work.plantCard.updatingSpecies}
                     </p>
                   {:else}
                     <PlantSearch
@@ -568,7 +732,7 @@
                       onPick={link}
                       speciesOnly
                       initialQuery={card.botanicalName ?? card.commonName}
-                      label="Search for the right species"
+                      label={i18n.m.work.plantCard.searchRightSpecies}
                     />
                   {/if}
                 </div>
@@ -578,10 +742,12 @@
         </div>
       </div>
     </div>
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
   {:else if problem}
     <p class="problem" role="alert">{problem}</p>
   {:else}
-    <Loading text="Opening this plant…" />
+    <Loading text={i18n.m.work.plantCard.opening} />
     <div class="plant-page" aria-hidden="true">
       <div class="plant-page-media">
         <div class="plant-page-hero">

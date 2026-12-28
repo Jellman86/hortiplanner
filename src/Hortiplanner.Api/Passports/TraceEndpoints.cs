@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Passports;
@@ -33,10 +34,10 @@ internal static class TraceEndpoints
 
     /// <summary>
     /// Batches by traceability code, a tray they have been in, plant name, a seed lot or reference, a received
-    /// passport's code, the supplier (including passport and seed-marketing registrations), or who passports were
-    /// issued to. Newest first.
+    /// passport's code, the supplier (including passport and seed-marketing registrations), or who plants were sent
+    /// to, with or without a passport. Newest first.
     /// </summary>
-    private static async Task<List<TraceMatch>> FindAsync(HortiplannerDbContext db, string? q = null, CancellationToken cancellationToken = default)
+    private static async Task<List<TraceMatch>> FindAsync(HortiplannerDbContext db, TimeProvider clock, string? q = null, CancellationToken cancellationToken = default)
     {
         var text = q?.Trim() ?? "";
         var batches = db.Batches.AsNoTracking();
@@ -49,9 +50,7 @@ internal static class TraceEndpoints
                 .Where(line => db.Containers.Any(container => container.Id == line.ContainerId && EF.Functions.ILike(container.LabelCode, exact, Escape)))
                 .Select(line => line.BatchId);
 
-            var wentTo = db.IssuedPassports
-                .Where(passport => EF.Functions.ILike(passport.IssuedTo, contains, Escape))
-                .Select(passport => passport.BatchId);
+            var wentTo = WentTo(db, contains, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
             var (directFromSource, affectedFromSource) = await AffectedBySupplierQueryAsync(db, contains, cancellationToken);
 
             var ordered = batches
@@ -77,20 +76,47 @@ internal static class TraceEndpoints
         return await ProjectMatchesAsync(batches.OrderByDescending(batch => batch.CreatedAt).ThenByDescending(batch => batch.Id), db, cancellationToken);
     }
 
-    private static Task<List<TraceMatch>> ProjectMatchesAsync(IQueryable<Batch> ordered, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        ordered
+    /// <summary>Batches with plants on a passport, a consignment that has gone, or an invoice, for somebody of this name.</summary>
+    private static IQueryable<Guid> WentTo(HortiplannerDbContext db, string contains, DateOnly today) =>
+        db.IssuedPassports
+            .Where(passport => EF.Functions.ILike(passport.IssuedTo, contains, Escape))
+            .Select(passport => passport.BatchId)
+            .Union(db.Consignments
+                .Where(consignment => consignment.NotSentAt == null && consignment.SentOn <= today && EF.Functions.ILike(consignment.SentTo, contains, Escape))
+                .SelectMany(consignment => consignment.Packages)
+                .SelectMany(package => package.Lines)
+                .Select(line => line.BatchId))
+            .Union(db.Invoices
+                .Where(invoice => invoice.Kind == InvoiceKind.Invoice && EF.Functions.ILike(invoice.CustomerName, contains, Escape))
+                .SelectMany(invoice => invoice.Lines)
+                .Where(line => line.BatchId != null)
+                .Select(line => line.BatchId!.Value));
+
+    private static async Task<List<TraceMatch>> ProjectMatchesAsync(IQueryable<Batch> ordered, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var raw = await ordered
             .Take(MostMatches)
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new TraceMatch(
+            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+            {
                 batch.Id,
                 batch.TraceabilityCode,
                 plant.CommonName,
                 plant.Variety,
                 batch.Source,
-                db.Events
+                StartedAt = db.Events
                     .Where(e => e.Lines.Any(line => line.BatchId == batch.Id) && !db.Events.Any(correction => correction.CorrectsEventId == e.Id))
                     .Min(e => (DateTimeOffset?)(e.CorrectsEventId == null ? e.OccurredAt : db.Events.Where(original => original.Id == e.CorrectsEventId).Select(original => original.OccurredAt).First()))
-                    ?? batch.CreatedAt))
+                    ?? batch.CreatedAt,
+            })
             .ToListAsync(cancellationToken);
+
+        var unknownStart = await ProductionEndpoints.BatchesWithUnknownStartDateAsync(raw.ConvertAll(row => row.Id), db, cancellationToken);
+        return raw.ConvertAll(row =>
+        {
+            var unknown = unknownStart.Contains(row.Id);
+            return new TraceMatch(row.Id, row.TraceabilityCode, row.CommonName, row.Variety, row.Source, unknown ? null : row.StartedAt, unknown);
+        });
+    }
 
     private static async Task<(Guid[] Direct, List<Guid> Affected)> AffectedBySupplierQueryAsync(HortiplannerDbContext db, string contains, CancellationToken cancellationToken)
     {
@@ -135,13 +161,14 @@ internal static class TraceEndpoints
         return (sourceRoots, affected);
     }
 
-    private static async Task<IResult> TraceAsync(Guid id, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> TraceAsync(Guid id, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (await LoadOriginAsync(id, db, cancellationToken) is not { } origin)
         {
             return TypedResults.NotFound();
         }
 
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
         var (steps, containers) = await LoadWorkAsync(id, db, store, paths, cancellationToken);
         var sales = await LoadSalesAsync(id, db, cancellationToken);
@@ -151,10 +178,14 @@ internal static class TraceEndpoints
             Sold: -steps.Where(step => step.Type == EventType.Sold).Sum(step => step.Quantity ?? 0),
             Now: containers.Sum(container => container.Now));
 
+        var startSteps = steps.Where(step => step.Type is EventType.Sown or EventType.Received or EventType.CuttingsTaken).ToList();
+        var startDateUnknown = startSteps.Count > 0 && startSteps.All(step => ProductionEndpoints.IsStartDateUnknown(step.Details));
+
         return TypedResults.Ok(origin with
         {
-            // When the plants were sown or arrived, which can be before the batch reached the server.
-            StartedAt = steps.Count > 0 ? steps.Min(step => step.OccurredAt) : origin.StartedAt,
+            // When the plants were sown or arrived, which can be before the batch reached the server; null if unknown.
+            StartedAt = startDateUnknown ? null : steps.Count > 0 ? steps.Min(step => step.OccurredAt) : origin.StartedAt,
+            StartDateUnknown = startDateUnknown,
             ReceivedPassports = await LoadPassportsAsync(id, db, cancellationToken),
             Corrections = await LoadCorrectionsAsync(id, db, cancellationToken),
             IssuedPassports = await LoadIssuedAsync(id, db, cancellationToken),
@@ -162,13 +193,15 @@ internal static class TraceEndpoints
             Steps = steps,
             Sales = sales,
             Totals = totals,
-            Descendants = await LoadDescendantsAsync(id, db, store, paths, cancellationToken),
+            Descendants = await LoadDescendantsAsync(id, today, db, store, paths, cancellationToken),
+            Deliveries = (await OnwardDeliveries.LoadAsync([id], today, db, cancellationToken)).For([id]),
         });
     }
 
     /// <summary>Every descendant batch propagated from this one, with current stock, places and recipients for recall tracing.</summary>
     private static async Task<List<TraceDescendant>> LoadDescendantsAsync(
         Guid rootId,
+        DateOnly today,
         HortiplannerDbContext db,
         EventStore store,
         Dictionary<Guid, string> paths,
@@ -188,7 +221,7 @@ internal static class TraceEndpoints
         var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
         var placements = containerIds.Count == 0 ? [] : await store.GetPlacementsAsync(containerIds, cancellationToken);
         var stockByBatch = stock.ToLookup(row => row.BatchId);
-        var recipientsByBatch = await LoadDescendantRecipientsAsync(descendantIds, db, cancellationToken);
+        var deliveries = await OnwardDeliveries.LoadAsync(descendantIds, today, db, cancellationToken);
 
         return ordered.ConvertAll(item =>
         {
@@ -209,7 +242,7 @@ internal static class TraceEndpoints
                 batchStock.Sum(row => row.Quantity),
                 batchStock.Any(row => row.NotCounted),
                 places,
-                recipientsByBatch.GetValueOrDefault(item.Id) ?? []);
+                RecipientNames(deliveries.For([item.Id])));
         });
     }
 
@@ -258,29 +291,12 @@ internal static class TraceEndpoints
         return ordered;
     }
 
-    private static async Task<Dictionary<Guid, List<string>>> LoadDescendantRecipientsAsync(
-        Guid[] descendantIds, HortiplannerDbContext db, CancellationToken cancellationToken)
-    {
-        var passportRecipients = await db.IssuedPassports.AsNoTracking()
-            .Where(passport => descendantIds.Contains(passport.BatchId))
-            .Select(passport => new { passport.BatchId, Recipient = passport.IssuedTo })
-            .ToListAsync(cancellationToken);
-        var invoiceRecipients = await db.InvoiceLines.AsNoTracking()
-            .Where(line => line.BatchId != null && descendantIds.Contains(line.BatchId.Value))
-            .Join(db.Invoices.Where(invoice => invoice.Kind == InvoiceKind.Invoice && !db.Invoices.Any(credit => credit.CreditsInvoiceId == invoice.Id)),
-                line => line.InvoiceId, invoice => invoice.Id, (line, invoice) => new { BatchId = line.BatchId!.Value, Recipient = invoice.CustomerName })
-            .ToListAsync(cancellationToken);
-        var consignmentRecipients = await db.Set<PackageLine>().AsNoTracking()
-            .Where(line => descendantIds.Contains(line.BatchId))
-            .Join(db.Set<ConsignmentPackage>(), line => line.PackageId, package => package.Id, (line, package) => new { line.BatchId, package.ConsignmentId })
-            .Join(db.Consignments, row => row.ConsignmentId, consignment => consignment.Id, (row, consignment) => new { row.BatchId, Recipient = consignment.SentTo })
-            .ToListAsync(cancellationToken);
-        return passportRecipients.Concat(invoiceRecipients).Concat(consignmentRecipients)
-            .GroupBy(row => row.BatchId)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Select(row => row.Recipient).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList());
-    }
+    private static List<string> RecipientNames(List<OnwardDeliveries.OnwardRecipient> deliveries) =>
+        [.. deliveries
+            .Where(delivery => !delivery.Credited)
+            .SelectMany(delivery => delivery.BilledTo is { } billed ? new[] { delivery.Recipient, billed } : [delivery.Recipient])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Where the batch came from: its plant, source, supplier and purchase, and the batches either side of it.</summary>
     private static async Task<BatchTrace?> LoadOriginAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -294,7 +310,7 @@ internal static class TraceEndpoints
                 Plant = plant,
                 Stock = db.SeedStock
                     .Where(stock => stock.Id == batch.SeedStockId)
-                    .Select(stock => new { stock.SourceReference, stock.SupplierId })
+                    .Select(stock => new { stock.SourceReference, stock.SupplierId, stock.PhytosanitaryCertificateNumber, stock.PhytosanitaryCertificateDate, stock.SupplierPassportAskedOn, stock.SupplierPassportAskedNote })
                     .FirstOrDefault(),
                 Purchase = db.PurchaseLines
                     .Where(line => line.Id == batch.PurchaseLineId)
@@ -316,34 +332,18 @@ internal static class TraceEndpoints
         var (parentLink, childrenLinks) = await LoadRelatedBatchesAsync(id, origin.Batch, db, cancellationToken);
 
         return new BatchTrace(
-            origin.Batch.Id,
-            origin.Batch.TraceabilityCode,
+            origin.Batch.Id, origin.Batch.TraceabilityCode,
             new TracePlant(origin.Plant.Id, origin.Plant.CommonName, origin.Plant.Variety, origin.Plant.BotanicalName, origin.Plant.XylellaHost),
-            origin.Batch.Source,
-            sourceReference,
-            origin.Batch.MotherPlant,
-            origin.Batch.OriginCountry,
-            origin.Batch.SowBy,
-            origin.Batch.MotherPlantId is { } motherId
-                ? new TraceMother(motherId, origin.Batch.MotherPlant ?? string.Empty, origin.Batch.CuttingsRound ?? 0)
-                : null,
-            origin.Batch.SownAs,
-            origin.Batch.SownAmount,
-            origin.Batch.PacketShare,
-            origin.Batch.PacketSays,
-            origin.Batch.CreatedAt,
-            supplier,
-            origin.Purchase,
-            parentLink,
-            childrenLinks,
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            new TraceTotals(0, 0, 0),
-            origin.Batch.Purpose);
+            origin.Batch.Source, sourceReference, origin.Batch.MotherPlant, origin.Batch.OriginCountry, origin.Batch.SowBy,
+            origin.Batch.MotherPlantId is { } motherId ? new TraceMother(motherId, origin.Batch.MotherPlant ?? string.Empty, origin.Batch.CuttingsRound ?? 0) : null,
+            origin.Batch.SownAs, origin.Batch.SownAmount, origin.Batch.PacketShare, origin.Batch.PacketSays,
+            origin.Batch.CreatedAt, supplier, origin.Purchase, parentLink, childrenLinks,
+            [], [], [], [], [], [], new TraceTotals(0, 0, 0), origin.Batch.Purpose,
+            PhytosanitaryCertificateNumber: origin.Batch.PhytosanitaryCertificateNumber ?? origin.Stock?.PhytosanitaryCertificateNumber,
+            PhytosanitaryCertificateDate: origin.Batch.PhytosanitaryCertificateDate ?? origin.Stock?.PhytosanitaryCertificateDate,
+            SupplierPassportAskedOn: origin.Batch.SupplierPassportAskedOn ?? origin.Stock?.SupplierPassportAskedOn,
+            SupplierPassportAskedNote: origin.Batch.SupplierPassportAskedNote ?? origin.Stock?.SupplierPassportAskedNote,
+            CertificateChanges: await RecordCorrections.CertificateChangesAsync(id, origin.Batch.SeedStockId, db, cancellationToken));
     }
 
     private static Task<TraceSupplier?> LoadSupplierAsync(Guid? batchSupplierId, Guid? stockSupplierId, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -397,7 +397,9 @@ internal static class TraceEndpoints
                 passport.PartB,
                 passport.PartC,
                 passport.PartD,
-                passport.OriginRule))
+                passport.OriginRule,
+                passport.VoidedOn,
+                passport.VoidReason))
             .ToListAsync(cancellationToken);
 
     private static async Task<List<TraceCorrection>> LoadCorrectionsAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -491,7 +493,7 @@ internal static class TraceEndpoints
             .AsNoTracking()
             .Where(container => named.Contains(container.Id))
             .ToDictionaryAsync(container => container.Id, cancellationToken);
-        var rows = (await store.GetStockAsync(cancellationToken)).Where(row => row.BatchId == id).ToList();
+        var rows = await store.GetStockForBatchesAsync([id], cancellationToken);
         var stock = rows.ToDictionary(row => row.ContainerId, row => row.Quantity);
         var notCounted = rows.Where(row => row.NotCounted).Select(row => row.ContainerId).ToHashSet();
         var placements = await store.GetPlacementsAsync(containerIds, cancellationToken);
@@ -606,7 +608,7 @@ internal static class TraceEndpoints
 
     private sealed record StandingEvent(Guid Id, EventType Type, DateTimeOffset At, Guid? ContainerId, Guid? LocationId, string Payload, string? RecordedBy, DateTimeOffset RecordedAt, bool Corrected);
 
-    internal sealed record TraceMatch(Guid BatchId, string TraceabilityCode, string CommonName, string? Variety, BatchSource Source, DateTimeOffset StartedAt);
+    internal sealed record TraceMatch(Guid BatchId, string TraceabilityCode, string CommonName, string? Variety, BatchSource Source, DateTimeOffset? StartedAt, bool StartDateUnknown = false);
 
     internal sealed record TracePlant(Guid Id, string CommonName, string? Variety, string? BotanicalName, bool? XylellaHost);
 
@@ -655,13 +657,15 @@ internal static class TraceEndpoints
     /// <param name="Round">Which batch of cuttings from the mother this is: 1 for the first.</param>
     internal sealed record TraceMother(Guid Id, string Name, int Round);
 
-    internal sealed record TraceIssued(Guid Id, DateOnly IssuedOn, int Quantity, string IssuedTo, string LabelCode, string PartA, string PartB, string PartC, string PartD, string OriginRule);
+    internal sealed record TraceIssued(Guid Id, DateOnly IssuedOn, int Quantity, string IssuedTo, string LabelCode, string PartA, string PartB, string PartC, string PartD, string OriginRule, DateOnly? VoidedOn = null, string? VoidReason = null);
 
     private sealed record CorrectedValue(string? Before, string? After);
 
     /// <param name="Field">What was corrected, such as "Country of origin". "Started" values are moments in ISO 8601.</param>
     internal sealed record TraceCorrection(DateTimeOffset ChangedAt, string? ChangedBy, string Field, string? Before, string? After);
 
+    /// <param name="CertificateChanges">Phytosanitary certificates replaced or taken off, for the batch or the packet it was sown from.</param>
+    /// <param name="Deliveries">Everyone sent plants of this batch, one line for each delivery, with or without a passport.</param>
     internal sealed record BatchTrace(
         Guid Id,
         string TraceabilityCode,
@@ -676,7 +680,7 @@ internal static class TraceEndpoints
         decimal? SownAmount,
         PacketShare? PacketShare,
         string? PacketSays,
-        DateTimeOffset StartedAt,
+        DateTimeOffset? StartedAt,
         TraceSupplier? Supplier,
         TracePurchase? Purchase,
         TraceBatchLink? Parent,
@@ -689,5 +693,12 @@ internal static class TraceEndpoints
         IReadOnlyList<TraceSale> Sales,
         TraceTotals Totals,
         BatchPurpose Purpose = BatchPurpose.ForSale,
-        IReadOnlyList<TraceDescendant>? Descendants = null);
+        IReadOnlyList<TraceDescendant>? Descendants = null,
+        string? PhytosanitaryCertificateNumber = null,
+        DateOnly? PhytosanitaryCertificateDate = null,
+        DateOnly? SupplierPassportAskedOn = null,
+        string? SupplierPassportAskedNote = null,
+        bool StartDateUnknown = false,
+        IReadOnlyList<OnwardDeliveries.OnwardRecipient>? Deliveries = null,
+        IReadOnlyList<RecordCorrections.CertificateChange>? CertificateChanges = null);
 }

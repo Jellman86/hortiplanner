@@ -1,6 +1,6 @@
 <script lang="ts">
   import { seedPlaces } from "../../lib/places";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import FormFooter from "../FormFooter.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Check from "@lucide/svelte/icons/check";
   import FileUp from "@lucide/svelte/icons/file-up";
@@ -18,6 +18,7 @@
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
+  import { i18n } from "../../lib/i18n";
   import { groupedLineWarning } from "../../lib/groupedLineWarning";
   import {
     draftFormLines,
@@ -27,7 +28,10 @@
     type ReadNotice,
   } from "../../lib/invoiceDraft";
   import type { LifecycleRef } from "../../lib/lifecycles";
-  import { purchaseLineKinds } from "../../lib/purchaseLines";
+  import {
+    purchaseLineKindLabel,
+    purchaseLineKinds,
+  } from "../../lib/purchaseLines";
   import {
     lineVat,
     pence,
@@ -42,6 +46,10 @@
     seedStockPrefill,
   } from "../../lib/seedStock";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { onStepChange, stepOf } from "../../lib/steps";
+  import { listWords } from "../../lib/familyTree";
+  import { createWizardHistory } from "../../lib/wizardHistory";
+  import LoadError from "../LoadError.svelte";
   import {
     prepareReceiptFile,
     readInvoice as sendInvoice,
@@ -97,16 +105,33 @@
     onComplete: (ref: LifecycleRef | null, notice: string) => Promise<void>;
   } = $props();
 
-  const steps = [
-    "Origin & invoice",
-    "Match & store",
-    "Sow or store",
-    "Live timeline",
-  ];
+  const steps = $derived([
+    i18n.m.production.newWizard.steps.origin,
+    i18n.m.production.newWizard.steps.match,
+    i18n.m.production.newWizard.steps.sowOrStore,
+    i18n.m.production.newWizard.steps.batchPage,
+  ]);
 
   const canUsePurchases = $derived(isOwner && isOn("Purchases"));
 
   let step = $state<1 | 2 | 3>(1);
+  const wizardHistory = createWizardHistory<1 | 2 | 3>({
+    stepKey: "lifecycleStep",
+    trailKey: "lifecycleTrail",
+    initialStep: 1,
+  });
+
+  function pushWizardStep(next: 1 | 2 | 3) {
+    step = next;
+    wizardHistory.push(next);
+  }
+
+  function jumpToWizardStep(target: 1 | 2 | 3) {
+    const mode = wizardHistory.jumpTo(target, step);
+    if (mode !== "history") {
+      step = target;
+    }
+  }
   // svelte-ignore state_referenced_locally
   let originMode = $state<OriginMode>(
     isOwner && isOn("Purchases") ? "upload" : "no-invoice",
@@ -114,6 +139,7 @@
   let problem = $state("");
   let notice = $state("");
   let busy = $state(false);
+  let headingEl = $state<HTMLHeadingElement | null>(null);
 
   $effect(() => {
     if (!canUsePurchases && originMode !== "no-invoice") {
@@ -179,6 +205,14 @@
 
   // Step 3: Sow now state
   let sowingTarget = $state<BatchPrefill | null>(null);
+  /** Whether this part of the wizard already ends with its own way out, so it isn't offered twice. */
+  const stepHasItsOwnWayOut = $derived(
+    step === 1
+      ? createdPurchaseId !== null ||
+          (originMode === "upload" && canUsePurchases && showInvoiceForm) ||
+          (originMode === "no-invoice" && noInvoiceKind === "seed")
+      : step === 2 || sowingTarget !== null,
+  );
   let sowingLifecycleRef = $state<LifecycleRef | null>(null);
   let selectedStockIndex = $state(0);
 
@@ -281,11 +315,15 @@
     controller?.abort();
   }
 
+  let lookupsFailed = $state<
+    Array<"suppliers" | "plants" | "places" | "supplierInvoices">
+  >([]);
+
   async function loadVatRates() {
     if (!canUsePurchases) return;
     try {
-      const { data } = await api.GET("/api/settings/vat-rates");
-      if (!data) {
+      const { data, response } = await api.GET("/api/settings/vat-rates");
+      if (!response.ok || !data) {
         ratesKnown = false;
         return;
       }
@@ -305,21 +343,69 @@
     }
   }
 
-  onMount(async () => {
+  async function loadInitialLookups() {
     const [supRes, plantRes, locRes, purRes] = await Promise.all([
-      api.GET("/api/suppliers"),
-      api.GET("/api/plants"),
-      api.GET("/api/locations"),
+      api.GET("/api/suppliers").catch(() => null),
+      api.GET("/api/plants").catch(() => null),
+      api.GET("/api/locations").catch(() => null),
       canUsePurchases
-        ? api.GET("/api/purchases")
-        : Promise.resolve({ data: [] }),
+        ? api.GET("/api/purchases").catch(() => null)
+        : Promise.resolve({
+            data: [] as Schemas["PurchaseResponse"][],
+            response: { ok: true },
+          }),
       loadVatRates(),
     ]);
-    suppliers = (supRes.data ?? []).filter((s) => !s.archived);
-    plants = (plantRes.data ?? []).filter((p) => !p.archived);
-    locations = (locRes.data ?? []).filter((l) => !l.archived);
-    existingPurchases = purRes.data ?? [];
+    const missing: Array<
+      "suppliers" | "plants" | "places" | "supplierInvoices"
+    > = [];
+    if (supRes?.response.ok && supRes.data) {
+      suppliers = supRes.data.filter((s) => !s.archived);
+    } else {
+      missing.push("suppliers");
+    }
+    if (plantRes?.response.ok && plantRes.data) {
+      plants = plantRes.data.filter((p) => !p.archived);
+    } else {
+      missing.push("plants");
+    }
+    if (locRes?.response.ok && locRes.data) {
+      locations = locRes.data.filter((l) => !l.archived);
+    } else {
+      missing.push("places");
+    }
+    if (canUsePurchases) {
+      if (purRes?.response.ok && purRes.data) {
+        existingPurchases = purRes.data;
+      } else {
+        missing.push("supplierInvoices");
+      }
+    }
+    lookupsFailed = missing;
+  }
+
+  onMount(() => {
+    headingEl?.focus();
+    void loadInitialLookups();
   });
+
+  onMount(() =>
+    onStepChange(() => {
+      if (stepOf<string>("lifecycleView") !== "wizard") return;
+      const kept = wizardHistory.readStep(1);
+      if (kept === 1 && canReturnToStep1) {
+        step = 1;
+        sowingTarget = null;
+        problem = "";
+      } else if (kept === 2 && stockDrafts.length > 0) {
+        step = 2;
+        sowingTarget = null;
+        problem = "";
+      } else if (kept === 3) {
+        step = 3;
+      }
+    }),
+  );
 
   onDestroy(() => {
     cancelRead();
@@ -362,12 +448,10 @@
           pendingFile = prepared;
           showInvoiceForm = true;
           problem =
-            result.reason ||
-            "That invoice could not be read automatically. Enter the details below and the file will still be attached.";
+            result.reason || i18n.m.production.newWizard.readFailedInitial;
         } else {
           problem =
-            result.reason ||
-            "That replacement file could not be read. Your previous invoice details have been kept.";
+            result.reason || i18n.m.production.newWizard.readFailedReplacement;
         }
         return;
       }
@@ -439,11 +523,9 @@
       if (stale() || controller.signal.aborted) return;
       if (!showInvoiceForm) {
         showInvoiceForm = true;
-        problem =
-          "That invoice file could not be read. You can enter the invoice details below instead.";
+        problem = i18n.m.production.newWizard.readFailedExceptionInitial;
       } else {
-        problem =
-          "That replacement file could not be read. Your previous invoice details have been kept.";
+        problem = i18n.m.production.newWizard.readFailedReplacement;
       }
     } finally {
       if (!stale()) {
@@ -475,7 +557,7 @@
         plantId: stock.plantId ?? "",
         archivedPlantName:
           hasPlant && !plantIsActive
-            ? (stock.plantName ?? "Archived plant")
+            ? (stock.plantName ?? i18n.m.production.newWizard.archivedPlant)
             : null,
         locationId: stock.locationId ?? "",
         lot: stock.sourceReference ?? "",
@@ -519,8 +601,9 @@
       .map((line, index) => ({ line, vatText: lineVats[index] ?? "" }))
       .filter(({ line }) => line.description.trim() !== "");
 
+    const w = i18n.m.production.newWizard;
     if (indexedLines.length === 0) {
-      problem = "Please add at least one invoice line with a description.";
+      problem = w.needOneLineError;
       return;
     }
 
@@ -539,7 +622,9 @@
       if (rawQty !== "") {
         const parsedQty = Number(rawQty);
         if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-          problem = `Please enter a quantity greater than zero for "${line.description.trim()}", or leave it blank.`;
+          problem = i18n.t(w.invalidQuantityError, {
+            description: line.description.trim(),
+          });
           return;
         }
         qty = parsedQty;
@@ -548,14 +633,18 @@
       const rawNet = line.net.trim();
       const netInPence = rawNet === "" ? 0 : pence(rawNet);
       if (netInPence === null || netInPence < 0) {
-        problem = `Please enter a valid cost before VAT for "${line.description.trim()}".`;
+        problem = i18n.t(w.invalidNetError, {
+          description: line.description.trim(),
+        });
         return;
       }
 
       const rawVat = vatText.trim();
       const vatInPence = rawVat === "" ? 0 : pence(rawVat);
       if (vatInPence === null || vatInPence < 0) {
-        problem = `Please enter a valid VAT amount for "${line.description.trim()}".`;
+        problem = i18n.t(w.invalidVatError, {
+          description: line.description.trim(),
+        });
         return;
       }
 
@@ -577,8 +666,7 @@
           if (!resolvedSupplierId) {
             const name = newSupplierName.trim();
             if (!name) {
-              problem =
-                "Please choose a supplier or enter a new supplier name.";
+              problem = w.needSupplierError;
               return;
             }
             const createdSup = await api.POST("/api/suppliers", {
@@ -598,14 +686,19 @@
               },
             });
             if (!createdSup.response.ok || !createdSup.data?.id) {
-              problem =
-                "That supplier could not be added. Check the name and try again.";
+              problem = w.supplierAddFailed;
               return;
             }
             resolvedSupplierId = createdSup.data.id;
             supplierId = resolvedSupplierId;
             const supRefresh = await api.GET("/api/suppliers");
-            suppliers = (supRefresh.data ?? []).filter((s) => !s.archived);
+            if (supRefresh.response.ok && supRefresh.data) {
+              suppliers = supRefresh.data.filter((s) => !s.archived);
+            } else {
+              lookupsFailed = [
+                ...new Set([...lookupsFailed, "suppliers" as const]),
+              ];
+            }
           }
 
           const created = await api.POST("/api/purchases", {
@@ -619,8 +712,7 @@
             },
           });
           if (!created.response.ok || !created.data?.id) {
-            problem =
-              "That supplier invoice could not be saved. Please check the date, amounts and lines.";
+            problem = w.invoiceSaveFailed;
             return;
           }
 
@@ -639,12 +731,10 @@
                 },
               );
               if (!upload.ok) {
-                receiptWarning =
-                  "The invoice was saved, but the receipt file could not be attached. You can upload it from Buying later.";
+                receiptWarning = w.receiptAttachFailed;
               }
             } catch {
-              receiptWarning =
-                "The invoice was saved, but the receipt file could not be attached. You can upload it from Buying later.";
+              receiptWarning = w.receiptAttachFailed;
             }
           }
 
@@ -683,6 +773,7 @@
     supId: string,
     receiptWarning = "",
   ) {
+    const w = i18n.m.production.newWizard;
     const [stocksRes, purchaseRes] = await Promise.all([
       api.GET("/api/seed-stock", { params: { query: { purchaseId } } }),
       api.GET("/api/purchases/{id}", { params: { path: { id: purchaseId } } }),
@@ -693,8 +784,8 @@
       !purchaseRes.data
     ) {
       problem = receiptWarning
-        ? `${receiptWarning} The invoice's lines could not be loaded just now, so please try continuing again.`
-        : "The invoice was saved, but its seed stock and lines could not be loaded just now. Please try continuing again.";
+        ? i18n.t(w.loadStep2AfterReceiptWarn, { warning: receiptWarning })
+        : w.loadStep2Failed;
       return;
     }
 
@@ -724,7 +815,7 @@
     if (stocks.length > 0) {
       stockDrafts = buildStockDrafts(stocks);
       selectedStockIndex = 0;
-      step = 2;
+      pushWizardStep(2);
       return;
     }
 
@@ -732,7 +823,7 @@
       stockDrafts = [];
       sowingTarget = savedPlantPrefills[0];
       sowingLifecycleRef = null;
-      step = 3;
+      pushWizardStep(3);
       return;
     }
 
@@ -740,26 +831,25 @@
       stockDrafts = [];
       sowingTarget = null;
       sowingLifecycleRef = null;
-      step = 3;
+      pushWizardStep(3);
       return;
     }
 
     if (allPlantLines.length > 0) {
-      problem =
-        receiptWarning ||
-        "All plant lines on that invoice already have batches started.";
+      problem = receiptWarning || w.allPlantLinesStarted;
       return;
     }
 
     const doneMessage = receiptWarning
-      ? `${receiptWarning} Add a Seed or Plants line to track it in Production.`
-      : "Invoice saved. Add a Seed or Plants line to track it in Production.";
+      ? i18n.t(w.invoiceSavedNoLinesAfterWarn, { warning: receiptWarning })
+      : w.invoiceSavedNoLines;
     await onComplete(null, doneMessage);
   }
 
   async function createNoInvoiceSeedStock(event: SubmitEvent) {
     event.preventDefault();
     problem = "";
+    const w = i18n.m.production.newWizard;
 
     // If this wizard already created the seed stock lot, reopen Step 2 without duplicating it.
     if (createdNoInvoiceStockId) {
@@ -770,10 +860,12 @@
             const detailRes = await api.GET("/api/seed-stock/{id}", {
               params: { path: { id: createdNoInvoiceStockId! } },
             });
-            if (detailRes.data?.item) {
+            if (detailRes.response.ok && detailRes.data?.item) {
               stockDrafts = buildStockDrafts([detailRes.data.item]);
               selectedStockIndex = 0;
-              step = 2;
+              pushWizardStep(2);
+            } else {
+              problem = w.seedReloadFailed;
             }
           },
           (msg) => (problem = msg),
@@ -786,11 +878,11 @@
 
     const amount = Number.parseFloat(quickAmount.trim());
     if (!quickDesc.trim()) {
-      problem = "Please describe the seed packet or variety.";
+      problem = w.describeSeedError;
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      problem = "Please enter an amount greater than zero.";
+      problem = w.positiveAmountError;
       return;
     }
 
@@ -818,21 +910,21 @@
             },
           });
           if (!created.response.ok || !created.data?.id) {
-            problem = "That seed stock item could not be saved.";
+            problem = w.seedSaveFailed;
             return;
           }
           createdNoInvoiceStockId = created.data.id;
           const detailRes = await api.GET("/api/seed-stock/{id}", {
             params: { path: { id: created.data.id } },
           });
-          if (detailRes.data?.item) {
+          if (detailRes.response.ok && detailRes.data?.item) {
             stockDrafts = buildStockDrafts([detailRes.data.item]);
             selectedStockIndex = 0;
-            step = 2;
+            pushWizardStep(2);
           } else {
             await onComplete(
               { kind: "seed-stock", id: created.data.id },
-              "Seed stock added to Production.",
+              w.seedAddedNotice,
             );
           }
         },
@@ -854,13 +946,14 @@
       source,
     };
     sowingLifecycleRef = null;
-    step = 3;
+    pushWizardStep(3);
   }
 
   async function createInlinePlant(index: number) {
+    const w = i18n.m.production.newWizard;
     const draft = stockDrafts[index];
     if (!draft.newCommonName.trim()) {
-      problem = "Please enter a common name for the new plant.";
+      problem = w.commonNameRequired;
       return;
     }
     busy = true;
@@ -883,17 +976,21 @@
             },
           });
           if (!res.response.ok || !res.data?.id) {
-            problem = "That plant could not be added (it may already exist).";
+            problem = w.plantAddFailed;
             return;
           }
           const refreshed = await api.GET("/api/plants");
-          plants = (refreshed.data ?? []).filter((p) => !p.archived);
+          if (refreshed.response.ok && refreshed.data) {
+            plants = refreshed.data.filter((p) => !p.archived);
+          } else {
+            lookupsFailed = [...new Set([...lookupsFailed, "plants" as const])];
+          }
           draft.plantId = res.data.id;
           draft.addingPlant = false;
           draft.newCommonName = "";
           draft.newVariety = "";
           draft.newBotanical = "";
-          notice = "Added the new plant and matched it to this seed stock.";
+          notice = w.plantAddedAndMatched;
         },
         (msg) => (problem = msg),
       );
@@ -904,6 +1001,7 @@
 
   async function saveMatchesAndAdvance(event: SubmitEvent) {
     event.preventDefault();
+    const w = i18n.m.production.newWizard;
     busy = true;
     problem = "";
     try {
@@ -940,18 +1038,23 @@
               },
             });
             if (!res.response.ok) {
-              problem = `Could not save ${s.description}. Check the fields and try again.`;
+              problem = i18n.t(w.saveMatchFailed, {
+                description: s.description,
+              });
               return;
             }
             const updated = await api.GET("/api/seed-stock/{id}", {
               params: { path: { id: s.id } },
             });
-            if (updated.data?.item) {
+            if (updated.response.ok && updated.data?.item) {
               draft.stock = updated.data.item;
+            } else {
+              problem = w.refreshMatchFailed;
+              return;
             }
           }
           sowingTarget = null;
-          step = 3;
+          pushWizardStep(3);
         },
         (msg) => (problem = msg),
       );
@@ -988,9 +1091,10 @@
       : null;
     await onComplete(
       ref,
-      stockDrafts.length > 1
-        ? `Saved ${stockDrafts.length} seed stock lifecycles in the seed store.`
-        : "Lifecycle saved in the seed store.",
+      i18n.plural(
+        i18n.m.production.newWizard.savedMultipleSeedPackets,
+        Math.max(1, stockDrafts.length),
+      ),
     );
   }
 
@@ -1003,30 +1107,40 @@
 
 <section
   class="card stack new-lifecycle-wizard"
-  aria-label="New plant lifecycle"
+  aria-label={canUsePurchases
+    ? i18n.m.production.lifecycles.addInvoiceOrSeed
+    : i18n.m.production.lifecycles.addSeedOrBatch}
 >
-  <div class="row wizard-top">
-    <div>
-      <h2>New plant lifecycle</h2>
-      <p class="muted">
-        Start from a supplier invoice to keep your UK Plant Passport records
-        complete, or log cuttings and saved seed directly.
-      </p>
-    </div>
-    <button type="button" class="secondary compact-btn" onclick={onCancel}>
-      Cancel
-    </button>
+  <div class="wizard-intro">
+    <h1 tabindex="-1" bind:this={headingEl}>
+      {canUsePurchases
+        ? i18n.m.production.lifecycles.addInvoiceOrSeed
+        : i18n.m.production.lifecycles.addSeedOrBatch}
+    </h1>
+    <p class="muted">
+      {#if canUsePurchases}
+        {i18n.m.production.newWizard.introOwner}
+      {:else}
+        {i18n.m.production.newWizard.introStaff}
+      {/if}
+    </p>
   </div>
 
   <WizardSteps
     {steps}
     current={step}
-    label="New plant lifecycle steps"
+    label={canUsePurchases
+      ? i18n.m.production.newWizard.stepsLabelOwner
+      : i18n.m.production.newWizard.stepsLabelStaff}
     {busy}
     canVisit={(n) => n < step && !sowingTarget && (n > 1 || canReturnToStep1)}
     onSelect={(n) => {
-      if (n === 1 && canReturnToStep1) step = 1;
-      if (n === 2 && stockDrafts.length > 0) step = 2;
+      if (n === 1 && canReturnToStep1) {
+        jumpToWizardStep(1);
+      }
+      if (n === 2 && stockDrafts.length > 0) {
+        jumpToWizardStep(2);
+      }
     }}
   />
 
@@ -1036,6 +1150,19 @@
       <span>{notice}</span>
     </p>
   {/if}
+  {#if lookupsFailed.length > 0}
+    {@const missingText = listWords(
+      lookupsFailed.map((key) => i18n.m.production.newWizard.lookups[key]),
+    )}
+    <LoadError
+      message={i18n.plural(
+        i18n.m.production.newWizard.lookups.loadFailed,
+        lookupsFailed.length,
+        { missing: `${missingText[0].toUpperCase()}${missingText.slice(1)}` },
+      )}
+      onRetry={() => void loadInitialLookups()}
+    />
+  {/if}
   {#if problem}
     <p class="error-banner" role="alert">{problem}</p>
   {/if}
@@ -1043,11 +1170,9 @@
   {#if step === 1}
     {#if createdPurchaseId}
       <div class="card stack saved-retry-card">
-        <strong>Supplier invoice saved</strong>
+        <strong>{i18n.m.production.newWizard.invoiceSavedHeading}</strong>
         <p class="muted">
-          Your supplier invoice is already saved, so its details are locked to
-          avoid creating a duplicate. Try loading its seed stock and lines again
-          to continue to Step 2.
+          {i18n.m.production.newWizard.invoiceSavedRetryBody}
         </p>
         <div class="row">
           <button
@@ -1055,7 +1180,7 @@
             disabled={busy}
             onclick={() => void retryLoadCreatedPurchase()}
           >
-            Retry loading Step 2
+            {i18n.m.production.newWizard.retryLoadingStep2}
             <ArrowRight size={16} aria-hidden="true" />
           </button>
           <button
@@ -1064,17 +1189,18 @@
             disabled={busy}
             onclick={onCancel}
           >
-            Close wizard
+            {i18n.m.production.newWizard.backToProduction}
           </button>
         </div>
       </div>
     {:else}
-      <div
-        class="origin-options"
-        role="group"
-        aria-label="Choose how to start this lifecycle"
-      >
-        {#if canUsePurchases}
+      <!-- Staff have one way to start, so there is nothing to choose between. -->
+      {#if canUsePurchases}
+        <div
+          class="origin-options"
+          role="group"
+          aria-label={i18n.m.production.newWizard.chooseHowToStartLabel}
+        >
           <button
             type="button"
             class="secondary origin-option"
@@ -1082,10 +1208,9 @@
             onclick={() => (originMode = "upload")}
           >
             <FileUp size={18} aria-hidden="true" />
-            <strong>1. Upload supplier invoice</strong>
+            <strong>{i18n.m.production.newWizard.uploadOptionTitle}</strong>
             <span class="muted">
-              Upload a PDF or photo to read with AI or OCR, or type the invoice
-              in yourself.
+              {i18n.m.production.newWizard.uploadOptionBody}
             </span>
           </button>
           <button
@@ -1095,46 +1220,42 @@
             onclick={() => (originMode = "existing")}
           >
             <PackageOpen size={18} aria-hidden="true" />
-            <strong>2. Pick an existing invoice</strong>
+            <strong>{i18n.m.production.newWizard.existingOptionTitle}</strong>
             <span class="muted">
-              Choose a supplier invoice already saved under Buying and continue
-              its lifecycle.
+              {i18n.m.production.newWizard.existingOptionBody}
             </span>
           </button>
-        {/if}
-        <button
-          type="button"
-          class="secondary origin-option"
-          aria-pressed={originMode === "no-invoice"}
-          onclick={() => (originMode = "no-invoice")}
-        >
-          <Sprout size={18} aria-hidden="true" />
-          <strong>
-            {canUsePurchases
-              ? "3. Start without an invoice"
-              : "Start a crop or seed lot"}
-          </strong>
-          <span class="muted">
-            Log own cuttings, saved seed or an older packet. You can link an
-            invoice later.
-          </span>
-        </button>
-      </div>
+          <button
+            type="button"
+            class="secondary origin-option"
+            aria-pressed={originMode === "no-invoice"}
+            onclick={() => (originMode = "no-invoice")}
+          >
+            <Sprout size={18} aria-hidden="true" />
+            <strong>{i18n.m.production.newWizard.noInvoiceOptionTitle}</strong>
+            <span class="muted">
+              {i18n.m.production.newWizard.noInvoiceOptionBody}
+            </span>
+          </button>
+        </div>
+      {/if}
 
       {#if originMode === "upload" && canUsePurchases}
         <div class="upload-dropzone stack">
           <div>
-            <strong>Upload a supplier invoice PDF or photo</strong>
+            <strong>{i18n.m.production.newWizard.uploadDropzoneTitle}</strong>
             <p class="muted">
-              Reads the supplier, invoice reference, date, amounts, packet
-              counts and lot details for you to check.
+              {i18n.m.production.newWizard.uploadDropzoneBody}
+              {#if canReadWithAi}
+                {i18n.m.production.newWizard.uploadDropzoneAiNote}
+              {/if}
             </p>
           </div>
           <div class="row upload-actions">
             {#if canReadWithAi}
-              <label class="button-like primary-like">
+              <label class="button-like" class:primary-like={!showInvoiceForm}>
                 <Sparkles size={16} aria-hidden="true" />
-                <span>Upload &amp; read with AI</span>
+                <span>{i18n.m.production.newWizard.readWithAi}</span>
                 <input
                   type="file"
                   accept="application/pdf,image/*"
@@ -1144,10 +1265,15 @@
                 />
               </label>
             {/if}
-            <label class="button-like">
+            <label
+              class="button-like"
+              class:primary-like={!canReadWithAi && !showInvoiceForm}
+            >
               <ScanText size={16} aria-hidden="true" />
               <span>
-                {canReadWithAi ? "Read with OCR" : "Upload & read invoice"}
+                {canReadWithAi
+                  ? i18n.m.production.newWizard.readOnServer
+                  : i18n.m.production.newWizard.uploadAndRead}
               </span>
               <input
                 type="file"
@@ -1162,7 +1288,7 @@
               class="secondary compact-btn"
               onclick={() => (showInvoiceForm = true)}
             >
-              Enter invoice manually
+              {i18n.m.production.newWizard.typeYourself}
             </button>
           </div>
 
@@ -1208,9 +1334,11 @@
           <form class="stack wizard-form" onsubmit={saveInvoiceAndAdvance}>
             <div class="wizard-field-grid">
               <label>
-                Supplier
+                {i18n.m.production.lifecycles.supplierHeading}
                 <select bind:value={supplierId}>
-                  <option value="">New supplier…</option>
+                  <option value="">
+                    {i18n.m.production.newWizard.newSupplierOption}
+                  </option>
                   {#each suppliers as sup (sup.id)}
                     <option value={sup.id}>{sup.name}</option>
                   {/each}
@@ -1218,38 +1346,45 @@
               </label>
               {#if !supplierId}
                 <label>
-                  New supplier name
+                  {i18n.m.production.newWizard.newSupplierNameLabel}
                   <input
                     type="text"
                     bind:value={newSupplierName}
-                    placeholder="e.g. Simply Seed"
+                    placeholder={i18n.m.production.newWizard
+                      .newSupplierPlaceholder}
                     required
                   />
                 </label>
               {/if}
               <div>
-                <DayPicker bind:value={purchasedOn} label="Invoice date" />
+                <DayPicker
+                  bind:value={purchasedOn}
+                  label={i18n.m.production.newWizard.invoiceDateLabel}
+                />
               </div>
               <label>
-                Invoice reference
+                {i18n.m.production.newWizard.invoiceReferenceLabel}
                 <input
                   type="text"
                   bind:value={reference}
-                  placeholder="e.g. SS299422"
+                  placeholder={i18n.m.production.newWizard
+                    .invoiceReferencePlaceholder}
                 />
               </label>
             </div>
 
             <div class="stack">
               <div class="row wizard-top">
-                <strong>Invoice lines</strong>
+                <strong>
+                  {i18n.m.production.newWizard.invoiceLinesHeading}
+                </strong>
                 <button
                   type="button"
                   class="secondary compact-btn"
                   onclick={addDraftLine}
                 >
                   <Plus size={14} aria-hidden="true" />
-                  Add line
+                  {i18n.m.production.newWizard.addLine}
                 </button>
               </div>
               {#each draftLines as line, index (line.key)}
@@ -1260,24 +1395,27 @@
                 <div class="card wizard-line-card">
                   <div class="wizard-line-grid">
                     <label class="span-wide">
-                      Description
+                      {i18n.m.production.timeline.descriptionLabel}
                       <input
                         type="text"
                         bind:value={line.description}
-                        placeholder="e.g. Salvia Piccolo 100 seeds"
+                        placeholder={i18n.m.production.newWizard
+                          .lineDescriptionPlaceholder}
                         required
                       />
                     </label>
                     <label>
-                      Kind
+                      {i18n.m.production.newWizard.kindLabel}
                       <select bind:value={line.kind}>
                         {#each purchaseLineKinds as kind (kind)}
-                          <option value={kind}>{kind}</option>
+                          <option value={kind}>
+                            {purchaseLineKindLabel(kind)}
+                          </option>
                         {/each}
                       </select>
                     </label>
                     <label>
-                      Qty
+                      {i18n.m.production.newWizard.qtyLabel}
                       <input
                         type="text"
                         inputmode="decimal"
@@ -1285,7 +1423,7 @@
                       />
                     </label>
                     <label>
-                      Net (£)
+                      {i18n.m.production.newWizard.netPoundsLabel}
                       <input
                         type="text"
                         inputmode="decimal"
@@ -1295,7 +1433,7 @@
                     </label>
                     {#if ratesKnown !== false}
                       <label>
-                        VAT rate
+                        {i18n.m.production.timeline.vatRateLabel}
                         <select
                           value={line.vatRate}
                           onchange={(event) => {
@@ -1310,7 +1448,7 @@
                       </label>
                     {/if}
                     <label>
-                      VAT (£)
+                      {i18n.m.production.newWizard.vatPoundsLabel}
                       <input
                         type="text"
                         inputmode="decimal"
@@ -1345,7 +1483,7 @@
                         onclick={() => removeDraftLine(line.key)}
                       >
                         <Trash2 size={14} aria-hidden="true" />
-                        Remove line
+                        {i18n.m.production.newWizard.removeLine}
                       </button>
                     </div>
                   {/if}
@@ -1353,36 +1491,41 @@
               {/each}
             </div>
 
-            <div class="row wizard-footer">
-              <div class="stack tight">
-                <span class="muted">
-                  Total: {money(vatPreview.total)} (Net {money(vatPreview.net)} +
-                  VAT
-                  {money(vatTotalPreview)})
-                </span>
-                {#if totalsCheckSentence}
-                  <span class="muted">{totalsCheckSentence}</span>
-                {/if}
-              </div>
-              <button type="submit" disabled={busy || reading}>
-                Save invoice &amp; continue to Step 2
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </div>
+            <FormFooter
+              primaryType="submit"
+              primaryLabel={i18n.m.production.newWizard.saveAndContinue}
+              primaryDisabled={busy || reading}
+              cancelLabel={i18n.m.common.cancel}
+              {onCancel}
+              status={totalsCheckSentence
+                ? i18n.t(i18n.m.production.newWizard.totalFooterWithCheck, {
+                    total: money(vatPreview.total),
+                    net: money(vatPreview.net),
+                    vat: money(vatTotalPreview),
+                    check: totalsCheckSentence,
+                  })
+                : i18n.t(i18n.m.production.newWizard.totalFooter, {
+                    total: money(vatPreview.total),
+                    net: money(vatPreview.net),
+                    vat: money(vatTotalPreview),
+                  })}
+            />
           </form>
         {/if}
       {:else if originMode === "existing" && canUsePurchases}
         <div class="stack">
           <label>
-            Find an existing supplier invoice
+            {i18n.m.production.newWizard.findExistingLabel}
             <input
               type="search"
               bind:value={existingQuery}
-              placeholder="Search supplier, invoice ref, or item…"
+              placeholder={i18n.m.production.newWizard.findExistingPlaceholder}
             />
           </label>
           {#if filteredExisting.length === 0}
-            <p class="muted">No matching supplier invoices were found.</p>
+            <p class="muted">
+              {i18n.m.production.newWizard.noMatchingInvoices}
+            </p>
           {:else}
             <div class="stack existing-list">
               {#each filteredExisting as purchase (purchase.id)}
@@ -1398,8 +1541,10 @@
                       {dayLabel(purchase.purchasedOn)}
                       {#if purchase.reference}
                         · {purchase.reference}{/if}
-                      · {purchase.lines.length}
-                      {purchase.lines.length === 1 ? "line" : "lines"}
+                      · {i18n.plural(
+                        i18n.m.production.newWizard.invoiceLinesCount,
+                        purchase.lines.length,
+                      )}
                     </span>
                   </div>
                   <ArrowRight size={16} aria-hidden="true" />
@@ -1417,7 +1562,7 @@
               aria-pressed={noInvoiceKind === "seed"}
               onclick={() => (noInvoiceKind = "seed")}
             >
-              Add seed to seed store
+              {i18n.m.production.newWizard.addSeedToStoreBtn}
             </button>
             <button
               type="button"
@@ -1425,7 +1570,7 @@
               aria-pressed={noInvoiceKind === "batch"}
               onclick={() => (noInvoiceKind = "batch")}
             >
-              Start cuttings or a batch directly
+              {i18n.m.production.newWizard.startDirectlyBtn}
             </button>
           </div>
 
@@ -1433,18 +1578,21 @@
             <form class="stack wizard-form" onsubmit={createNoInvoiceSeedStock}>
               <div class="wizard-field-grid">
                 <label>
-                  Seed description
+                  {i18n.m.production.newWizard.seedDescriptionLabel}
                   <input
                     type="text"
                     bind:value={quickDesc}
-                    placeholder="e.g. Sweet Pea 'Matucana' saved seed"
+                    placeholder={i18n.m.production.newWizard
+                      .seedDescriptionPlaceholder}
                     required
                   />
                 </label>
                 <label>
-                  Plant (optional)
+                  {i18n.m.production.newWizard.plantOptionalLabel}
                   <select bind:value={quickPlantId}>
-                    <option value="">Match in Step 2</option>
+                    <option value="">
+                      {i18n.m.production.newWizard.matchInStep2}
+                    </option>
                     {#each plants as plant (plant.id)}
                       <option value={plant.id}>
                         {plantName(plant.commonName, plant.variety)}
@@ -1453,15 +1601,21 @@
                   </select>
                 </label>
                 <label>
-                  Unit
+                  {i18n.m.production.timeline.unitLabel}
                   <select bind:value={quickUnit}>
-                    <option value="Packets">Packets</option>
-                    <option value="Grams">Grams</option>
-                    <option value="Seeds">Seeds</option>
+                    <option value="Packets">
+                      {i18n.m.production.timeline.units.Packets}
+                    </option>
+                    <option value="Grams">
+                      {i18n.m.production.timeline.units.Grams}
+                    </option>
+                    <option value="Seeds">
+                      {i18n.m.production.timeline.units.Seeds}
+                    </option>
                   </select>
                 </label>
                 <label>
-                  Amount
+                  {i18n.m.production.newWizard.amountLabel}
                   <input
                     type="text"
                     inputmode="decimal"
@@ -1469,31 +1623,50 @@
                     required
                   />
                 </label>
-                <label>
-                  Lot reference
-                  <input type="text" bind:value={quickLot} />
-                </label>
-                <label>
-                  Origin country
-                  <select bind:value={quickOrigin}>
-                    {#each originCountries as country (country.code)}
-                      <option value={country.code}>
-                        {country.code} · {country.name}
-                      </option>
-                    {/each}
-                  </select>
-                </label>
               </div>
-              <div class="row wizard-footer">
-                <span class="muted">
-                  You can link a supplier invoice to this seed lot later at any
-                  time.
-                </span>
-                <button type="submit" disabled={busy}>
-                  Continue to Step 2
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
+              <div class="wizard-field-grid">
+                <div class="field-with-note">
+                  <label>
+                    {i18n.m.production.timeline.lotOrReferenceLabel}
+                    <input
+                      aria-describedby="quick-lot-note"
+                      type="text"
+                      bind:value={quickLot}
+                    />
+                  </label>
+                  <p class="muted" id="quick-lot-note">
+                    {i18n.m.production.newWizard.lotHelpNote}
+                  </p>
+                </div>
+                <div class="field-with-note">
+                  <label>
+                    {i18n.m.production.timeline.countryOfOriginLabel}
+                    <select
+                      aria-describedby="quick-origin-note"
+                      bind:value={quickOrigin}
+                    >
+                      {#each originCountries as country (country.code)}
+                        <option value={country.code}>
+                          {country.code} · {country.name}
+                        </option>
+                      {/each}
+                    </select>
+                  </label>
+                  <p class="muted" id="quick-origin-note">
+                    {i18n.m.production.newWizard.originHelpNote}
+                  </p>
+                </div>
               </div>
+              <FormFooter
+                primaryType="submit"
+                primaryLabel={i18n.m.production.newWizard.saveAndContinue}
+                primaryDisabled={busy}
+                cancelLabel={i18n.m.common.cancel}
+                {onCancel}
+                status={canUsePurchases
+                  ? i18n.m.production.newWizard.canLinkLaterNote
+                  : i18n.m.production.newWizard.willBeSavedInSeedStore}
+              />
             </form>
           {:else}
             <div class="origin-options">
@@ -1502,9 +1675,11 @@
                 class="secondary origin-option"
                 onclick={() => startNoInvoiceBatch("Cuttings")}
               >
-                <strong>Own cuttings from a mother plant</strong>
+                <strong>{i18n.m.production.newWizard.ownCuttingsTitle}</strong>
                 <span class="muted">
-                  Propagated on site. No purchase invoice is needed.
+                  {canUsePurchases
+                    ? i18n.m.production.newWizard.ownCuttingsOwner
+                    : i18n.m.production.newWizard.ownCuttingsStaff}
                 </span>
               </button>
               <button
@@ -1512,9 +1687,13 @@
                 class="secondary origin-option"
                 onclick={() => startNoInvoiceBatch("SeedLot")}
               >
-                <strong>Sow from seed straight away</strong>
+                <strong>
+                  {i18n.m.production.newWizard.sowStraightAwayTitle}
+                </strong>
                 <span class="muted">
-                  Start a batch now and link an invoice later if you have one.
+                  {canUsePurchases
+                    ? i18n.m.production.newWizard.sowStraightAwayOwner
+                    : i18n.m.production.newWizard.sowStraightAwayStaff}
                 </span>
               </button>
               <button
@@ -1522,9 +1701,11 @@
                 class="secondary origin-option"
                 onclick={() => startNoInvoiceBatch("BoughtIn")}
               >
-                <strong>Bought-in plugs or plants</strong>
+                <strong>{i18n.m.production.newWizard.boughtInTitle}</strong>
                 <span class="muted">
-                  Log bought-in plants now and link the invoice later.
+                  {canUsePurchases
+                    ? i18n.m.production.newWizard.boughtInOwner
+                    : i18n.m.production.newWizard.boughtInStaff}
                 </span>
               </button>
             </div>
@@ -1535,8 +1716,7 @@
   {:else if step === 2}
     <form class="stack" onsubmit={saveMatchesAndAdvance}>
       <p class="muted">
-        Match each seed lot to a plant in your catalogue and check its storage
-        place, lot reference and origin country.
+        {i18n.m.production.newWizard.step2Intro}
       </p>
 
       {#each stockDrafts as draft, i (draft.stock.id)}
@@ -1553,18 +1733,24 @@
               </p>
             </div>
             <span class="match-pill" class:matched={!!draft.plantId}>
-              {draft.plantId ? "Matched" : "Unmatched"}
+              {draft.plantId
+                ? i18n.m.production.newWizard.matched
+                : i18n.m.production.newWizard.unmatched}
             </span>
           </div>
 
           <div class="wizard-field-grid">
             <label>
-              Catalogue plant
+              {i18n.m.production.lifecycles.columns.plant}
               <select bind:value={draft.plantId}>
-                <option value="">Not matched yet</option>
+                <option value="">
+                  {i18n.m.production.newWizard.notMatchedYet}
+                </option>
                 {#if draft.archivedPlantName && draft.stock.plantId}
                   <option value={draft.stock.plantId}>
-                    {draft.archivedPlantName} (archived)
+                    {i18n.t(i18n.m.production.newWizard.archivedSuffix, {
+                      name: draft.archivedPlantName,
+                    })}
                   </option>
                 {/if}
                 {#each plants as plant (plant.id)}
@@ -1575,20 +1761,16 @@
               </select>
             </label>
             <label>
-              Storage place
+              {i18n.m.production.timeline.storagePlaceLabel}
               <select bind:value={draft.locationId}>
-                <option value="">Not set</option>
+                <option value="">{i18n.m.production.timeline.notSet}</option>
                 {#each seedPlaces(locations) as loc (loc.id)}
                   <option value={loc.id}>{loc.name}</option>
                 {/each}
               </select>
             </label>
             <label>
-              Lot reference
-              <input type="text" bind:value={draft.lot} />
-            </label>
-            <label>
-              Seeds per packet
+              {i18n.m.production.timeline.seedsPerPacketLabel}
               <input
                 type="text"
                 inputmode="numeric"
@@ -1596,19 +1778,42 @@
               />
             </label>
             <label>
-              Sow by
+              {i18n.m.production.newWizard.sowByLabel}
               <input type="date" bind:value={draft.sowBy} />
             </label>
-            <label>
-              Origin country
-              <select bind:value={draft.originCountry}>
-                {#each originCountries as country (country.code)}
-                  <option value={country.code}>
-                    {country.code} · {country.name}
-                  </option>
-                {/each}
-              </select>
-            </label>
+          </div>
+          <div class="wizard-field-grid">
+            <div class="field-with-note">
+              <label>
+                {i18n.m.production.timeline.lotOrReferenceLabel}
+                <input
+                  aria-describedby="lot-note-{draft.stock.id}"
+                  type="text"
+                  bind:value={draft.lot}
+                />
+              </label>
+              <p class="muted" id="lot-note-{draft.stock.id}">
+                {i18n.m.production.newWizard.lotHelpNote}
+              </p>
+            </div>
+            <div class="field-with-note">
+              <label>
+                {i18n.m.production.timeline.countryOfOriginLabel}
+                <select
+                  aria-describedby="origin-note-{draft.stock.id}"
+                  bind:value={draft.originCountry}
+                >
+                  {#each originCountries as country (country.code)}
+                    <option value={country.code}>
+                      {country.code} · {country.name}
+                    </option>
+                  {/each}
+                </select>
+              </label>
+              <p class="muted" id="origin-note-{draft.stock.id}">
+                {i18n.m.production.newWizard.originHelpNote}
+              </p>
+            </div>
           </div>
 
           {#if !draft.addingPlant}
@@ -1622,27 +1827,28 @@
                 }}
               >
                 <Plus size={14} aria-hidden="true" />
-                Plant not listed? Add new plant
+                {i18n.m.production.newWizard.addNewPlantBtn}
               </button>
             </div>
           {:else}
             <div class="card stack inline-plant-box">
-              <strong>Add new plant to catalogue</strong>
+              <strong>{i18n.m.production.newWizard.addNewPlantHeading}</strong>
               <div class="wizard-field-grid">
                 <label>
-                  Common name
+                  {i18n.m.production.newWizard.commonNameLabel}
                   <input type="text" bind:value={draft.newCommonName} />
                 </label>
                 <label>
-                  Variety (optional)
+                  {i18n.m.production.newWizard.varietyOptionalLabel}
                   <input type="text" bind:value={draft.newVariety} />
                 </label>
                 <label>
-                  Botanical name (for passports)
+                  {i18n.m.production.newWizard.botanicalForPassportsLabel}
                   <input
                     type="text"
                     bind:value={draft.newBotanical}
-                    placeholder="e.g. Salvia splendens"
+                    placeholder={i18n.m.production.newWizard
+                      .botanicalPlaceholder}
                   />
                 </label>
               </div>
@@ -1653,14 +1859,14 @@
                   disabled={busy}
                   onclick={() => void createInlinePlant(i)}
                 >
-                  Save &amp; match plant
+                  {i18n.m.production.newWizard.saveAndMatchPlant}
                 </button>
                 <button
                   type="button"
                   class="secondary compact-btn"
                   onclick={() => (draft.addingPlant = false)}
                 >
-                  Cancel
+                  {i18n.m.common.cancel}
                 </button>
               </div>
             </div>
@@ -1668,36 +1874,30 @@
         </div>
       {/each}
 
-      <div class="row wizard-footer">
-        {#if canReturnToStep1}
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => (step = 1)}
-            disabled={busy}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back to Step 1
-          </button>
-        {:else}
-          <span class="muted">
-            Your invoice and seed stock are saved. Continue to store or sow
-            them.
-          </span>
-        {/if}
-        <button type="submit" disabled={busy}>
-          Save &amp; continue to Step 3
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      </div>
+      <FormFooter
+        primaryType="submit"
+        primaryLabel={i18n.m.production.newWizard.saveAndContinue}
+        primaryDisabled={busy}
+        backLabel={canReturnToStep1
+          ? i18n.m.production.newWizard.backToStep1
+          : ""}
+        backDisabled={busy}
+        onBack={() => (step = 1)}
+        cancelLabel={i18n.m.common.cancel}
+        {onCancel}
+        status={canReturnToStep1
+          ? ""
+          : createdNoInvoiceStockId
+            ? i18n.m.production.newWizard.step2SavedSeedStatus
+            : i18n.m.production.newWizard.step2SavedInvoiceStatus}
+      />
     </form>
   {:else if step === 3}
     {#if sowingTarget}
       <div class="stack">
         <div class="row wizard-top">
           <p class="muted">
-            Start a batch straight away. When you save, its live timeline opens
-            automatically.
+            {i18n.m.production.newWizard.step3StartImmediately}
           </p>
           {#if stockDrafts.length > 0 || savedPlantPrefills.length > 1}
             <button
@@ -1706,8 +1906,8 @@
               onclick={() => (sowingTarget = null)}
             >
               {stockDrafts.length > 0
-                ? "Choose another option"
-                : "Choose a different plant line"}
+                ? i18n.m.production.newWizard.chooseAnotherOption
+                : i18n.m.production.newWizard.chooseDifferentPlantLine}
             </button>
           {/if}
         </div>
@@ -1730,23 +1930,25 @@
     {:else if stockDrafts.length > 0}
       <div class="card stack growing-choice-card">
         <div>
-          <h3>Store or start growing now?</h3>
+          <h3>{i18n.m.production.newWizard.storeOrGrowHeading}</h3>
           <p class="muted">
-            Keep these packets safely in the seed store to sow later, or sow
-            your first tray right now inside this wizard.
+            {i18n.m.production.newWizard.storeOrGrowBody}
           </p>
         </div>
 
         {#if stockDrafts.length > 1}
           <label>
-            Seed lot to sow or open
+            {i18n.m.production.newWizard.seedLotSelectLabel}
             <select bind:value={selectedStockIndex}>
               {#each stockDrafts as draft, i (draft.stock.id)}
                 <option value={i}>
-                  {draft.stock.plantName ?? draft.stock.description} ({formatSeedAmount(
-                    draft.stock.remainingAmount,
-                    draft.stock.unit,
-                  )} left)
+                  {i18n.t(i18n.m.production.newWizard.seedLotOptionLeft, {
+                    name: draft.stock.plantName ?? draft.stock.description,
+                    amount: formatSeedAmount(
+                      draft.stock.remainingAmount,
+                      draft.stock.unit,
+                    ),
+                  })}
                 </option>
               {/each}
             </select>
@@ -1760,10 +1962,9 @@
             onclick={() => void finishInSeedStore()}
           >
             <PackageOpen size={18} aria-hidden="true" />
-            <strong>Keep in seed store</strong>
+            <strong>{i18n.m.production.newWizard.keepInSeedStoreTitle}</strong>
             <span class="muted">
-              Save this lot in your seed store and open its timeline so you can
-              sow from it later.
+              {i18n.m.production.newWizard.keepInSeedStoreBody}
             </span>
           </button>
           <button
@@ -1773,14 +1974,12 @@
             onclick={startSowingSelectedStock}
           >
             <Sprout size={18} aria-hidden="true" />
-            <strong>Sow a tray now</strong>
+            <strong>{i18n.m.production.newWizard.sowTrayNowTitle}</strong>
             <span class="muted">
               {#if selectedStockCanSow}
-                Record how much seed you sow, the tray and where it is going,
-                then open the live timeline.
+                {i18n.m.production.newWizard.sowTrayNowBody}
               {:else}
-                This seed lot has no seed left to sow. Open its timeline in the
-                seed store instead.
+                {i18n.m.production.newWizard.sowTrayNoneLeftBody}
               {/if}
             </span>
           </button>
@@ -1788,10 +1987,10 @@
 
         {#if savedPlantPrefills.length > 0}
           <div class="card stack mixed-plant-box">
-            <strong>This invoice also includes bought-in plants</strong>
+            <strong>{i18n.m.production.newWizard.mixedInvoiceHeading}</strong>
             {#if savedPlantPrefills.length > 1}
               <label>
-                Plant line to start
+                {i18n.m.production.newWizard.plantLineToStartLabel}
                 <select bind:value={selectedPlantIndex}>
                   {#each savedPlantPrefills as plantLine, i (plantLine.purchaseLineId ?? i)}
                     <option value={i}>
@@ -1808,8 +2007,10 @@
                 onclick={startSelectedPlantLine}
               >
                 <Sprout size={16} aria-hidden="true" />
-                Start batch for {savedPlantPrefills[selectedPlantIndex]
-                  ?.description}
+                {i18n.t(i18n.m.production.newWizard.startBatchForLine, {
+                  description:
+                    savedPlantPrefills[selectedPlantIndex]?.description ?? "",
+                })}
               </button>
             </div>
           </div>
@@ -1817,17 +2018,16 @@
 
         {#if savedPurchaseId}
           <p class="muted">
-            Linked automatically to your saved supplier invoice for UK Plant
-            Passport records.
+            {i18n.m.production.newWizard.linkedForPassportsNote}
           </p>
         {/if}
       </div>
     {:else if savedPlantPrefills.length > 0}
       <div class="card stack growing-choice-card">
         <div>
-          <h3>Choose a plant line from this invoice</h3>
+          <h3>{i18n.m.production.newWizard.choosePlantLineHeading}</h3>
           <p class="muted">
-            Pick which unstarted plant line you want to log as a new batch now.
+            {i18n.m.production.newWizard.choosePlantLineBody}
           </p>
         </div>
         <div class="stack existing-list">
@@ -1842,7 +2042,11 @@
             >
               <div>
                 <strong>{plantLine.description}</strong>
-                <span class="muted">Quantity {plantLine.quantity}</span>
+                <span class="muted">
+                  {i18n.t(i18n.m.production.newWizard.quantityValue, {
+                    count: plantLine.quantity,
+                  })}
+                </span>
               </div>
               <ArrowRight size={16} aria-hidden="true" />
             </button>
@@ -1850,6 +2054,16 @@
         </div>
       </div>
     {/if}
+  {/if}
+
+  {#if !stepHasItsOwnWayOut}
+    <FormFooter
+      cancelLabel={step === 1
+        ? i18n.m.common.cancel
+        : i18n.m.production.newWizard.backToProduction}
+      {onCancel}
+      quiet
+    />
   {/if}
 </section>
 
@@ -1865,11 +2079,12 @@
     gap: 0.65rem;
   }
 
-  .wizard-top h2,
+  .wizard-intro h1,
   .growing-choice-card h3 {
     margin: 0;
   }
 
+  .wizard-intro p,
   .wizard-top p,
   .growing-choice-card p {
     margin: 0.2rem 0 0;
@@ -1877,7 +2092,7 @@
 
   .origin-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: 0.7rem;
   }
 
@@ -1890,6 +2105,10 @@
     padding: 0.9rem 1rem;
     min-height: 0;
     height: 100%;
+  }
+
+  .origin-option .muted {
+    font-weight: 400;
   }
 
   /* The chosen option keeps its look when hovered, rather than turning the solid blue of a chosen button. */
@@ -1929,11 +2148,21 @@
     gap: 0.55rem;
   }
 
+  @container page (max-width: 38rem) {
+    .upload-actions > * {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* Choosing a file looks and sits like the buttons beside it. */
   .button-like {
     display: inline-flex;
+    flex-direction: row;
     align-items: center;
+    justify-content: center;
     gap: 0.45rem;
-    padding: 0.5rem 0.9rem;
+    min-height: max(2.75rem, 44px);
+    padding: 0.4rem 0.9rem;
     border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--surface);
@@ -1959,9 +2188,13 @@
     gap: 0.9rem;
   }
 
+  .field-with-note p {
+    margin: 0.35rem 0 0;
+  }
+
   .wizard-field-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
     gap: 0.65rem;
   }
 
@@ -1973,25 +2206,12 @@
 
   .wizard-line-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
     gap: 0.55rem;
   }
 
   .wizard-line-grid .span-wide {
     grid-column: 1 / -1;
-  }
-
-  .wizard-footer {
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .wizard-footer button {
-    width: auto;
   }
 
   .existing-list {
@@ -2049,9 +2269,9 @@
 
   .compact-btn {
     width: auto;
-    min-height: 2rem;
-    padding: 0.28rem 0.7rem;
-    font-size: 0.85rem;
+    min-height: max(2.75rem, 44px);
+    padding: 0.4rem 0.85rem;
+    font-size: 0.9rem;
   }
 
   .status-banner,

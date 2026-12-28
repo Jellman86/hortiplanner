@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 export type BatchPurpose = Schemas["BatchPurpose"];
@@ -6,27 +7,45 @@ export type ParentBatchOption = Schemas["SeedParentBatchOption"];
 
 export const batchPurposeOptions: {
   value: BatchPurpose;
-  label: string;
-  shortLabel: string;
-  hint: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly hint: string;
 }[] = [
   {
     value: "ForSale",
-    label: "For sale",
-    shortLabel: "For sale",
-    hint: "Nursery stock grown to sell directly or on trade invoices.",
+    get label() {
+      return i18n.m.tray.purpose.ForSale.label;
+    },
+    get shortLabel() {
+      return i18n.m.tray.purpose.ForSale.shortLabel;
+    },
+    get hint() {
+      return i18n.m.tray.purpose.ForSale.hint;
+    },
   },
   {
     value: "DisplayOrSeedSaving",
-    label: "Display or seed saving",
-    shortLabel: "Display or seed saving",
-    hint: "Kept on the nursery for display beds or saving seed. Stays in crop health checks, never marked ready or sold.",
+    get label() {
+      return i18n.m.tray.purpose.DisplayOrSeedSaving.label;
+    },
+    get shortLabel() {
+      return i18n.m.tray.purpose.DisplayOrSeedSaving.shortLabel;
+    },
+    get hint() {
+      return i18n.m.tray.purpose.DisplayOrSeedSaving.hint;
+    },
   },
   {
     value: "PersonalUse",
-    label: "Personal use",
-    shortLabel: "Personal use",
-    hint: "Private garden or family produce. Kept out of sales, costs and commercial compliance lists.",
+    get label() {
+      return i18n.m.tray.purpose.PersonalUse.label;
+    },
+    get shortLabel() {
+      return i18n.m.tray.purpose.PersonalUse.shortLabel;
+    },
+    get hint() {
+      return i18n.m.tray.purpose.PersonalUse.hint;
+    },
   },
 ];
 
@@ -35,11 +54,11 @@ export function batchPurposeLabel(
 ): string {
   switch (purpose) {
     case "DisplayOrSeedSaving":
-      return "Display or seed saving";
+      return i18n.m.tray.purpose.DisplayOrSeedSaving.label;
     case "PersonalUse":
-      return "Personal use";
+      return i18n.m.tray.purpose.PersonalUse.label;
     default:
-      return "For sale";
+      return i18n.m.tray.purpose.ForSale.label;
   }
 }
 
@@ -52,9 +71,9 @@ export function batchPurposeBadge(
 ): string | null {
   switch (purpose) {
     case "DisplayOrSeedSaving":
-      return "Display or seed saving";
+      return i18n.m.tray.purpose.DisplayOrSeedSaving.shortLabel;
     case "PersonalUse":
-      return "Personal use";
+      return i18n.m.tray.purpose.PersonalUse.shortLabel;
     default:
       return null;
   }
@@ -66,11 +85,34 @@ export function isBatchForSale(
   return !purpose || purpose === "ForSale";
 }
 
-export const containerKindOptions: { value: ContainerKind; label: string }[] = [
-  { value: "Tray", label: "Tray" },
-  { value: "PotGroup", label: "Group of pots" },
-  { value: "BenchLot", label: "Bench lot" },
-  { value: "GardenBed", label: "Garden bed" },
+export const containerKindOptions: {
+  value: ContainerKind;
+  readonly label: string;
+}[] = [
+  {
+    value: "Tray",
+    get label() {
+      return i18n.m.tray.containerKinds.Tray;
+    },
+  },
+  {
+    value: "PotGroup",
+    get label() {
+      return i18n.m.tray.containerKinds.PotGroup;
+    },
+  },
+  {
+    value: "BenchLot",
+    get label() {
+      return i18n.m.tray.containerKinds.BenchLot;
+    },
+  },
+  {
+    value: "GardenBed",
+    get label() {
+      return i18n.m.tray.containerKinds.GardenBed;
+    },
+  },
 ];
 
 export function containerKindLabel(
@@ -78,13 +120,13 @@ export function containerKindLabel(
 ): string {
   switch (kind) {
     case "PotGroup":
-      return "Group of pots";
+      return i18n.m.tray.containerKinds.PotGroup;
     case "BenchLot":
-      return "Bench lot";
+      return i18n.m.tray.containerKinds.BenchLot;
     case "GardenBed":
-      return "Garden bed";
+      return i18n.m.tray.containerKinds.GardenBed;
     default:
-      return "Tray";
+      return i18n.m.tray.containerKinds.Tray;
   }
 }
 
@@ -93,13 +135,13 @@ export function containerKindPlural(
 ): string {
   switch (kind) {
     case "PotGroup":
-      return "groups of pots";
+      return i18n.m.tray.containerKindsPlural.PotGroup;
     case "BenchLot":
-      return "bench lots";
+      return i18n.m.tray.containerKindsPlural.BenchLot;
     case "GardenBed":
-      return "garden beds";
+      return i18n.m.tray.containerKindsPlural.GardenBed;
     default:
-      return "trays";
+      return i18n.m.tray.containerKindsPlural.Tray;
   }
 }
 

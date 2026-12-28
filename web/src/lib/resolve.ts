@@ -1,4 +1,5 @@
 import { costDay } from "./costs";
+import { formatList, i18n } from "./i18n";
 import { formatNumber } from "./seedStock";
 import type { Schemas } from "./types";
 
@@ -22,47 +23,99 @@ export const resolveCategories: readonly ResolveCategory[] = [
 
 export const resolveCategoryMeta: Record<
   ResolveCategory,
-  { label: string; shortLabel: string; help: string }
+  { readonly label: string; readonly shortLabel: string; readonly help: string }
 > = {
   SeedBalanceUncertain: {
-    label: "Packet balances",
-    shortLabel: "Packet balances",
-    help: "Part of a packet was sown without measuring how much was used. Confirm what is still in the packet.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.SeedBalanceUncertain.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.SeedBalanceUncertain
+        .shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.SeedBalanceUncertain.help;
+    },
   },
   SeedPlantUnmatched: {
-    label: "Unmatched seed",
-    shortLabel: "Unmatched seed",
-    help: "These sown seed packets have not been matched to a plant on your nursery list yet.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.SeedPlantUnmatched.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.SeedPlantUnmatched.shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.SeedPlantUnmatched.help;
+    },
   },
   SeedPassportMissing: {
-    label: "Missing passports",
-    shortLabel: "Passports",
-    help: "These bought-in plants and regulated seeds need a received UK Plant Passport recorded for APHA traceability.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.SeedPassportMissing.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.SeedPassportMissing
+        .shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.SeedPassportMissing.help;
+    },
   },
   TrayUncounted: {
-    label: "Uncounted trays",
-    shortLabel: "Uncounted trays",
-    help: "These seedlings have been growing for over three weeks without a plant count.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.TrayUncounted.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.TrayUncounted.shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.TrayUncounted.help;
+    },
   },
   BatchProvenanceGap: {
-    label: "Missing batch links",
-    shortLabel: "Batch links",
-    help: "These batches are missing a link to their seed stock, supplier or invoice.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.BatchProvenanceGap.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.BatchProvenanceGap.shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.BatchProvenanceGap.help;
+    },
   },
   BatchCostMissing: {
-    label: "Missing batch costs",
-    shortLabel: "Batch costs",
-    help: "These batches do not have a seed or plant cost recorded yet.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.BatchCostMissing.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.BatchCostMissing.shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.BatchCostMissing.help;
+    },
   },
   PlantBotanicalMissing: {
-    label: "Botanical names",
-    shortLabel: "Botanical names",
-    help: "These active growing plants need a full botanical name (genus and species, or genus followed by sp.) for Part A of a UK Plant Passport.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.PlantBotanicalMissing.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.PlantBotanicalMissing
+        .shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.PlantBotanicalMissing.help;
+    },
   },
   PlantXylellaUnchecked: {
-    label: "Xylella checks",
-    shortLabel: "Xylella checks",
-    help: "Confirm whether each active plant can carry Xylella fastidiosa for APHA plant health inspections and Plant Passport origin rules.",
+    get label() {
+      return i18n.m.compliance.resolve.categories.PlantXylellaUnchecked.label;
+    },
+    get shortLabel() {
+      return i18n.m.compliance.resolve.categories.PlantXylellaUnchecked
+        .shortLabel;
+    },
+    get help() {
+      return i18n.m.compliance.resolve.categories.PlantXylellaUnchecked.help;
+    },
   },
 };
 
@@ -277,30 +330,33 @@ export function balancePresets(
   const round3 = (v: number) => Math.round(v * 1000) / 1000;
   const candidates: BalancePreset[] = [];
 
+  const presets = i18n.m.compliance.resolve.presets;
   if (unit === "Packets") {
     if (Math.abs(maxRemaining - 1) < 1e-6) {
       candidates.push(
-        { label: "Half left (0.5)", value: 0.5 },
-        { label: "Three quarters left (0.75)", value: 0.75 },
-        { label: "Quarter left (0.25)", value: 0.25 },
+        { label: presets.halfFixed, value: 0.5 },
+        { label: presets.threeQuartersFixed, value: 0.75 },
+        { label: presets.quarterFixed, value: 0.25 },
       );
     } else {
       const half = round3(maxRemaining / 2);
       candidates.push({
-        label: `Half left (${formatNumber(half)})`,
+        label: i18n.t(presets.half, { amount: formatNumber(half) }),
         value: half,
       });
       if (maxRemaining > 0.5) {
         const minusHalf = round3(maxRemaining - 0.5);
         candidates.push({
-          label: `${formatNumber(minusHalf)} left`,
+          label: i18n.t(presets.amountLeft, {
+            amount: formatNumber(minusHalf),
+          }),
           value: minusHalf,
         });
       }
       if (maxRemaining > 1) {
         const minusOne = round3(maxRemaining - 1);
         candidates.push({
-          label: `${formatNumber(minusOne)} left`,
+          label: i18n.t(presets.amountLeft, { amount: formatNumber(minusOne) }),
           value: minusOne,
         });
       }
@@ -309,7 +365,7 @@ export function balancePresets(
     const half = Math.round(maxRemaining / 2);
     if (half >= 1) {
       candidates.push({
-        label: `Half left (${formatNumber(half)})`,
+        label: i18n.t(presets.half, { amount: formatNumber(half) }),
         value: half,
       });
     }
@@ -317,7 +373,7 @@ export function balancePresets(
     const half = round3(maxRemaining / 2);
     if (half > 0) {
       candidates.push({
-        label: `Half left (${formatNumber(half)})`,
+        label: i18n.t(presets.half, { amount: formatNumber(half) }),
         value: half,
       });
     }
@@ -345,19 +401,20 @@ export function parseRemainingAmount(
   maxRemaining: number,
   unmeasuredCount = 1,
 ): { value: number } | { error: string } {
+  const v = i18n.m.compliance.resolve.validation;
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { error: "Enter how much is left in the packet." };
+    return { error: v.enterRemaining };
   }
 
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed < 0) {
-    return { error: "Enter zero or a positive amount." };
+    return { error: v.enterPositive };
   }
 
   const rounded = Math.round(parsed * 1000) / 1000;
   if (parsed > 0 && rounded === 0) {
-    return { error: "Enter zero if the packet is empty, or at least 0.001." };
+    return { error: v.enterMinimum };
   }
 
   if (rounded === 0) {
@@ -366,7 +423,7 @@ export function parseRemainingAmount(
 
   if (rounded >= maxRemaining) {
     return {
-      error: "The amount left must be less than what was there before sowing.",
+      error: v.mustBeLess,
     };
   }
 
@@ -374,8 +431,7 @@ export function parseRemainingAmount(
   const used = Math.round((maxRemaining - rounded) * 1000) / 1000;
   if (used < minUsed) {
     return {
-      error:
-        "The amount used must leave at least 0.001 for each unmeasured sowing.",
+      error: v.minUsedEach,
     };
   }
 
@@ -393,7 +449,7 @@ export function parseSeedsPerPacket(
   const parsed = Number(trimmed);
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 1_000_000) {
     return {
-      error: "Enter a whole number of seeds per packet, or leave it blank.",
+      error: i18n.m.compliance.resolve.validation.seedsPerPacket,
     };
   }
 
@@ -404,49 +460,65 @@ export function provenanceGapCopy(
   reason: string | null | undefined,
   source: Schemas["BatchSource"] | null | undefined,
 ): string {
+  const copy = i18n.m.compliance.resolve.provenanceGap;
   switch (reason) {
     case "MissingSeedStock":
-      return "Started from seed without linking a seed packet or invoice.";
+      return copy.missingSeedStock;
     case "MissingSupplier":
-      return "Bought-in plants are missing their supplier or invoice link.";
+      return copy.missingSupplier;
     case "MissingInvoice":
       return source === "BoughtIn"
-        ? "Bought-in plants are not linked to a supplier invoice yet."
-        : "Not linked to a supplier invoice yet.";
+        ? copy.missingInvoiceBoughtIn
+        : copy.missingInvoiceOther;
     case "MissingOrigin":
-      return "Country of origin is missing for UK Plant Passports.";
+      return copy.missingOrigin;
     default:
-      return "Missing supplier or source link.";
+      return copy.fallback;
   }
 }
 
 export function trayStageLabel(
   stage: Schemas["ProductionStage"] | null | undefined,
 ): string {
+  const stages = i18n.m.compliance.resolve.stages;
   switch (stage) {
     case "Sown":
-      return "Sown";
+      return stages.Sown;
     case "Germinated":
-      return "Germinated";
+      return stages.Germinated;
     case "PrickedOut":
-      return "Pricked out";
+      return stages.PrickedOut;
     case "PottedOn":
-      return "Potted on";
+      return stages.PottedOn;
     case "Ready":
-      return "Ready";
+      return stages.Ready;
     case "Cuttings":
-      return "Cuttings";
+      return stages.Cuttings;
     case "BoughtIn":
-      return "Bought in";
+      return stages.BoughtIn;
     default:
-      return "Growing";
+      return stages.Growing;
   }
 }
 
 export function trayListText(trays: string[]): string {
-  return trays.length < 2
-    ? trays.join("")
-    : `${trays.slice(0, -1).join(", ")} and ${trays.at(-1)}`;
+  return formatList(trays, i18n.locale);
+}
+
+/**
+ * Outgoing email template copied to send to a UK supplier requesting UK Plant Passport details.
+ * Kept in UK English as a document leaving the app for a UK supplier.
+ */
+export function supplierPassportRequestText(item: {
+  supplierName?: string | null;
+  plantName?: string | null;
+  description?: string | null;
+  sourceReference?: string | null;
+}): string {
+  const who = item.supplierName?.trim() || "Supplier";
+  const what = item.plantName || item.description || "our recent plants";
+  const ref = item.sourceReference ? ` (lot ${item.sourceReference})` : "";
+  return `Hi ${who}, could you please send us the UK plant passport details (Parts A, B, C and D) for ${what}${ref}? We need them for our plant health register.`;
 }
 
 export function batchDetailSentence(
@@ -455,22 +527,37 @@ export function batchDetailSentence(
   trays: string[],
   today = new Date(),
 ): string {
-  const where =
-    trays.length === 0
-      ? "isn't in a tray now"
-      : `is in ${trays.length === 1 ? "tray" : "trays"} ${trayListText(trays)}`;
+  const copy = i18n.m.compliance.resolve.batchDetail;
+  const traysText = trayListText(trays);
 
   if (!startedAt) {
-    return trays.length === 0
-      ? "It isn't in a tray now."
-      : `It's in ${trays.length === 1 ? "tray" : "trays"} ${trayListText(trays)}.`;
+    if (trays.length === 0) return copy.noStartNoTray;
+    return i18n.t(
+      trays.length === 1 ? copy.noStartOneTray : copy.noStartManyTrays,
+      { trays: traysText },
+    );
   }
 
-  const started =
-    source === "BoughtIn"
-      ? "It arrived"
-      : source === "Cuttings"
-        ? "Cuttings were taken"
-        : "It was sown";
-  return `${started} on ${costDay(startedAt, today)} and ${where}.`;
+  const day = costDay(startedAt, today);
+  if (source === "BoughtIn") {
+    if (trays.length === 0) return i18n.t(copy.boughtInNoTray, { day });
+    return i18n.t(
+      trays.length === 1 ? copy.boughtInOneTray : copy.boughtInManyTrays,
+      { day, trays: traysText },
+    );
+  }
+
+  if (source === "Cuttings") {
+    if (trays.length === 0) return i18n.t(copy.cuttingsNoTray, { day });
+    return i18n.t(
+      trays.length === 1 ? copy.cuttingsOneTray : copy.cuttingsManyTrays,
+      { day, trays: traysText },
+    );
+  }
+
+  if (trays.length === 0) return i18n.t(copy.sownNoTray, { day });
+  return i18n.t(trays.length === 1 ? copy.sownOneTray : copy.sownManyTrays, {
+    day,
+    trays: traysText,
+  });
 }

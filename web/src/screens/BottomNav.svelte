@@ -1,6 +1,7 @@
 <script lang="ts">
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import NewMenu from "./NewMenu.svelte";
+  import { i18n } from "../lib/i18n";
   import type { NewItem, NewItemId } from "../lib/newItems";
   import ScanLine from "@lucide/svelte/icons/scan-line";
   import Settings from "@lucide/svelte/icons/settings";
@@ -29,28 +30,28 @@
     current === item ? ("page" as const) : undefined;
 </script>
 
-<nav class="bottom-nav" aria-label="Phone">
+<nav class="bottom-nav" aria-label={i18n.m.nav.phoneNavAria}>
   <button aria-current={here("home")} onclick={onHome}>
     <span class="bottom-nav-icon" aria-hidden="true">
       <ScanLine size={21} />
     </span>
-    <span>Record</span>
+    <span>{i18n.m.nav.bottom.record}</span>
   </button>
   <NewMenu items={newItems} onPick={onPickNew} variant="dock" />
   <button aria-current={here("production")} onclick={onProduction}>
     <span class="bottom-nav-icon" aria-hidden="true"><Sprout size={21} /></span>
-    <span>Production</span>
+    <span>{i18n.m.nav.bottom.production}</span>
   </button>
   <button aria-current={here("manage")} onclick={onManage}>
     <span class="bottom-nav-icon" aria-hidden="true">
       <LayoutGrid size={21} />
     </span>
-    <span>More</span>
+    <span>{i18n.m.nav.bottom.more}</span>
   </button>
   <button aria-current={here("settings")} onclick={onSettings}>
     <span class="bottom-nav-icon" aria-hidden="true">
       <Settings size={21} />
     </span>
-    <span>Settings</span>
+    <span>{i18n.m.nav.bottom.settings}</span>
   </button>
 </nav>

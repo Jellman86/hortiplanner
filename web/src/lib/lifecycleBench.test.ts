@@ -69,6 +69,7 @@ const makeSeedStock = (
   isClosed: false,
   balanceConfirmed: false,
   ownSavedSeed: false,
+  setAside: false,
   ...overrides,
 });
 
@@ -364,6 +365,12 @@ describe("lifecycleBench helpers", () => {
     ).toBe("Tomato");
     expect(cleanInvoiceDescriptionForPlantSearch("Lavender plugs")).toBe(
       "Lavender",
+    );
+    expect(
+      cleanInvoiceDescriptionForPlantSearch("Cosmos Sonata White, 100 seeds"),
+    ).toBe("Cosmos Sonata White");
+    expect(cleanInvoiceDescriptionForPlantSearch("Rosemary - 9cm")).toBe(
+      "Rosemary",
     );
     expect(cleanInvoiceDescriptionForPlantSearch("'Hidcote' 9cm")).toBe(
       "Hidcote",

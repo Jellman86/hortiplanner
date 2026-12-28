@@ -1,11 +1,17 @@
 <script lang="ts">
+  import { isOn } from "../../lib/features.svelte";
   import Check from "@lucide/svelte/icons/check";
   import Search from "@lucide/svelte/icons/search";
   import Sparkles from "@lucide/svelte/icons/sparkles";
   import X from "@lucide/svelte/icons/x";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import {
+    getConditionalHerbVatNote,
+    isConditionalCulinaryHerb,
     plantCategories,
+    plantCategoryToStore,
+    plantCategoryWord,
     speciesLookupQuery,
     stripVarietyQuotes,
     type SeedLinePlantDraft,
@@ -62,16 +68,22 @@
     {
       band: "Standard",
       label: vatRates
-        ? `Standard rate (${vatRates.standard}%)`
-        : "Standard rate",
+        ? i18n.t(i18n.m.production.plants.quickCreate.vatStandardRate, {
+            rate: vatRates.standard,
+          })
+        : i18n.m.production.plants.quickCreate.vatStandardPlain,
     },
     {
       band: "Zero",
-      label: "No VAT (zero rate, edible veg, fruit and culinary herbs)",
+      label: i18n.m.production.plants.quickCreate.vatZero,
     },
     {
       band: "Reduced",
-      label: vatRates ? `Reduced rate (${vatRates.reduced}%)` : "Reduced rate",
+      label: vatRates
+        ? i18n.t(i18n.m.production.plants.quickCreate.vatReducedRate, {
+            rate: vatRates.reduced,
+          })
+        : i18n.m.production.plants.quickCreate.vatReducedPlain,
     },
   ]);
 
@@ -81,7 +93,7 @@
       commonName = initial.commonName;
       variety = initial.variety;
       botanicalName = initial.botanicalName;
-      category = initial.category;
+      category = plantCategoryWord(initial.category);
       vatBand = initial.vatBand;
       position = "";
       watering = "";
@@ -116,7 +128,7 @@
     const query =
       lookupText.trim() || speciesLookupQuery(commonName, botanicalName);
     if (query.length < 3) {
-      problem = "Please type at least three letters to look up a species.";
+      problem = i18n.m.production.plants.quickCreate.minThreeLettersError;
       return;
     }
 
@@ -176,20 +188,17 @@
           data.suggestedWatering ||
           data.suggestedHardiness
         ) {
-          detailsNote =
-            "Growing details were suggested from Wikipedia. Please check them before saving.";
+          detailsNote = i18n.m.production.plants.quickCreate.detailsWikipedia;
         } else if (data.unavailable) {
-          detailsNote =
-            "Online growing details could not be reached just now. You can still create this plant.";
+          detailsNote = i18n.m.production.plants.quickCreate.detailsUnavailable;
         } else {
           detailsNote =
-            "Botanical name filled from the species list. Add any care notes you want to keep.";
+            i18n.m.production.plants.quickCreate.detailsSpeciesFilled;
         }
       }
     } catch {
       if (selectedSpecies?.id === item.id) {
-        detailsNote =
-          "Online growing details could not be reached just now. You can still create this plant.";
+        detailsNote = i18n.m.production.plants.quickCreate.detailsUnavailable;
       }
     } finally {
       if (selectedSpecies?.id === item.id) {
@@ -223,13 +232,13 @@
     event.preventDefault();
     const cleanedCommon = commonName.trim();
     if (!cleanedCommon) {
-      problem = "Please enter a common name for this plant.";
+      problem = i18n.m.production.plants.quickCreate.commonNameRequired;
       return;
     }
 
     const cleanedVariety = optional(stripVarietyQuotes(variety));
     const cleanedBotanical = optional(botanicalName);
-    const cleanedCategory = optional(category);
+    const cleanedCategory = optional(plantCategoryToStore(category));
     const cleanedPosition = optional(position);
     const cleanedWatering = optional(watering);
     const cleanedHardiness = optional(hardiness);
@@ -275,8 +284,8 @@
           if (!result.response.ok || !result.data?.id) {
             problem =
               result.response.status === 409
-                ? "A plant with that common name and variety is already on your list. Close this window and choose it from the plant menu instead."
-                : "That plant could not be created. Please check the fields and try again.";
+                ? i18n.m.production.plants.quickCreate.duplicatePlantError
+                : i18n.m.production.plants.quickCreate.createFailed;
             return;
           }
 
@@ -329,10 +338,11 @@
     >
       <div class="quick-plant-head">
         <div>
-          <h2 id="quick-plant-dialog-title">Create new plant</h2>
+          <h2 id="quick-plant-dialog-title">
+            {i18n.m.production.plants.quickCreate.title}
+          </h2>
           <p class="muted">
-            Add this plant to your nursery catalogue without leaving your
-            purchase draft.
+            {i18n.m.production.plants.quickCreate.subtitle}
           </p>
         </div>
         <button
@@ -342,7 +352,7 @@
           onclick={closeModal}
         >
           <X size={16} aria-hidden="true" />
-          Close
+          {i18n.m.common.close}
         </button>
       </div>
 
@@ -352,15 +362,16 @@
 
       <section
         class="species-lookup-box stack tight"
-        aria-label="Species lookup"
+        aria-label={i18n.m.production.plants.quickCreate.lookupSectionLabel}
       >
         <div class="lookup-row">
           <label class="lookup-input">
-            Look up botanical name and care notes
+            {i18n.m.production.plants.quickCreate.lookupLabel}
             <input
               type="search"
               bind:value={lookupText}
-              placeholder="Search common or botanical name…"
+              placeholder={i18n.m.production.plants.quickCreate
+                .lookupPlaceholder}
               onkeydown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -376,7 +387,9 @@
             onclick={() => void runSpeciesLookup()}
           >
             <Search size={16} aria-hidden="true" />
-            {lookingUp ? "Looking up…" : "Look up species"}
+            {lookingUp
+              ? i18n.m.production.plants.quickCreate.lookingUp
+              : i18n.m.production.plants.quickCreate.lookUpSpecies}
           </button>
         </div>
 
@@ -384,7 +397,7 @@
           <div class="selected-species-bar">
             <span>
               <Sparkles size={15} aria-hidden="true" />
-              Linked to
+              {i18n.m.production.plants.quickCreate.linkedToPrefix}
               <strong>
                 {selectedSpecies.commonName ?? selectedSpecies.scientificName}
               </strong>
@@ -401,21 +414,20 @@
               disabled={saving}
               onclick={clearSpecies}
             >
-              Clear species link
+              {i18n.m.production.plants.quickCreate.clearSpeciesLink}
             </button>
           </div>
         {/if}
 
         {#if loadingDetails}
-          <Loading text="Looking up growing details…" />
+          <Loading text={i18n.m.production.plants.quickCreate.loadingDetails} />
         {:else if detailsNote}
           <p class="muted lookup-note">{detailsNote}</p>
         {/if}
 
         {#if lookupUnavailable}
           <p class="muted lookup-note">
-            The online plant lists could not be reached just now, so only saved
-            species are shown.
+            {i18n.m.production.plants.quickCreate.lookupOfflineNote}
           </p>
         {/if}
 
@@ -443,94 +455,107 @@
           </div>
         {:else if lookupSearched && !lookingUp}
           <p class="muted lookup-note">
-            No species matched "{lookupText}". You can still save this plant by
-            hand below.
+            {i18n.t(i18n.m.production.plants.quickCreate.noSpeciesMatched, {
+              query: lookupText,
+            })}
           </p>
         {/if}
       </section>
 
       <div class="quick-plant-grid">
         <label>
-          Common name
+          {i18n.m.production.plants.commonNameLabel}
           <input bind:value={commonName} required maxlength="200" />
         </label>
         <label>
-          Variety (optional)
+          {i18n.m.production.newWizard.varietyOptionalLabel}
           <input
             bind:value={variety}
-            placeholder="e.g. Mammoth Mixed"
+            placeholder={i18n.m.production.plants.quickCreate
+              .varietyPlaceholder}
             maxlength="200"
           />
         </label>
         <label>
-          Botanical name (optional)
+          {i18n.m.production.plants.quickCreate.botanicalOptionalLabel}
           <input
             bind:value={botanicalName}
-            placeholder="e.g. Lathyrus odoratus"
+            placeholder={i18n.m.production.plants.quickCreate
+              .botanicalPlaceholder}
             maxlength="200"
           />
         </label>
         <label>
-          Category (optional)
+          {i18n.m.production.plants.quickCreate.categoryOptionalLabel}
           <input
             bind:value={category}
             list={categoryListId}
-            placeholder="e.g. Annual, Perennial, Vegetable"
+            placeholder={i18n.m.production.plants.quickCreate
+              .categoryPlaceholder}
             maxlength="100"
           />
           <datalist id={categoryListId}>
             {#each plantCategories as option (option)}
-              <option value={option}></option>
+              <option value={plantCategoryWord(option)}></option>
             {/each}
           </datalist>
         </label>
       </div>
 
       <label>
-        VAT when it is sold
+        {i18n.m.production.plants.quickCreate.vatWhenSoldLabel}
         <select bind:value={vatBand}>
           {#each vatOptions as option (option.band)}
             <option value={option.band}>{option.label}</option>
           {/each}
         </select>
       </label>
+      {#if vatBand === "Zero" && (plantCategoryToStore(category)
+          .trim()
+          .toLowerCase() === "herb" || isConditionalCulinaryHerb(commonName, botanicalName))}
+        <p class="card caution" role="status">{getConditionalHerbVatNote()}</p>
+      {/if}
 
       <div class="quick-plant-grid three-col">
         <label>
-          Position (optional)
+          {i18n.m.production.plants.quickCreate.positionOptional}
           <input bind:value={position} maxlength="200" />
         </label>
         <label>
-          Watering (optional)
+          {i18n.m.production.plants.quickCreate.wateringOptional}
           <input bind:value={watering} maxlength="200" />
         </label>
         <label>
-          Hardiness (optional)
+          {i18n.m.production.plants.quickCreate.hardinessOptional}
           <input bind:value={hardiness} maxlength="200" />
         </label>
       </div>
 
-      <p class="muted xylella-note">
-        {#if xylellaPreview === true}
-          This botanical name is on the GB high-risk Xylella host list, so
-          Xylella host status will be set to Yes automatically.
-        {:else if xylellaPreview === false}
-          This botanical name is not a GB high-risk Xylella host, so Xylella
-          host status will be set to No automatically.
-        {:else}
-          Xylella host status is checked automatically when a clear botanical
-          name is saved.
-        {/if}
-      </p>
+      {#if isOn("Passports")}
+        <p class="muted xylella-note">
+          {#if xylellaPreview === true}
+            {i18n.m.production.plants.quickCreate.xylellaHighRiskAuto}
+          {:else if xylellaPreview === false}
+            {i18n.m.production.plants.quickCreate.xylellaNotHighRiskAuto}
+          {:else}
+            {i18n.m.production.plants.quickCreate.xylellaAutoHint}
+          {/if}
+        </p>
+      {/if}
 
       <div class="row quick-plant-actions">
         <button type="submit" disabled={saving}>
           <Check size={16} aria-hidden="true" />
           {saving
-            ? "Creating plant…"
+            ? i18n.m.production.plants.quickCreate.creatingPlant
             : commonName.trim()
-              ? `Create ${plantName(commonName.trim(), stripVarietyQuotes(variety))}`
-              : "Create and select plant"}
+              ? i18n.t(i18n.m.production.plants.quickCreate.createNamedPlant, {
+                  name: plantName(
+                    commonName.trim(),
+                    stripVarietyQuotes(variety),
+                  ),
+                })
+              : i18n.m.production.plants.quickCreate.createAndSelectPlant}
         </button>
         <button
           type="button"
@@ -538,7 +563,7 @@
           disabled={saving}
           onclick={closeModal}
         >
-          Cancel
+          {i18n.m.common.cancel}
         </button>
       </div>
     </form>
@@ -629,7 +654,7 @@
 
   .species-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
     gap: 0.5rem;
     max-height: 12rem;
     overflow-y: auto;

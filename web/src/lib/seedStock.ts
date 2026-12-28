@@ -1,3 +1,4 @@
+import { formatNumber as formatLocaleNumber, i18n } from "./i18n";
 import type { Schemas } from "./types";
 import type { BatchPrefill } from "./work";
 import type { PacketShare, SownMeasure } from "./sowing";
@@ -5,6 +6,18 @@ import type { PacketShare, SownMeasure } from "./sowing";
 export type SeedStockItem = Schemas["SeedStockResponse"];
 export type SeedStockDetail = Schemas["SeedStockDetailResponse"];
 export type SeedStockFilter = "in-stock" | "needs-checking" | "finished";
+
+export type SeedCheckingReasonCode =
+  | "no-plant"
+  | "needs-passport"
+  | "past-sow-by"
+  | "sow-by-soon"
+  | "uncertain-balance";
+
+export interface SeedCheckingReasonEntry {
+  code: SeedCheckingReasonCode;
+  label: string;
+}
 
 export function isActiveSeedStock(item: SeedStockItem): boolean {
   return item.status === "Held" || item.status === "PartlySown";
@@ -14,24 +27,31 @@ export function seedUnitLabel(
   unit: Schemas["SeedStockUnit"],
   amount: number,
 ): string {
+  const u = i18n.m.production.seedStock.units;
   switch (unit) {
     case "Packets":
-      return amount === 1 ? "packet" : "packets";
+      return i18n.plural(u.packet, amount);
     case "Seeds":
-      return amount === 1 ? "seed" : "seeds";
+      return i18n.plural(u.seed, amount);
     case "Grams":
-      return "g";
+      return u.grams;
     default:
-      return amount === 1 ? "packet" : "packets";
+      return i18n.plural(u.packet, amount);
   }
 }
 
 export function formatNumber(value: number | string): string {
   const num = Number(value);
   if (!Number.isFinite(num)) return "0";
-  return Number.isInteger(num)
-    ? String(num)
-    : num.toFixed(3).replace(/\.?0+$/, "");
+  if (i18n.locale === "en") {
+    return Number.isInteger(num)
+      ? String(num)
+      : num.toFixed(3).replace(/\.?0+$/, "");
+  }
+  return formatLocaleNumber(num, i18n.locale, {
+    useGrouping: false,
+    maximumFractionDigits: 3,
+  });
 }
 
 export function formatSeedAmount(
@@ -39,9 +59,17 @@ export function formatSeedAmount(
   unit: Schemas["SeedStockUnit"],
   uncertain = false,
 ): string {
+  const m = i18n.m.production.seedStock.amount;
   const num = Number(amount);
-  const base = `${formatNumber(num)} ${seedUnitLabel(unit, num)}`;
-  return uncertain ? `${base} (check packet)` : base;
+  const safeNum = Number.isFinite(num) ? num : 0;
+  const formatted = formatNumber(safeNum);
+  const base =
+    unit === "Grams"
+      ? i18n.t(m.grams, { count: formatted })
+      : unit === "Seeds"
+        ? i18n.plural(m.seeds, safeNum, { count: formatted })
+        : i18n.plural(m.packets, safeNum, { count: formatted });
+  return uncertain ? i18n.t(m.checkPacketSuffix, { base }) : base;
 }
 
 export function formatSeedRemaining(
@@ -49,16 +77,18 @@ export function formatSeedRemaining(
   unit: Schemas["SeedStockUnit"],
   uncertain = false,
 ): string {
+  const r = i18n.m.production.seedStock.remaining;
   const num = Number(amount);
   if (uncertain) {
+    const formatted = formatSeedAmount(num, unit);
     return unit === "Packets"
-      ? `Check packet (up to ${formatSeedAmount(num, unit)})`
-      : `Check balance (up to ${formatSeedAmount(num, unit)})`;
+      ? i18n.t(r.checkPacketUpTo, { amount: formatted })
+      : i18n.t(r.checkBalanceUpTo, { amount: formatted });
   }
   if (!Number.isFinite(num) || num <= 0) {
-    return "None left";
+    return r.noneLeft;
   }
-  return `${formatSeedAmount(num, unit)} left`;
+  return i18n.t(r.left, { amount: formatSeedAmount(num, unit) });
 }
 
 export function formatSeedRemainingCompact(
@@ -67,30 +97,22 @@ export function formatSeedRemainingCompact(
   uncertain = false,
   status?: Schemas["SeedStockStatus"] | null,
 ): string {
+  const r = i18n.m.production.seedStock.remaining;
   if (status === "Discarded") {
-    return "Discarded";
+    return r.compactDiscarded;
   }
   const num = Number(amount);
   if (uncertain) {
-    return unit === "Packets" ? "Check packet" : "Check balance";
+    return unit === "Packets" ? r.compactCheckPacket : r.compactCheckBalance;
   }
   if (!Number.isFinite(num) || num <= 0) {
-    return "Finished";
+    return r.compactFinished;
   }
-  return `${formatSeedAmount(num, unit)} left`;
+  return i18n.t(r.left, { amount: formatSeedAmount(num, unit) });
 }
 
 export function seedStatusLabel(status: Schemas["SeedStockStatus"]): string {
-  switch (status) {
-    case "Held":
-      return "In stock";
-    case "PartlySown":
-      return "Partly sown";
-    case "UsedUp":
-      return "Finished";
-    case "Discarded":
-      return "Discarded";
-  }
+  return i18n.m.production.seedStock.statuses[status];
 }
 
 function addDays(isoDate: string, days: number): string {
@@ -99,40 +121,49 @@ function addDays(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function needsCheckingReasons(
+/** Structured checking reasons with stable codes so UI code never compares translated text. */
+export function needsCheckingEntries(
   item: SeedStockItem,
   todayIso: string,
-): string[] {
+): SeedCheckingReasonEntry[] {
   if (!isActiveSeedStock(item)) {
     return [];
   }
 
-  const reasons: string[] = [];
+  const c = i18n.m.production.seedStock.checkingReasons;
+  const reasons: SeedCheckingReasonEntry[] = [];
   if (!item.plantId) {
-    reasons.push("No plant linked");
+    reasons.push({ code: "no-plant", label: c.noPlant });
   }
   if (
     !item.ownSavedSeed &&
     item.passportRequirement === "Required" &&
     !item.hasValidPassport
   ) {
-    reasons.push("Needs a passport");
+    reasons.push({ code: "needs-passport", label: c.needsPassport });
   }
   if (item.sowBy) {
     if (item.sowBy < todayIso) {
-      reasons.push("Past sow-by");
+      reasons.push({ code: "past-sow-by", label: c.pastSowBy });
     } else if (item.sowBy <= addDays(todayIso, 30)) {
-      reasons.push("Sow-by soon");
+      reasons.push({ code: "sow-by-soon", label: c.sowBySoon });
     }
   }
   if (item.remainingUncertain) {
-    reasons.push("Check how much is left");
+    reasons.push({ code: "uncertain-balance", label: c.uncertainBalance });
   }
   return reasons;
 }
 
+export function needsCheckingReasons(
+  item: SeedStockItem,
+  todayIso: string,
+): string[] {
+  return needsCheckingEntries(item, todayIso).map((entry) => entry.label);
+}
+
 export function needsChecking(item: SeedStockItem, todayIso: string): boolean {
-  return needsCheckingReasons(item, todayIso).length > 0;
+  return needsCheckingEntries(item, todayIso).length > 0;
 }
 
 export function filterSeedStock(
@@ -291,7 +322,7 @@ export function seedStockPrefill(item: SeedStockItem): BatchPrefill {
   };
 }
 
-/** Plain UK English sentence stating what the linked invoice currently records for packet quantity. */
+/** Plain sentence stating what the linked invoice currently records for packet quantity. */
 export function linkedInvoiceQuantitySentence(
   quantity: number | string | null | undefined,
   invoiceRef?: string | null,
@@ -305,9 +336,10 @@ export function linkedInvoiceQuantitySentence(
   }
   const amount = formatSeedAmount(num, "Packets");
   const ref = invoiceRef?.trim();
+  const m = i18n.m.production.seedStock;
   return ref
-    ? `Invoice ${ref} currently says ${amount}.`
-    : `The linked purchase currently says ${amount}.`;
+    ? i18n.t(m.linkedInvoiceSaysWithRef, { ref, amount })
+    : i18n.t(m.linkedInvoiceSaysBare, { amount });
 }
 
 /** Whether an owner editing this seed stock item can sync its packet quantity back to the linked invoice. */
@@ -347,14 +379,15 @@ export function isWholePacketCount(raw: string): boolean {
   );
 }
 
-/** Plain UK English error message for failed PUT /api/seed-stock/{id} responses. */
+/** Localised error message for failed PUT /api/seed-stock/{id} responses. */
 export function seedStockUpdateProblem(
   status: number,
   error: unknown,
   item: SeedStockItem,
 ): string {
+  const p = i18n.m.production.seedStock.updateProblems;
   if (status === 403) {
-    return "Only the nursery owner can update the linked purchase invoice quantity.";
+    return p.ownerOnly;
   }
 
   if (status === 409) {
@@ -370,43 +403,29 @@ export function seedStockUpdateProblem(
 
     switch (code) {
       case "BelowUsedAmount":
-        return `Starting amount cannot be less than the seed already sown (${formatSeedAmount(item.usedAmount, item.unit)}).`;
+        return i18n.t(p.belowUsedAmount, {
+          used: formatSeedAmount(item.usedAmount, item.unit),
+        });
       case "LotClosed":
-        return "Finished or discarded seed stock cannot change its starting amount.";
+        return p.lotClosed;
       case "BalanceConfirmed":
-        return "The starting amount cannot change after a balance check. Use Adjust stock instead.";
+        return p.balanceConfirmed;
       case "PurchaseSyncRequiresPackets":
-        return (
-          serverMessage ??
-          "Only seed stock tracked in packets can update the linked purchase quantity."
-        );
+        return serverMessage ?? p.purchaseSyncRequiresPackets;
       case "PurchaseQuantityMustBeWhole":
-        return (
-          serverMessage ??
-          "Linked invoice quantities must be a whole number of packets."
-        );
+        return serverMessage ?? p.purchaseQuantityMustBeWhole;
       case "NotLinkedToActivePurchase":
-        return (
-          serverMessage ??
-          "This seed stock is not linked to an active purchase invoice."
-        );
+        return serverMessage ?? p.notLinkedToActivePurchase;
       case "LinkedToPurchase":
-        return (
-          serverMessage ??
-          "Seed stock linked to a supplier purchase invoice cannot be marked as own-saved seed."
-        );
+        return serverMessage ?? p.linkedToPurchase;
       case "OwnSavedSeed":
-        return (
-          serverMessage ??
-          "Own-saved seed cannot be linked to a supplier purchase invoice."
-        );
+        return serverMessage ?? p.ownSavedSeed;
+      case "SeedProvenanceCycle":
+        return serverMessage ?? p.provenanceCycle;
       default:
-        return (
-          serverMessage ??
-          "The unit cannot be changed once seed has been sown or adjusted."
-        );
+        return serverMessage ?? p.unitLocked;
     }
   }
 
-  return "Please check the description, starting amount and country code.";
+  return p.generic;
 }

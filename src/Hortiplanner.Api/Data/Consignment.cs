@@ -17,9 +17,26 @@ internal sealed class Consignment
 
     public Guid? CustomerId { get; init; }
 
-    public required DateOnly SentOn { get; init; }
+    public required DateOnly SentOn { get; set; }
 
     public string? Notes { get; init; }
+
+    /// <summary>When the owner recorded what was done after a consignment left without a plant passport.</summary>
+    public DateOnly? LatePassportActionDate { get; set; }
+
+    /// <summary>What was done about a missing late plant passport, kept permanently as a past gap.</summary>
+    public string? LatePassportActionNote { get; set; }
+
+    public DateTimeOffset? LatePassportRecordedAt { get; set; }
+
+    public Guid? LatePassportRecordedBy { get; set; }
+
+    /// <summary>When the owner recorded that these plants never left the nursery (stops counting as sent while keeping any not-used passport records).</summary>
+    public DateTimeOffset? NotSentAt { get; set; }
+
+    public Guid? NotSentBy { get; set; }
+
+    public string? NotSentReason { get; set; }
 
     public required Guid CreatedBy { get; init; }
 

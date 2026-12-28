@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isOn } from "../../lib/features.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Camera from "@lucide/svelte/icons/camera";
   import Box from "@lucide/svelte/icons/box";
@@ -7,6 +8,7 @@
   import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Sprout from "@lucide/svelte/icons/sprout";
   import { helpCopy } from "../../lib/helpCopy";
+  import { i18n } from "../../lib/i18n";
   import { tooltip } from "../../lib/tooltip.svelte";
   import type { Schemas } from "../../lib/types";
   import type { LifecycleRef } from "../../lib/lifecycles";
@@ -25,7 +27,7 @@
     formatSeedRemaining,
     formatNumber,
     isActiveSeedStock,
-    needsCheckingReasons,
+    needsCheckingEntries,
     seedStatusLabel,
     seedStockPrefill,
     type SeedStockItem,
@@ -89,16 +91,17 @@
   <section
     class="seed-group"
     class:cards
-    aria-label={group.label || "Seed stock"}
+    aria-label={group.label || i18n.m.production.seedStock.title}
   >
     {#if group.label}
       <div class="group-title">
         {#if by === "Box" && group.key}<Box size={18} aria-hidden="true" />{/if}
         <h2>{group.label}</h2>
         <span class="muted">
-          {group.items.length === 1
-            ? "1 entry"
-            : group.items.length + " entries"}
+          {i18n.plural(
+            i18n.m.production.seedStock.rows.groupEntriesCount,
+            group.items.length,
+          )}
         </span>
       </div>
     {/if}
@@ -133,7 +136,10 @@
                 {#if active}
                   <input
                     type="checkbox"
-                    aria-label="Select {names.title}"
+                    aria-label={i18n.t(
+                      i18n.m.production.seedStock.rows.selectItem,
+                      { title: names.title },
+                    )}
                     value={item.id}
                     bind:group={selected}
                     disabled={selected.length >= 500 &&
@@ -148,30 +154,42 @@
                 {[
                   item.supplierName,
                   item.seedsPerPacket
-                    ? item.seedsPerPacket +
-                      (Number(item.seedsPerPacket) === 1
-                        ? " seed per packet"
-                        : " seeds per packet")
+                    ? i18n.plural(
+                        i18n.m.production.seedStock.rows.seedsPerPacket,
+                        Number(item.seedsPerPacket),
+                      )
                     : null,
-                  item.sourceReference ? "Lot " + item.sourceReference : null,
+                  item.sourceReference
+                    ? i18n.t(i18n.m.production.seedStock.rows.lotPrefix, {
+                        ref: item.sourceReference,
+                      })
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
               {#if path && !(by === "Box" && group.key)}<p>{path}</p>{/if}
-              {#if item.sowBy}<p>Sow by {sowByWords(item.sowBy)}</p>{/if}
+              {#if item.sowBy}<p>
+                  {i18n.t(i18n.m.production.seedStock.rows.sowByPrefix, {
+                    date: sowByWords(item.sowBy),
+                  })}
+                </p>{/if}
               <div class="pills">
                 {#if !active}<span>{seedStatusLabel(item.status)}</span>{/if}
                 {#if item.ownSavedSeed}<span class="good">
-                    Own-saved seed
+                    {i18n.m.production.seedStock.rows.ownSavedPill}
                   </span>{/if}
-                {#if item.hasValidPassport}<span class="good">
-                    Passport held
+                {#if isOn("Passports") && item.hasValidPassport}<span
+                    class="good"
+                  >
+                    {i18n.m.production.seedStock.rows.passportKeptPill}
                   </span>{/if}
-                {#each needsCheckingReasons(item, todayIso) as reason (reason)}
-                  {#if reason === "No plant linked" && Number(item.batchCount) === 0}
-                    <span class="calm-pill">Not matched to a plant yet</span>
-                  {:else}<span class="warn">{reason}</span>{/if}
+                {#each needsCheckingEntries(item, todayIso) as reason (reason.code)}
+                  {#if reason.code === "no-plant" && Number(item.batchCount) === 0}
+                    <span class="calm-pill">
+                      {i18n.m.production.seedStock.rows.notMatchedCalmPill}
+                    </span>
+                  {:else}<span class="warn">{reason.label}</span>{/if}
                 {/each}
               </div>
             </div>
@@ -196,7 +214,10 @@
                   ></div>
                 </div>
                 <small>
-                  {formatNumber(used)} of {formatSeedAmount(total, item.unit)} sown
+                  {i18n.t(i18n.m.production.seedStock.rows.usedOfTotalSown, {
+                    used: formatNumber(used),
+                    total: formatSeedAmount(total, item.unit),
+                  })}
                 </small>
               {/if}
             </div>
@@ -206,7 +227,8 @@
                   onclick={() => onStartBatch(seedStockPrefill(item))}
                   use:tooltip={helpCopy.seedStock.sowFromThis}
                 >
-                  <Sprout size={16} aria-hidden="true" />Sow from this
+                  <Sprout size={16} aria-hidden="true" />{i18n.m.production
+                    .seedStock.rows.sowFromThis}
                 </button>
               {/if}
               <button
@@ -214,7 +236,8 @@
                 aria-expanded={expanded === item.id}
                 onclick={() => (expanded = expanded === item.id ? "" : item.id)}
               >
-                More <ChevronDown size={16} aria-hidden="true" />
+                {i18n.m.common.more}
+                <ChevronDown size={16} aria-hidden="true" />
               </button>
             </div>
             {#if expanded === item.id}
@@ -225,31 +248,37 @@
                       onOpenLifecycle({ kind: "seed-stock", id: item.id })}
                     use:tooltip={helpCopy.seedStock.openLifecycle}
                   >
-                    <GitCommitVertical size={16} aria-hidden="true" />Open
-                    lifecycle
+                    <GitCommitVertical size={16} aria-hidden="true" />{i18n.m
+                      .production.seedStock.rows.seeHistory}
                   </button>{/if}
                 {#if item.plantId && onOpenPlant}<button
                     class="secondary"
                     onclick={() => onOpenPlant(item.plantId!)}
                     use:tooltip={helpCopy.seedStock.plantInfo}
                   >
-                    <Flower2 size={16} aria-hidden="true" />Plant info
+                    <Flower2 size={16} aria-hidden="true" />{i18n.m.production
+                      .seedStock.rows.plantInfo}
                   </button>{/if}
                 <button
                   class="secondary"
                   onclick={() => onDetail(item.id)}
                   use:tooltip={helpCopy.seedStock.openDetails}
                 >
-                  Open details<ArrowRight size={16} aria-hidden="true" />
+                  {i18n.m.production.seedStock.rows.openDetails}<ArrowRight
+                    size={16}
+                    aria-hidden="true"
+                  />
                 </button>
                 {#if active}<button
                     class="secondary"
                     onclick={() => onPutAway(item)}
                   >
-                    <Box size={16} aria-hidden="true" />Put in a box
+                    <Box size={16} aria-hidden="true" />{i18n.m.production
+                      .seedStock.rows.putInBox}
                   </button>{/if}
                 <button class="secondary" onclick={() => choosePhoto(item.id)}>
-                  <Camera size={16} aria-hidden="true" />Add a photo
+                  <Camera size={16} aria-hidden="true" />{i18n.m.production
+                    .seedStock.rows.addPhoto}
                 </button>
               </div>
             {/if}

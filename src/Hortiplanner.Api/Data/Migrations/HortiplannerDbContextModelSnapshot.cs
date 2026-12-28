@@ -64,6 +64,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<DateTimeOffset?>("ErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_at");
+
                     b.Property<bool>("IsTeamAccount")
                         .HasColumnType("boolean")
                         .HasColumnName("is_team_account");
@@ -119,6 +123,10 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("user_name");
+
+                    b.Property<DateTimeOffset?>("WelcomeCardDismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("welcome_card_dismissed_at");
 
                     b.HasKey("Id")
                         .HasName("pk_asp_net_users");
@@ -404,6 +412,23 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("parent_batch_id");
 
+                    b.Property<DateOnly?>("PhytosanitaryCertificateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("phytosanitary_certificate_date");
+
+                    b.Property<string>("PhytosanitaryCertificateNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("phytosanitary_certificate_number");
+
+                    b.Property<DateTimeOffset?>("PhytosanitaryCertificateRecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("phytosanitary_certificate_recorded_at");
+
+                    b.Property<Guid?>("PhytosanitaryCertificateRecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("phytosanitary_certificate_recorded_by");
+
                     b.Property<Guid>("PlantId")
                         .HasColumnType("uuid")
                         .HasColumnName("plant_id");
@@ -454,6 +479,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
 
+                    b.Property<string>("SupplierPassportAskedNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("supplier_passport_asked_note");
+
+                    b.Property<DateOnly?>("SupplierPassportAskedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("supplier_passport_asked_on");
+
                     b.Property<string>("TraceabilityCode")
                         .IsRequired()
                         .HasColumnType("citext")
@@ -464,6 +498,9 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("ParentBatchId")
                         .HasDatabaseName("ix_batches_parent_batch_id");
+
+                    b.HasIndex("PhytosanitaryCertificateRecordedBy")
+                        .HasDatabaseName("ix_batches_phytosanitary_certificate_recorded_by");
 
                     b.HasIndex("PlantId")
                         .HasDatabaseName("ix_batches_plant_id");
@@ -777,6 +814,36 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("kind");
 
+                    b.Property<DateOnly?>("LatePassportActionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("late_passport_action_date");
+
+                    b.Property<string>("LatePassportActionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("late_passport_action_note");
+
+                    b.Property<DateTimeOffset?>("LatePassportRecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("late_passport_recorded_at");
+
+                    b.Property<Guid?>("LatePassportRecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("late_passport_recorded_by");
+
+                    b.Property<DateTimeOffset?>("NotSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("not_sent_at");
+
+                    b.Property<Guid?>("NotSentBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("not_sent_by");
+
+                    b.Property<string>("NotSentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("not_sent_reason");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text")
                         .HasColumnName("notes");
@@ -810,6 +877,12 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_consignments_customer_id");
+
+                    b.HasIndex("LatePassportRecordedBy")
+                        .HasDatabaseName("ix_consignments_late_passport_recorded_by");
+
+                    b.HasIndex("NotSentBy")
+                        .HasDatabaseName("ix_consignments_not_sent_by");
 
                     b.HasIndex("Number")
                         .IsUnique()
@@ -1087,7 +1160,7 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.ToTable("email_deliveries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest')");
+                            t.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest', 'PlantHealthHold')");
 
                             t.HasCheckConstraint("ck_email_deliveries_status", "status IN ('Sent', 'Failed')");
                         });
@@ -1159,8 +1232,13 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.HasIndex("PotSizeId")
                         .HasDatabaseName("ix_events_pot_size_id");
 
-                    b.HasIndex("RecordedBy")
-                        .HasDatabaseName("ix_events_recorded_by");
+                    b.HasIndex("RecordedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_events_recorded_at_id");
+
+                    b.HasIndex("RecordedBy", "RecordedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_events_recorded_by_recorded_at_id");
 
                     b.ToTable("events", null, t =>
                         {
@@ -1405,6 +1483,11 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("seller_name");
 
+                    b.Property<string>("SellerPaymentDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("seller_payment_details");
+
                     b.Property<string>("SellerVatNumber")
                         .HasColumnType("text")
                         .HasColumnName("seller_vat_number");
@@ -1412,6 +1495,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<Guid?>("SoldEventId")
                         .HasColumnType("uuid")
                         .HasColumnName("sold_event_id");
+
+                    b.Property<DateOnly?>("SuppliedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("supplied_on");
 
                     b.Property<bool>("VatCharged")
                         .HasColumnType("boolean")
@@ -1552,6 +1639,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("issued_to");
 
+                    b.Property<bool>("MissingReceivedPassportConfirmed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("missing_received_passport_confirmed");
+
                     b.Property<string>("OriginRule")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1589,6 +1682,23 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("request_fingerprint");
 
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at");
+
+                    b.Property<Guid?>("VoidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voided_by");
+
+                    b.Property<DateOnly?>("VoidedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("voided_on");
+
                     b.HasKey("Id")
                         .HasName("pk_issued_passports");
 
@@ -1609,6 +1719,9 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("PackageId")
                         .HasDatabaseName("ix_issued_passports_package_id");
+
+                    b.HasIndex("VoidedBy")
+                        .HasDatabaseName("ix_issued_passports_voided_by");
 
                     b.ToTable("issued_passports", null, t =>
                         {
@@ -1934,6 +2047,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("notes");
 
+                    b.Property<bool>("OwnerOnly")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("owner_only");
+
                     b.Property<DateOnly?>("ScheduledDue")
                         .HasColumnType("date")
                         .HasColumnName("scheduled_due");
@@ -1942,6 +2061,14 @@ namespace Hortiplanner.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("title");
+
+                    b.Property<int?>("YearlyDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("yearly_day");
+
+                    b.Property<int?>("YearlyMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("yearly_month");
 
                     b.HasKey("Id")
                         .HasName("pk_jobs");
@@ -1952,6 +2079,8 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.ToTable("jobs", null, t =>
                         {
                             t.HasCheckConstraint("ck_jobs_every_days", "every_days BETWEEN 1 AND 365");
+
+                            t.HasCheckConstraint("ck_jobs_yearly", "(yearly_month IS NULL AND yearly_day IS NULL) OR (yearly_month BETWEEN 1 AND 12 AND yearly_day BETWEEN 1 AND 31)");
                         });
                 });
 
@@ -2031,6 +2160,13 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<DateOnly?>("AuthorisationRenewsOn")
                         .HasColumnType("date")
                         .HasColumnName("authorisation_renews_on");
+
+                    b.Property<string>("ComplianceDeclarations")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("compliance_declarations")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.Property<bool>("CountNotForNurserySpending")
                         .HasColumnType("boolean")
@@ -2121,6 +2257,16 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("nursery_name");
 
+                    b.Property<string>("PassportAuthorisationStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("passport_authorisation_status");
+
+                    b.Property<string>("PaymentDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("payment_details");
+
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("integer")
                         .HasColumnName("payment_terms_days");
@@ -2132,6 +2278,10 @@ namespace Hortiplanner.Api.Data.Migrations
                     b.Property<string>("RegistrationNumber")
                         .HasColumnType("text")
                         .HasColumnName("registration_number");
+
+                    b.Property<bool?>("SellsTradeOrDistance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sells_trade_or_distance");
 
                     b.Property<string>("SignInLevel")
                         .IsRequired()
@@ -2160,6 +2310,8 @@ namespace Hortiplanner.Api.Data.Migrations
                             t.HasCheckConstraint("ck_nursery_settings_email_smtp_port", "email_smtp_port IS NULL OR (email_smtp_port BETWEEN 1 AND 65535)");
 
                             t.HasCheckConstraint("ck_nursery_settings_email_smtp_security", "email_smtp_security IS NULL OR email_smtp_security IN ('StartTls', 'SslOnConnect', 'None')");
+
+                            t.HasCheckConstraint("ck_nursery_settings_passport_auth", "passport_authorisation_status IS NULL OR passport_authorisation_status IN ('Yes', 'NotYet', 'NotSure')");
 
                             t.HasCheckConstraint("ck_nursery_settings_single", "id = 1");
                         });
@@ -2839,6 +2991,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("batch_id");
 
+                    b.Property<bool>("CopiedFromLabelConfirmed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("copied_from_label_confirmed");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -2909,6 +3067,78 @@ namespace Hortiplanner.Api.Data.Migrations
                             t.HasCheckConstraint("ck_received_passports_status", "status IN ('Held', 'UsedUp', 'NoLongerValid')");
 
                             t.HasCheckConstraint("ck_received_passports_subject", "(batch_id IS NOT NULL) <> (seed_stock_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hortiplanner.Api.Data.RecordCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid?>("ConsignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consignment_id");
+
+                    b.Property<DateTimeOffset>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("corrected_at");
+
+                    b.Property<Guid>("CorrectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("corrected_by");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_date");
+
+                    b.Property<string>("NewNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("new_number");
+
+                    b.Property<DateOnly?>("PreviousDate")
+                        .HasColumnType("date")
+                        .HasColumnName("previous_date");
+
+                    b.Property<string>("PreviousNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("previous_number");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("SeedStockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seed_stock_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_record_corrections");
+
+                    b.HasIndex("BatchId")
+                        .HasDatabaseName("ix_record_corrections_batch_id");
+
+                    b.HasIndex("ConsignmentId")
+                        .HasDatabaseName("ix_record_corrections_consignment_id");
+
+                    b.HasIndex("CorrectedBy")
+                        .HasDatabaseName("ix_record_corrections_corrected_by");
+
+                    b.HasIndex("SeedStockId")
+                        .HasDatabaseName("ix_record_corrections_seed_stock_id");
+
+                    b.ToTable("record_corrections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_record_corrections_date_sent", "consignment_id IS NULL OR (previous_date IS NOT NULL AND new_date IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_record_corrections_subject", "num_nonnulls(consignment_id, batch_id, seed_stock_id) = 1");
                         });
                 });
 
@@ -2994,6 +3224,23 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("parent_batch_id");
 
+                    b.Property<DateOnly?>("PhytosanitaryCertificateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("phytosanitary_certificate_date");
+
+                    b.Property<string>("PhytosanitaryCertificateNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("phytosanitary_certificate_number");
+
+                    b.Property<DateTimeOffset?>("PhytosanitaryCertificateRecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("phytosanitary_certificate_recorded_at");
+
+                    b.Property<Guid?>("PhytosanitaryCertificateRecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("phytosanitary_certificate_recorded_by");
+
                     b.Property<Guid?>("PlantId")
                         .HasColumnType("uuid")
                         .HasColumnName("plant_id");
@@ -3030,6 +3277,15 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
 
+                    b.Property<string>("SupplierPassportAskedNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("supplier_passport_asked_note");
+
+                    b.Property<DateOnly?>("SupplierPassportAskedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("supplier_passport_asked_on");
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasColumnType("text")
@@ -3046,6 +3302,9 @@ namespace Hortiplanner.Api.Data.Migrations
 
                     b.HasIndex("ParentBatchId")
                         .HasDatabaseName("ix_seed_stock_parent_batch_id");
+
+                    b.HasIndex("PhytosanitaryCertificateRecordedBy")
+                        .HasDatabaseName("ix_seed_stock_phytosanitary_certificate_recorded_by");
 
                     b.HasIndex("PlantId")
                         .HasDatabaseName("ix_seed_stock_plant_id");
@@ -4124,6 +4383,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_batches_batches_parent_batch_id");
 
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("PhytosanitaryCertificateRecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_batches_asp_net_users_phytosanitary_certificate_recorded_by");
+
                     b.HasOne("Hortiplanner.Api.Data.Plant", null)
                         .WithMany()
                         .HasForeignKey("PlantId")
@@ -4230,6 +4495,18 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_consignments_customers_customer_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("LatePassportRecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_consignments_asp_net_users_late_passport_recorded_by");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("NotSentBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_consignments_asp_net_users_not_sent_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.ConsignmentPackage", b =>
@@ -4463,6 +4740,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasForeignKey("PackageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_issued_passports_consignment_packages_package_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("VoidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_issued_passports_asp_net_users_voided_by");
                 });
 
             modelBuilder.Entity("Hortiplanner.Api.Data.LegacyCount", b =>
@@ -4758,6 +5041,34 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasConstraintName("fk_received_passports_suppliers_supplier_id");
                 });
 
+            modelBuilder.Entity("Hortiplanner.Api.Data.RecordCorrection", b =>
+                {
+                    b.HasOne("Hortiplanner.Api.Data.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_record_corrections_batches_batch_id");
+
+                    b.HasOne("Hortiplanner.Api.Data.Consignment", null)
+                        .WithMany()
+                        .HasForeignKey("ConsignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_record_corrections_consignments_consignment_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CorrectedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_record_corrections_asp_net_users_corrected_by");
+
+                    b.HasOne("Hortiplanner.Api.Data.SeedStock", null)
+                        .WithMany()
+                        .HasForeignKey("SeedStockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_record_corrections_seed_stock_seed_stock_id");
+                });
+
             modelBuilder.Entity("Hortiplanner.Api.Data.SeedStock", b =>
                 {
                     b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
@@ -4778,6 +5089,12 @@ namespace Hortiplanner.Api.Data.Migrations
                         .HasForeignKey("ParentBatchId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_seed_stock_batches_parent_batch_id");
+
+                    b.HasOne("Hortiplanner.Api.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("PhytosanitaryCertificateRecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_seed_stock_asp_net_users_phytosanitary_certificate_recorded_by");
 
                     b.HasOne("Hortiplanner.Api.Data.Plant", null)
                         .WithMany()

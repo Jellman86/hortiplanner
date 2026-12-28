@@ -17,6 +17,10 @@ internal static class CustomerEndpoints
         customers.MapPost("/{id:guid}/forget", ForgetAsync);
         customers.MapPost("/{id:guid}/archive", (Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) => SetArchivedAsync(id, DateTimeOffset.UtcNow, db, cancellationToken));
         customers.MapPost("/{id:guid}/restore", (Guid id, HortiplannerDbContext db, CancellationToken cancellationToken) => SetArchivedAsync(id, null, db, cancellationToken));
+        customers.MapDelete("/{id:guid}", DeleteAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<CustomerDeleteRefused>(StatusCodes.Status409Conflict);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -26,7 +30,17 @@ internal static class CustomerEndpoints
             .AsNoTracking()
             .Where(customer => includeArchived || customer.ArchivedAt == null)
             .OrderBy(customer => customer.Name)
-            .Select(customer => new CustomerResponse(customer.Id, customer.Name, customer.Address, customer.Email, customer.Phone, customer.VatNumber, customer.ArchivedAt != null))
+            .Select(customer => new CustomerResponse(
+                customer.Id,
+                customer.Name,
+                customer.Address,
+                customer.Email,
+                customer.Phone,
+                customer.VatNumber,
+                customer.ArchivedAt != null,
+                !db.Invoices.Any(invoice => invoice.CustomerId == customer.Id)
+                    && !db.Consignments.Any(consignment => consignment.CustomerId == customer.Id)
+                    && !db.IssuedPassports.Any(passport => passport.CustomerId == customer.Id)))
             .ToListAsync(cancellationToken);
 
     private static async Task<IResult> AddAsync(CustomerRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -95,6 +109,34 @@ internal static class CustomerEndpoints
         return await SaveAsync(db, TypedResults.NoContent(), cancellationToken);
     }
 
+    private static async Task<IResult> DeleteAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.Customers.FindAsync([id], cancellationToken) is not { } customer)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var inUse = await db.Invoices.AnyAsync(invoice => invoice.CustomerId == id, cancellationToken)
+            || await db.Consignments.AnyAsync(consignment => consignment.CustomerId == id, cancellationToken)
+            || await db.IssuedPassports.AnyAsync(passport => passport.CustomerId == id, cancellationToken);
+
+        if (inUse)
+        {
+            return TypedResults.Conflict(new CustomerDeleteRefused("CustomerInUse"));
+        }
+
+        db.Customers.Remove(customer);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return TypedResults.Conflict(new CustomerDeleteRefused("CustomerInUse"));
+        }
+    }
+
     private static async Task<IResult> SaveAsync(HortiplannerDbContext db, IResult success, CancellationToken cancellationToken)
     {
         try
@@ -110,7 +152,9 @@ internal static class CustomerEndpoints
 
     internal sealed record CustomerRequest(string Name, string? Address, string? Email, string? Phone, string? VatNumber);
 
-    internal sealed record CustomerResponse(Guid Id, string Name, string? Address, string? Email, string? Phone, string? VatNumber, bool Archived);
+    internal sealed record CustomerResponse(Guid Id, string Name, string? Address, string? Email, string? Phone, string? VatNumber, bool Archived, bool CanDelete = false);
 
     internal sealed record CustomerCreated(Guid Id);
+
+    internal sealed record CustomerDeleteRefused(string Problem);
 }

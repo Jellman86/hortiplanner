@@ -1,5 +1,7 @@
 # Ask Hortiplanner as a chat panel
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 Asking a question today takes you away from what you were asking about: the top bar's **Ask Hortiplanner** and every "Ask about this…" button open a separate page. The owner wants the familiar pattern from other apps: press a button and a chat window opens over the page you're on, already knowing where you are and what you're looking at, with replies that read well.

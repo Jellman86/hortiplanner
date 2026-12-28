@@ -13,11 +13,23 @@ internal sealed class PersonalCredentialFilter : IEndpointFilter
         var clock = services.GetRequiredService<TimeProvider>();
         var signIn = services.GetRequiredService<SignInManager<AppUser>>();
 
-        if (!SignInRules.IsPersonal(user)
-            || !SignInRules.IsRecentCredentialCheck(user.FindFirstValue(AccountServices.CredentialCheckedAtClaim), clock)
-            || await signIn.ValidateSecurityStampAsync(user) is not { ArchivedAt: null, IsTeamAccount: false })
+        if (await signIn.ValidateSecurityStampAsync(user) is not { ArchivedAt: null, IsTeamAccount: false } person)
         {
             return TypedResults.Forbid();
+        }
+
+        if (!SignInRules.IsPersonal(user))
+        {
+            return TypedResults.Json(
+                new CredentialCheckRefused("PersonalSignInRequired", person.PasswordHash is not null),
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        if (!SignInRules.IsRecentCredentialCheck(user.FindFirstValue(AccountServices.CredentialCheckedAtClaim), clock))
+        {
+            return TypedResults.Json(
+                new CredentialCheckRefused("RecentSignInRequired", person.PasswordHash is not null),
+                statusCode: StatusCodes.Status403Forbidden);
         }
 
         return await next(context);

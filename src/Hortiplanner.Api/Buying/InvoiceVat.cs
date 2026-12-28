@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -8,7 +9,7 @@ namespace Hortiplanner.Api.Buying;
 /// </summary>
 internal static partial class InvoiceVat
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
     public const string Standard = "Standard";
     public const string Reduced = "Reduced";
     public const string Zero = "Zero";

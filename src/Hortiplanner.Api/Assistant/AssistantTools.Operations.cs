@@ -66,8 +66,21 @@ internal static partial class AssistantTools
             .ThenBy(row => row.Name)
             .ToListAsync(context.Cancellation);
 
+        var motherIds = rows.ConvertAll(row => row.Id);
+        var motherBatches = motherIds.Count == 0
+            ? []
+            : await context.Db.Batches.AsNoTracking()
+                .Where(batch => batch.MotherPlantId != null && motherIds.Contains(batch.MotherPlantId.Value))
+                .Select(batch => new { batch.Id, MotherId = batch.MotherPlantId!.Value, batch.CreatedAt })
+                .ToListAsync(context.Cancellation);
+        var unknownStart = await ProductionEndpoints.BatchesWithUnknownStartDateAsync(motherBatches.ConvertAll(b => b.Id), context.Db, context.Cancellation);
+        var lastKnownByMother = motherBatches
+            .Where(batch => !unknownStart.Contains(batch.Id))
+            .GroupBy(batch => batch.MotherId)
+            .ToDictionary(group => group.Key, group => group.Max(batch => batch.CreatedAt));
+
         var filtered = rows
-            .Select(row => new { row.Id, row.PlantId, Plant = PlantName(row.CommonName, row.Variety), row.Name, Place = row.LocationId is { } placeId ? paths.GetValueOrDefault(placeId) : null, row.Notes, row.Archived, row.CuttingsTaken, row.LastTakenAt })
+            .Select(row => new { row.Id, row.PlantId, Plant = PlantName(row.CommonName, row.Variety), row.Name, Place = row.LocationId is { } placeId ? paths.GetValueOrDefault(placeId) : null, row.Notes, row.Archived, row.CuttingsTaken, LastTakenAt = lastKnownByMother.TryGetValue(row.Id, out var knownAt) ? knownAt : (DateTimeOffset?)null })
             .Where(row => string.IsNullOrEmpty(query) || ContainsIgnoreCase(row.Plant, query) || ContainsIgnoreCase(row.Name, query) || ContainsIgnoreCase(row.Place, query) || ContainsIgnoreCase(row.Notes, query))
             .ToList();
 
@@ -177,7 +190,7 @@ internal static partial class AssistantTools
     private static async Task<object> PlantHealthExaminationsAsync(DateOnly from, DateOnly today, int days, ToolContext context)
     {
         var names = await LoadRegisterNamesWithoutPeopleAsync(context);
-        var examinations = await PassportRegisterReads.ExaminationsAsync(context.Db, names, from, today, context.Clock, context.Cancellation);
+        var examinations = await PassportRegisterReads.ExaminationsAsync(context.Db, names, from, today, context.Clock, context.Cancellation, withoutNames: true);
         foreach (var exam in examinations.Where(item => !string.IsNullOrWhiteSpace(item.TrayCode)).Take(MostRows))
         {
             context.Saw("tray", exam.TrayCode!, $"Tray {exam.TrayCode}");
@@ -193,6 +206,7 @@ internal static partial class AssistantTools
                 tray = exam.TrayCode,
                 batches = exam.BatchCodes,
                 findings = exam.Findings,
+                kind = exam.Kind,
                 forPassport = exam.ForPassport,
             }).ToList(),
         };
@@ -234,6 +248,7 @@ internal static partial class AssistantTools
             issuedPassports = issued.Take(MostRows).Select(item => new
             {
                 issuedOn = item.IssuedOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+                sentOn = item.SentOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
                 issuedTo = item.IssuedTo,
                 quantity = item.Quantity,
                 partA = item.PartA,
@@ -242,6 +257,8 @@ internal static partial class AssistantTools
                 partD = item.PartD,
                 originRule = item.OriginRule,
                 activeGrowthConfirmed = item.ActiveGrowthConfirmed,
+                voidedOn = item.VoidedOn?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+                voidReason = item.VoidReason,
                 batch = item.BatchCode,
                 plant = item.PlantName,
                 tray = item.TrayCode,
@@ -265,8 +282,10 @@ internal static partial class AssistantTools
                 consignment.SentTo,
                 consignment.SentOn,
                 consignment.Notes,
+                consignment.NotSentAt,
+                consignment.NotSentReason,
                 Packages = consignment.Packages.Count,
-                Passported = consignment.Packages.Count(package => context.Db.IssuedPassports.Any(passport => passport.PackageId == package.Id)),
+                Passported = consignment.Packages.Count(package => context.Db.IssuedPassports.Any(passport => passport.PackageId == package.Id && passport.VoidedAt == null)),
             })
             .ToListAsync(context.Cancellation);
 
@@ -281,9 +300,11 @@ internal static partial class AssistantTools
                 sentTo = item.SentTo,
                 sentOn = item.SentOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
                 notes = item.Notes,
+                neverSent = item.NotSentAt is not null,
+                notSentReason = item.NotSentReason,
                 packages = item.Packages,
                 passportedPackages = item.Passported,
-                passportNeeded = ConsignmentEndpoints.PassportNeeded(item.Kind, item.OverTenMiles).Needed,
+                passportNeeded = item.NotSentAt is null && ConsignmentEndpoints.PassportNeeded(item.Kind, item.OverTenMiles).Needed,
             }),
         };
     }
@@ -297,7 +318,7 @@ internal static partial class AssistantTools
         var receivedCount = await context.Db.Set<ReceivedPassport>().AsNoTracking()
             .CountAsync(passport => passport.ReceivedOn >= from && passport.ReceivedOn <= today, context.Cancellation);
         var issuedCount = context.ShareBusinessData
-            ? await context.Db.IssuedPassports.AsNoTracking().CountAsync(passport => passport.IssuedOn >= from && passport.IssuedOn <= today, context.Cancellation)
+            ? await context.Db.IssuedPassports.AsNoTracking().CountAsync(passport => passport.VoidedAt == null && passport.IssuedOn >= from && passport.IssuedOn <= today, context.Cancellation)
             : (int?)null;
         var consignmentCount = context.ShareBusinessData
             ? await context.Db.Consignments.AsNoTracking().CountAsync(context.Cancellation)
@@ -424,7 +445,7 @@ internal static partial class AssistantTools
     private static async Task<object> GrowingFiguresAsync(JsonNode? arguments, ToolContext context)
     {
         var query = Text(arguments, "query");
-        var figures = await FigureEndpoints.GetFiguresAsync(context.Db, context.Store, context.Cancellation);
+        var figures = await FigureEndpoints.GetFiguresAsync(context.Db, context.Clock, context.Cancellation);
         var production = await context.ProductionAsync();
         context.Saw("money", "figures", "Figures");
 
@@ -439,6 +460,8 @@ internal static partial class AssistantTools
                 plant.Started,
                 plant.Lost,
                 plant.Adjusted,
+                plant.Sold,
+                plant.GrowingNow,
                 plant.Alive,
                 germinationPercent = plant.GerminationRate is { } g ? Math.Round(g * 100, 1) : (double?)null,
                 plant.GerminationApproximate,
@@ -463,7 +486,16 @@ internal static partial class AssistantTools
             plants,
             lossesByReason = figures.Losses,
             bySupplier = figures.BySupplier.Take(20),
-            byPlace = figures.ByPlace.Take(20),
+            byPlace = figures.ByPlace.Take(20).Select(place => new
+            {
+                place.Name,
+                arrived = place.Started,
+                lostThere = place.Lost,
+                place.Adjusted,
+                place.GerminationRate,
+                place.SurvivalRate,
+                place.GerminationApproximate,
+            }),
             bySeason = figures.BySeason.Take(24),
         };
     }

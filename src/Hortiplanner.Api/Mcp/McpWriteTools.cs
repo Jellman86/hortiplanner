@@ -382,7 +382,10 @@ internal static class McpWriteTools
         return result switch
         {
             Ok<SeedStockLinking.LinkSeedStockResult> ok => McpToolResult.Ok(ok.Value!),
-            Conflict<SeedStockEndpoints.SeedStockRefused> conflict => McpToolResult.Error($"Cannot link seed stock: {conflict.Value?.Problem}."),
+            Conflict<SeedStockEndpoints.SeedStockRefused> conflict => McpToolResult.Error(
+                !string.IsNullOrWhiteSpace(conflict.Value?.Message)
+                    ? conflict.Value.Message
+                    : $"Cannot link seed stock: {conflict.Value?.Problem}."),
             NotFound => McpToolResult.Error("Seed stock item or purchase line not found."),
             _ => McpToolResult.Error("Invalid request to link seed stock to purchase line."),
         };

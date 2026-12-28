@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Transfer;
 
@@ -41,7 +42,7 @@ internal static partial class Csv
     private static string Defused(string text) =>
         text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !PlainNumber().IsMatch(text) ? $"'{text}" : text;
 
-    [GeneratedRegex(@"^[+\-][0-9 ().]+$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[+\-][0-9 ().]+$", RegexOptions.None, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex PlainNumber();
 
     private static string Quote(string text) =>

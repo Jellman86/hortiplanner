@@ -1,26 +1,31 @@
 <script lang="ts">
-  import AssistantSettings from "./settings/AssistantSettings.svelte";
   import LogOut from "@lucide/svelte/icons/log-out";
   import { onMount } from "svelte";
   import type { Me } from "../lib/boot";
+  import { i18n } from "../lib/i18n";
   import { canOpen, settingsGroups, type SettingsPage } from "../lib/settings";
   import type { Theme } from "../lib/theme";
-  import About from "./settings/About.svelte";
-  import Account from "./settings/Account.svelte";
-  import ApiAccess from "./settings/ApiAccess.svelte";
-  import DataAndBackups from "./settings/DataAndBackups.svelte";
-  import EmailSettings from "./settings/EmailSettings.svelte";
-  import Features from "./settings/Features.svelte";
-  import LabelRolls from "./settings/LabelRolls.svelte";
-  import Labels from "./settings/Labels.svelte";
-  import MapSettings from "./settings/MapSettings.svelte";
-  import NurseryDetails from "./settings/NurseryDetails.svelte";
-  import PrinterAdjust from "./settings/PrinterAdjust.svelte";
-  import Printers from "./settings/Printers.svelte";
-  import Sensors from "./settings/Sensors.svelte";
-  import SigningIn from "./settings/SigningIn.svelte";
-  import Staff from "./settings/Staff.svelte";
-  import Stations from "./settings/Stations.svelte";
+  import LazyScreen from "./LazyScreen.svelte";
+
+  const loadAssistantSettings = () =>
+    import("./settings/AssistantSettings.svelte");
+  const loadAbout = () => import("./settings/About.svelte");
+  const loadAccount = () => import("./settings/Account.svelte");
+  const loadApiAccess = () => import("./settings/ApiAccess.svelte");
+  const loadDataAndBackups = () => import("./settings/DataAndBackups.svelte");
+  const loadEmailSettings = () => import("./settings/EmailSettings.svelte");
+  const loadFeatures = () => import("./settings/Features.svelte");
+  const loadLabelRolls = () => import("./settings/LabelRolls.svelte");
+  const loadLabels = () => import("./settings/Labels.svelte");
+  const loadMapSettings = () => import("./settings/MapSettings.svelte");
+  const loadNurseryDetails = () => import("./settings/NurseryDetails.svelte");
+  const loadPrinterAdjust = () => import("./settings/PrinterAdjust.svelte");
+  const loadPrinters = () => import("./settings/Printers.svelte");
+  const loadPrivacy = () => import("./settings/Privacy.svelte");
+  const loadSensors = () => import("./settings/Sensors.svelte");
+  const loadSigningIn = () => import("./settings/SigningIn.svelte");
+  const loadStaff = () => import("./settings/Staff.svelte");
+  const loadStations = () => import("./settings/Stations.svelte");
 
   let {
     me,
@@ -32,6 +37,7 @@
     onPictureChanged = () => {},
     onBack,
     onSignOut,
+    onSignOutEverywhere,
     onBecameStation,
   }: {
     me: Me;
@@ -44,6 +50,7 @@
     onPictureChanged?: (pictureAt: string | null) => void;
     onBack: () => void;
     onSignOut: () => void;
+    onSignOutEverywhere?: () => Promise<string | null>;
     onBecameStation: () => void;
   } = $props();
 
@@ -62,7 +69,11 @@
   const allowed = $derived(page && canOpen(page, me.isOwner) ? page : null);
   const shown = $derived(allowed ?? (wide ? "account" : null));
   const toList = () => onPage(null);
-  const signOutLabel = $derived(me.isTeam ? "Sign in as yourself" : "Sign out");
+  const signOutLabel = $derived(
+    me.isTeam
+      ? i18n.m.nav.settings.signInAsYourself
+      : i18n.m.nav.settings.signOut,
+  );
 </script>
 
 {#snippet list(asMenu: boolean)}
@@ -94,9 +105,11 @@
 {/snippet}
 
 {#if shown === null}
-  <main>
-    <h1>Settings</h1>
-    <p class="muted">Signed in as {me.name}.</p>
+  <main class="bottom-bar-root">
+    <h1>{i18n.m.nav.settings.heading}</h1>
+    <p class="muted">
+      {i18n.t(i18n.m.nav.settings.signedInAs, { name: me.name })}
+    </p>
     <div class="stack">
       {@render list(true)}
       <div class="menu-grid">
@@ -109,66 +122,147 @@
         </button>
       </div>
     </div>
-    <button class="back" onclick={onBack}>Back</button>
+    <button class="back" onclick={onBack}>{i18n.m.common.back}</button>
   </main>
 {:else}
   <div class="settings-layout">
     {#if wide}
-      <nav class="settings-nav" aria-label="Settings">
-        <p class="settings-title">Settings</p>
+      <nav class="settings-nav" aria-label={i18n.m.nav.settingsNavAria}>
+        <p class="settings-title">{i18n.m.nav.settings.heading}</p>
         {@render list(false)}
       </nav>
     {/if}
 
     {#if shown === "account"}
-      <Account {me} {theme} {onTheme} {onPictureChanged} onBack={toList} />
+      <LazyScreen load={loadAccount}>
+        {#snippet children(Account)}
+          <Account
+            {me}
+            {theme}
+            {onTheme}
+            {onPictureChanged}
+            {onSignOutEverywhere}
+            onBack={toList}
+          />
+        {/snippet}
+      </LazyScreen>
+    {:else if shown === "privacy"}
+      <LazyScreen load={loadPrivacy}>
+        {#snippet children(Privacy)}
+          <Privacy onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "nursery"}
-      <NurseryDetails onBack={toList} />
+      <LazyScreen load={loadNurseryDetails}>
+        {#snippet children(NurseryDetails)}
+          <NurseryDetails onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "email"}
-      <EmailSettings onBack={toList} />
+      <LazyScreen load={loadEmailSettings}>
+        {#snippet children(EmailSettings)}
+          <EmailSettings onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "features"}
-      <Features onBack={toList} />
+      <LazyScreen load={loadFeatures}>
+        {#snippet children(Features)}
+          <Features onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "assistant"}
-      <AssistantSettings onBack={toList} />
+      <LazyScreen load={loadAssistantSettings}>
+        {#snippet children(AssistantSettings)}
+          <AssistantSettings onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "apiAccess"}
-      <ApiAccess onBack={toList} />
+      <LazyScreen load={loadApiAccess}>
+        {#snippet children(ApiAccess)}
+          <ApiAccess onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "map"}
-      <MapSettings onBack={toList} />
+      <LazyScreen load={loadMapSettings}>
+        {#snippet children(MapSettings)}
+          <MapSettings onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "printers" && printerId}
       {#key printerId}
-        <PrinterAdjust
-          {printerId}
-          onPrinters={() => onPage("printers")}
-          onLabelRolls={() => onPage("labelRolls")}
-        />
+        <LazyScreen load={loadPrinterAdjust}>
+          {#snippet children(PrinterAdjust)}
+            <PrinterAdjust
+              {printerId}
+              onPrinters={() => onPage("printers")}
+              onLabelRolls={() => onPage("labelRolls")}
+            />
+          {/snippet}
+        </LazyScreen>
       {/key}
     {:else if shown === "printers"}
-      <Printers
-        onBack={toList}
-        onLabels={() => onPage("labels")}
-        onLabelRolls={() => onPage("labelRolls")}
-        onAdjust={(id) => onPage("printers", id)}
-      />
+      <LazyScreen load={loadPrinters}>
+        {#snippet children(Printers)}
+          <Printers
+            onBack={toList}
+            onLabels={() => onPage("labels")}
+            onLabelRolls={() => onPage("labelRolls")}
+            onAdjust={(id) => onPage("printers", id)}
+          />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "labelRolls"}
-      <LabelRolls onBack={toList} onPrinters={() => onPage("printers")} />
+      <LazyScreen load={loadLabelRolls}>
+        {#snippet children(LabelRolls)}
+          <LabelRolls onBack={toList} onPrinters={() => onPage("printers")} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "labels"}
-      <Labels
-        onBack={toList}
-        onNurseryDetails={() => onPage("nursery")}
-        onPrinters={() => onPage("printers")}
-      />
+      <LazyScreen load={loadLabels}>
+        {#snippet children(Labels)}
+          <Labels
+            onBack={toList}
+            onNurseryDetails={() => onPage("nursery")}
+            onPrinters={() => onPage("printers")}
+          />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "staff"}
-      <Staff onBack={toList} onSigningIn={() => onPage("signingIn")} />
+      <LazyScreen load={loadStaff}>
+        {#snippet children(Staff)}
+          <Staff onBack={toList} onSigningIn={() => onPage("signingIn")} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "signingIn"}
-      <SigningIn onBack={toList} />
+      <LazyScreen load={loadSigningIn}>
+        {#snippet children(SigningIn)}
+          <SigningIn onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "stations"}
-      <Stations onBack={toList} {onBecameStation} />
+      <LazyScreen load={loadStations}>
+        {#snippet children(Stations)}
+          <Stations onBack={toList} {onBecameStation} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "data"}
-      <DataAndBackups onBack={toList} />
+      <LazyScreen load={loadDataAndBackups}>
+        {#snippet children(DataAndBackups)}
+          <DataAndBackups onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "sensors"}
-      <Sensors onBack={toList} />
+      <LazyScreen load={loadSensors}>
+        {#snippet children(Sensors)}
+          <Sensors onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {:else if shown === "about"}
-      <About onBack={toList} />
+      <LazyScreen load={loadAbout}>
+        {#snippet children(About)}
+          <About onBack={toList} />
+        {/snippet}
+      </LazyScreen>
     {/if}
   </div>
 {/if}

@@ -404,6 +404,14 @@ async function mockBenchServer(
       "/api/pot-sizes": [{ id: "pot-9cm", name: "9cm" }],
       "/api/seed-stock": seedStock,
       "/api/production": production,
+      "/api/production/bench-counts": {
+        buyingWaitingCount: isOwner ? 1 : 0,
+        loggedInvoiceCount: isOwner ? 2 : 0,
+        seedStoreCount: 2,
+        uncertainSeedCount: 0,
+        growingTrayCount: 2,
+        readyTrayCount: 1,
+      },
       "/api/lifecycles": lifecycles,
       "/api/money/summary": { months: [], owed: 0, owedToUs: 0 },
     };
@@ -444,7 +452,7 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
     }),
   ).toBeVisible();
   await expect(
-    benchBar.getByRole("button", { name: /Growing\s*2\s*trays growing/ }),
+    benchBar.getByRole("button", { name: /Growing\s*3\s*trays growing/ }),
   ).toBeVisible();
   await expect(
     benchBar.getByRole("button", { name: /Ready\s*1\s*tray ready to sell/ }),
@@ -464,7 +472,9 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
   }
 
   await expect(
-    launchers.getByRole("button", { name: /^Sale|^Consignment|^Customer/ }),
+    launchers.getByRole("button", {
+      name: /^Trade invoice|^Consignment|^Customer/,
+    }),
   ).toHaveCount(0);
   await expectNoOverflow(page, "Owner Record work desktop");
   await expectAccessible(page, "Owner Lifecycle Bench Record work");
@@ -473,15 +483,20 @@ test("owner sees 4-stage Lifecycle Bench, live counts, and launchers cleanly on 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoOverflow(page, "Owner Record work phone");
 
-  // Stage buttons jump to the matching hubs, including Ready filtered lifecycles.
+  // Growing and Ready open the list of trays they count, and Ready shows only those.
+  const trayList = page.getByRole("heading", { name: "Trays & bulk work" });
+  const trays = page.locator(".narrow-only .production-row");
+  await benchBar.getByRole("button", { name: /Growing/ }).click();
+  await expect(trayList).toBeVisible();
+  await expect(trays).toHaveCount(3);
+  await page
+    .locator(".bottom-nav")
+    .getByRole("button", { name: "Record", exact: true })
+    .click();
   await benchBar.getByRole("button", { name: /Ready/ }).click();
-  await expect(
-    page.getByRole("heading", { name: "Production", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Ready/ }).first(),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Lavender 'Hidcote'")).toBeVisible();
+  await expect(trayList).toBeVisible();
+  await expect(trays).toHaveCount(1);
+  await expect(trays).toContainText("C000013");
 });
 
 test("staff see only 3 non-financial stages and never request /api/purchases", async ({
@@ -633,7 +648,7 @@ test("supplier invoice picker starts Plants via purchaseLineId and Seed via seed
   await expect(page.getByLabel(/cost\? \(£, optional\)/)).toHaveCount(0);
   await expect(
     page.getByText(
-      "The cost comes from the purchase, so there's nothing to add here.",
+      "The cost comes from the supplier invoice, so there's nothing to add here.",
     ),
   ).toBeVisible();
   await page

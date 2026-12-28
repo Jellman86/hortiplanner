@@ -723,7 +723,7 @@ describe("seed store, suppliers, purchases, customers and invoices", () => {
       const group = search(query, richSources, owner).find(
         (each) => each.name === "purchases",
       )!;
-      expect(group.heading).toBe("Purchases");
+      expect(group.heading).toBe("Supplier invoices");
       expect(group.results.map((each) => each.key)).toEqual(["purchase:pur-1"]);
       expect(group.results[0]).toMatchObject({
         title: "Chiltern Seeds",
@@ -778,7 +778,7 @@ describe("seed store, suppliers, purchases, customers and invoices", () => {
       const group = search(query, richSources, owner).find(
         (each) => each.name === "invoices",
       )!;
-      expect(group.heading).toBe("Invoices");
+      expect(group.heading).toBe("Trade invoices");
       expect(group.results[0]).toMatchObject({
         key: "invoice:inv-42",
         title: "Greenleaf Garden Centre",
@@ -852,5 +852,14 @@ describe("seed store, suppliers, purchases, customers and invoices", () => {
         more: 4,
       }),
     ).toBe("4 more invoices match. Type a little more to narrow them down.");
+  });
+
+  it("finds Where we stand and Treatments list by everyday compliance words for the owner only", () => {
+    for (const word of ["inspector", "authorised", "report pest"]) {
+      expect(keys(word, owner)).toContain("page:where-we-stand");
+      expect(keys(word, staff)).not.toContain("page:where-we-stand");
+    }
+    expect(keys("pesticide", owner)).toContain("page:treatments");
+    expect(keys("pesticide", staff)).not.toContain("page:treatments");
   });
 });

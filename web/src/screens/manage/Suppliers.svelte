@@ -1,23 +1,34 @@
 <script lang="ts">
-  import Plus from "@lucide/svelte/icons/plus";
-  import Search from "@lucide/svelte/icons/search";
+  import { isOn } from "../../lib/features.svelte";
   import { untrack, onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { stopUsing } from "../../lib/archive";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { dayLabel } from "../../lib/dates";
   import { attempt, type Schemas } from "../../lib/types";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
   import { helpCopy } from "../../lib/helpCopy";
   import { describePage } from "../../lib/pageContext.svelte";
   import { suppliersShowing } from "../../lib/pageShowing";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import { money } from "../../lib/work";
-  import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import SupplierBadge from "./SupplierBadge.svelte";
   import SupplierDetail from "./SupplierDetail.svelte";
   import SupplierWizard from "./SupplierWizard.svelte";
+  import { i18n } from "../../lib/i18n";
 
   type Supplier = Schemas["SupplierResponse"];
 
@@ -42,8 +53,12 @@
   let selectedId = $state<string | null>(null);
   let editing = $state<Supplier | null>(null);
   let query = $state("");
+  let shownCount = $state(25);
   let problem = $state("");
+  let saved = $state("");
   let logoCacheKey = $state(0);
+  let wizardSessionSeq = 0;
+  let activeWizardSession = 0;
 
   const setProblem = (message: string) => (problem = message);
 
@@ -65,19 +80,31 @@
           .includes(needle),
     );
   });
+  const pagedSuppliers = $derived(filteredSuppliers.slice(0, shownCount));
+
+  $effect(() => {
+    void query;
+    shownCount = 25;
+  });
 
   crumbs(() => {
     if (view === "detail" && selectedSupplier) {
       return [{ label: selectedSupplier.name }];
     }
     if (view === "wizard") {
-      return [{ label: editing ? `Change ${editing.name}` : "Add a supplier" }];
+      return [
+        {
+          label: editing
+            ? i18n.t(i18n.m.buying.suppliers.change, { name: editing.name })
+            : i18n.m.buying.suppliers.addASupplier,
+        },
+      ];
     }
     return [];
   });
 
   describePage(() => ({
-    page: "Suppliers",
+    page: i18n.m.nav.pages.suppliers,
     showing: view === "list" ? suppliersShowing({ query }) : null,
   }));
 
@@ -90,56 +117,170 @@
     }
   });
 
-  async function load() {
-    suppliers = (await api.GET("/api/suppliers")).data ?? [];
-    if (
-      view === "detail" &&
-      selectedId &&
-      !suppliers.some((item) => item.id === selectedId)
-    ) {
-      selectedId = null;
-      view = "list";
+  const loader = createLoader(
+    i18n.m.buying.purchases.suppliersCouldntBeLoadedJustNow,
+  );
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        suppliers = expectLoaded(
+          await api.GET("/api/suppliers"),
+          i18n.m.buying.purchases.suppliersCouldntBeLoadedJustNow,
+        );
+        if (
+          view === "detail" &&
+          selectedId &&
+          !suppliers.some((item) => item.id === selectedId)
+        ) {
+          selectedId = null;
+          view = "list";
+        }
+      },
+      { reset },
+    );
+  }
+
+  onMount(() => {
+    void load();
+    if (startNew && view === "wizard") {
+      activeWizardSession = ++wizardSessionSeq;
+      replaceSteps({
+        supplierView: "wizard",
+        supplierStep: 1,
+        supplierTrail: [1],
+        supplierId: null,
+        supplierWizardSession: activeWizardSession,
+      });
+    }
+    return onStepChange(() => {
+      const nextView = stepOf<"list" | "wizard" | "detail">("supplierView");
+      const nextId = stepOf<string>("supplierId");
+      const session = stepOf<number>("supplierWizardSession");
+
+      if (nextView === "wizard") {
+        if (activeWizardSession > 0 && session === activeWizardSession) {
+          view = "wizard";
+        } else {
+          history.back();
+        }
+        return;
+      }
+
+      if (nextView === "detail" && nextId) {
+        editing = null;
+        selectedId = nextId;
+        view = "detail";
+        problem = "";
+        return;
+      }
+
+      if (view !== "list") {
+        editing = null;
+        selectedId = null;
+        activeWizardSession = 0;
+        view = "list";
+        problem = "";
+      }
+    });
+  });
+
+  function openList(syncHistory = true) {
+    const hasStep = syncHistory && stepOf<string>("supplierView") !== null;
+    editing = null;
+    selectedId = null;
+    activeWizardSession = 0;
+    view = "list";
+    problem = "";
+    saved = "";
+    if (hasStep) {
+      replaceSteps({
+        supplierView: null,
+        supplierStep: null,
+        supplierTrail: null,
+        supplierId: null,
+        supplierWizardSession: null,
+      });
     }
   }
 
-  onMount(() => void attempt(load, setProblem));
-
-  function openList() {
-    editing = null;
-    selectedId = null;
-    view = "list";
-    problem = "";
-  }
-
-  function openDetail(id: string) {
+  function openDetail(id: string, push = true) {
     editing = null;
     selectedId = id;
+    activeWizardSession = 0;
     view = "detail";
     problem = "";
+    if (push) {
+      pushSteps({
+        supplierView: "detail",
+        supplierStep: null,
+        supplierTrail: null,
+        supplierId: id,
+        supplierWizardSession: null,
+      });
+    }
   }
 
   function openAdd() {
     editing = null;
+    activeWizardSession = ++wizardSessionSeq;
     view = "wizard";
     problem = "";
+    pushSteps({
+      supplierView: "wizard",
+      supplierStep: 1,
+      supplierTrail: [1],
+      supplierId: null,
+      supplierWizardSession: activeWizardSession,
+    });
   }
 
   function openEdit(supplier: Supplier) {
     editing = supplier;
     selectedId = supplier.id;
+    activeWizardSession = ++wizardSessionSeq;
     view = "wizard";
     problem = "";
+    pushSteps({
+      supplierView: "wizard",
+      supplierStep: 1,
+      supplierTrail: [1],
+      supplierId: supplier.id,
+      supplierWizardSession: activeWizardSession,
+    });
   }
 
   async function handleSaved(savedId: string) {
+    const wasEditing = editing !== null;
     logoCacheKey += 1;
     editing = null;
+    activeWizardSession = 0;
     await load();
-    if (suppliers.some((item) => item.id === savedId)) {
+    const match = suppliers.find((item) => item.id === savedId);
+    saved = match
+      ? wasEditing
+        ? i18n.t(i18n.m.buying.suppliers.savedChangesTo, { name: match.name })
+        : i18n.t(i18n.m.buying.suppliers.added, { name: match.name })
+      : i18n.m.buying.suppliers.supplierSaved;
+    if (match) {
       selectedId = savedId;
       view = "detail";
+      replaceSteps({
+        supplierView: "detail",
+        supplierStep: null,
+        supplierTrail: null,
+        supplierId: savedId,
+        supplierWizardSession: null,
+      });
     } else {
       view = "list";
+      replaceSteps({
+        supplierView: null,
+        supplierStep: null,
+        supplierTrail: null,
+        supplierId: null,
+        supplierWizardSession: null,
+      });
     }
   }
 
@@ -161,20 +302,30 @@
     }, setProblem);
 </script>
 
-<main>
+<main class="page-wide">
   {#if view === "wizard"}
     <SupplierWizard
       {editing}
       onSaved={handleSaved}
       onCancel={() => {
         if (editing && selectedId) {
-          openDetail(selectedId);
+          const targetId = selectedId;
+          activeWizardSession = 0;
+          openDetail(targetId, false);
+          replaceSteps({
+            supplierView: "detail",
+            supplierStep: null,
+            supplierTrail: null,
+            supplierId: targetId,
+            supplierWizardSession: null,
+          });
         } else {
           openList();
         }
       }}
     />
   {:else if view === "detail" && selectedSupplier}
+    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <SupplierDetail
       supplier={selectedSupplier}
@@ -186,202 +337,139 @@
       {onAsk}
     />
   {:else}
-    <div class="heading-with-help">
-      <h1>Suppliers</h1>
-      <HelpTip
-        topic="supplier passport registration numbers"
-        text={helpCopy.terms.passportRegistration}
-      />
-    </div>
+    <PageHeader
+      title={i18n.m.buying.suppliers.suppliers}
+      helpTopic={i18n.m.buying.suppliers.supplierPassportRegistrationNumbers}
+      helpText={isOn("Passports")
+        ? helpCopy.terms.passportRegistration
+        : helpCopy.terms.otherRegistrations}
+      actionLabel={!loader.failed ? i18n.m.buying.suppliers.addASupplier : ""}
+      actionDisabled={!loader.loaded}
+      onAction={openAdd}
+    />
     <HubNav page="suppliers" />
 
-    <div class="stack">
-      <div class="suppliers-hero card">
-        <div class="suppliers-hero-copy">
-          <strong>
-            {suppliers.length === 0
-              ? "No suppliers added yet."
-              : `${suppliers.length} ${suppliers.length === 1 ? "supplier" : "suppliers"} in use.`}
-          </strong>
-          <p class="muted">
-            Keep contact details, logos, passport registrations and purchase
-            history together for each supplier.
-          </p>
-        </div>
-        <button type="button" class="add-supplier-btn" onclick={openAdd}>
-          <Plus size={18} aria-hidden="true" />
-          Add a supplier
-        </button>
-      </div>
+    {#if loader.loading}
+      <Loading text={i18n.m.buying.suppliers.loadingSuppliers} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void load(true)} />
+    {:else}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void load()} />
+      {/if}
+      <div class="stack">
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-      {#if suppliers.length > 0}
-        <label class="search-field">
-          <span class="visually-hidden">Filter suppliers</span>
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            bind:value={query}
-            placeholder="Search suppliers, what they supply or passport number..."
+        {#if suppliers.length > 0}
+          <ListToolbar
+            bind:query
+            searchLabel={i18n.m.buying.suppliers.filterSuppliers}
+            searchPlaceholder={i18n.m.buying.suppliers.supplierOrPassport}
           />
-        </label>
-      {/if}
+        {/if}
 
-      {#if filteredSuppliers.length === 0}
-        <p class="note-empty muted">
-          {suppliers.length === 0
-            ? "No suppliers have been added yet."
-            : "No suppliers match that search."}
-        </p>
-      {:else}
-        <div class="supplier-grid">
-          {#each filteredSuppliers as supplier (supplier.id)}
-            <button
-              type="button"
-              class="card supplier-card"
-              onclick={() => openDetail(supplier.id)}
-            >
-              <div class="supplier-card-head">
-                <SupplierBadge
-                  supplierId={supplier.id}
-                  name={supplier.name}
-                  hasLogo={supplier.hasLogo}
-                  cacheKey={logoCacheKey}
-                  size="md"
-                />
-                <div class="supplier-card-title">
-                  <strong class="supplier-card-name">{supplier.name}</strong>
-                  {#if supplier.supplies}
-                    <span class="muted supplier-card-supplies">
-                      {supplier.supplies}
-                    </span>
-                  {/if}
-                </div>
-              </div>
-
-              {#if supplier.passportRegistrationNumber || supplier.otherRegistrations}
-                <div class="supplier-card-meta">
-                  {#if supplier.passportRegistrationNumber}
-                    <span
-                      class="reg-pill"
-                      use:tooltip={helpCopy.terms.passportRegistration}
-                    >
-                      Passport {supplier.passportRegistrationNumber}
-                    </span>
-                  {/if}
-                  {#if supplier.otherRegistrations}
-                    <span class="reg-other" title={supplier.otherRegistrations}>
-                      {supplier.otherRegistrations}
-                    </span>
-                  {/if}
-                </div>
-              {/if}
-
-              {#if supplier.totalSpend !== null && supplier.totalSpend !== undefined}
-                {@const count = Number(supplier.purchaseCount ?? 0)}
-                <div class="supplier-card-foot">
-                  {#if count > 0}
-                    <span class="muted supplier-card-last">
-                      {supplier.lastPurchaseOn
-                        ? `Last bought ${dayLabel(supplier.lastPurchaseOn)}`
-                        : "Purchased"}
-                    </span>
-                    <span class="supplier-card-spend">
-                      <strong>{money(Number(supplier.totalSpend))}</strong>
-                      <span class="muted supplier-card-count">
-                        {count === 1 ? "1 purchase" : `${count} purchases`}
+        {#if filteredSuppliers.length === 0}
+          <p class="note-empty muted">
+            {suppliers.length === 0
+              ? i18n.m.buying.suppliers.noSuppliersHaveBeenAddedYet
+              : i18n.m.buying.suppliers.noSuppliersMatchThatSearch}
+          </p>
+        {:else}
+          <div class="supplier-grid">
+            {#each pagedSuppliers as supplier (supplier.id)}
+              <button
+                type="button"
+                class="card supplier-card"
+                onclick={() => openDetail(supplier.id)}
+              >
+                <div class="supplier-card-head">
+                  <SupplierBadge
+                    supplierId={supplier.id}
+                    name={supplier.name}
+                    hasLogo={supplier.hasLogo}
+                    cacheKey={logoCacheKey}
+                    size="md"
+                  />
+                  <div class="supplier-card-title">
+                    <strong class="supplier-card-name">{supplier.name}</strong>
+                    {#if supplier.supplies}
+                      <span class="muted supplier-card-supplies">
+                        {supplier.supplies}
                       </span>
-                    </span>
-                  {:else}
-                    <span class="muted">No purchases yet</span>
-                  {/if}
+                    {/if}
+                  </div>
                 </div>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
 
-      <ArchivedEntries list="suppliers" onRestored={load} />
-    </div>
+                {#if (isOn("Passports") && supplier.passportRegistrationNumber) || supplier.otherRegistrations}
+                  <div class="supplier-card-meta">
+                    {#if isOn("Passports") && supplier.passportRegistrationNumber}
+                      <span class="reg-pill">
+                        {i18n.t(i18n.m.buying.suppliers.passport, {
+                          passportRegistrationNumber:
+                            supplier.passportRegistrationNumber,
+                        })}
+                      </span>
+                    {/if}
+                    {#if supplier.otherRegistrations}
+                      <span
+                        class="reg-other"
+                        title={supplier.otherRegistrations}
+                      >
+                        {supplier.otherRegistrations}
+                      </span>
+                    {/if}
+                  </div>
+                {/if}
 
-    <button class="back mobile-only" onclick={onBack}>Back</button>
+                {#if supplier.totalSpend !== null && supplier.totalSpend !== undefined}
+                  {@const count = Number(supplier.purchaseCount ?? 0)}
+                  <div class="supplier-card-foot">
+                    {#if count > 0}
+                      <span class="muted supplier-card-last">
+                        {supplier.lastPurchaseOn
+                          ? i18n.t(i18n.m.buying.suppliers.lastBought, {
+                              lastPurchaseOn: dayLabel(supplier.lastPurchaseOn),
+                            })
+                          : i18n.m.buying.suppliers.purchased}
+                      </span>
+                      <span class="supplier-card-spend">
+                        <strong>{money(Number(supplier.totalSpend))}</strong>
+                        <span class="muted supplier-card-count">
+                          {i18n.plural(
+                            i18n.m.buying.suppliers.supplierInvoices,
+                            count,
+                          )}
+                        </span>
+                      </span>
+                    {:else}
+                      <span class="muted">
+                        {i18n.m.buying.suppliers.noSupplierInvoicesYet}
+                      </span>
+                    {/if}
+                  </div>
+                {/if}
+              </button>
+            {/each}
+          </div>
+          <ShowMore
+            total={filteredSuppliers.length}
+            shown={pagedSuppliers.length}
+            noun={i18n.m.buying.suppliers.suppliers2}
+            onMore={() => (shownCount += 25)}
+          />
+        {/if}
+
+        <ArchivedEntries list="suppliers" onRestored={load} />
+      </div>
+    {/if}
+
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   {/if}
 </main>
 
 <style>
-  .heading-with-help {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .suppliers-hero {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .suppliers-hero-copy {
-    display: grid;
-    gap: 0.2rem;
-  }
-
-  .suppliers-hero-copy p {
-    margin: 0;
-  }
-
-  .add-supplier-btn {
-    width: auto;
-  }
-
-  .search-field {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    max-width: 34rem;
-    padding: 0 0.8rem;
-    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
-    border-radius: var(--radius);
-    background: var(--surface);
-    transition:
-      border-color 0.12s ease,
-      box-shadow 0.12s ease;
-  }
-
-  .search-field :global(svg) {
-    flex: none;
-    color: var(--muted);
-    pointer-events: none;
-  }
-
-  .search-field:focus-within {
-    border-color: var(--accent);
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .search-field input {
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 2.65rem;
-    padding: 0.45rem 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .search-field input:focus,
-  .search-field input:focus-visible {
-    outline: none;
-  }
-
   .supplier-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));

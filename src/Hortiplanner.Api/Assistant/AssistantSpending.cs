@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Assistant;
@@ -60,10 +61,10 @@ internal static partial class AssistantSpending
         var people = totals.Select(total => total.Person).ToList();
         var names = await db.Users.AsNoTracking()
             .Where(user => people.Contains(user.Id))
-            .ToDictionaryAsync(user => user.Id, user => user.UserName ?? "Someone", cancellationToken);
+            .ToDictionaryAsync(user => user.Id, user => user.UserName ?? ServerText.Say("assistant.someone"), cancellationToken);
 
         return totals
-            .Select(total => new PersonSpending(names.GetValueOrDefault(total.Person, "Someone who has left"), total.ThisMonth, total.ThisMonthQuestions, total.InAll))
+            .Select(total => new PersonSpending(names.GetValueOrDefault(total.Person, ServerText.Say("assistant.someoneWhoLeft")), total.ThisMonth, total.ThisMonthQuestions, total.InAll))
             .OrderByDescending(person => person.ThisMonth)
             .ThenByDescending(person => person.InAll)
             .ToList();

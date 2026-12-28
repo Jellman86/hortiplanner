@@ -1,9 +1,10 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
-import { initAppIcon } from "./lib/appIcon.svelte";
+import { startAppUpdateWatch } from "./lib/appUpdate.svelte";
+import { i18n } from "./lib/i18n";
 
-initAppIcon();
+startAppUpdateWatch();
 
 const target = document.getElementById("app");
 if (!target) {
@@ -11,7 +12,16 @@ if (!target) {
 }
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js");
+  const register = () => {
+    void navigator.serviceWorker.register("/sw.js");
+  };
+  if (document.readyState === "complete") {
+    register();
+  } else {
+    window.addEventListener("load", register, { once: true });
+  }
 }
 
-export default mount(App, { target });
+void i18n.ready.finally(() => {
+  mount(App, { target });
+});

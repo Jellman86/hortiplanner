@@ -1,0 +1,854 @@
+{
+  "list.two": "{a} và {b}",
+  "list.three": "{a}, {b} và {c}",
+  "list.more": "{a}, {b} và {rest}",
+  "list.andSeparator": " và ",
+  "age.justNow": "vừa xong",
+  "age.minutesAgo": {
+    "other": "{count} phút trước"
+  },
+  "age.hoursAgo": {
+    "other": "{count} giờ trước"
+  },
+  "age.daysAgo": {
+    "other": "{count} ngày trước"
+  },
+  "units.packet": {
+    "other": "gói"
+  },
+  "units.seed": {
+    "other": "hạt"
+  },
+  "units.grams": "g",
+  "units.pot": "chậu",
+  "common.staff": "Nhân sự",
+  "common.tray": "Khay",
+  "common.noPlaceRecorded": "Chưa ghi vị trí",
+  "work.seedOnly": "Khay không thể đặt trong kho hạt giống hoặc hộp hạt giống. Hãy chọn vị trí khác.",
+  "work.plantHealthHold": "Các cây này đang bị tạm giữ kiểm dịch thực vật. Giữ cách ly và liên hệ APHA trước khi di chuyển, bán hoặc phun thuốc, bón phân.",
+  "work.notForSaleSold": "Các cây này được đánh dấu để trưng bày, để giống hoặc dùng cá nhân nên không thể ghi nhận là đã bán.",
+  "work.notForSaleReady": "Các cây này được đánh dấu để trưng bày, để giống hoặc dùng cá nhân nên không thể đánh dấu sẵn sàng bán.",
+  "trayLayout.halfSeedTray": "nửa khay gieo hạt",
+  "trayLayout.halfModuleTray": "nửa khay bầu {cells} ô",
+  "trayLayout.seedTrays": {
+    "other": "{amount} khay gieo hạt"
+  },
+  "trayLayout.moduleTrays": {
+    "other": "{amount} khay bầu {cells} ô"
+  },
+  "trayLayout.inLayout": "Trong {trays}",
+  "trayLayout.inLayoutCells": "Trong {trays} ô",
+  "trayLayout.cellsUsedIn": {
+    "other": "dùng {used} ô trong {trays}"
+  },
+  "alerts.backupsStopped.title": "Bản sao lưu có thể đã ngừng chạy",
+  "alerts.backupsStopped.why": "Dữ liệu vườn ươm chưa được bảo vệ cho đến khi vấn đề này được khắc phục.",
+  "alerts.backupsNeverHeard.title": "Hortiplanner chưa từng nhận báo cáo từ hệ thống sao lưu",
+  "alerts.backupsNeverHeard.why": "Vui lòng kiểm tra xem dữ liệu vườn ươm có đang được sao lưu không.",
+  "alerts.jobsLate.title": {
+    "other": "{count} công việc đang bị trễ"
+  },
+  "alerts.jobsLate.why": {
+    "other": "Đã quá hạn hơn {days} ngày và chưa ai đánh dấu hoàn thành."
+  },
+  "alerts.jobsDue.title": {
+    "other": "{count} công việc đã đến hạn"
+  },
+  "alerts.jobsDue.why": {
+    "other": "Công việc đang nằm trên màn hình Ghi nhận công việc, sẵn sàng đánh dấu xong khi làm xong."
+  },
+  "alerts.plantHealthHold.title": {
+    "other": "{count} khay đang bị tạm giữ kiểm dịch thực vật"
+  },
+  "alerts.plantHealthHold.why": "Giữ cách ly các cây đang tạm giữ và kiểm tra sổ kiểm dịch trước khi di chuyển hoặc bán.",
+  "alerts.cropHealthCheckDue.title": {
+    "other": "{count} khay cần kiểm tra sức khỏe cây"
+  },
+  "alerts.cropHealthCheckDue.why": "Hãy kiểm tra {places}. Các khay này có cây chưa được kiểm tra sức khỏe trong {days} ngày qua.",
+  "alerts.operatorMissingBoth.title": "Thiếu số đăng ký kiểm dịch thực vật và ngày gia hạn",
+  "alerts.operatorMissingBoth.why": "Hãy thêm số đăng ký kiểm dịch thực vật và ngày gia hạn giấy phép trong Cài đặt, Thông tin vườn ươm trước khi cấp hộ chiếu thực vật.",
+  "alerts.operatorMissingReg.title": "Thiếu số đăng ký kiểm dịch thực vật",
+  "alerts.operatorMissingReg.why": "Hãy thêm số đăng ký kiểm dịch thực vật trong Cài đặt, Thông tin vườn ươm để Phần B in được trên UK Plant Passports.",
+  "alerts.operatorMissingRenewal.title": "Thiếu ngày gia hạn ủy quyền",
+  "alerts.operatorMissingRenewal.why": "Ghi lại ngày gia hạn giấy phép cấp hộ chiếu thực vật của bạn trong Cài đặt, Thông tin vườn ươm.",
+  "alerts.authorisation.title": "Ủy quyền kiểm dịch thực vật cần gia hạn",
+  "alerts.authorisation.whyOverdue": "Đã quá hạn từ {day}. Sau khi gia hạn, hãy cập nhật ngày tiếp theo trong Thông tin vườn ươm.",
+  "alerts.authorisation.whyToday": "Hạn gia hạn là hôm nay. Sau khi gia hạn, hãy cập nhật ngày tiếp theo trong Thông tin vườn ươm.",
+  "alerts.authorisation.whySoon": {
+    "other": "Hạn gia hạn là {day}, còn {count} ngày nữa. Hãy đặt lịch thanh tra và cập nhật ngày mới trong Thông tin vườn ươm sau khi gia hạn."
+  },
+  "alerts.batchesNoCost.title": {
+    "other": "{count} lô cây chưa có chi phí"
+  },
+  "alerts.batchesNoCost.why": {
+    "other": "Chưa ai ghi chi phí hạt giống hoặc cây giống nên không tính được lợi nhuận. Bạn có thể thêm chi phí hoặc chọn không rõ."
+  },
+  "alerts.invoicesOverdue.title": {
+    "other": "{count} hóa đơn đã quá hạn"
+  },
+  "alerts.invoicesOverdue.why": {
+    "other": "Chưa được đánh dấu đã thanh toán. Hóa đơn cũ nhất quá hạn vào {day}."
+  },
+  "alerts.notCountedLong.title": {
+    "other": "{count} khay cây con đã hơn ba tuần chưa đếm"
+  },
+  "alerts.notCountedLong.why": "Đã có ghi nhận lượng gieo nhưng chưa rõ có bao nhiêu cây mọc lên. Đếm cây lúc tách cấy hoặc tranh thủ ngay bây giờ giúp số liệu luôn chính xác.",
+  "alerts.readyTooLong.title": {
+    "other": "{count} khay đã ở trạng thái sẵn sàng bán quá bốn tuần"
+  },
+  "alerts.readyTooLong.why": {
+    "other": "Đã đánh dấu sẵn sàng bán hơn bốn tuần trước. Có thể cần bán sớm, sang chậu lớn hơn hoặc xem lại giá."
+  },
+  "alerts.seedSowBy.title": {
+    "other": "{count} gói hạt giống sắp đến hoặc đã quá hạn gieo"
+  },
+  "alerts.seedSowBy.whyExpired": "Một số hạt trong Kho hạt giống đã quá hạn gieo. Hãy xem còn đáng gieo không, hoặc đánh dấu là đã bỏ.",
+  "alerts.seedSowBy.whySoon": "Một số hạt trong Kho hạt giống sẽ đến hạn gieo trong vòng 30 ngày. Hãy mở Kho hạt giống để xem nên gieo gì tiếp.",
+  "alerts.seedPassportMissing.bothTitle": {
+    "other": "{count} lô cây mua vào và lô hạt giống cần hộ chiếu thực vật đã nhận"
+  },
+  "alerts.seedPassportMissing.bothWhy": "Các cây mua vào và hạt giống thuộc diện quản lý này chưa có hộ chiếu thực vật Vương quốc Anh đã nhận nào được ghi nhận.",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "other": "{count} lô cây mua vào cần hộ chiếu thực vật đã nhận"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "Cây mua vào để trồng cần được ghi nhận hộ chiếu thực vật Vương quốc Anh đã nhận.",
+  "alerts.seedPassportMissing.seedTitle": {
+    "other": "{count} lô hạt giống cần hộ chiếu thực vật đã nhận"
+  },
+  "alerts.seedPassportMissing.seedWhy": "Các loại hạt này nằm trong danh sách hộ chiếu thực vật GB và chưa được ghi nhận hộ chiếu đã nhận.",
+  "alerts.batchProvenanceGap.title": {
+    "other": "{count} lô đang hoạt động thiếu thông tin nhà cung cấp hoặc liên kết hóa đơn"
+  },
+  "alerts.batchProvenanceGap.why": "Quy định kiểm dịch thực vật yêu cầu ghi ai đã cung cấp cây và nước xuất xứ; liên kết hóa đơn nhà cung cấp hoặc gói hạt là thói quen tốt cho chi phí và hồ sơ gọn gàng.",
+  "alerts.batchProvenanceGap.whyPlain": "Hãy ghi ai cung cấp cây và cây đến từ nước nào để truy xuất được khi có vấn đề. Liên kết hóa đơn nhà cung cấp hoặc gói hạt cũng sẽ điền luôn chi phí.",
+  "alerts.botanicalNamesMissing.title": {
+    "other": "{count} cây đang trồng cần tên khoa học đầy đủ"
+  },
+  "alerts.botanicalNamesMissing.why": "Phần A của UK Plant Passport cần tên chi và loài, hoặc tên chi kèm sp. Mở Thông tin thiếu để tự động bổ sung.",
+  "alerts.xylellaChecksMissing.title": {
+    "other": "{count} cây chưa được đánh dấu có phải ký chủ Xylella hay không"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "Hãy đánh dấu mỗi cây có thể mang Xylella fastidiosa hay không trước khi cấp UK Plant Passports, kể cả cây đang trồng.",
+  "alerts.xylellaChecksMissing.whyCatalogue": "Hãy đánh dấu trước mỗi cây trong danh mục có thể mang Xylella fastidiosa hay không.",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "other": "{count} gói hạt đã gieo cần kiểm tra chi tiết"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "other": "{count} gói hạt giống cần kiểm tra lượng còn lại"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "other": "Các gói hạt đã gieo cần xác nhận lượng còn lại hoặc ghép với cây trồng. Mở Thông tin thiếu để cập nhật một lần."
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "other": "Một phần gói hạt đã được gieo mà chưa đo lượng sử dụng. Mở Thông tin thiếu để xác nhận phần còn lại."
+  },
+  "alerts.climate.sensorInPlace": "{sensor} tại {place}",
+  "alerts.climate.otherPlace": {
+    "other": "{count} vị trí khác"
+  },
+  "alerts.climate.otherSensor": {
+    "other": "{count} cảm biến khác"
+  },
+  "alerts.climate.frostTitleOne": "Nguy cơ sương giá tại {place}",
+  "alerts.climate.frostTitleMany": {
+    "other": "Nguy cơ sương giá tại {count} vị trí"
+  },
+  "alerts.climate.frostWhyOne": "{place} đang ở mức {temp}, ghi nhận {age}. Hãy kiểm tra máy sưởi và màng phủ chống rét.",
+  "alerts.climate.frostWhyMany": "{places} đang ở mức 2 °C trở xuống, lạnh nhất là {coldest} ở {temp}, ghi nhận {age}. Hãy kiểm tra máy sưởi và màng phủ chống rét.",
+  "alerts.climate.hotTitleOne": "Nhiệt độ cao tại {place}",
+  "alerts.climate.hotTitleMany": {
+    "other": "Nhiệt độ cao tại {count} vị trí"
+  },
+  "alerts.climate.hotWhyOne": "{place} đã lên tới {temp}, ghi nhận {age}. Hãy kiểm tra thông gió và tưới nước.",
+  "alerts.climate.hotWhyMany": "{places} đã lên tới 38 °C trở lên, nóng nhất là {hottest} ở {temp}, ghi nhận {age}. Hãy kiểm tra thông gió và tưới nước.",
+  "alerts.climate.staleTitle": {
+    "other": "{count} cảm biến khí hậu không gửi báo cáo"
+  },
+  "alerts.climate.staleWhyOne": "{sensor} gửi số đo lần cuối {age}. Hãy kiểm tra nguồn điện và kết nối.",
+  "alerts.climate.staleWhyMany": "{sensors} đã hơn {hours} giờ không gửi số đo; lâu nhất là {oldest} từ {age}. Hãy kiểm tra nguồn điện và kết nối.",
+  "passportOrigin.raisedHere": "Các cây được nhân giống tại đây từ hạt hoặc cành giâm nên được trồng tại Đại Anh.",
+  "passportOrigin.boughtInGb": "Các cây được mua trong lãnh thổ Đại Anh.",
+  "passportOrigin.uncheckedOverYear": "Cây này chưa được đánh dấu có phải ký chủ Xylella hay không nên được coi là ký chủ. Cây đã ở đây hơn một năm nên nay tính là trồng tại Đại Anh (Great Britain).",
+  "passportOrigin.uncheckedUnderYear": "Cây này chưa được đánh dấu có phải ký chủ Xylella hay không nên được coi là ký chủ. Chỉ được ghi GB sau một năm ở đây, nên đến lúc đó vẫn giữ {country}.",
+  "passportOrigin.xylellaOverYear": "Cây ký chủ Xylella đã ở đây hơn một năm nên nay được coi là trồng tại Đại Anh.",
+  "passportOrigin.xylellaUnderYear": "Cây ký chủ Xylella chỉ lấy xuất xứ GB sau một năm ở đây, nên tạm giữ {country} cho tới lúc đó.",
+  "passportOrigin.planeOverYear": "Cây tiêu huyền, ký chủ của Ceratocystis platani, đã ở đây hơn một năm nên nay được coi là trồng tại Đại Anh.",
+  "passportOrigin.planeUnderYear": "Cây tiêu huyền, ký chủ của Ceratocystis platani, chỉ lấy xuất xứ GB sau một năm ở đây, nên tạm giữ {country} cho tới lúc đó.",
+  "passportOrigin.pottedOnHere": "Các cây đã được sang chậu hoặc tách cấy tại đây nên được trồng tiếp tại Đại Anh.",
+  "passportOrigin.underCoverConfirmed": "Đã xác nhận cây sinh trưởng mạnh liên tục ít nhất hai tuần trong nhà che nên được trồng tiếp tại Đại Anh.",
+  "passportOrigin.underCoverConfirm": "Chưa xác nhận cây sinh trưởng liên tục ít nhất hai tuần trong nhà có mái che, nên vẫn giữ {country}.",
+  "passportOrigin.outsideConfirmed": "Đã xác nhận cây sinh trưởng mạnh liên tục ít nhất bốn tuần ngoài trời nên được trồng tiếp tại Đại Anh.",
+  "passportOrigin.outsideConfirm": "Chưa xác nhận cây sinh trưởng liên tục ít nhất bốn tuần ngoài trời, nên vẫn giữ {country}.",
+  "passportOrigin.notGrownOn": "Các cây chưa được trồng tiếp tại đây nên giữ nguyên {country}.",
+  "passportDraft.partAMissing": "Phần A cần tên khoa học gồm chi và loài, hoặc chi kèm sp. Hãy bổ sung trong mục Cây trồng.",
+  "passportDraft.partDMissing": "Phần D cần mã quốc gia ISO hai chữ cái hợp lệ. Hãy sửa nước xuất xứ của lô cây.",
+  "passportDraft.partBMissing": "Chưa thiết lập mã đăng ký kiểm dịch thực vật của vườn ươm cho Phần B. Chủ vườn thêm mã này trong Cài đặt, Thông tin vườn ươm.",
+  "passportDraft.partBMissingOwner": "Chưa có mã đăng ký kiểm dịch thực vật của bạn cho Phần B. Hãy thêm mã này trong Cài đặt, Thông tin vườn ươm.",
+  "passportDraft.notCounted": "Hãy đếm các cây này trước vì hộ chiếu phải ghi rõ số lượng cây áp dụng.",
+  "passportDraft.noneInTray": "Không có cây nào trong nhóm này nằm trong khay này.",
+  "passportDraft.authorisationMissing": "Chưa ghi ngày gia hạn ủy quyền kiểm dịch thực vật. Hãy bổ sung trong Cài đặt, Thông tin vườn ươm khi biết.",
+  "passportDraft.authorisationExpired": "Ngày gia hạn ủy quyền kiểm dịch thực vật đã qua vào {day}. Hãy kiểm tra trên eDomero xem còn hiệu lực không và cập nhật Cài đặt, Thông tin vườn ươm, hoặc xác nhận bên dưới rằng hôm nay vẫn hợp lệ.",
+  "readiness.operator.title": "Đăng ký nhà sản xuất",
+  "readiness.operator.failBoth": "Chưa ghi số đăng ký kiểm dịch thực vật và ngày gia hạn giấy phép của bạn.",
+  "readiness.operator.failReg": "Chưa ghi số đăng ký kiểm dịch thực vật của bạn.",
+  "readiness.operator.failExpired": "Ngày gia hạn ủy quyền kiểm dịch thực vật đã qua vào {day}.",
+  "readiness.operator.warnDue": "Đã đăng ký mã nhà sản xuất {partB}, hạn gia hạn ủy quyền vào {day}.",
+  "readiness.operator.warnMissingDate": "Đã đăng ký mã nhà sản xuất {partB}, nhưng chưa ghi ngày gia hạn ủy quyền.",
+  "readiness.operator.pass": "Bạn cho biết cơ sở {partB} được phép đến {day}.",
+  "readiness.operator.itemRegMissingLabel": "Thiếu số đăng ký kiểm dịch thực vật",
+  "readiness.operator.itemRegMissingDetail": "Hãy thêm số đăng ký kiểm dịch thực vật trong Cài đặt, Thông tin vườn ươm.",
+  "readiness.operator.itemDateMissingLabel": "Thiếu ngày gia hạn ủy quyền",
+  "readiness.operator.itemDateMissingDetail": "Ghi lại ngày gia hạn giấy phép cấp hộ chiếu thực vật của bạn trong Cài đặt, Thông tin vườn ươm.",
+  "readiness.operator.itemOverdueLabel": "Quá hạn gia hạn ủy quyền",
+  "readiness.operator.itemOverdueDetail": "Ngày gia hạn là {day}. Hãy đặt lịch thanh tra và cập nhật lại ngày sau khi gia hạn.",
+  "readiness.operator.itemDueSoonLabel": "Sắp đến hạn gia hạn ủy quyền",
+  "readiness.operator.itemDueTodayDetail": "Ủy quyền kiểm dịch thực vật của bạn gia hạn hôm nay. Hãy cập nhật ngày kế tiếp sau khi hoàn tất.",
+  "readiness.operator.itemDueDaysDetail": {
+    "other": "Ủy quyền kiểm dịch thực vật của bạn gia hạn vào {day}, còn {count} ngày nữa."
+  },
+  "readiness.health.title": "Các lần kiểm tra sức khỏe cây",
+  "readiness.health.passEmpty": "Không có khay nào đang hoạt động trong vườn ươm.",
+  "readiness.health.passAll": "Cây trong mọi khay đang dùng đều mới được kiểm tra sức khỏe.",
+  "readiness.health.dueDetail": "Hãy kiểm tra cây trong khay này. Một số cây chưa được kiểm tra sức khỏe ở đây trong {days} ngày qua.",
+  "readiness.health.dueSummary": {
+    "other": "{count} khay cần kiểm tra sức khỏe cây."
+  },
+  "readiness.health.heldItemLabel": "Khay {code}",
+  "readiness.health.heldItemDetail": "Đang bị tạm giữ kiểm dịch thực vật. Giữ cách ly các cây này và liên hệ APHA trước khi di chuyển, bán hoặc phun thuốc, bón phân.",
+  "readiness.health.heldSummary": {
+    "other": "Hiện có {count} khay đang bị tạm giữ kiểm dịch thực vật."
+  },
+  "readiness.xylella.title": "Đánh dấu ký chủ Xylella",
+  "readiness.xylella.hostNote": {
+    "other": " Hiện có {count} loài ký chủ Xylella đã xác nhận đang trồng ({names})."
+  },
+  "readiness.xylella.andMore": "{names} và loài khác",
+  "readiness.xylella.itemGrowing": "Đang trồng trong khay và chưa được đánh dấu có phải ký chủ Xylella hay không.",
+  "readiness.xylella.itemCatalogue": "Có trong danh mục cây và chưa được đánh dấu có phải ký chủ Xylella hay không.",
+  "readiness.xylella.summaryGrowing": {
+    "other": "{count} cây chưa được đánh dấu có phải ký chủ Xylella hay không, kể cả cây đang trồng.{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "other": "{count} cây trong danh mục chưa được đánh dấu có phải ký chủ Xylella hay không.{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "Được đánh dấu là ký chủ Xylella và đang trồng. Hãy chuẩn bị sẵn kiểm tra khi di chuyển và hồ sơ ở lại đủ một năm.",
+  "readiness.xylella.passSummary": "Mọi cây đang trồng đều đã đánh dấu có hay không phải ký chủ Xylella.{hostNote}",
+  "readiness.botanical.title": "Tên khoa học trên các lô đang trồng",
+  "readiness.botanical.itemMissing": "Thiếu tên khoa học. Thêm chi và loài trong mục Cây trồng để có thể cấp UK Plant Passports.",
+  "readiness.botanical.itemOneWord": "Tên khoa học «{name}» chỉ có một từ. Hãy thêm tên loài hoặc «sp.» trong mục Cây trồng.",
+  "readiness.botanical.failSummary": {
+    "other": "{count} lô đang trồng cần tên khoa học đầy đủ (chi và loài) cho Phần A của UK Plant Passport."
+  },
+  "readiness.botanical.passSummary": "Mọi lô đang trồng đều có tên khoa học đầy đủ sẵn sàng cho Phần A của UK Plant Passport.",
+  "readiness.passports.title": "Hộ chiếu thực vật đã nhận",
+  "readiness.passports.reviewNote": {
+    "other": " Còn {count} lô hạt giống khác cần kiểm tra để xác nhận quy định hộ chiếu."
+  },
+  "readiness.passports.boughtInCount": {
+    "other": "{count} lô mua vào"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "other": "{count} lô hạt thuộc diện quản lý"
+  },
+  "readiness.passports.failBoth": "{boughtIn} và {seed} đang thiếu hộ chiếu thực vật đã nhận.{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "other": "{count} lô cây mua vào đang thiếu hộ chiếu thực vật đã nhận.{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "other": "{count} lô hạt thuộc diện quản lý đang thiếu hộ chiếu thực vật đã nhận.{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "other": "{count} gói hạt giống cần ghép với cây trồng để xác nhận có cần hộ chiếu thực vật đã nhận không."
+  },
+  "readiness.passports.warnReview": {
+    "other": "{count} lô hạt giống cần kiểm tra thông tin cây trồng để xác nhận có cần hộ chiếu thực vật đã nhận không."
+  },
+  "readiness.passports.passSummary": "Mọi lô cây mua về và lô hạt được quản lý đều có hộ chiếu thực vật nhận được còn hiệu lực hoặc giấy chứng nhận kiểm dịch thực vật.",
+  "readiness.passports.seedItemWithSupplier": "Cần có hộ chiếu thực vật GB đã nhận từ {supplier} trước khi gieo hoặc di chuyển.",
+  "readiness.passports.seedItemBare": "Cần có hộ chiếu thực vật GB đã nhận trước khi gieo hoặc di chuyển.",
+  "readiness.passports.reviewRegulatedHint": "Có vẻ thuộc cây trồng diện quản lý. Ghép với cây trong Kho hạt giống để xác nhận có cần hộ chiếu đã nhận không.",
+  "readiness.passports.reviewUnmatched": "Chưa ghép với cây trồng. Ghép trong Kho hạt giống để xác nhận quy định hộ chiếu thực vật.",
+  "readiness.passports.reviewBroadBean": "Kiểm tra xem hạt đậu tằm này có dùng gieo làm rau và cần hộ chiếu thực vật đã nhận không.",
+  "readiness.passports.reviewBotanical": "Thêm đầy đủ tên khoa học của loài trên hồ sơ cây để xác nhận hạt mua vào có cần hộ chiếu đã nhận không.",
+  "readiness.provenance.title": "Nhà cung cấp và xuất xứ của các lô",
+  "readiness.provenance.passEmpty": "Không có lô đang trồng nào thiếu thông tin nhà cung cấp hay xuất xứ.",
+  "readiness.provenance.failSummary": {
+    "other": "{count} lô đang trồng thiếu thông tin nhà cung cấp, xuất xứ hoặc hóa đơn."
+  },
+  "readiness.provenance.passAll": "Mọi lô đang trồng đều có đầy đủ liên kết nhà cung cấp, xuất xứ và hóa đơn.",
+  "readiness.provenance.reasonMissingSupplier": "thiếu nhà cung cấp",
+  "readiness.provenance.reasonNoSeedOrInvoice": "chưa liên kết với lô hạt hay hóa đơn nhà cung cấp",
+  "readiness.provenance.reasonMissingInvoice": "thiếu liên kết với hóa đơn nhà cung cấp",
+  "readiness.provenance.reasonMissingOrigin": "thiếu nước xuất xứ",
+  "readiness.provenance.contextSupplier": "nhà cung cấp: {supplier}",
+  "readiness.provenance.contextLot": "lô: {lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}. Liên kết trong mục Sản xuất.",
+  "readiness.receipts.title": "Biên lai của hóa đơn nhà cung cấp",
+  "readiness.receipts.itemWithRef": "Mua ngày {day} (hóa đơn {reference}), chưa đính kèm PDF hoặc ảnh biên nhận.",
+  "readiness.receipts.itemBare": "Mua ngày {day}, chưa đính kèm PDF hoặc ảnh biên nhận.",
+  "readiness.receipts.warnSummary": {
+    "other": "{count} hóa đơn nhà cung cấp chưa đính kèm biên lai dạng PDF hoặc ảnh."
+  },
+  "readiness.receipts.passSummary": "Mọi hóa đơn nhà cung cấp đang dùng đều có biên lai PDF hoặc ảnh đính kèm.",
+  "readiness.seedBalances.title": "Kiểm tra lượng tồn trong kho hạt giống",
+  "readiness.seedBalances.itemDetail": "Đã gieo mà chưa ghi lượng hạt đã dùng nên lượng tồn còn lại (tối đa {amount} {unit}) cần xác nhận.",
+  "readiness.seedBalances.warnSummary": {
+    "other": "{count} lô hạt giống có lượng tồn chưa chắc chắn sau lần gieo không đo lường."
+  },
+  "readiness.seedBalances.passSummary": "Mọi lô hạt đang còn trong kho đều có lượng tồn rõ ràng.",
+  "timeline.input.stage": "Vật tư đã dùng",
+  "timeline.input.amountEstimated": "Khoảng {amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "Không rõ số lượng",
+  "timeline.batchCode": "Lô {code}",
+  "timeline.batchesCodes": "Các lô {codes}",
+  "timeline.containerCode": "Vật chứa {label}",
+  "timeline.gap.stage": "Thông tin thiếu",
+  "timeline.gap.delta": "Thiếu liên kết",
+  "timeline.gap.missingPlant": "Gói hạt này chưa được ghép với cây",
+  "timeline.gap.missingOrigin": "Thiếu nước xuất xứ cho hộ chiếu thực vật",
+  "timeline.gap.missingInvoice": "Chưa liên kết hóa đơn nhà cung cấp",
+  "timeline.gap.missingOther": "Chưa liên kết hóa đơn nhà cung cấp hay gói hạt",
+  "timeline.gap.detailSeedInvoice": "Hãy liên kết hóa đơn nhà cung cấp hoặc gói hạt, hoặc xác nhận đây là hạt tự có hay còn thừa không có hóa đơn.",
+  "timeline.gap.detailBoughtInInvoice": "Hãy liên kết lô mua về này với hóa đơn nhà cung cấp để nguồn gốc và chi phí luôn đầy đủ.",
+  "timeline.gap.detailOther": "Hãy thêm nguồn gốc để hồ sơ hộ chiếu thực vật luôn đầy đủ.",
+  "timeline.purchase.stage": "Hóa đơn nhà cung cấp",
+  "timeline.purchase.deltaLinked": "Hóa đơn đã liên kết",
+  "timeline.purchase.detailWithCosts": "Hóa đơn {reference} · Chưa VAT {net} + VAT {vat}",
+  "timeline.purchase.referenceFallback": "đã ghi nhận",
+  "timeline.purchase.detailNoCosts": "Đã ghi hóa đơn nhà cung cấp được liên kết",
+  "timeline.purchase.headlineBare": "Mua theo hóa đơn nhà cung cấp",
+  "timeline.purchase.headlineFrom": "Mua từ {supplier}",
+  "timeline.seedStock.stage": "Kho hạt giống",
+  "timeline.seedStock.ownSavedBare": "Hạt tự thu hái",
+  "timeline.seedStock.ownSavedFrom": "Hạt tự thu hái từ lô {code}",
+  "timeline.seedStock.storedIn": "Cất tại {place}",
+  "timeline.seedStock.lot": "Lô {reference}",
+  "timeline.seedStock.sowBy": "Gieo trước {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "other": "{count} hạt mỗi gói"
+  },
+  "timeline.seedStock.headlineOwnSaved": "Đã ghi nhận {amount} {unit} hạt tự thu hái",
+  "timeline.seedStock.headlineBought": "Đã thêm {amount} {unit} vào Kho hạt giống",
+  "timeline.seedStock.deltaDiscarded": "Đã bỏ",
+  "timeline.seedStock.deltaFinished": "Đã hết",
+  "timeline.seedStock.deltaCheckPacket": "Kiểm tra gói",
+  "timeline.seedStock.deltaCheckBalance": "Kiểm tra tồn",
+  "timeline.seedStock.deltaLeft": "Còn {amount} {unit}",
+  "timeline.seedAdj.stage": "Điều chỉnh hạt giống",
+  "timeline.seedAdj.finishLot": "Đánh dấu lô hạt đã dùng hết",
+  "timeline.seedAdj.finishPacket": "Đánh dấu gói hạt đã dùng hết",
+  "timeline.seedAdj.discard": "Đã bỏ lượng hạt còn lại",
+  "timeline.seedAdj.confirm": "Đã xác nhận lượng hạt còn lại",
+  "timeline.seedAdj.adjust": "Đã điều chỉnh lượng tồn kho hạt giống",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "Phần còn lại của khay nguồn chưa đếm",
+  "timeline.event.alreadyGrowingStage": "Đang trồng sẵn",
+  "timeline.event.startDateUnknown": "Không rõ ngày bắt đầu",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "other": "Đã đưa {count} cây gieo từ hạt đang trồng sẵn vào {target}"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "other": "Đã đưa {count} cây mua về đang trồng sẵn vào {target}"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "other": "Đã đưa {count} cây giâm cành đang trồng sẵn vào {target}"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "other": "Đã đưa {count} cây đang trồng sẵn vào {target}"
+  },
+  "timeline.event.arrivedStage": "Đã nhập",
+  "timeline.event.arrivedHeadline": {
+    "other": "Đã nhận {count} cây vào {target}"
+  },
+  "timeline.event.arrivedDelta": {
+    "other": "+{count} cây"
+  },
+  "timeline.event.cuttingsStage": "Cành giâm",
+  "timeline.event.cuttingsHeadline": {
+    "other": "Đã giâm {count} cành vào {target}"
+  },
+  "timeline.event.cuttingsDelta": {
+    "other": "+{count} cành giâm"
+  },
+  "timeline.event.germinatedStage": "Đã nảy mầm",
+  "timeline.event.germinatedHeadlineQty": {
+    "other": "Nảy mầm: {count} cây con"
+  },
+  "timeline.event.germinatedHeadlineBare": "Đã ghi nhận nảy mầm trên {target}",
+  "timeline.event.germinatedDelta": "{qty} đã nảy mầm",
+  "timeline.event.prickedOutStage": "Đã tách cấy",
+  "timeline.event.prickedOutHeadlineQty": {
+    "other": "Đã tách cấy {count} cây con"
+  },
+  "timeline.event.prickedOutHeadlineBare": "Đã tách cấy {target}",
+  "timeline.event.movedDelta": "Chuyển {qty} cây",
+  "timeline.event.pottedOnStage": "Đã sang chậu",
+  "timeline.event.pottedOnHeadlineInto": "Đã sang chậu cỡ {potSize}",
+  "timeline.event.pottedOnHeadlineBare": "Đã sang chậu",
+  "timeline.event.pottedOnDelta": "Sang chậu {qty} cây",
+  "timeline.event.movedStage": "Đã chuyển",
+  "timeline.event.movedHeadlineTo": "Đã chuyển {target} tới {location}",
+  "timeline.event.movedHeadlineBare": "Đã chuyển {target}",
+  "timeline.event.containerFallback": "vật chứa",
+  "timeline.event.lossStage": "Hao hụt",
+  "timeline.event.lossHeadlineQty": {
+    "other": "Đã ghi mất {count} cây"
+  },
+  "timeline.event.lossHeadlineBare": "Ghi nhận hao hụt trên {target}",
+  "timeline.event.lossDelta": "-{qty} hao hụt",
+  "timeline.event.lossReasonDetail": "Lý do: {reason}",
+  "timeline.event.splitStage": "Đã tách",
+  "timeline.event.splitHeadlineQty": {
+    "other": "Đã tách {count} cây từ {target}"
+  },
+  "timeline.event.splitHeadlineBare": "Đã tách vật chứa {target}",
+  "timeline.event.creditStage": "Phiếu ghi có",
+  "timeline.event.creditHeadline": {
+    "other": "{count} cây trở lại kho theo phiếu ghi có"
+  },
+  "timeline.event.creditDelta": "+{qty} hoàn kho",
+  "timeline.event.soldStage": "Đã bán",
+  "timeline.event.soldHeadline": {
+    "other": "Đã bán {count} cây"
+  },
+  "timeline.event.soldDelta": "-{qty} đã bán",
+  "timeline.event.countedStage": "Đã đếm",
+  "timeline.event.roughCountHeadline": "Điều chỉnh ước lượng ({delta})",
+  "timeline.event.roughCountDeltaZero": "Ước lượng",
+  "timeline.event.stockCountHeadline": "Điều chỉnh số đếm ({delta})",
+  "timeline.event.stockCountDeltaZero": "Đã kiểm",
+  "timeline.event.treatedStage": "Đã xử lý",
+  "timeline.event.treatedHeadlineBare": "Đã xử lý chăm sóc cho {target}",
+  "timeline.event.treatedHeadlineWith": "Đã xử lý {target} bằng {product}",
+  "timeline.event.treatedArea": "Khu vực: {area}",
+  "timeline.inspector.whoAndOn": "Chỉ dẫn của thanh tra ({who}, {on})",
+  "timeline.inspector.who": "Chỉ dẫn của thanh tra ({who})",
+  "timeline.inspector.on": "Chỉ dẫn của thanh tra ({on})",
+  "timeline.inspector.bare": "Hướng dẫn của thanh tra viên",
+  "timeline.inspector.whoAndOnNote": "Chỉ dẫn của thanh tra ({who}, {on}): {note}",
+  "timeline.inspector.whoNote": "Chỉ dẫn của thanh tra ({who}): {note}",
+  "timeline.inspector.onNote": "Chỉ dẫn của thanh tra ({on}): {note}",
+  "timeline.inspector.bareNote": "Chỉ dẫn của thanh tra: {note}",
+  "timeline.event.healthHoldStage": "Tạm giữ",
+  "timeline.event.healthHoldHeadline": "Nghi ngờ sâu bệnh trên {target}",
+  "timeline.event.healthHoldDelta": "Tạm giữ",
+  "timeline.event.healthClearedStage": "Đã gỡ tạm giữ",
+  "timeline.event.healthClearedHeadline": "Đã gỡ tạm giữ kiểm dịch thực vật trên {target}",
+  "timeline.event.healthClearedDelta": "Đã gỡ",
+  "timeline.event.healthCheckStage": "Kiểm tra",
+  "timeline.event.healthClearHeadline": "Kiểm tra sức khỏe cây trồng ổn định trên {target}",
+  "timeline.event.healthClearDelta": "Ổn định",
+  "timeline.event.healthMinorHeadline": "Vấn đề sức khỏe cây trồng nhỏ trên {target}",
+  "timeline.event.healthMinorDelta": "Vấn đề nhỏ",
+  "timeline.event.healthBareHeadline": "Kiểm tra sức khỏe cây trồng trên {target}",
+  "timeline.event.readyStage": "Sẵn sàng bán",
+  "timeline.event.readyHeadline": "Đánh dấu {target} sẵn sàng bán",
+  "timeline.event.noteStage": "Ghi chú",
+  "timeline.event.noteHeadline": "Ghi chú trên {target}",
+  "timeline.event.workStage": "Công việc",
+  "timeline.event.workHeadline": "Đã cập nhật {target}",
+  "timeline.lossReason.FailedToGerminate": "Không nảy mầm",
+  "timeline.lossReason.DampingOff": "Bệnh chết rạp cây con",
+  "timeline.lossReason.Pest": "Sâu hại",
+  "timeline.lossReason.Disease": "Bệnh hại",
+  "timeline.lossReason.Frost": "Sương giá",
+  "timeline.lossReason.Other": "Khác",
+  "timeline.sown.stage": "Đã gieo",
+  "timeline.sown.headline": "Đã gieo vào {target}",
+  "timeline.sown.deltaSeeds": {
+    "other": "{count} hạt"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "other": "Khoảng {count} hạt"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "other": "{count} gói nguyên"
+  },
+  "timeline.sown.wholePacket": "Cả gói",
+  "timeline.sown.halfPacket": "Nửa gói",
+  "timeline.sown.partPacket": "Một phần gói",
+  "timeline.sown.packetSays": "Trên gói ghi {text}",
+  "timeline.cost.stage": "Chi phí",
+  "timeline.cost.beforeVat": "Chưa VAT",
+  "timeline.cost.withVat": "Có VAT",
+  "timeline.cost.recorded": "Đã ghi chi phí ({kind})",
+  "timeline.cost.detail": "Lô {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "Nguồn gốc hạt giống",
+  "timeline.seedOrigin.ownSeed": "Đã xác nhận hạt tự thu hái hoặc hạt dư",
+  "timeline.seedOrigin.noInvoice": "Ghi không có hóa đơn nhà cung cấp",
+  "timeline.seedOrigin.costUnknown": "Không rõ chi phí",
+  "timeline.seedOrigin.detailFree": "Lô {code} · Ghi không có hóa đơn nhà cung cấp",
+  "timeline.seedOrigin.detailUnknown": "Lô {code} · Không tính vào số liệu chi phí và lợi nhuận",
+  "timeline.passport.issuedHeadlineTo": {
+    "other": "Đã cấp hộ chiếu cho {count} cây tới {recipient}"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "other": "Đã cấp hộ chiếu cho {count} cây"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport (không dùng)",
+  "timeline.passport.voidedHeadlineTo": {
+    "other": "Hộ chiếu được đánh dấu không dùng ({count} cây, {recipient})"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "other": "Hộ chiếu được đánh dấu không dùng ({count} cây)"
+  },
+  "timeline.passport.voidedDetailDated": "Đánh dấu không dùng ngày {day}: {reason} · Phần A {partA} · Xuất xứ {partD}",
+  "timeline.passport.voidedDetailBare": "Đánh dấu không dùng: {reason} · Phần A {partA} · Xuất xứ {partD}",
+  "timeline.passport.issuedDetail": "Phần A {partA} · Xuất xứ {partD}",
+  "timeline.passport.receivedStage": "Hộ chiếu nhà cung cấp",
+  "timeline.passport.receivedHeadline": "Đã nhận hộ chiếu cho {partA}",
+  "timeline.passport.receivedDetailLot": "Lô {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "Mặt hàng này đã được liên kết với Cỡ chậu.",
+  "inputs.alreadyAddedConsumables": "Mặt hàng này đã được thêm vào Vật tư tiêu hao.",
+  "inputs.alreadyInStock": "Mặt hàng này đã có trong kho. Hãy tải lại hóa đơn nhà cung cấp để kiểm tra.",
+  "inputs.stockCountChanged": "Số tồn kho đã thay đổi. Hãy kiểm tra trước khi thêm các chậu này.",
+  "inputs.potCountTooHigh": "Hãy kiểm tra số chậu hoặc nhập số đếm mới cho cỡ này.",
+  "inputs.nameInUse": "Tên đó đã được dùng. Hãy thêm nhà cung cấp hoặc ngày để phân biệt hai lô.",
+  "inputs.requestConflict": "Thông tin này đã được gửi với câu trả lời khác.",
+  "seedStock.linkedToPurchaseOwnSaved": "Gói hạt đã liên kết với hóa đơn nhà cung cấp không thể đánh dấu là hạt tự để giống.",
+  "seedStock.provenanceCycle": "Hãy chọn lô gốc không trồng từ gói hạt này hoặc từ lô gieo bằng gói này.",
+  "seedStock.syncRequiresPackets": "Chỉ hạt đếm theo gói mới cập nhật được số lượng trên hóa đơn nhà cung cấp.",
+  "seedStock.syncWholePackets": "Số lượng trên hóa đơn đã liên kết phải là số gói nguyên.",
+  "seedStock.notLinkedToActivePurchase": "Gói hạt này không liên kết với hóa đơn nhà cung cấp nào đang dùng.",
+  "seedStock.linkedPurchaseVoided": "Hóa đơn nhà cung cấp đã liên kết đã bị hủy hoặc thay thế.",
+  "seedStock.setAsideCost": "Hạt giống này đã bị đưa ra khỏi tồn kho khi dòng trên hóa đơn nhà cung cấp bị đổi, bị hủy hoặc được đánh dấu không dùng cho vườn ươm, nên không thể ghi chi phí.",
+  "seedStock.notForNursery": "Mặt hàng này được đánh dấu không dành cho vườn ươm nên hạt của nó không vào Kho hạt giống.",
+  "seedStock.setAsideLink": "Hạt này đã bị đưa ra khỏi kho khi dòng hóa đơn nhà cung cấp được sửa, hủy hoặc đánh dấu không dành cho vườn ươm, nên không liên kết được với hóa đơn nhà cung cấp.",
+  "seedStock.ownSavedLink": "Không liên kết được hạt tự thu với hóa đơn nhà cung cấp.",
+  "timeline.ledger.startedWith": "Ban đầu có {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "Chưa đo lượng dùng",
+  "timeline.ledger.packetSingle": "Gói {index} / {total}",
+  "timeline.ledger.packetRange": "Gói {from} đến {to} / {total}",
+  "timeline.ledger.packetFraction": "{used} / {total} gói",
+  "timeline.ledger.usedUp": "Còn 0 (đã dùng hết)",
+  "assistant.lengthCutSuffix": "\n\n(Câu trả lời này bị cắt bớt do giới hạn độ dài của mô hình. Hãy bảo tôi tiếp tục nếu bạn muốn xem phần còn lại.)",
+  "assistant.lengthLimitFallback": "Mô hình đã chạm giới hạn độ dài trước khi trả lời xong. Vui lòng thử đặt câu hỏi ngắn hoặc hẹp hơn.",
+  "assistant.emptyAnswerFallback": "Không nhận được câu trả lời. Vui lòng thử lại.",
+  "assistant.tooManyTurnsFallback": "Câu hỏi đó cần tra cứu nhiều bước hơn mức cho phép trong một lượt. Hãy thử hỏi cụ thể hơn.",
+  "assistant.screenNames": "Record work = Ghi nhận công việc; Production = Sản xuất; Seed store = Kho hạt giống; Plants = Cây; Places = Vị trí; Selling = Bán hàng; Buying = Mua hàng; Plant passports = Hộ chiếu thực vật; Money and figures = Tài chính và số liệu; Jobs = Công việc; Trays & bulk work = Khay và thao tác hàng loạt; Trace a batch = Truy xuất lô cây; Pot sizes = Cỡ chậu; Consumables = Vật tư tiêu hao; Mother plants = Cây mẹ; Climate = Khí hậu; Trade invoices = Hóa đơn bán hàng; Customers = Khách hàng; Supplier invoices = Hóa đơn nhà cung cấp; Suppliers = Nhà cung cấp; Where we stand = Tình hình hiện tại; Plant health register = Sổ kiểm dịch thực vật; Consignments = Lô giao hàng; Treatments list = Danh sách xử lý; Money = Tài chính; Figures = Số liệu; Costs to fill in = Chi phí cần bổ sung; My account = Tài khoản của tôi; Your data and privacy = Dữ liệu và quyền riêng tư của bạn; About Hortiplanner = Giới thiệu Hortiplanner; Nursery details = Thông tin vườn ươm; Email & alerts = Email và cảnh báo; Features = Tính năng; Map = Bản đồ; AI assistant = Trợ lý AI; Sensors = Cảm biến; API access = Quyền truy cập API; Data and backups = Dữ liệu và sao lưu; Printers = Máy in; Label rolls = Cuộn tem nhãn; Labels = Tem nhãn; Staff = Nhân sự; Signing in = Đăng nhập; Shared devices = Thiết bị dùng chung; New = Mới; More = Thêm; Needs a look = Cần xem xét; Settings = Cài đặt; Ask Hortiplanner = Hỏi Hortiplanner; Edit batch = Sửa lô cây",
+  "labels.stockTooSmall": "Nhãn quá nhỏ cho hộ chiếu này. Hãy chọn nhãn lớn hơn.",
+  "list.andMore": {
+    "other": "{names} và {count} mục nữa"
+  },
+  "list.andMorePlaces": {
+    "other": "{names} và {count} vị trí khác"
+  },
+  "standing.declarations.pestPlan.title": "Kế hoạch bằng văn bản khi nghi có sâu bệnh",
+  "standing.declarations.pestPlan.detail": "Ai liên hệ APHA (0300 1000 313) và cách ly cây ra sao khi nghi có sâu bệnh bắt buộc khai báo.",
+  "standing.declarations.contactPerson.title": "Người phụ trách sức khỏe cây",
+  "standing.declarations.contactPerson.detail": "Ai chịu trách nhiệm về sức khỏe cây và làm việc với thanh tra APHA.",
+  "standing.declarations.staffTraining.title": "Tập huấn nhân sự về sức khỏe cây",
+  "standing.declarations.staffTraining.detail": "Mọi người làm việc với cây đều biết cần chú ý sâu bệnh nào và làm gì khi thấy điều đáng lo.",
+  "standing.declarations.criticalPoints.title": "Các điểm trọng yếu nơi sâu bệnh có thể xâm nhập",
+  "standing.declarations.criticalPoints.detail": "Đã rà soát những nơi sâu bệnh có thể vào vườn ươm, như cây con mua về, hạt giống giao đến và giàn xuất hàng.",
+  "standing.declarations.registrationUpdated.title": "Kiểm tra thông tin đăng ký APHA hằng năm (30 tháng 4)",
+  "standing.declarations.registrationUpdated.detail": "Đã xác nhận với APHA thông tin đăng ký, khu đất và loại cây cho năm nay.",
+  "standing.received.asked": "Bạn đã hỏi nhà cung cấp ngày {day}.",
+  "standing.unplacedTrays": "Khay chưa có vị trí",
+  "common.unknownTray": "Khay không rõ",
+  "standing.hold.tray": "{tray} đang bị tạm giữ kiểm dịch thực vật.",
+  "standing.hold.trayInPlace": "{tray} ở {place} đang bị tạm giữ kiểm dịch thực vật.",
+  "standing.hold.trayAndRelated": {
+    "other": "{tray} (và {count} khay liên quan) đang bị tạm giữ kiểm dịch thực vật."
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "other": "{tray} ở {place} (và {count} khay liên quan) đang bị tạm giữ kiểm dịch thực vật."
+  },
+  "standing.hold.aphaContacted": "Đã liên hệ APHA ngày {day}.",
+  "standing.hold.contactApha": "Hãy cách ly cây và liên hệ APHA theo số 0300 1000 313.",
+  "standing.hold.why": "Khi nghi có sâu bệnh bắt buộc khai báo, phải cách ly cây và báo APHA trước khi di chuyển hoặc bán (Quy định 2016/2031, Điều 14).",
+  "standing.hold.action": "Mở các bước tạm giữ",
+  "standing.registration.whyOrHomeGardeners": "Mọi cơ sở cấp hộ chiếu thực vật Vương quốc Anh phải đăng ký với APHA là đơn vị kinh doanh chuyên nghiệp. Nếu chỉ bán trực tiếp cho người làm vườn tại nhà, hãy ghi điều đó trong Thông tin vườn ươm (Quy định 2016/2031, Điều 65(3)(a)).",
+  "standing.registration.why": "Mọi cơ sở cấp hộ chiếu thực vật Vương quốc Anh phải đăng ký với APHA là đơn vị kinh doanh chuyên nghiệp.",
+  "standing.registration.missing": "Chưa ghi số đăng ký kiểm dịch thực vật của bạn.",
+  "standing.registration.add": "Thêm trong Thông tin vườn ươm",
+  "standing.registration.unconfirmed": "Bạn chưa xác nhận rằng APHA đã cho phép bạn cấp hộ chiếu thực vật Vương quốc Anh.",
+  "standing.registration.unconfirmedWhy": "Đăng ký là đơn vị kinh doanh khác với việc được APHA cho phép cấp hộ chiếu thực vật Vương quốc Anh.",
+  "standing.registration.confirm": "Xác nhận trong Thông tin vườn ươm",
+  "standing.registration.question": "APHA đã cho phép bạn cấp hộ chiếu thực vật Vương quốc Anh chưa?",
+  "standing.registration.questionWhy": "Bạn đã từng cấp hộ chiếu nên có thể tiếp tục. Hãy xác nhận giấy phép của APHA để hồ sơ được rõ ràng.",
+  "standing.registration.answer": "Trả lời trong Thông tin vườn ươm",
+  "standing.registration.overdue": "Ngày gia hạn giấy phép hộ chiếu thực vật của APHA đã qua: {day}.",
+  "standing.registration.overdueWhy": "Giấy phép cấp hộ chiếu thực vật Vương quốc Anh được gia hạn với APHA hằng năm.",
+  "standing.registration.update": "Cập nhật trong Thông tin vườn ươm",
+  "standing.consignment.wentYesterday.unnamed": {
+    "other": "{count} cây đã đi tới {recipient} hôm qua mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "other": "{count} {plant} đã đi tới {recipient} hôm qua mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "other": "{count} cây ({plant} và {more} loại nữa) đã đi tới {recipient} hôm qua mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "other": "{count} cây đã đi tới {recipient} ngày {day} mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "other": "{count} {plant} đã đi tới {recipient} ngày {day} mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "other": "{count} cây ({plant} và {more} loại nữa) đã đi tới {recipient} ngày {day} mà không có hộ chiếu thực vật."
+  },
+  "standing.consignment.goToday.unnamed": {
+    "other": "{count} cây đi tới {recipient} hôm nay và vẫn cần hộ chiếu thực vật trước khi rời vườn."
+  },
+  "standing.consignment.goToday.oneKind": {
+    "other": "{count} {plant} đi tới {recipient} hôm nay và vẫn cần hộ chiếu thực vật trước khi rời vườn."
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "other": "{count} cây ({plant} và {more} loại nữa) đi tới {recipient} hôm nay và vẫn cần hộ chiếu thực vật trước khi rời vườn."
+  },
+  "standing.consignment.why": "Phải gắn hộ chiếu thực vật Vương quốc Anh trước khi cây thuộc diện quản lý được đưa đến doanh nghiệp, giao theo đơn đặt qua mạng, điện thoại hoặc thư, hay chuyển đến khu khác cách trên 10 dặm (16 km) (Quy định 2016/2031, Điều 88).",
+  "standing.consignment.seeWhatToDo": "Xem cần làm gì",
+  "standing.consignment.open": "Mở lô giao hàng",
+  "standing.received.plantsFrom": "{plants} từ {supplier} về mà không có hộ chiếu thực vật.",
+  "standing.received.plants": "{plants} về mà không có hộ chiếu thực vật.",
+  "standing.received.seedFrom": "Hạt {plant} từ {supplier} về mà không có hộ chiếu thực vật.",
+  "standing.received.seed": "Hạt {plant} về mà không có hộ chiếu thực vật.",
+  "standing.received.plantsWhy": "Cây mua về để trồng cần có hộ chiếu thực vật Vương quốc Anh nhận kèm (hoặc giấy chứng nhận kiểm dịch thực vật nếu nhập khẩu trực tiếp), giữ trong ba năm (Quy định 2016/2031, Điều 69).",
+  "standing.received.seedWhy": "Các loại hạt được quản lý (như cà chua, ớt, hành, tỏi tây, đậu Hà Lan, đậu và hướng dương một năm) cần có hộ chiếu thực vật Vương quốc Anh nhận kèm, giữ trong ba năm (Quy định 2016/2031, Điều 69).",
+  "standing.received.recordOrAsk": "Ghi hộ chiếu hoặc hỏi nhà cung cấp",
+  "standing.received.recordOrAskAgain": "Ghi hộ chiếu hoặc hỏi lại",
+  "standing.received.openPacket": "Mở gói hạt",
+  "standing.botanical.needed": {
+    "other": "{count} cây đang trồng cần tên khoa học đầy đủ cho hộ chiếu thực vật Vương quốc Anh ({names})."
+  },
+  "standing.xylella.unmarked": {
+    "other": "{count} cây đang trồng chưa được đánh dấu có phải ký chủ Xylella hay không ({names})."
+  },
+  "standing.botanical.why": "Phần A của hộ chiếu thực vật Vương quốc Anh phải ghi tên khoa học của cây (chi và loài, hoặc chi kèm sp.).",
+  "standing.botanical.add": "Thêm tên khoa học",
+  "standing.xylella.why": "Ký chủ Xylella fastidiosa nguy cơ cao phải ở Đại Anh (Great Britain) đủ một năm trước khi được ghi GB là nước xuất xứ trên hộ chiếu thực vật Vương quốc Anh.",
+  "standing.xylella.mark": "Đánh dấu ký chủ Xylella",
+  "standing.provenance.missing.supplierAndOrigin": "{plant} ({batch}) thiếu nhà cung cấp và nước xuất xứ cần cho việc truy xuất kiểm dịch thực vật.",
+  "standing.provenance.missing.supplier": "{plant} ({batch}) thiếu nhà cung cấp cần cho việc truy xuất kiểm dịch thực vật.",
+  "standing.provenance.missing.origin": "{plant} ({batch}) thiếu nước xuất xứ cần cho việc truy xuất kiểm dịch thực vật.",
+  "standing.provenance.missingSeveral": {
+    "other": "{count} lô đang trồng thiếu nhà cung cấp hoặc nước xuất xứ (trong đó có {plant}, {batch})."
+  },
+  "standing.provenance.why": "Quy định kiểm dịch thực vật yêu cầu lưu ba năm thông tin ai đã cung cấp cây để trồng và nước xuất xứ (Quy định 2016/2031, Điều 69).",
+  "standing.provenance.add": "Thêm thông tin còn thiếu",
+  "standing.comingUp.checkRegistration": "Kiểm tra thông tin đăng ký với APHA",
+  "standing.comingUp.checkRegistrationDetail": "Hãy xác nhận với APHA thông tin liên hệ, khu đất và loại cây hằng năm trước ngày 30 tháng 4.",
+  "standing.comingUp.renew": "Gia hạn giấy phép hộ chiếu thực vật",
+  "standing.comingUp.renewDetail": "Hãy đặt lịch kiểm tra gia hạn hằng năm của APHA đủ sớm.",
+  "standing.comingUp.recordRenewal": "Ghi ngày gia hạn giấy phép",
+  "standing.comingUp.recordRenewalDetail": "Hãy thêm ngày gia hạn trong Cài đặt, Thông tin vườn ươm để Hortiplanner nhắc bạn trước.",
+  "standing.comingUp.ownerJob": "Việc nhắc cho chủ vườn.",
+  "standing.exempt.sentence": "Bạn cho biết chỉ bán trực tiếp cho người làm vườn tại nhà, nên không cần số đăng ký APHA, trừ khi bắt đầu bán cho doanh nghiệp, hoặc qua mạng, điện thoại hay thư, hoặc chuyển cây đi trên 10 dặm (16 km).",
+  "standing.exempt.why": "Theo Quy định 2016/2031, Điều 65(3)(a), vườn ươm chỉ bán trực tiếp cho người làm vườn tại nhà không cần đăng ký là đơn vị kinh doanh chuyên nghiệp. Hãy đăng ký với APHA và cập nhật Thông tin vườn ươm trước khi bắt đầu bán cho doanh nghiệp, hoặc qua mạng, điện thoại hay thư, hoặc chuyển cây đi trên 10 dặm (16 km).",
+  "standing.checks.due": {
+    "other": "{count} khay chưa được kiểm tra sức khỏe cây trong {days} ngày qua ({places})."
+  },
+  "standing.checks.why": "Kiểm tra khay 14 ngày một lần giúp vườn ươm phát hiện sớm sâu bệnh; luật yêu cầu kiểm tra trước khi cấp hộ chiếu thực vật.",
+  "standing.checks.action": "Kiểm tra sức khỏe cây trồng",
+  "standing.receipts.missing": {
+    "other": "{count} hóa đơn nhà cung cấp chưa đính kèm biên lai dạng PDF hoặc ảnh."
+  },
+  "standing.receipts.why": "Đính kèm biên lai của nhà cung cấp giúp giữ chi phí và hồ sơ thuế cùng một chỗ.",
+  "standing.receipts.open": "Mở Mua hàng",
+  "standing.seedBalances.unconfirmed": {
+    "other": "{count} gói hạt đã gieo cần xác nhận số lượng còn lại."
+  },
+  "standing.seedBalances.why": "Xác nhận số còn lại trong các gói đã mở giúp Kho hạt giống và chi phí lô cây luôn đúng.",
+  "standing.seedBalances.check": "Kiểm tra các gói",
+  "standing.catalogueXylella.unmarked": {
+    "other": "{count} cây trong danh mục (hiện không trồng) chưa được đánh dấu có phải ký chủ Xylella hay không."
+  },
+  "standing.catalogueXylella.why": "Đánh dấu trước các cây trong danh mục giúp đỡ phải kiểm tra khi gieo hoặc mua về.",
+  "standing.catalogueXylella.mark": "Đánh dấu cây trong danh mục",
+  "readiness.operator.failUnconfirmed": "Bạn chưa xác nhận việc APHA ủy quyền cấp hộ chiếu thực vật Vương quốc Anh.",
+  "readiness.operator.why": "Mọi vườn ươm cấp hộ chiếu thực vật Vương quốc Anh phải đăng ký và được APHA cho phép.",
+  "readiness.operator.renewalWhy": "Giấy phép hộ chiếu thực vật được gia hạn với APHA hằng năm.",
+  "readiness.operator.itemUnconfirmedLabel": "Chưa xác nhận giấy phép hộ chiếu của APHA",
+  "readiness.operator.itemUnconfirmedDetail": "Đăng ký là đơn vị kinh doanh khác với việc được phép cấp hộ chiếu thực vật Vương quốc Anh. Hãy xác nhận giấy phép trong Cài đặt, Thông tin vườn ươm.",
+  "readiness.consignments.why": "Phải gắn hộ chiếu thực vật Vương quốc Anh trước khi cây thuộc diện quản lý được đưa đến doanh nghiệp, giao theo đơn đặt qua mạng, điện thoại hoặc thư, hay chuyển đến khu khác cách trên 10 dặm (16 km).",
+  "readiness.consignments.title": "Hộ chiếu của các lô giao đi",
+  "readiness.consignments.passSummary": "Mọi lô giao hàng từ hôm nay trở về trước cần hộ chiếu đều đã có, hoặc đã ghi việc xử lý tiếp theo.",
+  "readiness.consignments.itemToday": "Đi hôm nay và vẫn cần hộ chiếu thực vật trước khi cây rời vườn.",
+  "readiness.consignments.itemLabel": "Lô giao hàng {number} tới {recipient}",
+  "readiness.consignments.itemWent": "Đã đi ngày {day} mà không có hộ chiếu thực vật. Hãy liên hệ thanh tra kiểm dịch thực vật và ghi lại việc đã làm.",
+  "readiness.consignments.itemReference": "Lô giao hàng {number}",
+  "readiness.consignments.failSummary": {
+    "other": "{count} lô giao hàng thiếu hộ chiếu thực vật Vương quốc Anh."
+  },
+  "readiness.holds.why": "Khi nghi có sâu bệnh bắt buộc khai báo, phải cách ly cây và báo APHA trước khi di chuyển hoặc bán.",
+  "readiness.holds.title": "Tạm giữ kiểm dịch thực vật",
+  "readiness.holds.passSummary": "Không có lệnh tạm giữ kiểm dịch thực vật nào.",
+  "readiness.health.why": "Kiểm tra khay 14 ngày một lần giúp vườn ươm phát hiện sớm sâu bệnh; luật yêu cầu kiểm tra trước khi cấp hộ chiếu thực vật.",
+  "readiness.xylella.why": "Ký chủ Xylella fastidiosa nguy cơ cao phải ở Đại Anh (Great Britain) đủ một năm trước khi được ghi GB là nước xuất xứ trên hộ chiếu.",
+  "readiness.botanical.why": "Phần A của hộ chiếu thực vật Vương quốc Anh phải ghi tên khoa học của cây.",
+  "readiness.passports.why": "Cây mua về để trồng và hạt được quản lý cần có hộ chiếu thực vật Vương quốc Anh nhận kèm (hoặc giấy chứng nhận kiểm dịch thực vật nếu nhập khẩu trực tiếp), giữ trong ba năm.",
+  "readiness.passports.reviewWhy": "Hãy xác nhận mỗi lô hạt mua về là cây nào để Hortiplanner kiểm tra xem có cần hộ chiếu nhận kèm không.",
+  "readiness.passports.passWhy": "Cây mua về để trồng và hạt được quản lý cần có hộ chiếu thực vật Vương quốc Anh nhận kèm, giữ trong ba năm.",
+  "readiness.provenance.whyAndInvoices": "Quy định kiểm dịch thực vật yêu cầu lưu ba năm thông tin ai đã cung cấp cây để trồng và nước xuất xứ. Liên kết hóa đơn nhà cung cấp là thói quen tốt để tính chi phí.",
+  "readiness.provenance.why": "Quy định kiểm dịch thực vật yêu cầu lưu ba năm thông tin ai đã cung cấp cây để trồng và nước xuất xứ.",
+  "readiness.provenance.invoiceWhy": "Đã ghi nhà cung cấp; liên kết từng lô với hóa đơn nhà cung cấp là thói quen tốt cho chi phí và truy xuất.",
+  "readiness.provenance.warnSummary": {
+    "other": "{count} lô đang trồng đã ghi nhà cung cấp nhưng chưa liên kết hóa đơn."
+  },
+  "readiness.passports.boughtInNeededFrom": "Cây mua về cần có hộ chiếu thực vật GB nhận từ {supplier}.",
+  "readiness.passports.boughtInNeeded": "Cây mua về cần có hộ chiếu thực vật GB nhận kèm.",
+  "readiness.passports.boughtInRecord": "Hãy ghi trong “Thông tin thiếu” hoặc ở lô cây.",
+  "readiness.passports.askedSupplier": "Đã hỏi nhà cung cấp ngày {day}.",
+  "alerts.consignmentPassports.title": {
+    "other": "{count} lô giao hàng thiếu hộ chiếu thực vật"
+  },
+  "alerts.consignmentPassports.whyWent": "Lô giao hàng {number} tới {recipient} đã đi ngày {day} mà không có hộ chiếu thực vật. Mở Lô giao hàng để xem cần làm gì.",
+  "alerts.consignmentPassports.whyToday": "Lô giao hàng {number} tới {recipient} đi hôm nay và vẫn cần hộ chiếu thực vật trước khi cây rời vườn.",
+  "alerts.consignmentPassports.whySeveral": "Trong đó có lô giao hàng {number} tới {recipient} ({day}). Mở Lô giao hàng để cấp hộ chiếu cần cho hôm nay hoặc ghi lại việc đã làm với những lần thiếu trước đây.",
+  "alerts.operatorUnconfirmed.title": "Xác nhận APHA cho phép cấp hộ chiếu thực vật",
+  "alerts.operatorUnconfirmed.why": "Đăng ký là đơn vị kinh doanh khác với việc được phép cấp hộ chiếu thực vật Vương quốc Anh. Hãy xác nhận giấy phép trong Cài đặt, Thông tin vườn ươm.",
+  "resolve.wholePacket": "Nguyên một gói",
+  "resolve.halfPacket": "Nửa gói",
+  "resolve.partPacket": "Một phần gói",
+  "resolve.boughtInPlants": "Cây mua về ({batch})",
+  "resolve.aboutSeeds": {
+    "other": "Khoảng {count} hạt"
+  },
+  "passportDraft.receivedMissing": "Chưa ghi hộ chiếu của nhà cung cấp cho những cây này. Hãy hỏi nhà cung cấp trước khi gửi cây đi tiếp.",
+  "passportDraft.oakWarning": "Cây sồi (Quercus) có chu vi thân từ 8 cm trở lên chuyển tới phần lớn Đại Anh (Great Britain) cần hộ chiếu thực vật Vương quốc Anh loại PFA có mã dịch hại THAUPR. Hortiplanner chỉ in hộ chiếu thực vật Vương quốc Anh thông thường, không in hộ chiếu PFA.",
+  "passportDraft.unconfirmed": "Bạn chưa xác nhận APHA cho phép cấp hộ chiếu thực vật Vương quốc Anh. Hãy xác nhận trong Cài đặt, Thông tin vườn ươm trước khi cấp.",
+  "holdDetails.passport": "Hộ chiếu thực vật ({batch})",
+  "holdDetails.consignment": "Lô giao hàng {number}",
+  "holdDetails.noPassport": "Không có hộ chiếu thực vật",
+  "holdDetails.somePassport": "Một số cây không có hộ chiếu thực vật",
+  "holdDetails.invoice": "Hóa đơn {number}",
+  "holdDetails.invoiceCredited": "Hóa đơn {number} (đã ghi có)",
+  "consignments.tradeSale": "Cây chuyển đến doanh nghiệp khác cần hộ chiếu thực vật Vương quốc Anh.",
+  "consignments.distanceSale": "Cây bán qua mạng, điện thoại hoặc thư cần hộ chiếu thực vật Vương quốc Anh, kể cả khi bạn tự giao đến nhà người làm vườn.",
+  "consignments.overTenMiles": "Cây chuyển hơn 10 dặm (16 km) giữa các khu của mình, hoặc đến đơn vị đã đăng ký khác, cần hộ chiếu thực vật Vương quốc Anh.",
+  "consignments.withinTenMiles": "Chuyển cây giữa các khu của mình trong vòng 10 dặm (16 km) với cùng số đăng ký thì không cần hộ chiếu.",
+  "consignments.inPerson": "Cây bán tận tay cho người làm vườn tại nhà không cần hộ chiếu. Đơn vị cảnh quan, thợ làm vườn, cửa hàng, chính quyền địa phương hay tổ chức từ thiện được tính là doanh nghiệp, dù họ tự đến lấy.",
+  "consignments.tooLate": "Những cây này đã đi ngày {day}. Hộ chiếu thực vật phải đi cùng cây nên bây giờ không làm được nữa. Hãy hỏi thanh tra kiểm dịch thực vật xem cần làm gì.",
+  "consignments.otherRecipient": {
+    "other": "Hóa đơn {invoices} ghi cho {customers} chứ không phải {recipient}. Hãy kiểm tra người nhận nếu đây không phải là giao cho bên thứ ba."
+  },
+  "consignments.neverSent": "Những cây này được đánh dấu là chưa từng gửi đi nên không cần hộ chiếu thực vật.",
+  "consignments.alreadyHasPassport": "Kiện này đã có hộ chiếu.",
+  "consignments.heldByOne": "Lô giao hàng {number} đang giữ cây từ các khay này với hộ chiếu còn hiệu lực. Hãy đánh dấu hộ chiếu đó là không dùng nếu lô chưa từng được gửi.",
+  "consignments.heldBySeveral": "Các lô giao hàng {numbers} đang giữ cây từ các khay này với hộ chiếu còn hiệu lực.",
+  "consignments.tooFewPlants": "Trong khay có ít cây hơn số lô giao hàng cần.",
+  "consignments.invoiceCancelled": "Một hóa đơn cho cây trong kiện này đã bị hủy.",
+  "consignments.batchDetailsMissing": "Thiếu thông tin của một lô cây.",
+  "buying.keepAsSundries": "Các mặt hàng đã liên kết với Vật tư tiêu hao hoặc Cỡ chậu phải giữ là vật tư của vườn ươm.",
+  "buying.markedItemInUse": "Có lô cây hoặc hạt đã gieo lấy từ mặt hàng được đánh dấu không dành cho vườn ươm. Chỉ đánh dấu được những mặt hàng không thuộc kho của vườn ươm.",
+  "buying.alreadySown": {
+    "other": "Bạn đã gieo {count} gói của “{item}”."
+  },
+  "buying.needsAtLeast": {
+    "other": "Lần mua này cần ít nhất {count} gói."
+  },
+  "buying.suppliesInUse": "Hóa đơn nhà cung cấp này có vật tư đang trong kho. Hãy ngừng dùng chúng trong Vật tư tiêu hao trước khi hủy hóa đơn.",
+  "buying.potsLinked": "Hãy bỏ liên kết với chậu trên hóa đơn nhà cung cấp này trước khi hủy.",
+  "buying.batchStarted": "Đã bắt đầu một lô cây từ hóa đơn này nên không thể hủy. Hãy sửa hóa đơn nếu sai, hoặc đánh dấu các mặt hàng không dành cho vườn ươm.",
+  "buying.seedSown": "Hạt từ hóa đơn này đã được gieo nên không thể hủy. Hãy sửa hóa đơn nếu sai, hoặc đánh dấu các mặt hàng không dành cho vườn ươm.",
+  "buying.seedHeld": "Hạt từ hóa đơn này vẫn còn trong kho hạt giống và không có hàng tương ứng trên bản sao khác của hóa đơn. Hãy đánh dấu các mặt hàng không dành cho vườn ươm, hoặc sửa hóa đơn nếu sai.",
+  "buying.itemPotsLinked": "Hãy bỏ liên kết với chậu trước khi để riêng mặt hàng này.",
+  "buying.itemInConsumables": "Mặt hàng này được liên kết với Vật tư tiêu hao nên tính là hàng của vườn ươm.",
+  "buying.itemBatchStarted": "Đã bắt đầu một lô cây từ mặt hàng này nên đây là hàng của vườn ươm và không thể đánh dấu là không dành cho vườn ươm.",
+  "buying.itemSeedSown": "Hạt từ mặt hàng này đã được gieo nên đây là hàng của vườn ươm và không thể đánh dấu là không dành cho vườn ươm.",
+  "selling.nurseryDetailsMissing": "Hãy thêm tên, địa chỉ và mã số VAT của vườn ươm trong Cài đặt, Thông tin vườn ươm trước khi xuất hóa đơn VAT.",
+  "selling.nurseryNameMissing": "Hãy thêm tên và địa chỉ vườn ươm trong Cài đặt, Thông tin vườn ươm trước khi xuất hóa đơn.",
+  "selling.notForSale": "Có lô đã chọn dành cho trưng bày, lấy hạt giống hoặc dùng cá nhân nên không thể thêm vào hóa đơn bán hàng.",
+  "labels.passportNotUsed": "Hộ chiếu thực vật này đã được đánh dấu không dùng ngày {day} và không in được. Hãy cấp hộ chiếu mới nếu cây vẫn sẽ đi.",
+  "labels.packagePassportNotUsed": "Hộ chiếu kiện hàng này đã được đánh dấu không dùng ngày {day} và không in được. Hãy mở lô giao hàng để cấp hộ chiếu mới nếu kiện vẫn sẽ đi.",
+  "work.batchHasSales": "Lô này đã có ghi nhận bán hàng nên không thể chuyển sang trưng bày, lấy hạt giống hoặc dùng cá nhân.",
+  "work.batchHasPassports": "Lô này đã được cấp UK Plant Passports nên không thể chuyển sang trưng bày, lấy hạt giống hoặc dùng cá nhân.",
+  "work.batchIsReady": "Một khay của lô này đang được đánh dấu sẵn sàng bán. Hãy hoàn tác bước đó trước khi đổi mục đích.",
+  "figures.ownSeedAndCuttings": "Hạt và cành giâm tự có",
+  "figures.notKnown": "Không rõ",
+  "passwords.empty": "Hãy nhập mật khẩu.",
+  "passwords.ownerTooShort": "Mật khẩu của chủ vườn phải có ít nhất 12 ký tự.",
+  "passwords.tooShort": "Mật khẩu phải có ít nhất 8 ký tự.",
+  "passwords.tooCommon": "Mật khẩu đó quá dễ đoán. Hãy chọn cái gì ít phổ biến hơn, chẳng hạn ba từ thường ngày.",
+  "passwords.yourName": "Đừng dùng tên của bạn làm mật khẩu.",
+  "passwords.nurseryName": "Đừng dùng tên vườn ươm làm mật khẩu.",
+  "passwords.notAccepted": "Mật khẩu đó không được chấp nhận. Hãy chọn mật khẩu khác.",
+  "accounts.teamNotMade": "Không tạo được tài khoản nhóm vườn ươm.",
+  "features.off": "Đã tắt",
+  "features.offDetail": "Phần này của Hortiplanner đang tắt. Chủ vườn có thể bật trong Cài đặt, Tính năng.",
+  "assistant.someoneWhoLeft": "Một người đã nghỉ",
+  "assistant.someone": "Ai đó",
+  "assistant.openRouterUnreachable": "Không kết nối được với OpenRouter",
+  "email.settingsWrong": "Cài đặt email đó có vẻ chưa đúng.",
+  "email.passwordAgain": "Hãy nhập lại mật khẩu SMTP khi đổi máy chủ thư, tên đăng nhập hoặc tắt mã hóa, hoặc xóa mật khẩu đã lưu.",
+  "email.hostTooLong": "Tên máy chủ SMTP quá dài.",
+  "email.portRange": "Cổng SMTP phải từ 1 đến 65535.",
+  "email.security": "Hãy chọn StartTls, SslOnConnect hoặc None cho bảo mật SMTP.",
+  "email.usernameTooLong": "Tên đăng nhập SMTP quá dài.",
+  "email.senderNameTooLong": "Tên người gửi không được quá 120 ký tự.",
+  "email.frequency": "Hãy chọn “Hằng ngày” hoặc “Hằng tuần” cho bản tổng hợp.",
+  "email.senderAddress": "Hãy nhập địa chỉ email người gửi hợp lệ.",
+  "email.digestNeedsRecipient": "Hãy thêm ít nhất một địa chỉ email người nhận trước khi bật bản tổng hợp theo lịch.",
+  "email.digestListTooLong": "Danh sách người nhận bản tổng hợp quá dài.",
+  "email.testAddress": "Hãy nhập địa chỉ email hợp lệ cho thư thử.",
+  "email.testFailed": "Không gửi được email thử.",
+  "email.checkRecipients": "Hãy kiểm tra thông tin người nhận email.",
+  "email.checklistFailed": "Không gửi được email danh sách kiểm tra.",
+  "email.needsRecipient": "Hãy thêm ít nhất một địa chỉ email người nhận.",
+  "email.noteTooLong": "Lời nhắn riêng phải dưới 1.000 ký tự.",
+  "email.recipientNameTooLong": "Tên người nhận phải dưới 120 ký tự.",
+  "email.digestRecipientFirst": "Trước hết hãy thêm ít nhất một địa chỉ email nhận bản tổng hợp.",
+  "email.digestFailed": "Không gửi được bản tổng hợp cảnh báo.",
+  "email.notSetUp": "Chưa thiết lập gửi email. Hãy thêm thông tin máy chủ thư trong Cài đặt, Email và cảnh báo.",
+  "email.digestAddressesWrong": "Các địa chỉ email nhận bản tổng hợp này có vẻ chưa đúng: {addresses}.",
+  "email.addressesWrong": "Các địa chỉ email này có vẻ chưa đúng: {addresses}.",
+  "email.digestMost": {
+    "other": "Chỉ ghi tối đa {count} địa chỉ email nhận bản tổng hợp."
+  },
+  "email.sendMost": {
+    "other": "Mỗi lần chỉ gửi tối đa tới {count} địa chỉ email."
+  },
+  "emailFailure.turnedOff": "Việc gửi email đã bị tắt trên máy chủ này.",
+  "emailFailure.notSetUp": "Chưa thiết lập gửi email.",
+  "emailFailure.noRecipient": "Cần ít nhất một địa chỉ email người nhận.",
+  "emailFailure.signIn": "Máy chủ thư từ chối tên đăng nhập hoặc mật khẩu.",
+  "emailFailure.secureConnection": "Không thiết lập được kết nối an toàn với máy chủ thư. Hãy kiểm tra cổng và cài đặt bảo mật.",
+  "emailFailure.unexpectedReply": "Máy chủ thư trả lời không như mong đợi. Hãy kiểm tra địa chỉ máy chủ, cổng và cài đặt bảo mật.",
+  "emailFailure.unreachable": "Không kết nối được với máy chủ thư. Hãy kiểm tra địa chỉ máy chủ và cổng.",
+  "emailFailure.tooSlow": "Máy chủ thư trả lời quá lâu. Hãy kiểm tra địa chỉ máy chủ, cổng và tường lửa.",
+  "emailFailure.other": "Không gửi được email qua máy chủ thư. Hãy kiểm tra cài đặt email rồi thử lại.",
+  "emailFailure.rejected": "Máy chủ thư từ chối thư ({code}). Hãy kiểm tra địa chỉ người gửi và thông tin người nhận.",
+  "askAbout.photoOfTray": "ảnh khay {tray}",
+  "askAbout.photoOfPlant": "ảnh một cây",
+  "askAbout.photo": "ảnh {name}",
+  "askAbout.tray": "khay {tray}",
+  "askAbout.batch": "lô {batch}",
+  "import.tooLong": {
+    "other": "{column} dài quá {count} ký tự."
+  },
+  "import.empty": "{column} đang trống.",
+  "import.yesNo": "{column} phải là “yes” hoặc “no”, không phải “{value}”.",
+  "import.wholeNumber": "{column} phải là số nguyên từ {least} đến {most}, không phải “{value}”.",
+  "import.vatRate": "{column} phải là “standard”, “reduced” hoặc “zero”, không phải “{value}”.",
+  "import.earlierRow": "{name} cũng có ở một dòng phía trên.",
+  "labels.sheet": {
+    "other": "{count} nhãn mỗi tờ, {width} × {height} mm (như {like})"
+  },
+  "import.columns.commonName": "Tên thường gọi",
+  "import.columns.variety": "Giống",
+  "import.columns.botanicalName": "Tên khoa học",
+  "import.columns.category": "Nhóm cây",
+  "import.columns.position": "Vị trí thích hợp",
+  "import.columns.watering": "Tưới nước",
+  "import.columns.hardiness": "Khả năng chịu lạnh",
+  "import.columns.xylellaHost": "Ký chủ Xylella",
+  "import.columns.protectedVariety": "Giống được bảo hộ",
+  "import.columns.vatBand": "Thuế suất VAT",
+  "import.columns.name": "Tên",
+  "import.columns.contactName": "Liên hệ",
+  "import.columns.phone": "Điện thoại",
+  "import.columns.email": "Email",
+  "import.columns.address": "Địa chỉ",
+  "import.columns.accountReference": "Mã khách hàng",
+  "import.columns.supplies": "Mặt hàng cung cấp",
+  "import.columns.typicalLeadTimeDays": "Thời gian giao hàng (ngày)",
+  "import.columns.passportRegistrationNumber": "Đăng ký hộ chiếu",
+  "import.columns.otherRegistrations": "Các đăng ký khác",
+  "import.columns.notes": "Ghi chú",
+  "import.columns.vatNumber": "mã số VAT",
+  "receivedPassports.confirmCopied": "Đánh dấu vào ô để xác nhận bạn đã chép thông tin này từ nhãn hộ chiếu thực vật của nhà cung cấp."
+}

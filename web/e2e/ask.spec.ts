@@ -66,10 +66,11 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
   ).toBeVisible();
   // The nursery pays for every question, so each person sees what theirs have cost.
   await expect(page.locator(".ask-spend")).toContainText("$0.42");
+  // On a phone, one link back to where the person came from.
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs.locator("[aria-current=page]")).toHaveText(
-    "Ask Hortiplanner",
-  );
+  await expect(
+    crumbs.getByRole("button", { name: "Back to Record work" }),
+  ).toBeVisible();
 
   await page
     .getByRole("button", { name: "What needs attention this week?" })
@@ -108,8 +109,11 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
   // On a desk, the breadcrumbs move into the bar along the top, Ask Hortiplanner widens to fit its words without
   // overlapping the bell, and Record work in the sidebar is not double-marked as the current page.
   await expect(
-    page.locator(".topbar").getByRole("navigation", { name: "Breadcrumb" }),
-  ).toBeVisible();
+    page
+      .locator(".topbar")
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .locator("[aria-current=page]"),
+  ).toHaveText("Ask Hortiplanner");
   await expect(
     page
       .locator(".sidebar")
@@ -132,7 +136,9 @@ test("Ask Hortiplanner answers on a phone, and lays out on a desk", async ({
   await page.screenshot({ path: "build/peek/ask-desk.png" });
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

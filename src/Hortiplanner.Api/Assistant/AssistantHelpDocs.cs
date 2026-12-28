@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Assistant;
 
@@ -11,7 +12,7 @@ namespace Hortiplanner.Api.Assistant;
 /// </summary>
 internal static partial class AssistantHelpDocs
 {
-    private const int MaxSectionBodyLength = 4000;
+    internal const int MaxSectionBodyLength = 4000;
     private const int MaxMatches = 3;
 
     private static readonly Lazy<IReadOnlyList<HelpSection>> CachedSections = new(LoadAllSections);
@@ -49,6 +50,9 @@ internal static partial class AssistantHelpDocs
         ["suppliers"] = "purchases-and-seed-stock",
         ["passports"] = "passports",
         ["plant-passports"] = "passports",
+        ["where-we-stand"] = "passports",
+        ["treatments"] = "passports",
+        ["pesticides"] = "passports",
         ["plant-health"] = "passports",
         ["health-check"] = "passports",
         ["inspection"] = "passports",
@@ -59,21 +63,203 @@ internal static partial class AssistantHelpDocs
         ["printers"] = "printing-and-costs",
         ["label-rolls"] = "printing-and-costs",
         ["costs"] = "printing-and-costs",
-        ["money"] = "printing-and-costs",
-        ["figures"] = "printing-and-costs",
-        ["selling"] = "printing-and-costs",
-        ["invoices"] = "printing-and-costs",
-        ["backups"] = "printing-and-costs",
+        ["selling-and-money"] = "selling-and-money",
+        ["money"] = "selling-and-money",
+        ["figures"] = "selling-and-money",
+        ["selling"] = "selling-and-money",
+        ["invoices"] = "selling-and-money",
+        ["customers"] = "selling-and-money",
+        ["backups-and-updates"] = "backups-and-updates",
+        ["backups"] = "backups-and-updates",
+        ["updates"] = "backups-and-updates",
         ["configuration"] = "configuration",
         ["settings"] = "configuration",
         ["setup"] = "configuration",
+        ["language"] = "choosing-a-language",
+        ["languages"] = "choosing-a-language",
+        ["translate"] = "choosing-a-language",
+        ["translation"] = "choosing-a-language",
         ["email"] = "configuration",
         ["api"] = "configuration",
         ["mcp"] = "configuration",
-        ["alerts"] = "daily-work",
-        ["resolve"] = "daily-work",
-        ["needs"] = "daily-work",
+        ["running-the-nursery"] = "running-the-nursery",
+        ["places"] = "running-the-nursery",
+        ["jobs"] = "running-the-nursery",
+        ["staff"] = "running-the-nursery",
+        ["alerts"] = "running-the-nursery",
+        ["resolve"] = "running-the-nursery",
+        ["needs"] = "running-the-nursery",
     };
+
+    /// <summary>
+    /// Every heading in the embedded guides. When a guide gains, loses or renames a heading, change it here too:
+    /// AssistantHelpDocsTests checks that the two match.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<(string Topic, string Heading), HelpVisibility> Visibility = new Dictionary<(string Topic, string Heading), HelpVisibility>
+    {
+        [("overview", "Hortiplanner guides")] = Everyone(),
+        [("overview", "Which guide do you need?")] = Everyone(),
+        [("overview", "Where to find things")] = Everyone(),
+        [("overview", "For people who work on Hortiplanner")] = Everyone(),
+
+        [("daily-work", "Everyday work")] = Everyone(),
+        [("daily-work", "Finding your way around")] = Everyone(),
+        [("daily-work", "Your first morning")] = Everyone(),
+        [("daily-work", "Find a tray or place")] = Everyone(),
+        [("daily-work", "If the camera won't start")] = Everyone(),
+        [("daily-work", "If the label is missing")] = Everyone(),
+        [("daily-work", "Start a batch")] = Everyone(),
+        [("daily-work", "Sow seed")] = Everyone(),
+        [("daily-work", "Take cuttings")] = Everyone(),
+        [("daily-work", "Bring in bought plants")] = Everyone(),
+        [("daily-work", "Put in plants you're already growing")] = Everyone(),
+        [("daily-work", "Record work on a tray")] = Everyone(),
+        [("daily-work", "Seed has come up")] = Everyone(),
+        [("daily-work", "Prick out or pot on")] = Everyone(),
+        [("daily-work", "Use two sizes of tray in one go")] = Everyone(),
+        [("daily-work", "Move a tray")] = Everyone(),
+        [("daily-work", "Count the plants")] = Everyone(),
+        [("daily-work", "Record losses")] = Everyone(),
+        [("daily-work", "Mark plants ready to sell")] = Everyone(),
+        [("daily-work", "Record a sale from a tray")] = Everyone(NurseryFeature.TraySales),
+        [("daily-work", "Record a spray or feed")] = Everyone(),
+        [("daily-work", "Write a note or add a photo")] = Everyone(),
+        [("daily-work", "Move several trays")] = Everyone(),
+        [("daily-work", "Treat several trays")] = Everyone(),
+        [("daily-work", "Other jobs on several trays")] = Everyone(),
+        [("daily-work", "Check plants for pests and diseases")] = Everyone(NurseryFeature.Passports),
+        [("daily-work", "See what needs sorting out")] = Everyone(),
+        [("daily-work", "Undo the last thing you did")] = Everyone(),
+        [("daily-work", "Do the same thing again")] = Everyone(),
+        [("daily-work", "Change a batch's details")] = Everyone(),
+        [("daily-work", "Write up work from an earlier day")] = Everyone(),
+        [("daily-work", "Working where there's no signal")] = Everyone(),
+        [("daily-work", "When a new version is ready")] = Everyone(),
+        [("daily-work", "See what you're growing")] = Everyone(),
+        [("daily-work", "See what's in a place")] = Everyone(),
+        [("daily-work", "Plant photos and growing notes")] = Everyone(),
+        [("daily-work", "Ask Hortiplanner")] = Everyone(NurseryFeature.Assistant),
+
+        [("choosing-a-language", "Choosing a language")] = Everyone(),
+        [("choosing-a-language", "Change the language")] = Everyone(),
+        [("choosing-a-language", "Change it before you sign in")] = Everyone(),
+        [("choosing-a-language", "What stays in English")] = Everyone(),
+        [("choosing-a-language", "Ask Hortiplanner in your language")] = Everyone(NurseryFeature.Assistant),
+        [("choosing-a-language", "If a word looks wrong")] = Everyone(),
+
+        [("running-the-nursery", "Running the nursery")] = OwnerOnly(),
+        [("running-the-nursery", "Get your nursery ready")] = OwnerOnly(),
+        [("running-the-nursery", "See what needs doing today")] = OwnerOnly(),
+        [("running-the-nursery", "Use the bell")] = OwnerOnly(),
+        [("running-the-nursery", "Say where a batch came from")] = OwnerOnly(),
+        [("running-the-nursery", "Set up your places")] = OwnerOnly(),
+        [("running-the-nursery", "Add a place")] = OwnerOnly(),
+        [("running-the-nursery", "Print a label for a place")] = Everyone(),
+        [("running-the-nursery", "Change a place")] = OwnerOnly(),
+        [("running-the-nursery", "Draw your places on a map")] = OwnerOnly(NurseryFeature.PlacesMap),
+        [("running-the-nursery", "Seed stores and boxes")] = OwnerOnly(),
+        [("running-the-nursery", "Set repeating jobs")] = OwnerOnly(NurseryFeature.Jobs),
+        [("running-the-nursery", "Add mother plants")] = OwnerOnly(NurseryFeature.MotherPlants),
+        [("running-the-nursery", "Add and change the plants you grow")] = OwnerOnly(),
+        [("running-the-nursery", "Add the people who work for you")] = OwnerOnly(),
+        [("running-the-nursery", "Invite someone you've already added")] = OwnerOnly(),
+        [("running-the-nursery", "Share one phone or tablet")] = OwnerOnly(NurseryFeature.BenchStations),
+        [("running-the-nursery", "When someone leaves")] = OwnerOnly(),
+        [("running-the-nursery", "Hide what you don't use")] = OwnerOnly(),
+
+        [("purchases-and-seed-stock", "Buying and the Seed store")] = Everyone(),
+        [("purchases-and-seed-stock", "Add a supplier's invoice")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "If the invoice wasn't read properly")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Check your new seed")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Using AI to read invoices")] = OwnerOnly(NurseryFeature.Purchases, NurseryFeature.Assistant),
+        [("purchases-and-seed-stock", "Look at or change an invoice")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Things that aren't for the nursery")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "If you put in the same invoice twice")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Add or change a supplier")] = OwnerOnly(),
+        [("purchases-and-seed-stock", "Add a seed packet by hand")] = Everyone(),
+        [("purchases-and-seed-stock", "Look after the Seed store")] = Everyone(),
+        [("purchases-and-seed-stock", "Put seed away in a box")] = Everyone(),
+        [("purchases-and-seed-stock", "Say how much seed is left")] = Everyone(),
+        [("purchases-and-seed-stock", "Packet photos")] = Everyone(),
+        [("purchases-and-seed-stock", "Link seed to its invoice later")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Keep track of pots")] = OwnerOnly(),
+        [("purchases-and-seed-stock", "When a delivery of pots arrives")] = OwnerOnly(NurseryFeature.Purchases),
+        [("purchases-and-seed-stock", "Keep track of compost, labels and other supplies")] = OwnerOnly(),
+        [("purchases-and-seed-stock", "Recording supplies used")] = Everyone(),
+
+        [("passports", "Plant passports and plant health")] = Everyone(NurseryFeature.Passports),
+        [("passports", "The words you'll meet")] = Everyone(NurseryFeature.Passports),
+        [("passports", "Do you need plant passports?")] = Everyone(NurseryFeature.Passports),
+        [("passports", "Set up plant passports")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Where we stand")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Record a supplier's plant passport")] = Everyone(NurseryFeature.Passports),
+        [("passports", "Make a plant passport")] = Everyone(NurseryFeature.Passports),
+        [("passports", "For plants from one tray")] = Everyone(NurseryFeature.Passports),
+        [("passports", "For an order")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Where the plants were grown")] = Everyone(NurseryFeature.Passports),
+        [("passports", "If you make a passport by mistake")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "If the date sent is wrong")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "If plants left without a passport")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "If you suspect a serious pest or disease")] = Everyone(NurseryFeature.Passports),
+        [("passports", "When the inspector says it's all right")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Check your plants regularly")] = Everyone(NurseryFeature.Passports),
+        [("passports", "When an inspector visits")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Show the plant health register")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Follow a batch from start to finish")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Show your spray records")] = OwnerOnly(NurseryFeature.Passports),
+        [("passports", "Changes planned for 2028")] = OwnerOnly(NurseryFeature.Passports),
+
+        [("printing-and-costs", "Printing labels, and what plants cost")] = Everyone(),
+        [("printing-and-costs", "Print labels on an ordinary printer")] = Everyone(),
+        [("printing-and-costs", "Print one label")] = Everyone(),
+        [("printing-and-costs", "Set up a label printer")] = OwnerOnly(),
+        [("printing-and-costs", "Tell Hortiplanner about your label rolls")] = OwnerOnly(),
+        [("printing-and-costs", "Choose which printer prints each label")] = OwnerOnly(),
+        [("printing-and-costs", "Adjusting and testing a printer")] = OwnerOnly(),
+        [("printing-and-costs", "Change what's on your labels")] = OwnerOnly(),
+        [("printing-and-costs", "See what a batch has cost")] = OwnerOnly(NurseryFeature.Costs),
+        [("printing-and-costs", "Fill in missing costs")] = OwnerOnly(NurseryFeature.Costs),
+
+        [("selling-and-money", "Selling and money")] = OwnerOnly(),
+        [("selling-and-money", "Get ready to write invoices")] = OwnerOnly(NurseryFeature.Invoices),
+        [("selling-and-money", "Add a customer")] = OwnerOnly(),
+        [("selling-and-money", "Write an invoice")] = OwnerOnly(NurseryFeature.Invoices),
+        [("selling-and-money", "When the customer pays")] = OwnerOnly(NurseryFeature.Invoices),
+        [("selling-and-money", "If an invoice is wrong")] = OwnerOnly(NurseryFeature.Invoices),
+        [("selling-and-money", "Put in the day's takings")] = OwnerOnly(),
+        [("selling-and-money", "See how the money is going")] = OwnerOnly(),
+        [("selling-and-money", "Send your figures to your accountant")] = OwnerOnly(),
+        [("selling-and-money", "See which plants do best")] = OwnerOnly(),
+        [("selling-and-money", "Take a copy of your records")] = OwnerOnly(),
+        [("selling-and-money", "Bring in a list from a spreadsheet")] = OwnerOnly(),
+
+        [("configuration", "Settings")] = OwnerOnly(),
+        [("configuration", "Personal preferences")] = Everyone(),
+        [("configuration", "How people sign in")] = OwnerOnly(),
+        [("configuration", "Turn parts on or off")] = OwnerOnly(),
+        [("configuration", "Email & alerts")] = OwnerOnly(),
+        [("configuration", "Connect sensors")] = OwnerOnly(NurseryFeature.Climate),
+        [("configuration", "Set up the map")] = OwnerOnly(NurseryFeature.PlacesMap),
+        [("configuration", "Ask Hortiplanner and other AI help")] = OwnerOnly(NurseryFeature.Assistant),
+        [("configuration", "Settings on the server")] = OwnerOnly(),
+        [("configuration", "Settings you need")] = OwnerOnly(),
+        [("configuration", "Settings you can add")] = OwnerOnly(),
+        [("configuration", "Settings for building it yourself")] = OwnerOnly(),
+        [("configuration", "A web address for phones")] = OwnerOnly(),
+        [("configuration", "Read scanned invoices and photos")] = OwnerOnly(NurseryFeature.Purchases),
+        [("configuration", "API access and MCP server")] = OwnerOnly(),
+        [("configuration", "Sign-in limits and security")] = OwnerOnly(),
+
+        [("backups-and-updates", "Backups and updates")] = OwnerOnly(),
+        [("backups-and-updates", "Back up every hour")] = OwnerOnly(),
+        [("backups-and-updates", "Test a backup")] = OwnerOnly(),
+        [("backups-and-updates", "Put a backup back")] = OwnerOnly(),
+        [("backups-and-updates", "Update to a new version")] = OwnerOnly(),
+    };
+
+    private static HelpVisibility Everyone(params NurseryFeature[] requiredFeatures) => new(OwnerOnly: false, requiredFeatures);
+
+    private static HelpVisibility OwnerOnly(params NurseryFeature[] requiredFeatures) => new(OwnerOnly: true, requiredFeatures);
 
     internal static IReadOnlyList<HelpSection> AllSections => CachedSections.Value;
 
@@ -92,22 +278,14 @@ internal static partial class AssistantHelpDocs
             ? mapped
             : null;
 
-        if (resolvedTopic is not null)
-        {
-            var scoped = visible.Where(section => string.Equals(section.Topic, resolvedTopic, StringComparison.Ordinal)).ToList();
-            if (scoped.Count > 0)
-            {
-                visible = scoped;
-            }
-        }
+        var scoped = resolvedTopic is null
+            ? []
+            : visible.Where(section => string.Equals(section.Topic, resolvedTopic, StringComparison.Ordinal)).ToList();
 
         var trimmed = query.Trim();
         if (trimmed.Length == 0)
         {
-            return visible
-                .Take(MaxMatches)
-                .Select(section => new HelpSectionMatch(section.Topic, section.DocumentTitle, section.Heading, section.Body))
-                .ToList();
+            return Matches(scoped.Count > 0 ? scoped : visible);
         }
 
         var rawTerms = TokenPattern().Matches(trimmed)
@@ -117,34 +295,32 @@ internal static partial class AssistantHelpDocs
         var meaningful = rawTerms.Where(term => term.Length >= 2 && !StopWords.Contains(term)).ToList();
         var terms = meaningful.Count > 0 ? meaningful : rawTerms;
 
-        var scored = visible
-            .Select(section => (Section: section, Score: ScoreSection(section, trimmed, terms, resolvedTopic)))
+        // The topic is only a guess at where the answer is, and staff may see just one or two of its sections, so any room
+        // left after its own matches goes to the best ones from everywhere else.
+        var found = BestFirst(scoped, trimmed, terms)
+            .Concat(BestFirst(visible.Except(scoped), trimmed, terms))
+            .ToList();
+
+        return Matches(found.Count > 0 ? found : scoped);
+    }
+
+    private static List<HelpSectionMatch> Matches(IEnumerable<HelpSection> sections) =>
+        sections
+            .Take(MaxMatches)
+            .Select(section => new HelpSectionMatch(section.Topic, section.DocumentTitle, section.Heading, section.Body))
+            .ToList();
+
+    private static IEnumerable<HelpSection> BestFirst(IEnumerable<HelpSection> sections, string phrase, List<string> terms) =>
+        sections
+            .Select(section => (Section: section, Score: ScoreSection(section, phrase, terms)))
             .Where(item => item.Score > 0)
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.Section.Order)
-            .Take(MaxMatches)
-            .Select(item => new HelpSectionMatch(item.Section.Topic, item.Section.DocumentTitle, item.Section.Heading, item.Section.Body))
-            .ToList();
+            .Select(item => item.Section);
 
-        if (scored.Count == 0 && resolvedTopic is not null)
-        {
-            return visible
-                .Take(MaxMatches)
-                .Select(section => new HelpSectionMatch(section.Topic, section.DocumentTitle, section.Heading, section.Body))
-                .ToList();
-        }
-
-        return scored;
-    }
-
-    private static int ScoreSection(HelpSection section, string phrase, List<string> terms, string? resolvedTopic)
+    private static int ScoreSection(HelpSection section, string phrase, List<string> terms)
     {
         var score = 0;
-
-        if (resolvedTopic is not null && string.Equals(section.Topic, resolvedTopic, StringComparison.Ordinal))
-        {
-            score += 4;
-        }
 
         if (phrase.Length >= 3)
         {
@@ -206,13 +382,6 @@ internal static partial class AssistantHelpDocs
 
         var sections = new List<HelpSection>();
         var order = 0;
-        sections.Add(new HelpSection("purchases-and-seed-stock", "Seed stock", "Packet photos",
-            "In Add seed stock, keep the photo when using its details. Retry photo saves the picture without adding another entry. Open a saved photo to choose Make main picture, or Read this photo and review suggestions before choosing Fill in missing details. The main packet photo takes priority over a plant photo or species picture. Reading a packet can fill a missing sow-by date, seed count per packet, packet wording or lot reference. The owner or the person who added a picture can remove it.", false, [])
-        { Order = order++ });
-
-        sections.Add(new HelpSection("purchases-and-seed-stock", "Seed stock", "Seed stores and boxes",
-            "A seed box belongs in a seed store or another box. Scan a place label to find seed there and in every box inside it. Choose Group by Box, Type of plant, Supplier or Nothing in List or Cards. More offers Put in a box for one entry. Tick entries and choose Put away to move up to 500 together. The owner can add a box before confirming. Move any remaining seed before you stop using the place.", false, [])
-        { Order = order++ });
 
         foreach (var resourceName in names)
         {
@@ -239,14 +408,18 @@ internal static partial class AssistantHelpDocs
     {
         "HelpDocs.index.md" => "overview",
         "HelpDocs.usage.daily-work.md" => "daily-work",
+        "HelpDocs.usage.choosing-a-language.md" => "choosing-a-language",
+        "HelpDocs.usage.running-the-nursery.md" => "running-the-nursery",
         "HelpDocs.usage.purchases-and-seed-stock.md" => "purchases-and-seed-stock",
         "HelpDocs.usage.plant-passports.md" => "passports",
         "HelpDocs.usage.printing-and-costs.md" => "printing-and-costs",
+        "HelpDocs.usage.selling-and-money.md" => "selling-and-money",
         "HelpDocs.setup.configuration.md" => "configuration",
+        "HelpDocs.setup.backups-and-updates.md" => "backups-and-updates",
         _ => resourceName["HelpDocs.".Length..],
     };
 
-    private static List<HelpSection> ParseDocument(string topic, string markdown)
+    internal static List<HelpSection> ParseDocument(string topic, string markdown)
     {
         var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         var docTitle = string.Empty;
@@ -271,8 +444,8 @@ internal static partial class AssistantHelpDocs
                 heading = topic;
             }
 
-            var (ownerOnly, features) = ClassifyVisibility(topic, heading);
-            sections.Add(new HelpSection(topic, docTitle, heading, Truncate(body, MaxSectionBodyLength), ownerOnly, features));
+            var visibility = ClassifyVisibility(topic, heading);
+            sections.Add(new HelpSection(topic, docTitle, heading, Truncate(body, MaxSectionBodyLength), visibility.OwnerOnly, visibility.RequiredFeatures));
         }
 
         foreach (var rawLine in lines)
@@ -307,37 +480,12 @@ internal static partial class AssistantHelpDocs
         return sections;
     }
 
-    private static (bool OwnerOnly, IReadOnlyList<NurseryFeature> RequiredFeatures) ClassifyVisibility(string topic, string heading) =>
-        topic switch
-        {
-            "overview" => (false, []),
-            "daily-work" => (false, []),
-            "purchases-and-seed-stock" => heading switch
-            {
-                "Managing suppliers" => (true, []),
-                "Recording a purchase" or "Reading supplier invoices automatically" or "Viewing, editing, and re-reading a saved purchase" => (true, [NurseryFeature.Purchases]),
-                "Optional AI invoice reading" => (true, [NurseryFeature.Purchases, NurseryFeature.Assistant]),
-                _ => (false, []),
-            },
-            "passports" => heading switch
-            {
-                "Consignments and packages" or "Tracing and the Plant health register" or "Inspection readiness" => (true, [NurseryFeature.Passports]),
-                _ => (false, [NurseryFeature.Passports]),
-            },
-            "printing-and-costs" => heading switch
-            {
-                "Printing labels, bench cards, and place signs" => (false, []),
-                "Batch costing and Costs to fill in" => (true, [NurseryFeature.Costs]),
-                _ => (true, []),
-            },
-            "configuration" => heading switch
-            {
-                "Personal preferences" => (false, []),
-                "Optional AI assistant, packet reading, and invoice reading" => (true, [NurseryFeature.Assistant]),
-                _ => (true, []),
-            },
-            _ => (false, []),
-        };
+    /// <summary>
+    /// Who may be shown a section, and which features it needs. A heading nobody has classified yet is kept to the
+    /// owner, and the tests fail until it is added to <see cref="Visibility"/>.
+    /// </summary>
+    private static HelpVisibility ClassifyVisibility(string topic, string heading) =>
+        Visibility.GetValueOrDefault((topic, heading), OwnerOnly());
 
     private static string CleanBody(string raw)
     {
@@ -403,22 +551,22 @@ internal static partial class AssistantHelpDocs
         return $"{(space > maxLength / 2 ? cut[..space] : cut).TrimEnd()}...";
     }
 
-    [GeneratedRegex(@"!\[[^\]]*\]\([^)]*\)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"!\[[^\]]*\]\([^)]*\)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex MarkdownImagePattern();
 
-    [GeneratedRegex(@"<[^>]+>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"<[^>]+>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex HtmlTagPattern();
 
-    [GeneratedRegex(@"\[(?<label>[^\]]+)\]\([^)]*\)", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"\[(?<label>[^\]]+)\]\([^)]*\)", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex MarkdownLinkPattern();
 
-    [GeneratedRegex(@"^\s*>\s*\[![A-Z]+\]\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^\s*>\s*\[![A-Z]+\]\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex AlertMarkerPattern();
 
-    [GeneratedRegex(@"^\|\s*[-:]+\s*(\|\s*[-:]+\s*)+\|?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^\|\s*[-:]+\s*(\|\s*[-:]+\s*)+\|?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex TableSeparatorPattern();
 
-    [GeneratedRegex(@"[A-Za-z0-9']+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"[A-Za-z0-9']+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex TokenPattern();
 
     internal sealed record HelpSection(
@@ -431,6 +579,8 @@ internal static partial class AssistantHelpDocs
     {
         public int Order { get; init; }
     }
+
+    internal sealed record HelpVisibility(bool OwnerOnly, IReadOnlyList<NurseryFeature> RequiredFeatures);
 
     internal sealed record HelpSectionMatch(string Topic, string Document, string Heading, string Content);
 }

@@ -7,7 +7,9 @@
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isOn } from "../../lib/features.svelte";
+  import { i18n } from "../../lib/i18n";
   import {
+    alertDestination,
     alertMeta,
     forRecordWork,
     isUrgent,
@@ -23,11 +25,17 @@
   let {
     onGo,
     owner = false,
+    hasOtherWork = false,
+    unreachable = false,
     onAllJobs,
   }: {
     onGo: (where: string) => void;
     /** The owner always sees Jobs due, with a way to every job, so setting them up has a home. */
     owner?: boolean;
+    /** Something else on Record work already needs doing (such as a plant health hold or due benches). */
+    hasOtherWork?: boolean;
+    /** The screen already says Hortiplanner can't be reached, so this doesn't say it again. */
+    unreachable?: boolean;
     onAllJobs?: () => void;
   } = $props();
 
@@ -67,9 +75,14 @@
   async function load() {
     try {
       // With jobs turned off only the reminders show here.
-      const data = isOn("Jobs") ? (await api.GET("/api/jobs")).data : [];
-      unavailable = !data;
-      if (data) jobs = data;
+      if (!isOn("Jobs")) {
+        jobs = [];
+        unavailable = false;
+      } else {
+        const { data, response } = await api.GET("/api/jobs");
+        unavailable = !response.ok || !data;
+        if (response.ok && data) jobs = data;
+      }
     } catch {
       unavailable = true;
     } finally {
@@ -88,11 +101,11 @@
         params: { path: { id: job.id } },
         body: { doneOn: null },
       });
-      problem = response.ok ? "" : "That couldn't be marked done.";
+      problem = response.ok ? "" : i18n.m.home.jobsDue.markDoneFailed;
       lastDone = response.ok ? { id: job.id, title: job.title } : null;
       await Promise.all([load(), loadNeeds()]);
     } catch {
-      problem = "Marking a job done needs a signal.";
+      problem = i18n.m.home.jobsDue.markDoneOffline;
     } finally {
       busyId = null;
     }
@@ -111,13 +124,11 @@
         params: { path: { id: job.id } },
         body: { doneOn: null },
       });
-      problem = response.ok
-        ? ""
-        : "That can't be undone any more, because a job can only be undone for a quarter of an hour.";
+      problem = response.ok ? "" : i18n.m.home.jobsDue.undoTooLate;
       lastDone = null;
       await Promise.all([load(), loadNeeds()]);
     } catch {
-      problem = "Undoing needs a signal.";
+      problem = i18n.m.home.jobsDue.undoOffline;
     } finally {
       busyId = null;
     }
@@ -137,10 +148,12 @@
         <span class="muted">{alert.why}</span>
       </div>
     </div>
-    <button class="link-button" onclick={() => onGo(alert.where)}>
+    <button class="link-button" onclick={() => onGo(alertDestination(alert))}>
       {isUrgent(alert)
         ? meta.actionLabel
-        : `Go to ${placeNames[alert.where] ?? alert.where}`}
+        : i18n.t(i18n.m.home.jobsDue.goTo, {
+            place: placeNames[alert.where] ?? alert.where,
+          })}
       <ArrowRight size={16} aria-hidden="true" />
     </button>
   </div>
@@ -148,31 +161,33 @@
 
 {#if urgent.length}
   <div class="priority-alerts stack">
-    <h2 class="home-col-heading">Needs attention</h2>
+    <h2 class="home-col-heading">{i18n.m.home.jobsDue.needsAttention}</h2>
     {#each urgent as alert (alert.kind)}{@render reminder(alert)}{/each}
   </div>
 {/if}
 <div class="daily-tasks stack">
-  {#if needs.failed || needs.offline}
+  {#if (needs.failed || needs.offline) && !unreachable}
     <p class="muted">
-      We couldn’t refresh the alerts. Open the bell to check again.
+      {i18n.m.home.jobsDue.alertsRefreshFailed}
     </p>
   {/if}
-  {#if unavailable}
+  {#if unavailable && !unreachable}
     <p class="muted">
-      We couldn’t refresh the jobs. Check your connection and try again.
+      {i18n.m.home.jobsDue.jobsRefreshFailed}
     </p>
   {/if}
 
   {#if lastDone}
     <p class="card done row" role="status">
-      <span class="grow">{lastDone.title} is done.</span>
+      <span class="grow">
+        {i18n.t(i18n.m.home.jobsDue.jobDoneStatus, { title: lastDone.title })}
+      </span>
       <button
         class="link-button"
         disabled={busyId === lastDone.id}
         onclick={undo}
       >
-        <Undo2 size={16} aria-hidden="true" />Undo
+        <Undo2 size={16} aria-hidden="true" />{i18n.m.common.undo}
       </button>
     </p>
   {/if}
@@ -181,9 +196,9 @@
     </p>{/if}
 
   {#if due.length > 0 || (owner && onAllJobs && isOn("Jobs"))}
-    <h2 class="home-col-heading">Jobs due</h2>
+    <h2 class="home-col-heading">{i18n.m.home.jobsDue.heading}</h2>
     {#if loaded && !unavailable && due.length === 0}<p class="muted">
-        No jobs are due today.
+        {i18n.m.home.jobsDue.noneDueToday}
       </p>{/if}
     {#each allDue ? due : due.slice(0, 3) as job (job.id)}
       <div class="card recent" class:overdue={Number(job.daysLate) > 0}>
@@ -193,9 +208,18 @@
             {job.locationName ? `${job.locationName} · ` : ""}{Number(
               job.daysLate,
             ) > 0
-              ? `${job.daysLate} day${Number(job.daysLate) === 1 ? "" : "s"} late`
-              : "Due today"}{job.lastDoneOn
-              ? ` · last done ${dayLabel(job.lastDoneOn)}${job.lastDoneBy ? ` by ${job.lastDoneBy}` : ""}`
+              ? i18n.plural(i18n.m.home.jobsDue.daysLate, Number(job.daysLate))
+              : i18n.m.home.jobsDue.dueToday}{job.lastDoneOn
+              ? ` · ${
+                  job.lastDoneBy
+                    ? i18n.t(i18n.m.home.jobsDue.lastDoneBy, {
+                        day: dayLabel(job.lastDoneOn),
+                        by: job.lastDoneBy,
+                      })
+                    : i18n.t(i18n.m.home.jobsDue.lastDone, {
+                        day: dayLabel(job.lastDoneOn),
+                      })
+                }`
               : ""}
           </em>
           {#if job.notes}<span class="job-notes">{job.notes}</span>{/if}
@@ -206,7 +230,7 @@
             disabled={busyId === job.id}
             onclick={() => done(job)}
           >
-            Done
+            {i18n.m.common.done}
           </button>
         </div>
       </div>
@@ -217,28 +241,31 @@
         aria-expanded={allDue}
         onclick={() => (allDue = !allDue)}
       >
-        {allDue ? "Show fewer jobs" : `Show all ${due.length} jobs due`}
+        {allDue
+          ? i18n.m.home.jobsDue.showFewerJobs
+          : i18n.plural(i18n.m.home.jobsDue.showAllJobsDue, due.length)}
       </button>
     {/if}
     {#if owner && onAllJobs}
       <div>
         <button class="link-button" onclick={onAllJobs}>
-          <ClipboardList size={16} aria-hidden="true" /> See all the jobs
+          <ClipboardList size={16} aria-hidden="true" />
+          {i18n.m.home.jobsDue.seeAllJobs}
         </button>
       </div>
     {/if}
   {/if}
 
-  {#if loaded && !unavailable && needs.loaded && !needs.failed && !needs.offline && !alerts.length && !due.length && !lastDone && !(owner && isOn("Jobs"))}
-    <h2 class="home-col-heading">Today</h2>
+  {#if loaded && !unavailable && needs.loaded && !needs.failed && !needs.offline && !alerts.length && !due.length && !lastDone && !hasOtherWork && !(owner && isOn("Jobs"))}
+    <h2 class="home-col-heading">{i18n.m.home.jobsDue.todayHeading}</h2>
     <p class="muted">
-      You’re up to date. There’s nothing waiting for you here.
+      {owner ? i18n.m.home.jobsDue.upToDate : i18n.m.home.jobsDue.upToDateStaff}
     </p>
   {/if}
 </div>
 {#if reminders.length}
   <div class="daily-reminders stack">
-    <h2 class="home-col-heading">Needs a look</h2>
+    <h2 class="home-col-heading">{i18n.m.home.jobsDue.needsALook}</h2>
     {#each reminders as alert (alert.kind)}{@render reminder(alert)}{/each}
   </div>
 {/if}

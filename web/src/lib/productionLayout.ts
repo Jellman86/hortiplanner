@@ -1,12 +1,31 @@
+import { i18n } from "./i18n";
+
 /** How Production lists crops: full-width rows, two or three cards across, or a sortable table. */
 export type ProductionLayout = "list" | "cards" | "table";
 
-export const productionLayouts: { layout: ProductionLayout; label: string }[] =
-  [
-    { layout: "list", label: "List" },
-    { layout: "cards", label: "Cards" },
-    { layout: "table", label: "Table" },
-  ];
+export const productionLayouts: {
+  layout: ProductionLayout;
+  readonly label: string;
+}[] = [
+  {
+    layout: "list",
+    get label() {
+      return i18n.m.production.layouts.list;
+    },
+  },
+  {
+    layout: "cards",
+    get label() {
+      return i18n.m.production.layouts.cards;
+    },
+  },
+  {
+    layout: "table",
+    get label() {
+      return i18n.m.production.layouts.table;
+    },
+  },
+];
 
 const storageKey = "hortiplanner.productionLayout";
 
@@ -18,15 +37,17 @@ const storageKey = "hortiplanner.productionLayout";
 export const wideEnoughForLayouts = "(min-width: 1100px)";
 
 export function parseProductionLayout(value: unknown): ProductionLayout {
-  return value === "cards" || value === "table" ? value : "list";
+  return value === "list" || value === "cards" || value === "table"
+    ? value
+    : "table";
 }
 
-/** The layout this device last used. Each device remembers its own, so a phone and a desk can differ. */
+/** The layout this device last used. On wide screens Table is the default; phones always show the List. */
 export function readProductionLayout(): ProductionLayout {
   try {
     return parseProductionLayout(localStorage.getItem(storageKey));
   } catch {
-    return "list";
+    return "table";
   }
 }
 

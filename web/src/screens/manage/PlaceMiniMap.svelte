@@ -4,7 +4,10 @@
   import { api } from "../../api/client";
   import { alwaysNamed, outlineStyle, type Point } from "../../lib/placeMap";
   import { loadLeaflet, openPlaceMap } from "../../lib/placeMapView";
+  import { registerReopenPrompt } from "../../lib/appUpdate.svelte";
+  import { classifyChunkLoadFailure, reopenForUpdate } from "../../lib/lazy";
   import { withEverythingInside, type Place } from "../../lib/places";
+  import { i18n } from "../../lib/i18n";
 
   // A place on its own page: its outline, with the places inside it faintly and named, and a way to draw or change it.
   let {
@@ -19,16 +22,44 @@
 
   let box = $state<HTMLDivElement | null>(null);
   let drawn = $state<boolean | null>(null);
+  let mapFailed = $state(false);
+  let staleChunk = $state(false);
+  let reopening = $state(false);
+  let reopenFailed = $state(false);
   let map: Leaflet.Map | null = null;
+
+  async function handleReopen() {
+    if (reopening) {
+      return;
+    }
+    reopening = true;
+    reopenFailed = false;
+    const result = await reopenForUpdate();
+    if (!result.ok) {
+      reopening = false;
+      reopenFailed = true;
+    }
+  }
+
+  $effect(() => {
+    if (staleChunk) {
+      return registerReopenPrompt();
+    }
+  });
 
   onMount(() => {
     let stopped = false;
 
     void (async () => {
       try {
-        const { data } = await api.GET("/api/locations/map");
+        const { data, response } = await api.GET("/api/locations/map");
+        if (!response.ok || !data) {
+          drawn = null;
+          mapFailed = true;
+          return;
+        }
         const outlines: Record<string, Point[]> = Object.fromEntries(
-          (data?.outlines ?? []).map((outline) => [
+          (data.outlines ?? []).map((outline) => [
             outline.id,
             outline.points as Point[],
           ]),
@@ -79,9 +110,14 @@
           outlineStyle(place.kind, true),
         ).addTo(map);
         map.fitBounds(shape.getBounds(), { padding: [24, 24], maxZoom: 20 });
-      } catch {
+      } catch (err) {
         // Without the map, the rest of the page still works.
         drawn = null;
+        mapFailed = true;
+        const reason = await classifyChunkLoadFailure(err);
+        if (!stopped) {
+          staleChunk = reason === "stale";
+        }
       }
     })();
 
@@ -102,15 +138,50 @@
       class="place-mini-map-canvas"
       bind:this={box}
       role="group"
-      aria-label="{place.name} on the map"
+      aria-label={i18n.t(i18n.m.places.placeMiniMap.onTheMap, {
+        name: place.name,
+      })}
     ></div>
     {#if onDraw}
-      <button class="secondary" onclick={onDraw}>Change it on the map</button>
+      <button class="secondary" onclick={onDraw}>
+        {i18n.m.places.placeMiniMap.changeItOnTheMap}
+      </button>
     {/if}
   </figure>
+{:else if staleChunk}
+  <div class="card stack tight" role="alert">
+    <p>
+      {#if reopening}
+        {i18n.m.common.lazy.fetchingUpdate}
+      {:else if reopenFailed}
+        {i18n.m.common.lazy.reopenFailed}
+      {:else}
+        {i18n.m.common.lazy.staleChunk}
+      {/if}
+    </p>
+    <div class="row">
+      <button type="button" disabled={reopening} onclick={handleReopen}>
+        {#if reopening}
+          {i18n.m.common.lazy.fetchingUpdate}
+        {:else if reopenFailed}
+          {i18n.m.common.tryAgain}
+        {:else}
+          {i18n.m.places.placeMiniMap.reopenHortiplanner}
+        {/if}
+      </button>
+    </div>
+  </div>
+{:else if mapFailed}
+  <div class="card stack tight">
+    <p class="muted">{i18n.m.places.placeMiniMap.theMapCouldntBeLoadedJust}</p>
+  </div>
 {:else if drawn === false && onDraw}
   <div class="card stack tight">
-    <p class="muted">{place.name} isn't on the map yet.</p>
-    <button class="secondary" onclick={onDraw}>Draw it on the map</button>
+    <p class="muted">
+      {i18n.t(i18n.m.places.placeMiniMap.isntOnTheMapYet, { name: place.name })}
+    </p>
+    <button class="secondary" onclick={onDraw}>
+      {i18n.m.places.placeMiniMap.drawItOnTheMap}
+    </button>
   </div>
 {/if}

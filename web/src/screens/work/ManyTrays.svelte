@@ -1,8 +1,9 @@
 <script lang="ts">
   import FileText from "@lucide/svelte/icons/file-text";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import { manyTraysResult } from "../../lib/manyTrays";
   import {
     rememberContainers,
@@ -11,7 +12,7 @@
     rememberedPlaces,
     rememberedProduction,
   } from "../../lib/offline";
-  import { recordForCurrentPerson } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
   import type { Schemas } from "../../lib/types";
   import {
     isRecorded,
@@ -44,7 +45,10 @@
     }[];
     /** True while work is being recorded, so the list can't change the choice underneath it. */
     busy?: boolean;
-    onDone: (message: string) => void;
+    onDone: (
+      message: string,
+      recorded?: { eventId: string; containerId: string; labelCode: string }[],
+    ) => void;
     onLabels: (labelCodes: string[]) => void;
     onClear: () => void;
     /** After some couldn't be done: keep just these trays chosen. */
@@ -54,12 +58,14 @@
   type Doing =
     "germinated" | "ready" | "move" | "treat" | "note" | "lost" | null;
 
-  let doing = $state<Doing>(untrack(() => startWith ?? null));
-  // On a phone the bar stays one line until its actions are wanted, so it doesn't hide the list being chosen from.
-  let expanded = $state(untrack(() => startWith === "treat"));
+  // Always start collapsed as one line until the person taps Next or Actions, so the list stays visible on phones.
+  let doing = $state<Doing>(null);
+  let expanded = $state(false);
   let places = $state<{ id: string; label: string }[]>([]);
+  let placesFromDevice = $state(false);
   let placeId = $state("");
   let product = $state("");
+  let mappNumber = $state("");
   let dose = $state("");
   let area = $state("");
   let noteText = $state("");
@@ -67,6 +73,7 @@
   let lossNote = $state("");
   let confirmingLoss = $state(false);
   let problem = $state("");
+  const screenWork = useScreenWork();
 
   const selectionKey = $derived(trays.map((tray) => tray.id).join(","));
 
@@ -77,15 +84,18 @@
 
   onMount(async () => {
     try {
-      const { data } = await api.GET("/api/locations");
-      if (data) {
+      const { data, response } = await api.GET("/api/locations");
+      if (response.ok && data) {
         rememberPlaces(data);
         places = workPlaces(data);
+        placesFromDevice = false;
       } else {
         places = workPlaces(rememberedPlaces());
+        placesFromDevice = true;
       }
     } catch {
       places = workPlaces(rememberedPlaces());
+      placesFromDevice = true;
     }
     placeId = places[0]?.id ?? "";
   });
@@ -98,6 +108,7 @@
 
   async function forEachTray(
     make: (id: string) => WorkRequest,
+    describeTray: (labelCode: string) => string,
     done: (trays: string, count: number) => string,
     afterDone?: () => void,
   ) {
@@ -107,20 +118,33 @@
     // The choice is fixed when the work starts, so trays tapped meanwhile aren't half included.
     const chosen = trays.map(({ id, labelCode }) => ({ id, labelCode }));
     const results: { id: string; labelCode: string; outcome: Outcome }[] = [];
-    const record = recordForCurrentPerson();
+    const record = screenWork.forCurrentPerson();
 
     for (const tray of chosen) {
-      results.push({ ...tray, outcome: await record(make(tray.id)) });
+      results.push({
+        ...tray,
+        outcome: await record(make(tray.id), describeTray(tray.labelCode)),
+      });
     }
 
     busy = false;
+    if (!screenWork.isOpen()) {
+      return;
+    }
     const result = manyTraysResult(done, results);
 
     if (result.allDone) {
+      const recorded = results
+        .filter((entry) => isRecorded(entry.outcome))
+        .map((entry) => ({
+          eventId: (entry.outcome as { eventId: string }).eventId,
+          containerId: entry.id,
+          labelCode: entry.labelCode,
+        }));
       doing = null;
       expanded = false;
       afterDone?.();
-      onDone(result.message);
+      onDone(result.message, recorded);
     } else {
       problem = result.message;
       onKeepOnly(result.failed);
@@ -142,8 +166,8 @@
     };
 
     try {
-      const { data } = await api.GET("/api/containers/active");
-      if (data) {
+      const { data, response } = await api.GET("/api/containers/active");
+      if (response.ok && data) {
         rememberContainers(data);
         for (const container of data) {
           for (const line of container.contents) {
@@ -188,7 +212,7 @@
     const reasonLabel =
       lossReasons.find((item) => item.reason === reason)?.label ?? reason;
     const trimmedNote = lossNote.trim();
-    const record = recordForCurrentPerson();
+    const record = screenWork.forCurrentPerson();
 
     const needsLookup = chosen.some(
       (tray) => !tray.batchIds || tray.batchIds.length === 0,
@@ -225,6 +249,10 @@
             reason,
             all: true,
           }),
+          i18n.t(i18n.m.work.manyTrays.lostWaiting, {
+            code: tray.labelCode,
+            reason: reasonLabel,
+          }),
         );
         if (!isRecorded(outcome)) {
           trayOutcome = outcome;
@@ -238,6 +266,7 @@
       if (trayOutcome && isRecorded(trayOutcome) && trimmedNote) {
         const noteOutcome = await record(
           work.note(tray.id, { note: trimmedNote }),
+          i18n.t(i18n.m.work.manyTrays.noteWaiting, { code: tray.labelCode }),
         );
         if (noteOutcome.kind === "queued" && trayOutcome.kind === "stored") {
           trayOutcome = noteOutcome;
@@ -252,9 +281,14 @@
     }
 
     busy = false;
+    if (!screenWork.isOpen()) {
+      return;
+    }
     const result = manyTraysResult(
-      (n, doneCount) =>
-        `${n} ${doneCount === 1 ? "was" : "were"} marked lost (${reasonLabel})`,
+      (_n, doneCount) =>
+        i18n.plural(i18n.m.work.manyTrays.lostDone, doneCount, {
+          reason: reasonLabel,
+        }),
       results,
     );
 
@@ -282,42 +316,52 @@
   const lossReasonLabel = $derived(
     lossReasons.find((item) => item.reason === lossReason)?.label ?? lossReason,
   );
-  const count = $derived(
-    `${trays.length} tray${trays.length === 1 ? "" : "s"}`,
-  );
 </script>
 
 <section
   class="many-trays form-card stack"
   class:collapsed={!expanded && !doing && !problem}
-  aria-label="Work on the chosen trays"
+  aria-label={i18n.m.work.manyTrays.sectionAria}
 >
   <div class="row many-trays-head">
-    <strong>{count} chosen</strong>
+    <strong>
+      {i18n.plural(i18n.m.work.manyTrays.chosenCount, trays.length)}
+    </strong>
     {#if !doing}
-      <button
-        class="many-trays-toggle mobile-only"
-        aria-expanded={expanded}
-        aria-controls="many-trays-actions"
-        onclick={() => (expanded = !expanded)}
-      >
-        {expanded ? "Hide" : "Actions"}
-      </button>
+      {#if startWith === "treat"}
+        <button
+          type="button"
+          disabled={busy}
+          onclick={() => {
+            doing = "treat";
+            expanded = true;
+          }}
+        >
+          {i18n.m.common.next}
+        </button>
+      {:else}
+        <button
+          class="many-trays-toggle mobile-only"
+          aria-expanded={expanded}
+          aria-controls="many-trays-actions"
+          onclick={() => (expanded = !expanded)}
+        >
+          {expanded
+            ? i18n.m.work.manyTrays.hide
+            : i18n.m.work.manyTrays.actions}
+        </button>
+      {/if}
     {/if}
-    <button class="link-button" disabled={busy} onclick={onClear}>Clear</button>
+    <button class="link-button" disabled={busy} onclick={onClear}>
+      {i18n.m.common.clear}
+    </button>
   </div>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   {#if doing === "germinated"}
-    <p>
-      Record {count} as germinated without a count? No plants are counted now, so
-      count each tray later when you can.
-    </p>
+    <p>{i18n.plural(i18n.m.work.manyTrays.germinatedPrompt, trays.length)}</p>
     {#if !allSown}
-      <p class="muted">
-        Some of the chosen trays aren't at the Sown stage any more, so this
-        can't be recorded for them.
-      </p>
+      <p class="muted">{i18n.m.work.manyTrays.notAllSownWarning}</p>
     {/if}
     <div class="row">
       <button
@@ -325,36 +369,43 @@
         onclick={() =>
           forEachTray(
             (id) => work.germinatedWithoutCount(id),
-            (n, count) =>
-              `${n} ${count === 1 ? "was" : "were"} recorded as germinated without a count`,
+            (labelCode) =>
+              i18n.t(i18n.m.work.manyTrays.germinatedWaiting, {
+                code: labelCode,
+              }),
+            (_n, doneCount) =>
+              i18n.plural(i18n.m.work.manyTrays.germinatedDone, doneCount),
           )}
       >
-        Record germination
+        {i18n.m.work.manyTrays.recordGermination}
       </button>
       <button class="secondary" disabled={busy} onclick={cancelDoing}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
   {:else if doing === "ready"}
-    <p>Mark {count} ready for sale?</p>
+    <p>{i18n.plural(i18n.m.work.manyTrays.readyPrompt, trays.length)}</p>
     <div class="row">
       <button
         disabled={busy}
         onclick={() =>
           forEachTray(
             (id) => work.ready(id),
-            (n, count) => `${n} ${count === 1 ? "was" : "were"} marked ready`,
+            (labelCode) =>
+              i18n.t(i18n.m.work.manyTrays.readyWaiting, { code: labelCode }),
+            (_n, doneCount) =>
+              i18n.plural(i18n.m.work.manyTrays.readyDone, doneCount),
           )}
       >
-        Mark ready
+        {i18n.m.work.manyTrays.markReady}
       </button>
       <button class="secondary" disabled={busy} onclick={cancelDoing}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
   {:else if doing === "move"}
     <label>
-      Move {count} to
+      {i18n.plural(i18n.m.work.manyTrays.moveLabel, trays.length)}
       <select bind:value={placeId} disabled={busy || places.length === 0}>
         {#each places as item (item.id)}
           <option value={item.id}>{item.label}</option>
@@ -362,9 +413,10 @@
       </select>
     </label>
     {#if places.length === 0}
-      <p class="muted">
-        No places are saved on this device yet. Reconnect to load your places
-        before moving trays.
+      <p class="muted">{i18n.m.work.manyTrays.noPlacesSaved}</p>
+    {:else if placesFromDevice}
+      <p class="muted" role="status">
+        {i18n.m.work.manyTrays.placesFromDevice}
       </p>
     {/if}
     <div class="row">
@@ -373,30 +425,47 @@
         onclick={() =>
           forEachTray(
             (id) => work.move(id, { locationId: placeId }),
-            (n, count) =>
-              `${n} ${count === 1 ? "was" : "were"} moved to ${place?.label ?? "the new place"}`,
+            (labelCode) =>
+              i18n.t(i18n.m.work.manyTrays.movedWaiting, {
+                code: labelCode,
+                place: place?.label ?? i18n.m.work.manyTrays.theNewPlace,
+              }),
+            (_n, doneCount) =>
+              i18n.plural(i18n.m.work.manyTrays.movedDone, doneCount, {
+                place: place?.label ?? i18n.m.work.manyTrays.theNewPlace,
+              }),
           )}
       >
-        Move them
+        {i18n.m.work.manyTrays.moveThem}
       </button>
       <button class="secondary" disabled={busy} onclick={cancelDoing}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
   {:else if doing === "treat"}
     <label>
-      Product <input bind:value={product} autocomplete="off" disabled={busy} />
+      {i18n.m.work.manyTrays.productLabel}
+      <input bind:value={product} autocomplete="off" disabled={busy} />
     </label>
     <label>
-      Dose <input bind:value={dose} autocomplete="off" disabled={busy} />
-    </label>
-    <label>
-      Area or crop treated <input
-        bind:value={area}
+      {i18n.m.work.manyTrays.mappLabel}
+      <input
+        bind:value={mappNumber}
+        maxlength="40"
         autocomplete="off"
+        placeholder={i18n.m.work.manyTrays.mappPlaceholder}
         disabled={busy}
       />
     </label>
+    <label>
+      {i18n.m.work.manyTrays.doseLabel}
+      <input bind:value={dose} autocomplete="off" disabled={busy} />
+    </label>
+    <label>
+      {i18n.m.work.manyTrays.areaTreatedLabel}
+      <input bind:value={area} autocomplete="off" disabled={busy} />
+    </label>
+    <p class="muted">{i18n.m.work.manyTrays.plantsAutoRecorded}</p>
     <div class="row">
       <button
         disabled={busy || !product.trim() || !dose.trim() || !area.trim()}
@@ -407,50 +476,61 @@
                 product: product.trim(),
                 dose: dose.trim(),
                 area: area.trim(),
+                ...(mappNumber.trim() ? { mappNumber: mappNumber.trim() } : {}),
               }),
-            (n) => `${product.trim()} was recorded on ${n}`,
+            (labelCode) =>
+              i18n.t(i18n.m.work.manyTrays.treatedWaiting, {
+                code: labelCode,
+                product: product.trim(),
+              }),
+            (_n, doneCount) =>
+              i18n.plural(i18n.m.work.manyTrays.treatedDone, doneCount, {
+                product: product.trim(),
+              }),
           )}
       >
-        Record treatment
+        {i18n.m.work.manyTrays.recordTreatment}
       </button>
       <button class="secondary" disabled={busy} onclick={cancelDoing}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
+    {#if !busy && (!product.trim() || !dose.trim() || !area.trim())}
+      <p class="muted">{i18n.m.work.manyTrays.fillTreatmentHint}</p>
+    {/if}
   {:else if doing === "note"}
     <label>
-      Note
+      {i18n.m.work.manyTrays.noteLabel}
       <input bind:value={noteText} autocomplete="off" disabled={busy} />
     </label>
-    <p class="muted">
-      Notes are kept permanently. Please don't include anyone's name or contact
-      details.
-    </p>
+    <p class="muted">{i18n.m.work.manyTrays.notePrivacyHint}</p>
     <div class="row">
       <button
         disabled={busy || !noteText.trim()}
         onclick={() =>
           forEachTray(
             (id) => work.note(id, { note: noteText.trim() }),
-            (n) => `A note was added to ${n}`,
+            (labelCode) =>
+              i18n.t(i18n.m.work.manyTrays.noteWaiting, { code: labelCode }),
+            (_n, doneCount) =>
+              i18n.plural(i18n.m.work.manyTrays.noteDone, doneCount),
             () => (noteText = ""),
           )}
       >
         <FileText size={16} aria-hidden="true" />
-        Record note
+        {i18n.m.work.manyTrays.recordNote}
       </button>
       <button class="secondary" disabled={busy} onclick={cancelDoing}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
+    {#if !busy && !noteText.trim()}
+      <p class="muted">{i18n.m.work.manyTrays.typeNoteFirst}</p>
+    {/if}
   {:else if doing === "lost"}
-    <p>
-      Mark all plants in {count} as lost? This empties {trays.length === 1
-        ? "the tray"
-        : "each tray"}.
-    </p>
+    <p>{i18n.plural(i18n.m.work.manyTrays.lostPrompt, trays.length)}</p>
     <label>
-      Why were they lost?
+      {i18n.m.work.manyTrays.lostReasonLabel}
       <select bind:value={lossReason} disabled={busy || confirmingLoss}>
         {#each lossReasons as option (option.reason)}
           <option value={option.reason}>{option.label}</option>
@@ -458,43 +538,41 @@
       </select>
     </label>
     <label>
-      Note (optional)
+      {i18n.m.work.manyTrays.lostNoteLabel}
       <input
         bind:value={lossNote}
         autocomplete="off"
         disabled={busy || confirmingLoss}
       />
     </label>
-    <p class="muted">
-      Notes are kept permanently. Please don't include anyone's name or contact
-      details.
-    </p>
+    <p class="muted">{i18n.m.work.manyTrays.notePrivacyHint}</p>
     {#if confirmingLoss}
       <div class="card caution stack tight" role="alert">
         <p>
           <strong>
-            Record all plants in {count} as lost ({lossReasonLabel})?
+            {i18n.plural(i18n.m.work.manyTrays.lostConfirmTitle, trays.length, {
+              reason: lossReasonLabel,
+            })}
           </strong>
-          This will empty {trays.length === 1
-            ? "this tray"
-            : "every chosen tray"}.
+          {i18n.plural(i18n.m.work.manyTrays.lostConfirmEmpty, trays.length)}
           {#if lossNote.trim()}
-            Your note will also be added to {trays.length === 1
-              ? "it"
-              : "each one"}.
+            {i18n.plural(
+              i18n.m.work.manyTrays.lostConfirmWithNote,
+              trays.length,
+            )}
           {/if}
         </p>
         <div class="row">
           <button class="danger" disabled={busy} onclick={recordBulkLoss}>
             <Trash2 size={16} aria-hidden="true" />
-            Yes, mark {count} lost
+            {i18n.plural(i18n.m.work.manyTrays.yesMarkLost, trays.length)}
           </button>
           <button
             class="secondary"
             disabled={busy}
             onclick={() => (confirmingLoss = false)}
           >
-            Go back
+            {i18n.m.work.manyTrays.goBack}
           </button>
         </div>
       </div>
@@ -509,23 +587,31 @@
           }}
         >
           <Trash2 size={16} aria-hidden="true" />
-          Mark {count} lost
+          {i18n.plural(i18n.m.work.manyTrays.markLostButton, trays.length)}
         </button>
         <button class="secondary" disabled={busy} onclick={cancelDoing}>
-          Cancel
+          {i18n.m.common.cancel}
         </button>
       </div>
     {/if}
-  {:else}
+  {:else if startWith !== "treat"}
     <div class="many-trays-actions" id="many-trays-actions">
       {#if allSown}
-        <button onclick={() => (doing = "germinated")}>Germinated</button>
+        <button onclick={() => (doing = "germinated")}>
+          {i18n.m.work.manyTrays.actionButtons.germinated}
+        </button>
       {/if}
       {#if allForSale}
-        <button onclick={() => (doing = "ready")}>Mark ready</button>
+        <button onclick={() => (doing = "ready")}>
+          {i18n.m.work.manyTrays.actionButtons.markReady}
+        </button>
       {/if}
-      <button onclick={() => (doing = "move")}>Move</button>
-      <button onclick={() => (doing = "treat")}>Treated</button>
+      <button onclick={() => (doing = "move")}>
+        {i18n.m.work.manyTrays.actionButtons.move}
+      </button>
+      <button onclick={() => (doing = "treat")}>
+        {i18n.m.work.manyTrays.actionButtons.treated}
+      </button>
       <button
         onclick={() => {
           doing = "note";
@@ -533,7 +619,7 @@
         }}
       >
         <FileText size={16} aria-hidden="true" />
-        Note
+        {i18n.m.work.manyTrays.actionButtons.note}
       </button>
       <button
         class="secondary"
@@ -544,29 +630,29 @@
         }}
       >
         <Trash2 size={16} aria-hidden="true" />
-        Lost
+        {i18n.m.work.manyTrays.actionButtons.lost}
       </button>
       <button
         class="secondary"
         onclick={() => onLabels(trays.map((tray) => tray.labelCode))}
       >
-        Print labels
+        {i18n.m.work.manyTrays.actionButtons.printLabels}
       </button>
     </div>
     {#if !allForSale}
       <p class="muted many-trays-note">
-        Mark ready is hidden because one or more chosen containers hold display,
-        seed saving or personal use stock.
+        {i18n.m.work.manyTrays.markReadyHiddenNote}
       </p>
     {/if}
     {#if someSown && !allSown}
       <p class="muted many-trays-note">
-        Germinated is only for trays still at the Sown stage. To record it,
-        clear these, pick Sown above and choose from there.
+        {i18n.m.work.manyTrays.germinatedHiddenNote}
       </p>
     {/if}
   {/if}
-  {#if busy}<p class="muted" role="status">Recording…</p>{/if}
+  {#if busy}<p class="muted" role="status">
+      {i18n.m.work.manyTrays.recording}
+    </p>{/if}
 </section>
 
 <style>
@@ -580,7 +666,7 @@
 
   @media (min-width: 640px) {
     .many-trays .many-trays-actions {
-      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     }
 
     .many-trays .many-trays-actions > :last-child:nth-child(odd) {

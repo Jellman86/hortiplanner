@@ -7,7 +7,12 @@
   import FormPanel from "../FormPanel.svelte";
   import { onMount, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import PlaceList from "./PlaceList.svelte";
+  import { cataloguePhotoUrl } from "../../lib/photo";
   import { rememberPlaces } from "../../lib/offline";
   import { nestLocations } from "../../lib/locations";
   import { rowsByPlace, totalsWords } from "../../lib/placeTotals";
@@ -19,14 +24,14 @@
     type Place,
   } from "../../lib/places";
   import type { ProductionRow } from "../../lib/production";
-  import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
   import type { AskAbout } from "../../lib/assistant.svelte";
-  import HelpTip from "../HelpTip.svelte";
+  import PageHeader from "../PageHeader.svelte";
   import PlaceView from "../work/PlaceView.svelte";
   import AddPlaces from "./AddPlaces.svelte";
   import ArchivedEntries from "./ArchivedEntries.svelte";
   import PlaceOnMap from "./PlaceOnMap.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     canManage = true,
@@ -53,13 +58,17 @@
     onOpenPlant: (plantId: string) => void;
     onMoveTraysHere: (id: string) => void;
     onSeeSeed: (placeId: string, seedStockId?: string) => void;
-    onSeeInProduction: (placeId: string) => void;
+    onSeeInProduction: (placeId: string, placeName?: string) => void;
   } = $props();
 
   let places = $state<Place[]>([]);
   // What's growing, for each place's totals. Until it arrives the list shows the places on their own.
   let rows = $state<ProductionRow[] | null>(null);
+  let productionFailed = $state(false);
   let openId = $state<string | null>(untrack(() => placeId));
+  let addOpen = $state(untrack(() => startNew));
+  let addButton = $state<HTMLButtonElement | null>(null);
+  let saved = $state("");
   // A place being drawn on the map, just added or opened from its own screen, and where to go back to after.
   let drawing = $state<AddedPlace | null>(null);
   let backTo = $state<string | null>(null);
@@ -72,7 +81,7 @@
             label: drawing.name,
             go: backTo ? doneDrawing : undefined,
           },
-          { label: "On the map" },
+          { label: i18n.m.places.locations.onTheMap },
         ]
       : [],
   );
@@ -87,51 +96,62 @@
     drawing = null;
     openId = backTo;
     backTo = null;
-    void attempt(load, setProblem);
+    void load();
   }
 
-  let problem = $state("");
+  const loader = createLoader(
+    i18n.m.places.locations.thePlacesCouldntBeLoadedJust,
+  );
 
   const nested = $derived(nestLocations(places));
   const trails = $derived(placeTrails(places));
   const growing = $derived(rows && rowsByPlace(places, rows));
-  const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    // The list doesn't wait for the totals, or go without its places if they can't be fetched.
-    const production = api.GET("/api/production").catch(() => null);
-    const { data } = await api.GET("/api/locations");
-    if (!data) {
-      problem = "We couldn’t load the places. Please try again.";
-      return;
-    }
-    places = data;
-    rememberPlaces(data);
-    rows = (await production)?.data ?? null;
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        // The list doesn't wait for the totals, or go without its places if they can't be fetched.
+        const [locationsRes, prodRes] = await Promise.all([
+          api.GET("/api/locations"),
+          api.GET("/api/production").catch(() => null),
+        ]);
+        const data = expectLoaded(
+          locationsRes,
+          i18n.m.places.locations.thePlacesCouldntBeLoadedJust,
+        );
+        places = data;
+        rememberPlaces(data);
+        productionFailed = !prodRes || !prodRes.response.ok;
+        rows = prodRes?.response.ok ? (prodRes.data ?? null) : null;
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   /** Said under the larger photos shown when pointing at a place. */
   function peekCaption(name: string, count: number): string {
-    return count === 1
-      ? `${name} has 1 photo.`
-      : count <= 4
-        ? `${name} has ${count} photos.`
-        : `${name} has ${count} photos. These are the 4 newest.`;
+    return count <= 4
+      ? i18n.plural(i18n.m.places.locations.hasPhotos, count, { name })
+      : i18n.plural(i18n.m.places.locations.hasPhotosTheseAreThe4, count, {
+          name,
+        });
   }
-  describePage(() => ({ page: "Places", showing: null }));
+  describePage(() => ({ page: i18n.m.nav.pages.places, showing: null }));
 </script>
 
 {#if canManage && drawing}
   <main class="wide-map">
-    <h1>Places</h1>
+    <PageHeader title={i18n.m.places.locations.places} />
     <PlaceOnMap
       place={drawing}
       {places}
       onSaved={doneDrawing}
       onSkip={doneDrawing}
-      skipLabel={backTo ? "Cancel" : "Skip the map for now"}
+      skipLabel={backTo
+        ? i18n.m.common.cancel
+        : i18n.m.places.locations.skipTheMapForNow}
     />
   </main>
 {:else if openId}
@@ -139,11 +159,11 @@
     <PlaceView
       placeId={openId}
       {canManage}
-      backLabel="Back to places"
+      backLabel={i18n.m.places.locations.backToPlaces}
       onDrawOnMap={canManage ? (place) => drawOnMap(place, openId) : undefined}
       onBack={() => {
         openId = null;
-        void attempt(load, setProblem);
+        void load();
       }}
       {onOpenTray}
       onOpenPlace={(id) => (openId = id)}
@@ -157,8 +177,6 @@
   {/key}
 {:else}
   {#snippet placesList()}
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
     <PlaceList {places} entries={nested} {canManage} onMoved={load}>
       {#snippet children(place)}
         {@const here = growing?.get(place.id)}
@@ -189,14 +207,15 @@
               class="photo-stack"
               style:--cards={stack.length}
               role="img"
-              aria-label="{place.photoIds.length} photo{place.photoIds
-                .length === 1
-                ? ''
-                : 's'}"
+              aria-label={i18n.plural(
+                i18n.m.places.locations.photos,
+                place.photoIds.length,
+                { total: place.photoIds.length },
+              )}
             >
               {#each stack as photoId, index (photoId)}
                 <img
-                  src="/api/catalogue-photos/{photoId}"
+                  src={cataloguePhotoUrl(photoId, "Small")}
                   alt=""
                   loading="lazy"
                   style:--card={index}
@@ -217,7 +236,7 @@
                 <span class="photo-peek-grid">
                   {#each peek as photoId (photoId)}
                     <img
-                      src="/api/catalogue-photos/{photoId}"
+                      src={cataloguePhotoUrl(photoId, "Small")}
                       alt=""
                       loading="lazy"
                     />
@@ -236,8 +255,8 @@
     {#if nested.length === 0}
       <p class="note-empty muted">
         {canManage
-          ? "There are no places yet. Start with the site, such as the farm."
-          : "There are no places yet. The owner can add them on this page."}
+          ? i18n.m.places.locations.thereAreNoPlacesYetStart
+          : i18n.m.places.locations.thereAreNoPlacesYetThe}
       </p>
     {/if}
     {#if canManage}
@@ -246,59 +265,87 @@
   {/snippet}
 
   <main class="page-wide">
-    <div class="heading-with-help">
-      <h1>Places</h1>
-      <HelpTip
-        topic="how places and benches fit together"
-        text={helpCopy.terms.placeHierarchy}
-      />
-    </div>
+    <PageHeader
+      title={i18n.m.places.locations.places}
+      helpTopic={i18n.m.places.locations.howPlacesAndBenchesFitTogether}
+      helpText={helpCopy.terms.placeHierarchy}
+      actionLabel={canManage && !loader.failed
+        ? i18n.m.places.locations.addAPlace
+        : ""}
+      actionDisabled={!loader.loaded}
+      actionHidden={canManage && addOpen}
+      actionExpanded={canManage ? addOpen : undefined}
+      bind:actionEl={addButton}
+      onAction={() => (addOpen = true)}
+    />
     <HubNav page="places" />
 
-    {#if canManage}
-      <div class="split arrange-places">
-        <section>
-          <FormPanel label="Add a place" open={startNew}>
-            <div class="form-card stack">
-              <h2 class="form-heading">Add a place</h2>
-              <AddPlaces
-                {places}
-                onAdded={async (added) => {
-                  await load();
+    {#if loader.loading}
+      <Loading text={i18n.m.places.locations.loadingPlaces} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void load(true)} />
+    {:else if canManage}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void load()} />
+      {/if}
+      {#if productionFailed}
+        <LoadError
+          message={i18n.m.places.locations.plantCountsForEachPlaceCouldnt}
+          onRetry={() => void load()}
+        />
+      {/if}
+      <FormPanel
+        bind:open={addOpen}
+        label={i18n.m.places.locations.addAPlace}
+        hideTrigger
+        returnFocusTo={addButton}
+      >
+        <div class="form-card stack">
+          <h2 class="form-heading">{i18n.m.places.locations.addAPlace}</h2>
+          <AddPlaces
+            {places}
+            onAdded={async (added) => {
+              addOpen = false;
+              saved = added
+                ? i18n.t(i18n.m.places.locations.added, { name: added.name })
+                : i18n.m.places.locations.addedTheNewPlaces;
+              await load();
 
-                  // The map is the next step for a single new place.
-                  if (added && added.kind !== "SeedBox" && isOn("PlacesMap")) {
-                    drawOnMap(added, null);
-                  }
-                }}
-              />
-            </div>
-          </FormPanel>
-        </section>
-        <section>
-          {@render placesList()}
-        </section>
-      </div>
+              // The map is the next step for a single new place.
+              if (added && added.kind !== "SeedBox" && isOn("PlacesMap")) {
+                drawOnMap(added, null);
+              }
+            }}
+            onCancel={() => (addOpen = false)}
+          />
+        </div>
+      </FormPanel>
+      <section class="stack">
+        {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+        {@render placesList()}
+      </section>
     {:else}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void load()} />
+      {/if}
+      {#if productionFailed}
+        <LoadError
+          message={i18n.m.places.locations.plantCountsForEachPlaceCouldnt}
+          onRetry={() => void load()}
+        />
+      {/if}
       <section class="stack">
         {@render placesList()}
       </section>
     {/if}
 
-    <button class="back mobile-only" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   </main>
 {/if}
 
 <style>
-  @container page (min-width: 48rem) {
-    :global(.with-sidebar) .split.arrange-places {
-      display: grid;
-      grid-template-columns: minmax(16rem, 27%) minmax(0, 1fr);
-      gap: 1.5rem;
-      align-items: start;
-    }
-  }
-
   .place-trail {
     overflow-wrap: anywhere;
   }
@@ -306,12 +353,5 @@
   .place-above {
     color: var(--muted);
     font-size: 0.92rem;
-  }
-
-  .heading-with-help {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
   }
 </style>

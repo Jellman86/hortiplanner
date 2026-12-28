@@ -1,9 +1,11 @@
 <script lang="ts">
   import CameraIcon from "@lucide/svelte/icons/camera";
   import CameraOff from "@lucide/svelte/icons/camera-off";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
   import jsQR from "jsqr";
   import { onMount, tick } from "svelte";
   import { cameraProblem } from "../../lib/camera";
+  import { i18n } from "../../lib/i18n";
   import { focusHeading } from "../../lib/steps";
   import FindTray from "./FindTray.svelte";
   import LabelCodeForm from "./LabelCodeForm.svelte";
@@ -28,6 +30,8 @@
   let problem = $state("");
   let starting = $state(false);
   let failures = $state(0);
+  // Chosen instead of the camera, when a label is too dirty or faded to read.
+  let typing = $state(false);
 
   let stream: MediaStream | null = null;
   let frame = 0;
@@ -91,6 +95,12 @@
         return;
       }
 
+      // Someone who chose to type while it was starting doesn't want it on behind the box.
+      if (typing) {
+        opened.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       stream = opened;
       // The picture comes back in place of the other ways in, once there is one to show.
       problem = "";
@@ -108,15 +118,27 @@
     } catch (error) {
       release();
 
-      if (!finished) {
+      if (!finished && !typing) {
         failures += 1;
         problem = continuous
-          ? "The camera isn't available. Check Hortiplanner is allowed to use it."
+          ? i18n.m.home.camera.continuousUnavailable
           : cameraProblem(error);
       }
     } finally {
       starting = false;
     }
+  }
+
+  function typeInstead() {
+    release();
+    typing = true;
+    void focusHeading();
+  }
+
+  async function useCamera() {
+    typing = false;
+    void focusHeading();
+    await start();
   }
 
   onMount(() => {
@@ -129,16 +151,30 @@
   });
 </script>
 
+{#snippet otherWaysIn()}
+  <div class="card home-lookup">
+    <LabelCodeForm onOpen={onScan} />
+    <hr class="home-lookup-rule" />
+    <FindTray onOpen={onScan} />
+  </div>
+{/snippet}
+
 {#if continuous}
   <div class="stack">
     <!-- playsinline stops iPhones taking the video full screen. -->
     <video bind:this={video} class="camera" playsinline muted></video>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <button class="secondary" onclick={onCancel}>Stop the camera</button>
+    <button class="secondary" onclick={onCancel}>
+      {i18n.m.home.camera.stopCamera}
+    </button>
   </div>
 {:else}
   <main>
-    <h1>{problem ? "Find a tray or place" : "Scan a label"}</h1>
+    <h1>
+      {problem || typing
+        ? i18n.m.home.camera.fallbackHeading
+        : i18n.m.home.camera.scanHeading}
+    </h1>
     {#if problem}
       <!-- Drawn afresh each time it fails, so trying again and failing again is said. -->
       {#key failures}
@@ -146,17 +182,13 @@
           <strong>
             <CameraOff size={20} aria-hidden="true" />
             {failures > 1
-              ? "The camera still isn't available"
-              : "The camera isn't available"}
+              ? i18n.m.home.camera.stillUnavailable
+              : i18n.m.home.camera.unavailable}
           </strong>
           <span>{problem}</span>
         </div>
       {/key}
-      <div class="card home-lookup">
-        <LabelCodeForm onOpen={onScan} />
-        <hr class="home-lookup-rule" />
-        <FindTray onOpen={onScan} />
-      </div>
+      {@render otherWaysIn()}
       <button
         type="button"
         class="secondary"
@@ -164,15 +196,27 @@
         onclick={() => void start()}
       >
         <CameraIcon size={20} aria-hidden="true" />
-        {starting ? "Starting the camera…" : "Try the camera again"}
+        {starting
+          ? i18n.m.home.camera.startingCamera
+          : i18n.m.home.camera.tryCameraAgain}
+      </button>
+    {:else if typing}
+      {@render otherWaysIn()}
+      <button type="button" class="secondary" onclick={() => void useCamera()}>
+        <CameraIcon size={20} aria-hidden="true" />
+        {i18n.m.home.camera.useTheCamera}
       </button>
     {:else}
       <video bind:this={video} class="camera" playsinline muted></video>
       <p class="muted">
-        Hold the square code on the label in front of the camera.
+        {i18n.m.home.camera.instructions}
       </p>
+      <button type="button" class="secondary" onclick={typeInstead}>
+        <Keyboard size={20} aria-hidden="true" />
+        {i18n.m.home.camera.typeInstead}
+      </button>
     {/if}
-    <button class="back" onclick={onCancel}>Back</button>
+    <button class="back" onclick={onCancel}>{i18n.m.common.back}</button>
   </main>
 {/if}
 

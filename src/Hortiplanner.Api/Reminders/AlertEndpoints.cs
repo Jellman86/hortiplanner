@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Operations;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
@@ -32,18 +32,16 @@ internal static class AlertEndpoints
 
     public static void MapAlertEndpoints(this IEndpointRouteBuilder app) => app.MapGet("/api/alerts", GetAsync);
 
-    private static Task<List<Alert>> GetAsync(ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken) =>
-        ListAsync(db, store, clock, AccountServices.IsOwner(user), cancellationToken);
+    private static Task<List<Alert>> GetAsync(HttpContext http, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken) =>
+        ListAsync(db, store, clock, AccountServices.IsOwner(user), cancellationToken, AppLanguage.Resolve(http));
 
-    private static string Day(DateOnly day) => day.ToString("ddd d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
-
-    private static string Plural(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+    private static string Day(DateOnly day, string lang) => AppLanguage.FormatWeekdayDate(day, lang);
 
     /// <summary>
     /// The list in order: problems first, then climate, then things with a date, then jobs, then trays. The owner's
     /// includes the nursery-wide items; staff get climate alerts, jobs due and seedlings to count.
     /// </summary>
-    internal static async Task<List<Alert>> ListAsync(HortiplannerDbContext db, EventStore store, TimeProvider clock, bool forOwner, CancellationToken cancellationToken)
+    internal static async Task<List<Alert>> ListAsync(HortiplannerDbContext db, EventStore store, TimeProvider clock, bool forOwner, CancellationToken cancellationToken, string lang = AppLanguage.English)
     {
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var alerts = new List<Alert>();
@@ -57,46 +55,46 @@ internal static class AlertEndpoints
 
         if (forOwner)
         {
-            alerts.AddIfAny(await BackupsAsync(db, clock, cancellationToken));
+            alerts.AddIfAny(await BackupsAsync(db, clock, lang, cancellationToken));
             if (passportsOn)
             {
                 var active = liveStock.Where(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) != BatchPurpose.PersonalUse).ToList();
-                alerts.AddRange(await PlantHealthAlertsAsync(db, store, settings, clock, today, active, cancellationToken));
+                alerts.AddRange(await PlantHealthAlertsAsync(db, store, settings, clock, today, active, lang, cancellationToken));
             }
         }
 
         if (!off.Contains(NurseryFeature.Climate))
         {
-            alerts.AddRange(await ClimateAlertsAsync(db, clock, cancellationToken));
+            alerts.AddRange(await ClimateAlertsAsync(db, clock, lang, cancellationToken));
         }
 
         if (forOwner)
         {
-            alerts.AddIfAny(off.Contains(NurseryFeature.Invoices) ? null : await OverdueInvoicesAsync(db, today, cancellationToken));
+            alerts.AddIfAny(off.Contains(NurseryFeature.Invoices) ? null : await OverdueInvoicesAsync(db, today, lang, cancellationToken));
         }
 
         if (!off.Contains(NurseryFeature.Jobs))
         {
-            alerts.AddIfAny(forOwner ? await LateJobsAsync(db, today, cancellationToken) : null);
-            alerts.AddIfAny(await DueJobsAsync(db, today, cancellationToken));
+            alerts.AddIfAny(forOwner ? await LateJobsAsync(db, today, lang, cancellationToken) : null);
+            alerts.AddIfAny(await DueJobsAsync(db, today, forOwner, lang, cancellationToken));
         }
 
-        var trays = await TraysAsync(liveStock, purposes, db, clock, cancellationToken);
+        var trays = await TraysAsync(liveStock, purposes, db, clock, lang, cancellationToken);
         alerts.AddRange(trays.Where(alert => forOwner || string.Equals(alert.Kind, "NotCountedLong", StringComparison.Ordinal)));
 
-        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, liveStock, purposes, cancellationToken));
+        alerts.AddRange(await SeedStockAlertsAsync(db, today, forOwner, passportsOn, liveStock, purposes, lang, cancellationToken));
 
         if (forOwner)
         {
-            alerts.AddIfAny(await BatchProvenanceAlertAsync(liveStock, db, cancellationToken));
+            alerts.AddIfAny(await BatchProvenanceAlertAsync(liveStock, passportsOn, db, lang, cancellationToken));
             if (passportsOn)
             {
-                alerts.AddRange(await PlantComplianceAlertsAsync(liveStock, db, cancellationToken));
+                alerts.AddRange(await PlantComplianceAlertsAsync(liveStock, db, lang, cancellationToken));
             }
         }
 
         // Tidying up comes last.
-        alerts.AddIfAny(forOwner && !off.Contains(NurseryFeature.Costs) ? await NoCostAsync(db, clock, cancellationToken) : null);
+        alerts.AddIfAny(forOwner && !off.Contains(NurseryFeature.Costs) ? await NoCostAsync(db, clock, lang, cancellationToken) : null);
 
         return alerts;
     }
@@ -123,18 +121,18 @@ internal static class AlertEndpoints
     }
 
     // The same test as Data and backups, so the two never disagree.
-    private static async Task<Alert?> BackupsAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<Alert?> BackupsAsync(HortiplannerDbContext db, TimeProvider clock, string lang, CancellationToken cancellationToken)
     {
         var health = await BackupStatusEndpoints.GetStatusAsync(db, clock, cancellationToken);
 
         return health.Healthy
             ? null
             : health.Known
-                ? new Alert("BackupsStopped", "The backups may have stopped", "The nursery's records aren't being protected until this is put right.", "data", 1, "Problem")
-                : new Alert("BackupsStopped", "Hortiplanner has never heard from the backups", "Please check that the nursery's records are being backed up.", "data", 1, "Problem");
+                ? new Alert("BackupsStopped", ServerText.Get(lang, "alerts.backupsStopped.title"), ServerText.Get(lang, "alerts.backupsStopped.why"), "data", 1, "Problem")
+                : new Alert("BackupsStopped", ServerText.Get(lang, "alerts.backupsNeverHeard.title"), ServerText.Get(lang, "alerts.backupsNeverHeard.why"), "data", 1, "Problem");
     }
 
-    private static async Task<Alert?> LateJobsAsync(HortiplannerDbContext db, DateOnly today, CancellationToken cancellationToken)
+    private static async Task<Alert?> LateJobsAsync(HortiplannerDbContext db, DateOnly today, string lang, CancellationToken cancellationToken)
     {
         var late = await db.Jobs.CountAsync(job => job.ArchivedAt == null && job.NextDue < today.AddDays(-JobLateDays), cancellationToken);
 
@@ -142,27 +140,23 @@ internal static class AlertEndpoints
             ? null
             : new Alert(
                 "JobsLate",
-                $"{Plural(late, "job is", "jobs are")} running late",
-                late == 1
-                    ? $"It was due more than {JobLateDays} days ago and nobody has ticked it off yet."
-                    : $"Each one was due more than {JobLateDays} days ago and hasn't been ticked off yet.",
+                ServerText.Plural(lang, "alerts.jobsLate.title", late),
+                ServerText.Plural(lang, "alerts.jobsLate.why", late, ("days", JobLateDays)),
                 "jobs",
                 late,
                 "Soon");
     }
 
-    private static async Task<Alert?> DueJobsAsync(HortiplannerDbContext db, DateOnly today, CancellationToken cancellationToken)
+    private static async Task<Alert?> DueJobsAsync(HortiplannerDbContext db, DateOnly today, bool forOwner, string lang, CancellationToken cancellationToken)
     {
-        var due = await db.Jobs.CountAsync(job => job.ArchivedAt == null && job.NextDue <= today, cancellationToken);
+        var due = await db.Jobs.CountAsync(job => job.ArchivedAt == null && job.NextDue <= today && (forOwner || !job.OwnerOnly), cancellationToken);
 
         return due == 0
             ? null
             : new Alert(
                 "JobsDue",
-                due == 1 ? "1 job is due" : $"{due} jobs are due",
-                due == 1
-                    ? "It's on Record work, ready to tick off once it's done."
-                    : "They're on Record work, ready to tick off as each one is done.",
+                ServerText.Plural(lang, "alerts.jobsDue.title", due),
+                ServerText.Plural(lang, "alerts.jobsDue.why", due),
                 "record",
                 due,
                 "Tidy");
@@ -175,6 +169,7 @@ internal static class AlertEndpoints
         TimeProvider clock,
         DateOnly today,
         List<ContainerStock> active,
+        string lang,
         CancellationToken cancellationToken)
     {
         var alerts = new List<Alert>();
@@ -184,61 +179,107 @@ internal static class AlertEndpoints
         {
             alerts.Add(new Alert(
                 "PlantHealthHold",
-                $"{Plural(heldIds.Count, "tray is", "trays are")} on a plant health hold",
-                "Keep held plants isolated and check the register before moving or selling them.",
+                ServerText.Plural(lang, "alerts.plantHealthHold.title", heldIds.Count),
+                ServerText.Get(lang, "alerts.plantHealthHold.why"),
                 "register",
                 heldIds.Count,
                 "Problem"));
         }
 
+        alerts.AddIfAny(await MissingConsignmentPassportsAlertAsync(db, today, lang, cancellationToken));
+
         if (active.Count > 0)
         {
-            alerts.AddIfAny(OperatorRegistrationAlert(settings));
+            alerts.AddIfAny(await OperatorRegistrationAlertAsync(settings, db, lang, cancellationToken));
         }
 
-        alerts.AddIfAny(RenewalAlert(settings, today));
+        alerts.AddIfAny(RenewalAlert(settings, today, lang));
 
         var due = await PlantHealth.DueAsync(db, store, clock.GetUtcNow(), active, holds, cancellationToken);
         if (due.Count > 0)
         {
-            var places = due.Select(t => t.Place ?? t.Code).Distinct(StringComparer.OrdinalIgnoreCase).Take(3);
-            alerts.Add(new Alert("CropHealthCheckDue", $"{Plural(due.Count, "tray needs", "trays need")} a crop health check",
-                $"Check {string.Join(", ", places)}. These trays have plants without a routine check in the last {PlantHealth.ReminderDays} days.",
-                "register", due.Count, "Soon"));
+            var places = PlantHealth.PlacesInWords(due.Select(t => t.Place ?? t.Code), lang);
+            alerts.Add(new Alert(
+                "CropHealthCheckDue",
+                ServerText.Plural(lang, "alerts.cropHealthCheckDue.title", due.Count),
+                ServerText.Format(lang, "alerts.cropHealthCheckDue.why", ("places", places), ("days", PlantHealth.ReminderDays)),
+                "register",
+                due.Count,
+                "Soon"));
         }
 
         return alerts;
     }
 
-    private static Alert? OperatorRegistrationAlert(NurserySettings settings)
+    private static async Task<Alert?> MissingConsignmentPassportsAlertAsync(HortiplannerDbContext db, DateOnly today, string lang, CancellationToken cancellationToken)
     {
-        var partBMissing = PassportEndpoints.PartB(settings.RegistrationNumber) is null;
-        var renewalMissing = settings.AuthorisationRenewsOn is null;
-        if (!partBMissing && !renewalMissing)
+        var missing = await db.Consignments.AsNoTracking()
+            .Where(consignment => consignment.NotSentAt == null
+                && consignment.SentOn <= today
+                && (consignment.SentOn >= today || consignment.LatePassportActionDate == null)
+                && (consignment.Kind == ConsignmentKind.TradeSale
+                    || consignment.Kind == ConsignmentKind.DistanceSale
+                    || (consignment.Kind == ConsignmentKind.OwnSite && consignment.OverTenMiles))
+                && consignment.Packages.Any(package => !db.IssuedPassports.Any(passport => passport.PackageId == package.Id && passport.VoidedAt == null)))
+            .OrderBy(consignment => consignment.SentOn)
+            .ThenBy(consignment => consignment.Number)
+            .Select(consignment => new { consignment.Number, consignment.SentTo, consignment.SentOn })
+            .ToListAsync(cancellationToken);
+
+        if (missing.Count == 0)
         {
             return null;
         }
 
-        var (title, why, level) = (partBMissing, renewalMissing) switch
+        var first = missing[0];
+        var why = missing.Count == 1
+            ? first.SentOn < today
+                ? ServerText.Format(lang, "alerts.consignmentPassports.whyWent", ("number", first.Number), ("recipient", first.SentTo), ("day", Day(first.SentOn, lang)))
+                : ServerText.Format(lang, "alerts.consignmentPassports.whyToday", ("number", first.Number), ("recipient", first.SentTo))
+            : ServerText.Format(lang, "alerts.consignmentPassports.whySeveral", ("number", first.Number), ("recipient", first.SentTo), ("day", Day(first.SentOn, lang)));
+        return new Alert(
+            "ConsignmentPassportMissing",
+            ServerText.Plural(lang, "alerts.consignmentPassports.title", missing.Count),
+            why,
+            "consignments",
+            missing.Count,
+            "Problem");
+    }
+
+    private static async Task<Alert?> OperatorRegistrationAlertAsync(NurserySettings settings, HortiplannerDbContext db, string lang, CancellationToken cancellationToken)
+    {
+        var partBMissing = PassportEndpoints.PartB(settings.RegistrationNumber) is null;
+        var renewalMissing = settings.AuthorisationRenewsOn is null;
+        var notAuthorised = !partBMissing && !await PassportEndpoints.IsAuthorisedToIssueAsync(settings, db, cancellationToken);
+        if (!partBMissing && !notAuthorised && !renewalMissing)
         {
-            (true, true) => (
-                "Your APHA registration and renewal date are missing",
-                "Add your operator registration number and authorisation renewal date under Settings, Nursery details before issuing plant passports.",
+            return null;
+        }
+
+        var (title, why, level) = (partBMissing, notAuthorised, renewalMissing) switch
+        {
+            (true, _, true) => (
+                ServerText.Get(lang, "alerts.operatorMissingBoth.title"),
+                ServerText.Get(lang, "alerts.operatorMissingBoth.why"),
                 "Problem"),
-            (true, false) => (
-                "Your APHA operator registration number is missing",
-                "Add your professional operator registration number under Settings, Nursery details so Part B can print on UK Plant Passports.",
+            (true, _, false) => (
+                ServerText.Get(lang, "alerts.operatorMissingReg.title"),
+                ServerText.Get(lang, "alerts.operatorMissingReg.why"),
+                "Problem"),
+            (false, true, _) => (
+                ServerText.Get(lang, "alerts.operatorUnconfirmed.title"),
+                ServerText.Get(lang, "alerts.operatorUnconfirmed.why"),
                 "Problem"),
             _ => (
-                "Your authorisation renewal date is missing",
-                "Record when your plant health passport authorisation renews under Settings, Nursery details.",
+                ServerText.Get(lang, "alerts.operatorMissingRenewal.title"),
+                ServerText.Get(lang, "alerts.operatorMissingRenewal.why"),
                 "Soon"),
         };
 
         return new Alert("OperatorRegistrationMissing", title, why, "nursery", 1, level);
     }
 
-    private static Alert? RenewalAlert(NurserySettings settings, DateOnly today)
+    private static Alert? RenewalAlert(NurserySettings settings, DateOnly today, string lang)
     {
         if (settings.AuthorisationRenewsOn is not { } date || date > today.AddDays(RenewalWarningDays))
         {
@@ -247,22 +288,23 @@ internal static class AlertEndpoints
 
         var days = date.DayNumber - today.DayNumber;
         var why = days < 0
-            ? $"It was due on {Day(date)}. Once you've renewed it, add the next renewal date in Nursery details."
+            ? ServerText.Format(lang, "alerts.authorisation.whyOverdue", ("day", Day(date, lang)))
             : days == 0
-                ? "It's due today. Once it's renewed, add the next date in Nursery details."
-                : $"It's due on {Day(date)}, which is in {Plural(days, "day", "days")}. Book the inspection, and once it's renewed, add the next date in Nursery details.";
+                ? ServerText.Get(lang, "alerts.authorisation.whyToday")
+                : ServerText.Plural(lang, "alerts.authorisation.whySoon", days, ("day", Day(date, lang)));
 
-        return new Alert("Authorisation", "Your plant health authorisation needs renewing", why, "nursery", 1, days < 0 ? "Problem" : "Soon");
+        return new Alert("Authorisation", ServerText.Get(lang, "alerts.authorisation.title"), why, "nursery", 1, days < 0 ? "Problem" : "Soon");
     }
 
-    private static async Task<Alert?> NoCostAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<Alert?> NoCostAsync(HortiplannerDbContext db, TimeProvider clock, string lang, CancellationToken cancellationToken)
     {
         var startedBefore = clock.GetUtcNow().AddDays(-NoCostAfterDays);
-        var settled = await db.Batches
-            .Where(batch => db.EventLines.Where(line => line.BatchId == batch.Id)
-                .Join(db.Events, line => line.EventId, e => e.Id, (line, e) => e.OccurredAt)
-                .Min(occurredAt => (DateTimeOffset?)occurredAt) <= startedBefore)
-            .Select(batch => batch.Id)
+        var settled = await db.EventLines
+            .AsNoTracking()
+            .Join(db.Events.AsNoTracking(), line => line.EventId, e => e.Id, (line, e) => new { line.BatchId, e.OccurredAt })
+            .GroupBy(row => row.BatchId)
+            .Where(group => group.Min(row => row.OccurredAt) <= startedBefore)
+            .Select(group => group.Key)
             .ToListAsync(cancellationToken);
         var count = (await BatchCostings.MissingAsync(db, settled, cancellationToken)).Count;
 
@@ -270,16 +312,14 @@ internal static class AlertEndpoints
             ? null
             : new Alert(
                 "BatchesNoCost",
-                count == 1 ? "1 batch has no cost yet" : $"{count} batches have no cost yet",
-                count == 1
-                    ? "Nobody has said what its seed or plants cost, so we can't work out what it has made. You can add the cost, or say that it isn't known."
-                    : "Nobody has said what their seed or plants cost, so we can't work out what they have made. You can add each cost, or say that it isn't known.",
+                ServerText.Plural(lang, "alerts.batchesNoCost.title", count),
+                ServerText.Plural(lang, "alerts.batchesNoCost.why", count),
                 "costs",
                 count,
                 "Tidy");
     }
 
-    private static async Task<Alert?> OverdueInvoicesAsync(HortiplannerDbContext db, DateOnly today, CancellationToken cancellationToken)
+    private static async Task<Alert?> OverdueInvoicesAsync(HortiplannerDbContext db, DateOnly today, string lang, CancellationToken cancellationToken)
     {
         var overdue = await db.Invoices
             .Where(invoice => invoice.Kind == InvoiceKind.Invoice
@@ -294,10 +334,8 @@ internal static class AlertEndpoints
             ? null
             : new Alert(
                 "InvoicesOverdue",
-                $"{Plural(overdue.Count, "invoice is", "invoices are")} overdue",
-                overdue.Count == 1
-                    ? $"It hasn't been marked as paid, and it was due on {Day(overdue.Min())}."
-                    : $"They haven't been marked as paid. The oldest was due on {Day(overdue.Min())}.",
+                ServerText.Plural(lang, "alerts.invoicesOverdue.title", overdue.Count),
+                ServerText.Plural(lang, "alerts.invoicesOverdue.why", overdue.Count, ("day", Day(overdue.Min(), lang))),
                 "invoices",
                 overdue.Count,
                 "Soon");
@@ -309,6 +347,7 @@ internal static class AlertEndpoints
         Dictionary<Guid, BatchPurpose> purposes,
         HortiplannerDbContext db,
         TimeProvider clock,
+        string lang,
         CancellationToken cancellationToken)
     {
         var stages = await ProductionEndpoints.FindStagesAsync([.. stock.Select(row => row.ContainerId).Distinct()], db, cancellationToken);
@@ -320,14 +359,14 @@ internal static class AlertEndpoints
             .Where(row => row.NotCounted)
             .Select(row => row.ContainerId)
             .Distinct()
-            .Count(id => stages.TryGetValue(id, out var stage) && stage.Stage != ProductionStage.Sown && now - stage.Since > TimeSpan.FromDays(UncountedTooLongDays));
+            .Count(id => stages.TryGetValue(id, out var stage) && stage.Stage != ProductionStage.Sown && stage.Since is { } stageSince && now - stageSince > TimeSpan.FromDays(UncountedTooLongDays));
 
         if (uncounted > 0)
         {
             alerts.Add(new Alert(
                 "NotCountedLong",
-                $"{Plural(uncounted, "tray of seedlings has", "trays of seedlings have")} gone three weeks without a count",
-                "We know what was sown, but not how many plants came up. Counting them when you prick them out, or now if you have a minute, keeps the figures accurate.",
+                ServerText.Plural(lang, "alerts.notCountedLong.title", uncounted),
+                ServerText.Get(lang, "alerts.notCountedLong.why"),
                 "production",
                 uncounted,
                 "Tidy"));
@@ -340,16 +379,15 @@ internal static class AlertEndpoints
         var ready = stages.Count(stage =>
             forSaleContainers.Contains(stage.Key)
             && stage.Value.Stage == ProductionStage.Ready
-            && now - stage.Value.Since > TimeSpan.FromDays(ReadyTooLongDays));
+            && stage.Value.Since is { } readySince
+            && now - readySince > TimeSpan.FromDays(ReadyTooLongDays));
 
         if (ready > 0)
         {
             alerts.Add(new Alert(
                 "ReadyTooLong",
-                $"{Plural(ready, "tray has", "trays have")} been ready for over four weeks",
-                ready == 1
-                    ? "It was marked ready for sale more than four weeks ago. It might need selling, potting on, or a look at its price."
-                    : "They were marked ready for sale more than four weeks ago. They might need selling, potting on, or a look at their prices.",
+                ServerText.Plural(lang, "alerts.readyTooLong.title", ready),
+                ServerText.Plural(lang, "alerts.readyTooLong.why", ready),
                 "production",
                 ready,
                 "Tidy"));
@@ -365,15 +403,15 @@ internal static class AlertEndpoints
         bool checkPassports,
         List<ContainerStock> liveStock,
         Dictionary<Guid, BatchPurpose> purposes,
+        string lang,
         CancellationToken cancellationToken)
     {
         var alerts = new List<Alert>();
         var items = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
-        var active = items.Count == 0
-            ? []
-            : (await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken))
-                .Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
-                .ToList();
+        var shaped = items.Count == 0 ? [] : await SeedStockReads.ShapeAsync(items, db, showCosts: false, cancellationToken);
+        var active = shaped
+            .Where(item => item.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
+            .ToList();
 
         var dueSoon = active.Where(item => item.SowBy is { } sowBy && sowBy <= today.AddDays(30)).ToList();
         if (dueSoon.Count > 0)
@@ -381,10 +419,8 @@ internal static class AlertEndpoints
             var expired = dueSoon.Any(item => item.SowBy!.Value < today);
             alerts.Add(new Alert(
                 "SeedSowBy",
-                $"{Plural(dueSoon.Count, "seed packet is", "seed packets are")} near or past its sow-by date",
-                expired
-                    ? "Some seed in stock is past its sow-by date. Check whether it is still worth sowing or mark it as discarded."
-                    : "Some seed in stock reaches its sow-by date within 30 days. Open Seed stock to check what to sow next.",
+                ServerText.Plural(lang, "alerts.seedSowBy.title", dueSoon.Count),
+                ServerText.Get(lang, expired ? "alerts.seedSowBy.whyExpired" : "alerts.seedSowBy.whySoon"),
                 "seed-stock",
                 dueSoon.Count,
                 expired ? "Soon" : "Tidy"));
@@ -392,22 +428,24 @@ internal static class AlertEndpoints
 
         if (forOwner && checkPassports)
         {
-            alerts.AddIfAny(await MissingPassportAlertAsync(db, active, liveStock, purposes, cancellationToken));
+            alerts.AddIfAny(await MissingPassportAlertAsync(db, shaped, liveStock, purposes, lang, cancellationToken));
         }
 
-        alerts.AddIfAny(SeedDetailsAlert(active));
+        alerts.AddIfAny(SeedDetailsAlert(active, lang));
 
         return alerts;
     }
 
     private static async Task<Alert?> MissingPassportAlertAsync(
         HortiplannerDbContext db,
-        List<SeedStockReads.SeedStockResponse> active,
+        List<SeedStockReads.SeedStockResponse> packets,
         List<ContainerStock> liveStock,
         Dictionary<Guid, BatchPurpose> purposes,
+        string lang,
         CancellationToken cancellationToken)
     {
-        var missingSeedPassports = active.Count(item => !item.OwnSavedSeed && item.PassportRequirement == SeedPassportRequirement.Required && !item.HasValidPassport);
+        HashSet<Guid> stillGrowing = packets.Count == 0 ? [] : await MissingSeedPassports.StillGrowingAsync(liveStock, db, cancellationToken);
+        var missingSeedPassports = packets.Count(item => MissingSeedPassports.Applies(item, stillGrowing));
         var nurseryBatchIds = liveStock
             .Select(row => row.BatchId)
             .Distinct()
@@ -418,6 +456,7 @@ internal static class AlertEndpoints
             : await db.Batches.AsNoTracking()
                 .Where(batch => nurseryBatchIds.Contains(batch.Id)
                     && batch.Source == BatchSource.BoughtIn
+                    && batch.PhytosanitaryCertificateNumber == null
                     && !db.Set<ReceivedPassport>().Any(passport => passport.BatchId == batch.Id && passport.Status != ReceivedPassportStatus.NoLongerValid))
                 .CountAsync(cancellationToken);
 
@@ -430,21 +469,23 @@ internal static class AlertEndpoints
         var (title, why) = (missingBoughtInPassports, missingSeedPassports) switch
         {
             ( > 0, > 0) => (
-                $"{Plural(missingPassport, "bought-in batch or seed lot needs", "bought-in batches and seed lots need")} a received plant passport",
-                "These bought-in plants and regulated seeds don't have a received UK plant passport recorded yet."),
+                ServerText.Plural(lang, "alerts.seedPassportMissing.bothTitle", missingPassport),
+                ServerText.Get(lang, "alerts.seedPassportMissing.bothWhy")),
             ( > 0, 0) => (
-                $"{Plural(missingBoughtInPassports, "bought-in batch needs", "bought-in batches need")} a received plant passport",
-                "Bought-in plants for planting need a received UK plant passport recorded."),
+                ServerText.Plural(lang, "alerts.seedPassportMissing.boughtInTitle", missingBoughtInPassports),
+                ServerText.Get(lang, "alerts.seedPassportMissing.boughtInWhy")),
             _ => (
-                $"{Plural(missingSeedPassports, "seed lot needs", "seed lots need")} a received plant passport",
-                "These seeds are on the GB plant passport list and don't have a received passport recorded yet."),
+                ServerText.Plural(lang, "alerts.seedPassportMissing.seedTitle", missingSeedPassports),
+                ServerText.Get(lang, "alerts.seedPassportMissing.seedWhy")),
         };
         return new Alert("SeedPassportMissing", title, why, "resolve", missingPassport, "Soon");
     }
 
     private static async Task<Alert?> BatchProvenanceAlertAsync(
         List<ContainerStock> liveStock,
+        bool ukRules,
         HortiplannerDbContext db,
+        string lang,
         CancellationToken cancellationToken)
     {
         var count = await ResolveQueueEndpoints.CountBatchProvenanceGapsAsync(liveStock, db, cancellationToken);
@@ -452,8 +493,8 @@ internal static class AlertEndpoints
             ? null
             : new Alert(
                 "BatchProvenanceGap",
-                $"{Plural(count, "active batch has", "active batches have")} missing supplier or invoice details",
-                "Open Missing details to link each batch to its seed lot or supplier invoice.",
+                ServerText.Plural(lang, "alerts.batchProvenanceGap.title", count),
+                ServerText.Get(lang, ukRules ? "alerts.batchProvenanceGap.why" : "alerts.batchProvenanceGap.whyPlain"),
                 "resolve",
                 count,
                 "Soon");
@@ -462,6 +503,7 @@ internal static class AlertEndpoints
     private static async Task<List<Alert>> PlantComplianceAlertsAsync(
         List<ContainerStock> liveStock,
         HortiplannerDbContext db,
+        string lang,
         CancellationToken cancellationToken)
     {
         var activePlants = await db.Plants.AsNoTracking()
@@ -495,8 +537,8 @@ internal static class AlertEndpoints
         {
             alerts.Add(new Alert(
                 "BotanicalNamesMissing",
-                $"{Plural(botanicalMissing, "growing plant needs", "growing plants need")} a full botanical name",
-                "UK Plant Passport Part A needs genus and species, or genus followed by sp. Open Missing details to fill these in automatically.",
+                ServerText.Plural(lang, "alerts.botanicalNamesMissing.title", botanicalMissing),
+                ServerText.Get(lang, "alerts.botanicalNamesMissing.why"),
                 "resolve",
                 botanicalMissing,
                 "Soon"));
@@ -508,10 +550,8 @@ internal static class AlertEndpoints
             var anyGrowing = uncheckedXylella.Any(p => growingPlantIds.Contains(p.Id));
             alerts.Add(new Alert(
                 "XylellaChecksMissing",
-                $"{Plural(uncheckedXylella.Count, "plant needs", "plants need")} a Xylella host check",
-                anyGrowing
-                    ? "Confirm whether each plant can carry Xylella fastidiosa before issuing UK Plant Passports, including plants growing now."
-                    : "Confirm whether each catalogue plant can carry Xylella fastidiosa for your plant health checks.",
+                ServerText.Plural(lang, "alerts.xylellaChecksMissing.title", uncheckedXylella.Count),
+                ServerText.Get(lang, anyGrowing ? "alerts.xylellaChecksMissing.whyGrowing" : "alerts.xylellaChecksMissing.whyCatalogue"),
                 "resolve",
                 uncheckedXylella.Count,
                 anyGrowing ? "Soon" : "Tidy"));
@@ -520,7 +560,7 @@ internal static class AlertEndpoints
         return alerts;
     }
 
-    private static Alert? SeedDetailsAlert(List<SeedStockReads.SeedStockResponse> active)
+    private static Alert? SeedDetailsAlert(List<SeedStockReads.SeedStockResponse> active, string lang)
     {
         var sownDetailsMissing = active
             .Where(item => item.RemainingUncertain || (item.PlantId is null && item.BatchCount > 0))
@@ -531,23 +571,19 @@ internal static class AlertEndpoints
         }
 
         var anyUnmatchedSown = sownDetailsMissing.Any(item => item.PlantId is null && item.BatchCount > 0);
-        var title = anyUnmatchedSown
-            ? $"{Plural(sownDetailsMissing.Count, "sown seed packet needs", "sown seed packets need")} details checked"
-            : sownDetailsMissing.Count == 1
-                ? "1 seed packet needs its remaining amount checked"
-                : $"{sownDetailsMissing.Count} seed packets need their remaining amounts checked";
-        var why = anyUnmatchedSown
-            ? sownDetailsMissing.Count == 1
-                ? "A sown seed packet needs its remaining amount checked or a plant matched. Open Missing details to update it in one go."
-                : "Some sown seed packets need their remaining amounts checked or a plant matched. Open Missing details to update them in one go."
-            : sownDetailsMissing.Count == 1
-                ? "Part of this packet was sown without measuring how much was used. Open Missing details to confirm what is left."
-                : "Part of these packets was sown without measuring how much was used. Open Missing details to confirm what is left.";
+        var title = ServerText.Plural(
+            lang,
+            anyUnmatchedSown ? "alerts.seedDetailsMissing.unmatchedTitle" : "alerts.seedDetailsMissing.balanceTitle",
+            sownDetailsMissing.Count);
+        var why = ServerText.Plural(
+            lang,
+            anyUnmatchedSown ? "alerts.seedDetailsMissing.unmatchedWhy" : "alerts.seedDetailsMissing.balanceWhy",
+            sownDetailsMissing.Count);
 
         return new Alert("SeedDetailsMissing", title, why, "resolve", sownDetailsMissing.Count, "Tidy");
     }
 
-    private static async Task<List<Alert>> ClimateAlertsAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<List<Alert>> ClimateAlertsAsync(HortiplannerDbContext db, TimeProvider clock, string lang, CancellationToken cancellationToken)
     {
         var sensors = await db.Sensors
             .AsNoTracking()
@@ -559,13 +595,21 @@ internal static class AlertEndpoints
             return [];
         }
 
-        var sensorIds = sensors.Select(sensor => sensor.Id).ToArray();
-        var latestReadings = await db.SensorReadings
-            .AsNoTracking()
-            .Where(reading => sensorIds.Contains(reading.SensorId))
-            .GroupBy(reading => reading.SensorId)
-            .Select(group => group.OrderByDescending(reading => reading.TakenAt).ThenByDescending(reading => reading.Id).First())
-            .ToDictionaryAsync(reading => reading.SensorId, cancellationToken);
+        var latestReadings = (await db.Database
+            .SqlQuery<LatestSensorReading>($"""
+                SELECT s.id AS sensor_id, latest.taken_at, latest.temperature
+                FROM sensors s
+                CROSS JOIN LATERAL (
+                    SELECT sr.taken_at, sr.temperature
+                    FROM sensor_readings sr
+                    WHERE sr.sensor_id = s.id
+                    ORDER BY sr.taken_at DESC, sr.id DESC
+                    LIMIT 1
+                ) latest
+                WHERE s.archived_at IS NULL
+                """)
+            .ToListAsync(cancellationToken))
+            .ToDictionary(reading => reading.SensorId);
         if (latestReadings.Count == 0)
         {
             return [];
@@ -590,13 +634,13 @@ internal static class AlertEndpoints
         var now = clock.GetUtcNow();
         var recentSince = now.AddHours(-ClimateRecentHours);
         var alerts = new List<Alert>();
-        alerts.AddIfAny(ClimateFrostAlert(active, now, recentSince));
-        alerts.AddIfAny(ClimateHotAlert(active, now, recentSince));
-        alerts.AddIfAny(ClimateStaleAlert(active, now, now.AddHours(-ClimateStaleHours)));
+        alerts.AddIfAny(ClimateFrostAlert(active, now, recentSince, lang));
+        alerts.AddIfAny(ClimateHotAlert(active, now, recentSince, lang));
+        alerts.AddIfAny(ClimateStaleAlert(active, now, now.AddHours(-ClimateStaleHours), lang));
         return alerts;
     }
 
-    private static Alert? ClimateFrostAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince)
+    private static Alert? ClimateFrostAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince, string lang)
     {
         var frostPlaces = active
             .Where(sensor => sensor.TakenAt >= recentSince && sensor.Temperature is <= FrostTemperatureC)
@@ -612,15 +656,22 @@ internal static class AlertEndpoints
 
         var coldest = frostPlaces[0];
         var title = frostPlaces.Count == 1
-            ? $"Frost risk in {coldest.Place}"
-            : $"Frost risk in {frostPlaces.Count} places";
+            ? ServerText.Format(lang, "alerts.climate.frostTitleOne", ("place", coldest.Place))
+            : ServerText.Plural(lang, "alerts.climate.frostTitleMany", frostPlaces.Count);
         var why = frostPlaces.Count == 1
-            ? $"{coldest.Place} is at {TemperatureText(coldest.Temperature!.Value)}, recorded {Age(now, coldest.TakenAt)}. Check heaters and fleece."
-            : $"{JoinNames([.. frostPlaces.Select(place => place.Place)], "other place", "other places")} are at or below 2 °C, with {coldest.Place} coldest at {TemperatureText(coldest.Temperature!.Value)}, recorded {Age(now, coldest.TakenAt)}. Check heaters and fleece.";
+            ? ServerText.Format(lang, "alerts.climate.frostWhyOne",
+                ("place", coldest.Place),
+                ("temp", AppLanguage.FormatTemperature(coldest.Temperature!.Value, lang)),
+                ("age", Age(now, coldest.TakenAt, lang)))
+            : ServerText.Format(lang, "alerts.climate.frostWhyMany",
+                ("places", ServerText.JoinNames(lang, [.. frostPlaces.Select(place => place.Place)], "alerts.climate.otherPlace")),
+                ("coldest", coldest.Place),
+                ("temp", AppLanguage.FormatTemperature(coldest.Temperature!.Value, lang)),
+                ("age", Age(now, coldest.TakenAt, lang)));
         return new Alert("ClimateFrost", title, why, "climate", frostPlaces.Count, "Problem");
     }
 
-    private static Alert? ClimateHotAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince)
+    private static Alert? ClimateHotAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset recentSince, string lang)
     {
         var hotPlaces = active
             .Where(sensor => sensor.TakenAt >= recentSince && sensor.Temperature is >= HighTemperatureC)
@@ -636,20 +687,27 @@ internal static class AlertEndpoints
 
         var hottest = hotPlaces[0];
         var title = hotPlaces.Count == 1
-            ? $"High temperature in {hottest.Place}"
-            : $"High temperature in {hotPlaces.Count} places";
+            ? ServerText.Format(lang, "alerts.climate.hotTitleOne", ("place", hottest.Place))
+            : ServerText.Plural(lang, "alerts.climate.hotTitleMany", hotPlaces.Count);
         var why = hotPlaces.Count == 1
-            ? $"{hottest.Place} reached {TemperatureText(hottest.Temperature!.Value)}, recorded {Age(now, hottest.TakenAt)}. Check vents and watering."
-            : $"{JoinNames([.. hotPlaces.Select(place => place.Place)], "other place", "other places")} reached 38 °C or above, with {hottest.Place} hottest at {TemperatureText(hottest.Temperature!.Value)}, recorded {Age(now, hottest.TakenAt)}. Check vents and watering.";
+            ? ServerText.Format(lang, "alerts.climate.hotWhyOne",
+                ("place", hottest.Place),
+                ("temp", AppLanguage.FormatTemperature(hottest.Temperature!.Value, lang)),
+                ("age", Age(now, hottest.TakenAt, lang)))
+            : ServerText.Format(lang, "alerts.climate.hotWhyMany",
+                ("places", ServerText.JoinNames(lang, [.. hotPlaces.Select(place => place.Place)], "alerts.climate.otherPlace")),
+                ("hottest", hottest.Place),
+                ("temp", AppLanguage.FormatTemperature(hottest.Temperature!.Value, lang)),
+                ("age", Age(now, hottest.TakenAt, lang)));
         return new Alert("ClimateHot", title, why, "climate", hotPlaces.Count, "Soon");
     }
 
-    private static Alert? ClimateStaleAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset staleBefore)
+    private static Alert? ClimateStaleAlert(List<SensorStatus> active, DateTimeOffset now, DateTimeOffset staleBefore, string lang)
     {
         var staleSensors = active
             .Where(sensor => sensor.TakenAt < staleBefore)
             .OrderBy(sensor => sensor.TakenAt)
-            .ThenBy(SensorLabel, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(sensor => SensorLabel(sensor, lang), StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (staleSensors.Count == 0)
         {
@@ -657,52 +715,46 @@ internal static class AlertEndpoints
         }
 
         var oldest = staleSensors[0];
-        var title = staleSensors.Count == 1
-            ? "1 climate sensor hasn't reported"
-            : $"{staleSensors.Count} climate sensors haven't reported";
+        var title = ServerText.Plural(lang, "alerts.climate.staleTitle", staleSensors.Count);
         var why = staleSensors.Count == 1
-            ? $"{SensorLabel(oldest)} last sent a reading {Age(now, oldest.TakenAt)}. Check its power and connection."
-            : $"{JoinNames([.. staleSensors.Select(SensorLabel)], "other sensor", "other sensors")} haven't sent a reading in over {ClimateStaleHours} hours, with {SensorLabel(oldest)} last heard from {Age(now, oldest.TakenAt)}. Check their power and connections.";
+            ? ServerText.Format(lang, "alerts.climate.staleWhyOne",
+                ("sensor", SensorLabel(oldest, lang)),
+                ("age", Age(now, oldest.TakenAt, lang)))
+            : ServerText.Format(lang, "alerts.climate.staleWhyMany",
+                ("sensors", ServerText.JoinNames(lang, [.. staleSensors.Select(s => SensorLabel(s, lang))], "alerts.climate.otherSensor")),
+                ("hours", ClimateStaleHours),
+                ("oldest", SensorLabel(oldest, lang)),
+                ("age", Age(now, oldest.TakenAt, lang)));
         return new Alert("ClimateStale", title, why, "climate", staleSensors.Count, "Soon");
     }
 
-    private static string SensorLabel(SensorStatus sensor) =>
+    private static string SensorLabel(SensorStatus sensor, string lang) =>
         string.Equals(sensor.SensorName, sensor.Place, StringComparison.OrdinalIgnoreCase)
             ? sensor.SensorName
-            : $"{sensor.SensorName} in {sensor.Place}";
+            : ServerText.Format(lang, "alerts.climate.sensorInPlace", ("sensor", sensor.SensorName), ("place", sensor.Place));
 
-    private static string TemperatureText(decimal celsius) =>
-        $"{celsius.ToString("0.0", CultureInfo.GetCultureInfo("en-GB"))} °C";
-
-    private static string Age(DateTimeOffset now, DateTimeOffset when)
+    private static string Age(DateTimeOffset now, DateTimeOffset when, string lang)
     {
         var elapsed = now - when;
         if (elapsed < TimeSpan.FromMinutes(1))
         {
-            return "just now";
+            return ServerText.Get(lang, "age.justNow");
         }
 
         if (elapsed < TimeSpan.FromHours(1))
         {
-            return $"{Plural((int)Math.Floor(elapsed.TotalMinutes), "minute", "minutes")} ago";
+            return ServerText.Plural(lang, "age.minutesAgo", (int)Math.Floor(elapsed.TotalMinutes));
         }
 
         if (elapsed < TimeSpan.FromDays(1))
         {
-            return $"{Plural((int)Math.Floor(elapsed.TotalHours), "hour", "hours")} ago";
+            return ServerText.Plural(lang, "age.hoursAgo", (int)Math.Floor(elapsed.TotalHours));
         }
 
-        return $"{Plural((int)Math.Floor(elapsed.TotalDays), "day", "days")} ago";
+        return ServerText.Plural(lang, "age.daysAgo", (int)Math.Floor(elapsed.TotalDays));
     }
 
-    private static string JoinNames(List<string> names, string otherOne, string otherMany) => names.Count switch
-    {
-        0 => "",
-        1 => names[0],
-        2 => $"{names[0]} and {names[1]}",
-        3 => $"{names[0]}, {names[1]} and {names[2]}",
-        _ => $"{names[0]}, {names[1]} and {Plural(names.Count - 2, otherOne, otherMany)}",
-    };
+    private sealed record LatestSensorReading(Guid SensorId, DateTimeOffset TakenAt, decimal? Temperature);
 
     private sealed record SensorStatus(string SensorName, Guid LocationId, string Place, DateTimeOffset TakenAt, decimal? Temperature);
 

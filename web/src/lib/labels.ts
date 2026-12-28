@@ -1,4 +1,5 @@
 import type { Schemas } from "./types";
+import { formatList, i18n } from "./i18n";
 
 export type LabelKind = Schemas["LabelKind"];
 export type LabelStyle = Schemas["LabelStyle"];
@@ -32,11 +33,21 @@ export const defaultFieldOrder: LabelFieldKey[] = [
 ];
 
 export const fieldLabels: Record<LabelFieldKey, string> = {
-  plant: "Plant name",
-  botanical: "Latin name",
-  care: "Care notes (sun, water, hardiness)",
-  price: "Price",
-  nursery: "Nursery name",
+  get plant() {
+    return i18n.m.settings.labels.plantName;
+  },
+  get botanical() {
+    return i18n.m.settings.labels.latinName;
+  },
+  get care() {
+    return i18n.m.settings.labels.careNotesSunWaterHardiness;
+  },
+  get price() {
+    return i18n.m.settings.labels.price;
+  },
+  get nursery() {
+    return i18n.m.settings.labels.nurseryName;
+  },
 };
 
 /**
@@ -56,14 +67,26 @@ export const kindsOfLabel: {
 }[] = [
   {
     kind: "PlantLabel",
-    label: "Plant label",
-    use: "Sticks on the pot or pokes into the compost for customers to read, with the name and price.",
+    get label() {
+      return i18n.m.settings.labels.plantLabel;
+    },
+    get use() {
+      return i18n.m.settings.labels.sticksOnThePotOrPokes;
+    },
     sizes: [
-      { width: 51, height: 34, note: "Bluepoint pot sticker" },
+      {
+        width: 51,
+        height: 34,
+        get note() {
+          return i18n.m.settings.labels.bluepointPotSticker;
+        },
+      },
       {
         width: 98,
         height: 25,
-        note: "Bluepoint stick-in tag",
+        get note() {
+          return i18n.m.settings.labels.bluepointStickInTag;
+        },
         defaultMargins: { right: 25 },
       },
       { width: 50, height: 25 },
@@ -72,103 +95,245 @@ export const kindsOfLabel: {
       { width: 100, height: 50 },
     ],
     switches: [
-      { key: "showBotanical", label: "Latin name" },
-      { key: "showPrice", label: "Price" },
-      { key: "showCare", label: "Care (sun, water, hardiness)" },
-      { key: "showLogo", label: "Logo" },
-      { key: "showNurseryName", label: "Nursery name" },
+      {
+        key: "showBotanical",
+        get label() {
+          return i18n.m.settings.labels.latinName;
+        },
+      },
+      {
+        key: "showPrice",
+        get label() {
+          return i18n.m.settings.labels.price;
+        },
+      },
+      {
+        key: "showCare",
+        get label() {
+          return i18n.m.settings.labels.careSunWaterHardiness;
+        },
+      },
+      {
+        key: "showLogo",
+        get label() {
+          return i18n.m.settings.labels.logo;
+        },
+      },
+      {
+        key: "showNurseryName",
+        get label() {
+          return i18n.m.settings.labels.nurseryName;
+        },
+      },
     ],
     reorderableFields: ["plant", "botanical", "care", "price", "nursery"],
   },
   {
     kind: "BenchCard",
-    label: "Bench card",
-    use: "Stands on the sales bench to be read from a step away, showing how to grow the plant and every pot price.",
+    get label() {
+      return i18n.m.settings.labels.benchCard;
+    },
+    get use() {
+      return i18n.m.settings.labels.standsOnTheSalesBenchTo;
+    },
     sizes: [
       { width: 100, height: 150 },
-      { width: 100, height: 149, note: "Bluepoint wide sticker" },
+      {
+        width: 100,
+        height: 149,
+        get note() {
+          return i18n.m.settings.labels.bluepointWideSticker;
+        },
+      },
       { width: 100, height: 100 },
       { width: 100, height: 75 },
       { width: 100, height: 50 },
     ],
     switches: [
-      { key: "showBotanical", label: "Latin name" },
-      { key: "showPrice", label: "Prices" },
-      { key: "showCare", label: "Care (sun, water, hardiness)" },
-      { key: "showLogo", label: "Logo" },
-      { key: "showNurseryName", label: "Nursery name" },
+      {
+        key: "showBotanical",
+        get label() {
+          return i18n.m.settings.labels.latinName;
+        },
+      },
+      {
+        key: "showPrice",
+        get label() {
+          return i18n.m.settings.labels.prices;
+        },
+      },
+      {
+        key: "showCare",
+        get label() {
+          return i18n.m.settings.labels.careSunWaterHardiness;
+        },
+      },
+      {
+        key: "showLogo",
+        get label() {
+          return i18n.m.settings.labels.logo;
+        },
+      },
+      {
+        key: "showNurseryName",
+        get label() {
+          return i18n.m.settings.labels.nurseryName;
+        },
+      },
     ],
     reorderableFields: ["plant", "botanical", "care"],
   },
   {
     kind: "ContainerLabel",
-    label: "Tray label",
-    use: "Goes on a tray or pot group so staff can scan it when recording work.",
+    get label() {
+      return i18n.m.settings.labels.trayLabel;
+    },
+    get use() {
+      return i18n.m.settings.labels.goesOnATrayOrPot;
+    },
     sizes: [
-      { width: 51, height: 34, note: "Bluepoint pot sticker" },
+      {
+        width: 51,
+        height: 34,
+        get note() {
+          return i18n.m.settings.labels.bluepointPotSticker;
+        },
+      },
       { width: 50, height: 25 },
       { width: 57, height: 32 },
       { width: 76, height: 51 },
       { width: 100, height: 50 },
     ],
     switches: [
-      { key: "showBotanical", label: "Latin name" },
-      { key: "showLogo", label: "Logo" },
-      { key: "showNurseryName", label: "Nursery name" },
+      {
+        key: "showBotanical",
+        get label() {
+          return i18n.m.settings.labels.latinName;
+        },
+      },
+      {
+        key: "showLogo",
+        get label() {
+          return i18n.m.settings.labels.logo;
+        },
+      },
+      {
+        key: "showNurseryName",
+        get label() {
+          return i18n.m.settings.labels.nurseryName;
+        },
+      },
     ],
   },
   {
     kind: "PlaceLabel",
-    label: "Place label",
-    use: "Goes on a bench, tunnel or bed so staff can scan it when moving trays.",
+    get label() {
+      return i18n.m.settings.labels.placeLabel;
+    },
+    get use() {
+      return i18n.m.settings.labels.goesOnABenchTunnelOr;
+    },
     sizes: [
       { width: 100, height: 150 },
-      { width: 100, height: 149, note: "Bluepoint wide sticker" },
+      {
+        width: 100,
+        height: 149,
+        get note() {
+          return i18n.m.settings.labels.bluepointWideSticker;
+        },
+      },
       { width: 100, height: 50 },
       { width: 76, height: 51 },
       { width: 51, height: 34 },
       { width: 50, height: 25 },
     ],
     switches: [
-      { key: "showLogo", label: "Logo" },
-      { key: "showNurseryName", label: "Nursery name" },
+      {
+        key: "showLogo",
+        get label() {
+          return i18n.m.settings.labels.logo;
+        },
+      },
+      {
+        key: "showNurseryName",
+        get label() {
+          return i18n.m.settings.labels.nurseryName;
+        },
+      },
     ],
   },
   {
     kind: "PlantPassport",
-    label: "Plant passport",
-    use: "The single-batch UK Plant Passport the nursery issues. Parts A to E sit in their own border.",
+    get label() {
+      return i18n.m.settings.labels.plantPassport;
+    },
+    get use() {
+      return i18n.m.settings.labels.theSingleBatchUkPlantPassport;
+    },
     sizes: [
-      { width: 51, height: 34, note: "Bluepoint pot sticker" },
+      {
+        width: 51,
+        height: 34,
+        get note() {
+          return i18n.m.settings.labels.bluepointPotSticker;
+        },
+      },
       { width: 50, height: 25 },
       { width: 57, height: 32 },
       { width: 76, height: 51 },
     ],
     switches: [],
-    lockedNotice:
-      "The UK Plant Passport layout is fixed by APHA rules, so Parts A to E stay clear and separate from marketing text.",
+    get lockedNotice() {
+      return i18n.m.settings.labels.theUkPlantPassportLayoutIs;
+    },
   },
   {
     kind: "PackagePassport",
-    label: "Package passport",
-    use: "Prints on a consignment box or trolley as a multi-line UK Plant Passport.",
+    get label() {
+      return i18n.m.settings.printing.packagePassport;
+    },
+    get use() {
+      return i18n.m.settings.labels.printsOnAConsignmentBoxOr;
+    },
     sizes: [
       { width: 100, height: 150 },
-      { width: 100, height: 149, note: "Bluepoint wide sticker" },
+      {
+        width: 100,
+        height: 149,
+        get note() {
+          return i18n.m.settings.labels.bluepointWideSticker;
+        },
+      },
       { width: 100, height: 100 },
     ],
     switches: [],
     allowsSafeMargins: false,
-    lockedNotice:
-      "The package passport layout is fixed by APHA rules. If a package needs several pages, Hortiplanner opens the full PDF so nothing is missed.",
+    get lockedNotice() {
+      return i18n.m.settings.labels.thePackagePassportLayoutIsFixed;
+    },
   },
 ];
 
 /** The text sizes, in the words the owner sees. */
 export const textSizes: { layout: LabelStyle["layout"]; label: string }[] = [
-  { layout: "Compact", label: "Small" },
-  { layout: "Standard", label: "Medium" },
-  { layout: "Large", label: "Large" },
+  {
+    layout: "Compact",
+    get label() {
+      return i18n.m.settings.labels.small;
+    },
+  },
+  {
+    layout: "Standard",
+    get label() {
+      return i18n.m.settings.labels.medium;
+    },
+  },
+  {
+    layout: "Large",
+    get label() {
+      return i18n.m.settings.labels.large;
+    },
+  },
 ];
 
 export const smallestSize = 15;
@@ -179,7 +344,10 @@ export const smallestPrintable = 15;
 export const widestPrint = 104;
 
 export function sizeLabel(size: LabelSize): string {
-  return `${size.width} × ${size.height} mm`;
+  return i18n.t(i18n.m.settings.labels.mm, {
+    width: size.width,
+    height: size.height,
+  });
 }
 
 export function normalizeFieldOrder(
@@ -257,7 +425,10 @@ export function sizeAdvice(
 
   if (outside(size.width) || outside(size.height)) {
     return {
-      problem: `Width and height must each be between ${smallestSize} and ${largestSize} mm.`,
+      problem: i18n.t(i18n.m.settings.labels.widthAndHeightMustEachBe, {
+        smallestSize,
+        largestSize,
+      }),
       warning: "",
     };
   }
@@ -276,7 +447,9 @@ export function sizeAdvice(
     size.height - top - bottom < smallestPrintable
   ) {
     return {
-      problem: `The blank edges must leave at least ${smallestPrintable} × ${smallestPrintable} mm to print on.`,
+      problem: i18n.t(i18n.m.settings.labels.theBlankEdgesMustLeaveAt, {
+        smallestPrintable,
+      }),
       warning: "",
     };
   }
@@ -285,7 +458,10 @@ export function sizeAdvice(
     problem: "",
     warning:
       size.width > widestPrint
-        ? `Most 4-inch label printers print ${widestPrint} mm wide at most, so the edges of a ${size.width} mm label would be cut off.`
+        ? i18n.t(i18n.m.settings.labels.most4InchLabelPrintersPrint, {
+            widestPrint,
+            width: size.width,
+          })
         : "",
   };
 }
@@ -297,18 +473,21 @@ export function describeMargins(margins: {
   top?: number;
   bottom?: number;
 }): string {
-  const edges = [
-    ["on the left", margins.left ?? 0],
-    ["on the right", margins.right ?? 0],
-    ["at the top", margins.top ?? 0],
-    ["at the bottom", margins.bottom ?? 0],
-  ] as const;
-  const blank = edges
-    .filter(([, mm]) => mm > 0)
-    .map(([edge, mm]) => `${mm} mm ${edge}`);
+  const blank = [
+    (margins.left ?? 0) > 0 &&
+      i18n.t(i18n.m.settings.labels.mmOnTheLeft, { left: margins.left }),
+    (margins.right ?? 0) > 0 &&
+      i18n.t(i18n.m.settings.labels.mmOnTheRight, { right: margins.right }),
+    (margins.top ?? 0) > 0 &&
+      i18n.t(i18n.m.settings.labels.mmAtTheTop, { top: margins.top }),
+    (margins.bottom ?? 0) > 0 &&
+      i18n.t(i18n.m.settings.labels.mmAtTheBottom, { bottom: margins.bottom }),
+  ].filter((edge) => edge !== false);
   return blank.length > 0
-    ? `Left blank: ${new Intl.ListFormat("en-GB").format(blank)}.`
-    : "No edges are left blank.";
+    ? i18n.t(i18n.m.settings.labels.leftBlank, {
+        blank: formatList(blank, i18n.locale),
+      })
+    : i18n.m.settings.labels.noEdgesAreLeftBlank;
 }
 
 export type VisualStockForm = "SelfAdhesive" | "StickIn" | "LoopLock" | "Card";
@@ -367,7 +546,11 @@ export function labelDensityAdvice(
       printableWidthMm,
       printableHeightMm,
       level: "tight",
-      message: `${printableWidthMm} × ${printableHeightMm} mm is tight for ${enabledCount} lines. Long names shrink to fit, or you can hide a field or choose Small text for bolder print.`,
+      message: i18n.t(i18n.m.settings.labels.mmIsTightForLinesLong, {
+        printableWidthMm,
+        printableHeightMm,
+        enabledCount,
+      }),
     };
   }
 
@@ -375,7 +558,11 @@ export function labelDensityAdvice(
     printableWidthMm,
     printableHeightMm,
     level: "good",
-    message: `${printableWidthMm} × ${printableHeightMm} mm leaves plenty of room for ${enabledCount} ${enabledCount === 1 ? "line" : "lines"}.`,
+    message: i18n.plural(
+      i18n.m.settings.labels.mmLeavesPlentyOfRoomFor,
+      enabledCount,
+      { printableWidthMm, printableHeightMm },
+    ),
   };
 }
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { issueHint, passportProblems } from "./passports";
+import {
+  certificateChangeWords,
+  certificateProblem,
+  issueHint,
+  passportProblems,
+} from "./passports";
 
 describe("passportProblems", () => {
   it("explains each refusal", () => {
@@ -10,6 +15,35 @@ describe("passportProblems", () => {
     expect(passportProblems(409, "TooMany")).toMatch(/that many/);
     expect(passportProblems(409, "Changed")).toMatch(/Part D has changed/);
     expect(passportProblems(400)).toMatch(/where the plants are going/);
+    expect(passportProblems(409, "AlreadySent")).toMatch(
+      /These plants never went/,
+    );
+  });
+});
+
+describe("phytosanitary certificates", () => {
+  it("explains why one wasn't saved", () => {
+    expect(certificateProblem(400)).toMatch(/number and date/);
+    expect(certificateProblem(409, "ReasonNeeded")).toMatch(
+      /already recorded here/,
+    );
+    expect(certificateProblem(409, "NoCertificate")).toMatch(
+      /already been removed/,
+    );
+  });
+
+  it("says who changed one, and why", () => {
+    const words = certificateChangeWords({
+      previousNumber: "NL-1",
+      previousDate: null,
+      newNumber: null,
+      newDate: null,
+      reason: "Wrong packet",
+      changedAt: "2026-12-20T10:00:00Z",
+      changedBy: null,
+    });
+    expect(words).toMatch(/^Someone removed certificate NL-1, /);
+    expect(words).toMatch(/Reason: Wrong packet$/);
   });
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n } from "../../lib/i18n";
   import { dismissKeptNotice, keptNoticeSeen } from "./askKept";
 
   // Says once, on the page or in the panel, whichever a person opens first, that their conversations are kept.
@@ -26,11 +27,10 @@
 {#if !seen}
   <div class="card stack tight ask-notice">
     <p>
-      Hortiplanner now keeps your conversations so you can come back to them.
-      Only you can open them, and you can delete them whenever you like.
+      {i18n.m.ask.keptNoticeBody}
     </p>
     <div class="row">
-      <button onclick={understood}>I understand</button>
+      <button onclick={understood}>{i18n.m.ask.keptNoticeUnderstand}</button>
       <button
         class="secondary"
         class:mobile-only={moreOnPhonesOnly}
@@ -39,7 +39,7 @@
           onMore();
         }}
       >
-        What is sent and what is kept
+        {i18n.m.ask.whatIsSentAndKept}
       </button>
     </div>
   </div>

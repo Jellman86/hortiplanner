@@ -1,51 +1,92 @@
 <script lang="ts">
-  import { currentAppIconSrc } from "../lib/appIcon.svelte";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import AppLogo from "./AppLogo.svelte";
   import { api } from "../api/client";
+  import { readProblemDetail } from "../lib/credentialCheck";
+  import { i18n } from "../lib/i18n";
   import { createPasskey, passkeyProblem } from "../lib/passkey";
+  import LanguagePicker from "./LanguagePicker.svelte";
 
-  let { onDone }: { onDone: () => void } = $props();
+  let {
+    onDone,
+    setupCodeConfigured = true,
+  }: { onDone: () => void; setupCodeConfigured?: boolean } = $props();
+
+  const setupGuide =
+    "https://github.com/Jellman86/hortiplanner/blob/main/docs/setup/getting-started.md";
 
   let token = $state("");
   let name = $state("");
   let password = $state("");
   let problem = $state("");
-  let busy = $state(false);
+  // Setting up can take a while on a small server, so the button that was pressed says what's happening.
+  let busyWith = $state<"password" | "passkey" | null>(null);
+  const busy = $derived(busyWith !== null);
 
-  async function during(work: () => Promise<void>) {
-    busy = true;
+  async function during(
+    way: "password" | "passkey",
+    work: () => Promise<void>,
+  ) {
+    busyWith = way;
     problem = "";
 
     try {
       await work();
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
-      busy = false;
+      busyWith = null;
     }
+  }
+
+  function forbiddenMessage(error: unknown): string {
+    const code =
+      typeof error === "object" && error !== null && "problem" in error
+        ? String((error as { problem?: unknown }).problem ?? "")
+        : typeof error === "string"
+          ? (() => {
+              try {
+                const parsed = JSON.parse(error) as { problem?: unknown };
+                return String(parsed?.problem ?? "");
+              } catch {
+                return "";
+              }
+            })()
+          : "";
+    if (code === "SetupCodeNotSet" || !setupCodeConfigured) {
+      return i18n.m.auth.setup.missingCode;
+    }
+    if (code === "SetupClosed") {
+      return i18n.m.auth.setup.alreadySetUp;
+    }
+    return i18n.m.auth.setup.wrongSetupCode;
   }
 
   const useAPassword = (event: SubmitEvent) => {
     event.preventDefault();
 
-    return during(async () => {
-      const { response } = await api.POST("/api/setup/complete-with-password", {
-        body: { token, name, password },
-      });
+    return during("password", async () => {
+      const { response, error } = await api.POST(
+        "/api/setup/complete-with-password",
+        {
+          body: { token, name, password },
+        },
+      );
 
       if (response.ok) {
         onDone();
       } else {
         problem =
           response.status === 403
-            ? "That setup code isn't right."
-            : "Please enter your name and a password of at least 8 characters.";
+            ? forbiddenMessage(error)
+            : (readProblemDetail(error) ??
+              i18n.m.auth.setup.enterNameAndPassword);
       }
     });
   };
 
   const useAPasskey = () =>
-    during(async () => {
+    during("passkey", async () => {
       const options = await api.POST("/api/setup/passkey-options", {
         body: { token, name },
         parseAs: "text",
@@ -54,8 +95,8 @@
       if (!options.response.ok) {
         problem =
           options.response.status === 403
-            ? "That setup code isn't right."
-            : "Please enter your name.";
+            ? forbiddenMessage(options.error)
+            : i18n.m.auth.setup.enterName;
         return;
       }
 
@@ -68,37 +109,60 @@
         return;
       }
 
-      const { response } = await api.POST("/api/setup/complete", {
+      const { response, error } = await api.POST("/api/setup/complete", {
         body: { token, credential: credential as never },
       });
 
       if (response.ok) {
         onDone();
       } else {
-        problem = "Setup didn't finish. Please try again.";
+        problem =
+          response.status === 403
+            ? forbiddenMessage(error)
+            : i18n.m.auth.setup.didntFinish;
       }
     });
 </script>
 
 <main>
-  <img class="hero-logo" src={currentAppIconSrc()} alt="" />
-  <h1>Set up Hortiplanner</h1>
-  <p>
-    You'll be the owner. Choose a password, or save a passkey on this phone or
-    computer.
-  </p>
+  <LanguagePicker compact />
+  <AppLogo class="hero-logo" size={96} />
+  <h1>{i18n.m.auth.setup.heading}</h1>
+  <p>{i18n.m.auth.setup.intro}</p>
+  <p class="muted">{i18n.m.auth.setup.rulesNote}</p>
+
+  {#if !setupCodeConfigured}
+    <p class="problem" role="alert">{i18n.m.auth.setup.missingCode}</p>
+    <a
+      class="button secondary"
+      href={setupGuide}
+      target="_blank"
+      rel="noopener"
+    >
+      <ExternalLink size={18} aria-hidden="true" />
+      {i18n.m.auth.setup.openSetupGuide}
+    </a>
+  {/if}
 
   <form class="stack" onsubmit={useAPassword}>
     <label>
-      Setup code
-      <input bind:value={token} autocomplete="off" required />
+      {i18n.m.auth.setup.setupCodeLabel}
+      <input
+        bind:value={token}
+        autocomplete="off"
+        required
+        aria-describedby="setup-code-hint"
+      />
+      <small id="setup-code-hint" class="muted">
+        {i18n.m.auth.setup.setupCodeHint}
+      </small>
     </label>
     <label>
-      Your name
+      {i18n.m.auth.setup.yourNameLabel}
       <input bind:value={name} autocomplete="name" required />
     </label>
     <label>
-      Password (at least 8 characters)
+      {i18n.m.auth.setup.passwordLabel}
       <input
         type="password"
         bind:value={password}
@@ -108,14 +172,26 @@
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-    <button type="submit" disabled={busy}>Use this password</button>
+    <button type="submit" disabled={busy || !setupCodeConfigured}>
+      {busyWith === "password"
+        ? i18n.m.common.saving
+        : i18n.m.auth.setup.usePasswordButton}
+    </button>
     <button
       type="button"
       class="secondary"
-      disabled={busy}
+      disabled={busy || !setupCodeConfigured}
       onclick={useAPasskey}
     >
-      Create my passkey
+      {busyWith === "passkey"
+        ? i18n.m.common.saving
+        : i18n.m.auth.setup.createPasskeyButton}
     </button>
   </form>
 </main>
+
+<style>
+  label small {
+    font-weight: 400;
+  }
+</style>

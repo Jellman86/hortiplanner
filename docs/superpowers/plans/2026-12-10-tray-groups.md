@@ -1,5 +1,7 @@
 # Seed trays and module trays Implementation Plan
 
+> **Status: Historical (implemented in `v0.2.0`).** Unchecked boxes below reflect the original plan document, not open work. See [docs/spec.md](../../spec.md) for current behaviour.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A tray container records how many physical trays it spans and, for module trays, how many cells each has, set when a batch is started or plants are pricked out or potted on into a tray.

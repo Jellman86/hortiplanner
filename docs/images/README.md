@@ -1,41 +1,40 @@
-# Documentation screenshots
+# Pictures for the guides
 
-All screenshots in this directory are captured from the running Hortiplanner web application against a throwaway PostgreSQL 18 container seeded only with Hortiplanner's built-in example data (`Demo__Enabled=true`) and three synthetic example seed stock entries. No real nursery, customer, or supplier records are used.
+The guides use every picture in this folder. They're taken from the real app, running on a throwaway database with made-up example records. Never put a real nursery's records in a picture.
 
-## Regenerating screenshots
+The `mobile-review/` folder is different. It holds seven early design drawings for an [old plan](../superpowers/plans/2026-12-22-nursery-workflows.md), not pictures of the app.
 
-Prerequisites: Docker (or Colima on macOS), `.NET 10 SDK`, Node 26, and Playwright Chromium.
+## Take the pictures again
 
-From the repository root:
+Do this whenever a screen in one of the pictures changes. You need Docker, the .NET 10 SDK, Node 26 and Typst.
+
+From the main folder of the repository:
 
 ```sh
 npm --prefix web ci
 npm --prefix web run build
-npx --prefix web playwright install chromium
+npm --prefix web exec playwright install chromium
 npm --prefix web run docs:screenshots
 ```
 
-The capture script ([web/scripts/capture-docs.mjs](../../web/scripts/capture-docs.mjs)):
+[capture-docs.mjs](../../web/scripts/capture-docs.mjs) starts its own database and its own copy of Hortiplanner, sets up an invented nursery, takes the pictures, then removes everything it started. It stops with an error if the dark picture isn't dark. It uses ports 55439 and 5209. Set `DOCS_DB_PORT` or `DOCS_PORT` to use others.
 
-1. Starts a throwaway `postgres:18.6-alpine` container on port `55439` (override with `DOCS_DB_PORT`).
-2. Starts `Hortiplanner.Api` on `http://localhost:5209` (override with `DOCS_PORT`) with `Demo__Enabled=true` and `Species__Online=false`.
-3. Completes initial owner setup as `Sam Fielding`, loads the built-in example data, and adds three example seed stock records.
-4. Captures desktop (`1440 x 900`, 2x scale) and phone (`390 x 920` / `390 x 844`, 2x scale) screenshots with reduced motion enabled and cleans up both the API server and database container on exit.
+Look at each picture before you commit it.
 
-## Captured screens
+## The pictures
 
-| File | Screen | Viewport |
+Computer pictures are 1440 by 900, and phone pictures are 390 by 844. All are saved at twice that size.
+
+| Picture | What it shows | Used in |
 | --- | --- | --- |
-| `record-work-desktop-light.png` | **Record work** home screen (light theme) | 1440 x 900 |
-| `record-work-desktop-dark.png` | **Record work** home screen (dark theme) | 1440 x 900 |
-| `production-desktop-light.png` | **Production** stage filters and tray table | 1440 x 900 |
-| `tray-desktop-light.png` | Tabbed tray view (**Overview** on desktop) | 1440 x 900 |
-| `tray-phone-light.png` | Phone tray view with **Likely next step** and **More actions** | 390 x 920 |
-| `edit-batch-phone-light.png` | 4-step **Edit batch** mobile wizard | 390 x 844 |
-| `purchases-desktop-light.png` | **Purchases** list with supplier badges and filters | 1440 x 900 |
-| `purchase-detail-desktop-light.png` | Tabbed **Purchase details** (**Overview** and **Invoice**) | 1440 x 900 |
-| `seed-stock-desktop-light.png` | **Seed stock** ledger with remaining balances | 1440 x 900 |
-| `trace-batch-desktop-light.png` | **Trace a batch** lineage and cost report | 1440 x 900 |
-| `plant-health-register-desktop-light.png` | **Plant health register** with CSV exports | 1440 x 900 |
-| `figures-desktop-light.png` | **Figures** summary and per-plant table | 1440 x 900 |
-| `settings-account-desktop-light.png` | **Settings** > **My account** with appearance and 10 botanical app icons | 1440 x 900 |
+| `record-work-desktop-light.png`, `record-work-desktop-dark.png` | The first screen on a computer | README and the list of guides |
+| `get-ready-desktop-light.png` | The **Get your nursery ready** card | Getting started |
+| `record-work-phone-light.png` | The first screen on a phone | Everyday work |
+| `tray-phone-light.png` | A tray's page on a phone | Everyday work |
+| `production-desktop-light.png` | **Production** as a table | Everyday work |
+| `needs-a-look-desktop-light.png` | The list behind the bell | Running the nursery |
+| `supplier-invoice-desktop-light.png` | One supplier's invoice | Buying and the Seed store |
+| `seed-store-desktop-light.png` | The **Seed store** | Buying and the Seed store |
+| `where-we-stand-desktop-light.png` | **Where we stand** | Plant passports and plant health |
+| `print-labels-desktop-light.png` | **Print labels on A4** | Printing labels, and what plants cost |
+| `money-desktop-light.png` | **Money** | Selling and money |

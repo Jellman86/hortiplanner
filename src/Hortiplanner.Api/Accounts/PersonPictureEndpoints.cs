@@ -24,7 +24,7 @@ internal static partial class PersonPictureEndpoints
 
     public static void MapPersonPictureEndpoints(this IEndpointRouteBuilder app)
     {
-        // The sign-in screen shows names before anyone signs in, on the private network, so pictures are shown too.
+        // Pictures are shown to signed-in sessions, recognised devices, bench stations, and open/name-tap sign-in.
         app.MapGet("/api/people/{id:guid}/picture", GetAsync).AllowAnonymous();
 
         var own = app.MapGroup("/api/account/picture").AddEndpointFilter<OwnSettingsFilter>();
@@ -43,8 +43,19 @@ internal static partial class PersonPictureEndpoints
 
     private static Guid Me(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    private static async Task<IResult> GetAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(
+        Guid id,
+        HttpContext context,
+        HortiplannerDbContext db,
+        RecognisedDevice recognised,
+        CancellationToken cancellationToken)
     {
+        var level = (await db.GetNurserySettingsAsync(cancellationToken)).SignInLevel;
+        if (!await recognised.CanSeePeopleAsync(context, db, level, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
         var picture = await db.PersonPictures.AsNoTracking()
             .Where(picture => picture.UserId == id
                 && db.Users.Any(user => user.Id == id && user.ArchivedAt == null && !user.IsTeamAccount))

@@ -23,7 +23,9 @@ public sealed class AccountTests(PostgresFixture database)
         await using var app = await CreateAppAsync();
         using var client = Client(app);
 
-        Assert.True(await NeedsSetupAsync(client));
+        var status = await client.GetFromJsonAsync<JsonElement>(Route("/api/setup/status"), Cancellation);
+        Assert.True(status.GetProperty("needsSetup").GetBoolean());
+        Assert.True(status.GetProperty("setupCodeConfigured").GetBoolean());
     }
 
     [Fact]
@@ -96,6 +98,8 @@ public sealed class AccountTests(PostgresFixture database)
             Cancellation);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        Assert.Equal("WrongSetupCode", body.GetProperty("problem").GetString());
     }
 
     [Fact]
@@ -118,12 +122,18 @@ public sealed class AccountTests(PostgresFixture database)
         await using var app = await CreateAppAsync(setupToken: null);
         using var client = Client(app);
 
+        var status = await client.GetFromJsonAsync<JsonElement>(Route("/api/setup/status"), Cancellation);
+        Assert.True(status.GetProperty("needsSetup").GetBoolean());
+        Assert.False(status.GetProperty("setupCodeConfigured").GetBoolean());
+
         using var response = await client.PostAsJsonAsync(
             Route("/api/setup/passkey-options"),
             new { token = string.Empty, name = "Intruder" },
             Cancellation);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        Assert.Equal("SetupCodeNotSet", body.GetProperty("problem").GetString());
     }
 
     [Fact]
@@ -134,12 +144,18 @@ public sealed class AccountTests(PostgresFixture database)
         using var authenticator = new TestAuthenticator();
         await SetUpOwnerAsync(client, authenticator);
 
+        var status = await client.GetFromJsonAsync<JsonElement>(Route("/api/setup/status"), Cancellation);
+        Assert.False(status.GetProperty("needsSetup").GetBoolean());
+        Assert.False(status.GetProperty("setupCodeConfigured").GetBoolean());
+
         using var response = await client.PostAsJsonAsync(
             Route("/api/setup/passkey-options"),
             new { token = SetupToken, name = "Second owner" },
             Cancellation);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        Assert.Equal("SetupClosed", body.GetProperty("problem").GetString());
     }
 
     [Fact]

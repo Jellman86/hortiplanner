@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 /**
  * Plain-English message for a failed attempt to change a saved purchase.
  * Matches the reasons returned by POST /api/purchases/{id}/correct.
@@ -8,36 +10,39 @@ export function correctionProblem(
   message?: string | null,
 ): string {
   if (status === 404) {
-    return "This purchase has been changed or voided since you opened it, so your changes weren't saved. Please find it in the list and choose Change again if it still needs correcting.";
+    return i18n.m.buying.purchaseCorrection.thisSupplierInvoiceHasBeenChanged;
   }
 
   if (status === 409) {
     switch (reason) {
       case "LineInUse":
-        return message || "Keep supplies that are in use on this purchase.";
+        return (
+          message || i18n.m.buying.purchaseCorrection.keepSuppliesThatAreInUse
+        );
       case "BatchLineRemoved":
-        return "A batch has just been started from an item you removed, so your changes weren't saved. Please choose Cancel, then Change again to see which items have batches.";
+        return i18n.m.buying.purchaseCorrection.aBatchHasJustBeenStarted;
       case "BatchLineNotPlants":
-        return "A batch has just been started from an item you changed to sundries, so your changes weren't saved. Please set that item back to seed or plants and save again.";
+        return i18n.m.buying.purchaseCorrection.aBatchHasJustBeenStarted2;
       case "BatchLocksHeader":
-        return "A batch has just been started from this purchase, so its supplier and date can't be changed. Please put them back as they were and save again.";
+        return i18n.m.buying.purchaseCorrection.aBatchHasJustBeenStarted3;
       case "SeedStockLineRemoved":
-        return "Seed from an item you removed has already been sown, so your changes weren't saved. Keep that item on the purchase and save again.";
+        return i18n.m.buying.purchaseCorrection.seedFromAnItemYouRemoved;
       case "SeedStockLineNotSeed":
-        return "Seed from an item you changed away from seed has already been sown, so your changes weren't saved. Set that item back to seed and save again.";
+        return i18n.m.buying.purchaseCorrection.seedFromAnItemYouChanged;
       case "SeedStockLocksHeader":
-        return "Seed from this purchase has already been sown, so its supplier and date can't be changed. Please put them back as they were and save again.";
+        return i18n.m.buying.purchaseCorrection.seedFromThisSupplierInvoiceHas;
       case "SeedStockBelowUsed":
         return (
           message?.trim() ||
-          "Seed from an item on this purchase has already been sown, so the quantity cannot be lower than the packets already used."
+          i18n.m.buying.purchaseCorrection.seedFromAnItemOnThis
         );
       case "IdInUse":
-        return "These changes seem to have been sent already with different details, so they weren't saved again. Please find the purchase in the list and choose Change again if it still needs correcting.";
+        return i18n.m.buying.purchaseCorrection.theseChangesSeemToHaveBeen;
       default:
-        return "This purchase couldn't be changed just now, because something about it changed meanwhile. Please find it in the list and try again.";
+        return i18n.m.buying.purchaseCorrection
+          .thisSupplierInvoiceCouldntBeChanged;
     }
   }
 
-  return "Please check the supplier, date and amounts.";
+  return i18n.m.buying.purchases.pleaseCheckTheSupplierDateAnd;
 }

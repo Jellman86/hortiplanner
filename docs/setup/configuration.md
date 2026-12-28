@@ -1,109 +1,221 @@
-# Configuration and settings
+# Settings
 
-Hortiplanner splits configuration into two layers:
+The first half of this guide is for the owner. It covers the settings you can change inside Hortiplanner. The second half, from [Settings on the server](#settings-on-the-server), is for the person who looks after the server.
 
-- **Deployment settings** passed as container environment variables (database connection, hostname, timezone, optional OCR sidecar, optional OIDC defaults, Data Protection certificate, and evaluation mode).
-- **Nursery settings** changed inside the app under **Settings** (nursery details and whether spending on items not for the nursery counts, email and alerts, enabled features, sign-in level, staff accounts, printers, label rolls, label sizes, sensors, maps, and AI assistant).
-
-## Environment variables
-
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `ConnectionStrings__Hortiplanner` | Yes | None | PostgreSQL connection string, for example `Host=db;Database=hortiplanner;Username=hortiplanner;Password=...`. |
-| `Passkeys__ServerDomain` | Yes | None | Domain name used for WebAuthn passkeys and external sign-in callbacks, for example `nursery.example.com` or `localhost`. |
-| `Passkeys__Origin` | No | `https://<Passkeys__ServerDomain>` | Full origin URL used for passkey verification and OIDC redirect URLs. Override this for local HTTP testing (for example `http://localhost:8080`). |
-| `TZ` | Recommended | Container UTC | Timezone such as `Europe/London` so dates on daily work, invoices, and plant passports match local nursery time. |
-| `Species__MatchPlants` | No | `true` | Match plants that already have a botanical name but no species link in small background groups. Set this to `false` to stop this worker. Existing links, names and care details stay as they are. |
-| `Species__Online` | No | `true` | Allow online species searches. With this off, the background matcher can still use saved scientific and accepted names. Leave matching on and set this to `false` for local matching only. |
-| `InvoiceOcr__Url` | No | Disabled | Internal URL of the optional `hortiplanner-ocr` sidecar, for example `http://ocr:8081`. Digital PDFs and manual entry work without it. |
-| `Setup__Token` | No | None | Optional one-time token required to complete initial owner setup on a fresh database. Unused once an owner exists. |
-| `DataProtection__CertificatePath` | Recommended | Unencrypted keys | Path inside the container to a password-protected PKCS#12 (`.pfx`) file used to encrypt Data Protection keys stored in PostgreSQL. See [Accounts README](../../src/Hortiplanner.Api/Accounts/README.md). |
-| `DataProtection__CertificatePassword` | With certificate | None | Password for the PKCS#12 certificate file. |
-| `Oidc__Authority` | No | None | OpenID Connect issuer URL for shared staff sign-in (for example Authentik or Keycloak). Can also be configured in **Settings** > **Signing in**. |
-| `Oidc__ClientId` | With OIDC | None | OIDC client ID. |
-| `Oidc__ClientSecret` | With OIDC | None | OIDC client secret. |
-| `Oidc__DisplayName` | No | Default sign-in label | Button label shown on the sign-in screen (for example your nursery name). |
-| `Oidc__OwnerGroup` | No | None | Optional OIDC group name whose members automatically receive owner permissions. |
-| `Demo__Enabled` | No | `false` | Set to `true` only on evaluation deployments to enable loading example data and clearing records in **Settings** > **Data and backups**. Keep `false` for real records. |
-| `Email__Disabled` | No | `false` | Set to `true` (for example on staging or backup-restore drills) to block all outgoing SMTP emails, tests, checklists, and scheduled digests cleanly without changing saved settings. |
-| `Email__SmtpHost` | No | None | Optional deployment-level SMTP server hostname used when in-app **Settings** > **Email & alerts** has no saved host. |
-| `Email__SmtpPort` | No | `587` | Optional deployment-level SMTP port (`587` for StartTLS, `465` for SSL on connect). |
-| `Email__SmtpSecurity` | No | `StartTls` | Optional SMTP transport security mode: `StartTls`, `SslOnConnect`, or `None`. |
-| `Email__SmtpUsername` | No | None | Optional deployment-level SMTP login username. |
-| `Email__SmtpPassword` | No | None | Optional deployment-level SMTP login password (never exposed to browsers). |
-| `Email__FromAddress` | No | None | Optional default sender email address when using environment SMTP fallback. |
-| `Email__FromName` | No | Nursery name | Optional sender display name for outgoing emails. |
-| `Email__DigestWorker` | No | `true` | Set to `false` to disable the background scheduled email digest worker in this container while keeping manual test emails and inspection checklists active. |
-| `Typst__Path` | No | `typst` | Path to the Typst binary used for PDF labels and bench cards. Already on `PATH` in the published container image. |
-
-## Sign-in levels and staff access
-
-Configure how staff sign in under **Settings** > **Signing in**, **Staff**, and **Bench stations**:
-
-- **Sign-in levels:** Choose the level that fits how your nursery runs: no login (for a trusted single-user setup), name-tap (on a private network), per-person credentials (passkey, password, or name-tap), or strict sign-in.
-- **Staff accounts:** Owners can invite staff, reset access, and choose roles. Staff see **Record work**, **Production**, **Seed store**, **Plants**, **My account**, and **About Hortiplanner**. Business figures, purchase costs, invoices, customers, and nursery settings stay hidden from staff and bench sessions. Staff can open a place from Search or by scanning its label. Only owners can remove place photos.
-- **Bench stations:** Pair a shared potting-bench tablet under **Settings** > **Bench stations**. Staff switch quickly with a personal bench PIN, and the tablet layout puts the active tray side by side with its next actions. For [Prick out and Pot on](../usage/daily-work.md), tray sizes appear side by side when there is room. Press **Done** before switching staff to keep the work.
-- **OpenID Connect (OIDC):** Connect an existing identity provider either through the `Oidc__*` environment variables or in **Settings** > **Signing in**. Register `<Passkeys__Origin>/signin-oidc` as the redirect URI in your identity provider.
-
-Settings uses the space beside its menu, with related panels side by side where they fit. In **Email & alerts**, the help button beside **Security** explains how to connect to the mail server.
-
-Owners manage **Consumables** and **Pot sizes** under **Seed store**. Staff can record use on a batch without seeing purchase details. Manual entries work with Purchases switched off. Turning Purchases on also allows owners to add sundries from invoices. Back up the database before upgrading. The migration keeps existing pot counts and leaves old batches unchanged. The data export includes supplies and batch inputs.
-
-## Turning features on or off
-
-Open **Settings** > **Features** to hide sections your nursery does not need (such as **Purchases**, **Invoices**, **Passports**, **Costs**, **Climate**, **PlacesMap**, **MotherPlants**, **Jobs**, **TraySales**, **BenchStations**, or **Assistant**).
-
-- Turning a feature off hides its sidebar links, tabs, and related prompts.
-- Existing records are preserved in PostgreSQL and reappear if you turn the feature back on later.
-
-## API access and MCP server
-
-Under **Settings** > **API access** (owner only), you can create permanent API tokens so external tools, scripts, and MCP-compatible AI clients can connect to Hortiplanner's REST API or its built-in Streamable HTTP MCP endpoint (`/mcp`) with an `Authorization: Bearer hp_live_...` header.
-
-- **Read only** tokens can call GET, HEAD, and OPTIONS routes and read-only MCP tools (write tools stay hidden from `tools/list`).
-- **Read and write** tokens can also enrich suppliers, supplier logos, plants, seed stock (including `confirm_seed_balance` to reconcile remaining balances cleanly), provenance links (`link_batch_source` with automatic sowing-share derivation or `leaveUnmeasured`), and upload original PDF/image purchase receipts (`upload_purchase_receipt`) through MCP and update nursery records under the owner account with full change audit history.
-- API tokens can never access account credentials, staff management, nursery settings, external sign-in settings, Ask Hortiplanner keys or spend, sensor keys, map keys, bench stations, or other API tokens. Revoking a token ends access straight away.
-
-## Email & alerts
-
-Open **Settings** > **Email & alerts** *(owner only)* to configure outgoing SMTP mail so Hortiplanner can email pre-inspection checklists and automated alert digests:
-
-- **SMTP configuration and security:** enter your SMTP server hostname, port, security mode (`StartTls`, `SslOnConnect`, or `None`), username, optional password (encrypted at rest using ASP.NET Core Data Protection keys and never sent back to browsers), sender address, and sender display name, or supply deployment defaults through `Email__*` environment variables.
-- **Test emails and inspection checklists:** send a test email from **Settings** > **Email & alerts**, or send a formatted pre-inspection readiness checklist directly from **Plant passports** > **Plant health register** > **Inspection readiness** to one or more recipients.
-- **Scheduled daily or weekly digests:** turn on scheduled digests, choose `Daily` or `Weekly`, enter recipient addresses, or trigger an immediate digest with **Send summary now**. An email delivery history log tracks every manual, checklist, and digest send.
-- **Safety switch for test/restore environments:** setting `Email__Disabled=true` blocks all outgoing mail across test sends, checklists, and background digests.
-
-## Printing and labels
-
-Check the printer resolution and loaded roll before sending a test. Individual passports default to 50 × 25 mm (or 51 × 34 mm pot stickers) and package passports to 100 × 150 mm. Direct printing handles a single page and snaps QR modules and borders to the printer's resolution in dots an inch (203, 300 or 600 dpi). If a package passport needs several pages, Hortiplanner sends nothing to the printer. Open its PDF and print every page.
-
-- **PDF labels and A4 sheets** work out of the box with no printer setup, using the bundled Typst engine. Choose label sizes, linked rolls, soil-tip margins and the order of the fields under **Settings** > **Labels**.
-- **Network thermal printers (ZPL and TSPL):** Set up raw TCP thermal printers (typically port `9100`, or `9100` to `9102` through a Raspberry Pi `p910nd` bridge) under **Settings** > **Printers** using the three-step setup wizard, which detects a Zebra printer's model and dots an inch over its two-way connection. Tick which printer prints each kind of label in the table beneath. A kind with no ticks opens as a PDF.
-- **Label rolls:** Save the rolls you buy under **Settings** > **Label rolls**, with presets for Bluepoint stick-in soil tags and waterproof pot stickers.
-- **Adjust and test:** Open a printer's own page from **Printers** to check its status, choose its roll, calibrate its sensors, line up the print, set its darkness and speed, and print a sample. Only Zebra printers report their model and status.
-
-## Maps and greenhouse sensors
-
-- **Places map:** You can draw greenhouse and bed outlines on your own uploaded nursery photo with no external API key. If you prefer satellite imagery, add your map key under **Settings** > **Map**.
-- **Climate sensors:** Create sensor tokens under **Settings** > **Sensors**, then push temperature and humidity readings to `/api/sensor-readings` from your greenhouse probes or Home Assistant automations.
-
-## Optional AI assistant, packet reading, and invoice reading
-
-Under **Settings** > **AI assistant**, owners can connect an OpenRouter API key and choose a model to turn on three optional tools (while **Ask Hortiplanner** is turned on under **Settings** > **Features**):
-
-- **Ask Hortiplanner:** A read-only assistant available from the top bar and from trays, plants, places, photos, seed stock, plant lifecycles, batches, and (for owners) suppliers, purchases, Money, and Figures. It includes built-in documentation help lookup alongside live queries for plants, trays, seed store, lifecycles, mother plants, plant health holds/examinations, suppliers, climate, jobs, and non-financial growing figures. Each person signed in as themselves keeps their own saved conversations and can see their own spend, while the owner sees total spend across everyone.
-- **Optional owner-only financial and buying access:** By default, Ask Hortiplanner never sees money, costs, purchases, invoices, or customer names. Under **Settings** > **AI assistant**, the owner can tick **Allow Ask Hortiplanner to read nursery finances and buying records (owner only)** to let their own non-bench sessions ask about the Money seasonal ledger, purchases, unpaid invoices, batch costing figures, issued plant passports, and consignments. Staff accounts and bench PIN sessions can never access financial or buying records, even when this setting is turned on, and customer contact details and staff names are still never sent.
-- **Seed packet photo reading:** Prefills plant name, sow-by date, quantity, and packet price from a photograph of a seed packet when starting a new batch or adding seed stock (when the chosen model reads images). On an existing packet, **Read this photo** sends the image for suggestions and **Fill in missing details** saves only blanks. Saving a packet photo needs neither an assistant nor the batch photo feature. Packet photos are stored in the nursery database and included in database backups.
-- **Opt-in invoice reading:** Adds **Read an invoice with AI**, **Read with AI**, **Read saved invoice with AI**, **Upload & read with AI** (inside **New plant lifecycle**), and **Try reading with AI instead** alongside standard local invoice reading. Only the invoice document is sent to OpenRouter with `data_collection: "deny"` (scanned PDFs also use OpenRouter's Mistral OCR parser), and nothing is saved until you check the draft. Spend is tracked per person and shares the hourly **Ask Hortiplanner** request limit.
-
-None of these features are enabled unless an owner explicitly supplies an API key and model.
+To open any of these, press **Settings**, then the name of the page.
 
 ## Personal preferences
 
-Every person can open **Settings** > **My account** to:
+Everyone can change these for themselves, under **My account**:
 
-- Switch appearance between **Light**, **Dark**, and **Match device**.
-- Choose one of 10 botanical app icons for their browser or home-screen web app.
-- Upload a profile picture, manage their password, passkeys, and bench PIN, and mute optional sign-in tunes.
+- Under **Appearance**, press **Light**, **Dark** or **Match device**.
+- Press **Choose a picture** to add a photo of yourself. It's shown beside your name.
+- Change your password, or press **Add a passkey on this device**. A passkey lets you sign in with your fingerprint, your face or the code for your phone.
+- Set a PIN for a shared phone or tablet, and press **Save PIN**.
+- If you've lost a phone, press **Sign out everywhere**.
 
-![My account screen showing Light, Dark, and Match device appearance controls alongside the 10 selectable botanical app icons](../images/settings-account-desktop-light.png)
+**Your data and privacy** explains what Hortiplanner keeps about you, why, and for how long.
+
+## How people sign in
+
+1. Open **Settings** and press **Signing in**.
+2. Choose one:
+   - **No signing in**: anyone who opens Hortiplanner can record work. You won't see who did what.
+   - **Tap your name**: people tap their name, with no password.
+   - **Each person's own way**: you choose for each person under **Staff**. This is how it starts out.
+   - **Strict**: everyone needs a password or passkey, and a PIN on a shared device.
+
+The first two are only safe if nobody outside the nursery can reach Hortiplanner. Your own account always needs a password or passkey.
+
+You may be asked for your password again when you change something important, such as adding staff or changing someone to sign in by name only. That happens if you signed in more than ten minutes ago. Type it, and Hortiplanner carries on with what you were doing.
+
+## Turn parts on or off
+
+1. Open **Settings** and press **Features**.
+2. Press a switch.
+
+You can hide **Sensors and climate**, **Places map**, **UK plant passports**, **Mother plants**, **Jobs**, **Trade invoices**, **Supplier invoices**, **Batch photos**, **Ask Hortiplanner (AI)**, **Costs**, **Sales from trays** and **Shared devices**. Nothing you've recorded is lost, and it comes back when you switch it on again. While **Sensors and climate** is off, readings that sensors send in aren't kept.
+
+**UK plant passports** holds everything that follows the rules in England and Wales. If your nursery is somewhere else, switch it off. You can use the rest, but money is always in pounds, and you'll need to follow your own country's rules yourself.
+
+## Email & alerts
+
+Hortiplanner can email you a list of what needs doing, and send your plant health checklist to other people. To do that, it needs an email account to send from. Your email company's help pages will have the settings, usually called SMTP.
+
+1. Open **Settings** and press **Email & alerts**.
+2. Fill in the **SMTP host**, **Username (optional)** and **Password**. Leave the port and security as they are, unless your email company says something different.
+3. Type the **From address**. That's the address the emails come from.
+4. Press **Save email settings**.
+5. Type your own address into **Test recipient** and press **Send test email**.
+
+When the test arrives, you can turn on the regular email:
+
+1. Tick **Email automatic alerts and inspection summaries**.
+2. Press **Weekly** or **Daily**.
+3. Type who should get it into **Digest recipients**.
+4. Press **Save digest settings**.
+
+**Recent emails sent** shows what has gone out in the last 90 days.
+
+## Connect sensors
+
+If you have temperature and humidity sensors that can send readings over the network:
+
+1. Open **Settings** and press **Sensors**.
+2. Type a name, choose the place, and press **Add this sensor**.
+3. Copy the key you're shown. It isn't shown again.
+4. Set your sensor, or Home Assistant, to send its readings to `/api/sensor-readings` with that key.
+
+You'll see the readings under **Climate**. The bell warns you if it's 2 °C or colder, 38 °C or hotter, or if a sensor has gone quiet for six hours.
+
+## Set up the map
+
+Without any setting up, you can draw your greenhouses on a street map. To use a picture from above instead:
+
+1. Open **Settings** and press **Map**.
+2. Paste a free **Esri API key** and press **Save key**, or press **Upload a picture** to use one of your own.
+
+## Ask Hortiplanner and other AI help
+
+You don't need any of this. Hortiplanner sends nothing to an AI company unless you set it up.
+
+Ask Hortiplanner answers questions about your records. It can also read seed packets and invoices from photos. It uses a company called OpenRouter, and you pay them for what you use.
+
+1. Make an account at openrouter.ai, and create a key. Set a spending limit on it.
+2. Open **Settings** and press **AI assistant**.
+3. Paste the key into **Key**.
+4. Choose a model. To read photos, tick **Only ones that read photos** and choose from those.
+5. Press **Save**.
+
+- To let staff use it as well, tick **Staff can ask too, not only you**.
+- It can't see money, invoices or customers. To let it answer your own questions about them, tick **Allow Ask Hortiplanner to read nursery finances and buying records (owner only)**. Staff still can't ask about them.
+- When you read an invoice or packet with AI, only that file is sent. Hortiplanner asks for it not to be kept or used for training.
+
+You can see what each person has spent under **Spent by each person**.
+
+## Settings on the server
+
+The rest of this guide is for the person who looks after the server.
+
+These settings go under `environment` in `compose.yaml`. Run `docker compose up -d` after changing one.
+
+### Settings you need
+
+| Setting | What it's for |
+| --- | --- |
+| `ConnectionStrings__Hortiplanner` | How to reach the PostgreSQL database. |
+| `Passkeys__ServerDomain` | The web address people use, without `https://`, such as `nursery.example.com`. |
+| `Setup__Token` | The setup code for making the first owner account. It does nothing once there's an owner. |
+| `TZ` | The time zone, such as `Europe/London`. Without it, dates can be wrong around midnight. |
+
+### Settings you can add
+
+| Setting | Usually | What it's for |
+| --- | --- | --- |
+| `Passkeys__Origin` | `https://` and the address above | The full web address. Set it for testing without HTTPS, such as `http://localhost:8080`. |
+| `Proxy__TrustedProxies` | None | The addresses of your reverse proxy, separated by commas. Ranges such as `172.16.0.0/12` work too. Set this whenever there's a proxy, so that sign-in limits count real visitors. |
+| `Proxy__ForwardLimit` | `1` | How many proxies there are, one behind another. |
+| `DataProtection__CertificatePath` | None | A certificate file that encrypts the keys kept in the database. See [Data Protection keys](../../src/Hortiplanner.Api/Accounts/README.md). |
+| `DataProtection__CertificatePassword` | None | The password for that file. |
+| `InvoiceOcr__Url` | None | The address of the invoice reader. See [Read scanned invoices](#read-scanned-invoices-and-photos). |
+| `Demo__Enabled` | `false` | Lets the owner load example data and clear every record. Keep it `false` once there are real records. |
+| `Email__Disabled` | `false` | Stops every email. Use it on a practice copy. |
+| `Email__DigestWorker` | `true` | Set it to `false` to stop only the regular emails. |
+| `Email__SmtpHost`, `Email__SmtpPort`, `Email__SmtpSecurity`, `Email__SmtpUsername`, `Email__SmtpPassword`, `Email__FromAddress`, `Email__FromName` | None, port `587`, `StartTls` | Email settings to use when none are saved inside Hortiplanner. The security can be `StartTls`, `SslOnConnect` or `None`. |
+| `Oidc__Authority`, `Oidc__ClientId`, `Oidc__ClientSecret`, `Oidc__DisplayName`, `Oidc__OwnerGroup` | None | One shared login from a provider such as Authentik. You can also set this under **Signing in**. The address to give the provider is your web address followed by `/signin-oidc`. |
+| `Species__Online` | `true` | Set it to `false` to stop looking plants up on the internet. |
+| `Species__MatchPlants` | `true` | Matches your plants to species in the background. |
+| `Species__LineageBackfill` | `true` | Fills in family trees for plants already matched to a species, in the background. |
+| `Retention__Worker` | `true` | Once a day, deletes AI conversations over a year old and email logs over 90 days old. |
+| `Source__Url` | The Hortiplanner project | If you've changed the program, its licence asks you to offer your version of the code to the people who use it. Put its web address here, and **About Hortiplanner** links to it. |
+| `Logging__LogLevel__Microsoft.AspNetCore` | `Warning` | Set it to `Information` for more detail while you look into a problem. |
+
+### Settings for building it yourself
+
+You don't need these if you use the published images.
+
+| Setting | Usually | What it's for |
+| --- | --- | --- |
+| `Build__Version`, `Build__Commit`, `Build__Date` | Set when the image is built | Shown under **About Hortiplanner**. |
+| `Typst__Path` | `typst` | Where to find Typst, the program that draws labels. |
+| `OCR_PORT` | `8081` | The port the invoice reader listens on. This one goes on the invoice reader, not on Hortiplanner. |
+| `Printing__AllowLocal` | `false` | For automatic tests only. It lets labels be sent to a printer on the same computer. Never turn it on for real use. |
+
+## A web address for phones
+
+Phones only allow the camera and passkeys on an address that starts with `https`. You need a web address that points to your server, and something in front of Hortiplanner to handle HTTPS. That's called a reverse proxy. If you don't have one, Caddy is the simplest, because it gets its own certificates.
+
+1. Point your web address at your server, and let ports 80 and 443 through to it.
+2. Add this to `compose.yaml`, under `services`. Change the address to your own:
+
+```yaml
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from nursery.example.com --to app:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+```
+
+3. Add `caddy-data:` under `volumes` at the bottom of the file, below `pgdata:`.
+4. In the `app` part, change `Passkeys__ServerDomain` to your address.
+5. Delete the `Passkeys__Origin` line.
+6. Add `Proxy__TrustedProxies: 172.16.0.0/12`. That covers the addresses Docker normally uses.
+7. Run `docker compose up -d`, then open `https://` and your address on a phone.
+
+Passkeys belong to one web address, so any you made on `localhost` stop working. Sign in with your password and add a new one.
+
+If you use a different proxy, it needs to pass on the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Leave `Content-Encoding` and `Cache-Control` as they are.
+
+## Read scanned invoices and photos
+
+Hortiplanner reads ordinary PDF invoices by itself. To read scans and photos as well, add the invoice reader. It needs about 2 GB more memory. Nothing is sent outside your server.
+
+1. Add this to `compose.yaml`, under `services`. Use the same version as Hortiplanner itself:
+
+```yaml
+  ocr:
+    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
+    restart: unless-stopped
+```
+
+2. In the `app` part, add `InvoiceOcr__Url: http://ocr:8081` under `environment`.
+3. Run `docker compose up -d`.
+
+## API access and MCP server
+
+Other programs can read and change records through Hortiplanner's API. AI programs can connect through its MCP server, at `/mcp`.
+
+1. Open **Settings** and press **API access**.
+2. Type a name, and choose **Read only** or **Read and write**.
+3. Press **Create API token**.
+4. Copy the token. It isn't shown again.
+5. Send it with each request, as `Authorization: Bearer` followed by the token.
+
+> [!IMPORTANT]
+> Even a read-only token can see customers, invoices and money. Only give one to a program you trust.
+
+A token can never see or change passwords, staff, nursery settings, or keys for AI, sensors and the map. To stop one working, press **Revoke token** on the same page. Everything it changed is in the change history.
+
+These MCP tools read records: `list_suppliers`, `get_supplier`, `list_plants`, `get_plant`, `list_locations`, `list_purchases`, `get_purchase`, `list_seed_stock`, `get_seed_stock`, `list_lifecycles` and `get_lifecycle`.
+
+These change them, and need **Read and write**:
+
+- `upsert_supplier`, `upload_supplier_logo` and `upsert_plant` add or change suppliers and plants.
+- `upload_purchase_receipt` adds the file to a supplier's invoice.
+- `set_purchase_line_not_for_nursery` marks something on an invoice as not for the nursery, or puts it back.
+- `link_seed_stock_purchase` links a seed packet to the invoice it came on.
+- `link_batch_source` links a batch to its seed packet or invoice.
+- `update_seed_stock` changes a seed packet. With `syncPurchaseLineQuantity`, it changes the number of packets on the linked invoice too.
+- `confirm_seed_balance` records how much seed is left.
+
+## Sign-in limits and security
+
+- Owners need a password of at least 12 characters, and staff at least 8. Common passwords, and ones that contain the person's or nursery's name, are refused.
+- Several wrong passwords in a row pause password sign-in for a while. Passkeys and shared-device PINs still work.
+- People's names and pictures are only listed on the sign-in screen on devices someone has signed in on before, and on shared devices.
+- Changing the mail server or the shared login's address asks for the saved password or secret again.
+- Every page is sent with `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and `X-Content-Type-Options: nosniff`. With HTTPS, `Strict-Transport-Security` is sent as well. A `Content-Security-Policy-Report-Only` header reports problems without blocking anything.

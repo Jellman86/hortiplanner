@@ -1,148 +1,433 @@
-# Daily work and production
+# Everyday work
 
-Hortiplanner is designed so everyday bench work builds your stock list, survival figures, and traceability history automatically. Every event is append-only: mistakes are corrected by undoing or recording a correction rather than silently overwriting history.
+This guide is for everyone who works in the nursery. It shows you how to record what you do each day, one step at a time.
 
-## Starting a batch
+You can't break anything. If you make a mistake, there is nearly always an **Undo** button.
 
-Choose **+ New**, then **Batch**, or choose **Batch** under **Start something new** on **Record work**. Step 1 lets you pick a batch origin right away (**Sow from Seed store**, **From a supplier invoice** for owners when Purchases is enabled, **Take cuttings**, or starting from a plant directly). Choosing a **Seed store** packet or a **Plants** purchase line pre-fills the supplier, lot or purchase date, cost link, and country of origin and helps you match or pick the plant automatically; **Seed** invoice lines load straight into **Seed stock** drawdown. A 6-step numbered wizard then guides you through each choice, with clickable completed steps if you want to go back:
+Some buttons ask if you're sure before they do anything. Press **OK** to go ahead, or **Cancel** to leave things as they were.
 
-1. **Find the plant:** choose a plant from your nursery list (or add a new one with smart plant lookup across your nursery list, cached species, iNaturalist, GBIF, and Wikipedia). Specific species and varieties appear ahead of broad genus-only groups, genus-only search cards are labelled clearly, multi-word packet names fall back automatically to shorter terms, and picking a genus saves `Genus sp.` cleanly so Part A of UK Plant Passports stays valid while allowing a later species upgrade on the plant card. When adding a new plant from seed stock or sowing pickers, you can confirm and edit separate common name, variety, botanical name, and category before saving. If you are sowing from held packets, pick an entry from **Seed store** to draw down what remains and share its cost automatically. If the optional AI assistant is configured, you can photograph a seed packet to prefill the plant, sow-by date, quantity, and price.
-2. **How many?:** choose how it started (seed, bought-in plants, or cuttings), enter how much went in, choose **What are these plants for?** (**For sale**, **Display or seed saving**, or **Personal use**, defaulting to **For sale**), and pick the container type (**Tray**, **Group of pots**, **Bench lot**, or **Garden bed**) and optional pot size. For a **Tray**, say whether it is **Seed trays** or **Module trays**, how many cells each module tray has (the common sizes from 15 to 200, or **Another size** for a whole number from 2 to 1,000; this device remembers the last size), and **How many trays?** in halves. For module trays with a count, the number of trays starts at the plants divided by the cells, rounded up to the next half. The tray says how many cells were used only when the count fits the trays, and follows any correction to that count. A line under the trays says how many cells the plants use out of those chosen, such as "210 cells used out of 260 in 2½ trays.", and warns when the plants need more cells than the trays have. Once you choose how many trays, that answer stays when you go back a step or switch away from **Tray** and back. A variety's trays share one label, and the tray's page then says how it was laid out, such as "210 cells used in 2½ module trays of 104". When the original count is unknown, it shows the layout as "In 2½ module trays of 104 cells". For seed, you can enter an exact count, an approximate ("about") count, a weight in grams, one or more whole packets, a half or part packet, or "don't know". Anything other than an exact count starts the tray as **not counted yet** so you never have to invent a number. That original sowing amount stays visible in tray history, tray cards (`Originally sown:`), and crop timelines even after germination counts or pricking out, and you can adjust an uncounted sowing's quantity or seed stock usage post hoc via **Edit sowing** on the crop's **Production** timeline.
-3. **Where from?:** confirm the date (today is filled in by default, or pick an earlier day when writing up work later), supplier, lot or reference, sow-by date, mother plant (for cuttings), optional cost, and country of origin. Bought-in plants require a supplier for UK Plant Passport traceability.
-4. **Photos:** attach optional photos of the seed packet, label, packaging, or the plant itself.
-5. **Where is it going?:** choose the place where the tray, pot group, bench lot, or garden bed will sit.
-6. **Check and start:** review every answer on one page, save the batch, and print its container label.
+## Finding your way around
 
-## Recording daily work
+The bar at the bottom of a phone has five buttons:
 
-**Record work** is the home screen for phones, bench tablets, and desktop browsers. Across desktop and phones (hidden on bench stations), an interactive **Lifecycle Bench** strip tracks active crops across **Buying** (owner only), **Seed store**, **Growing**, and **Ready** and jumps straight to each filtered view.
+- **Record** takes you back to the first screen. Most days start here.
+- **New**, with a plus sign, starts a new piece of work.
+- **Production** shows everything you're growing.
+- **More** opens the parts that don't fit in the bar, such as **Seed store** and **Places**.
+- **Settings** has your own account in it.
 
-On a phone, tap **Scan with the camera**, type a code, or find a tray by its plant or place. Plant health holds and other urgent warnings come next, then **Jobs due**, then your recent work. Setting up, such as a missing APHA registration or backups that have never run, waits below them. On a desk, look beside the scanner for **Needs attention** and **Jobs due**. Plant health and climate warnings such as frost appear ahead of routine reminders. The most overdue jobs come first. Use **Done** as you work through them, or expand the list when more than three jobs are due. Open the bell for the full list of alerts.
+<img src="../images/record-work-phone-light.png" alt="The first screen on a phone. A large button says Scan with the camera, and five buttons run along the bottom." width="300">
 
-On a personal device, **Recent** shows your last three actions, with **Show all recent work** for older entries. A phone shows the last thing you did, and the last thing you can do again if that was something else. On a desk, owners can open plant and tray totals, ready stock and supplier balances directly from **Nursery overview**. If consumables need a count, look in **Seed store**. Follow the count link to see those items first.
+At the top of the screen there are two more:
 
-### Start something new
+- **Search** is a magnifying glass. It finds a tray, plant, seed packet, place or page.
+- **Needs a look** is a bell. It shows things that somebody needs to sort out.
 
-Open **+ New** in the top bar on a desk or the bottom bar on a phone. On a keyboard, press **N** when you are outside a field. Use the arrow keys to move through the menu and Escape to close it. **Start something new** on **Record work** keeps the growing shortcuts and, for owners with Purchases on, **Supplier invoice**. Open **+ New** for the full list.
+On a computer, the same parts are in a list down the left side. **New** is at the top right.
 
-**Growing** starts a batch, a plant health check when Plant passports is on, a treatment for several trays, or a move. Bench stations show Growing only. Owners also see **Office** for supplier invoices, trade invoices and consignments, and **Lists** for adding a plant, place, supplier, customer or job. The menu leaves out actions whose features are turned off. Each action opens the form or first step where you can begin.
+In these guides, "open **Seed store**" means press **More** and then **Seed store** on a phone. On a computer, press **Seed store** on the left.
 
-- **Needs a look bell (`Alerts` and `Missing details`):** tap the bell on **Record work** or in the top bar to switch between **Alerts** (reminders grouped into **Needs attention** and **Housekeeping** on uniform cards with category icons, item counts, and task-specific actions, covering overdue jobs, plant health holds, missing APHA registration or crop health checks, authorisation renewals, missing receipts/passports, sow-by dates, batch provenance gaps, missing botanical names, unchecked Xylella hosts, and sown packet checks) and **Missing details**, an inline queue showing unconfirmed seed packet balances (`Check packet`, with single-tap presets and bulk confirmation for finished single packets), sown seed packets not yet matched to a plant, missing regulated-seed plant passports, trays uncounted after germination, batches with provenance gaps, missing batch costs, growing plants missing full botanical names (with one-tap **Auto-fill botanical names**, seed-description suggestions, and inline species matching), and unchecked Xylella host checks (highlighting GB high-risk host genera/species and offering two-tap bulk confirmation for non-high-risk plants). Selecting any category filter shows an expandable plain-English guide explaining why that check matters and how to clear it (with offline symptom photos, vector notes, APHA reporting instructions, and official GOV.UK, Defra, and Wikipedia links under **Xylella checks**). Alerts link straight to the filtered **Missing details** category where each item resolves inline, and staff and bench views keep costs, invoices, and owner-only compliance queues hidden. Unmatched packets still sitting unsown in **Seed store** do not trigger bell alerts or Missing details items until they are sown (unless they require a received plant passport or are near their sow-by date). Every item can be resolved inline without leaving the queue.
+You may see fewer buttons than these guides mention. The owner can switch off parts the nursery doesn't use, and some parts are only for the owner.
 
-- **Scan or find a tray:** scan a printed label barcode or QR code with a handheld scanner or phone camera. If a tray has no label yet, use **No label? Find a tray** to search by plant name, place, or code (this also works offline from the device's cached list). If you press **Open this label** with nothing in the box, Hortiplanner says what to type and puts you back in it.
-- **When the camera won't start:** Hortiplanner says why, and the same screen lets you type the code or search for the tray. **Try the camera again** starts it once it's allowed or another app has let go of it.
-- **One-press repeats and undo:** recent actions appear with **Do it again** (for sowing or potting another tray with the same details) and **Undo** (to reverse the last action, including germination with a count).
-- **Writing up earlier work:** change **Recording for** on a tray to an earlier day; subsequent actions on that tray use that date until you switch back to today or half an hour passes.
-- **Offline queues:** if signal drops in a polytunnel, recorded work (including Prick out and Pot on when pot sizes are cached on the device) waits in a per-person queue on the device and syncs automatically when the connection returns or when you reopen the app, with a **Send now** button to retry immediately. Scanning a place label while offline shows the last saved snapshot of that place and its trays.
+## Your first morning
 
-## Working on a tray
+If the owner sent you an invitation, open the link or scan the code. Press **Set up my passkey** to sign in with your face, your fingerprint or the code for your phone. If you'd rather have a password, make one up and press **Use this password**.
 
-Opening any tray shows five tabs:
+The first time you sign in, you'll see a short message called **Getting started**.
 
-- **Overview:** what is in the tray, its stage and location, **Likely next step**, and recent activity. On desktop screens these sit side by side; on phones, secondary actions collapse under **More actions** so the main next step stays within easy thumb reach. Photos, and a batch's missing cost, come after the actions because nobody has to add them to get on.
-- **About this plant:** growing notes, species facts, photos, and family tree links.
-- **Edit batch:** a 4-step guided wizard (**Core batch details**, **Starting date and count**, **Supplier, lot and origin**, and **Check changes**) with a before-and-after review screen before saving corrections. Step 1 also lets you change **What are these plants for?** (**For sale**, **Display or seed saving**, or **Personal use**); Hortiplanner refuses switching a batch away from **For sale** if it already has recorded sales or trade invoices, has issued customer plant passports, or is currently marked **Ready** (undo the **Ready** step on the tray first). Start kind, start date, and starting count can be changed only while no plant observations (such as germination, losses, treatments, or counts) have been recorded; after that, use **Count** to adjust numbers, while a batch linked to **Seed store** lets you update **Used from Seed store** (even after germination) so remaining seed balances stay accurate. From step 3 of **Edit batch** (as well as from **Costs and takings** or **Costs to fill in**), unlinked trays can also be connected retrospectively to seed stock or a purchase invoice using **Link to seed stock or invoice**.
-- **Costs and takings** *(owner only)*: seed or plant share, pot allowances, extra costs, per-plant cost, sales from this batch, and **Link to seed stock or invoice** when the batch has not yet been linked to a source.
-- **History:** full chronological log of every event, who recorded it, and any undone actions.
+1. Read the message.
+2. Press **Got it, close this**.
 
-![Tabbed tray Overview screen on desktop showing tray contents, recent activity, Likely next step, Grow and move, and Care and records](../images/tray-desktop-light.png)
+Below it is **Find a tray or place**. That's how most jobs begin.
 
-| Phone tray view with collapsible More actions | Edit batch mobile wizard |
-| --- | --- |
-| <img src="../images/tray-phone-light.png" width="260" alt="Phone tray screen showing Likely next step buttons above the collapsible More actions toggle"> | <img src="../images/edit-batch-phone-light.png" width="260" alt="Phone Edit batch wizard showing step progress and core batch details"> |
+## Find a tray or place
 
-### Linking existing batches to seed stock or a purchase
+Every tray has a label with a square code on it. Scan it to open that tray.
 
-If a tray was sown or potted before its seed stock or supplier invoice was entered in Hortiplanner, you can connect it retrospectively without starting a new batch. Even trays that have already germinated or been potted on can be linked:
+1. Press **Record**.
+2. Press **Scan with the camera**. On a computer, it's called **Use the camera**.
+3. If your phone asks to use the camera, allow it.
+4. Point the camera at the label.
 
-1. Open **Link to seed stock or invoice** from step 3 of **Edit batch**, from the tray's **Costs and takings** tab (owner only), or from **Costs to fill in** (owner only).
-2. Follow the 4-step **Link batch** wizard (**Choose source**, **Pick stock or invoice**, **Amount and details**, and **Check and link**):
-   - **Seed stock** *(owner or staff, for seed batches)*: pick the matching seed stock entry. Hortiplanner automatically works out how much seed was used from the batch's recorded sowing details whenever unambiguous (and pre-fills it for you to adjust or clear with **Not sure** if unsure).
-   - **Purchase invoice line** *(owner only, for bought-in plants or older seed lines not held in **Seed store**)*: pick the supplier purchase line. If the batch already has a different supplier recorded, you must explicitly tick the box to replace the supplier before linking.
-3. Choose whether to fill in any blank supplier, lot/reference, or sow-by details on the batch from the linked source, review the summary, and press **Link this batch**. Every link updates costing, stock balances where an amount was entered, and the batch's correction history. Cuttings batches come from a mother plant and cannot be linked to seed stock or a purchase.
+The tray opens. Its plant name and how many it holds are at the top.
 
-### Common tray actions
+You can scan the label on a bench or greenhouse in the same way. You'll see what's growing there.
 
-- **Germinated:** enter an exact count, a rough guess (marked as "about" so many), or **Not sure yet**. For seed sown by weight, Hortiplanner can suggest an estimate based on earlier batches of the same plant.
-- **Prick out / Pot on:** choose where the plants are going and the new pot size. **Prick out** starts with **Tray**. **Pot on** starts with **Group of pots**, so change **Going into** to **Tray** if you are filling trays.
-  1. Say how many plants you moved. Choose **Seed trays** or **Module trays**, then say how many trays they fill. For modules, choose the cells in each tray or use **Another size** to type a whole number from 2 to 1,000. Check how many cells the plants use. If they do not fit, check the plant count or add trays.
-  2. Choose **Save this tray size** to check a summary, even for just one size. **Change** opens it again. The answers stay on this screen until you press **Done**.
-  3. If you used a different size too, choose **Add another tray size** below the tray count. This also closes the size you were filling in. You can use up to six sizes. For example, if you have 128 plants and choose 104 cells, the full tray keeps 104 and the next size starts with 24. Check both counts and the total. If every plant already has a tray, use **Change** to reduce one count before filling the next size. **Remove** takes out a size when there is more than one.
-  4. If the original tray was uncounted or had a rough count, answer **Any left in the tray?** after the sizes. Choose **None left**, **Leave uncounted** or **Roughly how many** and enter your estimate.
-  5. Press **Done** to record all the sizes together. If an answer needs attention, the screen takes you to it. Check it and press **Done** again. Each size has its own count and **Print label** button in the same batch. **Undo** reverses the whole move. Moving some plants on later leaves the original layout and cells used unchanged, while the plant count shows what remains.
-- **Move:** scan or pick the destination place (or scan the tray then scan the place's QR label).
-- **Count:** record an actual stock count on a tray.
-- **Lost:** record how many were lost (or **All of them** to close the tray) and why (failed to germinate, damping off, pest, disease, frost, or other).
-- **Treat / Note / Plant health:** log treatments, notes, batch photos, or plant health examinations (all clear, a minor problem such as aphids or mildew, or a suspected notifiable pest or disease). To check the trays in one or more places, choose **+ New**, then **Plant health check**. **Check plant health here** on a place’s page opens the same check with that place chosen.
-- **Sell:** record a direct tray sale, or invoice trade customers under **Selling** > **Invoices**.
+### If the camera won't start
 
-## Production lifecycles, trays, and bulk actions
+1. Read the message. It tells you what's wrong.
+2. Press **Try the camera again**.
 
-Open **Production** in the sidebar (or bottom bar on a phone) to follow every crop as a unified plant lifecycle from supplier invoice or seed packet through sowing, germination, growing, selling, and UK Plant Passports.
+If it still won't start, type the code from the label instead. If the camera is on but the label won't scan, press **Type the code instead** first.
 
-- **Filters:** the search box, the **Place** picker and **Provenance gaps** and **Include finished** sit in one row, with the stage buttons and the layout choice in the row beneath. On a phone each takes the width of the screen and the stage buttons scroll sideways in one line. **Place** offers only places with something growing in them or inside them, by full name, and shows the crops with a tray in that place or any place inside it; the stage counts follow the place chosen. **Trays & bulk work** then opens for the same place.
-- **Production layouts:** On a desk or a large tablet held sideways, the **List**, **Cards** and **Table** buttons appear beside the search box when the window is at least 1,100 pixels wide. Narrower windows show the list, and this device remembers your choice for when the buttons return. **List** is the rich view: a larger plant photo, the milestone pathway, the figures, where the crop is growing now (each place with its photo, map position and number of trays, as on the timeline, with a faint photo of the main place behind the card), and when work was last done. **Cards** fit two or three crops across and are just as rich: the larger photo, the milestone pathway, the figures, up to two places with their photos and map positions, and the last work day, on a plain card without the faint photo behind it. **Table** puts one crop on each line, compactly, and every column sorts (tap a heading, tap again to reverse): plant, stage (in growing order), growing now, emerged, sold, lost, where, status (crops needing attention first), seed left, batches, trays, supplier, invoice, unit and total cost (owner only), started, last work, and tray and batch codes. Every layout shows **On plant health hold** on a held crop, including crops grown from a batch on hold. The photos in each layout are small copies made for the screen, so Production opens quickly on a phone even with hundreds of crops; tap a place's photo to see it whole.
-- **Production on a phone:** each crop shows its stage, any warnings, how many plants there are, where they are and **Open timeline**. Tap **More details** for the supplier and invoice, batch and tray codes, counts and costs.
-- **Reading the stages.** A crop stays **Ready to sell** while a tray or pot group is ready, even after a partial sale. The live count covers the whole crop. **Sales** shows how many have sold so far. When no live or uncounted plants remain, **Sold** means there were sales. Some plants may also have been lost. **Finished** means there were no sales and no active seed left. Bought-in plants and cuttings skip the seed stages.
-- **Plant lifecycles and timelines:** search by plant, variety, batch code, tray label, supplier, or reference, filter by stage (**Seed store**, **Sown**, **Germinated**, **Growing**, **Ready**, **Sold**) or **Provenance gaps**, and include finished crops when looking back. Even when an invoice or seed lot was logged after sowing, acquisition steps stay ordered before sowing and germination on the timeline. Multi-packet seed lots track packet progression (`Packet 1 of 3`, running remaining stock after each sowing and adjustment), unmeasured sowings flag directly on their sowing card for balance confirmation or sowing edits, and every event renders clear medallion icons alongside treatment, health check, loss reason, note text, invoice receipt links (owner only), inline **Undo**, full seed-stock editing, **Adjust stock**, and faded place photos and mini-map previews for photographed or mapped nursery locations. Opening any crop shows its milestone pathway, timeline of office and growing steps, inline fixes for missing details (including **Own or leftover seed** and **Record received seed passport**), and **Open APHA trace** (owner only). Live non-regulated crops with complete provenance, binomial botanical name, GB origin, operator registration, active count, and no plant health holds automatically report `passportReady` in line with UK Plant Passport drafting rules; regulated seed crops still require a held received passport first.
-- **New plant lifecycle:** choose **New plant lifecycle** to run the 4-step wizard that lets you upload a supplier invoice (with local OCR or **Upload & read with AI**), add seed stock, or start a growing batch in one flow.
-- **Batch purposes (display, seed saving, and personal use):** normal **For sale** batches stay uncluttered with no extra badge. **Display or seed saving** batches show a **Display or seed saving** badge across **Production**, **Places**, **Lifecycles**, and the container screen; they stay included in 14-day crop health checks because they live on the nursery, while hiding **Ready** and **Sold**, staying out of trade invoices, 4-week ready-unsold alerts, and **Costs to fill in**. **Personal use** batches show a **Personal use** badge and stay out of sales, trade invoices, missing-cost alerts, and commercial **Inspection readiness** and **Missing details** compliance queues (unless changed back to **For sale**).
-- **Trays & bulk work:** switch to **Trays & bulk work** at the top of **Production** to see active trays, pot groups, bench lots, and garden beds grouped by stage with live totals (including uncounted trays shown beside counted plants, for example `40 + 2 trays`), filter by stage, place, supplier, or purpose, and select multiple containers to run bulk actions in one go (**Germinated**, **Move**, **Treat**, **Mark ready** when all chosen containers are for sale, or print **A4 label sheets**). Choosing a place shows everything in it and in every place inside it. Places are listed by their full names, such as **Greenhouse 2, Bench 1**, so two benches called **Bench 1** are never mixed up, and only places with something growing are offered.
+1. Type the code from the label. It looks like `C000012`.
+2. Press **Open this label**.
 
-![Production overview screen showing stage filter pills with plant counts, place and supplier filters, and the tray table](../images/production-desktop-light.png)
+### If the label is missing
 
-## Recording supplies used
+1. Press the box called **No label? Find a tray**.
+2. Type part of the plant's name, the name of the bench, or the number from the label, such as `12`.
+3. Press the right tray in the list.
 
-In **Production**, open the lifecycle and choose **Record supplies used** while online. Choose the batch if there is more than one, then the supply or pot size. This step is optional. Sowing, potting on and other work carry on as usual if you skip it.
+Close is good enough. A small spelling mistake won't stop it finding the tray.
 
-- Enter a rough amount and choose **Record use**. The remaining stock will say **About**. Tick **I measured the exact amount** only if you did.
-- Leave the amount empty to record just what you used. If the balance is unknown or would go below zero, it says **Needs a count**. You can still keep working.
-- The person who recorded a use or an owner can undo it on the timeline. Undo any supplies used before undoing the start of a batch. Owners can enter a fresh count in **Seed store**. Undoing older work leaves that new count alone.
+## Start a batch
 
-## Places, climate, and repeating jobs
+A batch is a group of the same plant, started at the same time. You start a batch when you sow seed, take cuttings or bring plants in.
 
-- **Places:** arrange growing places (site, greenhouse, polytunnel, bench, bay, standing bed, cold frame, sales area). Anyone signed in can browse **Places** and open a place's page to see what is growing there, move trays, print labels, or check plant health; owners can also add, rename, move, map, and archive places. Each place gets a short code (such as `P0001`) for QR labels, optional photos, and an optional outline drawn on a map or on your own uploaded nursery photo. While Plant passports is on, **Check plant health here** on a place records a plant health examination on every tray there in one go, with **Minor problem** or **I suspect a notifiable pest or disease** available for each tray. For a suspected notifiable problem, follow the separate instructions to report it to APHA. The list says how many plants and trays are in each place, counting the places inside it, and places with nothing growing stand back. Each place is listed with what it's inside, such as **Tunnel 1 › Bench A**, so two benches with the same name can't be mixed up. A tray's own screen, the tray search and **Production** show a place the same way.
-- **Climate:** view hourly and daily temperature and humidity charts fed by greenhouse sensors (visible to all signed-in staff; owners add and manage sensors under **Settings** > **Sensors**). Active sensors automatically raise top-bar bell alerts for frost risk (at or below 2 °C), high temperature (at or above 38 °C), and silent sensors that have not reported for more than six hours.
-- **Jobs:** set up repeating nursery tasks (watering checks, feed schedules, inspections). Due jobs appear on **Record work**, and overdue alerts appear under the top-bar bell.
+1. Press **New**, then **Batch**.
+2. Follow the six steps on the screen. The next four sections say what to choose first.
+3. Press **Start batch** at the end.
 
-When online, owners can drag a place onto its new parent in **Places** or among the places inside a site. Check the destination and confirm. This moves the place itself, with its trays. To move only the trays, open the place they are going to and choose **Move trays here**. To use a keyboard or phone, select the move handle and choose the destination. A site stays at the top. Moving a place takes everything inside it along and leaves its map outline alone. You cannot put it inside itself or one of its own children.
+If you type a plant's name and it isn't in the list, press **Not listed? Add it by hand**. Check the name, then press **Next**.
 
-## What's growing in a place
+You'll see the new label code, such as `C000013`, and a **Print label** button. Print the label and put it in the tray.
 
-Open a growing place from **Places**, or scan its label, to see what is growing there and in every place inside it.
+If you have to stop part way, go back to **New** and **Batch** later. Your answers are still there. Press **Start again** if you'd rather begin afresh.
 
-- The figures at the top give the plants, the trays and pots, the different crops and the places inside, then the plants at each stage. Trays nobody has counted yet are mentioned separately, because their plants aren't in the totals.
-- The places directly inside come next, small and side by side, each with its newest photo and how much is growing there. A place with more than six inside shows six until you choose **Show all**.
-- **What's here** has a card for each crop, with the most plants first. It shows the plant's photo, its total, its stages and its trays. Each tray gives its label code, how many plants it holds, its stage, how it was laid out (such as **1½ module trays of 104**) and which place inside it stands in. Choose a tray to open it, or the crop's name to open the plant. A crop with more than five trays shows five until you choose to show the rest. A busy place shows its four biggest crops and says how many there are altogether; choose **Show all here** to see the rest on the page, or **Open in Production** at the top of the list.
-- The place summary and **Move everything…** count trays, groups of pots, bench lots and garden beds by kind. The owner can remove photos from the place’s gallery.
-- **Open in Production**, at the top of **What's here**, opens **Production** showing only the crops growing in this place and everything inside it, with the place chosen in its **Place** picker. **Show every place** clears it, and **Back to** the place returns to its page. From there, **Trays & bulk work** opens for the same place, so you can move, treat, mark ready, record losses, add notes or print labels for exactly those trays; its **Back to Production** returns to the filtered list. In **Trays & bulk work**, the Place column shows **Here** or the name relative to the chosen place. The picker shows full paths and adds label codes when paths match. Changing the place clears your choice of trays. If the place is no longer in use, Production tells you and shows all places. An empty place that is still in use stays selected.
-- **Move trays here**, **Check plant health here**, **Move everything…** and **Print place label** are beside it. The owner can choose **Rename** next to the place's name at the top of the page, and the controls for moving, adding inside, changing the type and no longer using a place sit together under **Change this place**.
+### Sow seed
 
-## Seed stores and boxes
+Use this when the seed packet is already in the Seed store.
 
-The owner can add a **Seed store** inside a site or ordinary place. Choose **Add inside** to make a **Seed box**, then repeat inside a box for smaller boxes. Only seed boxes can go inside stores or boxes. Boxes have labels and do not need map outlines. Choose **Print place label** or include the box on a sheet of place labels.
+1. Press **New**, then **Batch**.
+2. Press **Sow from Seed store**.
+3. Press the packet you're sowing.
+4. Say how much seed you used. If you don't know, press **Don't know**. You can count the seedlings later.
+5. Leave **For sale** chosen, unless the plants are for display or for yourself.
+6. Say what it's going into. For a tray, press **Seed trays** or **Module trays**. A module tray has a separate cell for each plant.
+7. For module trays, press the number of cells in each tray.
+8. Say how many trays you filled, then press **Next**.
+9. Take photos if you'd like to, or press **Skip photos**.
+10. Choose the **Place** where the tray will stand, then press **Next**.
+11. Check your answers. Press the **Change** button beside anything that's wrong.
+12. Press **Start batch**.
 
-Scan a store or box label from **Record work**, including at a bench station. **Seed kept here** shows the packets in stock there and in every box inside it. Choose a packet for its details, or **Open in Seed store** for the filtered list and **Sow from this**. See [keeping seed in boxes](purchases-and-seed-stock.md#finding-and-putting-away-seed).
+If the packet isn't in the Seed store, type the plant's name into **What are you planting?** instead of step 2. You'll be asked where the seed came from.
 
-Trays, mother plants, sensors and repeating jobs need a growing place. Move any of these elsewhere before changing a place to seed storage. Move remaining seed and deal with places inside before choosing **Stop using**.
+### Take cuttings
 
-## Plant photos and species matches
+1. Press **New**, then **Batch**.
+2. Press **Take cuttings**.
+3. Press the plant, or type its name and press it in the list.
+4. Say how many cuttings you took and what they went into, then press **Next**.
+5. If you know which plant you took them from, choose it under **Taken from**.
+6. Carry on as you would for seed, and press **Start batch** at the end.
 
-When a plant is matched to a species from iNaturalist or GBIF, Hortiplanner shows that species' online photo until you upload one of your own. Varieties of the same species share that online species photo, and occasionally an online photo is a poor match for the variety you grow.
+### Bring in bought plants
 
-Open any plant from **Plants** or from a tray's **About this plant** tab:
+Owners can start a batch from the supplier's invoice. It fills in the supplier, the date and the cost.
 
-- **Change photo / Add a photo:** directly beneath the main picture at the top of the plant's page, choose **Change photo** (or **Add a photo** when there is no picture yet) to take or upload a photo. It is saved under **Whole plant** and becomes the plant's main picture straight away across the plant list, trays, Production and Places (you can change its kind or add a caption below).
-- **Hide wrong photo / Show online photo:** when a plant is showing an online species photo, the caption below it starts with **Online species photo** and **Hide wrong photo** sits beside **Change photo**. Choose **Hide wrong photo** to hide that online photo for that plant everywhere in Hortiplanner until you add your own; choose **Show online photo** if you want it back.
-- **Photos of this plant:** further down the page, you can keep up to 30 photos of each plant (marked as Flower, Foliage, Whole plant, Label or Something else), add captions, switch which saved photo is the main picture, ask **Ask Hortiplanner** about a photo, or remove photos you added (owners can remove any photo).
-- **Wrong online details or species match?** *(owner only, opened from **Plants** on a plant already matched to a full species)*: if a plant is linked to the wrong species altogether, open **Wrong online details or species match?** near the bottom of the plant's page to search for and link the right species. Your saved botanical name and care fields stay as they are; change those under **Change this plant's details** if needed.
+1. Press **New**, then **Batch**.
+2. Press **From a supplier invoice**.
+3. Press the plants you want to start.
+4. Follow the rest of the steps, and press **Start batch** at the end.
+
+If you aren't the owner, type the plant's name into **What are you planting?** and press **Bought in** when you're asked how it started. You'll need to choose the supplier.
+
+### Put in plants you're already growing
+
+Use this for trays and pots that were on the benches before you had Hortiplanner.
+
+1. Press **New**, then **Batch**.
+2. Press **Plants I'm already growing**.
+3. Press the plant, or type its name and press it in the list.
+4. Say how far along they are: **Seedlings**, **Growing on** or **Ready to sell**.
+5. Say how many there are.
+6. Press **Next**.
+7. Say how they started, and roughly when. If you don't know when, press **I don't know**.
+8. Carry on through the steps, and press **Start batch** at the end.
+
+## Record work on a tray
+
+Find the tray first. Its page has a button for each job.
+
+- The job you're most likely to do next is under **Likely next step**.
+- For everything else on a phone, press **More actions**.
+
+<img src="../images/tray-phone-light.png" alt="A tray's page on a phone. The plant's name and count are at the top, then two large buttons for the likely next step, then More actions and Print label." width="300">
+
+After you've recorded a job, you go back to the first screen. A message says what was saved. If it's wrong, press **Undo**.
+
+### Seed has come up
+
+1. Find the tray.
+2. Press **Germinated**.
+3. If you're asked how many are up, count them or put in your best guess.
+4. The box that says it's a guess is already ticked. If you counted them, untick it.
+5. Press **Save this number**. If you'd rather not say, press **Not sure yet**.
+
+If you'd already counted the seeds when you sowed them, it saves straight away and doesn't ask.
+
+### Prick out or pot on
+
+**Prick out** moves seedlings into module trays or small pots. **Pot on** moves plants into bigger pots. Both work the same way.
+
+1. Find the tray the plants are coming out of.
+2. Press **Prick out** or **Pot on**.
+3. Under **Going into**, choose a tray, a group of pots, a loose group on a bench or a garden bed.
+4. For pots, choose the pot size.
+5. Choose the new **Place**, if they're moving.
+6. Say how many plants you moved. **All** fills in everything in the tray.
+7. For trays, press **Seed trays** or **Module trays**. For module trays, press the number of cells in each one.
+8. Say how many trays you filled, and press **Finish with this tray size**. You'll see a short summary to check.
+9. Press **Done**.
+
+You'll see a message with a **Print label** button for the new tray or pots.
+
+Next time you press **Prick out**, it starts with the last module tray size you chose and the place the plants are already in. If both are right, say how many plants you moved and press **Done**. If not, press **Change** beside the one that's wrong.
+
+### Use two sizes of tray in one go
+
+You can fill more than one size of tray without starting again.
+
+1. Fill in the first size as above, but only count the plants that went into it.
+2. Press **Add another tray size**.
+3. Say how many plants went into the second size.
+4. Press **Finish with this tray size**.
+5. Check the numbers. To put one right, press **Change** beside it.
+6. Press **Done**.
+
+Each size gets its own label.
+
+### Move a tray
+
+1. Find the tray.
+2. Press **Move**.
+3. Scan the label on the new bench, or press the bench in the list.
+
+If you typed the bench's code instead, press **Move here**.
+
+### Count the plants
+
+1. Find the tray.
+2. Press **Count**.
+3. Put in how many plants there are now.
+4. Press **Done**.
+
+### Record losses
+
+1. Find the tray.
+2. Press **Lost**.
+3. Say how many you lost. **All** closes the tray.
+4. Press the reason, such as **Damping off**, **Pest** or **Frost**.
+
+It saves as soon as you press the reason.
+
+> [!IMPORTANT]
+> If a pest or disease looks unusual, don't record it here. Press **Open Plant health instead**. That tells the owner and keeps the plants from being moved or sold.
+
+### Mark plants ready to sell
+
+1. Find the tray.
+2. Press **Ready**.
+
+It saves straight away. You won't see **Ready** on plants kept for display or for yourself.
+
+### Record a sale from a tray
+
+1. Find the tray.
+2. Press **Sold**.
+3. Say how many were sold.
+4. Check the price for each one.
+5. Say who bought them. Choose **Someone buying in person for their own garden** for an ordinary customer.
+6. Press **Record the sale**.
+
+If a business bought them, or the order came in online, by phone or by post, choose **A business, or an order taken online, by phone or by post**. Plants sold that way need a plant passport, so the next screen helps you make one. A plant passport is a small label the law asks for. The [plant passports guide](plant-passports.md) explains it.
+
+### Record a spray or feed
+
+1. Find the tray.
+2. Press **Treated**.
+3. Fill in the **Product**, the **Dose** and the **Area treated**.
+4. If the product's label has a MAPP number, type it into **MAPP number (optional)**. It's the number that shows a product is approved for use.
+5. Press **Done**.
+
+### Write a note or add a photo
+
+1. Find the tray.
+2. Press **Note**, type your note, and press **Done**.
+3. To add a photo, press **The plants** under **Add a photo**.
+
+Please don't put anyone's name or phone number in a note. Notes are kept for good.
+
+## Do one job on several trays
+
+### Move several trays
+
+1. Press **New**, then **Move trays**.
+2. Choose where they're going under **Going to**, or scan that bench's label.
+3. Scan the first tray, or type its code and press **Move it**.
+4. Do the same for each tray.
+5. Press **Finished moving**.
+
+You'll see how many trays moved, with an **Undo** button.
+
+### Treat several trays
+
+1. Press **New**, then **Treatment**.
+2. Press each tray you treated. To pick every tray in the list, press **Choose all**.
+3. Press **Next**.
+4. Fill in the product, the dose and the area treated.
+5. Press **Record treatment**.
+
+### Other jobs on several trays
+
+1. Press **Production**.
+2. On a phone, press **More** beside **Add invoice or seed** or **Add seed or batch**.
+3. Press **Trays & bulk work**.
+4. Press **Choose several**.
+5. Press each tray you want.
+6. Press **Actions**. On a computer, the buttons are already there.
+7. Choose **Mark ready**, **Move**, **Treated**, **Note**, **Lost** or **Print labels**.
+
+## Check plants for pests and diseases
+
+Plant health rules ask nurseries to look over their plants regularly. Hortiplanner reminds you after 14 days.
+
+1. Press **New**, then **Plant health check**.
+2. Places with trays due for a check are at the top, already ticked. Untick any you aren't checking today.
+3. To check somewhere else as well, scan its label or tick it under **Other places**. Then press **Next**.
+4. Look at the plants. Each tray starts as **No concerns**.
+5. If a tray has greenfly, mildew or something else you see every year, press **Minor problem** and write what you saw.
+6. If you think it could be something serious, press **I suspect a serious pest or disease that must be reported**.
+7. Press **Next**.
+8. Tick **I've looked at the plants in these places.**
+9. Press the button that starts **Save the check**.
+
+You need a signal to save a check.
+
+If you reported something serious, tell the owner straight away. Don't move, sell or treat those plants. The owner's steps are in the [plant passports guide](plant-passports.md#if-you-suspect-a-serious-pest-or-disease).
+
+## See what needs sorting out
+
+The bell at the top of the screen is called **Needs a look**. A number on it means something needs doing.
+
+1. Press the bell.
+2. Read each thing in the list. The most urgent are first.
+3. Press the button beside it. It takes you to the right screen.
+
+**Missing details** shows gaps in the records, such as a tray nobody has counted. You can fill them in there.
+
+Jobs for today are on the first screen, under **Jobs due**. Press **Done** when you've finished one.
+
+## Put a mistake right
+
+### Undo the last thing you did
+
+1. Press **Record**.
+2. Find the job under **Recent**.
+3. Press **Undo**, then **OK**.
+
+For older jobs, press **Show more recent work**. You can also open the tray and press **History**.
+
+Sometimes a job can't be undone because something else was recorded after it. The message tells you what to undo first.
+
+### Do the same thing again
+
+If you're sowing the same plant into tray after tray, you don't need to fill it all in each time.
+
+1. Press **Record**.
+2. Under **Recent**, press **Do it again**.
+
+A new tray is saved with the same details and its own label. If the seed came from a packet in the Seed store, the same amount is taken from it again.
+
+**Do it again** only appears if you counted the seeds. If you didn't, press **New**, then **Batch**.
+
+### Change a batch's details
+
+1. Find one of its trays.
+2. Press **Edit**.
+3. Change what's wrong, and press **Next** to go on. **Skip optional details** takes you straight on.
+4. Press **Check the changes**, and read what will change.
+5. Press **Save changes**.
+
+You can't change how a batch started once other work has been recorded on it. Use **Count** to put the number right.
+
+## Write up work from an earlier day
+
+1. Find the tray.
+2. Beside **Recording for**, press **Change**.
+3. Choose the day the work was done.
+4. Record the job as usual.
+
+The message will say something like "dated yesterday", so you know it went in on the right day. It goes back to today after half an hour.
+
+The day you choose is only for that tray. **Move trays** always uses today.
+
+## Working where there's no signal
+
+Carry on as normal, even when your phone is offline. Everyday jobs on a tray are kept in a queue on your phone and sent when the signal comes back. You don't need to do anything.
+
+- The first screen says when there's no signal and how much work is waiting. Press **See what's waiting** to look through it.
+- The numbers on the first screen are the last ones your phone got. The time above them says when that was.
+- Starting a batch, plant health checks, plant passports and photos need a signal before you can save them.
+- If a photo didn't save, open the tray. Press **Try again** to send it, or **Discard photo** if you don't need it.
+- If some work couldn't be sent, you'll see it on the first screen. Press **Try again**. Only press **Forget it** if you're sure you don't need it.
+
+### When a new version is ready
+
+Now and then you'll see this message: "A new version of Hortiplanner is ready. Save what you're doing before you reload."
+
+1. Finish what you're doing and save it.
+2. Press **Reload**.
+
+If you're busy, press **Later**. If a screen asks you to **Reopen Hortiplanner**, press that button and carry on.
+
+## See what you're growing
+
+1. Press **Production**.
+2. Press a stage to see only those plants. The stages are **Seed store**, **Sown**, **Germinated**, **Growing**, **Ready** and **Sold**.
+3. To look for one plant, type its name in the search box.
+4. To see one greenhouse, press **Filters** and choose it under **Place**. On a computer, **Place** is already showing.
+5. Press **Open batch** to see everything that has happened to it, in order.
+
+On a big enough computer screen you can also choose **List**, **Cards** or **Table**. In **Table**, press a heading to sort by it.
+
+![Production on a computer. The stages are buttons across the top, and each batch is a row in the table below.](../images/production-desktop-light.png)
+
+A tray marked **On plant health hold** mustn't be moved or sold. The owner will say when it can be.
+
+## See what's in a place
+
+1. Open **Places**.
+2. Press a greenhouse, tunnel or bench, or scan its label.
+
+You'll see how many plants are there, and what each tray holds. Press a tray to open it.
+
+These buttons are on the same page:
+
+- **Move trays here** moves trays in from somewhere else.
+- **Move everything…** moves everything out in one go. Choose where, then press **Move them**.
+- **Check plant health here** starts a check of just this place.
+- **Print place label** prints a label for the bench.
+- **Open in Production** shows the same plants as a list you can search.
+
+**Climate**, beside **Places**, shows how warm and damp each greenhouse is, if the nursery has sensors.
+
+## Plant photos and growing notes
+
+1. Open **Plants** and press a plant. You can also press **Plant** on a tray's page.
+2. Under the main picture, press **Change photo**. If there's no picture yet, press **Add a photo**.
+3. Take a photo, or choose one from your phone.
+
+Your photo becomes the main picture straight away.
+
+Some plants show a picture from the internet. If it's the wrong plant, press **Hide wrong photo**. **Show online photo** brings it back.
+
+To pass on something you've learned about growing a plant, type it under **Growing notes** and press **Add note**.
 
 ## Ask Hortiplanner
 
-Choose **Ask Hortiplanner** in the top bar, or press **Ctrl+J** or **⌘+J** on a Mac. The panel sits beside your work on a wide screen, opens over it on a tablet and fills the screen on a phone. Close it or press **Esc** to return to what you were doing. If you leave the panel open, it comes back the next time you open Hortiplanner on that device.
+Ask Hortiplanner answers questions about your plants and records. You'll only see it if the owner has set it up.
 
-When you ask, Hortiplanner includes the page name and a short description of any filters it knows about. If the page is about a record, the chip in the panel’s composer names it. **Ask about this tray** and similar buttons set the subject for your next question and keep the conversation open. Use the chip's remove button to leave the subject and filters off your next question. For a question from Buying, Hortiplanner checks the current finance-sharing setting and your access to purchases before sharing the screen details. If sharing is off or you cannot see purchases, it sends only the screen name ‘Buying’ as page context and uses the same name in any saved conversation. It leaves out the purchase, its supplier and date, and any list filters or search words.
+1. Press **Ask Hortiplanner** at the top of the screen.
+2. Type your question, such as "How many lavenders are ready?"
+3. Send it. The answer appears below.
 
-Answers can include lists, tables and buttons that open trays, plants, places or seed stock. Opening a record closes the panel on phones and tablets. On a wide screen, the panel stays beside the record.
+It can only read your records. It never changes them. It can be wrong, so check anything important before you act on it.
 
-Use **New conversation** to start again. If you signed in as yourself, choose **Your conversations** to reopen a kept conversation. Choose **Open full page** to see what your questions cost, manage an individual conversation, or read what is sent and kept. On a phone, the panel toolbar uses icons labelled **New conversation**, **Your conversations**, **Open full page** and **Close Ask Hortiplanner**.
+- **New conversation** starts again.
+- **Your conversations** goes back to an earlier one.
+- **Open full page** shows what your questions cost, and what is sent and kept.
+
+On a computer you can press **Ctrl** and **J** together to open or close it. On a Mac, press **⌘** and **J**.

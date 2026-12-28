@@ -10,14 +10,22 @@ import {
   rememberProduction,
   rememberedContainer,
   rememberedContainers,
+  rememberedContainersAt,
   rememberedMe,
   rememberedPlaces,
   rememberedPotSizes,
   rememberedProduction,
 } from "./offline";
-import { recordWork, stopQueue, useQueue } from "./queue";
+import {
+  flush,
+  recordWork,
+  stopQueue,
+  uncertainForContainer,
+  useQueue,
+  waitingCountForContainer,
+} from "./queue";
 import type { Schemas } from "./types";
-import { work } from "./work";
+import { outcomeProblem, submit, work } from "./work";
 
 function memoryStore() {
   const values = new Map<string, string>();
@@ -56,6 +64,7 @@ const sampleContainer = (
       notCounted: false,
       rough: false,
       costMissing: false,
+      missingReceivedPassport: false,
     },
   ],
   locationId: "loc-1",
@@ -252,5 +261,213 @@ describe("offline storage", () => {
     // Another person signed in on the same device doesn't see Alex's unsubmitted move.
     useQueue("u-2", "Sam");
     expect(rememberedContainer("C000101")?.locationId).toBe("loc-1");
+  });
+
+  it("does not subtract an attempted loss twice after the cached tray was refreshed from the server", async () => {
+    rememberContainers([sampleContainer()]); // 25 plants initially
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("reply lost")));
+
+    useQueue("u-1", "Alex");
+    // Loss of 5 was attempted (server stored it -> 20 plants, reply lost -> still queued).
+    const lost = await recordWork(
+      work.lose("c-1", { batchId: "b-1", quantity: 5, reason: "Pest" }),
+    );
+    expect(lost.kind).toBe("queued");
+    // Before the cache refreshes, offline view subtracts 5 -> 20.
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+
+    // Server snapshot refreshes with the already-stored loss reflected (quantity = 20).
+    const refreshed = sampleContainer();
+    refreshed.contents[0].quantity = 20;
+    rememberContainers([refreshed]);
+
+    // Must show 20, NOT subtract 5 a second time to 15.
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+    expect(rememberedContainers()[0].contents[0].quantity).toBe(20);
+
+    // A brand-new offline loss recorded AFTER the refresh IS still applied on top (20 - 3 = 17).
+    vi.stubGlobal("navigator", { onLine: false });
+    await recordWork(
+      work.lose("c-1", { batchId: "b-1", quantity: 3, reason: "Frost" }),
+    );
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(17);
+  });
+
+  it("avoids double-subtracting during an overlapping refresh and flags uncertain waiting work when the device cannot know (round 2 item 5)", async () => {
+    // 1. Refresh was already on its way while a loss was sent and committed on the server.
+    rememberContainers([sampleContainer()]); // 25 plants initially
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("reply lost")));
+    useQueue("u-1", "Alex");
+
+    await recordWork(
+      work.lose("c-1", { batchId: "b-1", quantity: 5, reason: "Pest" }),
+    );
+    // Refresh finishes AFTER the loss was attempted, holding the server's post-loss count (20).
+    const overlappingRefresh = sampleContainer();
+    overlappingRefresh.contents[0].quantity = 20;
+    rememberContainers([overlappingRefresh]);
+
+    // Must NOT subtract 5 twice (stays 20) and must report 1 uncertain waiting item so the tray warns the person.
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+    expect(uncertainForContainer("c-1", rememberedContainersAt())).toBe(1);
+    expect(waitingCountForContainer("c-1")).toBe(1);
+
+    // 2. A fresh loss attempted strictly AFTER the refresh finished IS known not to be in the snapshot (20 - 2 = 18)
+    // and does not increase uncertainForContainer above the earlier uncertain item.
+    await recordWork(
+      work.lose("c-1", { batchId: "b-1", quantity: 2, reason: "Frost" }),
+    );
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(18);
+    expect(uncertainForContainer("c-1", rememberedContainersAt())).toBe(1);
+    expect(waitingCountForContainer("c-1")).toBe(2);
+  });
+
+  it("treats missing or failed containersAt and same-ms cross-tab stamps as uncertain without double-subtracting (round 3 item 5 / PROOF 7a, 7b, 10)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-25T10:00:00.000Z"));
+    try {
+      // PROOF 7a: containers written without containersAt (older app or corrupt timestamp).
+      const q = useQueue("u-1", "Alex");
+      const loss = work.lose("c-1", {
+        batchId: "b-1",
+        quantity: 5,
+        reason: "Pest",
+      });
+      q.add(loss, "Lost 5 Lavender");
+      q.markAttempted(loss.body.eventId);
+      const postLoss = sampleContainer();
+      postLoss.contents[0].quantity = 20;
+      store.setItem("hortiplanner.containers", JSON.stringify([postLoss]));
+
+      expect(rememberedContainersAt()).toBeUndefined();
+      expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+      expect(uncertainForContainer("c-1", rememberedContainersAt())).toBe(1);
+
+      // PROOF 7b: containers write succeeds while containersAt write throws -> stale timestamp removed -> uncertain.
+      q.remove(loss.body.eventId);
+      rememberContainers([sampleContainer()]); // 25 at T1
+      const loss2 = work.lose("c-1", {
+        batchId: "b-1",
+        quantity: 5,
+        reason: "Pest",
+      });
+      q.add(loss2, "Lost 5");
+      q.markAttempted(loss2.body.eventId);
+
+      const partialStore = {
+        getItem: (k: string) => store.getItem(k),
+        setItem: (k: string, v: string) => {
+          if (k === "hortiplanner.containersAt") {
+            throw quotaError();
+          }
+          store.setItem(k, v);
+        },
+        removeItem: (k: string) => store.removeItem(k),
+        key: (i: number) => store.key(i),
+        get length() {
+          return store.length;
+        },
+      };
+      vi.stubGlobal("localStorage", partialStore);
+      rememberContainers([postLoss]);
+
+      expect(rememberedContainersAt()).toBeUndefined();
+      expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+      expect(uncertainForContainer("c-1", rememberedContainersAt())).toBe(1);
+
+      // PROOF 10: cross-tab nextStamp() in the exact same millisecond stays monotonic via shared storage.
+      vi.stubGlobal("localStorage", store);
+      vi.resetModules();
+      const q1 = await import("./queue");
+      q1.nextStamp();
+      const tab1Queue = q1.useQueue("u-1", "Alex");
+      tab1Queue.remove(loss2.body.eventId);
+      const loss3 = work.lose("c-1", {
+        batchId: "b-1",
+        quantity: 5,
+        reason: "Pest",
+      });
+      tab1Queue.add(loss3, "Lost 5");
+      tab1Queue.markAttempted(loss3.body.eventId);
+
+      vi.resetModules();
+      const o2 = await import("./offline");
+      const q2 = await import("./queue");
+      q2.useQueue("u-1", "Alex");
+      o2.rememberContainers([postLoss]);
+
+      expect(o2.rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+      expect(q2.uncertainForContainer("c-1", o2.rememberedContainersAt())).toBe(
+        1,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not double-subtract when markAttempted failed due to full storage (round 3 item 1 / PROOF 14)", async () => {
+    let failQueueWrites = false;
+    const capStore = {
+      getItem: (k: string) => store.getItem(k),
+      setItem: (k: string, v: string) => {
+        if (failQueueWrites && k.startsWith("hortiplanner.queue.")) {
+          throw quotaError();
+        }
+        store.setItem(k, v);
+      },
+      removeItem: (k: string) => store.removeItem(k),
+      key: (i: number) => store.key(i),
+      get length() {
+        return store.length;
+      },
+    };
+    vi.stubGlobal("localStorage", capStore);
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("reply lost")));
+
+    const q = useQueue("u-1", "Alex");
+    rememberContainers([sampleContainer()]); // 25
+    const loss = work.lose("c-1", {
+      batchId: "b-1",
+      quantity: 5,
+      reason: "Pest",
+    });
+    q.add(loss, "Lost 5");
+
+    failQueueWrites = true;
+    await flush(q, submit, outcomeProblem, async () => true);
+
+    failQueueWrites = false;
+    const postLoss = sampleContainer();
+    postLoss.contents[0].quantity = 20;
+    rememberContainers([postLoss]);
+
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+    expect(uncertainForContainer("c-1", rememberedContainersAt())).toBe(1);
+  });
+
+  it("updates cached tray count when queued work finishes sending so offline view does not revert (round 3 item 9 / PROOF 15)", async () => {
+    const q = useQueue("u-1", "Alex");
+    rememberContainers([sampleContainer()]); // 25
+    const loss = work.lose("c-1", {
+      batchId: "b-1",
+      quantity: 5,
+      reason: "Pest",
+    });
+    q.add(loss, "Lost 5");
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
+
+    await flush(
+      q,
+      async () => ({ kind: "stored", eventId: loss.body.eventId }),
+      outcomeProblem,
+      async () => true,
+    );
+    expect(rememberedContainer("C000101")?.contents[0].quantity).toBe(20);
   });
 });

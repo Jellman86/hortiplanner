@@ -127,6 +127,7 @@ public sealed class ConversationTests(PostgresFixture database)
         await AllowNameOnlyAsync(nursery.Owner);
         var jo = Json(await PostForTextAsync(nursery.Owner, "/api/staff", new { name = "Jo Reed", nameOnly = true })).GetProperty("id").GetGuid();
         using var tapped = Client(nursery.App);
+        await nursery.RecogniseAsync(tapped);
         Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(tapped, "/api/account/sign-in/name", new { userId = jo }));
 
         Assert.False((await tapped.GetFromJsonAsync<JsonElement>(Route("/api/assistant/status"), Cancellation)).GetProperty("savesConversations").GetBoolean());

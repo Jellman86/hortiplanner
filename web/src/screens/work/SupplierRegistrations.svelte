@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from "../../api/client";
   import { helpCopy } from "../../lib/helpCopy";
+  import { i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
 
   // A supplier's registration numbers, shown beside the supplier and changeable by anyone recording work.
@@ -41,10 +42,10 @@
         editing = false;
         await onSaved();
       } else {
-        problem = "Those numbers couldn't be saved. Please make them shorter.";
+        problem = i18n.m.work.supplierRegistrations.saveFailed;
       }
     } catch {
-      problem = "Those numbers couldn't be saved. Please check the connection.";
+      problem = i18n.m.work.supplierRegistrations.saveOffline;
     } finally {
       busy = false;
     }
@@ -54,44 +55,59 @@
 <div class="supplier-registrations stack tight">
   {#if editing}
     <label>
-      {supplier.name}'s plant passport number
+      {i18n.t(i18n.m.work.supplierRegistrations.passportLabel, {
+        supplier: supplier.name,
+      })}
       <input
         bind:value={passport}
         autocapitalize="characters"
-        placeholder="GB 123456"
+        placeholder={i18n.m.work.supplierRegistrations.passportPlaceholder}
       />
     </label>
     <label>
-      Other registration numbers <textarea
+      {i18n.m.work.supplierRegistrations.otherLabel}
+      <textarea
         bind:value={other}
         rows="2"
-        placeholder="Seed standards: 12345"
+        placeholder={i18n.m.work.supplierRegistrations.otherPlaceholder}
         aria-describedby="supplier-other-reg-note"></textarea>
     </label>
     <p class="muted" id="supplier-other-reg-note">
       {helpCopy.terms.otherRegistrations}
     </p>
-    <p class="muted">They're saved for {supplier.name} straight away.</p>
+    <p class="muted">
+      {i18n.t(i18n.m.work.supplierRegistrations.savedStraightAway, {
+        supplier: supplier.name,
+      })}
+    </p>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="row">
-      <button type="button" disabled={busy} onclick={save}>Save numbers</button>
+      <button type="button" disabled={busy} onclick={save}>
+        {i18n.m.work.supplierRegistrations.saveNumbers}
+      </button>
       <button type="button" class="secondary" onclick={() => (editing = false)}>
-        Cancel
+        {i18n.m.common.cancel}
       </button>
     </div>
   {:else}
     <p class="muted">
       {#if supplier.passportRegistrationNumber || supplier.otherRegistrations}
-        {#if supplier.passportRegistrationNumber}Passport number {supplier.passportRegistrationNumber}.{/if}
+        {#if supplier.passportRegistrationNumber}
+          {i18n.t(i18n.m.work.supplierRegistrations.passportSummary, {
+            number: supplier.passportRegistrationNumber,
+          })}
+        {/if}
         {#if supplier.otherRegistrations}{supplier.otherRegistrations}{/if}
       {:else}
-        There are no registration numbers for {supplier.name} yet.
+        {i18n.t(i18n.m.work.supplierRegistrations.noneYet, {
+          supplier: supplier.name,
+        })}
       {/if}
     </p>
     <button type="button" class="link-button" onclick={start}>
       {supplier.passportRegistrationNumber || supplier.otherRegistrations
-        ? "Change numbers"
-        : "Add numbers"}
+        ? i18n.m.work.supplierRegistrations.changeNumbers
+        : i18n.m.work.supplierRegistrations.addNumbers}
     </button>
   {/if}
 </div>

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import Plus from "@lucide/svelte/icons/plus";
   import { untrack } from "svelte";
   import { api } from "../../api/client";
   import { attempt, type Schemas } from "../../lib/types";
+  import FormFooter from "../FormFooter.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     line,
@@ -37,7 +38,7 @@
         if (!response.ok) {
           problem =
             error?.message ??
-            "We couldn’t add this item. Check the details and try again.";
+            i18n.m.buying.supplyForm.weCouldntAddThisItemCheck;
           return;
         }
         name = unit = "";
@@ -52,36 +53,37 @@
 
 <form class="form-card stack" onsubmit={save}>
   <h2 class="form-heading">
-    {line ? "Add to Consumables" : "Add a consumable"}
+    {line
+      ? i18n.m.buying.purchaseDetail.addToConsumables
+      : i18n.m.buying.supplyForm.addAConsumable}
   </h2>
   {#if line}
     <p>
       {line.description}{line.quantity != null ? ` × ${line.quantity}` : ""}
     </p>
     <p class="muted">
-      Choose the unit you’ll use when growing. For two 50 litre bags, enter 100
-      litres.
+      {i18n.m.buying.supplyForm.chooseTheUnitYoullUseWhen}
     </p>
   {/if}
   <label>
-    Item name<input
+    {i18n.m.buying.supplyForm.itemName}<input
       required
       maxlength="200"
-      placeholder="Seed compost"
+      placeholder={i18n.m.buying.supplyForm.seedCompost}
       bind:value={name}
     />
   </label>
   <div class="field-grid">
     <label>
-      Unit<input
+      {i18n.m.buying.supplyForm.unit}<input
         required
         maxlength="30"
-        placeholder="Litres, kg or sheets"
+        placeholder={i18n.m.buying.supplyForm.litresKgOrSheets}
         bind:value={unit}
       />
     </label>
     <label>
-      Amount in stock (optional)<input
+      {i18n.m.buying.supplyForm.amountInStockOptional}<input
         type="number"
         step="0.001"
         min="0"
@@ -91,18 +93,18 @@
       />
     </label>
   </div>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  <div class="form-actions">
-    <button type="submit" disabled={busy || !name.trim() || !unit.trim()}>
-      <Plus size={16} aria-hidden="true" />Add to stock
-    </button>
-    {#if onCancel}<button
-        type="button"
-        class="secondary"
-        disabled={busy}
-        onclick={onCancel}
-      >
-        Cancel
-      </button>{/if}
-  </div>
+  <FormFooter
+    primaryLabel={i18n.m.buying.supplyForm.addToStock}
+    primaryType="submit"
+    saving={busy}
+    primaryDisabled={!name.trim() || !unit.trim()}
+    cancelLabel={onCancel ? i18n.m.common.cancel : ""}
+    cancelDisabled={busy}
+    {onCancel}
+    {problem}
+    status={!busy && (!name.trim() || !unit.trim())
+      ? i18n.m.buying.supplyForm.enterAnItemNameAndUnit
+      : ""}
+    quiet
+  />
 </form>

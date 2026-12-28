@@ -1,4 +1,5 @@
 // Plants pricked out or potted on into more than one size of tray at once: each size has its own count and label.
+import { i18n } from "./i18n";
 import {
   cellsUsedLine,
   mostTrays,
@@ -54,11 +55,10 @@ export function plantsIn(sizes: readonly TraySize[]): number {
 
 /** What still needs an answer before these trays can be recorded, or null. */
 export function missingFromSize(size: TraySize): string | null {
-  if (size.invalidEntry != null)
-    return "Enter a whole number of plants within the available range.";
-  if (size.modules && size.cellsPerTray == null)
-    return "Choose how many cells each tray has.";
-  if (size.quantity < 1) return "Say how many plants go into these trays.";
+  const m = i18n.m.work.trayLayoutPicker;
+  if (size.invalidEntry != null) return m.invalidCount;
+  if (size.modules && size.cellsPerTray == null) return m.cellsHintChoose;
+  if (size.quantity < 1) return m.sayHowManyPlants;
   return null;
 }
 
@@ -74,7 +74,7 @@ export function traySizeWords(size: TraySize): {
   return {
     trays:
       size.modules && size.cellsPerTray == null
-        ? "Module trays"
+        ? i18n.m.work.trayLayoutPicker.moduleTrays
         : (trayLayoutShort(size.trays, size.cellsPerTray) ?? ""),
     warning: missing ?? (used && !used.fits ? used.text : null),
   };

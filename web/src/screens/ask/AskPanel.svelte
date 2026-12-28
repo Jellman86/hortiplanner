@@ -9,6 +9,7 @@
   import { askPanel, closeAskPanel } from "../../lib/askPanel.svelte";
   import { suggestionsFor, type AskSession } from "../../lib/askSession.svelte";
   import { helpCopy } from "../../lib/helpCopy";
+  import { i18n } from "../../lib/i18n";
   import { wideEnoughForLayouts } from "../../lib/productionLayout";
   import AskConversations from "../AskConversations.svelte";
   import AskComposer from "./AskComposer.svelte";
@@ -166,26 +167,27 @@
 {#snippet panel()}
   <header class="ask-panel-header">
     <h2 id="ask-panel-title" tabindex="-1" bind:this={heading}>
-      <Sparkles size={22} aria-hidden="true" /> Ask Hortiplanner
+      <Sparkles size={22} aria-hidden="true" />
+      {i18n.m.ask.heading}
     </h2>
     <div class="ask-panel-actions">
       <button
         class="link-button"
-        aria-label="New conversation"
-        title="New conversation"
+        aria-label={i18n.m.ask.newConversation}
+        title={i18n.m.ask.newConversation}
         disabled={session.busy}
         onclick={async () => {
           session.startAgain();
           await returnToAsking();
         }}
       >
-        <Plus size={16} aria-hidden="true" /><span>New</span>
+        <Plus size={16} aria-hidden="true" /><span>{i18n.m.ask.newShort}</span>
       </button>
       {#if session.saving}
         <button
           class="link-button"
-          aria-label="Your conversations"
-          title="Your conversations"
+          aria-label={i18n.m.ask.yourConversations}
+          title={i18n.m.ask.yourConversations}
           aria-expanded={history}
           onclick={() => {
             if (history) {
@@ -196,21 +198,25 @@
             }
           }}
         >
-          <History size={16} aria-hidden="true" /><span>Conversations</span>
+          <History size={16} aria-hidden="true" /><span>
+            {i18n.m.ask.conversationsShort}
+          </span>
         </button>
       {/if}
       <button
         class="link-button"
-        aria-label="Open full page"
-        title="Open full page"
+        aria-label={i18n.m.ask.openFullPage}
+        title={i18n.m.ask.openFullPage}
         onclick={openFullPage}
       >
-        <ArrowUpRight size={16} aria-hidden="true" /><span>Full page</span>
+        <ArrowUpRight size={16} aria-hidden="true" /><span>
+          {i18n.m.ask.fullPageShort}
+        </span>
       </button>
       <button
         class="icon-button"
-        aria-label="Close Ask Hortiplanner"
-        title="Close Ask Hortiplanner"
+        aria-label={i18n.m.ask.closePanel}
+        title={i18n.m.ask.closePanel}
         onclick={closeAskPanel}
       >
         <X size={22} aria-hidden="true" />
@@ -222,9 +228,9 @@
     {#if history}
       <section class="stack" aria-labelledby="ask-panel-history">
         <div class="title-row">
-          <h3 id="ask-panel-history">Your conversations</h3>
+          <h3 id="ask-panel-history">{i18n.m.ask.yourConversations}</h3>
           <button class="link-button" onclick={returnToAsking}>
-            <ArrowLeft size={16} aria-hidden="true" />Back to asking
+            <ArrowLeft size={16} aria-hidden="true" />{i18n.m.ask.backToAsking}
           </button>
         </div>
         <AskConversations

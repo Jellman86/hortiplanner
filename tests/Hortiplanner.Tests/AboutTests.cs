@@ -45,6 +45,37 @@ public sealed class AboutTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_modified_copy_can_point_to_its_own_source_code_with_Source_Url()
+    {
+        const string fork = "https://code.example.com/my-nursery/hortiplanner";
+        await using var app = await CreateAppAsync(
+            database,
+            settings: [("Source:Url", fork), ("Build:Commit", "607f38f0c0ffee")]);
+        using var owner = Client(app);
+        using var authenticator = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, authenticator);
+
+        var about = await AboutAsync(owner);
+
+        Assert.Equal(fork, about.GetProperty("sourceUrl").GetString());
+    }
+
+    [Fact]
+    public async Task Invalid_Source_Url_falls_back_to_the_default_source_link()
+    {
+        await using var app = await CreateAppAsync(
+            database,
+            settings: [("Source:Url", "javascript:alert(1)")]);
+        using var owner = Client(app);
+        using var authenticator = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, authenticator);
+
+        var about = await AboutAsync(owner);
+
+        Assert.Equal("https://github.com/Jellman86/hortiplanner", about.GetProperty("sourceUrl").GetString());
+    }
+
+    [Fact]
     public async Task Someone_not_signed_in_is_refused()
     {
         await using var app = await CreateAppAsync(database);

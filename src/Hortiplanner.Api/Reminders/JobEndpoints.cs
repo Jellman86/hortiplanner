@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
@@ -19,7 +20,7 @@ internal static class JobEndpoints
     public static void MapJobEndpoints(this IEndpointRouteBuilder app)
     {
         var jobs = app.MapGroup("/api/jobs").RequireFeature(NurseryFeature.Jobs);
-        jobs.MapGet("/", ListAsync);
+        jobs.MapGet("/", ListForUserAsync);
         jobs.MapPost("/", AddAsync).RequireAuthorization(AccountServices.OwnerPolicy).Produces<JobAdded>(StatusCodes.Status201Created);
         jobs.MapPut("/{id:guid}", ChangeAsync).RequireAuthorization(AccountServices.OwnerPolicy);
         jobs.MapPost("/{id:guid}/stop", StopAsync).RequireAuthorization(AccountServices.OwnerPolicy);
@@ -34,17 +35,24 @@ internal static class JobEndpoints
     private static bool IsSensible(JobRequest request) =>
         Clean(request.Title) is { Length: <= LongestTitle }
         && (request.Notes?.Length ?? 0) <= LongestNotes
-        && request.EveryDays is >= 1 and <= 365;
+        && ((request.YearlyMonth is null && request.YearlyDay is null && request.EveryDays is >= 1 and <= 365)
+            || (request.YearlyMonth is >= 1 and <= 12
+                && request.YearlyDay is { } day
+                && day >= 1
+                && day <= DateTime.DaysInMonth(2024, request.YearlyMonth.Value)));
+
+    private static Task<List<JobSummary>> ListForUserAsync(ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken) =>
+        ListAsync(db, clock, AccountServices.IsOwner(user), cancellationToken);
 
     /// <summary>Jobs still in use, soonest first, each with when it was last done and by whom.</summary>
-    internal static async Task<List<JobSummary>> ListAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    internal static async Task<List<JobSummary>> ListAsync(HortiplannerDbContext db, TimeProvider clock, bool forOwner, CancellationToken cancellationToken)
     {
         var today = Today(clock);
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
 
         var rows = await db.Jobs
             .AsNoTracking()
-            .Where(job => job.ArchivedAt == null)
+            .Where(job => job.ArchivedAt == null && (forOwner || !job.OwnerOnly))
             .OrderBy(job => job.NextDue)
             .ThenBy(job => job.Title)
             .Select(job => new
@@ -69,7 +77,10 @@ internal static class JobEndpoints
             row.Last?.DoneOn,
             row.Last?.By,
             row.Job.NextDue <= today,
-            Math.Max(0, today.DayNumber - row.Job.NextDue.DayNumber)));
+            Math.Max(0, today.DayNumber - row.Job.NextDue.DayNumber),
+            row.Job.YearlyMonth,
+            row.Job.YearlyDay,
+            row.Job.OwnerOnly));
     }
 
     private static async Task<IResult> AddAsync(JobRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -117,7 +128,10 @@ internal static class JobEndpoints
     {
         job.Title = Clean(request.Title)!;
         job.Notes = Clean(request.Notes);
-        job.EveryDays = request.EveryDays;
+        job.YearlyMonth = request.YearlyMonth;
+        job.YearlyDay = request.YearlyDay;
+        job.EveryDays = request.YearlyMonth is not null ? 365 : request.EveryDays;
+        job.OwnerOnly = request.OwnerOnly;
         job.LocationId = request.LocationId;
     }
 
@@ -161,13 +175,20 @@ internal static class JobEndpoints
             return TypedResults.NotFound();
         }
 
+        if (job.OwnerOnly && !AccountServices.IsOwner(user))
+        {
+            return TypedResults.Forbid();
+        }
+
         if (await db.JobsDone.AnyAsync(done => done.JobId == id && done.DoneOn == doneOn, cancellationToken))
         {
             return TypedResults.Ok(new JobDone(job.NextDue));
         }
 
         job.ScheduledDue ??= job.NextDue;
-        var next = JobDates.NextAfter(doneOn, job.EveryDays, today);
+        var next = job.YearlyMonth is { } month && job.YearlyDay is { } day
+            ? JobDates.NextYearlyAfter(doneOn, month, day, today)
+            : JobDates.NextAfter(doneOn, job.EveryDays, today);
         db.JobsDone.Add(new NurseryJobDone
         {
             JobId = id,
@@ -202,6 +223,11 @@ internal static class JobEndpoints
             return TypedResults.NotFound();
         }
 
+        if (job.OwnerOnly && !owner)
+        {
+            return TypedResults.Forbid();
+        }
+
         if ((done.DoneBy != userId && !owner) || done.CreatedAt < clock.GetUtcNow().AddMinutes(-15))
         {
             return TypedResults.Conflict();
@@ -221,7 +247,15 @@ internal static class JobEndpoints
     }
 
     /// <param name="FirstDue">When it's next due: the first time, or a new date when changed.</param>
-    internal sealed record JobRequest(string Title, string? Notes, int EveryDays, DateOnly FirstDue, Guid? LocationId);
+    internal sealed record JobRequest(
+        string Title,
+        string? Notes,
+        int EveryDays,
+        DateOnly FirstDue,
+        Guid? LocationId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? YearlyMonth = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? YearlyDay = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool OwnerOnly = false);
 
     internal sealed record JobAdded(Guid Id);
 
@@ -243,5 +277,8 @@ internal static class JobEndpoints
         DateOnly? LastDoneOn,
         string? LastDoneBy,
         bool Due,
-        int DaysLate);
+        int DaysLate,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? YearlyMonth = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? YearlyDay = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool OwnerOnly = false);
 }

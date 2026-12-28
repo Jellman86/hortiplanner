@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 export interface Me {
   id: string;
   name: string;
@@ -22,32 +24,82 @@ export interface Invite {
   token: string;
 }
 
+export type SetupState = {
+  needsSetup: boolean;
+  setupCodeConfigured: boolean;
+};
+
 export type Start =
   | { screen: "invite"; invite: Invite }
   | { screen: "home"; me: Me; atBench: boolean }
   | { screen: "bench"; people: Person[] }
-  | { screen: "setup" }
+  | { screen: "setup"; setupCodeConfigured: boolean }
   | { screen: "signIn" };
 
 export interface Probes {
   me(): Promise<Me | null>;
   benchPeople(): Promise<Person[] | null>;
-  needsSetup(): Promise<boolean>;
+  setupStatus(): Promise<SetupState>;
   /** Goes straight in as the nursery team, where the nursery chose no signing in. */
   teamSignIn(): Promise<boolean>;
 }
 
-/** Reads an invitation from a link like /invite?user=...&token=... */
-export function readInvite(path: string, search: string): Invite | null {
+/**
+ * Interprets the answer from /api/account/me. Only a 401 forgets who this device belongs to;
+ * a server restart or error (such as 502 or 503) keeps the remembered person so offline work can continue.
+ */
+export function resolveMeResponse(
+  result: { data?: Me; status: number },
+  remember: (me: Me | null) => void,
+  remembered: () => Me | null,
+): Me | null {
+  if (result.status >= 200 && result.status < 300 && result.data) {
+    remember(result.data);
+    return result.data;
+  }
+
+  if (result.status === 401) {
+    remember(null);
+    return null;
+  }
+
+  return remembered();
+}
+
+/** Builds an invitation link with the person and token in the fragment so the token is not sent in server requests. */
+export function inviteLink(
+  origin: string,
+  userId: string,
+  token: string,
+): string {
+  return `${origin}/invite#user=${encodeURIComponent(userId)}&token=${encodeURIComponent(token)}`;
+}
+
+/** Reads an invitation from /invite#user=...&token=... (or an older ?user=...&token=... link). */
+export function readInvite(
+  path: string,
+  search: string,
+  hash = "",
+): Invite | null {
   if (path !== "/invite") {
     return null;
   }
 
-  const query = new URLSearchParams(search);
-  const userId = query.get("user");
-  const token = query.get("token");
+  for (const raw of [hash.startsWith("#") ? hash.slice(1) : hash, search]) {
+    if (!raw) {
+      continue;
+    }
 
-  return userId && token ? { userId, token } : null;
+    const params = new URLSearchParams(raw);
+    const userId = params.get("user");
+    const token = params.get("token");
+
+    if (userId && token) {
+      return { userId, token };
+    }
+  }
+
+  return null;
 }
 
 /** Plain words for why signing in through the shared staff login didn't work, if it didn't. */
@@ -56,15 +108,15 @@ export function externalSignInProblem(search: string): string {
     case null:
       return "";
     case "unavailable":
-      return "The staff login isn't available just now. Use another way to sign in.";
+      return i18n.m.auth.externalProblems.unavailable;
     case "name-taken":
-      return "Someone here already has that name. Sign in another way, then connect your staff login under your settings.";
+      return i18n.m.auth.externalProblems.nameTaken;
     case "refused":
-      return "That account can't sign in. Ask the owner to check it.";
+      return i18n.m.auth.externalProblems.refused;
     case "already-linked":
-      return "That staff login is already connected to someone else's account.";
+      return i18n.m.auth.externalProblems.alreadyLinked;
     default:
-      return "Signing in didn't work. Please try again.";
+      return i18n.m.auth.externalProblems.generic;
   }
 }
 
@@ -77,8 +129,7 @@ export async function chooseStart(
     return { screen: "invite", invite };
   }
 
-  const me = await probes.me();
-  const people = await probes.benchPeople();
+  const [me, people] = await Promise.all([probes.me(), probes.benchPeople()]);
 
   if (me) {
     return { screen: "home", me, atBench: people !== null };
@@ -88,8 +139,9 @@ export async function chooseStart(
     return { screen: "bench", people };
   }
 
-  if (await probes.needsSetup()) {
-    return { screen: "setup" };
+  const setup = await probes.setupStatus();
+  if (setup.needsSetup) {
+    return { screen: "setup", setupCodeConfigured: setup.setupCodeConfigured };
   }
 
   const team = (await probes.teamSignIn()) ? await probes.me() : null;

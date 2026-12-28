@@ -1,17 +1,26 @@
 <script lang="ts">
   import Pencil from "@lucide/svelte/icons/pencil";
+  import PageHeader from "../PageHeader.svelte";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { showForm } from "../../lib/showForm";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { readingAge } from "../../lib/climate";
   import { attempt, type Schemas } from "../../lib/types";
   import { workPlaces } from "../../lib/work";
+  import { i18n } from "../../lib/i18n";
 
   // Temperature and humidity sensors, each in a place with its own key. The key is shown once, with what to put
   // in Home Assistant, and can be replaced if it's lost or seen by someone else.
   let { onBack }: { onBack: () => void } = $props();
 
+  const loader = createLoader(
+    i18n.m.settings.sensors.sensorsCouldntBeLoadedJustNow,
+  );
   let sensors = $state<Schemas["SensorSummary"][]>([]);
   let places = $state<{ id: string; label: string }[]>([]);
   let form = $state({ name: "", locationId: "" });
@@ -22,24 +31,38 @@
   let now = $state(new Date());
   const setProblem = (message: string) => (problem = message);
   const placeName = (id: string) =>
-    places.find((place) => place.id === id)?.label ?? "A place no longer used";
+    places.find((place) => place.id === id)?.label ??
+    i18n.m.settings.sensors.aPlaceNoLongerUsed;
 
-  async function load() {
-    sensors = (await api.GET("/api/sensors")).data ?? [];
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        now = new Date();
+        const [sensorsRes, locRes] = await Promise.all([
+          api.GET("/api/sensors"),
+          api.GET("/api/locations"),
+        ]);
+        sensors = expectLoaded(
+          sensorsRes,
+          i18n.m.settings.sensors.sensorsCouldntBeLoadedJustNow,
+        );
+        places = workPlaces(
+          expectLoaded(
+            locRes,
+            i18n.m.settings.sensors.sensorsCouldntBeLoadedJustNow,
+          ),
+        );
+      },
+      { reset },
+    );
   }
 
   onMount(() => {
-    const refresh = () =>
-      void attempt(async () => {
-        now = new Date();
-        places = workPlaces((await api.GET("/api/locations")).data ?? []);
-        await load();
-      }, setProblem);
     const visible = () => {
-      if (!document.hidden) refresh();
+      if (!document.hidden) void load();
     };
-    refresh();
-    const timer = setInterval(refresh, 180_000);
+    void load();
+    const timer = setInterval(() => void load(), 180_000);
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearInterval(timer);
@@ -67,16 +90,16 @@
         problem = response.ok
           ? ""
           : response.status === 409
-            ? "Another sensor already has that name."
-            : "Give the sensor a name and choose its place.";
+            ? i18n.m.settings.sensors.anotherSensorAlreadyHasThatName
+            : i18n.m.settings.sensors.giveTheSensorANameAnd;
       } else {
         const { data, response } = await api.POST("/api/sensors", { body });
         shown = data ? { name, key: data.key } : null;
         problem = data
           ? ""
           : response.status === 409
-            ? "Another sensor already has that name."
-            : "Give the sensor a name and choose its place.";
+            ? i18n.m.settings.sensors.anotherSensorAlreadyHasThatName
+            : i18n.m.settings.sensors.giveTheSensorANameAnd;
       }
 
       if (!problem) {
@@ -89,33 +112,47 @@
   const newKey = (sensor: Schemas["SensorSummary"]) => {
     if (
       !confirm(
-        `Give ${sensor.name} a new key? The old one stops working straight away.`,
+        i18n.t(i18n.m.settings.sensors.giveANewKeyTheOld, {
+          name: sensor.name,
+        }),
       )
     ) {
       return;
     }
 
     return attempt(async () => {
-      const { data } = await api.POST("/api/sensors/{id}/new-key", {
+      problem = "";
+      const { data, response } = await api.POST("/api/sensors/{id}/new-key", {
         params: { path: { id: sensor.id } },
       });
-      shown = data ? { name: sensor.name, key: data.key } : null;
+      if (!response.ok || !data) {
+        problem = i18n.m.settings.sensors.aNewKeyCouldntBeCreated;
+        return;
+      }
+      shown = { name: sensor.name, key: data.key };
     }, setProblem);
   };
 
   const stop = (sensor: Schemas["SensorSummary"]) => {
     if (
       !confirm(
-        `Stop using ${sensor.name}? Its key stops working and its readings are kept.`,
+        i18n.t(i18n.m.settings.sensors.stopUsingItsKeyStopsWorking, {
+          name: sensor.name,
+        }),
       )
     ) {
       return;
     }
 
     return attempt(async () => {
-      await api.POST("/api/sensors/{id}/stop", {
+      problem = "";
+      const { response } = await api.POST("/api/sensors/{id}/stop", {
         params: { path: { id: sensor.id } },
       });
+      if (!response.ok) {
+        problem = i18n.m.settings.sensors.thatSensorCouldntBeStoppedJust;
+        return;
+      }
       await load();
     }, setProblem);
   };
@@ -139,132 +176,153 @@ automation:
     action:
       - service: rest_command.hortiplanner_reading`;
 
-  const example = '{"temperature": 18.5, "humidity": 72}';
+  const example = $derived(i18n.m.settings.sensors.temperature185Humidity72);
 
   const copy = (text: string) =>
     navigator.clipboard?.writeText(text).catch(() => undefined);
 </script>
 
 <main>
-  <h1>Sensors</h1>
+  <PageHeader title={i18n.m.settings.sensors.sensors} />
   <p class="muted">
-    Temperature and humidity sensors send readings to Hortiplanner, and Climate,
-    under Places, charts them for each place. Home Assistant, or any small board
-    that can send a web request, can send them.
+    {i18n.m.settings.sensors.temperatureAndHumiditySensorsSendReadings}
   </p>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.sensors.loadingSensors} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  {#if shown}
-    <div class="card stack" role="status">
-      <h2 class="form-heading">The key for {shown.name}</h2>
-      <p>
-        Copy it now: it won't be shown again. Anyone with it can send readings
-        for this sensor, so keep it like a password.
-      </p>
-      <code class="sensor-key">{shown.key}</code>
-      <button class="secondary" onclick={() => copy(shown!.key)}>
-        Copy the key
-      </button>
-      <details>
-        <summary>For Home Assistant</summary>
-        <p class="muted">
-          Put this in configuration.yaml, change the two sensor names to your
-          own, and restart Home Assistant. It sends a reading every five
-          minutes.
+    {#if shown}
+      <div class="card stack" role="status">
+        <h2 class="form-heading">
+          {i18n.t(i18n.m.settings.sensors.theKeyFor, { name: shown.name })}
+        </h2>
+        <p>
+          {i18n.m.settings.sensors.copyItNowItWontBe}
         </p>
-        <pre class="sensor-config">{homeAssistant(shown.key)}</pre>
-        <button
-          class="secondary"
-          onclick={() => copy(homeAssistant(shown!.key))}
-        >
-          Copy this
+        <code class="sensor-key">{shown.key}</code>
+        <button class="secondary" onclick={() => copy(shown!.key)}>
+          {i18n.m.settings.sensors.copyTheKey}
         </button>
-      </details>
-      <p class="muted">
-        Anything else sends a POST to /api/sensor-readings with the header
-        "Authorization: Bearer" and the key, and a body such as <code>
-          {example}
-        </code>. It can send up to one reading a minute.
-      </p>
-      <button
-        onclick={() => {
-          shown = null;
-          void attempt(load, setProblem);
-        }}
-      >
-        Done
-      </button>
+        <details>
+          <summary>{i18n.m.settings.sensors.forHomeAssistant}</summary>
+          <p class="muted">
+            {i18n.m.settings.sensors.putThisInConfigurationYamlChange}
+          </p>
+          <pre class="sensor-config">{homeAssistant(shown.key)}</pre>
+          <button
+            class="secondary"
+            onclick={() => copy(homeAssistant(shown!.key))}
+          >
+            {i18n.m.settings.sensors.copyThis}
+          </button>
+        </details>
+        <p class="muted">
+          {#each i18n.parts( i18n.m.settings.sensors.anythingElseSendsAPostTo, { example } ) as part, index (index)}{#if part.key === "example"}<code>
+                {part.text}
+              </code>{:else}{part.text}{/if}{/each}
+          {i18n.m.settings.sensors.itCanSendUpToOne}
+        </p>
+        <button
+          onclick={() => {
+            shown = null;
+            void attempt(load, setProblem);
+          }}
+        >
+          {i18n.m.common.done}
+        </button>
+      </div>
+    {/if}
+
+    <div class="split">
+      <section>
+        <form class="form-card stack" onsubmit={save} data-edit-form>
+          <h2 class="form-heading">
+            {editing
+              ? i18n.m.settings.sensors.changeTheSensor
+              : i18n.m.settings.sensors.addASensor}
+          </h2>
+          <label>
+            {i18n.m.settings.sensors.name}
+            <input
+              bind:value={form.name}
+              required
+              maxlength="100"
+              placeholder={i18n.m.settings.sensors.greenhouse1Sensor}
+            />
+          </label>
+          <label>
+            {i18n.m.settings.sensors.place}
+            <select bind:value={form.locationId} required>
+              <option value="">{i18n.m.settings.sensors.choose}</option>
+              {#each places as place (place.id)}
+                <option value={place.id}>{place.label}</option>
+              {/each}
+            </select>
+          </label>
+          <div class="row">
+            <button type="submit">
+              {editing
+                ? i18n.m.common.save
+                : i18n.m.settings.sensors.addThisSensor}
+            </button>
+            {#if editing}
+              <button type="button" class="secondary" onclick={reset}>
+                {i18n.m.common.cancel}
+              </button>
+            {/if}
+          </div>
+        </form>
+      </section>
+
+      <section class="stack">
+        {#each sensors as sensor (sensor.id)}
+          {@const age = sensor.lastReadingAt
+            ? readingAge(sensor.lastReadingAt, now)
+            : null}
+          <div class="card stack tight">
+            <strong>{sensor.name}</strong>
+            <span>{placeName(sensor.locationId)}</span>
+            <span class={age?.stale ? "problem" : "muted"}>
+              {age
+                ? i18n.t(i18n.m.settings.sensors.lastHeard, { age: age.words })
+                : i18n.m.settings.sensors.notHeardFromYet}
+            </span>
+            <div class="row">
+              <button
+                class="link-button"
+                onclick={() => {
+                  editing = sensor.id;
+                  form = { name: sensor.name, locationId: sensor.locationId };
+                  void showForm();
+                }}
+              >
+                <Pencil size={16} aria-hidden="true" />{i18n.m.common.change}
+              </button>
+              <button class="link-button" onclick={() => newKey(sensor)}>
+                {i18n.m.settings.sensors.giveItANewKey}
+              </button>
+              <button class="link-button" onclick={() => stop(sensor)}>
+                <Trash2 size={16} aria-hidden="true" />{i18n.m.settings.sensors
+                  .stopUsing}
+              </button>
+            </div>
+          </div>
+        {:else}
+          <p class="note-empty muted">
+            {i18n.m.settings.sensors.thereAreNoSensorsYet}
+          </p>
+        {/each}
+      </section>
     </div>
   {/if}
 
-  <div class="split">
-    <section>
-      <form class="form-card stack" onsubmit={save} data-edit-form>
-        <h2 class="form-heading">
-          {editing ? "Change the sensor" : "Add a sensor"}
-        </h2>
-        <label>
-          Name <input
-            bind:value={form.name}
-            required
-            maxlength="100"
-            placeholder="Greenhouse 1 sensor"
-          />
-        </label>
-        <label>
-          Place <select bind:value={form.locationId} required>
-            <option value="">Choose…</option>
-            {#each places as place (place.id)}
-              <option value={place.id}>{place.label}</option>
-            {/each}
-          </select>
-        </label>
-        <div class="row">
-          <button type="submit">{editing ? "Save" : "Add this sensor"}</button>
-          {#if editing}
-            <button type="button" class="secondary" onclick={reset}>
-              Cancel
-            </button>
-          {/if}
-        </div>
-      </form>
-    </section>
-
-    <section class="stack">
-      {#each sensors as sensor (sensor.id)}
-        {@const age = sensor.lastReadingAt
-          ? readingAge(sensor.lastReadingAt, now)
-          : null}
-        <div class="card stack tight">
-          <strong>{sensor.name}</strong>
-          <span>{placeName(sensor.locationId)}</span>
-          <span class={age?.stale ? "problem" : "muted"}>
-            {age ? `Last heard ${age.words}` : "Not heard from yet"}
-          </span>
-          <div class="row">
-            <button
-              class="link-button"
-              onclick={() => {
-                editing = sensor.id;
-                form = { name: sensor.name, locationId: sensor.locationId };
-                void showForm();
-              }}
-            >
-              <Pencil size={16} aria-hidden="true" />Change
-            </button>
-            <button class="link-button" onclick={() => newKey(sensor)}>
-              Give it a new key
-            </button>
-            <button class="link-button" onclick={() => stop(sensor)}>
-              <Trash2 size={16} aria-hidden="true" />Stop using
-            </button>
-          </div>
-        </div>
-      {:else}
-        <p class="note-empty muted">There are no sensors yet.</p>
-      {/each}
-    </section>
-  </div>
-
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>

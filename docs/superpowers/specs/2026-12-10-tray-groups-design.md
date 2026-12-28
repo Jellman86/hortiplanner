@@ -1,5 +1,7 @@
 # Seed trays and module trays
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 The nursery asked to "log multiple trays and modules for each cultivar so record keeping can be more accurate". Modules are cell or plug trays that seedlings are pricked out into before going into individual pots. Today a tray in Hortiplanner is one container with one label and a plant count, and nothing says how many physical trays it spans or whether they are seed trays or module trays, so the record never matches what is on the bench.

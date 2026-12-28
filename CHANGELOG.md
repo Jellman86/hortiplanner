@@ -2,6 +2,83 @@
 
 All notable changes to Hortiplanner are recorded in this file.
 
+## [Unreleased]
+
+### Getting started and everyday work
+
+- **Get your nursery ready:** new owners see a card with six short steps, from the nursery's name to printing the first label. New staff see a short welcome instead.
+- **Plants you're already growing:** you can put in trays and pots that were there before you had Hortiplanner, even if you don't know when they were started.
+- **A new icon:** a letter H with a seedling growing from it. It replaces the ten pictures you could choose from in **My account**.
+- **Unfinished batches are kept:** if you leave **Start a batch** part way, your answers are still there when you come back.
+- **Scanning comes first on phones.** If the camera won't start, the screen says why and lets you type the code or search instead.
+- **Search is more forgiving.** It finds botanical names, small spelling mistakes and short tray codes such as `15`.
+- **Work is safer without a signal.** Everyday tray jobs are saved on the phone first and sent in order. Photos that didn't save can be sent again.
+- **One message covers a lost signal.** It says what's waiting to send, and the numbers on the first screen say when they're from.
+- **Pricking out the next tray is quicker.** It starts with the last module tray size you used and the place the plants are already in.
+- **Plant health check** lists the benches that are due first, and you can tick them all at once.
+- **New versions arrive in the background.** You choose when to reload.
+
+### Languages
+
+- **Ten more languages:** choose German, Spanish, French, Italian, Japanese, Polish, Portuguese, Russian, Vietnamese or Simplified Chinese on the sign-in screen or under **Settings**, **My account**. Each device remembers its own choice.
+- **Ask Hortiplanner** answers in the language you've chosen.
+- **Plant passports, labels, invoices and emails stay in English.** So does anything you've typed.
+
+### Growing, seed and stock
+
+- **Consumables and pot deliveries:** keep a count of compost, labels and pots, bring them in from supplier invoices, and record what a batch used.
+- **Plant photos:** change a photo, or hide a wrong one, from under the plant's picture.
+- **Production** opens as a table on wide screens, and shows long lists 50 at a time.
+- **Figures** shows plants sold and plants still growing separately. Survival now takes account of stock counts. Potting costs are no longer added to plants in seed or module trays.
+
+### Buying, selling and money
+
+- **Clearer names:** **Supplier invoices**, **Trade invoices**, **Seed store** and **Shared devices** replace the older names.
+- **Add a new supplier** without leaving the invoice you're writing. Unfinished supplier invoices are kept.
+- **VAT invoices** are checked before they go out, show the total VAT and any zero-rated goods, and can show how to pay you. Credit notes show the date of the invoice they cancel.
+- **Every invoice needs your nursery's name and address** in **Nursery details** before you can issue it.
+- **Issue invoice asks once before it goes ahead.** It shows the total, the customer and how many plants will come off your trays. When a line is for plants you're growing, you choose the tray they come from.
+- **A day's takings** is in the **New** menu.
+- **Make the passport now** appears when you invoice plants from a tray.
+- **Money** has a tax year view and a spreadsheet for your accountant. If you aren't registered for VAT, it warns you as your sales get near the limit.
+
+### Plant passports and plant health
+
+- **Where we stand** shows what the law asks you to do today, apart from what's only good practice. It covers England and Wales.
+- **Registered and authorised are separate.** Hortiplanner won't make a passport until you've said that APHA has authorised you.
+- **No late passports:** one can't be made after the plants have gone. You record what you did about it instead.
+- **Mark not used** deals with a passport made by mistake.
+- **An inspector is here** is the first button on **Where we stand**. It opens the records they'll ask for.
+- **Put a wrong date or certificate right:** change the day a consignment went, or correct a phytosanitary certificate. The old details stay in your records with who changed them and when.
+- **Suspected pests and diseases:** a plant health hold now has four clear steps, emails the owner, and keeps a note of the call to APHA.
+- **Treatments list** shows every spray or feed, ready to print. If you switch **UK plant passports** off, you'll find it under **Plants**.
+- **Orders taken online, by phone or by post** need a plant passport even if you deliver them yourself. Hortiplanner now asks about that, not just about posting them.
+- **UK plant passports** is now one clean switch in **Settings**, **Features**. When it's off, nothing on the screens asks for passport, APHA or _Xylella_ details, so nurseries outside the UK can use the rest. It can't be switched off while plants are on hold.
+- **Direct imports:** you can record a phytosanitary certificate number instead of a plant passport.
+
+### Printing
+
+- **Printers**, **Label rolls** and **Labels** are separate pages, and each printer has its own **Adjust and test** page.
+- **Label printers are easier to set up,** with a three-step guide, sensor calibration, an alignment ruler and a darkness test.
+- **Labels** shows a drawing of the label while you change what's on it.
+
+### Places, people and privacy
+
+- **Places** and **Climate** are open to everyone to look at. The owner can drag places to move them.
+- **Climate** warns you about frost, heat and sensors that have gone quiet.
+- **Jobs** can repeat on a date each year, and can be shown to the owner only.
+- **More than one owner:** you can make someone else an owner too.
+- **Your data and privacy** explains what is kept about each person. Personal details can be removed when someone leaves.
+- **Sign out everywhere** signs you out of every other device.
+- **Safer sign-in:** common passwords are refused, and important changes ask for your password again.
+
+### Guides, and running the server
+
+- **The guides are rewritten** in plain English, one step at a time. There are new guides for running the nursery, for selling and money, and for backups and updates.
+- **Ask Hortiplanner** no longer shows staff the parts of the guides meant for the owner.
+- **Licences:** each copy includes the full licence notices for the software it's built with. If you run a changed copy, set `Source__Url` so that **About Hortiplanner** links to your version of the code.
+- **API:** `gapsOnly` in the MCP tool `list_lifecycles` is described correctly. It finds missing plants, invoices and countries of origin, not missing costs.
+
 ## [0.2.0] - 2026-12-12
 
 Second early-preview release bringing seed store photos and storage boxes, module tray layouts and multi-size pricking out, batch purposes and own-saved seed provenance, contextual Ask Hortiplanner, and a unified **+ New** workflow.

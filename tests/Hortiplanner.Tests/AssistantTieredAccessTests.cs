@@ -58,6 +58,7 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         var trayLabel = started.GetProperty("labelCode").GetString()!;
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(owner, $"/api/containers/{containerId}/plant-health", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddHours(-2), outcome = "Suspected", findings = "Check foliage" }));
 
+        await NameNurseryAsync(owner);
         var customer = await AddAsync(owner, "/api/customers", new { name = "Hilltop Garden Centre", address = "9 Market Lane", email = "buyer@hilltop.invalid", phone = "07700900111", vatNumber = "" });
         using var inv = await PostAsync(owner, "/api/invoices", new { customerId = customer, notes = "Spring delivery", lines = new[] { new { description = "Lavender 9cm", quantity = 10, unitPrice = 3.50m, vatRate = 0m } } });
         Assert.Equal(HttpStatusCode.Created, inv.StatusCode);
@@ -224,6 +225,159 @@ public sealed class AssistantTieredAccessTests(PostgresFixture database)
         var convs = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/assistant/conversations"), Cancellation);
         var kinds = convs.EnumerateArray().Select(item => item.GetProperty("aboutKind").GetString()).ToHashSet(StringComparer.Ordinal);
         Assert.All(ExpectedAboutKinds, expected => Assert.Contains(expected, kinds));
+    }
+
+    [Fact]
+    public async Task Growing_figures_tool_reports_count_adjustments_by_supplier_place_and_season()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, shareBusinessData: false);
+        var site = await AddAsync(nursery.Owner, "/api/locations", new { name = "Croft Nursery", kind = "Site", parentId = (Guid?)null });
+        var house = await AddAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 1", kind = "Greenhouse", parentId = site });
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Thyme", variety = "Common", botanicalName = "Thymus vulgaris", xylellaHost = false, protectedVariety = false });
+        var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Chiltern Seeds", supplies = "Seed" });
+        var started = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), plantId = plant, supplierId = supplier, quantity = 100, source = "SeedLot", originCountry = "GB", containerKind = "Tray", locationId = house }));
+        var batchId = started.GetProperty("batchId").GetGuid();
+        var containerId = started.GetProperty("containerId").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/containers/{containerId}/count", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow.AddDays(-1), batchId, counted = 10, rough = false }));
+
+        var body = await RunToolAsync(nursery.Owner, openRouter, "growing_figures", "{}");
+        var result = JsonNode.Parse(ToolResult(body))!;
+        Assert.Equal(-90, result["bySupplier"]!.AsArray().Single()!["adjusted"]!.GetValue<int>());
+        Assert.Equal(-90, result["byPlace"]!.AsArray().Single()!["adjusted"]!.GetValue<int>());
+        Assert.Equal(-90, result["bySeason"]!.AsArray().Single()!["adjusted"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Seed_stock_and_lifecycles_tools_mark_set_aside_lots_and_exclude_them_from_gaps()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, shareBusinessData: true);
+        var supplier = await AddAsync(nursery.Owner, "/api/suppliers", new { name = "Ask Seeds", supplies = "Seeds" });
+        var p1 = await AddAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = supplier,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow),
+            reference = "ASK-SA",
+            lines = new object[] { new { description = "Set Aside Dill", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed" } },
+        });
+        var line = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p1}"), Cancellation)).GetProperty("lines").EnumerateArray().Single();
+        var stockId = line.GetProperty("seedStockId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{p1}/lines/{line.GetProperty("id").GetGuid()}/not-for-nursery", new { notForNursery = true }));
+
+        var stockReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "seed_stock", "{\"filter\":\"finished\"}")))!;
+        var stockRow = Assert.Single(stockReply["items"]!.AsArray());
+        Assert.True(stockRow!["setAside"]!.GetValue<bool>());
+
+        var gapReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "lifecycles", "{\"gaps_only\":true,\"include_finished\":true}")))!;
+        Assert.DoesNotContain(gapReply["lifecycles"]!.AsArray(), item => string.Equals(item?["id"]?.GetValue<string>(), stockId.ToString(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Assistant_tools_do_not_invent_start_dates_or_age_for_existing_stock_with_unknown_start()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, shareBusinessData: true);
+        var plant = await AddAsync(nursery.Owner, "/api/plants", new { commonName = "Rosemary", botanicalName = "Salvia rosmarinus" });
+
+        var started = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow,
+            plantId = plant,
+            quantity = 10,
+            source = "Cuttings",
+            originCountry = "GB",
+            containerKind = "PotGroup",
+            startingStage = "Ready",
+            startDateUnknown = true,
+        }));
+        var label = started.GetProperty("labelCode").GetString()!;
+
+        var stockReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "stock", "{}")))!;
+        Assert.Null(Assert.Single(stockReply["rows"]!.AsArray())!["daysAtStage"]);
+
+        var trayReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "tray", $"{{\"label\":\"{label}\"}}")))!;
+        Assert.Null(Assert.Single(trayReply["holds"]!.AsArray())!["since"]);
+        var historyItem = Assert.Single(trayReply["history"]!.AsArray())!;
+        Assert.Equal("RecordedAlreadyGrowing", historyItem["what"]!.GetValue<string>());
+        Assert.Null(historyItem["when"]);
+        Assert.True(historyItem["startDateUnknown"]!.GetValue<bool>());
+
+        var figuresReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "growing_figures", "{}")))!;
+        Assert.Empty(figuresReply["bySeason"]!.AsArray());
+
+        var lifeReply = JsonNode.Parse(ToolResult(await RunToolAsync(nursery.Owner, openRouter, "lifecycles", "{}")))!;
+        Assert.Null(Assert.Single(lifeReply["lifecycles"]!.AsArray())!["startedAt"]);
+    }
+
+    private static (string Tool, string Args)[] AllToolsFor(SeededNursery data, Guid voidedPurchaseId) =>
+    [
+        ("product_help", """{"query":"plant passport"}"""),
+        ("places", "{}"),
+        ("find_plants", """{"query":"Lavender"}"""),
+        ("plant", $$"""{"plant_id":"{{data.PlantId}}"}"""),
+        ("stock", "{}"),
+        ("tray", $$"""{"label":"{{data.TrayLabel}}"}"""),
+        ("place", $$"""{"place_id":"{{data.LocationId}}"}"""),
+        ("seed_stock", """{"filter":"all"}"""),
+        ("seed_stock", $$"""{"seed_stock_id":"{{data.SeedStockId}}"}"""),
+        ("lifecycles", "{}"),
+        ("lifecycles", $$"""{"kind":"seed-stock","id":"{{data.SeedStockId}}"}"""),
+        ("mother_plants", "{}"),
+        ("plant_health", """{"scope":"overview"}"""),
+        ("plant_health", """{"scope":"holds"}"""),
+        ("plant_health", """{"scope":"examinations"}"""),
+        ("plant_health", """{"scope":"received"}"""),
+        ("plant_health", """{"scope":"issued"}"""),
+        ("plant_health", """{"scope":"consignments"}"""),
+        ("suppliers", "{}"),
+        ("growing_figures", "{}"),
+        ("nursery_status", "{}"),
+        ("losses", """{"days":30}"""),
+        ("treatments", """{"days":30}"""),
+        ("climate", """{"days":7}"""),
+        ("needs_a_look", "{}"),
+        ("jobs", "{}"),
+        ("my_earlier_conversations", """{"query":"lavender"}"""),
+        ("money_summary", """{"period":"12m"}"""),
+        ("purchases", """{"include_voided":true}"""),
+        ("purchases", $$"""{"purchase_id":"{{voidedPurchaseId}}"}"""),
+        ("invoices_summary", "{}"),
+        ("costing_figures", "{}"),
+    ];
+
+    [Fact]
+    public async Task Every_assistant_tool_omits_staff_names_including_voided_purchases()
+    {
+        var openRouter = new PretendOpenRouter();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, outsideWorld: openRouter);
+        await SetUpAsync(nursery, openRouter, shareBusinessData: true);
+        var data = await SeedNurseryAsync(nursery.Owner);
+
+        // Create and void a second purchase as the owner ("Sam Fielding"), and record staff work ("Alex Moss").
+        var voidable = await AddAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId = data.SupplierId,
+            purchasedOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+            reference = "VOID-CHECK",
+            lines = new[] { new { description = "Compost", quantity = 1, netCost = 10.00m, vat = 2.00m, kind = "Sundries" } },
+        });
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(nursery.Owner, $"/api/purchases/{voidable}/void", new { reason = "Duplicate entry" }));
+        await AddAsync(nursery.Owner, "/api/jobs", new { title = "Check benches", everyDays = 7, firstDue = DateOnly.FromDateTime(DateTime.UtcNow) });
+
+        var containerId = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route($"/api/containers/by-label/{data.TrayLabel}"), Cancellation)).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{containerId}/losses", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId = data.BatchId, quantity = 2, reason = "Pest" }));
+
+        foreach (var (tool, args) in AllToolsFor(data, voidable))
+        {
+            var body = await RunToolAsync(nursery.Owner, openRouter, tool, args);
+            Assert.DoesNotContain("Sam Fielding", body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Alex Moss", body, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static string ToolResult(string body) =>

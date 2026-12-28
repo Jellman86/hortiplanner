@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Labels;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +94,18 @@ internal static class InvoiceEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var issuedOn = request.IssuedOn ?? DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
+        if (MissingSellerDetails(settings))
+        {
+            return TypedResults.Conflict(new IssueRefused("SellerDetailsMissing", ServerText.Say(settings.VatRegistered
+                ? "selling.nurseryDetailsMissing"
+                : "selling.nurseryNameMissing")));
+        }
+
+        if (request.SuppliedOn is { } suppliedOn && (suppliedOn > issuedOn.AddDays(365) || suppliedOn < issuedOn.AddYears(-10)))
+        {
+            return TypedResults.BadRequest();
+        }
+
         // A line may carry the standard or reduced rate in force on the day of issue, or nothing.
         var (standard, reduced) = await VatRates.PairAsync(db, issuedOn, cancellationToken);
         var problem = Problem(request, settings.VatRegistered, [standard, reduced, 0m]);
@@ -103,13 +117,13 @@ internal static class InvoiceEndpoints
 
         if (await HasNonSaleBatchesAsync(request.Lines, db, cancellationToken))
         {
-            return TypedResults.Conflict(new IssueRefused("NotForSale", "One or more selected batches are marked for display, seed saving or personal use, so they cannot be added to a trade invoice."));
+            return TypedResults.Conflict(new IssueRefused("NotForSale", ServerText.Say("selling.notForSale")));
         }
 
         var number = await NextNumberAsync(db, cancellationToken);
         if (await HasHeldStockAsync(request.Lines, db, cancellationToken))
         {
-            return TypedResults.Conflict(new IssueRefused("PlantHealthHold", PlantHealth.HoldProblem));
+            return TypedResults.Conflict(new IssueRefused("PlantHealthHold", ServerText.Say("work.plantHealthHold")));
         }
 
         var sold = await TakeFromStockAsync(request.Lines, user, store, clock, cancellationToken);
@@ -161,6 +175,12 @@ internal static class InvoiceEndpoints
         return false;
     }
 
+    /// <summary>Every invoice says who it's from and where they are. A VAT invoice needs the VAT number too.</summary>
+    private static bool MissingSellerDetails(NurserySettings settings) =>
+        string.IsNullOrWhiteSpace(settings.NurseryName)
+        || string.IsNullOrWhiteSpace(settings.Address)
+        || (settings.VatRegistered && string.IsNullOrWhiteSpace(settings.VatNumber));
+
     private static Invoice BuildInvoice(
         Guid requestId,
         int number,
@@ -177,6 +197,7 @@ internal static class InvoiceEndpoints
             SellerAddress = settings.Address ?? string.Empty,
             SellerVatNumber = settings.VatNumber ?? string.Empty,
             SellerContact = string.Join(" · ", new[] { settings.Phone, settings.Email, settings.Website }.Where(part => !string.IsNullOrWhiteSpace(part))),
+            SellerPaymentDetails = settings.PaymentDetails ?? string.Empty,
             Number = number,
             Kind = InvoiceKind.Invoice,
             CustomerId = customer.Id,
@@ -184,6 +205,7 @@ internal static class InvoiceEndpoints
             CustomerAddress = customer.Address,
             CustomerVatNumber = customer.VatNumber,
             IssuedOn = issuedOn,
+            SuppliedOn = request.SuppliedOn,
             DueOn = issuedOn.AddDays(settings.PaymentTermsDays),
             VatCharged = settings.VatRegistered,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
@@ -354,10 +376,10 @@ internal static class InvoiceEndpoints
 
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var credited = invoice.CreditsInvoiceId is { } creditedId
-            ? await db.Invoices.Where(other => other.Id == creditedId).Select(other => (int?)other.Number).FirstOrDefaultAsync(cancellationToken)
+            ? await db.Invoices.Where(other => other.Id == creditedId).Select(other => new { other.Number, other.IssuedOn }).FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        var data = InvoiceDocument.Describe(invoice, settings, credited);
+        var data = InvoiceDocument.Describe(invoice, settings, credited?.Number, credited?.IssuedOn);
         var context = await LabelSettings.LoadAsync(db, LabelKind.Invoice, cancellationToken);
         var pdf = await printer.RenderAsync(LabelKind.Invoice, data, qrText: null, context, copies: 1, cancellationToken);
         // Opened in the browser, ready to print or save.
@@ -366,7 +388,7 @@ internal static class InvoiceEndpoints
 
     internal sealed record InvoiceLineRequest(string Description, int Quantity, decimal UnitPrice, decimal VatRate, Guid? PlantId, Guid? ContainerId, Guid? BatchId);
 
-    internal sealed record InvoiceRequest(Guid CustomerId, DateOnly? IssuedOn, string? Notes, IReadOnlyList<InvoiceLineRequest> Lines, Guid? Id = null);
+    internal sealed record InvoiceRequest(Guid CustomerId, DateOnly? IssuedOn, string? Notes, IReadOnlyList<InvoiceLineRequest> Lines, Guid? Id = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? SuppliedOn = null);
 
     internal sealed record InvoiceIssued(Guid Id, int Number);
 

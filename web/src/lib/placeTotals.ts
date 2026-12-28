@@ -3,6 +3,7 @@ import {
   containerKindPlural,
   type ContainerKind,
 } from "./batchPurpose";
+import { capitalFirst, formatList, formatNumber, i18n } from "./i18n";
 import { byContainer, withEverythingInside, type Place } from "./places";
 import {
   chipTotal,
@@ -25,7 +26,7 @@ export type GrowingTotals = {
   uncounted: number;
 };
 
-export const formatCount = (count: number) => count.toLocaleString("en-GB");
+export const formatCount = (count: number) => formatNumber(count, i18n.locale);
 
 /** The rows standing in a place or in any place inside it. Goes by id, as two greenhouses can each have a Bench 1. */
 export function rowsIn(
@@ -88,14 +89,14 @@ export function containersWords(rows: ProductionRow[]): string {
   }
 
   if (counts.size === 2 && counts.has("Tray") && counts.has("PotGroup")) {
-    return `${formatCount(kinds.size)} trays and pots`;
+    return i18n.plural(i18n.m.places.placeTotals.traysAndPots, kinds.size);
   }
 
-  return new Intl.ListFormat("en-GB").format(
-    [...counts].map(
-      ([kind, count]) =>
-        `${formatCount(count)} ${count === 1 ? containerKindLabel(kind).toLowerCase() : containerKindPlural(kind)}`,
+  return formatList(
+    [...counts].map(([kind, count]) =>
+      i18n.plural(i18n.m.places.placeTotals.containers[kind], count),
     ),
+    i18n.locale,
   );
 }
 
@@ -110,42 +111,52 @@ export function containersFigure(rows: ProductionRow[]): {
   const present = [...new Set(kinds.values())];
   const count = kinds.size;
   const label =
-    present.length === 1
-      ? count === 1
-        ? containerKindLabel(present[0])
-        : containerKindPlural(present[0])
-      : present.length === 2 &&
-          present.includes("Tray") &&
-          present.includes("PotGroup")
-        ? "trays and pots"
-        : new Intl.ListFormat("en-GB").format(
+    present.length === 2 &&
+    present.includes("Tray") &&
+    present.includes("PotGroup")
+      ? i18n.plural(i18n.m.places.placeTotals.traysAndPots2, present.length, {
+          present:
+            count === 1
+              ? containerKindLabel(present[0])
+              : containerKindPlural(present[0]),
+        })
+      : present.length === 1
+        ? count === 1
+          ? containerKindLabel(present[0])
+          : containerKindPlural(present[0])
+        : formatList(
             present.map((kind) => containerKindPlural(kind)),
+            i18n.locale,
           );
   return {
     count,
-    label: label.charAt(0).toUpperCase() + label.slice(1).toLowerCase(),
+    label: capitalFirst(label),
   };
 }
 
 export const plantsWords = (count: number) =>
-  `${formatCount(count)} ${count === 1 ? "plant" : "plants"}`;
+  i18n.plural(i18n.m.places.placeTotals.plants, count);
 
 /** What's growing, in a few words: "340 plants in 3 trays", "1 tray, not counted yet", or "Nothing growing". */
 export function totalsWords(rows: ProductionRow[]): string {
   if (rows.length === 0) {
-    return "Nothing growing";
+    return i18n.m.places.placeTotals.nothingGrowing;
   }
 
   const { plants, uncounted } = growingTotals(rows);
   const containers = containersWords(rows);
 
   if (plants === 0 && uncounted > 0) {
-    return `${containers}, not counted yet`;
+    return i18n.t(i18n.m.places.placeTotals.notCountedYet, { containers });
   }
 
-  return `${plantsWords(plants)} in ${containers}${
-    uncounted > 0 ? `, ${formatCount(uncounted)} not counted yet` : ""
-  }`;
+  return i18n.plural(
+    uncounted > 0
+      ? i18n.m.places.placeTotals.plantsInSomeNotCounted
+      : i18n.m.places.placeTotals.plantsIn,
+    plants,
+    { containers, uncounted: formatCount(uncounted) },
+  );
 }
 
 /** The plants at each stage that has any, in growing order, counted as Production counts them. */
@@ -166,7 +177,7 @@ export function stageTotals(
     ...(unstaged.length > 0
       ? [
           {
-            label: "Stage not recorded",
+            label: i18n.m.places.placeTotals.stageNotRecorded,
             total: chipTotal(
               totalPlants(unstaged),
               uncountedTrays(unstaged).all,
@@ -209,7 +220,9 @@ export function growingPlaces(
             : label,
       };
     })
-    .sort((a, b) => a.label.localeCompare(b.label, "en-GB", { numeric: true }));
+    .sort((a, b) =>
+      a.label.localeCompare(b.label, i18n.locale, { numeric: true }),
+    );
 }
 
 /** One tray of a crop: its lines for that crop only, and whether it holds other plants too. */
@@ -230,7 +243,7 @@ export type Crop = {
 };
 
 const inNumberOrder = (a: string, b: string) =>
-  a.localeCompare(b, "en-GB", { numeric: true });
+  a.localeCompare(b, i18n.locale, { numeric: true });
 
 /** What's growing, gathered by plant, with the most plants first. Each crop's trays are in order of where they stand. */
 export function cropsIn(rows: ProductionRow[]): Crop[] {
@@ -283,12 +296,12 @@ export function trayAmount(lines: ProductionRow[]): string {
     const [line] = lines;
     return lines.length === 1 && measured(line.sown)
       ? seedOnly(line.sown)
-      : "Not counted yet";
+      : i18n.m.places.placeTotals.notCountedYet2;
   }
 
   const amount = plantsWords(totalPlants(counted));
   return counted.length < lines.length
-    ? `${amount}, and some not counted yet`
+    ? i18n.t(i18n.m.places.placeTotals.andSomeNotCountedYet, { amount })
     : amount;
 }
 

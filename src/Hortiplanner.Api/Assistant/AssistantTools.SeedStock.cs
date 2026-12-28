@@ -57,15 +57,15 @@ internal static partial class AssistantTools
         var shaped = await ShapeAsync(rawItems, context.Db, showCosts: context.ShareBusinessData, context.Cancellation);
         var refs = await LoadSeedStockPurchaseRefsAsync(shaped, context);
         var today = LocalToday(context.Clock);
-
-        var filtered = shaped.Where(item => MatchesSeedFilter(item, filter, today, context))
+        var stillGrowing = await SeedStillGrowingAsync(context);
+        var filtered = shaped.Where(item => MatchesSeedFilter(item, filter, today, context, stillGrowing))
             .Where(item => string.IsNullOrEmpty(query) || MatchesSeedQuery(item, query, RedactSeedSourceRef(item, refs, context.ShareBusinessData)))
             .ToList();
 
         var rows = filtered.Take(MostRows).Select(item =>
         {
             context.Saw("seed-stock", item.Id.ToString(), SeedDisplayName(item));
-            return ShapeSeedSummary(item, refs, today, context);
+            return ShapeSeedSummary(item, refs, today, context, stillGrowing);
         }).ToList();
 
         return new
@@ -82,7 +82,7 @@ internal static partial class AssistantTools
         var detail = await GetDetailAsync(id, context.Db, showCosts: context.ShareBusinessData, context.Cancellation);
         if (detail is null)
         {
-            return new { problem = "There's no such seed stock item." };
+            return new { problem = "There's no such Seed store packet." };
         }
 
         var item = detail.Item;
@@ -92,7 +92,7 @@ internal static partial class AssistantTools
 
         return new
         {
-            item = ShapeSeedSummary(item, refs, today, context),
+            item = ShapeSeedSummary(item, refs, today, context, await SeedStillGrowingAsync(context)),
             packetPhotoCount = await context.Db.SeedStockPhotos.CountAsync(photo => photo.SeedStockId == id, context.Cancellation),
             packetSays = item.PacketSays,
             seedsPerPacket = item.SeedsPerPacket,
@@ -130,12 +130,18 @@ internal static partial class AssistantTools
         };
     }
 
-    private static bool MatchesSeedFilter(SeedStockResponse item, string filter, DateOnly today, ToolContext context)
+    /// <summary>Packets with plants growing now, which still need a received passport after all their seed is sown.</summary>
+    private static async Task<HashSet<Guid>> SeedStillGrowingAsync(ToolContext context) =>
+        context.FeaturesOff.Contains(NurseryFeature.Passports)
+            ? []
+            : await Passports.MissingSeedPassports.StillGrowingAsync(await context.Store.GetStockAsync(context.Cancellation), context.Db, context.Cancellation);
+
+    private static bool MatchesSeedFilter(SeedStockResponse item, string filter, DateOnly today, ToolContext context, HashSet<Guid> stillGrowing)
     {
         var active = item.Status is SeedStockStatus.Held or SeedStockStatus.PartlySown;
         return filter switch
         {
-            "needs_checking" or "needs-checking" => active && SeedCheckingReasons(item, today, context).Count > 0,
+            "needs_checking" or "needs-checking" => SeedCheckingReasons(item, today, context, stillGrowing).Count > 0,
             "finished" => !active,
             "all" => true,
             _ => active,
@@ -202,11 +208,12 @@ internal static partial class AssistantTools
         return item.SourceReference;
     }
 
-    internal static List<string> SeedCheckingReasons(SeedStockResponse item, DateOnly today, ToolContext context)
+    internal static List<string> SeedCheckingReasons(SeedStockResponse item, DateOnly today, ToolContext context, HashSet<Guid>? stillGrowing = null)
     {
+        var needsPassport = !context.FeaturesOff.Contains(NurseryFeature.Passports) && Passports.MissingSeedPassports.Applies(item, stillGrowing ?? []);
         if (item.Status is not (SeedStockStatus.Held or SeedStockStatus.PartlySown))
         {
-            return [];
+            return needsPassport ? ["Needs a passport"] : [];
         }
 
         var reasons = new List<string>();
@@ -215,10 +222,7 @@ internal static partial class AssistantTools
             reasons.Add("No plant linked");
         }
 
-        if (!context.FeaturesOff.Contains(NurseryFeature.Passports)
-            && !item.OwnSavedSeed
-            && item.PassportRequirement == Passports.SeedPassportRequirement.Required
-            && !item.HasValidPassport)
+        if (needsPassport)
         {
             reasons.Add("Needs a passport");
         }
@@ -247,9 +251,10 @@ internal static partial class AssistantTools
         SeedStockResponse item,
         Dictionary<Guid, IReadOnlyList<string>> purchaseRefs,
         DateOnly today,
-        ToolContext context)
+        ToolContext context,
+        HashSet<Guid>? stillGrowing = null)
     {
-        var reasons = SeedCheckingReasons(item, today, context);
+        var reasons = SeedCheckingReasons(item, today, context, stillGrowing);
         var lot = RedactSeedSourceRef(item, purchaseRefs, context.ShareBusinessData);
         var remainingDisplay = FormatSeedRemaining(item.Status, item.RemainingAmount, item.Unit, item.RemainingUncertain);
 
@@ -266,6 +271,7 @@ internal static partial class AssistantTools
             picture = item.Picture is { } picture ? new { source = picture.Source.ToString(), picture.PhotoId } : null,
             item.LocationPath,
             status = item.Status.ToString(),
+            setAside = item.SetAside,
             unit = item.Unit.ToString(),
             initialAmount = item.InitialAmount,
             usedAmount = item.UsedAmount,

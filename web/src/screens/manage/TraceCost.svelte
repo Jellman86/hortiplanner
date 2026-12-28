@@ -1,35 +1,44 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { api } from "../../api/client";
   import {
-    materialWord,
+    altogetherSentence,
+    costSubject,
     perPlantSentences,
     soFarSentence,
     takingsSentences,
-    wholeCost,
     type Costing,
   } from "../../lib/costs";
+  import { i18n } from "../../lib/i18n";
 
-  // "What it cost", on a batch's trace report: the whole cost and what each plant has cost, for the owner. Left off
-  // the printed report, which goes to an inspector and needn't carry what the nursery paid.
+  // "What it cost", on a batch's trace report: the whole cost and what each plant has cost, for the owner. An inspector
+  // may be looking at the screen too and needn't see what the nursery paid, so it waits behind a button and is left off
+  // the printed report.
   let { batchId }: { batchId: string } = $props();
 
   let costing = $state<Costing | null>(null);
   let problem = $state("");
+  let shown = $state(false);
 
-  onMount(async () => {
+  function toggle() {
+    shown = !shown;
+    if (shown && !costing) void load();
+  }
+
+  async function load() {
+    problem = "";
     try {
-      const { data } = await api.GET("/api/batches/{id}/costing", {
+      const { data, response } = await api.GET("/api/batches/{id}/costing", {
         params: { path: { id: batchId } },
       });
-      costing = data ?? null;
-      problem = data
-        ? ""
-        : "What this batch cost couldn't be fetched just now.";
+      costing = response.ok ? (data ?? null) : null;
+      problem =
+        response.ok && data
+          ? ""
+          : i18n.m.money.traceCost.whatThisBatchCostCouldntBe;
     } catch {
-      problem = "What this batch cost will show when there's a signal.";
+      problem = i18n.m.money.traceCost.whatThisBatchCostWillShow;
     }
-  });
+  }
 
   const nothingSpent = $derived(
     !!costing?.total &&
@@ -38,34 +47,53 @@
   );
 </script>
 
-<section class="stack no-print" aria-labelledby="trace-cost">
-  <h2 id="trace-cost">What it cost and took</h2>
-  {#if problem}<p class="muted">{problem}</p>{/if}
-  {#if costing}
-    {#if nothingSpent}
-      <p>Nothing has been spent on this batch so far.</p>
-    {:else if costing.total}
-      <p>
-        Altogether it has cost {wholeCost(costing.total, costing.counts)}.
-      </p>
-      {#each perPlantSentences(costing) as sentence, index (index)}
+<section
+  class="stack no-print"
+  aria-label={i18n.m.money.traceCost.whatItCostAndTook}
+>
+  <button
+    type="button"
+    class="secondary trace-cost-toggle"
+    aria-expanded={shown}
+    onclick={toggle}
+  >
+    {shown
+      ? i18n.m.money.traceCost.hideWhatItCost
+      : i18n.m.money.traceCost.showWhatItCost}
+  </button>
+  {#if shown}
+    <h2>{i18n.m.money.traceCost.whatItCostAndTook}</h2>
+    {#if problem}<p class="muted">{problem}</p>{/if}
+    {#if costing}
+      {#if nothingSpent}
+        <p>{i18n.m.money.traceCost.nothingHasBeenSpentOnThis}</p>
+      {:else if costing.total}
+        <p>
+          {altogetherSentence(costing.total, costing.counts)}
+        </p>
+        {#each perPlantSentences(costing) as sentence, index (index)}
+          <p>{sentence}</p>
+        {/each}
+      {:else if costing.material.state === "NotKnown"}
+        <p class="muted">
+          {i18n.m.money.costs.nobodyKnows[costSubject(costing.source)]}
+        </p>
+      {:else}
+        <p class="muted">
+          {i18n.m.money.costs.nobodyHasSaidYet[costSubject(costing.source)]}
+        </p>
+      {/if}
+      <!-- What it took is said whether or not its cost is known. -->
+      {#each takingsSentences(costing) as sentence, index (index)}
         <p>{sentence}</p>
       {/each}
-    {:else if costing.material.state === "NotKnown"}
-      <p class="muted">
-        You said nobody knows what the {materialWord(costing.source)} cost, so this
-        batch has no total.
-      </p>
-    {:else}
-      <p class="muted">
-        Nobody has said what the {materialWord(costing.source)} cost yet, so there's
-        no total. You can add it in Costs to fill in, which you'll find under Figures.
-      </p>
+      {#if soFarSentence(costing)}<p>{soFarSentence(costing)}</p>{/if}
     {/if}
-    <!-- What it took is said whether or not its cost is known. -->
-    {#each takingsSentences(costing) as sentence, index (index)}
-      <p>{sentence}</p>
-    {/each}
-    {#if soFarSentence(costing)}<p>{soFarSentence(costing)}</p>{/if}
   {/if}
 </section>
+
+<style>
+  .trace-cost-toggle {
+    align-self: flex-start;
+  }
+</style>

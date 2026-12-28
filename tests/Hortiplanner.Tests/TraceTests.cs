@@ -43,6 +43,7 @@ public sealed class TraceTests(PostgresFixture database)
 
     private static async Task<Guid> SellAsync(TwoPersonNursery nursery, Guid container, Guid batch, int quantity)
     {
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop Garden Centre", address = "1 High Street", email = "", phone = "", vatNumber = "" });
         var lines = new[] { new { description = "Lavender", quantity, unitPrice = 3m, vatRate = 0m, containerId = container, batchId = batch } };
         return Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, notes = "", lines })).GetProperty("id").GetGuid();
@@ -184,7 +185,7 @@ public sealed class TraceTests(PostgresFixture database)
     public async Task Tracing_from_a_supplier_passport_code_finds_multi_generation_descendants_places_and_recipients()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         settings.EnsureSuccessStatusCode();
         var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Croft", kind = "Site" })).GetProperty("id").GetGuid();
         var house = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Glasshouse 2", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();

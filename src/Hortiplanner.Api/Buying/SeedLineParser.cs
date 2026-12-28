@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -757,96 +758,96 @@ internal static partial class SeedLineParser
         return new string(chars);
     }
 
-    [GeneratedRegex(@"\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SeedsWordRegex();
 
-    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s*[x×]\s*(?:seeds?\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s*[x×]\s*(?:seeds?\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex LeadingMultiplySeedRegex();
 
-    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s+(?=\p{L})", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^\s*(?<count>\d{1,6})\s+(?=\p{L})", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex LeadingBareSeedRegex();
 
-    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*[x×]\s*(?:(?<keep>(?:(?:hot|sweet|mild)\s+)?(?:chilli|chili)(?:\s+pepper)?|(?:(?:hot|sweet|mild)\s+)?pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*[x×]\s*(?:(?<keep>(?:(?:hot|sweet|mild)\s+)?(?:chilli|chili)(?:\s+pepper)?|(?:(?:hot|sweet|mild)\s+)?pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex ExplicitXSeedsRegex();
 
-    [GeneratedRegex(@"\bseeds?\s*(?:[x×]\s*)?(?<count>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bseeds?\s*(?:[x×]\s*)?(?<count>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SeedsAfterCountRegex();
 
-    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*(?:(?<keep>(?:(?:hot|sweet|mild)\s+)?(?:chilli|chili)(?:\s+pepper)?|(?:(?:hot|sweet|mild)\s+)?pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:[-\u2013\u2014,\s]|^)(?<count>\d{1,6})\s*(?:(?<keep>(?:(?:hot|sweet|mild)\s+)?(?:chilli|chili)(?:\s+pepper)?|(?:(?:hot|sweet|mild)\s+)?pepper)\s+)?(?:(?:herb|flower|vegetable|veg|heirloom|organic)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex ExplicitSeedsRegex();
 
-    [GeneratedRegex(@"\b(?<count>\d{1,4})\s*(?:pkt|pkts|packet|packets)\b|\bseed\s+packet\b|\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?<count>\d{1,4})\s*(?:pkt|pkts|packet|packets)\b|\bseed\s+packet\b|\bseeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PacketCueRegex();
 
-    [GeneratedRegex(@"(?:[-–—,\s]|^)(?<grams>\d+(?:\.\d{1,3})?)\s*g(?:rams?)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:[-–—,\s]|^)(?<grams>\d+(?:\.\d{1,3})?)\s*g(?:rams?)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex GramsCueRegex();
 
-    [GeneratedRegex(@"^\d+G$", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^\d+G$", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex LeadingStockCodeRegex();
 
-    [GeneratedRegex(@"\bfree\s+(?:uk\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p)\b|\b(?:for|in|ideal\s+for|suitable\s+for|great\s+for)\s+(?:patio\s+|balcony\s+|container\s+|hanging\s+)?pots?\b|\bgrown\s+peat[\s-]free\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bfree\s+(?:uk\s+)?(?:carriage|delivery|postage|shipping|p\s*&\s*p)\b|\b(?:for|in|ideal\s+for|suitable\s+for|great\s+for)\s+(?:patio\s+|balcony\s+|container\s+|hanging\s+)?pots?\b|\bgrown\s+peat[\s-]free\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex BenignSundryMentionRegex();
 
-    [GeneratedRegex(@"\b(?:pots|cane|feed|coco)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:pots|cane|feed|coco)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SundryWordRegex();
 
-    [GeneratedRegex(@"\b(?:garlic(?!\s+chives)|onion\s+sets?|shallot\s+sets?|seed\s+potato(?:es)?|bulbs?|corms?|tubers?|rhizomes?|(?:rhubarb|asparagus|hosta|perennial|strawberry)\s+crowns?|bare[\s-]root|plug\s+plants?|strawberry\s+runners?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:garlic(?!\s+chives)|onion\s+sets?|shallot\s+sets?|seed\s+potato(?:es)?|bulbs?|corms?|tubers?|rhizomes?|(?:rhubarb|asparagus|hosta|perennial|strawberry)\s+crowns?|bare[\s-]root|plug\s+plants?|strawberry\s+runners?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex VegetativeStockRegex();
 
-    [GeneratedRegex(@"\s*[-–—]\s*(?<count>\d{1,6})\s*$", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\s*[-–—]\s*(?<count>\d{1,6})\s*$", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex BareTrailingNumberRegex();
 
-    [GeneratedRegex(@"\b(?:lot|batch)\s*(?:no\.?|#|:)?\s*(?<lot>[A-Z0-9][A-Z0-9\-/]{2,30})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:lot|batch)\s*(?:no\.?|#|:)?\s*(?<lot>[A-Z0-9][A-Z0-9\-/]{2,30})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex LotRegex();
 
-    [GeneratedRegex(@"\b(?:sow\s*by|use\s*by|best\s*before)\s*:?\s*(?<month>\d{1,2}|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*[/\-\s]\s*(?<year>\d{2,4})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:sow\s*by|use\s*by|best\s*before)\s*:?\s*(?<month>\d{1,2}|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*[/\-\s]\s*(?<year>\d{2,4})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SowByRegex();
 
-    [GeneratedRegex(@"\bf1\s+hybrid\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\bf1\s+hybrid\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex HybridRegex();
 
-    [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:pkt|pkts|packet|packets)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PacketNoiseRegex();
 
-    [GeneratedRegex(@"\(\s*(?<tag>organic|wholesale|bulk\s+pack)\s*\)|(?:^|[-\u2013\u2014,\s])\b(?<tag>organic|wholesale|bulk\s+pack)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\(\s*(?<tag>organic|wholesale|bulk\s+pack)\s*\)|(?:^|[-\u2013\u2014,\s])\b(?<tag>organic|wholesale|bulk\s+pack)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex QualifierWordRegex();
 
-    [GeneratedRegex(@"\b(?:for\s+(?:pots\s*(?:&|and)\s*gardens?|gardens?)|free\s+(?:uk\s+)?(?:delivery|postage|shipping))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:for\s+(?:pots\s*(?:&|and)\s*gardens?|gardens?)|free\s+(?:uk\s+)?(?:delivery|postage|shipping))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex EcommercePhraseRegex();
 
-    [GeneratedRegex(@"\b(?:(?:herb|vegetable|veg)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\b(?:(?:herb|vegetable|veg)\s+)?seeds?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex TrailingSeedWordRegex();
 
-    [GeneratedRegex(@"\s+[-\u2013\u2014]\s+", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\s+[-\u2013\u2014]\s+", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex DashSegmentSplitRegex();
 
-    [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[\s.:,-]*(?<inner>[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\(\s*(?:plant\s+passport|ppport|ppp|pp)\b[\s.:,-]*(?<inner>[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex InlinePassportBlockRegex();
 
-    [GeneratedRegex(@"\(\s*(?<inner>[^)]*\b(?:free\s+of\s+charge|lower\s+germ(?:ination)?|o/p|foc|substitute(?:d)?)\b[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\(\s*(?<inner>[^)]*\b(?:free\s+of\s+charge|lower\s+germ(?:ination)?|o/p|foc|substitute(?:d)?)\b[^)]*)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PromoNoteRegex();
 
-    [GeneratedRegex(@"(?:^|[\s.;,])A\s*[.:]\s*(?<val>.*?)(?=\s*\b[BCD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:^|[\s.;,])A\s*[.:]\s*(?<val>.*?)(?=\s*\b[BCD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PassportPartARegex();
 
-    [GeneratedRegex(@"(?:^|[\s.;,])B\s*[.:]\s*(?<val>[A-Za-z0-9][A-Za-z0-9\s\-/]{2,28}?)(?=\s*\b[CD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:^|[\s.;,])B\s*[.:]\s*(?<val>[A-Za-z0-9][A-Za-z0-9\s\-/]{2,28}?)(?=\s*\b[CD]\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PassportPartBRegex();
 
-    [GeneratedRegex(@"(?<val>\bGB\s*\d{4,8}\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?<val>\bGB\s*\d{4,8}\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex UnlabelledGbRegRegex();
 
-    [GeneratedRegex(@"(?:^|[\s.;,])C\s*[.:]\s*(?<val>.*?)(?=\s*\bD\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:^|[\s.;,])C\s*[.:]\s*(?<val>.*?)(?=\s*\bD\s*[.:]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PassportPartCRegex();
 
-    [GeneratedRegex(@"^(?:lot|batch)\b\s*(?:no\.?|#|:)?\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^(?:lot|batch)\b\s*(?:no\.?|#|:)?\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PassportLotPrefixRegex();
 
-    [GeneratedRegex(@"(?:^|[\s.;,])D\s*[.:]\s*(?<val>[A-Za-z]{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"(?:^|[\s.;,])D\s*[.:]\s*(?<val>[A-Za-z]{2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex PassportPartDRegex();
 
-    [GeneratedRegex(@"^(?<code>[A-Z]{2,6}[\s\-]+\d{1,5}[A-Z]?(?:\s+SP)?|\d{1,5}[A-Z]{1,3})\s+", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^(?<code>[A-Z]{2,6}[\s\-]+\d{1,5}[A-Z]?(?:\s+SP)?|\d{1,5}[A-Z]{1,3})\s+", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex LeadingSupplierCodeRegex();
 
-    [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SeparatorCleanupRegex();
 }

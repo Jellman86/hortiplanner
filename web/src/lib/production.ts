@@ -1,20 +1,70 @@
+import { formatNumber, i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 export type ProductionRow = Schemas["ProductionRow"];
 export type Stage = Schemas["ProductionStage"];
 
-export const stages: { stage: Stage; label: string; always: boolean }[] = [
-  { stage: "Sown", label: "Sown", always: true },
-  { stage: "Cuttings", label: "Cuttings", always: false },
-  { stage: "BoughtIn", label: "Bought in", always: false },
-  { stage: "Germinated", label: "Germinated", always: true },
-  { stage: "PrickedOut", label: "Pricked out", always: true },
-  { stage: "PottedOn", label: "Potted on", always: true },
-  { stage: "Ready", label: "Ready", always: true },
+export const stages: {
+  stage: Stage;
+  readonly label: string;
+  always: boolean;
+}[] = [
+  {
+    stage: "Sown",
+    get label() {
+      return i18n.m.tray.stages.Sown;
+    },
+    always: true,
+  },
+  {
+    stage: "Cuttings",
+    get label() {
+      return i18n.m.tray.stages.Cuttings;
+    },
+    always: false,
+  },
+  {
+    stage: "BoughtIn",
+    get label() {
+      return i18n.m.tray.stages.BoughtIn;
+    },
+    always: false,
+  },
+  {
+    stage: "Germinated",
+    get label() {
+      return i18n.m.tray.stages.Germinated;
+    },
+    always: true,
+  },
+  {
+    stage: "PrickedOut",
+    get label() {
+      return i18n.m.tray.stages.PrickedOut;
+    },
+    always: true,
+  },
+  {
+    stage: "PottedOn",
+    get label() {
+      return i18n.m.tray.stages.PottedOn;
+    },
+    always: true,
+  },
+  {
+    stage: "Ready",
+    get label() {
+      return i18n.m.tray.stages.Ready;
+    },
+    always: true,
+  },
 ];
 
 export function stageLabel(stage: Stage | null | undefined): string {
-  return stages.find((item) => item.stage === stage)?.label ?? "Not recorded";
+  return (
+    stages.find((item) => item.stage === stage)?.label ??
+    i18n.m.tray.stages.notRecorded
+  );
 }
 
 export interface ProductionFilters {
@@ -99,20 +149,20 @@ export function uncountedTrays(rows: ProductionRow[]): {
 
 /** A stage's total for its chip: the plants counted, and any trays of seed with only a measure of what went in. */
 export function chipTotal(plants: number, uncounted: number): string {
-  const counted = plants.toLocaleString("en-GB");
+  const counted = formatNumber(plants, i18n.locale);
 
   if (uncounted === 0) {
     return counted;
   }
 
-  const trays = `${uncounted} tray${uncounted === 1 ? "" : "s"}`;
+  const trays = i18n.plural(i18n.m.tray.chipTrays, uncounted);
   return plants > 0 ? `${counted} + ${trays}` : trays;
 }
 
 /** Longest at their stage first, since those are likely to need doing next. */
 export function oldestFirst(rows: ProductionRow[]): ProductionRow[] {
   return [...rows].sort((a, b) =>
-    (a.stageSince ?? "").localeCompare(b.stageSince ?? ""),
+    (a.stageSince ?? "9999").localeCompare(b.stageSince ?? "9999"),
   );
 }
 
@@ -124,16 +174,19 @@ export function timeAtStage(
     return "";
   }
 
-  const days = Math.floor(
-    (now.getTime() - new Date(since).getTime()) / 86_400_000,
-  );
+  // Whole days on the calendar, so work done yesterday evening doesn't say today this morning.
+  const day = (date: Date) =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const days = Math.round((day(now) - day(new Date(since))) / 86_400_000);
 
-  return days < 1 ? "today" : days === 1 ? "1 day" : `${days} days`;
+  return days < 1
+    ? i18n.m.tray.timeAtStage.today
+    : i18n.plural(i18n.m.tray.timeAtStage.days, days);
 }
 
 /** The distinct values of one column, for a drop-down. */
 export function choicesOf(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value) => !!value) as string[])].sort(
-    (a, b) => a.localeCompare(b),
+    (a, b) => a.localeCompare(b, i18n.bcp47),
   );
 }

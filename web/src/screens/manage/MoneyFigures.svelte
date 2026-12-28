@@ -2,6 +2,10 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import FileDown from "@lucide/svelte/icons/file-down";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { countsSentence } from "../../lib/costs";
   import { isOn } from "../../lib/features.svelte";
   import {
@@ -24,22 +28,23 @@
     type StartedIn,
   } from "../../lib/moneyFigures";
   import type { Column } from "../../lib/table";
-  import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import { money, plantName } from "../../lib/work";
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
   import HelpTip from "../HelpTip.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // What the plants cost and made, for the owner, above the growing figures.
   let { onCosts }: { onCosts: () => void } = $props();
 
+  const loader = createLoader(
+    i18n.m.money.moneyFigures.theCostAndProfitFiguresCouldnt,
+  );
   let started = $state<StartedIn>("ThisYear");
   let figures = $state<MoneyFigures | null>(null);
   // The choice the figures on show belong to, so a slow reply never sits under another choice's words.
   let shownFor = $state<StartedIn>("ThisYear");
-  let problem = $state("");
 
   function choose(choice: StartedIn) {
     if (choice !== started) {
@@ -49,22 +54,22 @@
   }
 
   async function load(chosen: StartedIn) {
-    problem = "";
-    await attempt(
+    await loader.run(
       async () => {
-        const data = (
+        const data = expectLoaded(
           await api.GET("/api/figures/money", {
             params: { query: { started: chosen } },
-          })
-        ).data;
+          }),
+          i18n.m.money.moneyFigures.theCostAndProfitFiguresCouldnt,
+        );
 
         // A reply for a choice no longer made is left alone.
         if (chosen === started) {
-          figures = data ?? null;
+          figures = data;
           shownFor = chosen;
         }
       },
-      (message) => (problem = message),
+      { reset: true },
     );
   }
 
@@ -73,45 +78,57 @@
   });
 
   const costLabel = (side: "withVat" | "beforeVat") =>
-    side === "withVat" ? "Cost with VAT" : "Cost before VAT";
+    side === "withVat"
+      ? i18n.m.money.moneyFigures.costWithVat
+      : i18n.m.money.moneyFigures.costBeforeVat;
 
   const plantColumns = $derived.by((): Column<PlantMoney>[] => {
     const counts = figures?.counts ?? "WithVat";
+    const [primarySide] = costOrder(counts);
     return [
       {
-        label: "Plant",
+        label: i18n.m.money.moneyFigures.plant,
         value: (row) => plantName(row.commonName, row.variety),
       },
-      { label: "Batches", value: (row) => Number(row.batches), numeric: true },
-      { label: "Sold", value: (row) => Number(row.sold), numeric: true },
       {
-        label: "Takings",
+        label: i18n.m.money.moneyFigures.batches,
+        value: (row) => Number(row.batches),
+        numeric: true,
+      },
+      {
+        label: i18n.m.money.moneyFigures.sold,
+        value: (row) => Number(row.sold),
+        numeric: true,
+      },
+      {
+        label: i18n.m.money.moneyFigures.takings,
         value: (row) => counting(row.takings, counts),
         text: (row) => money(counting(row.takings, counts)),
         numeric: true,
       },
-      ...costOrder(counts).map((side, index): Column<PlantMoney> => ({
-        label: costLabel(side),
-        value: (row) => (row.cost ? Number(row.cost[side]) : null),
-        text: (row) => costCell(row.cost, row.complete, side),
-        numeric: true,
-        strong: index === 0,
-        hint: index === 0 ? "the figures that count" : undefined,
-      })),
       {
-        label: "Profit",
+        label: costLabel(primarySide),
+        value: (row) => (row.cost ? Number(row.cost[primarySide]) : null),
+        text: (row) => costCell(row.cost, row.complete, primarySide),
+        numeric: true,
+        strong: true,
+        hint: i18n.m.money.moneyFigures.theFiguresThatCount,
+        cell: costComparisonCell,
+      },
+      {
+        label: i18n.m.money.moneyFigures.profit,
         value: (row) => (row.profit ? counting(row.profit, counts) : null),
         text: (row) => figureCell(row.profit, counts),
         numeric: true,
       },
       {
-        label: "Cost for each plant",
+        label: i18n.m.money.moneyFigures.costForEachPlant,
         value: (row) => (row.each ? counting(row.each, counts) : null),
         text: (row) => figureCell(row.each, counts),
         numeric: true,
       },
       {
-        label: "Lost plants had cost",
+        label: i18n.m.money.moneyFigures.lostPlantsHadCost,
         value: (row) =>
           row.lostValue ? counting(row.lostValue, counts) : null,
         text: (row) => lostCell(row, counts),
@@ -134,13 +151,13 @@
     return [
       { label, value: (row) => row.name },
       {
-        label: "Takings",
+        label: i18n.m.money.moneyFigures.takings,
         value: (row) => counting(row.takings, counts),
         text: (row) => money(counting(row.takings, counts)),
         numeric: true,
       },
       {
-        label: "Cost",
+        label: i18n.m.money.moneyFigures.cost,
         value: (row) => (row.cost ? counting(row.cost, counts) : null),
         text: (row) =>
           costCell(
@@ -151,7 +168,7 @@
         numeric: true,
       },
       {
-        label: "Profit",
+        label: i18n.m.money.moneyFigures.profit,
         value: (row) => (row.profit ? counting(row.profit, counts) : null),
         text: (row) => figureCell(row.profit, counts),
         numeric: true,
@@ -163,13 +180,27 @@
     figures
       ? [
           {
-            title: "By year started",
-            heading: "Year started",
+            get title() {
+              return i18n.m.money.moneyFigures.byYearStarted;
+            },
+            get caption() {
+              return i18n.m.money.moneyFigures.takingsByYearStarted;
+            },
+            get heading() {
+              return i18n.m.money.moneyFigures.yearStarted;
+            },
             rows: figures.byYear,
           },
           {
-            title: "By supplier",
-            heading: "Supplier",
+            get title() {
+              return i18n.m.money.moneyFigures.bySupplier;
+            },
+            get caption() {
+              return i18n.m.money.moneyFigures.takingsBySupplier;
+            },
+            get heading() {
+              return i18n.m.money.moneyFigures.supplier;
+            },
             rows: figures.bySupplier,
           },
         ].filter((group) => group.rows.length > 0)
@@ -181,10 +212,29 @@
   );
 </script>
 
-<section class="stack money-figures" aria-labelledby="money-figures-heading">
-  <h2 id="money-figures-heading">What the plants cost and made</h2>
+{#snippet costComparisonCell(row: PlantMoney)}
+  {@const counts = figures?.counts ?? "WithVat"}
+  {@const [primarySide, secondarySide] = costOrder(counts)}
+  <span class="cost-cell-stack">
+    <strong>{costCell(row.cost, row.complete, primarySide)}</strong>
+    <small class="muted">
+      {secondarySide === "beforeVat"
+        ? i18n.t(i18n.m.money.moneyFigures.exVat, {
+            cost: costCell(row.cost, row.complete, secondarySide),
+          })
+        : i18n.t(i18n.m.money.moneyFigures.incVat, {
+            cost: costCell(row.cost, row.complete, secondarySide),
+          })}
+    </small>
+  </span>
+{/snippet}
 
-  <p id="started-in">Batches to count</p>
+<section class="stack money-figures" aria-labelledby="money-figures-heading">
+  <h2 id="money-figures-heading">
+    {i18n.m.money.moneyFigures.whatThePlantsCostAndMade}
+  </h2>
+
+  <p id="started-in">{i18n.m.money.moneyFigures.batchesToCount}</p>
   <div class="segmented" role="group" aria-labelledby="started-in">
     {#each startedChoices as choice (choice.value)}
       <button
@@ -197,13 +247,11 @@
     {/each}
   </div>
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-  {#if !figures && !problem}
-    <p class="muted" role="status">Working out the figures…</p>
-  {/if}
-
-  {#if figures}
+  {#if loader.loading}
+    <Loading text={i18n.m.money.moneyFigures.workingOutTheFigures} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(started)} />
+  {:else if figures}
     {@const counts = figures.counts}
     <p class="muted">{countsSentence(figures.vatRegistered)}</p>
 
@@ -212,19 +260,14 @@
     {:else}
       <div class="stat-tiles money-tiles">
         {#each tiles(figures) as tile (tile.key)}
-          <div
-            class="stat-tile"
-            use:tooltip={tile.key === "lost"
-              ? helpCopy.terms.lostPlantsValue
-              : ""}
-          >
+          <div class="stat-tile">
             {#if tile.amount}
               <strong>{tile.amount}</strong>
               {#if tile.key === "lost"}
                 <span class="tile-label-with-help">
                   <span>{tile.words}</span>
                   <HelpTip
-                    topic="lost plants value"
+                    topic={i18n.m.money.moneyFigures.lostPlantsValue}
                     text={helpCopy.terms.lostPlantsValue}
                   />
                 </span>
@@ -242,10 +285,11 @@
       {#if Number(figures.unanswered) > 0}
         <div class="card caution stack tight">
           <p>{unansweredSentence(Number(figures.unanswered))}</p>
-          <p>{soFarNote}</p>
+          <p>{soFarNote()}</p>
           <div>
             <button class="secondary" onclick={onCosts}>
-              Go to Costs to fill in <ArrowRight size={16} aria-hidden="true" />
+              {i18n.m.money.moneyFigures.goToCostsToFillIn}
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -264,7 +308,7 @@
           rows={figures.plants}
           columns={plantColumns}
           key={(row) => row.plantId}
-          caption="What each plant cost and made"
+          caption={i18n.m.money.moneyFigures.whatEachPlantCostAndMade}
         />
         {#each unbatched as plant (plant.plantId)}
           <p class="muted">{unbatchedNote(plant, counts)}</p>
@@ -276,7 +320,7 @@
           <section class="card">
             <h3>{group.title}</h3>
             <BarList
-              caption="Takings, {group.title.toLowerCase()}"
+              caption={group.caption}
               rows={group.rows.map((row) => ({
                 label: row.name,
                 value: counting(row.takings, counts),
@@ -284,7 +328,7 @@
               }))}
             />
             <details>
-              <summary>See the numbers</summary>
+              <summary>{i18n.m.money.moneyFigures.seeTheNumbers}</summary>
               <DataTable
                 rows={group.rows}
                 columns={groupColumns(group.heading)}
@@ -299,17 +343,17 @@
 
       <!-- On a phone, a card for each plant. -->
       <div class="narrow-only stack">
-        <h3>Each plant</h3>
+        <h3>{i18n.m.money.moneyFigures.eachPlant}</h3>
         <div class="card-grid">
           {#each figures.plants as plant (plant.plantId)}
             <section class="card stack tight">
               <h4>{plantName(plant.commonName, plant.variety)}</h4>
               <dl class="figure-facts">
-                <dt>Batches</dt>
+                <dt>{i18n.m.money.moneyFigures.batches}</dt>
                 <dd>{plant.batches}</dd>
-                <dt>Sold</dt>
+                <dt>{i18n.m.money.moneyFigures.sold}</dt>
                 <dd>{plant.sold}</dd>
-                <dt>Takings</dt>
+                <dt>{i18n.m.money.moneyFigures.takings}</dt>
                 <dd>{money(counting(plant.takings, counts))}</dd>
                 {#each costOrder(counts) as side, index (side)}
                   <dt>{costLabel(side)}</dt>
@@ -323,16 +367,12 @@
                       )}{/if}
                   </dd>
                 {/each}
-                <dt>Profit</dt>
+                <dt>{i18n.m.money.moneyFigures.profit}</dt>
                 <dd>{figureCell(plant.profit, counts)}</dd>
-                <dt>Cost for each plant</dt>
+                <dt>{i18n.m.money.moneyFigures.costForEachPlant}</dt>
                 <dd>{figureCell(plant.each, counts)}</dd>
                 <dt class="dt-with-help">
-                  <span>Lost plants had cost</span>
-                  <HelpTip
-                    topic="lost plants value"
-                    text={helpCopy.terms.lostPlantsValue}
-                  />
+                  {i18n.m.money.moneyFigures.lostPlantsHadCost}
                 </dt>
                 <dd>{lostCell(plant, counts)}</dd>
               </dl>
@@ -351,7 +391,8 @@
         href="/api/figures/money.csv?started={shownFor}"
         download
       >
-        <FileDown size={16} aria-hidden="true" /> Download these figures (CSV)
+        <FileDown size={16} aria-hidden="true" />
+        {i18n.m.money.moneyFigures.downloadTheseFiguresCsv}
       </a>
     </div>
   {/if}
@@ -373,5 +414,32 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
+  }
+
+  .figure-grid details :global(.data-table td:first-child) {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .cost-cell-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.1rem;
+    white-space: nowrap;
+  }
+
+  .cost-cell-stack small {
+    font-size: 0.78rem;
+  }
+
+  .money-figures :global(.wide-only .data-table th),
+  .money-figures :global(.wide-only .data-table th button) {
+    white-space: normal;
+  }
+
+  .money-figures :global(.wide-only .data-table th),
+  .money-figures :global(.wide-only .data-table td) {
+    padding-inline: 0.55rem;
   }
 </style>

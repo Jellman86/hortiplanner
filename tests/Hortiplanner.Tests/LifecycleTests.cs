@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Hortiplanner.Api.Data;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static Hortiplanner.Tests.AccountHarness;
 
@@ -597,6 +599,7 @@ public sealed class LifecycleTests(PostgresFixture database)
             partB = "GB-77777",
             partC = "TOM-2026-1",
             partD = "GB",
+            copiedFromLabelConfirmed = true,
         }));
 
         await AssertRegulatedPassportStateAsync(nursery.Owner, batchId, expectedComplete: true, expectedReady: true);
@@ -613,6 +616,7 @@ public sealed class LifecycleTests(PostgresFixture database)
             email = "",
             website = "",
             registrationNumber,
+            passportAuthorisationStatus = "Yes",
             hasLogo = false,
             vatRegistered = false,
             paymentTermsDays = 30,
@@ -650,7 +654,7 @@ public sealed class LifecycleTests(PostgresFixture database)
         var gap = detail.GetProperty("timeline").EnumerateArray().First();
         Assert.Equal("ProvenanceGap", gap.GetProperty("kind").GetString());
         Assert.Equal("No supplier invoice linked yet", gap.GetProperty("headline").GetString());
-        Assert.Equal("Link a supplier invoice or seed lot, or confirm this was own or leftover seed with no invoice.", gap.GetProperty("detail").GetString());
+        Assert.Equal("Link a supplier invoice or seed packet, or confirm this was own or leftover seed with no invoice.", gap.GetProperty("detail").GetString());
     }
 
     private static async Task AssertConfirmedSeedBatchOwnerViewAsync(
@@ -804,5 +808,119 @@ public sealed class LifecycleTests(PostgresFixture database)
         Assert.True(stockIdx >= 0 && sownIdx > stockIdx);
         Assert.Equal("Check packet", timeline[stockIdx].GetProperty("delta").GetString());
         Assert.Equal("UncertainBalance", timeline[stockIdx].GetProperty("actionNeeded").GetString());
+    }
+
+    [Fact]
+    public async Task Set_aside_seed_stock_has_no_provenance_gap_or_invoice_or_passport_prompt_in_lifecycles()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var supplierId = Json(await PostForTextAsync(nursery.Owner, "/api/suppliers", new { name = "Set Aside Seeds", supplies = "Seeds" })).GetProperty("id").GetGuid();
+        var tomatoId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Tomato", variety = "Moneymaker", botanicalName = "Solanum lycopersicum", vatBand = "Zero" })).GetProperty("id").GetGuid();
+
+        var p1 = Json(await PostForTextAsync(nursery.Owner, "/api/purchases", new
+        {
+            supplierId,
+            purchasedOn = Today.AddDays(-5),
+            reference = "SA-LC-1",
+            lines = new object[]
+            {
+                new { description = "Tomato Moneymaker removed", quantity = 1, netCost = 2.00m, vat = 0m, kind = "Seed", plantId = tomatoId },
+                new { description = "Basil kept", quantity = 1, netCost = 1.50m, vat = 0m, kind = "Seed" },
+                new { description = "Parsley personal", quantity = 1, netCost = 1.20m, vat = 0m, kind = "Seed" },
+            },
+        })).GetProperty("id").GetGuid();
+        var p1Lines = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/purchases/{p1}"), Cancellation)).GetProperty("lines").EnumerateArray().ToList();
+        var removedStockId = p1Lines.Single(l => string.Equals(l.GetProperty("description").GetString(), "Tomato Moneymaker removed", StringComparison.Ordinal)).GetProperty("seedStockId").GetGuid();
+        var keptLineId = p1Lines.Single(l => string.Equals(l.GetProperty("description").GetString(), "Basil kept", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var personalLineId = p1Lines.Single(l => string.Equals(l.GetProperty("description").GetString(), "Parsley personal", StringComparison.Ordinal)).GetProperty("id").GetGuid();
+        var personalStockId = p1Lines.Single(l => string.Equals(l.GetProperty("description").GetString(), "Parsley personal", StringComparison.Ordinal)).GetProperty("seedStockId").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, $"/api/purchases/{p1}/correct", new
+        {
+            supplierId,
+            purchasedOn = Today.AddDays(-5),
+            reference = "SA-LC-1",
+            lines = new object[]
+            {
+                new { replacesLineId = keptLineId, description = "Basil kept", quantity = 1, netCost = 1.50m, vat = 0m, kind = "Seed" },
+                new { replacesLineId = personalLineId, description = "Parsley personal", quantity = 1, netCost = 1.20m, vat = 0m, kind = "Seed", notForNursery = true },
+            },
+        }));
+
+        var gapsList = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/lifecycles?gapsOnly=true&includeFinished=true"), Cancellation);
+        Assert.DoesNotContain(gapsList.EnumerateArray(), row => row.GetProperty("id").GetGuid() == removedStockId);
+        Assert.DoesNotContain(gapsList.EnumerateArray(), row => row.GetProperty("id").GetGuid() == personalStockId);
+
+        foreach (var stockId in new[] { removedStockId, personalStockId })
+        {
+            var detail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/seed-stock/{stockId}"), Cancellation);
+            var summary = detail.GetProperty("summary");
+            Assert.False(summary.GetProperty("hasProvenanceGap").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, summary.GetProperty("provenanceGapReason").ValueKind);
+            Assert.False(summary.GetProperty("needsSeedPassport").GetBoolean());
+            Assert.DoesNotContain(detail.GetProperty("timeline").EnumerateArray(), item =>
+                string.Equals(item.GetProperty("kind").GetString(), "ProvenanceGap", StringComparison.Ordinal)
+                || string.Equals(item.GetProperty("editKind").GetString(), "link-seed-stock", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Emptied_legacy_tray_hides_saved_pot_size_on_lifecycle_branch_chip_while_pot_group_keeps_it()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var site = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "Site", kind = "Site" })).GetProperty("id").GetGuid();
+        var gh = Json(await PostForTextAsync(nursery.Owner, "/api/locations", new { name = "GH1", kind = "Greenhouse", parentId = site })).GetProperty("id").GetGuid();
+        var pot1L = Json(await PostForTextAsync(nursery.Owner, "/api/pot-sizes", new { name = "1L" })).GetProperty("id").GetGuid();
+        var plantId = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Lavender", variety = "Hidcote", botanicalName = "Lavandula angustifolia", vatBand = "Standard" })).GetProperty("id").GetGuid();
+
+        var started = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-10),
+            plantId,
+            quantity = 120,
+            source = "SeedLot",
+            originCountry = "GB",
+            containerKind = "Tray",
+            locationId = gh,
+        }));
+        var (batchId, sourceTrayId) = (started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
+
+        Guid legacyTrayId;
+        await using (var scope = nursery.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+            var tray = new Container { LabelCode = "C968255", Kind = ContainerKind.Tray, Trays = 1m, CellsPerTray = 72, CellsUsed = 67 };
+            db.Containers.Add(tray);
+            var ev = new Event { Id = Guid.CreateVersion7(), Type = EventType.PrickedOut, OccurredAt = DateTimeOffset.UtcNow.AddDays(-6), RecordedBy = nursery.StaffId, ContainerId = tray.Id, LocationId = gh, PotSizeId = pot1L };
+            ev.Lines.Add(new EventLine { ContainerId = sourceTrayId, BatchId = batchId, QuantityChange = -67 });
+            ev.Lines.Add(new EventLine { ContainerId = tray.Id, BatchId = batchId, QuantityChange = 67 });
+            db.Events.Add(ev);
+            await db.SaveChangesAsync(Cancellation);
+            legacyTrayId = tray.Id;
+        }
+
+        // Empty the legacy tray and also pot on and empty a real PotGroup so both hit the non-live branch fallback.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{legacyTrayId}/sold", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow.AddDays(-2), batchId, quantity = 67, priceEach = 1.50m }));
+        var potted = Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{sourceTrayId}/transfer", new
+        {
+            eventId = Guid.CreateVersion7(),
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-4),
+            type = "PottedOn",
+            batchId,
+            quantity = 20,
+            containerKind = "PotGroup",
+            potSizeId = pot1L,
+            locationId = gh,
+        }));
+        var potGroupId = potted.GetProperty("containerId").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{potGroupId}/sold", new { eventId = Guid.CreateVersion7(), occurredAt = DateTimeOffset.UtcNow.AddDays(-1), batchId, quantity = 20, priceEach = 4.50m }));
+
+        var detail = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/lifecycles/batch/{batchId}"), Cancellation);
+        var chips = detail.GetProperty("timeline").EnumerateArray().SelectMany(item => item.GetProperty("branches").EnumerateArray()).ToList();
+        var trayChip = chips.Single(chip => chip.GetProperty("containerId").GetGuid() == legacyTrayId);
+        var potChip = chips.Single(chip => chip.GetProperty("containerId").GetGuid() == potGroupId);
+        Assert.Equal(JsonValueKind.Null, trayChip.GetProperty("potSizeName").ValueKind);
+        Assert.Equal("1L", potChip.GetProperty("potSizeName").GetString());
     }
 }

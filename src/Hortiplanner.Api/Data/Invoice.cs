@@ -24,11 +24,16 @@ internal sealed class Invoice
 
     public string? SellerContact { get; init; }
 
+    public string? SellerPaymentDetails { get; init; }
+
     public string? CustomerAddress { get; init; }
 
     public string? CustomerVatNumber { get; init; }
 
     public required DateOnly IssuedOn { get; init; }
+
+    /// <summary>Optional date the plants were supplied, when different from the invoice issue date.</summary>
+    public DateOnly? SuppliedOn { get; init; }
 
     public DateOnly? DueOn { get; init; }
 

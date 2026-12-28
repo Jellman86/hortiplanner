@@ -4,13 +4,26 @@
   import Music from "@lucide/svelte/icons/music";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import ShieldOff from "@lucide/svelte/icons/shield-off";
-  import { shrinkPhoto } from "../../lib/photo";
-  import Avatar from "../Avatar.svelte";
-  import { isOn } from "../../lib/features.svelte";
-  import FormPanel from "../FormPanel.svelte";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { inviteLink } from "../../lib/boot";
+  import {
+    readCredentialChallenge,
+    readProblemDetail,
+    type CredentialChallenge,
+  } from "../../lib/credentialCheck";
+  import { isOn } from "../../lib/features.svelte";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import { shrinkPhoto } from "../../lib/photo";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import Avatar from "../Avatar.svelte";
+  import FormPanel from "../FormPanel.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import Loading from "../work/Loading.svelte";
+  import ConfirmSignIn from "./ConfirmSignIn.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let { onBack, onSigningIn }: { onBack: () => void; onSigningIn: () => void } =
     $props();
@@ -18,49 +31,91 @@
   type Member = Schemas["StaffMember"];
   type SignInWay = "name" | "password" | "invite";
 
+  const loader = createLoader(
+    i18n.m.settings.staff.theStaffListCouldntBeLoaded,
+  );
+
   let staff = $state<Member[]>([]);
+  let addOpen = $state(false);
+  let addButton = $state<HTMLButtonElement | null>(null);
   let name = $state("");
   let way = $state<SignInWay>("invite");
   let level = $state<Schemas["SignInLevel"]>("Personal");
   const allowNameOnly = $derived(level !== "Strict");
   const levels: Record<Schemas["SignInLevel"], string> = {
-    Open: "Nobody signs in, so every device goes straight in as the nursery team.",
-    Names: "Everyone signs in by tapping their name.",
-    Personal: "Each person signs in the way you set for them here.",
-    Strict: "Everyone needs a password, passkey or staff login.",
+    get Open() {
+      return i18n.m.settings.staff.nobodySignsInSoEveryDevice;
+    },
+    get Names() {
+      return i18n.m.settings.staff.everyoneSignsInByTappingTheir;
+    },
+    get Personal() {
+      return i18n.m.settings.staff.eachPersonSignsInTheWay;
+    },
+    get Strict() {
+      return i18n.m.settings.staff.everyoneNeedsAPasswordPasskeyOr;
+    },
   };
   const everyoneTaps = $derived(level === "Open" || level === "Names");
 
   let password = $state("");
   let pin = $state("");
-  let problem = $state("");
+  let addProblem = $state("");
+  let addNotice = $state("");
+  let addChallenge = $state<CredentialChallenge | null>(null);
+  let cardProblem = $state<{ id: string; text: string } | null>(null);
+  let cardNotice = $state<{ id: string; text: string } | null>(null);
+  let pendingCheck = $state<{
+    memberId: string;
+    challenge: CredentialChallenge;
+    retry: () => Promise<void>;
+  } | null>(null);
   let link = $state("");
+  // Whose invitation it is: it opens in their card, so two new starters can't be given each other's.
+  let linkFor = $state("");
   let myId = $state("");
   let inviteQr = $state("");
+  let inviteQrProblem = $state("");
   let copied = $state(false);
   const canShare = typeof navigator.share === "function";
+
+  async function loadInviteQr(current: string) {
+    inviteQr = "";
+    inviteQrProblem = "";
+    try {
+      const { data, response } = await api.POST("/api/staff/qr", {
+        body: { text: current },
+      });
+      if (link !== current) return;
+      if (response.ok && data?.svg) {
+        inviteQr = data.svg;
+        inviteQrProblem = "";
+      } else {
+        inviteQrProblem = i18n.m.settings.staff.theQrCodeCouldntBeDrawn;
+      }
+    } catch {
+      if (link === current) {
+        inviteQrProblem = i18n.m.settings.staff.theQrCodeCouldntBeDrawn;
+      }
+    }
+  }
 
   // Drawn whenever there's a new invitation link.
   $effect(() => {
     const current = link;
     inviteQr = "";
+    inviteQrProblem = "";
     copied = false;
 
     if (current) {
-      void api
-        .POST("/api/staff/qr", { body: { text: current } })
-        .then(({ data }) => {
-          if (link === current) {
-            inviteQr = data?.svg ?? "";
-          }
-        });
+      void loadInviteQr(current);
     }
   });
 
   async function shareLink() {
     try {
       await navigator.share({
-        title: "Your Hortiplanner invitation",
+        title: i18n.m.settings.staff.yourHortiplannerInvitation,
         url: link,
       });
     } catch {
@@ -84,7 +139,6 @@
   let savingTune = $state(false);
   let confirmingOwnerFor = $state<string | null>(null);
   let savingOwnerId = $state<string | null>(null);
-  let notice = $state("");
   const activeOwnersCount = $derived(
     staff.filter((member) => !member.archived && member.isOwner).length,
   );
@@ -96,121 +150,270 @@
   const maxTuneBytes = 4 * 1024 * 1024;
   let preview: HTMLAudioElement | null = null;
 
-  const pinProblem = "A PIN must be 4 to 6 digits.";
-  const passwordProblem = "A password must be at least 8 characters.";
-  const setProblem = (message: string) => (problem = message);
+  const pinProblem = $derived(i18n.m.settings.staff.aPinMustBe4To);
+  const passwordProblem = $derived(
+    i18n.m.settings.staff.aPasswordMustBeAtLeast,
+  );
 
-  async function load() {
-    staff = (await api.GET("/api/staff")).data ?? [];
-    myId = (await api.GET("/api/account/me")).data?.id ?? "";
-    level =
-      (await api.GET("/api/staff/sign-in-settings")).data?.level ?? "Personal";
+  const setCardProblem = (id: string) => (message: string) => {
+    cardProblem = message ? { id, text: message } : null;
+  };
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [staffRes, meRes, settingsRes] = await Promise.all([
+          api.GET("/api/staff"),
+          api.GET("/api/account/me"),
+          api.GET("/api/staff/sign-in-settings"),
+        ]);
+        staff = expectLoaded(
+          staffRes,
+          i18n.m.settings.staff.theStaffListCouldntBeLoaded,
+        );
+        myId = expectLoaded(
+          meRes,
+          i18n.m.settings.staff.theStaffListCouldntBeLoaded,
+        ).id;
+        level = expectLoaded(
+          settingsRes,
+          i18n.m.settings.staff.theStaffListCouldntBeLoaded,
+        ).level;
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   function signsInWith(member: Member) {
     if (everyoneTaps && !member.isOwner) {
-      return "They tap their name.";
+      return i18n.m.settings.staff.theyTapTheirName;
     }
 
     if (member.nameOnly) {
       return allowNameOnly
-        ? "They sign in by tapping their name."
-        : "Tapping their name is turned off, so give them a password or a PIN.";
+        ? i18n.m.settings.staff.theySignInByTappingTheir
+        : i18n.m.settings.staff.tappingTheirNameIsTurnedOff;
     }
 
-    const ways = [
-      member.hasPassword ? "a password" : null,
-      member.hasPasskey ? "a passkey" : null,
-      member.hasExternalLogin ? "the staff login" : null,
-    ].filter((item) => item !== null);
+    const ways = i18n.m.settings.staff.signsInWith;
+    const { hasPassword, hasPasskey, hasExternalLogin } = member;
 
-    return ways.length > 0
-      ? `They sign in with ${new Intl.ListFormat("en-GB", { type: "disjunction" }).format(ways)}.`
+    if (hasPassword) {
+      return hasPasskey
+        ? hasExternalLogin
+          ? ways.anyOfThem
+          : ways.passwordOrPasskey
+        : hasExternalLogin
+          ? ways.passwordOrStaffLogin
+          : ways.password;
+    }
+
+    if (hasPasskey) {
+      return hasExternalLogin ? ways.passkeyOrStaffLogin : ways.passkey;
+    }
+
+    return hasExternalLogin
+      ? ways.staffLogin
       : member.hasPin
-        ? "They sign in with a bench PIN only."
-        : "They can't sign in yet.";
+        ? i18n.m.settings.staff.theySignInWithAShared
+        : i18n.m.settings.staff.theyCantSignInYet;
+  }
+
+  async function submitAdd() {
+    addNotice = "";
+
+    await attempt(
+      async () => {
+        const addedName = name.trim();
+        const inviting = way === "invite";
+        const { data, error, response } = await api.POST("/api/staff", {
+          body: {
+            name,
+            pin: optional(pin),
+            password: way === "password" ? password : null,
+            nameOnly: way === "name",
+          },
+        });
+
+        const challenge = readCredentialChallenge(response, error);
+        if (challenge) {
+          addProblem = "";
+          addChallenge = challenge;
+          return;
+        }
+
+        if (response.status === 409) {
+          addChallenge = null;
+          addProblem = i18n.m.settings.staff.someoneWithThatNameIsAlready;
+        } else if (!response.ok) {
+          addChallenge = null;
+          addProblem =
+            response.status === 400
+              ? (readProblemDetail(error) ??
+                (optional(pin) === null ? passwordProblem : pinProblem))
+              : i18n.m.settings.staff.thatPersonCouldntBeAddedJust;
+        } else {
+          addChallenge = null;
+          addProblem = "";
+          addNotice = i18n.t(i18n.m.settings.staff.hasBeenAdded, { addedName });
+          name = "";
+          pin = "";
+          password = "";
+          addOpen = false;
+          await load();
+          // The invitation is what they need next, so it opens in their card rather than waiting to be found.
+          if (inviting && data) await runInvite(data.id);
+        }
+      },
+      (message) => (addProblem = message),
+    );
   }
 
   const add = (event: SubmitEvent) => {
     event.preventDefault();
-
-    return attempt(async () => {
-      const { response } = await api.POST("/api/staff", {
-        body: {
-          name,
-          pin: optional(pin),
-          password: way === "password" ? password : null,
-          nameOnly: way === "name",
-        },
-      });
-
-      if (response.status === 409) {
-        problem = "Someone with that name is already on the list.";
-      } else if (!response.ok) {
-        problem = optional(pin) === null ? passwordProblem : pinProblem;
-      } else {
-        problem = "";
-        name = "";
-        pin = "";
-        password = "";
-        await load();
-      }
-    }, setProblem);
+    void submitAdd();
   };
 
-  const invite = (id: string) =>
-    attempt(async () => {
-      const { data } = await api.POST("/api/staff/{id}/invite", {
-        params: { path: { id } },
-      });
+  async function runInvite(id: string) {
+    cardNotice = null;
+    await attempt(async () => {
+      const { data, error, response } = await api.POST(
+        "/api/staff/{id}/invite",
+        {
+          params: { path: { id } },
+        },
+      );
 
-      if (data) {
-        link = `${location.origin}/invite?user=${id}&token=${encodeURIComponent(data.token)}`;
+      const challenge = readCredentialChallenge(response, error);
+      if (challenge) {
+        cardProblem = null;
+        pendingCheck = {
+          memberId: id,
+          challenge,
+          retry: async () => {
+            pendingCheck = null;
+            await runInvite(id);
+          },
+        };
+        return;
+      }
+
+      if (data && response.ok) {
+        pendingCheck = null;
+        cardProblem = null;
+        link = inviteLink(location.origin, id, data.token);
+        linkFor = id;
         await tick();
         document
           .querySelector(".invite-card")
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        cardProblem = {
+          id,
+          text: i18n.m.settings.staff.thatInvitationCouldntBeMadeJust,
+        };
       }
-    }, setProblem);
+    }, setCardProblem(id));
+  }
 
-  const savePin = (event: SubmitEvent, id: string) => {
-    event.preventDefault();
-
-    return attempt(async () => {
-      const { response } = await api.POST("/api/staff/{id}/pin", {
+  async function submitPin(id: string) {
+    cardNotice = null;
+    await attempt(async () => {
+      const { error, response } = await api.POST("/api/staff/{id}/pin", {
         params: { path: { id } },
         body: { pin: newPin },
       });
 
+      const challenge = readCredentialChallenge(response, error);
+      if (challenge) {
+        cardProblem = null;
+        pendingCheck = {
+          memberId: id,
+          challenge,
+          retry: async () => {
+            pendingCheck = null;
+            await submitPin(id);
+          },
+        };
+        return;
+      }
+
       if (response.ok) {
+        pendingCheck = null;
         changingPinFor = null;
         newPin = "";
+        cardProblem = null;
+        cardNotice = {
+          id,
+          text: i18n.m.settings.staff.theirNewPinHasBeenSaved,
+        };
         await load();
       } else {
-        problem = pinProblem;
+        cardProblem = {
+          id,
+          text:
+            response.status === 400
+              ? pinProblem
+              : i18n.m.settings.staff.thatPinCouldntBeSavedJust,
+        };
       }
-    }, setProblem);
+    }, setCardProblem(id));
+  }
+
+  const savePin = (event: SubmitEvent, id: string) => {
+    event.preventDefault();
+    void submitPin(id);
   };
 
-  const savePassword = (event: SubmitEvent, id: string) => {
-    event.preventDefault();
-
-    return attempt(async () => {
-      const { response } = await api.POST("/api/staff/{id}/password", {
+  async function submitPassword(id: string) {
+    cardNotice = null;
+    await attempt(async () => {
+      const { error, response } = await api.POST("/api/staff/{id}/password", {
         params: { path: { id } },
         body: { password: newPassword },
       });
 
+      const challenge = readCredentialChallenge(response, error);
+      if (challenge) {
+        cardProblem = null;
+        pendingCheck = {
+          memberId: id,
+          challenge,
+          retry: async () => {
+            pendingCheck = null;
+            await submitPassword(id);
+          },
+        };
+        return;
+      }
+
       if (response.ok) {
+        pendingCheck = null;
         settingPasswordFor = null;
         newPassword = "";
+        cardProblem = null;
+        cardNotice = {
+          id,
+          text: i18n.m.settings.staff.theirPasswordHasBeenSaved,
+        };
         await load();
       } else {
-        problem = passwordProblem;
+        cardProblem = {
+          id,
+          text:
+            response.status === 400
+              ? (readProblemDetail(error) ?? passwordProblem)
+              : i18n.m.settings.staff.thatPasswordCouldntBeSavedJust,
+        };
       }
-    }, setProblem);
+    }, setCardProblem(id));
+  }
+
+  const savePassword = (event: SubmitEvent, id: string) => {
+    event.preventDefault();
+    void submitPassword(id);
   };
 
   // A sign-in tune: a bit of fun the owner chooses, played on that person's device when they sign in.
@@ -225,7 +428,10 @@
 
     // Checked here too: a phone sending a big file the server then refuses can look like a lost connection.
     if (file.size > maxTuneBytes) {
-      problem = "That tune is too big. Use a clip under 4 MB.";
+      cardProblem = {
+        id: member.id,
+        text: i18n.m.settings.staff.thatTuneIsTooBigUse,
+      };
       return;
     }
 
@@ -238,18 +444,28 @@
           body: file,
         });
 
-        problem = response.ok
-          ? ""
-          : response.status === 415
-            ? "That file can't be played on a phone. Use an MP3, M4A or WAV."
-            : response.status === 413
-              ? "That tune is too big. Use a clip under 4 MB."
-              : "The tune couldn't be saved. Please try again.";
-        await load();
+        cardProblem = response.ok
+          ? null
+          : {
+              id: member.id,
+              text:
+                response.status === 415
+                  ? i18n.m.settings.staff.thatFileCantBePlayedOn
+                  : response.status === 413
+                    ? i18n.m.settings.staff.thatTuneIsTooBigUse
+                    : i18n.m.settings.staff.theTuneCouldntBeSavedPlease,
+            };
+        if (response.ok) {
+          cardNotice = {
+            id: member.id,
+            text: i18n.m.settings.staff.theSignInTuneHasBeen,
+          };
+          await load();
+        }
       } finally {
         savingTune = false;
       }
-    }, setProblem);
+    }, setCardProblem(member.id));
   };
 
   function playPreview(member: Member) {
@@ -273,58 +489,204 @@
         method: "PUT",
         body: await shrinkPhoto(file, 512),
       });
-      problem = response.ok
-        ? ""
-        : "That picture couldn't be saved. Please use a photo.";
-      await load();
-    }, setProblem);
+      cardProblem = response.ok
+        ? null
+        : {
+            id: member.id,
+            text: i18n.m.settings.staff.thatPictureCouldntBeSavedPlease,
+          };
+      if (response.ok) {
+        cardNotice = {
+          id: member.id,
+          text: i18n.m.settings.staff.theirPictureHasBeenSaved,
+        };
+        await load();
+      }
+    }, setCardProblem(member.id));
   };
 
   const removePicture = (member: Member) =>
     attempt(async () => {
-      await api.DELETE("/api/staff/{id}/picture", {
+      const { response } = await api.DELETE("/api/staff/{id}/picture", {
         params: { path: { id: member.id } },
       });
-      await load();
-    }, setProblem);
+      if (response.ok) {
+        cardNotice = {
+          id: member.id,
+          text: i18n.m.settings.staff.theirPictureHasBeenRemoved,
+        };
+        await load();
+      } else {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thePictureCouldntBeRemovedPlease,
+        };
+      }
+    }, setCardProblem(member.id));
 
   const removeTune = (member: Member) =>
     attempt(async () => {
       preview?.pause();
-      await api.DELETE("/api/staff/{id}/tune", {
+      const { response } = await api.DELETE("/api/staff/{id}/tune", {
         params: { path: { id: member.id } },
       });
-      await load();
-    }, setProblem);
+      if (response.ok) {
+        cardNotice = {
+          id: member.id,
+          text: i18n.m.settings.staff.theirSignInTuneHasBeen,
+        };
+        await load();
+      } else {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.theTuneCouldntBeRemovedPlease,
+        };
+      }
+    }, setCardProblem(member.id));
+
+  async function submitMakeNameOnly(member: Member) {
+    await attempt(async () => {
+      const { error, response } = await api.POST("/api/staff/{id}/name-only", {
+        params: { path: { id: member.id } },
+      });
+
+      const challenge = readCredentialChallenge(response, error);
+      if (challenge) {
+        cardProblem = null;
+        pendingCheck = {
+          memberId: member.id,
+          challenge,
+          retry: async () => {
+            pendingCheck = null;
+            await submitMakeNameOnly(member);
+          },
+        };
+        return;
+      }
+
+      if (response.ok) {
+        pendingCheck = null;
+        cardNotice = {
+          id: member.id,
+          text: i18n.t(i18n.m.settings.staff.nowSignsInByTappingTheir, {
+            name: member.name,
+          }),
+        };
+        await load();
+      } else {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thatCouldntBeChangedJustNow,
+        };
+      }
+    }, setCardProblem(member.id));
+  }
 
   const makeNameOnly = (member: Member) => {
     if (
       !confirm(
-        `${member.name} will sign in by tapping their name, with no password. Anyone on the nursery network could do the same.`,
+        i18n.t(i18n.m.settings.staff.willSignInByTappingTheir, {
+          name: member.name,
+        }),
       )
     ) {
       return;
     }
 
-    return attempt(async () => {
-      await api.POST("/api/staff/{id}/name-only", {
-        params: { path: { id: member.id } },
-      });
-      await load();
-    }, setProblem);
+    return submitMakeNameOnly(member);
   };
 
   const welcomeBack = (member: Member) =>
     attempt(async () => {
-      await api.POST("/api/staff/{id}/restore", {
+      const { response } = await api.POST("/api/staff/{id}/restore", {
         params: { path: { id: member.id } },
       });
-      await load();
-    }, setProblem);
+      if (response.ok) {
+        cardNotice = {
+          id: member.id,
+          text: i18n.t(i18n.m.settings.staff.isBackOnTheListSend, {
+            name: member.name,
+          }),
+        };
+        await load();
+      } else {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thatPersonCouldntBeRestoredJust,
+        };
+      }
+    }, setCardProblem(member.id));
+
+  async function submitErase(member: Member) {
+    cardNotice = null;
+    await attempt(async () => {
+      const { data, error, response } = await api.POST(
+        "/api/staff/{id}/erase",
+        {
+          params: { path: { id: member.id } },
+        },
+      );
+      const challenge = readCredentialChallenge(response, error);
+      if (challenge) {
+        cardProblem = null;
+        pendingCheck = {
+          memberId: member.id,
+          challenge,
+          retry: async () => {
+            pendingCheck = null;
+            await submitErase(member);
+          },
+        };
+        return;
+      }
+
+      if (response.ok) {
+        pendingCheck = null;
+        cardProblem = null;
+        const nameKept = Boolean(data?.nameKeptForPassports);
+        cardNotice = {
+          id: member.id,
+          text: nameKept
+            ? i18n.t(
+                i18n.m.settings.staff
+                  .personalDetailsAndAskHortiplannerConversatio,
+                { name: member.name },
+              )
+            : i18n.m.settings.staff.theirPersonalDetailsAndAskHortiplanner,
+        };
+        await load();
+      } else {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thosePersonalDetailsCouldntBeRemoved,
+        };
+      }
+    }, setCardProblem(member.id));
+  }
+
+  const erase = (member: Member) => {
+    const prompt = member.hasPassportRecords
+      ? i18n.t(i18n.m.settings.staff.removeSAskHortiplannerConversationsAnd, {
+          name: member.name,
+        })
+      : i18n.t(i18n.m.settings.staff.removeSPersonalDetailsAndAsk, {
+          name: member.name,
+        });
+
+    if (!confirm(prompt)) {
+      return;
+    }
+
+    return submitErase(member);
+  };
 
   const archive = (member: Member) => {
     if (
-      !confirm(`Has ${member.name} left? They'll no longer be able to sign in.`)
+      !confirm(
+        i18n.t(i18n.m.settings.staff.hasLeftTheirPasswordSharedDevice, {
+          name: member.name,
+        }),
+      )
     ) {
       return;
     }
@@ -337,74 +699,148 @@
       if (response.ok) {
         await load();
       } else if (response.status === 409) {
-        problem = "There must always be at least one active owner.";
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thereMustAlwaysBeAtLeast,
+        };
+      } else if (response.status === 400) {
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.youCantRemoveYourOwnAccount,
+        };
       } else {
-        problem = "You can't remove your own account.";
+        cardProblem = {
+          id: member.id,
+          text: i18n.m.settings.staff.thatPersonCouldntBeMarkedAs,
+        };
       }
-    }, setProblem);
+    }, setCardProblem(member.id));
   };
 
   const setOwner = (member: Member, isOwner: boolean) =>
     attempt(async () => {
       savingOwnerId = member.id;
-      problem = "";
-      notice = "";
+      cardProblem = null;
+      cardNotice = null;
       try {
         const { response, error } = await api.PUT("/api/staff/{id}/owner", {
           params: { path: { id: member.id } },
           body: { isOwner },
         });
 
+        const challenge = readCredentialChallenge(response, error);
+        if (challenge) {
+          cardProblem = null;
+          pendingCheck = {
+            memberId: member.id,
+            challenge,
+            retry: async () => {
+              pendingCheck = null;
+              await setOwner(member, isOwner);
+            },
+          };
+          return;
+        }
+
         if (response.ok) {
+          pendingCheck = null;
           confirmingOwnerFor = null;
           await load();
-          notice = isOwner
-            ? `${member.name} now has owner access.`
-            : `Removed owner access from ${member.name}.`;
+          cardNotice = {
+            id: member.id,
+            text: isOwner
+              ? i18n.t(i18n.m.settings.staff.nowHasOwnerAccess, {
+                  name: member.name,
+                })
+              : i18n.t(i18n.m.settings.staff.removedOwnerAccessFrom, {
+                  name: member.name,
+                }),
+          };
         } else if (response.status === 409) {
-          problem =
-            error?.problem === "NeedsCredentials"
-              ? "Give this person a password, passkey or staff login first before making them an owner."
-              : error?.problem === "LastOwner"
-                ? "There must always be at least one active owner."
-                : "Their owner access couldn't be changed.";
+          cardProblem = {
+            id: member.id,
+            text:
+              error?.problem === "NeedsCredentials"
+                ? i18n.m.settings.staff.giveThisPersonAPasswordPasskey
+                : error?.problem === "LastOwner"
+                  ? i18n.m.settings.staff.thereMustAlwaysBeAtLeast
+                  : i18n.m.settings.staff.theirOwnerAccessCouldntBeChanged,
+          };
         } else {
-          problem = "Their owner access couldn't be changed. Please try again.";
+          cardProblem = {
+            id: member.id,
+            text: i18n.m.settings.staff.theirOwnerAccessCouldntBeChanged2,
+          };
         }
       } finally {
         savingOwnerId = null;
       }
-    }, setProblem);
+    }, setCardProblem(member.id));
 </script>
 
-<main>
-  <h1>Staff</h1>
-  <p class="muted">
-    {levels[level]} You can change this for the whole nursery under Signing in.
-  </p>
-  <button class="link-button" onclick={onSigningIn}>
-    <ArrowRight size={16} aria-hidden="true" />Go to Signing in
-  </button>
+<main class="page-wide">
+  <PageHeader
+    title={i18n.m.settings.staff.staff}
+    actionLabel={!loader.failed ? i18n.m.settings.staff.addAPerson : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={addOpen}
+    actionExpanded={addOpen}
+    bind:actionEl={addButton}
+    onAction={() => (addOpen = true)}
+  />
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.staff.loadingStaff} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <p class="muted">
+      {i18n.t(i18n.m.settings.staff.youCanChangeThisForThe, {
+        level: levels[level],
+      })}
+    </p>
+    <div>
+      <button class="link-button" onclick={onSigningIn}>
+        <ArrowRight size={16} aria-hidden="true" />{i18n.m.settings.staff
+          .goToSigningIn}
+      </button>
+    </div>
 
-  <div class="split">
-    <section>
-      <FormPanel label="Add a person">
-        <form class="form-card stack" onsubmit={add}>
-          <h2 class="form-heading">Add a person</h2>
-          <label>Name <input bind:value={name} required /></label>
+    {#if addNotice}<p class="card done" role="status">{addNotice}</p>{/if}
+
+    <FormPanel
+      bind:open={addOpen}
+      label={i18n.m.settings.staff.addAPerson}
+      hideTrigger
+      returnFocusTo={addButton}
+    >
+      <div class="form-card stack">
+        <form class="stack staff-form" onsubmit={add}>
+          <h2 class="form-heading">{i18n.m.settings.staff.addAPerson}</h2>
           <label>
-            How they sign in
+            {i18n.m.settings.staff.name} <input bind:value={name} required />
+          </label>
+          <label>
+            {i18n.m.settings.staff.howTheySignIn}
             <select bind:value={way}>
               {#if allowNameOnly}
-                <option value="name">Just tap their name</option>
+                <option value="name">
+                  {i18n.m.settings.staff.justTapTheirName}
+                </option>
               {/if}
-              <option value="password">A password you give them</option>
-              <option value="invite">Send them an invitation later</option>
+              <option value="password">
+                {i18n.m.settings.staff.aPasswordYouGiveThem}
+              </option>
+              <option value="invite">
+                {i18n.m.settings.staff.sendThemAnInvitation}
+              </option>
             </select>
           </label>
           {#if way === "password"}
             <label>
-              Password (at least 8 characters)
+              {i18n.m.settings.staff.passwordAtLeast8Characters}
               <input
                 bind:value={password}
                 autocomplete="off"
@@ -415,47 +851,49 @@
           {/if}
           {#if isOn("BenchStations")}
             <label>
-              PIN for the bench (4 to 6 digits, optional)
-              <input bind:value={pin} inputmode="numeric" autocomplete="off" />
+              {i18n.m.settings.staff.pinForASharedPhoneOr}
+              <input
+                class="pin-box"
+                bind:value={pin}
+                inputmode="numeric"
+                autocomplete="off"
+              />
             </label>
           {/if}
-          <button type="submit">Add this person</button>
-        </form>
-      </FormPanel>
-    </section>
-    <section>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      {#if notice}<p class="card done" role="status">{notice}</p>{/if}
-
-      {#if link}
-        <div class="card invite-card">
-          <p>
-            Let them scan this with their phone, or send them the link. It works
-            once, for 7 days.
-          </p>
-          {#if inviteQr}
-            <img
-              class="invite-qr"
-              src="data:image/svg+xml;charset=utf-8,{encodeURIComponent(
-                inviteQr,
-              )}"
-              alt="QR code of the invitation link"
-            />
-          {/if}
-          <p class="link" data-testid="invite-link">{link}</p>
-          <div class="row">
-            {#if canShare}
-              <button onclick={shareLink}>Share</button>
-            {/if}
-            <button class="secondary" onclick={copyLink}>
-              {copied ? "Copied" : "Copy link"}
+          <div class="row form-actions">
+            <button type="submit">
+              {way === "invite"
+                ? i18n.m.settings.staff.addAndInviteThem
+                : i18n.m.settings.staff.addThisPerson}
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => (addOpen = false)}
+            >
+              {i18n.m.common.cancel}
             </button>
           </div>
-        </div>
-      {/if}
+        </form>
+        {#if addChallenge}
+          <ConfirmSignIn
+            challenge={addChallenge}
+            onConfirmed={async () => {
+              addChallenge = null;
+              await submitAdd();
+            }}
+            onCancel={() => (addChallenge = null)}
+          />
+        {/if}
+        {#if addProblem}<p class="problem" role="alert">
+            {addProblem}
+          </p>{/if}
+      </div>
+    </FormPanel>
 
+    <section class="stack">
       {#each staff.filter((member) => !member.archived) as member (member.id)}
-        <div class="card">
+        <div class="card stack tight">
           <strong class="person-heading">
             <Avatar
               id={member.id}
@@ -463,44 +901,132 @@
               pictureAt={member.pictureAt}
             />
             <span>{member.name}</span>
-            {#if member.isOwner}<span class="tag">Owner</span>{/if}
+            {#if member.isOwner}<span class="tag">
+                {i18n.m.settings.staff.owner}
+              </span>{/if}
           </strong>
           <span class="muted">{signsInWith(member)}</span>
+          {#if link && linkFor === member.id}
+            <div class="invite-card stack tight" data-invite-for={member.id}>
+              <h3 class="invite-heading">
+                {i18n.t(i18n.m.settings.staff.invitationFor, {
+                  name: member.name,
+                })}
+              </h3>
+              <p>
+                {i18n.m.settings.staff.letThemScanThisWithTheir}
+              </p>
+              {#if inviteQr}
+                <img
+                  class="invite-qr"
+                  src="data:image/svg+xml;charset=utf-8,{encodeURIComponent(
+                    inviteQr,
+                  )}"
+                  alt={i18n.m.settings.staff.qrCodeOfTheInvitationLink}
+                />
+              {:else if inviteQrProblem}
+                <div class="stack tight" role="alert">
+                  <p class="problem">{inviteQrProblem}</p>
+                  <div>
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => void loadInviteQr(link)}
+                    >
+                      {i18n.m.common.tryAgain}
+                    </button>
+                  </div>
+                </div>
+              {/if}
+              <p class="link" data-testid="invite-link">{link}</p>
+              <div class="row">
+                {#if canShare}
+                  <button onclick={shareLink}>
+                    {i18n.m.settings.staff.share}
+                  </button>
+                {/if}
+                <button class="secondary" onclick={copyLink}>
+                  {copied
+                    ? i18n.m.settings.staff.copied
+                    : i18n.m.settings.staff.copyLink}
+                </button>
+              </div>
+            </div>
+          {/if}
           {#if changingPinFor === member.id}
-            <form class="stack" onsubmit={(event) => savePin(event, member.id)}>
+            <form
+              class="stack staff-form"
+              onsubmit={(event) => savePin(event, member.id)}
+            >
               <label>
-                New PIN
+                {i18n.m.settings.staff.newPin}
                 <input
+                  class="pin-box"
                   bind:value={newPin}
                   inputmode="numeric"
                   autocomplete="off"
                   required
                 />
               </label>
-              <button type="submit">Save PIN</button>
+              <div class="row">
+                <button type="submit">{i18n.m.settings.staff.savePin}</button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => {
+                    changingPinFor = null;
+                    newPin = "";
+                    if (pendingCheck?.memberId === member.id) {
+                      pendingCheck = null;
+                    }
+                  }}
+                >
+                  {i18n.m.common.cancel}
+                </button>
+              </div>
             </form>
           {:else if settingPasswordFor === member.id}
             <form
-              class="stack"
+              class="stack staff-form"
               onsubmit={(event) => savePassword(event, member.id)}
             >
               <label>
-                New password
+                {i18n.t(i18n.m.settings.staff.newPasswordAtLeastCharacters, {
+                  value: member.isOwner ? 12 : 8,
+                })}
                 <input bind:value={newPassword} autocomplete="off" required />
               </label>
-              <button type="submit">Save password</button>
+              <div class="row">
+                <button type="submit">
+                  {i18n.m.settings.staff.savePassword}
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => {
+                    settingPasswordFor = null;
+                    newPassword = "";
+                    if (pendingCheck?.memberId === member.id) {
+                      pendingCheck = null;
+                    }
+                  }}
+                >
+                  {i18n.m.common.cancel}
+                </button>
+              </div>
             </form>
           {:else if tuneFor === member.id}
             <div class="stack">
-              <h3 class="form-heading">Picture</h3>
+              <h3 class="form-heading">{i18n.m.settings.staff.picture}</h3>
               <p class="muted">
-                It's shown beside their name when they sign in, at a bench and
-                here. They can change it themselves under My account.
+                {i18n.m.settings.staff.itsShownBesideTheirNameWhen}
               </p>
               <label class="file-link">
                 <Camera size={16} aria-hidden="true" />
                 <span>
-                  {member.pictureAt ? "Change the picture" : "Choose a picture"}
+                  {member.pictureAt
+                    ? i18n.m.settings.staff.changeThePicture
+                    : i18n.m.settings.staff.chooseAPicture}
                 </span>
                 <input
                   type="file"
@@ -513,19 +1039,21 @@
                   class="secondary destructive"
                   onclick={() => removePicture(member)}
                 >
-                  Remove the picture
+                  {i18n.m.settings.staff.removeThePicture}
                 </button>
               {/if}
-              <h3 class="form-heading">Sign-in tune</h3>
+              <h3 class="form-heading">{i18n.m.settings.staff.signInTune}</h3>
               <p class="muted">
-                It plays on {member.name}'s device each time they sign in, and
-                they can turn it off. It can be an MP3, M4A or WAV file of up to
-                4 MB.
+                {i18n.t(i18n.m.settings.staff.itPlaysOnSDeviceEach, {
+                  name: member.name,
+                })}
               </p>
               <label class="file-link">
                 <Music size={16} aria-hidden="true" />
                 <span>
-                  {member.hasTune ? "Change the tune" : "Choose a tune"}
+                  {member.hasTune
+                    ? i18n.m.settings.staff.changeTheTune
+                    : i18n.m.settings.staff.chooseATune}
                 </span>
                 <input
                   type="file"
@@ -535,18 +1063,18 @@
                 />
               </label>
               {#if savingTune}<p class="muted" role="status">
-                  Saving the tune…
+                  {i18n.m.settings.staff.savingTheTune}
                 </p>{/if}
               {#if member.hasTune}
                 <div class="row">
                   <button class="secondary" onclick={() => playPreview(member)}>
-                    Play it
+                    {i18n.m.settings.staff.playIt}
                   </button>
                   <button
                     class="secondary destructive"
                     onclick={() => removeTune(member)}
                   >
-                    Remove the tune
+                    {i18n.m.settings.staff.removeTheTune}
                   </button>
                 </div>
               {/if}
@@ -557,43 +1085,56 @@
                   tuneFor = null;
                 }}
               >
-                Done
+                {i18n.m.common.done}
               </button>
             </div>
           {:else}
             <div class="row">
-              <button class="secondary" onclick={() => invite(member.id)}>
-                Invite by phone
+              <button
+                class="secondary"
+                onclick={() => void runInvite(member.id)}
+              >
+                {i18n.m.settings.staff.inviteByPhone}
               </button>
               {#if isOn("BenchStations")}
                 <button
                   class="secondary"
-                  onclick={() => (changingPinFor = member.id)}
+                  onclick={() => {
+                    changingPinFor = member.id;
+                    cardProblem = null;
+                    pendingCheck = null;
+                  }}
                 >
-                  New PIN
+                  {i18n.m.settings.staff.newPin}
                 </button>
               {/if}
               <button
                 class="secondary"
-                onclick={() => (settingPasswordFor = member.id)}
+                onclick={() => {
+                  settingPasswordFor = member.id;
+                  cardProblem = null;
+                  pendingCheck = null;
+                }}
               >
-                Set password
+                {i18n.m.settings.staff.setPassword}
               </button>
               {#if allowNameOnly && !member.isOwner && !member.nameOnly}
                 <button class="secondary" onclick={() => makeNameOnly(member)}>
-                  Sign in by name only
+                  {i18n.m.settings.staff.signInByNameOnly}
                 </button>
               {/if}
               <button class="secondary" onclick={() => (tuneFor = member.id)}>
-                Picture and tune{#if member.hasTune}<span aria-hidden="true">
+                {i18n.m.settings.staff.pictureAndTune}{#if member.hasTune}<span
+                    aria-hidden="true"
+                  >
                     ♪
                   </span><span class="visually-hidden">
-                    , a tune is set
+                    {i18n.m.settings.staff.aTuneIsSet}
                   </span>{/if}
               </button>
               {#if member.id !== myId}
                 <button class="secondary" onclick={() => archive(member)}>
-                  Mark as left
+                  {i18n.m.settings.staff.markAsLeft}
                 </button>
               {/if}
               {#if canBecomeOwner(member)}
@@ -603,7 +1144,8 @@
                   disabled={savingOwnerId === member.id}
                   onclick={() => (confirmingOwnerFor = member.id)}
                 >
-                  <ShieldCheck size={16} aria-hidden="true" />Make owner
+                  <ShieldCheck size={16} aria-hidden="true" />{i18n.m.settings
+                    .staff.makeOwner}
                 </button>
               {:else if member.isOwner && activeOwnersCount > 1}
                 <button
@@ -612,7 +1154,8 @@
                   disabled={savingOwnerId === member.id}
                   onclick={() => (confirmingOwnerFor = member.id)}
                 >
-                  <ShieldOff size={16} aria-hidden="true" />Remove owner access
+                  <ShieldOff size={16} aria-hidden="true" />{i18n.m.settings
+                    .staff.removeOwnerAccess}
                 </button>
               {/if}
             </div>
@@ -620,12 +1163,14 @@
               <div class="card stack tight">
                 <p>
                   {#if member.isOwner}
-                    Remove owner access from {member.name}? They will still be
-                    able to record daily nursery work, but will lose access to
-                    finances, settings and changing lists.
+                    {i18n.t(
+                      i18n.m.settings.staff.removeOwnerAccessFromTheyWill,
+                      { name: member.name },
+                    )}
                   {:else}
-                    Make {member.name} an owner? They will be able to manage places,
-                    plants, finances, invoices, staff and settings.
+                    {i18n.t(i18n.m.settings.staff.makeAnOwnerTheyWillBe, {
+                      name: member.name,
+                    })}
                   {/if}
                 </p>
                 <div class="row">
@@ -635,10 +1180,10 @@
                     onclick={() => setOwner(member, !member.isOwner)}
                   >
                     {savingOwnerId === member.id
-                      ? "Saving…"
+                      ? i18n.m.common.saving
                       : member.isOwner
-                        ? "Confirm removal"
-                        : "Confirm make owner"}
+                        ? i18n.m.settings.staff.confirmRemoval
+                        : i18n.m.settings.staff.confirmMakeOwner}
                   </button>
                   <button
                     type="button"
@@ -646,32 +1191,123 @@
                     disabled={savingOwnerId === member.id}
                     onclick={() => (confirmingOwnerFor = null)}
                   >
-                    Cancel
+                    {i18n.m.common.cancel}
                   </button>
                 </div>
               </div>
             {/if}
+          {/if}
+
+          {#if pendingCheck?.memberId === member.id}
+            <ConfirmSignIn
+              challenge={pendingCheck.challenge}
+              onConfirmed={pendingCheck.retry}
+              onCancel={() => (pendingCheck = null)}
+            />
+          {/if}
+          {#if cardProblem?.id === member.id}
+            <p class="problem" role="alert">{cardProblem.text}</p>
+          {/if}
+          {#if cardNotice?.id === member.id}
+            <p class="card done" role="status">{cardNotice.text}</p>
           {/if}
         </div>
       {/each}
 
       {#if staff.some((member) => member.archived)}
         <details class="archived">
-          <summary>People who have left</summary>
+          <summary>{i18n.m.settings.staff.peopleWhoHaveLeft}</summary>
           {#each staff.filter((member) => member.archived) as member (member.id)}
-            <div class="card recent">
-              <span>{member.name}</span>
-              <div class="row">
-                <button class="secondary" onclick={() => welcomeBack(member)}>
-                  Welcome back
-                </button>
+            <div class="card stack tight">
+              <div class="archived-person-row">
+                <strong>{member.name}</strong>
+                <div class="row archived-person-actions">
+                  {#if !member.nameReplaced}
+                    <button
+                      class="secondary"
+                      onclick={() => welcomeBack(member)}
+                    >
+                      {i18n.m.settings.staff.welcomeBack}
+                    </button>
+                  {/if}
+                  {#if !member.detailsRemoved}
+                    <button
+                      class="secondary destructive"
+                      onclick={() => erase(member)}
+                    >
+                      {i18n.m.settings.staff.removePersonalDetails}
+                    </button>
+                  {/if}
+                </div>
               </div>
+              {#if member.detailsRemoved}
+                <p class="muted">
+                  {member.nameReplaced
+                    ? i18n.m.settings.staff.personalDetailsRemoved
+                    : i18n.m.settings.staff.personalDetailsRemovedTheirNameIs}
+                </p>
+              {/if}
+              {#if pendingCheck?.memberId === member.id}
+                <ConfirmSignIn
+                  challenge={pendingCheck.challenge}
+                  onConfirmed={pendingCheck.retry}
+                  onCancel={() => (pendingCheck = null)}
+                />
+              {/if}
+              {#if cardProblem?.id === member.id}
+                <p class="problem" role="alert">{cardProblem.text}</p>
+              {/if}
+              {#if cardNotice?.id === member.id}
+                <p class="card done" role="status">{cardNotice.text}</p>
+              {/if}
             </div>
           {/each}
         </details>
       {/if}
     </section>
-  </div>
+  {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  /* A name, a password or a four-digit PIN needs only a short box, however wide the page is. */
+  .staff-form :is(input, select) {
+    max-width: 24rem;
+  }
+
+  .staff-form .pin-box {
+    max-width: 9rem;
+  }
+
+  .invite-card {
+    align-items: flex-start;
+    margin-block: 0.35rem 0.5rem;
+    padding: 0.9rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--surface-subtle);
+  }
+
+  .invite-heading {
+    margin: 0;
+  }
+
+  .invite-card .invite-qr {
+    align-self: flex-start;
+  }
+
+  .archived-person-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .archived-person-actions {
+    flex-wrap: wrap;
+  }
+</style>

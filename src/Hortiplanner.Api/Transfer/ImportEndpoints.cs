@@ -1,5 +1,6 @@
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -18,7 +19,7 @@ internal static class ImportEndpoints
     public static void MapImportEndpoints(this IEndpointRouteBuilder app)
     {
         var imports = app.MapGroup("/api/import").RequireAuthorization(AccountServices.OwnerPolicy);
-        imports.MapGet("/fields", () => ImportFields.All);
+        imports.MapGet("/fields", () => ImportFields.InCurrentLanguage());
         imports.MapPost("/{kind}", ImportAsync).Produces<ImportResult>().Produces<ImportResult>(StatusCodes.Status409Conflict);
     }
 
@@ -50,7 +51,7 @@ internal static class ImportEndpoints
             }
             else if (!seen.Add(built.Value.Key))
             {
-                problems.Add(new ImportProblem(row.Row, $"{built.Value.Key.Replace('\u001f', ' ').Trim()} is on an earlier row too."));
+                problems.Add(new ImportProblem(row.Row, ServerText.Say("import.earlierRow", ("name", built.Value.Key.Replace('\u001f', ' ').Trim()))));
             }
             else
             {

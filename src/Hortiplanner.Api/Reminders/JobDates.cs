@@ -18,4 +18,23 @@ internal static class JobDates
 
         return next;
     }
+
+    /// <summary>
+    /// The next occurrence of a yearly calendar date after both <paramref name="doneOn"/> and <paramref name="today"/>.
+    /// Clamps 29 February to 28 February in non-leap years without drifting in leap years.
+    /// </summary>
+    public static DateOnly NextYearlyAfter(DateOnly doneOn, int month, int day, DateOnly today)
+    {
+        static DateOnly OnYear(int year, int m, int d) => new(year, m, Math.Min(d, DateTime.DaysInMonth(year, m)));
+
+        var year = doneOn.Year;
+        var next = OnYear(year, month, day);
+        while (next <= doneOn || next <= today)
+        {
+            year++;
+            next = OnYear(year, month, day);
+        }
+
+        return next;
+    }
 }

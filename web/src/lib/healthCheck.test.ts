@@ -3,6 +3,7 @@ import {
   checkablePlaces,
   checkSummary,
   coveredBy,
+  duePlaces,
   traysInPlaces,
 } from "./healthCheck";
 import type { Place } from "./places";
@@ -93,6 +94,26 @@ describe("checkablePlaces", () => {
 
   it("offers nothing when nothing is growing anywhere", () => {
     expect(checkablePlaces(places, [])).toEqual([]);
+  });
+});
+
+describe("duePlaces", () => {
+  const shed = { ...place("40", "Bench 1", "20"), path: "Polytunnel, Bench 1" };
+  const options = checkablePlaces(
+    [...places, shed],
+    [row("1", "12"), row("2", "40"), row("3", "11")],
+  );
+
+  it("picks the places waiting for a check by their full name, with how many trays are due", () => {
+    expect(
+      duePlaces(options, [{ name: "Polytunnel, Bench 1", trayCount: 4 }]).map(
+        ({ place, depth, trays }) => [place.id, depth, trays],
+      ),
+    ).toEqual([["40", 0, 4]]);
+  });
+
+  it("is empty when nothing is due", () => {
+    expect(duePlaces(options, [])).toEqual([]);
   });
 });
 
@@ -196,7 +217,7 @@ describe("checkSummary", () => {
         },
       ]),
     ).toBe(
-      "2 trays checked: 1 with no concerns and 1 suspected notifiable pest or disease (leaf scorch on several plants on C000103).",
+      "2 trays checked: 1 with no concerns and 1 suspected serious pest or disease that must be reported (leaf scorch on several plants on C000103).",
     );
     expect(
       checkSummary([
@@ -204,7 +225,7 @@ describe("checkSummary", () => {
         { labelCode: "C2", outcome: "Suspected", findings: "Scorch" },
       ]),
     ).toBe(
-      "2 trays checked: 2 suspected notifiable pests or diseases (scorch on C1 and C2).",
+      "2 trays checked: 2 suspected serious pests or diseases that must be reported (scorch on C1 and C2).",
     );
   });
 
@@ -238,7 +259,7 @@ describe("checkSummary", () => {
         { labelCode: "C3", outcome: "Suspected", findings: "Scorch" },
       ]),
     ).toBe(
-      "3 trays checked: 1 with no concerns, 1 minor problem (aphids on C2) and 1 suspected notifiable pest or disease (scorch on C3).",
+      "3 trays checked: 1 with no concerns, 1 minor problem (aphids on C2) and 1 suspected serious pest or disease that must be reported (scorch on C3).",
     );
   });
 });

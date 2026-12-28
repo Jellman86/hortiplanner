@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Passports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -64,6 +65,7 @@ public sealed class NeedsALookTests(PostgresFixture database)
     /// <summary>An invoice due today, with no days to pay, which is overdue once the clock moves on.</summary>
     private static async Task InvoiceDueTodayAsync(TwoPersonNursery nursery)
     {
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 High Street", email = "", phone = "", vatNumber = "" });
         using var issued = await PostAsync(nursery.Owner, "/api/invoices", new { customerId = customer, notes = "", lines = new[] { new { description = "Lavender 2L", quantity = 1, unitPrice = 5m, vatRate = 0m } } });
         Assert.Equal(HttpStatusCode.Created, issued.StatusCode);
@@ -105,6 +107,8 @@ public sealed class NeedsALookTests(PostgresFixture database)
 
         var first = await StartAsync("Glasshouse");
         var second = await StartAsync("Propagation house");
+        // Advance past the 14-day routine check window so unchecked trays become due (J-08).
+        clock.Advance(TimeSpan.FromDays(15));
         async Task CheckAsync(Guid id, string outcome) =>
             Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{id}/plant-health",
                 new { eventId = Guid.NewGuid(), outcome, findings = "Routine check" }));
@@ -117,15 +121,26 @@ public sealed class NeedsALookTests(PostgresFixture database)
         Assert.Contains("PlantHealthHold", alerts, StringComparer.Ordinal);
         Assert.Contains("CropHealthCheckDue", alerts, StringComparer.Ordinal);
         var report = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/inspection-readiness"), Cancellation);
+        var holdsCheck = report.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "plant-health-holds", StringComparison.Ordinal));
+        Assert.Equal("Fail", holdsCheck.GetProperty("status").GetString());
+        Assert.Equal(1, holdsCheck.GetProperty("count").GetInt32());
         var check = report.GetProperty("checks").EnumerateArray().Single(c => string.Equals(c.GetProperty("key").GetString(), "health-examinations", StringComparison.Ordinal));
-        Assert.Equal("Fail", check.GetProperty("status").GetString());
-        Assert.Equal(2, check.GetProperty("count").GetInt32());
+        Assert.Equal("Warn", check.GetProperty("status").GetString());
+        Assert.Equal(1, check.GetProperty("count").GetInt32());
         Assert.Contains("Propagation house", check.GetProperty("items").GetRawText(), StringComparison.Ordinal);
         await CheckAsync(second, "MinorProblem");
         Assert.DoesNotContain("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
         clock.Advance(TimeSpan.FromDays(15));
         Assert.Contains("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
     }
+
+    [Theory]
+    [InlineData("Tunnel, Bay 1", "Tunnel › Bay 1")]
+    [InlineData("Tunnel, Bay 1|Tunnel, Bay 1|Shed", "Tunnel › Bay 1, Shed")]
+    [InlineData("A|B|C|D", "A, B, C and 1 more place")]
+    [InlineData("A|B|C|D|E", "A, B, C and 2 more places")]
+    public void Places_due_a_check_are_named_as_paths_and_the_rest_are_counted(string names, string words) =>
+        Assert.Equal(words, PlantHealth.PlacesInWords(names.Split('|')));
 
     [Fact]
     public async Task The_owner_gets_every_kind_in_order_and_staff_get_only_theirs()
@@ -229,30 +244,34 @@ public sealed class NeedsALookTests(PostgresFixture database)
         var container = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new
         {
             eventId = Guid.NewGuid(),
-            occurredAt = DateTimeOffset.UtcNow,
+            occurredAt = DateTimeOffset.UtcNow.AddDays(-15),
             plantId = plant,
             quantity = 10,
             source = "SeedLot",
             originCountry = "GB",
             containerKind = "Tray",
+            costAmount = 5m,
         })).GetProperty("containerId").GetGuid();
 
         var ownerKinds = Kinds(await AlertsAsync(nursery.Owner));
         Assert.Equal(["OperatorRegistrationMissing", "CropHealthCheckDue", "BatchProvenanceGap", "BotanicalNamesMissing", "XylellaChecksMissing"], ownerKinds);
         Assert.Empty(await AlertsAsync(nursery.Staff));
 
+        // Turning Passports off hides passport/health alerts while keeping BatchProvenanceGap.
+        await SwitchPassportsAsync(nursery, on: false);
+        Assert.Equal(["BatchProvenanceGap"], Kinds(await AlertsAsync(nursery.Owner)));
+        await SwitchPassportsAsync(nursery, on: true);
+
         // Recording a suspected hold turns CropHealthCheckDue into PlantHealthHold.
         Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{container}/plant-health", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, outcome = "Suspected", findings = "Spot check" }));
         Assert.Contains("PlantHealthHold", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
         Assert.DoesNotContain("CropHealthCheckDue", Kinds(await AlertsAsync(nursery.Owner)), StringComparer.Ordinal);
+    }
 
-        // Turning Passports off hides passport/health alerts while keeping BatchProvenanceGap.
-        using (var off = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on = false }, Cancellation))
-        {
-            off.EnsureSuccessStatusCode();
-        }
-
-        Assert.Equal(["BatchProvenanceGap"], Kinds(await AlertsAsync(nursery.Owner)));
+    private static async Task SwitchPassportsAsync(TwoPersonNursery nursery, bool on)
+    {
+        using var response = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on }, Cancellation);
+        response.EnsureSuccessStatusCode();
     }
 
     private static async Task SendReadingAsync(TwoPersonNursery nursery, string key, decimal temperature)

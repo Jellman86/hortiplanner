@@ -4,6 +4,7 @@
     type BenchCheck,
     type BenchChoice,
   } from "../../lib/benchHealth";
+  import { i18n } from "../../lib/i18n";
 
   let { checks }: { checks: BenchCheck[] } = $props();
   // Trays arrive in the order their places are kept in, so each place's trays are already together.
@@ -14,11 +15,17 @@
     })),
   );
 
-  const choices: { outcome: BenchChoice; label: string }[] = [
-    { outcome: "Clear", label: "No concerns" },
-    { outcome: "MinorProblem", label: "Minor problem" },
-    { outcome: "Suspected", label: "I suspect a notifiable pest or disease" },
-  ];
+  const choices = $derived<{ outcome: BenchChoice; label: string }[]>([
+    { outcome: "Clear", label: i18n.m.work.healthCheck.choices.Clear },
+    {
+      outcome: "MinorProblem",
+      label: i18n.m.work.healthCheck.choices.MinorProblem,
+    },
+    {
+      outcome: "Suspected",
+      label: i18n.m.work.healthCheck.choices.Suspected,
+    },
+  ]);
 
   let sharedNote = $state("");
   const needingNotes = $derived(unexplained(checks));
@@ -44,9 +51,11 @@
 
 <div class="stack">
   <fieldset class="card stack bench-health-all">
-    <legend class="visually-hidden">Every tray at once</legend>
+    <legend class="visually-hidden">
+      {i18n.m.work.healthCheck.everyTrayLegend}
+    </legend>
     <span class="field-caption" id="bench-health-all-label">
-      Give every tray the same answer, then change any that differ.
+      {i18n.m.work.healthCheck.everyTrayCaption}
     </span>
     <div
       class="segmented"
@@ -65,11 +74,12 @@
     </div>
     {#if needingNotes.length > 0}
       <label>
-        A note for every tray still without one
+        {i18n.m.work.healthCheck.sharedNoteLabel}
         <textarea
           bind:value={sharedNote}
           maxlength="1000"
-          placeholder="For example, aphids seen across the bench"></textarea>
+          placeholder={i18n.m.work.healthCheck.sharedNotePlaceholder}
+        ></textarea>
       </label>
       <button
         type="button"
@@ -77,14 +87,21 @@
         disabled={!sharedNote.trim()}
         onclick={useSharedNote}
       >
-        Use this note on {needingNotes.length}
-        {needingNotes.length === 1 ? "tray" : "trays"}
+        {i18n.plural(
+          i18n.m.work.healthCheck.useSharedNoteButton,
+          needingNotes.length,
+        )}
       </button>
+      {#if !sharedNote.trim()}
+        <p class="muted">{i18n.m.work.healthCheck.typeNoteFirst}</p>
+      {/if}
     {/if}
   </fieldset>
 
   <fieldset class="stack bench-health-trays">
-    <legend class="visually-hidden">What you found on each tray</legend>
+    <legend class="visually-hidden">
+      {i18n.m.work.healthCheck.eachTrayLegend}
+    </legend>
     {#each groups as { place, trays } (place)}
       <h2>{place}</h2>
       {#each trays as check (check.id)}
@@ -100,7 +117,9 @@
           <div
             class="segmented"
             role="group"
-            aria-label="What you found on {check.labelCode}"
+            aria-label={i18n.t(i18n.m.work.healthCheck.trayGroupAria, {
+              code: check.labelCode,
+            })}
           >
             {#each choices as choice (choice.outcome)}
               <button
@@ -114,15 +133,16 @@
           </div>
           {#if check.outcome !== "Clear"}
             <label>
-              What did you see on {check.labelCode}?
+              {i18n.t(i18n.m.work.healthCheck.whatDidYouSee, {
+                code: check.labelCode,
+              })}
               <textarea
                 bind:value={check.findings}
                 maxlength="1000"
                 aria-invalid={check.problem ? "true" : undefined}
                 placeholder={check.outcome === "MinorProblem"
-                  ? "For example, aphids on the new growth"
-                  : "For example, leaf scorch on the edges of several plants"}
-              ></textarea>
+                  ? i18n.m.work.healthCheck.minorPlaceholder
+                  : i18n.m.work.healthCheck.suspectedPlaceholder}></textarea>
             </label>
           {/if}
           {#if check.problem}<p class="problem">{check.problem}</p>{/if}

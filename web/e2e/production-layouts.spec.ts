@@ -195,7 +195,28 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await pretend(page);
   await openProduction(page);
 
-  // The list is the rich view: where each crop is growing, with the place's photo and map, and how far it has come.
+  // Wide desks open on Table with the core columns and More columns for the rest.
+  await expect(layout(page, "Table")).toHaveAttribute("aria-pressed", "true");
+  const initialTable = page.getByRole("table", {
+    name: "Every crop, one row each",
+  });
+  await expect(initialTable).toBeVisible();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "More columns", exact: true }).click();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Fewer columns", exact: true })
+    .click();
+  await expect(
+    initialTable.getByRole("columnheader", { name: /Unit cost/ }),
+  ).toHaveCount(0);
+
+  // Switch to List: the rich view showing where each crop is growing, with place photo, map and pathway.
+  await layout(page, "List").click();
   await expect(layout(page, "List")).toHaveAttribute("aria-pressed", "true");
   const basil = page.getByRole("group", {
     name: "Where Basil 'Genovese' is growing",
@@ -266,14 +287,16 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
   await expect(firstPlant()).toContainText("Basil");
   await table.getByRole("button", { name: /Growing now/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
-  // Status puts what needs attention first.
-  await table.getByRole("button", { name: /Status/ }).click();
+  // Details puts what needs sorting first.
+  await table.getByRole("button", { name: /Details/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
   await table.getByRole("button", { name: /^Stage/ }).click();
   await expect(firstPlant()).toContainText("Lettuce");
+  await page.getByRole("button", { name: "More columns" }).click();
   await expect(
     table.getByRole("columnheader", { name: /Unit cost/ }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Fewer columns" }).click();
   await expectAccessible(page, "Production as a table");
 
   await page.setViewportSize({ width: 1000, height: 900 });
@@ -309,7 +332,9 @@ test("Production offers a rich list, cards and a sortable table on a desk", asyn
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -334,7 +359,9 @@ test("a phone always shows the list, whatever a desk chose", async ({
   ).toBeVisible();
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -387,7 +414,7 @@ test("a phone's crop card leads with the stage, the plants and the place", async
   });
 
   const open = (await lettuce
-    .getByRole("button", { name: "Open timeline" })
+    .getByRole("button", { name: "Open batch" })
     .boundingBox())!;
   expect(open.height).toBeGreaterThanOrEqual(44);
   expect((await lettuce.boundingBox())!.height).toBeLessThan(400);

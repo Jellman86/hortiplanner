@@ -44,6 +44,9 @@ internal sealed class TwoPersonNursery : IAsyncDisposable
         return nursery;
     }
 
+    /// <summary>The owner signs in and out once on another device, so it may show the names people tap.</summary>
+    public Task RecogniseAsync(HttpClient device) => AccountHarness.RecogniseAsync(device, ownerKey);
+
     public async Task<Guid> OwnerIdAsync()
     {
         var staff = await Owner.GetFromJsonAsync<JsonElement>(Route("/api/staff"), Cancellation);

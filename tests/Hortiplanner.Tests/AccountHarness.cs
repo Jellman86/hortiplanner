@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -32,9 +33,10 @@ internal static class AccountHarness
                 ("Setup:Token", setupToken),
                 ("Demo:Enabled", demo ? "true" : "false"),
 
-                // Filling in family trees and sending background email digests are turned off in tests.
+                // Filling in family trees, sending background email digests and daily sweeps are turned off in tests.
                 ("Species:LineageBackfill", "false"),
                 ("Email:DigestWorker", "false"),
+                ("Retention:Worker", "false"),
                 .. settings,
             ])
         {
@@ -82,10 +84,27 @@ internal static class AccountHarness
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
+    /// <summary>Gives the nursery a name and address, which every invoice needs, and leaves its other details alone.</summary>
+    public static async Task NameNurseryAsync(HttpClient owner)
+    {
+        var details = (await owner.GetFromJsonAsync<JsonObject>(Route("/api/settings/nursery"), Cancellation))!;
+        details["name"] = "Example Nursery";
+        details["address"] = "1 Nursery Lane";
+        using var saved = await owner.PutAsJsonAsync(Route("/api/settings/nursery"), details, Cancellation);
+        saved.EnsureSuccessStatusCode();
+    }
+
     public static async Task<HttpStatusCode> SignInAsync(HttpClient client, TestAuthenticator authenticator)
     {
         var options = await PostForTextAsync(client, "/api/account/passkey-options");
         return await PostStatusAsync(client, "/api/account/sign-in", new { credential = Json(authenticator.Authenticate(options)) });
+    }
+
+    /// <summary>The owner signs in and out once, so the device may show the names people tap.</summary>
+    public static async Task RecogniseAsync(HttpClient client, TestAuthenticator ownerKey)
+    {
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAsync(client, ownerKey));
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(client, "/api/account/sign-out"));
     }
 
     public static async Task<HttpStatusCode> GetStatusAsync(HttpClient client, string path)

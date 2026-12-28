@@ -6,8 +6,15 @@ vi.mock("./features.svelte", () => ({
   anyOn: (...features: string[]) => features.some((item) => !off.has(item)),
 }));
 
-const { firstPage, hubOf, hubs, listedPages, visibleHubs } =
-  await import("./sections");
+const {
+  firstPage,
+  hubOf,
+  hubs,
+  isManageSectionOn,
+  listedPages,
+  pageItem,
+  visibleHubs,
+} = await import("./sections");
 
 const names = (isOwner: boolean) =>
   visibleHubs(isOwner).map((hub) => hub.label);
@@ -68,8 +75,8 @@ describe("places in the sidebar", () => {
     expect(firstPage(hubOf("production"), true)).toBe("lifecycles");
     expect(
       listedPages(hubOf("register"), true).map((item) => item.page),
-    ).toEqual(["register", "consignments"]);
-    expect(firstPage(hubOf("register"), true)).toBe("register");
+    ).toEqual(["where-we-stand", "register", "consignments"]);
+    expect(firstPage(hubOf("register"), true)).toBe("where-we-stand");
     expect(
       listedPages(hubOf("invoices"), true).map((item) => item.page),
     ).toEqual(["invoices", "customers"]);
@@ -88,6 +95,25 @@ describe("places in the sidebar", () => {
     ).toEqual(["suppliers"]);
   });
 
+  it("keeps the spray records in reach under Plants while Plant passports is off", () => {
+    expect(hubOf("treatments").hub).toBe("passports");
+    expect(pageItem("treatments")?.parent).toBe("register");
+    expect(listedPages(hubOf("plants"), true).map((item) => item.page)).toEqual(
+      ["plants", "mothers"],
+    );
+
+    off.add("Passports");
+    expect(isManageSectionOn("treatments")).toBe(true);
+    expect(hubOf("treatments").hub).toBe("plants");
+    expect(pageItem("treatments")?.parent).toBeUndefined();
+    expect(listedPages(hubOf("plants"), true).map((item) => item.page)).toEqual(
+      ["plants", "mothers", "treatments"],
+    );
+    expect(
+      listedPages(hubOf("plants"), false).map((item) => item.page),
+    ).toEqual(["plants"]);
+  });
+
   it("lists no page that's reached from elsewhere", () => {
     const listed = hubs.flatMap((hub) =>
       listedPages(hub, true).map((item) => item.page),
@@ -99,6 +125,7 @@ describe("places in the sidebar", () => {
     expect(hubOf("costs").hub).toBe("money");
     expect(hubOf("jobs").hub).toBe("home");
     expect(hubOf("seed-stock").hub).toBe("seed-stock");
+    expect(hubOf("where-we-stand").hub).toBe("passports");
     expect(hubOf("register").hub).toBe("passports");
     expect(hubOf("consignments").hub).toBe("passports");
   });

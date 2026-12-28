@@ -3,7 +3,8 @@ import type { ProductionRow } from "./production";
 import { isActiveSeedStock, type SeedStockItem } from "./seedStock";
 import type { Schemas } from "./types";
 
-export type BatchOrigin = "seed-stock" | "invoice" | "cuttings";
+export type BatchOrigin =
+  "seed-stock" | "invoice" | "cuttings" | "already-growing";
 
 export interface StartableInvoiceLine {
   purchaseId: string;
@@ -247,7 +248,8 @@ export function cleanInvoiceDescriptionForPlantSearch(
       .trim();
   }
 
-  return cleaned || original;
+  // "Cosmos Sonata White, 100 seeds" leaves a comma behind once the seeds are gone.
+  return cleaned.replace(/^[\s,;:·–-]+|[\s,;:·–-]+$/g, "") || original;
 }
 
 /**

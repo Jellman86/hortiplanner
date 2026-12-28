@@ -15,6 +15,9 @@
   import { kindLabel, type Place, type PlaceKind } from "../../lib/places";
   import { attempt } from "../../lib/types";
   import { loadLeaflet, openPlaceMap } from "../../lib/placeMapView";
+  import { registerReopenPrompt } from "../../lib/appUpdate.svelte";
+  import { classifyChunkLoadFailure, reopenForUpdate } from "../../lib/lazy";
+  import { i18n } from "../../lib/i18n";
 
   // One place's outline on a satellite picture, or on the nursery's own picture of itself: find the address, then
   // tap the place's corners. The places already drawn show faintly around it, so a greenhouse can be put beside the
@@ -24,7 +27,7 @@
     places,
     onSaved,
     onSkip,
-    skipLabel = "Skip the map",
+    skipLabel = i18n.m.places.placeOnMap.skipTheMap,
   }: {
     place: {
       id: string;
@@ -45,6 +48,9 @@
   let drawnCorners = $state(0);
   let search = $state("");
   let problem = $state("");
+  let staleChunk = $state(false);
+  let reopening = $state(false);
+  let reopenFailed = $state(false);
   let busy = $state(false);
   let ready = $state(false);
   let satellite = $state(true);
@@ -63,6 +69,27 @@
   const postcodeTimeoutMs = 10_000;
 
   const setProblem = (message: string) => (problem = message);
+
+  async function handleReopen() {
+    if (reopening) {
+      return;
+    }
+    reopening = true;
+    reopenFailed = false;
+    problem = i18n.m.common.lazy.fetchingUpdate;
+    const result = await reopenForUpdate();
+    if (!result.ok) {
+      reopening = false;
+      reopenFailed = true;
+      problem = i18n.m.common.lazy.reopenFailed;
+    }
+  }
+
+  $effect(() => {
+    if (staleChunk) {
+      return registerReopenPrompt();
+    }
+  });
 
   function startDrawing() {
     if (!map) {
@@ -122,7 +149,7 @@
   const save = () =>
     attempt(async () => {
       if (!shape) {
-        problem = "Tap the place's corners first.";
+        problem = i18n.m.places.placeOnMap.tapThePlacesCornersFirst;
         return;
       }
 
@@ -142,8 +169,7 @@
           onSaved();
         } else {
           mode = "drawn";
-          problem =
-            "That outline couldn't be saved. It needs at least three corners.";
+          problem = i18n.m.places.placeOnMap.thatOutlineCouldntBeSavedIt;
         }
       } finally {
         busy = false;
@@ -213,8 +239,12 @@
         map.setView(found, 19);
       } else {
         problem = key
-          ? `We couldn't find "${wanted}". Try the postcode, or move the map by hand.`
-          : `We couldn't find "${wanted}". Try a postcode, or move the map by hand.`;
+          ? i18n.t(i18n.m.places.placeOnMap.weCouldntFindTryThePostcode, {
+              wanted,
+            })
+          : i18n.t(i18n.m.places.placeOnMap.weCouldntFindTryAPostcode, {
+              wanted,
+            });
       }
     }, setProblem);
   };
@@ -265,8 +295,8 @@
         ".leaflet-marker-icon[role=button]:not(.cursor-marker):not([aria-label])",
       )) {
         const label = handle.classList.contains("marker-icon-middle")
-          ? "Add a corner here"
-          : "Corner of the outline";
+          ? i18n.m.places.placeOnMap.addACornerHere
+          : i18n.m.places.placeOnMap.cornerOfTheOutline;
         handle.setAttribute("aria-label", label);
         handle.title = label;
       }
@@ -281,15 +311,33 @@
     let stopNaming: (() => void) | undefined;
 
     void attempt(async () => {
-      L = await loadLeaflet(true);
+      try {
+        L = await loadLeaflet(true);
+      } catch (err) {
+        const reason = await classifyChunkLoadFailure(err);
+        if (stopped) {
+          return;
+        }
+        if (reason === "stale") {
+          staleChunk = true;
+          problem = i18n.m.common.lazy.staleChunk;
+        } else {
+          problem = i18n.m.places.placeOnMap.theMapCouldntBeLoadedJust;
+        }
+        return;
+      }
 
       if (stopped || !box) {
         return;
       }
 
-      const { data } = await api.GET("/api/locations/map");
+      const { data, response } = await api.GET("/api/locations/map");
+      if (!response.ok || !data) {
+        problem = i18n.m.places.placeOnMap.theMapCouldntBeLoadedJust;
+        return;
+      }
       const outlines: Record<string, Point[]> = Object.fromEntries(
-        (data?.outlines ?? []).map((outline) => [
+        (data.outlines ?? []).map((outline) => [
           outline.id,
           outline.points as Point[],
         ]),
@@ -311,8 +359,7 @@
       drawOthers(outlines);
 
       map.on("locationerror", () => {
-        problem =
-          "This device didn't say where it is. Allow location, or search instead.";
+        problem = i18n.m.places.placeOnMap.thisDeviceDidntSayWhereIt;
       });
 
       map.on("pm:drawstart", (event) => {
@@ -355,8 +402,10 @@
       } else if (others.getLayers().length > 0) {
         map.fitBounds(others.getBounds(), { padding: [24, 24], maxZoom: 20 });
       } else {
-        const details = (await api.GET("/api/settings/nursery")).data;
-        const ours = postcodeIn(details?.address);
+        const { data: details, response: nurseryRes } = await api.GET(
+          "/api/settings/nursery",
+        );
+        const ours = nurseryRes.ok ? postcodeIn(details?.address) : undefined;
 
         if (ours && !search) {
           search = details?.address?.replace(/\s*\n\s*/g, ", ") ?? ours;
@@ -390,62 +439,95 @@
     class="place-map-canvas"
     bind:this={box}
     role="application"
-    aria-label="Map for drawing {place.name}"
+    aria-label={i18n.t(i18n.m.places.placeOnMap.mapForDrawing, {
+      name: place.name,
+    })}
   ></div>
 
   <aside class="place-map-panel stack">
     <div class="form-card stack">
-      <h2 class="form-heading">Where is {place.name}?</h2>
+      <h2 class="form-heading">
+        {i18n.t(i18n.m.places.placeOnMap.whereIs, { name: place.name })}
+      </h2>
       <p class="muted">{kindLabel(place.kind)}</p>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if problem}
+        <p class="problem" role="alert">{problem}</p>
+        {#if staleChunk}
+          <button type="button" disabled={reopening} onclick={handleReopen}>
+            {#if reopening}
+              {i18n.m.common.lazy.fetchingUpdate}
+            {:else if reopenFailed}
+              {i18n.m.common.tryAgain}
+            {:else}
+              {i18n.m.places.placeMiniMap.reopenHortiplanner}
+            {/if}
+          </button>
+        {/if}
+      {/if}
 
       {#if onPicture}
-        <p class="muted">This is the nursery's own picture.</p>
+        <p class="muted">
+          {i18n.m.places.placeOnMap.thisIsTheNurserysOwnPicture}
+        </p>
       {:else}
         <form class="row" onsubmit={find}>
           <label class="grow">
-            {key ? "Find the address or postcode" : "Find a postcode"}
+            {key
+              ? i18n.m.places.placeOnMap.findTheAddressOrPostcode
+              : i18n.m.places.placeOnMap.findAPostcode}
             <input bind:value={search} autocomplete="street-address" />
           </label>
-          <button type="submit" class="secondary">Find it</button>
+          <button type="submit" class="secondary">
+            {i18n.m.places.placeOnMap.findIt}
+          </button>
         </form>
-        <button class="secondary" onclick={whereIAm}>Go to where I am</button>
+        <button class="secondary" onclick={whereIAm}>
+          {i18n.m.places.placeOnMap.goToWhereIAm}
+        </button>
       {/if}
 
       {#if mode === "drawing"}
         <p>
-          Zoom in, then tap each corner of {place.name} in turn. Tap the first corner
-          again, or press Finish, to close the shape.
+          {i18n.t(i18n.m.places.placeOnMap.zoomInThenTapEachCorner, {
+            name: place.name,
+          })}
         </p>
         <div class="row">
-          <button disabled={!ready} onclick={finishDrawing}>Finish</button>
+          <button disabled={!ready} onclick={finishDrawing}>
+            {i18n.m.places.placeOnMap.finish}
+          </button>
           <button
             class="secondary"
             disabled={!ready || drawnCorners === 0}
             onclick={undoLastCorner}
           >
-            <Undo2 size={16} aria-hidden="true" />Undo last corner
+            <Undo2 size={16} aria-hidden="true" />{i18n.m.places.placeOnMap
+              .undoLastCorner}
           </button>
           <button class="secondary" disabled={!ready} onclick={startDrawing}>
-            Start again
+            {i18n.m.places.placeOnMap.startAgain}
           </button>
         </div>
       {:else if mode === "editing"}
         <p>
-          Drag a corner to move it, or the faint middle point of a side to add a
-          corner.
+          {i18n.m.places.placeOnMap.dragACornerToMoveIt}
         </p>
-        <button disabled={busy} onclick={save}>Save the outline</button>
+        <button disabled={busy} onclick={save}>
+          {i18n.m.places.placeOnMap.saveTheOutline}
+        </button>
       {:else}
-        <p>Is that the right shape?</p>
+        <p>{i18n.m.places.placeOnMap.isThatTheRightShape}</p>
         <div class="row">
-          <button disabled={busy} onclick={save}>Save the outline</button>
+          <button disabled={busy} onclick={save}>
+            {i18n.m.places.placeOnMap.saveTheOutline}
+          </button>
           <button class="secondary" onclick={startEditing}>
-            Adjust corners
+            {i18n.m.places.placeOnMap.adjustCorners}
           </button>
         </div>
         <button class="link-button" onclick={startDrawing}>
-          <Pencil size={16} aria-hidden="true" />Draw it again
+          <Pencil size={16} aria-hidden="true" />{i18n.m.places.placeOnMap
+            .drawItAgain}
         </button>
       {/if}
 
@@ -454,8 +536,7 @@
 
     {#if !satellite && !onPicture}
       <p class="muted">
-        This is a street map. For satellite pictures, add an Esri key under
-        Settings, Map, or upload your own picture of the nursery there.
+        {i18n.m.places.placeOnMap.thisIsAStreetMapFor}
       </p>
     {/if}
   </aside>

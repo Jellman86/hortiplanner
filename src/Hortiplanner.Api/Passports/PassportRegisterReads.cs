@@ -57,6 +57,7 @@ internal static class PassportRegisterReads
         var batches = await BatchesAsync(db, batchIds, cancellationToken);
         var trays = await TrayCodesAsync(db, issued.Select(passport => passport.ContainerId).Distinct().ToList(), cancellationToken);
         var packages = await PackagesAsync(db, issued.Select(passport => passport.PackageId).OfType<Guid>().Distinct().ToList(), cancellationToken);
+        var sentOnChanges = await RecordCorrections.SentOnChangesAsync([.. packages.Values.Select(package => package.ConsignmentId).Distinct()], db, cancellationToken);
         var examinationIds = issued.Select(passport => passport.ExaminationEventId).Distinct().ToList();
         var examinations = await db.Events.AsNoTracking()
             .Where(e => examinationIds.Contains(e.Id))
@@ -83,7 +84,7 @@ internal static class PassportRegisterReads
             var stockCodes = batchStock.TryGetValue(passport.BatchId, out var stockId) ? receivedByStock[stockId] : [];
             var codes = receivedByBatch[passport.BatchId].Concat(stockCodes).Distinct(StringComparer.Ordinal).ToList();
             return new RegisterIssued(
-                passport.Id, passport.IssuedOn, passport.IssuedTo, passport.Quantity,
+                passport.Id, passport.IssuedOn, package == default ? passport.IssuedOn : package.SentOn, passport.IssuedTo, passport.Quantity,
                 passport.PartA, passport.PartB, passport.PartC, passport.PartD, passport.OriginRule, passport.ActiveGrowthConfirmed,
                 passport.BatchId, batch.Code, names.Plants.GetValueOrDefault(batch.PlantId, "Unknown plant"), trays.GetValueOrDefault(passport.ContainerId),
                 package == default ? null : package.Consignment, package == default ? null : package.Package,
@@ -91,8 +92,72 @@ internal static class PassportRegisterReads
                 examination is null ? null : ExaminationDetails(examination.Payload).Findings,
                 Person(names, passport.IssuedBy),
                 batch.SupplierId is { } supplierId && names.Suppliers.TryGetValue(supplierId, out var supplier) ? supplier.Name : null,
-                codes.Count == 0 ? null : string.Join("; ", codes));
+                codes.Count == 0 ? null : string.Join("; ", codes),
+                passport.VoidedOn,
+                passport.VoidReason,
+                passport.VoidedBy is { } voidedBy ? Person(names, voidedBy) : null,
+                package == default ? [] : [.. sentOnChanges[package.ConsignmentId]]);
         });
+    }
+
+    internal static async Task<List<RegisterPhytosanitaryCertificate>> PhytosanitaryCertificatesAsync(
+        HortiplannerDbContext db, Names names, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var batchRows = await db.Batches.AsNoTracking()
+            .Where(batch => batch.PhytosanitaryCertificateNumber != null
+                && batch.PhytosanitaryCertificateDate >= from && batch.PhytosanitaryCertificateDate <= to)
+            .Select(batch => new { batch.Id, batch.TraceabilityCode, batch.PlantId, batch.SupplierId, batch.OriginCountry, batch.PhytosanitaryCertificateNumber, batch.PhytosanitaryCertificateDate })
+            .ToListAsync(cancellationToken);
+        var stockRows = await db.SeedStock.AsNoTracking()
+            .Where(item => item.PhytosanitaryCertificateNumber != null
+                && item.PhytosanitaryCertificateDate >= from && item.PhytosanitaryCertificateDate <= to)
+            .Select(item => new { item.PlantId, item.Description, item.SourceReference, item.SupplierId, item.OriginCountry, item.PhytosanitaryCertificateNumber, item.PhytosanitaryCertificateDate })
+            .ToListAsync(cancellationToken);
+
+        return [.. batchRows.Select(row => new RegisterPhytosanitaryCertificate(
+                row.PhytosanitaryCertificateDate!.Value,
+                row.PhytosanitaryCertificateNumber!,
+                row.SupplierId is { } sid && names.Suppliers.TryGetValue(sid, out var s) ? s.Name : null,
+                row.Id,
+                row.TraceabilityCode,
+                names.Plants.GetValueOrDefault(row.PlantId, "Unknown plant"),
+                row.OriginCountry))
+            .Concat(stockRows.Select(row => new RegisterPhytosanitaryCertificate(
+                row.PhytosanitaryCertificateDate!.Value,
+                row.PhytosanitaryCertificateNumber!,
+                row.SupplierId is { } sid && names.Suppliers.TryGetValue(sid, out var s) ? s.Name : null,
+                null,
+                string.IsNullOrWhiteSpace(row.SourceReference) ? "Seed store" : $"Seed store ({row.SourceReference})",
+                row.PlantId is { } pid ? names.Plants.GetValueOrDefault(pid, row.Description) : row.Description,
+                row.OriginCountry)))
+            .OrderByDescending(item => item.CertificateDate)
+            .ThenBy(item => item.CertificateNumber, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Phytosanitary certificates replaced or taken off, oldest first, when either the change or the certificate falls in these days.</summary>
+    internal static async Task<List<RegisterCertificateChange>> CertificateChangesAsync(
+        HortiplannerDbContext db, Names names, DateOnly from, DateOnly to, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var (start, before) = Bounds(from, to, clock);
+        var rows = await db.RecordCorrections.AsNoTracking()
+            .Where(change => change.ConsignmentId == null
+                && ((change.CorrectedAt >= start && change.CorrectedAt < before) || (change.PreviousDate >= from && change.PreviousDate <= to)))
+            .OrderBy(change => change.CorrectedAt)
+            .ThenBy(change => change.Id)
+            .Select(change => new
+            {
+                Change = change,
+                Batch = db.Batches.Where(batch => batch.Id == change.BatchId).Select(batch => new { batch.TraceabilityCode, batch.PlantId, batch.SupplierId }).FirstOrDefault(),
+                Stock = db.SeedStock.Where(stock => stock.Id == change.SeedStockId).Select(stock => new { stock.PlantId, stock.Description, stock.SourceReference, stock.SupplierId }).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.ConvertAll(row => new RegisterCertificateChange(
+            row.Change.PreviousNumber!, row.Change.PreviousDate, row.Change.NewNumber, row.Change.NewDate, row.Change.Reason, row.Change.CorrectedAt, Person(names, row.Change.CorrectedBy),
+            row.Change.BatchId,
+            row.Batch?.TraceabilityCode ?? (string.IsNullOrWhiteSpace(row.Stock?.SourceReference) ? "Seed store" : $"Seed store ({row.Stock.SourceReference})"),
+            (row.Batch?.PlantId ?? row.Stock?.PlantId) is { } plantId ? names.Plants.GetValueOrDefault(plantId, "Unknown plant") : row.Stock?.Description ?? "Unknown plant",
+            (row.Batch?.SupplierId ?? row.Stock?.SupplierId) is { } supplierId && names.Suppliers.TryGetValue(supplierId, out var supplier) ? supplier.Name : null));
     }
 
     internal static async Task<List<RegisterReceived>> ReceivedAsync(HortiplannerDbContext db, Names names, DateOnly from, DateOnly to, CancellationToken cancellationToken)
@@ -125,7 +190,7 @@ internal static class PassportRegisterReads
             var plantName = item?.PlantId is { } pid
                 ? names.Plants.GetValueOrDefault(pid, item.Description)
                 : item?.Description ?? passport.PartA;
-            var label = string.IsNullOrWhiteSpace(item?.SourceReference) ? "Seed stock" : $"Seed stock ({item.SourceReference})";
+            var label = string.IsNullOrWhiteSpace(item?.SourceReference) ? "Seed store" : $"Seed store ({item.SourceReference})";
             return new RegisterReceived(
                 passport.Id, passport.ReceivedOn, supplier.Name, supplier.Registration,
                 null, label, plantName,
@@ -133,7 +198,7 @@ internal static class PassportRegisterReads
         });
     }
 
-    internal static async Task<List<RegisterExamination>> ExaminationsAsync(HortiplannerDbContext db, Names names, DateOnly from, DateOnly to, TimeProvider clock, CancellationToken cancellationToken)
+    internal static async Task<List<RegisterExamination>> ExaminationsAsync(HortiplannerDbContext db, Names names, DateOnly from, DateOnly to, TimeProvider clock, CancellationToken cancellationToken, bool withoutNames = false)
     {
         var (start, before) = Bounds(from, to, clock);
         var examinations = await db.Events.AsNoTracking()
@@ -152,11 +217,11 @@ internal static class PassportRegisterReads
 
         return examinations.ConvertAll(e =>
         {
-            var (findings, forPassport) = ExaminationDetails(e.Payload);
+            var (findings, forPassport, kind) = ExaminationDetails(e.Payload, withoutNames);
             var present = snapshots[e.Id] is { } ids
                 ? ids.Where(codes.ContainsKey).Select(id => codes[id]).Order(StringComparer.Ordinal).ToList()
                 : e.ContainerId is { } trayId ? InTrayAt(contents[trayId], e.OccurredAt) : [];
-            return new RegisterExamination(e.Id, e.OccurredAt, e.ContainerId is { } id ? trays.GetValueOrDefault(id) : null, present, Person(names, e.RecordedBy), findings, forPassport);
+            return new RegisterExamination(e.Id, e.OccurredAt, e.ContainerId is { } id ? trays.GetValueOrDefault(id) : null, present, Person(names, e.RecordedBy), findings, forPassport, kind);
         });
     }
 
@@ -197,10 +262,10 @@ internal static class PassportRegisterReads
             .Where(container => ids.Contains(container.Id))
             .ToDictionaryAsync(container => container.Id, container => container.LabelCode, cancellationToken);
 
-    private static async Task<Dictionary<Guid, (int Consignment, int Package)>> PackagesAsync(HortiplannerDbContext db, List<Guid> ids, CancellationToken cancellationToken) =>
+    private static async Task<Dictionary<Guid, (Guid ConsignmentId, int Consignment, int Package, DateOnly SentOn)>> PackagesAsync(HortiplannerDbContext db, List<Guid> ids, CancellationToken cancellationToken) =>
         (await db.Set<ConsignmentPackage>().AsNoTracking()
             .Where(package => ids.Contains(package.Id))
-            .Join(db.Consignments, package => package.ConsignmentId, consignment => consignment.Id, (package, consignment) => new { package.Id, Consignment = consignment.Number, Package = package.Number })
+            .Join(db.Consignments, package => package.ConsignmentId, consignment => consignment.Id, (package, consignment) => new { package.Id, package.ConsignmentId, Consignment = consignment.Number, Package = package.Number, consignment.SentOn })
             .ToListAsync(cancellationToken))
-        .ToDictionary(row => row.Id, row => (row.Consignment, row.Package));
+        .ToDictionary(row => row.Id, row => (row.ConsignmentId, row.Consignment, row.Package, row.SentOn));
 }

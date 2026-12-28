@@ -1,5 +1,6 @@
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -48,6 +49,19 @@ internal static class MotherPlantEndpoints
             .ThenBy(row => row.Mother.Name)
             .ToListAsync(cancellationToken);
 
+        var motherIds = rows.ConvertAll(row => row.Mother.Id);
+        var motherBatches = motherIds.Count == 0
+            ? []
+            : await db.Batches.AsNoTracking()
+                .Where(batch => batch.MotherPlantId != null && motherIds.Contains(batch.MotherPlantId.Value))
+                .Select(batch => new { batch.Id, MotherId = batch.MotherPlantId!.Value, batch.CreatedAt })
+                .ToListAsync(cancellationToken);
+        var unknownStart = await ProductionEndpoints.BatchesWithUnknownStartDateAsync(motherBatches.ConvertAll(b => b.Id), db, cancellationToken);
+        var lastKnownByMother = motherBatches
+            .Where(batch => !unknownStart.Contains(batch.Id))
+            .GroupBy(batch => batch.MotherId)
+            .ToDictionary(group => group.Key, group => group.Max(batch => batch.CreatedAt));
+
         return rows.ConvertAll(row => new MotherSummary(
             row.Mother.Id,
             row.Mother.PlantId,
@@ -57,7 +71,7 @@ internal static class MotherPlantEndpoints
             row.Mother.LocationId is { } place ? paths.GetValueOrDefault(place) : null,
             row.Mother.Notes,
             row.Taken,
-            row.LastTaken,
+            lastKnownByMother.TryGetValue(row.Mother.Id, out var lastKnown) ? lastKnown : null,
             row.Mother.ArchivedAt != null));
     }
 
@@ -70,18 +84,26 @@ internal static class MotherPlantEndpoints
         }
 
         var plant = await db.Plants.AsNoTracking().FirstAsync(item => item.Id == mother.PlantId, cancellationToken);
-        var batches = await db.Batches
+        var rawBatches = await db.Batches
             .AsNoTracking()
             .Where(batch => batch.MotherPlantId == id)
             .OrderBy(batch => batch.CuttingsRound)
-            .Select(batch => new MotherBatch(
+            .Select(batch => new
+            {
                 batch.Id,
                 batch.TraceabilityCode,
-                batch.CuttingsRound ?? 0,
-                db.Events
+                Round = batch.CuttingsRound ?? 0,
+                StartedAt = db.Events
                     .Where(e => e.Lines.Any(line => line.BatchId == batch.Id) && !db.Events.Any(correction => correction.CorrectsEventId == e.Id))
-                    .Min(e => (DateTimeOffset?)e.OccurredAt) ?? batch.CreatedAt))
+                    .Min(e => (DateTimeOffset?)e.OccurredAt) ?? batch.CreatedAt,
+            })
             .ToListAsync(cancellationToken);
+        var unknownStart = await ProductionEndpoints.BatchesWithUnknownStartDateAsync(rawBatches.ConvertAll(b => b.Id), db, cancellationToken);
+        var batches = rawBatches.ConvertAll(batch => new MotherBatch(
+            batch.Id,
+            batch.TraceabilityCode,
+            batch.Round,
+            unknownStart.Contains(batch.Id) ? null : batch.StartedAt));
 
         return TypedResults.Ok(new MotherDetails(mother.Id, mother.PlantId, Named(plant.CommonName, plant.Variety), mother.Name, mother.Notes, batches));
     }
@@ -180,7 +202,7 @@ internal static class MotherPlantEndpoints
         bool Archived);
 
     /// <param name="Round">Which batch of cuttings from the mother: 1 for the first.</param>
-    internal sealed record MotherBatch(Guid BatchId, string TraceabilityCode, int Round, DateTimeOffset StartedAt);
+    internal sealed record MotherBatch(Guid BatchId, string TraceabilityCode, int Round, DateTimeOffset? StartedAt);
 
     internal sealed record MotherDetails(Guid Id, Guid PlantId, string PlantName, string Name, string? Notes, IReadOnlyList<MotherBatch> Batches);
 }

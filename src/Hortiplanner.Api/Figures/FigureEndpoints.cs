@@ -2,6 +2,8 @@ using System.Globalization;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
+using Hortiplanner.Api.Production;
 using BatchFacts = Hortiplanner.Api.Figures.BatchLedger.BatchFacts;
 using EventFacts = Hortiplanner.Api.Figures.BatchLedger.EventFacts;
 using Row = Hortiplanner.Api.Figures.BatchLedger.Row;
@@ -18,7 +20,7 @@ internal static class FigureEndpoints
 
     private static string? LossReasonOf(string payload) => BatchLedger.LossReasonOf(payload);
 
-    internal static async Task<Figures> GetFiguresAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    internal static async Task<Figures> GetFiguresAsync(HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var ledger = await BatchLedger.LoadAsync(db, cancellationToken);
         var (events, reversed, batches, lines) = (ledger.Events, ledger.Reversed, ledger.Batches, ledger.Rows);
@@ -30,7 +32,7 @@ internal static class FigureEndpoints
 
         var perPlant = lines
             .GroupBy(row => batches[row.Line.BatchId].PlantId)
-            .Select(group => ForPlant(batches[group.First().Line.BatchId], group.ToList(), germinatedBatches, absorbed.GetValueOrDefault(group.Key)))
+            .Select(group => ForPlant(batches[group.First().Line.BatchId], group.ToList(), germinatedBatches, batches, absorbed.GetValueOrDefault(group.Key)))
             .OrderBy(figures => figures.CommonName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(figures => figures.Variety, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -47,7 +49,7 @@ internal static class FigureEndpoints
             .ThenByDescending(figures => figures.UncountedTrays)
             .ToList();
 
-        var (bySupplier, byPlace, bySeason) = await BreakdownsAsync(lines, events, batches, germinatedBatches, db, store, cancellationToken);
+        var (bySupplier, byPlace, bySeason) = await BreakdownsAsync(ledger, germinatedBatches, db, clock, cancellationToken);
         return new Figures(perPlant, losses, bySupplier, byPlace, bySeason);
     }
 
@@ -90,88 +92,94 @@ internal static class FigureEndpoints
 
     /// <summary>Survival and germination by supplier, by place, and by the month batches were started.</summary>
     private static async Task<(List<GroupFigures>, List<GroupFigures>, List<GroupFigures>)> BreakdownsAsync(
-        List<Row> lines,
-        Dictionary<Guid, EventFacts> events,
-        Dictionary<Guid, BatchFacts> batches,
+        BatchLedger.Ledger ledger,
         HashSet<Guid> germinatedBatches,
         HortiplannerDbContext db,
-        EventStore store,
+        TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        var places = await TopPlacesAsync(lines, db, store, cancellationToken);
+        var (events, batches, lines) = (ledger.Events, ledger.Batches, ledger.Rows);
+        var paths = await PlacePaths.LoadAsync(db, cancellationToken);
         var started = lines
-            .Where(row => StartingTypes.Contains(row.Type))
+            .Where(row => StartingTypes.Contains(row.Type) && !ProductionEndpoints.IsStartDateUnknown(row.Event.Payload))
             .GroupBy(row => row.Line.BatchId)
             .ToDictionary(group => group.Key, group => group.Min(row => BatchLedger.EffectiveAt(row, events)));
 
         return (
-            Group(lines, row => batches[row.Line.BatchId].SupplierName ?? "Own seed and cuttings", germinatedBatches),
-            Group(lines, row => places.GetValueOrDefault(row.Line.ContainerId) ?? "No place recorded", germinatedBatches),
-            [.. Group(lines, row => started.TryGetValue(row.Line.BatchId, out var at) ? at.ToString("yyyy-MM", CultureInfo.InvariantCulture) : null, germinatedBatches)
+            Group(lines, row => batches[row.Line.BatchId].SupplierName ?? ServerText.Say("figures.ownSeedAndCuttings"), germinatedBatches, ledger),
+            PlaceFigures.Compute(ledger, paths, germinatedBatches),
+            [.. Group(lines, row => started.TryGetValue(row.Line.BatchId, out var at) ? TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone).ToString("yyyy-MM", CultureInfo.InvariantCulture) : null, germinatedBatches, ledger)
                 .OrderBy(group => group.Name, StringComparer.Ordinal)]);
     }
 
-    /// <summary>The greenhouse, tunnel or bed each container is in: the first place below the site.</summary>
-    private static async Task<Dictionary<Guid, string>> TopPlacesAsync(List<Row> lines, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
-    {
-        var paths = await PlacePaths.LoadAsync(db, cancellationToken);
-        var placements = await store.GetPlacementsAsync([.. lines.Select(row => row.Line.ContainerId).Distinct()], cancellationToken);
-
-        return placements
-            .Where(entry => entry.Value.LocationId is { } id && paths.ContainsKey(id))
-            .ToDictionary(entry => entry.Key, entry => paths[entry.Value.LocationId!.Value].Split(", ")[0]);
-    }
-
     /// <summary>Survival and germination for each group of rows, largest first.</summary>
-    private static List<GroupFigures> Group(List<Row> rows, Func<Row, string?> key, HashSet<Guid> germinatedBatches) =>
+    private static List<GroupFigures> Group(List<Row> rows, Func<Row, string?> key, HashSet<Guid> germinatedBatches, BatchLedger.Ledger ledger) =>
         rows
             .Select(row => (Row: row, Key: key(row)))
             .Where(item => item.Key is not null)
             .GroupBy(item => item.Key!, StringComparer.Ordinal)
             .Select(group =>
             {
-                var measured = Measure([.. group.Select(item => item.Row)], germinatedBatches);
-                return new GroupFigures(group.Key, measured.Started, measured.Lost, measured.GerminationRate, measured.SurvivalRate, measured.Approximate);
+                var groupRows = group.Select(item => item.Row).ToList();
+                var absorbed = groupRows.Select(row => row.Line.BatchId).Distinct().Sum(id => ledger.Absorbed.GetValueOrDefault(id));
+                var measured = Measure(groupRows, absorbed, germinatedBatches, ledger.Batches);
+                return new GroupFigures(group.Key, measured.Started, measured.Lost, measured.GerminationRate, measured.SurvivalRate, measured.Approximate, measured.Adjusted);
             })
             .Where(group => group.Started > 0)
             .OrderByDescending(group => group.Started)
             .ToList();
 
-    private static Measured Measure(List<Row> rows, HashSet<Guid> germinatedBatches)
+    internal static (double? Rate, bool Approximate) MeasureGermination(
+        List<Row> rows,
+        HashSet<Guid> germinatedBatches,
+        Dictionary<Guid, BatchFacts> batches)
     {
-        // The same counts every batch's costing reads, so the two can't disagree.
-        var (started, lost, _) = BatchLedger.CountsOf(rows, 0);
         var watched = rows.Where(row => germinatedBatches.Contains(row.Line.BatchId)).ToList();
 
         // Counted sowings: seeds sown, less those that failed to germinate.
         var sown = watched.Where(row => row.Type == EventType.Sown && row.Line.QuantityChange > 0).Sum(row => row.Line.QuantityChange);
         var failed = -watched
-            .Where(row => row.Type == EventType.Lost && string.Equals(LossReasonOf(row.Event.Payload), nameof(LossReason.FailedToGerminate), StringComparison.Ordinal))
+            .Where(row => row.Type == EventType.Lost
+                && batches[row.Line.BatchId].SownAs is null or SownMeasure.Counted
+                && string.Equals(LossReasonOf(row.Event.Payload), nameof(LossReason.FailedToGerminate), StringComparison.Ordinal))
             .Sum(row => row.Line.QuantityChange);
 
         // "About so many" sowings: seedlings at the first count against the seeds thought sown, so approximate.
+        var firstCountsByBatch = watched
+            .Where(other => other.FirstCount)
+            .GroupBy(other => other.Line.BatchId)
+            .ToDictionary(group => group.Key, group => group.Sum(other => other.StartCount));
         var about = watched
             .Where(row => row.SownAbout is not null)
-            .Select(row => (Seeds: row.SownAbout!.Value, Up: watched.Where(other => other.FirstCount && other.Line.BatchId == row.Line.BatchId).Sum(other => other.StartCount)))
+            .Select(row => (Seeds: row.SownAbout!.Value, Up: firstCountsByBatch.GetValueOrDefault(row.Line.BatchId)))
             .ToList();
         var aboutSeeds = about.Sum(item => item.Seeds);
         var seeds = sown + aboutSeeds;
         // Each batch is capped at its own estimate, so one that beat it can't hide failures elsewhere.
-        var up = sown - failed + about.Sum(item => Math.Min(item.Up, item.Seeds));
+        var up = Math.Max(0, sown - failed) + about.Sum(item => Math.Min(item.Up, item.Seeds));
+        var approximate = aboutSeeds > 0 || watched.Any(row => row.FirstCount && row.Type == EventType.StockCounted && EventStore.IsRough(row.Event.Payload));
 
-        return new(
-            started,
-            lost,
-            seeds > 0 ? Math.Min(1, (double)up / (double)seeds) : null,
-            // A first count that was only a rough guess makes the rate a guess too.
-            aboutSeeds > 0 || watched.Any(row => row.FirstCount && row.Type == EventType.StockCounted && EventStore.IsRough(row.Event.Payload)),
-            started > 0 ? (started - lost) / (double)started : null);
+        return (seeds > 0 ? Math.Clamp((double)up / (double)seeds, 0, 1) : null, approximate);
     }
 
-    private static PlantFigures ForPlant(BatchFacts batch, List<Row> rows, HashSet<Guid> germinatedBatches, int absorbed)
+    private static Measured Measure(List<Row> rows, int absorbed, HashSet<Guid> germinatedBatches, Dictionary<Guid, BatchFacts> batches)
     {
-        var measured = Measure(rows, germinatedBatches);
-        var adjusted = BatchLedger.CountsOf(rows, absorbed).Adjusted;
+        // The same counts every batch's costing reads, so the two can't disagree.
+        var counts = BatchLedger.CountsOf(rows, absorbed);
+        var (germinationRate, approximate) = MeasureGermination(rows, germinatedBatches, batches);
+        var effectiveStarted = counts.Started + Math.Max(0, counts.Adjusted);
+        double? survivalRate = effectiveStarted > 0
+            ? Math.Clamp(counts.Alive / (double)effectiveStarted, 0, 1)
+            : null;
+
+        return new(counts.Started, counts.Lost, counts.Adjusted, counts.Alive, germinationRate, approximate, survivalRate);
+    }
+
+    private static PlantFigures ForPlant(BatchFacts batch, List<Row> rows, HashSet<Guid> germinatedBatches, Dictionary<Guid, BatchFacts> batches, int absorbed)
+    {
+        var measured = Measure(rows, absorbed, germinatedBatches, batches);
+        var sold = -rows.Where(row => row.Type == EventType.Sold).Sum(row => row.Line.QuantityChange);
+        var growingNow = Math.Max(0, measured.Alive - sold);
 
         return new PlantFigures(
             batch.PlantId,
@@ -179,14 +187,16 @@ internal static class FigureEndpoints
             batch.Variety,
             measured.Started,
             measured.Lost,
-            adjusted,
-            measured.Started - measured.Lost + adjusted,
+            measured.Adjusted,
+            measured.Alive,
             measured.GerminationRate,
             measured.SurvivalRate,
-            measured.Approximate);
+            measured.Approximate,
+            sold,
+            growingNow);
     }
 
-    private sealed record Measured(int Started, int Lost, double? GerminationRate, bool Approximate, double? SurvivalRate);
+    private sealed record Measured(int Started, int Lost, int Adjusted, int Alive, double? GerminationRate, bool Approximate, double? SurvivalRate);
 
     internal sealed record PlantFigures(
         Guid PlantId,
@@ -198,14 +208,16 @@ internal static class FigureEndpoints
         int Alive,
         double? GerminationRate,
         double? SurvivalRate,
-        bool GerminationApproximate = false);
+        bool GerminationApproximate = false,
+        int Sold = 0,
+        int GrowingNow = 0);
 
     /// <param name="UncountedTrays">Trays lost altogether for this reason before anyone counted them, so not in Quantity.</param>
     internal sealed record LossFigures(string Reason, int Quantity, int UncountedTrays);
 
     /// <param name="Name">A supplier, a place such as "Greenhouse 2", or a month such as "2026-11".</param>
     /// <param name="GerminationApproximate">Whether the rate rests on seed sown "about so many", or on a rough first count.</param>
-    internal sealed record GroupFigures(string Name, int Started, int Lost, double? GerminationRate, double? SurvivalRate, bool GerminationApproximate = false);
+    internal sealed record GroupFigures(string Name, int Started, int Lost, double? GerminationRate, double? SurvivalRate, bool GerminationApproximate = false, int Adjusted = 0);
 
     internal sealed record Figures(
         IReadOnlyList<PlantFigures> Plants,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import { attempt, type Schemas } from "../../lib/types";
 
   let {
@@ -31,17 +32,20 @@
     if (removing) return;
     void attempt(
       async () => {
-        const { data } = await api.GET("/api/pot-sizes");
-        if (!data) {
-          problem =
-            "We couldn’t load pot sizes. Close this form and try again.";
+        const { data, response } = await api.GET("/api/pot-sizes");
+        if (!response.ok || !data) {
+          problem = i18n.m.production.potSizes.delivery.loadFailed;
+          loading = false;
           return;
         }
         sizes = data.filter((s) => !s.archived);
         if (!sizes.length) sizeId = "new";
         loading = false;
       },
-      (message) => (problem = message),
+      (message) => {
+        problem = message;
+        if (message) loading = false;
+      },
     );
   });
 
@@ -50,6 +54,7 @@
     if (busy) return;
     busy = true;
     problem = "";
+    const d = i18n.m.production.potSizes.delivery;
     await attempt(
       async () => {
         const params = { path: { lineId: line.id } };
@@ -59,18 +64,16 @@
             { params },
           );
           if (!response.ok) {
-            problem =
-              "We couldn’t remove this link. Refresh the purchase and try again.";
+            problem = d.removeLinkFailed;
             return;
           }
         } else {
           if (sizeId === "new") {
-            const { data } = await api.POST("/api/pot-sizes", {
+            const { data, response } = await api.POST("/api/pot-sizes", {
               body: { name: newName.trim(), quantityInStock: null },
             });
-            if (!data) {
-              problem =
-                "Check the size name. If it already exists, choose it from the list or restore it in Seed store.";
+            if (!response.ok || !data) {
+              problem = d.addSizeFailed;
               return;
             }
             sizes.push({
@@ -96,9 +99,7 @@
             },
           );
           if (!response.ok) {
-            problem =
-              error?.message ??
-              "We couldn’t link these pots. Check the purchase and pot size.";
+            problem = error?.message ?? d.linkFailed;
             return;
           }
         }
@@ -112,39 +113,48 @@
 
 <form class="form-card stack" onsubmit={save}>
   <h3 class="form-heading">
-    {removing ? "Remove the pot link?" : "Add to Pot sizes"}
+    {removing
+      ? i18n.m.production.potSizes.delivery.removeHeading
+      : i18n.m.production.potSizes.delivery.addHeading}
   </h3>
   <p>{line.description}{line.quantity != null ? " × " + line.quantity : ""}</p>
   {#if removing}
     <p>
-      This removes the link to {line.stockPotSizeName} and reverses any pots added
-      since the last stocktake. Later counts and batch records stay as they are.
+      {i18n.t(i18n.m.production.potSizes.delivery.removeExplainer, {
+        name: line.stockPotSizeName ?? "",
+      })}
     </p>
   {:else if loading}
-    {#if !problem}<p role="status">Loading pot sizes…</p>{/if}
+    {#if !problem}<p role="status">
+        {i18n.m.production.potSizes.loading}
+      </p>{/if}
   {:else}
     <label>
-      Pot size
+      {i18n.m.production.potSizes.delivery.potSizeLabel}
       <select required bind:value={sizeId} onchange={() => (fromEmpty = false)}>
-        <option value="">Choose a pot size</option>
+        <option value="">
+          {i18n.m.production.potSizes.delivery.choosePotSize}
+        </option>
         {#each sizes as size (size.id)}<option value={size.id}>
             {size.name}
           </option>{/each}
-        <option value="new">Add a new size</option>
+        <option value="new">
+          {i18n.m.production.potSizes.delivery.addNewSize}
+        </option>
       </select>
     </label>
     {#if sizeId === "new"}
       <label>
-        New pot size<input
+        {i18n.m.production.potSizes.newPotSizeLabel}<input
           required
           maxlength="80"
-          placeholder="9 cm"
+          placeholder={i18n.m.production.potSizes.delivery.newSizePlaceholder}
           bind:value={newName}
         />
       </label>
     {/if}
     <label>
-      Number of pots to add (optional)
+      {i18n.m.production.potSizes.delivery.numberOfPotsLabel}
       <input
         type="number"
         min="1"
@@ -155,27 +165,29 @@
       />
     </label>
     <p class="muted">
-      Enter individual pots. For two sleeves of 50, enter 100. Leave this blank
-      to link the invoice without changing stock, for example if you’ve already
-      counted the pots.
+      {i18n.m.production.potSizes.delivery.numberOfPotsHint}
     </p>
     {#if sizeId && quantity}
       {#if selected?.quantityInStock != null}
         {@const total = Number(selected.quantityInStock) + quantity}
-        {@const summary = `${selected.estimated ? "about " : ""}${total.toLocaleString("en-GB")} ${total === 1 ? "pot" : "pots"}`}
         <p role="status">
-          After delivery you’ll have {summary} of this size.
+          {i18n.plural(
+            selected.estimated
+              ? i18n.m.production.potSizes.delivery.afterDeliveryAbout
+              : i18n.m.production.potSizes.delivery.afterDeliveryExact,
+            total,
+            { count: formatNumber(total, i18n.locale) },
+          )}
         </p>
       {:else}
         {#if canStart}
           <label class="tick">
-            <input type="checkbox" bind:checked={fromEmpty} />We had no pots of
-            this size before this delivery.
+            <input type="checkbox" bind:checked={fromEmpty} />{i18n.m.production
+              .potSizes.delivery.fromEmptyCheckbox}
           </label>
         {/if}
         {#if !canStart || !fromEmpty}<p class="muted">
-            We’ll record the delivery. Count all pots of this size in Seed store
-            when you know how many you have.
+            {i18n.m.production.potSizes.delivery.recordDeliveryHint}
           </p>{/if}
       {/if}
     {/if}
@@ -189,13 +201,13 @@
           (loading || !sizeId || (sizeId === "new" && !newName.trim())))}
     >
       {removing
-        ? "Remove link"
+        ? i18n.m.production.potSizes.delivery.removeLinkBtn
         : quantity
-          ? "Add pots to stock"
-          : "Link pot size"}
+          ? i18n.m.production.potSizes.delivery.addPotsBtn
+          : i18n.m.production.potSizes.delivery.linkPotSizeBtn}
     </button>
     <button type="button" class="secondary" disabled={busy} onclick={onCancel}>
-      Cancel
+      {i18n.m.common.cancel}
     </button>
   </div>
 </form>

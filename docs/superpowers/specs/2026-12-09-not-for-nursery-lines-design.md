@@ -1,5 +1,7 @@
 # Lines not for the nursery, and deliberate voiding
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 A supplier invoice was voided because most of it was bought for the family garden. That took the whole invoice out of the records, along with seed bought on it to grow for sale, which lost its proof of purchase and cost. An invoice is the record of what was bought. If part of it isn't for the nursery, that part should be marked, not the whole invoice thrown away. Voiding should be kept for real mistakes, such as an invoice entered twice.

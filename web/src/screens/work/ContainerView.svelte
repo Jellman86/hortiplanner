@@ -14,13 +14,18 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isOn } from "../../lib/features.svelte";
+  import { capitalFirst, formatNumber, i18n } from "../../lib/i18n";
   import PrintButton from "../PrintButton.svelte";
   import BatchPhotos from "./BatchPhotos.svelte";
   import EditBatch from "./EditBatch.svelte";
   import AddCost from "./AddCost.svelte";
   import BatchCosting from "./BatchCosting.svelte";
   import DayPicker from "../DayPicker.svelte";
-  import { chooseWorkDay, workDayFor } from "../../lib/workDays";
+  import {
+    chooseWorkDay,
+    withRecordedDay,
+    workDayFor,
+  } from "../../lib/workDays";
   import { isoDay, momentOn, onDay } from "../../lib/days";
   import Germinate from "./Germinate.svelte";
   import PlantCard from "./PlantCard.svelte";
@@ -31,7 +36,6 @@
     pathWords,
     type Place,
   } from "../../lib/places";
-  import { rememberedPlaces } from "../../lib/offline";
   import {
     focusHeading,
     onStepChange,
@@ -41,9 +45,26 @@
     stepOf,
   } from "../../lib/steps";
   import { api } from "../../api/client";
+  import { expectLoaded, LoadFailure } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import type { Schemas } from "../../lib/types";
-  import { rememberedContainer } from "../../lib/offline";
-  import { recordWork, waitingFor } from "../../lib/queue";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "./Loading.svelte";
+  import {
+    rememberedContainer,
+    rememberedContainersAt,
+    rememberedPlaces,
+  } from "../../lib/offline";
+  import {
+    onQueueChange,
+    uncertainFailedForContainer,
+    uncertainForContainer,
+    waitingCountForContainer,
+    waitingFor,
+  } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
+  import { tabStrip } from "../../lib/tabStrip";
+  import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
   import {
     batchPurposeBadge,
     containerKindLabel,
@@ -56,6 +77,7 @@
     describeHistory,
     likelyNext,
     otherActions,
+    undoEntryProblem,
     whenWords,
     type HistoryEntry,
     type TrayAction,
@@ -82,6 +104,7 @@
 
   let {
     label,
+    onOpenTray,
     onTrace,
     onPurchases,
     onPotSizes,
@@ -91,6 +114,8 @@
     onAsk,
   }: {
     label: string;
+    /** Opens another tray by label, such as the origin tray of a plant health hold. */
+    onOpenTray?: (label: string) => void;
     /** Opens Ask Hortiplanner about this tray, a plant in it or one of its photos, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
     /** Only for the owner: opens the batch's trace report. */
@@ -104,11 +129,13 @@
       eventId: string,
       newLabel?: string,
       madeTrays?: MadeTray[],
+      containerId?: string,
     ) => void;
     onCancel: () => void;
     onNotFound: (message: string) => void;
   } = $props();
 
+  const loader = createLoader(i18n.m.tray.view.checkFailedGeneric);
   let container = $state<Schemas["ContainerResponse"] | null>(null);
   const layoutText = $derived(
     container
@@ -122,9 +149,17 @@
       : null,
   );
   let history = $state<HistoryEntry[]>([]);
+  let historyFailed = $state(false);
   let health = $state<Schemas["PlantHealthStatus"] | null>(null);
+  let healthFailed = $state(false);
   let action = $state<TrayAction | null>(null);
+  let pendingPassportSale = $state<{
+    batchId: string;
+    quantity: number;
+    priceEach: number | null;
+  } | null>(null);
   let problem = $state("");
+  let undoFailure = $state<{ eventId: string; message: string } | null>(null);
   let busy = $state(false);
   let cardPlant = $state<string | null>(null);
   let plantTrail = $state<string[]>([]);
@@ -175,7 +210,7 @@
     workDay === isoDay(new Date()) ? undefined : momentOn(workDay),
   );
   let saved = $state("");
-  let fromDevice = $state(false);
+  let fromDevice = $state<"offline" | "server" | null>(null);
 
   const now = new Date();
   // Actions for parts turned off under Settings, Features aren't offered.
@@ -190,16 +225,24 @@
   const rest = $derived(
     container ? otherActions(container).filter(offered) : [],
   );
-  const holdBlockedActions = new Set<TrayAction>([
+  const isOwner = $derived(!!onTrace);
+  const holdAlwaysBlockedActions = new Set<TrayAction>([
+    "potOn",
+    "prickOut",
+    "ready",
+    "sold",
+  ]);
+  const holdStaffBlockedActions = new Set<TrayAction>([
     "move",
     "potOn",
     "prickOut",
-    "treat",
     "ready",
     "sold",
   ]);
   const actionDisabled = (item: TrayAction) =>
-    busy || (Boolean(health?.onHold) && holdBlockedActions.has(item));
+    busy ||
+    (Boolean(health?.onHold) &&
+      (isOwner ? holdAlwaysBlockedActions : holdStaffBlockedActions).has(item));
   const careActionSet = new Set<TrayAction>([
     "treat",
     "note",
@@ -213,21 +256,30 @@
 
   // The tray, then whatever is open on it.
   crumbs(() => {
+    const v = i18n.m.tray.view;
     const step =
       cardPlant !== null
-        ? "About this plant"
+        ? v.tabPlant
         : costing !== null
-          ? "Costs and takings"
+          ? v.tabCosting
           : addingCost !== null
-            ? "What did it cost?"
+            ? v.tabAddCost
             : editing !== null
-              ? "Edit batch"
+              ? v.tabEdit
               : viewingHistory
-                ? "History"
+                ? v.tabHistory
                 : action
                   ? actionLabels[action]
                   : null;
-    const tray = `Tray ${container?.labelCode ?? label}`;
+    const tray = i18n.t(v.trayCrumb, { code: container?.labelCode ?? label });
+
+    if (cardPlant !== null && plantTrail.length > 0) {
+      return [
+        { label: tray, go: returnToOverview },
+        { label: v.previousPlant, go: backFromPlantCard },
+        { label: v.tabPlant },
+      ];
+    }
 
     return step
       ? [{ label: tray, go: returnToOverview }, { label: step }]
@@ -242,6 +294,7 @@
     editing = null;
     costing = null;
     viewingHistory = false;
+    problem = "";
   }
 
   function currentSectionState(): TraySectionState {
@@ -393,6 +446,9 @@
 
   function stepped() {
     action = stepOf<TrayAction>("trayAction");
+    if (action !== "passports") {
+      pendingPassportSale = null;
+    }
     addingCost = stepOf<string>("trayAddCost");
     const section = stepOf<TraySectionState>("traySection");
     if (section?.batchId) {
@@ -421,15 +477,17 @@
     }
 
     if (health?.onHold) {
-      problem =
-        "These plants are on a plant health hold. Keep them isolated and contact APHA before moving, selling or treating them.";
+      problem = i18n.m.tray.view.holdNotice;
       return;
     }
 
     let places: Place[];
 
     try {
-      places = (await api.GET("/api/locations")).data ?? [];
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/locations", { signal }),
+      );
+      places = response.ok && data ? data : (rememberedPlaces() as Place[]);
     } catch {
       places = rememberedPlaces() as Place[];
     }
@@ -438,19 +496,25 @@
 
     if (!place || place.kind === "Site" || place.archived) {
       problem = place
-        ? `${place.name} is a whole site. Scan a bench or bed in it.`
-        : `No place has the label ${code}.`;
+        ? i18n.t(i18n.m.tray.view.siteScanError, { name: place.name })
+        : i18n.t(i18n.m.home.banners.noPlaceLabel, { code });
       return;
     }
 
     if (place.id === container.locationId) {
-      problem = `${container.labelCode} is already on ${place.path}.`;
+      problem = i18n.t(i18n.m.tray.view.alreadyOnPlace, {
+        code: container.labelCode,
+        place: place.path,
+      });
       return;
     }
 
     await record(
       work.move(container.id, { locationId: place.id }, when),
-      `moved to ${place.path}`,
+      i18n.t(i18n.m.tray.view.movedToDone, {
+        code: container.labelCode,
+        place: place.path,
+      }),
     );
   }
 
@@ -486,59 +550,170 @@
     }
   }
 
-  async function load() {
-    try {
-      const { data } = await api.GET("/api/containers/by-label/{label}", {
+  let prevTrayWaiting = 0;
+
+  /** Reads the tray from the server. Throws when it can't, saying whether the server answered. */
+  async function fetchLiveTray() {
+    const previousId = container?.id ?? null;
+    const res = await withTimeout(lookupTimeoutMs, (signal) =>
+      api.GET("/api/containers/by-label/{label}", {
         params: { path: { label } },
-      });
+        signal,
+      }),
+    );
 
-      if (!data) {
-        onNotFound(`No tray or pot has the label ${label}.`);
-        return;
-      }
+    if (res.response.status === 404) {
+      onNotFound(i18n.t(i18n.m.tray.view.notFound, { label }));
+      return;
+    }
 
-      container = data;
-      const params = { path: { id: data.id } };
-      const [workHistory, plantHealth] = await Promise.all([
-        api.GET("/api/containers/{id}/history", { params }),
-        isOn("Passports")
-          ? api
-              .GET("/api/containers/{id}/plant-health", { params })
-              .catch(() => null)
-          : null,
-      ]);
+    const data = expectLoaded(
+      res,
+      i18n.t(i18n.m.tray.view.checkFailed, { label }),
+    );
+
+    const sameContainer = previousId === data.id;
+    container = data;
+    fromDevice = null;
+    prevTrayWaiting = waitingCountForContainer(data.id);
+    const params = { path: { id: data.id } };
+    const [workHistory, plantHealth] = await Promise.all([
+      withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/containers/{id}/history", { params, signal }),
+      ).catch(() => null),
+      isOn("Passports")
+        ? withTimeout(lookupTimeoutMs, (signal) =>
+            api.GET("/api/containers/{id}/plant-health", { params, signal }),
+          ).catch(() => null)
+        : null,
+    ]);
+    if (workHistory?.response.ok) {
       history = workHistory.data ?? [];
-      health = plantHealth?.data ?? null;
-    } catch {
-      container = rememberedContainer(label);
-      fromDevice = true;
-
-      if (!container) {
-        onNotFound(
-          `There's no connection, and ${label} isn't saved on this device.`,
-        );
-      }
+      historyFailed = false;
+    } else {
+      if (!sameContainer) history = [];
+      historyFailed = true;
+    }
+    if (!isOn("Passports")) {
+      health = null;
+      healthFailed = false;
+    } else if (plantHealth?.response.ok) {
+      health = plantHealth.data ?? null;
+      healthFailed = false;
+    } else {
+      if (!sameContainer) health = null;
+      healthFailed = true;
     }
   }
+
+  async function load(reset = false) {
+    const previousId = container?.id ?? null;
+    fromDevice = null;
+    await loader.run(
+      async () => {
+        try {
+          await fetchLiveTray();
+        } catch (error) {
+          const cached = rememberedContainer(label);
+          if (!cached) throw error;
+          container = cached;
+          fromDevice = error instanceof LoadFailure ? "server" : "offline";
+          prevTrayWaiting = waitingCountForContainer(cached.id);
+          healthFailed = false;
+          historyFailed = false;
+          if (cached.id !== previousId) {
+            health = null;
+            history = [];
+          }
+        }
+      },
+      {
+        failedMessage: i18n.t(i18n.m.tray.view.checkFailed, { label }),
+        reset,
+      },
+    );
+  }
+
+  let queueRevision = $state(0);
+  const trayWaitingCount = $derived.by(() => {
+    void queueRevision;
+    if (!container) return 0;
+    return fromDevice
+      ? uncertainForContainer(container.id, rememberedContainersAt())
+      : waitingCountForContainer(container.id);
+  });
+  const trayFailedCount = $derived.by(() => {
+    void queueRevision;
+    return container ? uncertainFailedForContainer(container.id) : 0;
+  });
 
   onMount(() => {
     void load().then(focusHeading);
     window.addEventListener("keydown", keyed);
     const stop = onStepChange(stepped);
+    const unwatchQueue = onQueueChange(() => {
+      queueRevision += 1;
+      if (!container) return;
+      const nextWaiting = waitingCountForContainer(container.id);
+      const workWasSent = nextWaiting < prevTrayWaiting;
+      prevTrayWaiting = nextWaiting;
+      if (workWasSent) {
+        void fetchLiveTray().catch(() => {
+          // Keep the projected count on screen if the server still cannot be reached.
+        });
+      } else if (fromDevice) {
+        const refreshed = rememberedContainer(label);
+        if (refreshed) container = refreshed;
+      }
+    });
 
     return () => {
       stop();
+      unwatchQueue();
       window.removeEventListener("keydown", keyed);
     };
   });
 
-  async function record(item: WorkRequest, words: string) {
+  const finishAction = (
+    message: string,
+    eventId: string,
+    newLabel?: string,
+    madeTrays?: MadeTray[],
+  ) =>
+    onDone(
+      withRecordedDay(message, workDay),
+      eventId,
+      newLabel,
+      madeTrays,
+      container?.id,
+    );
+
+  const changeWorkDay = (day: string) => {
+    workDay = day;
+  };
+
+  const overviewWork = useScreenWork(
+    () => !action && !addingCost && activeTab === "overview",
+  );
+  const trayUndoWork = useScreenWork(
+    () =>
+      !action &&
+      !addingCost &&
+      (activeTab === "overview" || activeTab === "history"),
+  );
+
+  async function record(item: WorkRequest, baseDescription: string) {
     busy = true;
-    const outcome = await recordWork(item);
+    const description = withRecordedDay(baseDescription, workDay);
+    const outcome = await overviewWork.record(item, description);
     busy = false;
 
+    if (!overviewWork.isOpen()) {
+      return;
+    }
+
     if (isRecorded(outcome)) {
-      onDone(`${container?.labelCode} ${words}`, outcome.eventId);
+      onDone(description, outcome.eventId, undefined, undefined, container?.id);
     } else {
       problem = outcomeProblem(outcome);
     }
@@ -551,76 +726,217 @@
     const uncounted = !!container?.contents.some((line) => line.notCounted);
 
     if (chosen === "germinated" && container && !uncounted) {
-      void record(work.germinated(container.id, when), "germinated");
+      void record(
+        work.germinated(container.id, when),
+        i18n.t(i18n.m.tray.view.germinatedDone, { code: container.labelCode }),
+      );
     } else if (chosen === "ready" && container) {
-      void record(work.ready(container.id, when), "marked ready");
+      void record(
+        work.ready(container.id, when),
+        i18n.t(i18n.m.tray.view.readyDone, { code: container.labelCode }),
+      );
     } else {
       action = chosen;
       pushStep("trayAction", chosen);
+      if (typeof window !== "undefined") {
+        window.scrollTo(0, 0);
+      }
       void focusHeading();
     }
   }
 
   async function undo(entry: HistoryEntry) {
+    const described = describeHistory(entry);
     if (
       !confirm(
-        `Undo "${describeHistory(entry)}"? It stays in the history, marked as undone.`,
+        i18n.t(i18n.m.tray.view.undoHistoryConfirm, { description: described }),
       )
     ) {
       return;
     }
 
     busy = true;
-    const outcome = await recordWork(work.undo(entry.eventId));
+    undoFailure = null;
+    const outcome = await trayUndoWork.undo(
+      entry.eventId,
+      i18n.t(i18n.m.tray.view.undoDescription, { entry: described }),
+      container?.id,
+    );
     busy = false;
+
+    if (!trayUndoWork.isOpen()) {
+      return;
+    }
 
     if (isRecorded(outcome)) {
       problem = "";
+      undoFailure = null;
+      saved = outcome.kind === "queued" ? i18n.m.tray.view.undoQueued : "";
       await load();
     } else {
-      problem = outcomeProblem(outcome);
+      undoFailure = {
+        eventId: entry.eventId,
+        message: undoEntryProblem(outcome, entry),
+      };
     }
   }
   const subject = $derived(container ? aboutTray(container.labelCode) : null);
   describePage(() => ({
-    page: container ? `Tray ${container.labelCode}` : undefined,
+    page: container
+      ? capitalFirst(
+          i18n.t(i18n.m.ask.aboutTitles.tray, { label: container.labelCode }),
+        )
+      : undefined,
     about: subject,
     showing: null,
   }));
 </script>
 
-{#if !container}
-  <main><p class="muted">Loading…</p></main>
+{#if loader.failed && !container}
+  <main class="tray">
+    <div class="detail-top">
+      <button type="button" class="secondary detail-back" onclick={onCancel}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {i18n.m.common.back}
+      </button>
+    </div>
+    <h1>{label}</h1>
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  </main>
+{:else if !container}
+  <main><Loading text={i18n.t(i18n.m.tray.view.opening, { label })} /></main>
 {:else if addingCost && lineOf(addingCost)}
   <AddCost line={lineOf(addingCost)!} onSaved={costSaved} onCancel={back} />
 {:else if action === "lost"}
-  <Lose {container} {when} {onDone} onCancel={back} />
+  <Lose
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onOpenPlantHealth={isOn("Passports") && !fromDevice
+      ? () => choose("plantHealth")
+      : undefined}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "move"}
-  <Move {container} {when} {onDone} onCancel={back} />
+  <Move
+    {container}
+    {health}
+    {isOwner}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "potOn"}
-  <Transfer {container} {when} type="PottedOn" {onDone} onCancel={back} />
+  <Transfer
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    type="PottedOn"
+    isOwner={!!onTrace}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "prickOut"}
-  <Transfer {container} {when} type="PrickedOut" {onDone} onCancel={back} />
+  <Transfer
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    type="PrickedOut"
+    isOwner={!!onTrace}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "germinated"}
-  <Germinate {container} {when} {onDone} onCancel={back} />
+  <Germinate
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "count"}
-  <Count {container} {when} {onDone} onCancel={back} />
+  <Count
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "treat"}
-  <Treat {container} {when} {onDone} onCancel={back} />
+  <Treat
+    {container}
+    {health}
+    {isOwner}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "passports" && isOn("Passports")}
-  <Passports {container} onCancel={back} />
+  <Passports
+    {container}
+    isOwner={!!onTrace}
+    {pendingPassportSale}
+    {when}
+    {workDay}
+    onSaleDone={(message) => {
+      pendingPassportSale = null;
+      saved = message;
+      void load();
+    }}
+    onCancel={() => {
+      pendingPassportSale = null;
+      back();
+    }}
+  />
 {:else if action === "plantHealth" && isOn("Passports")}
-  <PlantHealth {container} {health} onSaved={editSaved} onCancel={back} />
+  <PlantHealth
+    {container}
+    {health}
+    {isOwner}
+    {onOpenTray}
+    onSaved={editSaved}
+    onCancel={back}
+  />
 {:else if action === "note"}
-  <Note {container} {when} {onDone} onCancel={back} />
+  <Note
+    {container}
+    {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
+    onDone={finishAction}
+    onCancel={back}
+  />
 {:else if action === "sold" && isOn("TraySales")}
   <Sell
     {container}
     {when}
+    {workDay}
+    onChangeDay={changeWorkDay}
     owner={!!onTrace}
-    {onDone}
+    onDone={finishAction}
     onCancel={back}
     onCount={() => choose("count")}
+    onSellWithPassport={isOn("Passports")
+      ? (sale) => {
+          pendingPassportSale = sale;
+          action = "passports";
+          pushStep("trayAction", "passports");
+          if (typeof window !== "undefined") {
+            window.scrollTo(0, 0);
+          }
+          void focusHeading();
+        }
+      : undefined}
   />
 {:else}
   <main class="tray">
@@ -636,23 +952,72 @@
       >
         <ArrowLeft size={16} aria-hidden="true" />
         {activeTab === "plant" && plantTrail.length > 0
-          ? "Back to plant"
+          ? i18n.m.tray.view.backToPlant
           : activeTab !== "overview"
-            ? "Back to tray"
-            : "Back"}
+            ? i18n.m.tray.view.backToTray
+            : i18n.m.common.back}
       </button>
     </div>
     <header class="tray-header">
       <div class="plant-title">
-        <h1>{container.labelCode}</h1>
+        {#if activeLine && container.contents.length === 1}
+          <h1 class="tray-heading">
+            <span>
+              {plantName(activeLine.commonName, activeLine.variety)}
+              <span aria-hidden="true"> · </span>
+              {#if activeLine.notCounted}
+                <span class="tray-quantity">{seedOnly(activeLine.sown)}</span>
+              {:else}
+                <span class="tray-quantity">
+                  {activeLine.rough
+                    ? i18n.t(i18n.m.tray.view.aboutQuantity, {
+                        count: formatNumber(
+                          Number(activeLine.quantity),
+                          i18n.locale,
+                        ),
+                      })
+                    : formatNumber(Number(activeLine.quantity), i18n.locale)}
+                </span>
+              {/if}
+            </span>
+            <span class="tray-code-tag">{container.labelCode}</span>
+          </h1>
+        {:else if activeLine}
+          <h1 class="tray-heading">
+            <span>{plantName(activeLine.commonName, activeLine.variety)}</span>
+            <span class="tray-code-tag">{container.labelCode}</span>
+          </h1>
+        {:else}
+          <h1>{container.labelCode}</h1>
+        {/if}
         <p class="muted">
-          {#if container.kind !== "Tray"}{containerKindLabel(container.kind)} ·
-          {/if}{container.locationName
+          {#if activeLine && container.contents.length === 1}
+            {i18n.t(i18n.m.tray.view.batchCode, {
+              code: activeLine.traceabilityCode,
+            })}
+            {#if batchPurposeBadge(activeLine.purpose)}
+              · <span class="badge">
+                {batchPurposeBadge(activeLine.purpose)}
+              </span>
+            {/if}
+            ·
+          {/if}
+          {container.kind !== "Tray"
+            ? `${containerKindLabel(container.kind)} · `
+            : ""}{container.locationName
             ? pathWords(container.locationName)
-            : "No place recorded"}{container.potSizeName
+            : i18n.m.home.lookup.noPlaceRecorded}{container.kind !== "Tray" &&
+          container.potSizeName
             ? ` · ${container.potSizeName}`
             : ""}
         </p>
+        {#if activeLine && container.contents.length === 1 && !activeLine.notCounted && activeLine.sownOriginally && activeLine.sownOriginally.sownAs !== "Unknown"}
+          <p class="muted credit">
+            {i18n.t(i18n.m.tray.view.originallySown, {
+              measure: seedOnly(activeLine.sownOriginally),
+            })}
+          </p>
+        {/if}
         {#if layoutText}
           <p class="muted" data-testid="tray-layout">{layoutText}.</p>
         {/if}
@@ -661,14 +1026,22 @@
         <ul class="tags">
           <li class="stage-tag">{stageLabel(container.stage)}</li>
           {#if container.stageSince}<li>
-              for {timeAtStage(container.stageSince, now)}
+              {isoDay(new Date(container.stageSince)) === isoDay(now)
+                ? timeAtStage(container.stageSince, now)
+                : i18n.t(i18n.m.tray.view.forTime, {
+                    time: timeAtStage(container.stageSince, now),
+                  })}
             </li>{/if}
         </ul>
       {/if}
     </header>
 
     {#if container.contents.length > 1}
-      <div class="chips" role="group" aria-label="Choose a batch in this tray">
+      <div
+        class="chips"
+        role="group"
+        aria-label={i18n.m.tray.view.chooseBatchAria}
+      >
         {#each container.contents as item (item.batchId)}
           <button
             type="button"
@@ -682,57 +1055,70 @@
       </div>
     {/if}
 
-    {#if activeLine || history.length > 0}
-      <nav class="hub-nav tray-tabs" aria-label="Tray sections">
-        <button
-          type="button"
-          aria-current={activeTab === "overview" ? "page" : undefined}
-          onclick={openOverview}
+    {#if activeLine || history.length > 0 || historyFailed}
+      <div class="hub-nav-shell">
+        <nav
+          class="hub-nav tray-tabs"
+          aria-label={i18n.m.tray.view.traySectionsAria}
+          use:tabStrip={{ activeTab, line: activeLine?.batchId, history }}
         >
-          <LayoutGrid size={17} aria-hidden="true" />
-          Overview
-        </button>
-        {#if activeLine}
           <button
             type="button"
-            aria-current={activeTab === "plant" ? "page" : undefined}
-            onclick={() => openCard(activeLine.plantId)}
+            aria-current={activeTab === "overview" ? "page" : undefined}
+            onclick={openOverview}
           >
-            <Flower2 size={17} aria-hidden="true" />
-            About this plant
+            <LayoutGrid size={17} aria-hidden="true" />
+            {i18n.m.tray.view.tabOverview}
           </button>
-          {#if !fromDevice}
+          {#if activeLine}
             <button
               type="button"
-              aria-current={activeTab === "edit" ? "page" : undefined}
-              onclick={() => openEdit(activeLine.batchId)}
+              aria-label={i18n.m.tray.view.tabPlant}
+              aria-current={activeTab === "plant" ? "page" : undefined}
+              onclick={() => openCard(activeLine.plantId)}
             >
-              <Pencil size={17} aria-hidden="true" />
-              Edit batch
+              <Flower2 size={17} aria-hidden="true" />
+              {i18n.m.tray.view.tabPlantShort}
             </button>
+            {#if !fromDevice}
+              <button
+                type="button"
+                aria-label={i18n.m.tray.view.tabEdit}
+                aria-current={activeTab === "edit" ? "page" : undefined}
+                onclick={() => openEdit(activeLine.batchId)}
+              >
+                <Pencil size={17} aria-hidden="true" />
+                {i18n.m.common.edit}
+              </button>
+            {/if}
+            {#if onTrace && isOn("Costs") && !fromDevice}
+              <button
+                type="button"
+                aria-label={i18n.m.tray.view.tabCosting}
+                aria-current={activeTab === "costing" ? "page" : undefined}
+                onclick={() => openCost(activeLine.batchId, true)}
+              >
+                <PoundSterling size={17} aria-hidden="true" />
+                {i18n.m.tray.view.tabCostsShort}
+              </button>
+            {/if}
           {/if}
-          {#if onTrace && isOn("Costs") && !fromDevice}
+          {#if history.length > 0 || historyFailed}
             <button
               type="button"
-              aria-current={activeTab === "costing" ? "page" : undefined}
-              onclick={() => openCost(activeLine.batchId, true)}
+              aria-current={activeTab === "history" ? "page" : undefined}
+              onclick={openHistory}
             >
-              <PoundSterling size={17} aria-hidden="true" />
-              Costs and takings
+              <Clock size={17} aria-hidden="true" />
+              {historyFailed
+                ? i18n.m.tray.view.tabHistory
+                : i18n.t(i18n.m.tray.view.tabHistoryCount, {
+                    count: formatNumber(history.length, i18n.locale),
+                  })}
             </button>
           {/if}
-        {/if}
-        {#if history.length > 0}
-          <button
-            type="button"
-            aria-current={activeTab === "history" ? "page" : undefined}
-            onclick={openHistory}
-          >
-            <Clock size={17} aria-hidden="true" />
-            History ({history.length})
-          </button>
-        {/if}
-      </nav>
+        </nav>
+      </div>
     {/if}
 
     {#key `${activeTab}:${cardPlant ?? ""}:${editing ?? ""}:${costing ?? ""}`}
@@ -751,6 +1137,8 @@
         {:else if activeTab === "edit" && editing}
           <EditBatch
             batchId={editing}
+            containerId={container.id}
+            trayLabel={container.labelCode}
             embedded
             canLinkPurchase={Boolean(onPurchases)}
             onSaved={editSaved}
@@ -765,115 +1153,249 @@
             onBack={costingClosed}
           />
         {:else if activeTab === "history"}
-          <section class="tray-history">
-            <h2>What's happened</h2>
-            <ol class="timeline">
-              {#each history as entry (entry.eventId)}
-                <li class:undone={entry.undone}>
-                  <span class="timeline-what">{describeHistory(entry)}</span>
-                  <span class="muted credit">
-                    {whenWords(entry.occurredAt, now)}{entry.recordedBy
-                      ? `, ${entry.recordedBy}`
-                      : ""}{entry.undone ? " · undone" : ""}
-                  </span>
-                  {#if !entry.undone && canUndo(entry.type, entry.details)}
-                    <button
-                      class="link-button"
-                      disabled={busy}
-                      onclick={() => undo(entry)}
-                    >
-                      <Undo2 size={16} aria-hidden="true" />Undo
-                    </button>
-                  {/if}
-                </li>
-              {/each}
-            </ol>
+          <section class="tray-history" aria-busy={busy ? "true" : undefined}>
+            <h2>{i18n.m.tray.view.whatsHappened}</h2>
+            {#if busy}<p class="muted" role="status">
+                {i18n.m.common.saving}
+              </p>{/if}
+            {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+            {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+            {#if historyFailed}
+              <LoadError
+                message={i18n.m.tray.view.historyLoadFailed}
+                onRetry={() => void load()}
+              />
+            {:else}
+              <ol class="timeline">
+                {#each history as entry (entry.eventId)}
+                  <li class:undone={entry.undone}>
+                    <span class="timeline-what">{describeHistory(entry)}</span>
+                    <span class="muted credit">
+                      {whenWords(entry.occurredAt, now)}{entry.recordedBy
+                        ? `, ${entry.recordedBy}`
+                        : ""}{entry.undone
+                        ? ` · ${i18n.m.tray.view.undoneTag}`
+                        : ""}
+                    </span>
+                    {#if !entry.undone && canUndo(entry.type, entry.details)}
+                      <button
+                        class="link-button"
+                        disabled={busy}
+                        onclick={() => undo(entry)}
+                      >
+                        <Undo2 size={16} aria-hidden="true" />{i18n.m.common
+                          .undo}
+                      </button>
+                    {/if}
+                    {#if undoFailure?.eventId === entry.eventId}
+                      <p class="problem" role="alert">{undoFailure.message}</p>
+                    {/if}
+                  </li>
+                {/each}
+              </ol>
+            {/if}
           </section>
         {:else}
+          {@const hasTrayDetails =
+            loader.reloadFailed ||
+            Boolean(fromDevice) ||
+            trayWaitingCount > 0 ||
+            trayFailedCount > 0 ||
+            Boolean(health?.onHold) ||
+            healthFailed ||
+            (isOn("Passports") &&
+              container.contents.some(
+                (line) => line.missingReceivedPassport,
+              )) ||
+            container.contents.length !== 1}
           <div class="tray-layout">
-            <section class="tray-details">
-              {#if fromDevice}
-                <p class="muted">
-                  There's no connection, so this is the tray as this device last
-                  saw it.
-                </p>
-              {/if}
+            {#if hasTrayDetails}
+              <section class="tray-details">
+                {#if loader.reloadFailed}
+                  <LoadError
+                    message={loader.problem}
+                    onRetry={() => void load()}
+                  />
+                {/if}
+                {#if fromDevice === "offline"}
+                  <p class="muted">{i18n.m.tray.view.offlineNotice}</p>
+                {:else if fromDevice === "server"}
+                  <LoadError
+                    message={i18n.m.tray.view.fromDeviceServer}
+                    onRetry={() => void load()}
+                  />
+                {/if}
 
-              {#if health?.onHold}
-                <p class="card notice">
-                  These plants are on a plant health hold. Keep them isolated
-                  and contact APHA before moving, selling or treating them.
-                </p>
-              {/if}
-
-              {#each container.contents as line (line.batchId)}
-                <div class="card tray-line">
-                  <p>
-                    {#if line.notCounted}
-                      <strong>{seedAmount(line.sown)}</strong>
-                    {:else}
-                      <strong class="tray-quantity">
-                        {line.rough ? `about ${line.quantity}` : line.quantity}
-                      </strong>
-                    {/if}
-                    {plantName(line.commonName, line.variety)}
+                {#if trayWaitingCount > 0}
+                  <p class="card notice" data-testid="tray-waiting-notice">
+                    {i18n.plural(
+                      i18n.m.tray.view.waitingNotice,
+                      trayWaitingCount,
+                    )}
                   </p>
-                  <span class="muted credit">
-                    Batch {line.traceabilityCode}
-                    {#if batchPurposeBadge(line.purpose)}
-                      · <span class="badge">
-                        {batchPurposeBadge(line.purpose)}
-                      </span>
-                    {/if}
-                  </span>
-                  {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
-                    <span class="muted credit">
-                      Originally sown: {seedOnly(line.sownOriginally)}
-                    </span>
-                  {/if}
-                </div>
-              {:else}
-                <p class="note-empty muted">This tray is empty.</p>
-              {/each}
-            </section>
+                {/if}
 
-            <section class="tray-actions">
+                {#if trayFailedCount > 0}
+                  <p class="card notice" data-testid="tray-failed-notice">
+                    {i18n.plural(
+                      i18n.m.tray.view.failedNotice,
+                      trayFailedCount,
+                    )}
+                  </p>
+                {/if}
+
+                {#if health?.onHold}
+                  <div class="card notice stack tight" role="status">
+                    {#if health.originTrayCode && health.originTrayCode !== container.labelCode}
+                      <p>
+                        {#each i18n.parts( i18n.m.tray.view.holdBannerOrigin, { code: health.originTrayCode } ) as part, index (index)}{#if part.key}<strong>
+                              {part.text}
+                            </strong>{:else}{part.text}{/if}{/each}
+                      </p>
+                    {:else}
+                      <p>{i18n.m.tray.view.holdBanner}</p>
+                    {/if}
+                    <div class="row">
+                      {#if health.originTrayCode && health.originTrayCode !== container.labelCode && onOpenTray}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() => onOpenTray(health!.originTrayCode!)}
+                        >
+                          {i18n.t(i18n.m.tray.plantHealth.openTrayButton, {
+                            code: health.originTrayCode,
+                          })}
+                        </button>
+                      {/if}
+                      {#if !fromDevice}
+                        <button
+                          type="button"
+                          class="secondary"
+                          onclick={() => choose("plantHealth")}
+                        >
+                          {i18n.m.tray.view.openPlantHealth}
+                        </button>
+                      {/if}
+                    </div>
+                  </div>
+                {/if}
+                {#if healthFailed}
+                  <LoadError
+                    message={i18n.m.tray.view.healthLoadFailed}
+                    onRetry={() => void load()}
+                  />
+                {/if}
+
+                {#if isOn("Passports") && container.contents.some((line) => line.missingReceivedPassport)}
+                  <div class="card caution stack tight" role="status">
+                    <p>{i18n.m.tray.view.missingPassportBanner}</p>
+                    <div>
+                      <button
+                        type="button"
+                        class="secondary"
+                        onclick={() => choose("passports")}
+                      >
+                        {i18n.m.tray.view.openPlantPassports}
+                      </button>
+                    </div>
+                  </div>
+                {/if}
+
+                {#if container.contents.length > 1}
+                  {#each container.contents as line (line.batchId)}
+                    <div class="card tray-line">
+                      <p>
+                        {#if line.notCounted}
+                          <strong>{seedAmount(line.sown)}</strong>
+                        {:else}
+                          <strong class="tray-quantity">
+                            {line.rough
+                              ? i18n.t(i18n.m.tray.view.aboutQuantity, {
+                                  count: formatNumber(
+                                    Number(line.quantity),
+                                    i18n.locale,
+                                  ),
+                                })
+                              : formatNumber(
+                                  Number(line.quantity),
+                                  i18n.locale,
+                                )}
+                          </strong>
+                        {/if}
+                        {plantName(line.commonName, line.variety)}
+                      </p>
+                      <span class="muted credit">
+                        {i18n.t(i18n.m.tray.view.batchCode, {
+                          code: line.traceabilityCode,
+                        })}
+                        {#if batchPurposeBadge(line.purpose)}
+                          · <span class="badge">
+                            {batchPurposeBadge(line.purpose)}
+                          </span>
+                        {/if}
+                      </span>
+                      {#if !line.notCounted && line.sownOriginally && line.sownOriginally.sownAs !== "Unknown"}
+                        <span class="muted credit">
+                          {i18n.t(i18n.m.tray.view.originallySown, {
+                            measure: seedOnly(line.sownOriginally),
+                          })}
+                        </span>
+                      {/if}
+                    </div>
+                  {/each}
+                {:else if container.contents.length === 0}
+                  <p class="note-empty muted">{i18n.m.tray.view.emptyTray}</p>
+                {/if}
+              </section>
+            {/if}
+
+            <section class="tray-actions" aria-busy={busy ? "true" : undefined}>
+              {#if busy}<p class="muted" role="status">
+                  {i18n.m.common.saving}
+                </p>{/if}
               {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
               {#if saved}<p class="card done" role="status">{saved}</p>{/if}
-              <div class="work-day" class:earlier={!!when}>
-                <span>
-                  Recording for <strong>
-                    {onDay(workDay).replace(/^on /, "")}
-                  </strong>
-                </span>
-                <button
-                  class="link-button"
-                  aria-expanded={choosingDay}
-                  onclick={() => (choosingDay = !choosingDay)}
-                >
-                  {choosingDay ? "Done" : "Change"}
-                </button>
-              </div>
-              {#if choosingDay}
-                <DayPicker
-                  bind:value={workDay}
-                  label="When was this work done?"
-                  min={container.startedAt
-                    ? isoDay(new Date(container.startedAt))
-                    : null}
-                />
-                <p class="muted">
-                  Everything recorded on this tray is dated that day for the
-                  next half hour, or until you change it back to today.
-                </p>
+
+              {#if when || choosingDay}
+                <div class="work-day" class:earlier={!!when}>
+                  <span>
+                    {#each i18n.parts( i18n.m.tray.view.recordingFor, { day: onDay(workDay).replace(/^on /, "") } ) as part, index (index)}{#if part.key}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}
+                  </span>
+                  <button
+                    class="link-button"
+                    aria-expanded={choosingDay}
+                    onclick={() => (choosingDay = !choosingDay)}
+                  >
+                    {choosingDay ? i18n.m.common.done : i18n.m.common.change}
+                  </button>
+                </div>
+                {#if choosingDay}
+                  <DayPicker
+                    bind:value={workDay}
+                    label={i18n.m.tray.view.whenDoneLabel}
+                    min={container.startedAt
+                      ? isoDay(new Date(container.startedAt))
+                      : null}
+                  />
+                  <p class="muted">{i18n.m.tray.view.recordingForHint}</p>
+                {/if}
               {/if}
 
               {#if first.length > 0}
                 <div class="tray-action-block">
-                  <p class="tray-action-eyebrow">Likely next step</p>
+                  <p class="tray-action-eyebrow">
+                    {i18n.m.tray.view.likelyNextStep}
+                  </p>
                   <div class="next-actions">
-                    {#each first as item (item)}
+                    {#each first as item, index (item)}
                       <button
+                        class={item === "lost"
+                          ? "secondary destructive"
+                          : index > 0
+                            ? "secondary"
+                            : undefined}
                         disabled={actionDisabled(item)}
                         onclick={() => choose(item)}
                       >
@@ -881,6 +1403,23 @@
                       </button>
                     {/each}
                   </div>
+                </div>
+              {/if}
+
+              {#if !when && !choosingDay}
+                <div class="work-day">
+                  <span>
+                    {#each i18n.parts( i18n.m.tray.view.recordingFor, { day: onDay(workDay).replace(/^on /, "") } ) as part, index (index)}{#if part.key}<strong>
+                          {part.text}
+                        </strong>{:else}{part.text}{/if}{/each}
+                  </span>
+                  <button
+                    class="link-button"
+                    aria-expanded={choosingDay}
+                    onclick={() => (choosingDay = !choosingDay)}
+                  >
+                    {i18n.m.common.change}
+                  </button>
                 </div>
               {/if}
 
@@ -901,8 +1440,10 @@
                     >
                       <span>
                         {showMoreActions
-                          ? "Hide more actions"
-                          : `More actions (${secondaryCount})`}
+                          ? i18n.m.tray.view.hideMoreActions
+                          : i18n.t(i18n.m.tray.view.moreActionsCount, {
+                              count: formatNumber(secondaryCount, i18n.locale),
+                            })}
                       </span>
                       <ChevronDown
                         size={16}
@@ -917,7 +1458,9 @@
                   >
                     {#if growActions.length > 0}
                       <div class="tray-action-block">
-                        <p class="tray-action-eyebrow">Grow and move</p>
+                        <p class="tray-action-eyebrow">
+                          {i18n.m.tray.view.growAndMove}
+                        </p>
                         <div class="other-actions">
                           {#each growActions as item (item)}
                             <button
@@ -933,7 +1476,9 @@
                     {/if}
                     {#if careActions.length > 0}
                       <div class="tray-action-block">
-                        <p class="tray-action-eyebrow">Care and records</p>
+                        <p class="tray-action-eyebrow">
+                          {i18n.m.tray.view.careAndRecords}
+                        </p>
                         <div class="other-actions">
                           {#each careActions as item (item)}
                             <button
@@ -958,14 +1503,14 @@
                   onclick={() => onTrace(activeLine.batchId)}
                 >
                   <Route size={16} aria-hidden="true" />
-                  Trace this batch
+                  {i18n.m.tray.view.traceBatch}
                 </button>
               {/if}
               <PrintButton
                 href="/api/labels/containers/{encodeURIComponent(
                   container.labelCode,
                 )}"
-                label="Print label"
+                label={i18n.m.tray.view.printLabel}
               />
               <AskAboutButton about={subject!} {onAsk} />
             </section>
@@ -980,16 +1525,16 @@
                   {#if asksCost(line)}
                     <div class="card caution stack tight">
                       <p>
-                        Nobody has said what this batch's {line.source ===
-                        "BoughtIn"
-                          ? "plants"
-                          : "seed"} cost yet.
+                        {line.source === "BoughtIn"
+                          ? i18n.m.tray.view.costMissingPlants
+                          : i18n.m.tray.view.costMissingSeed}
                       </p>
                       <button
                         type="button"
                         onclick={() => openCost(line.batchId, false)}
                       >
-                        <Plus size={16} aria-hidden="true" /> Add what it cost
+                        <Plus size={16} aria-hidden="true" />
+                        {i18n.m.tray.view.addWhatItCost}
                       </button>
                     </div>
                   {/if}
@@ -1007,20 +1552,28 @@
               </section>
             {/if}
 
-            {#if history.length > 0}
+            {#if history.length > 0 || historyFailed}
               <section class="tray-history">
                 <div class="tray-history-head">
-                  <h2>Recent activity</h2>
+                  <h2>{i18n.m.tray.view.recentActivity}</h2>
                   {#if history.length > 2}
                     <button
                       type="button"
                       class="link-button"
                       onclick={openHistory}
                     >
-                      See all ({history.length})
+                      {i18n.t(i18n.m.tray.view.seeAllCount, {
+                        count: formatNumber(history.length, i18n.locale),
+                      })}
                     </button>
                   {/if}
                 </div>
+                {#if historyFailed}
+                  <LoadError
+                    message={i18n.m.tray.view.recentActivityLoadFailed}
+                    onRetry={() => void load()}
+                  />
+                {/if}
                 <ol class="timeline">
                   {#each history.slice(0, 2) as entry (entry.eventId)}
                     <li class:undone={entry.undone}>
@@ -1030,7 +1583,9 @@
                       <span class="muted credit">
                         {whenWords(entry.occurredAt, now)}{entry.recordedBy
                           ? `, ${entry.recordedBy}`
-                          : ""}{entry.undone ? " · undone" : ""}
+                          : ""}{entry.undone
+                          ? ` · ${i18n.m.tray.view.undoneTag}`
+                          : ""}
                       </span>
                       {#if !entry.undone && canUndo(entry.type, entry.details)}
                         <button
@@ -1038,8 +1593,14 @@
                           disabled={busy}
                           onclick={() => undo(entry)}
                         >
-                          <Undo2 size={16} aria-hidden="true" />Undo
+                          <Undo2 size={16} aria-hidden="true" />{i18n.m.common
+                            .undo}
                         </button>
+                      {/if}
+                      {#if undoFailure?.eventId === entry.eventId}
+                        <p class="problem" role="alert">
+                          {undoFailure.message}
+                        </p>
                       {/if}
                     </li>
                   {/each}

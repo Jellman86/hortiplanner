@@ -127,7 +127,9 @@ test("docks beside the page on a desk and overlays on a tablet", async ({
     );
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
       ),
     ).toBe(true);
   }

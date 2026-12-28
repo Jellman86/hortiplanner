@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,13 +15,31 @@ internal static class SignInEndpoints
         var account = app.MapGroup("/api/account").AllowAnonymous();
         account.MapGet("/people", ListPeopleAsync);
         account.MapPost("/sign-in/name", SignInByNameAsync);
-        account.MapPost("/sign-in/password", SignInWithPasswordAsync);
+        account.MapPost("/sign-in/password", SignInWithPasswordAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status423Locked)
+            .Produces(StatusCodes.Status429TooManyRequests);
         account.MapPost("/sign-in/team", SignInAsTeamAsync);
         account.MapGet("/sign-in-mode", GetModeAsync);
 
+        app.MapPost("/api/account/confirm-password", ConfirmPasswordAsync)
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces<CredentialCheckRefused>(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status423Locked)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
         var settings = app.MapGroup("/api/account/settings");
         settings.MapGet("/", GetSettingsAsync).Produces<AccountSettings>();
-        settings.MapPost("/password", SetOwnPasswordAsync).AddEndpointFilter<PersonalCredentialFilter>();
+        settings.MapPost("/password", SetOwnPasswordAsync)
+            .AddEndpointFilter<PersonalCredentialFilter>()
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<CommonPasswordValidator.PasswordRefused>(StatusCodes.Status400BadRequest)
+            .Produces<CredentialCheckRefused>(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status423Locked)
+            .Produces(StatusCodes.Status429TooManyRequests);
         settings.MapPost("/pin", SetOwnPinAsync).AddEndpointFilter<PersonalCredentialFilter>();
         settings.MapPost("/passkey-options", GetOwnPasskeyOptionsAsync).AddEndpointFilter<PersonalCredentialFilter>();
         settings.MapPost("/passkey", AddOwnPasskeyAsync).AddEndpointFilter<PersonalCredentialFilter>();
@@ -33,10 +52,23 @@ internal static class SignInEndpoints
         return new SignInMode(level, SignInRules.BenchNeedsPin(level));
     }
 
-    /// <summary>Names everyone who can sign in here, so they can tap theirs rather than type it.</summary>
-    private static async Task<List<SignInPerson>> ListPeopleAsync(HortiplannerDbContext db, UserManager<AppUser> users, CancellationToken cancellationToken)
+    private static readonly AppUser DummyUser = new() { UserName = "placeholder" };
+    private static readonly string DummyPasswordHash = new PasswordHasher<AppUser>().HashPassword(DummyUser, "placeholder-password-value");
+
+    /// <summary>Names everyone who can sign in here on recognised devices, bench stations, or open/name-tap levels.</summary>
+    private static async Task<List<SignInPerson>> ListPeopleAsync(
+        HttpContext context,
+        HortiplannerDbContext db,
+        UserManager<AppUser> users,
+        RecognisedDevice recognised,
+        CancellationToken cancellationToken)
     {
         var level = (await db.GetNurserySettingsAsync(cancellationToken)).SignInLevel;
+        if (!await recognised.CanSeePeopleAsync(context, db, level, cancellationToken))
+        {
+            return [];
+        }
+
         var owners = (await users.GetUsersInRoleAsync(AccountServices.OwnerRole)).Select(owner => owner.Id).ToHashSet();
 
         var people = await users.Users
@@ -62,16 +94,21 @@ internal static class SignInEndpoints
 
     private static async Task<IResult> SignInByNameAsync(
         NameSignInRequest request,
+        HttpContext context,
         HortiplannerDbContext db,
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn,
+        RecognisedDevice recognised,
         CancellationToken cancellationToken)
     {
         var level = (await db.GetNurserySettingsAsync(cancellationToken)).SignInLevel;
+        if (!await recognised.CanSeePeopleAsync(context, db, level, cancellationToken))
+        {
+            return TypedResults.Unauthorized();
+        }
 
         // The role is checked here too, so that nothing can open up the owner's account.
         if (await users.FindByIdAsync(request.UserId.ToString()) is not { ArchivedAt: null, IsTeamAccount: false } person
-            || await users.IsLockedOutAsync(person)
             || !SignInRules.CanTapName(level, person.NameOnlySignIn, await users.IsInRoleAsync(person, AccountServices.OwnerRole)))
         {
             return TypedResults.Unauthorized();
@@ -102,7 +139,7 @@ internal static class SignInEndpoints
 
             if (!(await users.CreateAsync(team)).Succeeded)
             {
-                return TypedResults.Problem("The nursery team account couldn't be made.");
+                return TypedResults.Problem(ServerText.Say("accounts.teamNotMade"));
             }
         }
 
@@ -110,30 +147,187 @@ internal static class SignInEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> SignInWithPasswordAsync(
-        PasswordSignInRequest request,
+    /// <summary>Tries are counted for the device when the person has signed in on it, and for the caller's address otherwise.</summary>
+    private static PasswordSignInThrottle.CallerScope ResolveCallerScope(HttpContext context, AppUser? person, RecognisedDevice recognised) =>
+        recognised.DeviceKnownFor(context, person) is { } deviceId
+            ? PasswordSignInThrottle.CallerScope.ForRecognisedDevice(deviceId)
+            : PasswordSignInThrottle.CallerScope.ForUnrecognisedAddress(PasswordSignInThrottle.CallerAddress(context));
+
+    /// <summary>Verifies a password with per-device or per-address throttling, returning null when the password matches.</summary>
+    private static async Task<IResult?> CheckPasswordWithThrottleAsync(
+        AppUser person,
+        string password,
+        HttpContext context,
+        PasswordSignInThrottle.CallerScope caller,
         UserManager<AppUser> users,
-        SignInManager<AppUser> signIn)
+        PasswordSignInThrottle throttle,
+        Func<IResult> onMismatch)
     {
-        // Without a password there is nothing to guess, so a try must not count towards a lockout.
-        if (await users.FindByIdAsync(request.UserId.ToString()) is not { ArchivedAt: null, PasswordHash: not null } person)
+        var targetKey = PasswordSignInThrottle.UserKey(person.Id);
+        var status = throttle.Check(caller, targetKey);
+        if (status.Outcome == PasswordSignInThrottle.ThrottleOutcome.AddressBlocked)
         {
-            return TypedResults.Unauthorized();
+            return PasswordSignInThrottle.TooManyRequests(context, status.RetryAfterSeconds);
         }
 
-        var result = await signIn.CheckPasswordSignInAsync(person, request.Password, lockoutOnFailure: true);
-
-        if (result.IsLockedOut)
+        if (status.Outcome == PasswordSignInThrottle.ThrottleOutcome.AccountLocked)
         {
             return TypedResults.StatusCode(StatusCodes.Status423Locked);
         }
 
-        if (!result.Succeeded)
+        if (!await users.CheckPasswordAsync(person, password))
+        {
+            var failure = throttle.RecordFailure(caller, targetKey);
+            return failure.Outcome switch
+            {
+                PasswordSignInThrottle.ThrottleOutcome.AccountLocked => TypedResults.StatusCode(StatusCodes.Status423Locked),
+                PasswordSignInThrottle.ThrottleOutcome.AddressBlocked => PasswordSignInThrottle.TooManyRequests(context, failure.RetryAfterSeconds),
+                _ => onMismatch(),
+            };
+        }
+
+        throttle.Reset(caller, person.Id);
+        return null;
+    }
+
+    private static async Task<IResult> SignInWithPasswordAsync(
+        PasswordSignInRequest request,
+        HttpContext context,
+        UserManager<AppUser> users,
+        SignInManager<AppUser> signIn,
+        IPasswordHasher<AppUser> hasher,
+        RecognisedDevice recognised,
+        PasswordSignInThrottle throttle)
+    {
+        if (string.IsNullOrWhiteSpace(request.Password))
         {
             return TypedResults.Unauthorized();
         }
 
+        var byName = request.UserId is null;
+        var trimmedName = request.Name?.Trim();
+        if (byName && string.IsNullOrEmpty(trimmedName))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var person = request.UserId is { } userId
+            ? await users.FindByIdAsync(userId.ToString())
+            : await users.FindByNameAsync(trimmedName!);
+        var caller = ResolveCallerScope(context, person, recognised);
+        var callerCheck = throttle.CheckCaller(caller);
+        if (callerCheck.Outcome == PasswordSignInThrottle.ThrottleOutcome.AddressBlocked)
+        {
+            return PasswordSignInThrottle.TooManyRequests(context, callerCheck.RetryAfterSeconds);
+        }
+
+        if (person is not { ArchivedAt: null, IsTeamAccount: false, PasswordHash: not null })
+        {
+            return RefuseIneligiblePasswordSignIn(context, caller, byName, trimmedName, person, request.Password, hasher, throttle);
+        }
+
+        if (await CheckPasswordWithThrottleAsync(person, request.Password, context, caller, users, throttle, () => TypedResults.Unauthorized()) is { } refused)
+        {
+            return refused;
+        }
+
         await AccountServices.SignInAsync(signIn, person, "password");
+        return TypedResults.NoContent();
+    }
+
+    private static IResult RefuseIneligiblePasswordSignIn(
+        HttpContext context,
+        PasswordSignInThrottle.CallerScope caller,
+        bool byName,
+        string? trimmedName,
+        AppUser? person,
+        string password,
+        IPasswordHasher<AppUser> hasher,
+        PasswordSignInThrottle throttle)
+    {
+        if (!byName)
+        {
+            // By userId without a password there is nothing to guess, so only caller-level failures count.
+            var callerFailure = throttle.RecordCallerFailure(caller);
+            return callerFailure.Outcome == PasswordSignInThrottle.ThrottleOutcome.AddressBlocked
+                ? PasswordSignInThrottle.TooManyRequests(context, callerFailure.RetryAfterSeconds)
+                : TypedResults.Unauthorized();
+        }
+
+        // Typed-name sign-in keeps responses and timing indistinguishable for unknown or passwordless names.
+        var targetKey = person is not null
+            ? PasswordSignInThrottle.UserKey(person.Id)
+            : PasswordSignInThrottle.NameKey(trimmedName!);
+        var status = throttle.Check(caller, targetKey);
+        if (status.Outcome == PasswordSignInThrottle.ThrottleOutcome.AddressBlocked)
+        {
+            return PasswordSignInThrottle.TooManyRequests(context, status.RetryAfterSeconds);
+        }
+
+        if (status.Outcome == PasswordSignInThrottle.ThrottleOutcome.AccountLocked)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status423Locked);
+        }
+
+        _ = hasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, password);
+        var failure = throttle.RecordFailure(caller, targetKey);
+        return failure.Outcome switch
+        {
+            PasswordSignInThrottle.ThrottleOutcome.AccountLocked => TypedResults.StatusCode(StatusCodes.Status423Locked),
+            PasswordSignInThrottle.ThrottleOutcome.AddressBlocked => PasswordSignInThrottle.TooManyRequests(context, failure.RetryAfterSeconds),
+            _ => TypedResults.Unauthorized(),
+        };
+    }
+
+    /// <summary>Confirms the signed-in person's password to refresh the ten-minute credential window without signing out.</summary>
+    private static async Task<IResult> ConfirmPasswordAsync(
+        ConfirmPasswordRequest request,
+        HttpContext context,
+        ClaimsPrincipal principal,
+        UserManager<AppUser> users,
+        SignInManager<AppUser> signIn,
+        RecognisedDevice recognised,
+        PasswordSignInThrottle throttle)
+    {
+        if (AccountServices.IsApiToken(principal)
+            || await signIn.ValidateSecurityStampAsync(principal) is not { ArchivedAt: null, IsTeamAccount: false } me)
+        {
+            return TypedResults.Forbid();
+        }
+
+        if (!SignInRules.IsPersonal(principal))
+        {
+            return TypedResults.Json(
+                new CredentialCheckRefused("PersonalSignInRequired", me.PasswordHash is not null),
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        if (me.PasswordHash is null)
+        {
+            return TypedResults.Json(
+                new CredentialCheckRefused("NoPassword", HasPassword: false),
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var caller = ResolveCallerScope(context, me, recognised);
+        if (await CheckPasswordWithThrottleAsync(
+                me,
+                request.Password,
+                context,
+                caller,
+                users,
+                throttle,
+                () => TypedResults.Json(new CredentialCheckRefused("WrongPassword", HasPassword: true), statusCode: StatusCodes.Status403Forbidden)) is { } refused)
+        {
+            return refused;
+        }
+
+        await AccountServices.SignInAsync(signIn, me, "password");
         return TypedResults.NoContent();
     }
 
@@ -155,18 +349,44 @@ internal static class SignInEndpoints
 
     private static async Task<IResult> SetOwnPasswordAsync(
         SetOwnPasswordRequest request,
+        HttpContext context,
         ClaimsPrincipal principal,
         UserManager<AppUser> users,
-        SignInManager<AppUser> signIn)
+        SignInManager<AppUser> signIn,
+        RecognisedDevice recognised,
+        PasswordSignInThrottle throttle)
     {
         if (await users.GetUserAsync(principal) is not { } me)
         {
             return TypedResults.Unauthorized();
         }
 
-        if (me.PasswordHash is not null && !await users.CheckPasswordAsync(me, request.CurrentPassword ?? string.Empty))
+        if (string.IsNullOrWhiteSpace(request.NewPassword))
         {
-            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return TypedResults.BadRequest();
+        }
+
+        if (me.PasswordHash is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+            {
+                return TypedResults.Json(
+                    new CredentialCheckRefused("WrongCurrentPassword", HasPassword: true),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            var caller = ResolveCallerScope(context, me, recognised);
+            if (await CheckPasswordWithThrottleAsync(
+                    me,
+                    request.CurrentPassword,
+                    context,
+                    caller,
+                    users,
+                    throttle,
+                    () => TypedResults.Json(new CredentialCheckRefused("WrongCurrentPassword", HasPassword: true), statusCode: StatusCodes.Status403Forbidden)) is { } refused)
+            {
+                return refused;
+            }
         }
 
         me.NameOnlySignIn = false;
@@ -177,8 +397,10 @@ internal static class SignInEndpoints
 
         if (!result.Succeeded)
         {
-            return TypedResults.BadRequest();
+            return TypedResults.BadRequest(CommonPasswordValidator.DescribeFailure(result));
         }
+
+        throttle.ResetUser(me.Id);
 
         // The change ends other sessions. This one carries on.
         await AccountServices.RenewSignInAsync(signIn, me, principal);
@@ -236,9 +458,9 @@ internal static class SignInEndpoints
             return TypedResults.Unauthorized();
         }
 
-        var attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential.GetRawText());
+        var attestation = await PasskeyReplies.CheckNewAsync(signIn, request.Credential);
 
-        if (!attestation.Succeeded
+        if (attestation is not { Succeeded: true }
             || !string.Equals(attestation.UserEntity.Id, me.Id.ToString(), StringComparison.Ordinal))
         {
             return TypedResults.BadRequest();
@@ -256,11 +478,13 @@ internal static class SignInEndpoints
 
     internal sealed record SignInMode(SignInLevel Level, bool BenchNeedsPin);
 
-    internal sealed record PasswordSignInRequest(Guid UserId, string Password);
+    internal sealed record PasswordSignInRequest(Guid? UserId, string? Password, string? Name = null);
+
+    internal sealed record ConfirmPasswordRequest(string? Password);
 
     internal sealed record AccountSettings(bool HasPassword, bool HasPin, bool HasPasskey, bool HasExternalLogin, string? ExternalSignInName, bool NameOnly, bool HasTune, bool TuneOn);
 
-    internal sealed record SetOwnPasswordRequest(string? CurrentPassword, string NewPassword);
+    internal sealed record SetOwnPasswordRequest(string? CurrentPassword, string? NewPassword);
 
     internal sealed record SetOwnPinRequest(string Pin);
 

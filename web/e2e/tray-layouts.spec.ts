@@ -81,6 +81,7 @@ test("pricking out into module trays records the trays and their cells", async (
   await expect(page.getByTestId("tray-layout")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Prick out", exact: true }).click();
+  await expect(page.getByLabel("New pot size")).toHaveCount(0);
   await page.getByRole("button", { name: "Type a number instead" }).click();
   await page.getByRole("spinbutton", { name: "How many" }).fill("150");
   await page.getByRole("spinbutton", { name: "How many" }).blur();

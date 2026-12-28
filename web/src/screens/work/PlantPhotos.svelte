@@ -9,7 +9,12 @@
   import AskAboutButton from "../AskAboutButton.svelte";
   import { photoCaption } from "../../lib/batchPhotos";
   import { isOn } from "../../lib/features.svelte";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { i18n } from "../../lib/i18n";
+  import {
+    batchPhotoUrl,
+    plantOwnPhotoUrl,
+    shrinkPhoto,
+  } from "../../lib/photo";
   import {
     plantPhotoAlt,
     plantPhotoKindLabel,
@@ -76,7 +81,7 @@
     });
 
     if (!own.response.ok) {
-      throw new Error("The plant's photos couldn't be loaded.");
+      throw new Error(i18n.m.work.plantPhotos.loadError);
     }
 
     let batches: BatchPhoto[] = [];
@@ -190,11 +195,17 @@
     view(photos.find((photo) => photo.id === saved.id) ?? saved, true);
   }
 
-  async function describe(event: SubmitEvent) {
-    event.preventDefault();
+  const dirtyCaption = $derived(
+    Boolean(
+      viewing &&
+      ((caption.trim() || null) !== (viewing.caption ?? null) ||
+        kind !== viewing.kind),
+    ),
+  );
 
+  async function saveCaptionAndKind(): Promise<boolean> {
     if (!viewing) {
-      return;
+      return false;
     }
 
     saving = true;
@@ -207,23 +218,34 @@
       });
 
       if (!response.ok || !data) {
-        viewerProblem =
-          "That caption couldn't be saved. Please close this photo and try again.";
-        return;
+        viewerProblem = i18n.m.work.plantPhotos.captionSaveFailed;
+        return false;
       }
 
       viewerProblem = "";
       viewing = data;
-      viewerSaved = "The caption and kind are saved.";
+      viewerSaved = i18n.m.work.plantPhotos.captionSaved;
+      await refresh();
+      return true;
     } catch {
-      viewerProblem =
-        "That caption couldn't be saved. Please check the connection and try again.";
-      return;
+      viewerProblem = i18n.m.work.plantPhotos.captionSaveOffline;
+      return false;
     } finally {
       saving = false;
     }
+  }
 
-    await refresh();
+  async function describe(event: SubmitEvent) {
+    event.preventDefault();
+    await saveCaptionAndKind();
+  }
+
+  async function closeViewer() {
+    if (dirtyCaption && !saving) {
+      const savedOk = await saveCaptionAndKind();
+      if (!savedOk) return;
+    }
+    close();
   }
 
   async function makeMain(photo: Photo) {
@@ -233,13 +255,11 @@
       });
 
       if (!response.ok) {
-        viewerProblem =
-          "That couldn't be made the main picture. Please try again.";
+        viewerProblem = i18n.m.work.plantPhotos.makeMainFailed;
         return;
       }
     } catch {
-      viewerProblem =
-        "That couldn't be made the main picture. Please check the connection and try again.";
+      viewerProblem = i18n.m.work.plantPhotos.makeMainOffline;
       return;
     }
 
@@ -250,12 +270,12 @@
 
   function removeQuestion(photo: Photo) {
     if (photos.length === 1) {
-      return "Remove this photo? It is the only photo of this plant, and it can't be brought back.";
+      return i18n.m.work.plantPhotos.removeOnlyConfirm;
     }
 
     return photo.isMain
-      ? "Remove this photo? It is the plant's main picture, so the newest of the other photos will take its place. It can't be brought back."
-      : "Remove this photo? It can't be brought back.";
+      ? i18n.m.work.plantPhotos.removeMainConfirm
+      : i18n.m.work.plantPhotos.removeConfirm;
   }
 
   async function remove(photo: Photo) {
@@ -269,12 +289,11 @@
       });
 
       if (!response.ok) {
-        viewerProblem = "That photo couldn't be removed. Please try again.";
+        viewerProblem = i18n.m.work.plantPhotos.removeFailed;
         return;
       }
     } catch {
-      viewerProblem =
-        "That photo couldn't be removed. Please check the connection and try again.";
+      viewerProblem = i18n.m.work.plantPhotos.removeOffline;
       return;
     }
 
@@ -286,45 +305,45 @@
 </script>
 
 <section class="stack plant-photos">
-  <h2 bind:this={heading} tabindex="-1">Photos of this plant</h2>
+  <h2 bind:this={heading} tabindex="-1">{i18n.m.work.plantPhotos.heading}</h2>
 
   {#if unreachable}
-    <p class="note-empty muted">
-      The photos can't be shown without a connection. Everything else on this
-      page still works.
-    </p>
+    <p class="note-empty muted">{i18n.m.work.plantPhotos.offlineNotice}</p>
     <button class="secondary" onclick={retry}>
-      <RefreshCw size={18} aria-hidden="true" /> Try again
+      <RefreshCw size={18} aria-hidden="true" />
+      {i18n.m.common.tryAgain}
     </button>
   {:else if loaded && photos.length === 0}
     <p class="note-empty muted">
       {#if speciesPhotoHidden}
-        The online species photo is hidden for this plant. Add a photo below, or
-        choose Show online photo above to bring it back.
+        {i18n.m.work.plantPhotos.emptyHidden}
       {:else if hasPicture}
-        Nobody has added a photo of this plant yet, so the picture above comes
-        from the online plant details. Add one and it will be used instead.
+        {i18n.m.work.plantPhotos.emptyUsingOnline}
       {:else}
-        There are no photos of this plant yet. Add one below so everyone can
-        recognise it.
+        {i18n.m.work.plantPhotos.emptyNone}
       {/if}
     </p>
   {/if}
 
   {#if photos.length > 0}
-    <ol class="photo-strip" aria-label="Photos of {plant}">
+    <ol
+      class="photo-strip"
+      aria-label={i18n.t(i18n.m.work.plantPhotos.stripAria, { plant })}
+    >
       {#each photos as photo (photo.id)}
         <li>
           <button class="photo-strip-item" onclick={() => view(photo)}>
             <img
-              src="/api/plant-photos/{photo.id}"
+              src={plantOwnPhotoUrl(photo.id, "Small")}
               alt={plantPhotoAlt(photo, plant)}
               loading="lazy"
             />
             <span>
-              {plantPhotoKindLabel(photo.kind)}{photo.isMain
-                ? " · Main picture"
-                : ""}
+              {photo.isMain
+                ? i18n.t(i18n.m.work.plantPhotos.mainPictureBadge, {
+                    kind: plantPhotoKindLabel(photo.kind),
+                  })
+                : plantPhotoKindLabel(photo.kind)}
             </span>
             {#if photo.caption}<span class="muted photo-caption">
                 {photo.caption}
@@ -337,7 +356,7 @@
 
   {#if !unreachable}
     <fieldset class="stack tight batch-photo-add">
-      <legend class="field-label">Add a photo</legend>
+      <legend class="field-label">{i18n.m.work.plantPhotos.addLegend}</legend>
       <!-- Small buttons, one tap each: what kind of photo it is goes with it. -->
       <div class="photo-choices">
         {#each plantPhotoKinds as choice (choice.kind)}
@@ -353,7 +372,9 @@
           </label>
         {/each}
       </div>
-      {#if adding}<p class="muted" role="status">Saving the photo…</p>{/if}
+      {#if adding}<p class="muted" role="status">
+          {i18n.m.work.plantPhotos.saving}
+        </p>{/if}
     </fieldset>
   {/if}
   {#if addProblem}<p class="problem" role="alert">{addProblem}</p>{/if}
@@ -362,20 +383,34 @@
 <!-- Shown only when there are some: they are added from a tray, so an empty section here would invite nothing. -->
 {#if isOn("BatchPhotos") && !unreachable && fromBatches.length > 0}
   <section class="stack plant-photos">
-    <h2>Photos from its batches</h2>
-    <ol class="photo-strip" aria-label="Photos from the batches of {plant}">
+    <h2>{i18n.m.work.plantPhotos.fromBatchesHeading}</h2>
+    <ol
+      class="photo-strip"
+      aria-label={i18n.t(i18n.m.work.plantPhotos.fromBatchesAria, { plant })}
+    >
       {#each fromBatches as photo (photo.id)}
         <li>
           <button class="photo-strip-item" onclick={() => viewBatch(photo)}>
             <img
-              src="/api/batch-photos/{photo.id}"
-              alt="{plant}, batch {photo.traceabilityCode}"
+              src={batchPhotoUrl(photo.id, "Small")}
+              alt={i18n.t(i18n.m.work.plantPhotos.batchPhotoAlt, {
+                plant,
+                code: photo.traceabilityCode,
+              })}
               loading="lazy"
             />
             <span>
-              Batch {photo.traceabilityCode}{photo.stage
-                ? ` · ${photoCaption({ kind: "Growing", stage: photo.stage })}`
-                : ""}
+              {photo.stage
+                ? i18n.t(i18n.m.work.plantPhotos.batchLabelWithStage, {
+                    code: photo.traceabilityCode,
+                    stage: photoCaption({
+                      kind: "Growing",
+                      stage: photo.stage,
+                    }),
+                  })
+                : i18n.t(i18n.m.work.plantPhotos.batchLabel, {
+                    code: photo.traceabilityCode,
+                  })}
             </span>
           </button>
         </li>
@@ -393,38 +428,47 @@
     viewerProblem = "";
     viewerSaved = "";
   }}
-  aria-label="Photo of {plant}"
+  aria-label={i18n.t(i18n.m.work.plantPhotos.dialogAria, { plant })}
 >
   {#if viewing}
     {@const photo = viewing}
     <img src="/api/plant-photos/{photo.id}" alt={plantPhotoAlt(photo, plant)} />
     <form class="stack tight" onsubmit={describe}>
       <label>
-        What does this photo show? (You can leave this empty.)
+        {i18n.m.work.plantPhotos.captionLabel}
         <input bind:this={captionBox} bind:value={caption} maxlength="200" />
       </label>
       <label>
-        Kind of photo
+        {i18n.m.work.plantPhotos.kindLabel}
         <select bind:value={kind}>
           {#each plantPhotoKinds as choice (choice.kind)}
             <option value={choice.kind}>{choice.label}</option>
           {/each}
         </select>
       </label>
-      <button type="submit" class="secondary" disabled={saving}>
-        Save the caption and kind
+      <button type="submit" disabled={saving}>
+        {i18n.m.work.plantPhotos.saveCaptionButton}
       </button>
       {#if viewerSaved}<p class="muted" role="status">{viewerSaved}</p>{/if}
     </form>
     {#if photo.isMain}
-      <p class="muted">This is the plant's main picture.</p>
+      <p class="muted">{i18n.m.work.plantPhotos.isMainNotice}</p>
     {/if}
-    <div class="row">
+    <div class="row photo-viewer-actions">
       <!-- svelte-ignore a11y_autofocus -->
-      <button onclick={close} autofocus>Close</button>
+      <button
+        type="button"
+        class="secondary"
+        disabled={saving}
+        onclick={() => void closeViewer()}
+        autofocus
+      >
+        {i18n.m.common.close}
+      </button>
       {#if !photo.isMain}
         <button class="secondary" onclick={() => makeMain(photo)}>
-          <Star size={18} aria-hidden="true" /> Use as the main picture
+          <Star size={18} aria-hidden="true" />
+          {i18n.m.work.plantPhotos.useAsMain}
         </button>
       {/if}
       <AskAboutButton
@@ -438,8 +482,9 @@
         before={close}
       />
       {#if photo.canRemove}
-        <button class="secondary danger" onclick={() => remove(photo)}>
-          <Trash2 size={18} aria-hidden="true" /> Remove this photo
+        <button class="secondary destructive" onclick={() => remove(photo)}>
+          <Trash2 size={18} aria-hidden="true" />
+          {i18n.m.work.plantPhotos.removeButton}
         </button>
       {/if}
     </div>
@@ -448,12 +493,21 @@
     {@const photo = viewingBatch}
     <img
       src="/api/batch-photos/{photo.id}"
-      alt="{plant}, batch {photo.traceabilityCode}"
+      alt={i18n.t(i18n.m.work.plantPhotos.batchPhotoAlt, {
+        plant,
+        code: photo.traceabilityCode,
+      })}
     />
-    <p><strong>Batch {photo.traceabilityCode}</strong></p>
+    <p>
+      <strong>
+        {i18n.t(i18n.m.work.plantPhotos.batchLabel, {
+          code: photo.traceabilityCode,
+        })}
+      </strong>
+    </p>
     <div class="row">
       <!-- svelte-ignore a11y_autofocus -->
-      <button onclick={close} autofocus>Close</button>
+      <button onclick={close} autofocus>{i18n.m.common.close}</button>
       <AskAboutButton
         about={aboutPhoto(plant, {
           plantId,
@@ -467,3 +521,9 @@
     </div>
   {/if}
 </dialog>
+
+<style>
+  .photo-viewer-actions {
+    margin-top: 0.75rem;
+  }
+</style>

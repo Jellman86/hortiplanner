@@ -31,6 +31,8 @@
   import { api } from "../api/client";
   import { anyOn, isOn } from "../lib/features.svelte";
   import { helpCopy } from "../lib/helpCopy";
+  import { i18n } from "../lib/i18n";
+  import { narrowNav } from "../lib/screen";
   import { tooltip } from "../lib/tooltip.svelte";
   import {
     rememberContainers,
@@ -156,7 +158,7 @@
         customers: isOwner && anyOn("Invoices", "Passports") ? customers : [],
         invoices: isOwner && isOn("Invoices") ? invoices : [],
       },
-      { isOwner, canAsk },
+      { isOwner, canAsk, isPhone: narrowNav.current },
     ),
   );
   const results = $derived(groups.flatMap((group) => group.results));
@@ -188,45 +190,43 @@
       purchaseList,
       customerList,
       invoiceList,
-    ] = await Promise.allSettled([
-      api.GET("/api/containers/active"),
-      api.GET("/api/plants"),
-      api.GET("/api/locations"),
-      api.GET("/api/seed-stock"),
+    ] = await Promise.all([
+      api.GET("/api/containers/active").catch(() => null),
+      api.GET("/api/plants").catch(() => null),
+      api.GET("/api/locations").catch(() => null),
+      api.GET("/api/seed-stock").catch(() => null),
       isOwner
-        ? api.GET("/api/suppliers")
-        : Promise.resolve({
-            data: undefined as Schemas["SupplierResponse"][] | undefined,
-          }),
+        ? api.GET("/api/suppliers").catch(() => null)
+        : Promise.resolve(null),
       canPurchases
-        ? api.GET("/api/purchases")
-        : Promise.resolve({
-            data: undefined as Schemas["PurchaseResponse"][] | undefined,
-          }),
+        ? api.GET("/api/purchases").catch(() => null)
+        : Promise.resolve(null),
       canCustomers
-        ? api.GET("/api/customers")
-        : Promise.resolve({
-            data: undefined as Schemas["CustomerResponse"][] | undefined,
-          }),
+        ? api.GET("/api/customers").catch(() => null)
+        : Promise.resolve(null),
       canInvoices
-        ? api.GET("/api/invoices")
-        : Promise.resolve({
-            data: undefined as Schemas["InvoiceSummary"][] | undefined,
-          }),
+        ? api.GET("/api/invoices").catch(() => null)
+        : Promise.resolve(null),
     ]);
-    const value = <T,>(
-      settled: PromiseSettledResult<{ data?: T }>,
-    ): T | undefined =>
-      settled.status === "fulfilled" ? settled.value.data : undefined;
 
-    const freshTrays = value(trays);
-    const freshPlants = value(plantList);
-    const freshPlaces = value(placeList);
-    const freshSeedStock = value(seedStockList);
-    const freshSuppliers = value(supplierList);
-    const freshPurchases = value(purchaseList);
-    const freshCustomers = value(customerList);
-    const freshInvoices = value(invoiceList);
+    const freshTrays = trays?.response.ok ? trays.data : undefined;
+    const freshPlants = plantList?.response.ok ? plantList.data : undefined;
+    const freshPlaces = placeList?.response.ok ? placeList.data : undefined;
+    const freshSeedStock = seedStockList?.response.ok
+      ? seedStockList.data
+      : undefined;
+    const freshSuppliers = supplierList?.response.ok
+      ? supplierList.data
+      : undefined;
+    const freshPurchases = purchaseList?.response.ok
+      ? purchaseList.data
+      : undefined;
+    const freshCustomers = customerList?.response.ok
+      ? customerList.data
+      : undefined;
+    const freshInvoices = invoiceList?.response.ok
+      ? invoiceList.data
+      : undefined;
 
     if (freshTrays) {
       containers = kept.containers = freshTrays;
@@ -276,7 +276,15 @@
       purchases.length > 0 ||
       customers.length > 0 ||
       invoices.length > 0;
-    partly = !freshTrays || !freshPlants || !freshPlaces;
+    partly =
+      !freshTrays ||
+      !freshPlants ||
+      !freshPlaces ||
+      !freshSeedStock ||
+      (isOwner && !freshSuppliers) ||
+      (canPurchases && !freshPurchases) ||
+      (canCustomers && !freshCustomers) ||
+      (canInvoices && !freshInvoices);
     records =
       !freshTrays && !freshPlants && !freshPlaces && !any
         ? "unavailable"
@@ -469,7 +477,7 @@
 <button
   bind:this={button}
   class="icon-button topbar-search"
-  aria-label="Search"
+  aria-label={i18n.m.ask.search.buttonLabel}
   use:tooltip={open ? "" : helpCopy.topbar.search}
   aria-keyshortcuts="Control+K Meta+K"
   aria-expanded={open}
@@ -477,7 +485,9 @@
   popovertarget="search-panel"
 >
   <SearchIcon size={17} aria-hidden="true" />
-  <span class="topbar-words" aria-hidden="true">Search</span>
+  <span class="topbar-words" aria-hidden="true">
+    {i18n.m.ask.search.buttonLabel}
+  </span>
   <kbd class="topbar-search-kbd" aria-hidden="true" data-shortcut={shortcut}
   ></kbd>
 </button>
@@ -487,7 +497,7 @@
   class="search-panel"
   popover="auto"
   role="dialog"
-  aria-label="Search Hortiplanner"
+  aria-label={i18n.m.ask.search.dialogAria}
   bind:this={panel}
   onbeforetoggle={opening}
   ontoggle={toggled}
@@ -507,7 +517,7 @@
       onkeydown={keydown}
       type="text"
       role="combobox"
-      aria-label="Search for a tray, plant, seed lot, place or page"
+      aria-label={i18n.m.ask.search.inputPlaceholder}
       aria-autocomplete="list"
       aria-expanded={results.length > 0}
       aria-controls="search-results"
@@ -516,14 +526,14 @@
       autocapitalize="off"
       spellcheck="false"
       enterkeyhint="go"
-      placeholder="Search for a tray, plant, seed lot, place or page"
+      placeholder={i18n.m.ask.search.inputPlaceholder}
     />
-    <kbd class="search-key" aria-hidden="true">Esc</kbd>
+    <kbd class="search-key" aria-hidden="true">{i18n.m.ask.search.escKey}</kbd>
     <!-- A phone has no Escape key, so the sheet has a way to close. -->
     <button
       type="button"
       class="icon-button search-close"
-      aria-label="Close search"
+      aria-label={i18n.m.ask.search.closeAria}
       onclick={hide}
     >
       <X size={20} aria-hidden="true" />
@@ -535,16 +545,14 @@
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
         <span>
-          Hortiplanner can't get to the trays, plants and places just now, so
-          only pages are shown. Close Search and open it again to try once more.
+          {i18n.m.ask.search.unavailable}
         </span>
       </p>
     {:else if typed && records === "ready" && partly}
       <p class="search-state" role="status">
         <CloudOff size={18} aria-hidden="true" />
         <span>
-          Hortiplanner couldn't be reached just now, so some of these may be out
-          of date and some may be missing.
+          {i18n.m.ask.search.partlyOffline}
         </span>
       </p>
     {/if}
@@ -552,7 +560,9 @@
     <div
       id="search-results"
       role="listbox"
-      aria-label={typed ? "Search results" : "Suggestions"}
+      aria-label={typed
+        ? i18n.m.ask.search.resultsAria
+        : i18n.m.ask.search.suggestionsAria}
     >
       {#each groups as group (group.name)}
         {@const GroupIcon = icons[group.name]}
@@ -619,22 +629,22 @@
     {#if typed && records === "loading"}
       <p class="search-state" role="status">
         <span class="search-spinner" aria-hidden="true"></span>
-        <span>Looking through the trays, plants and places…</span>
+        <span>{i18n.m.ask.search.loading}</span>
       </p>
     {:else if typed && results.length === 0}
       <div class="search-empty">
-        <p>Nothing matches “{query.trim()}”.</p>
+        <p>{i18n.t(i18n.m.ask.search.emptyTitle, { query: query.trim() })}</p>
         <p class="muted">
-          Try part of a plant's name, a place, or the code on a label, such as
-          C000123.
+          {i18n.m.ask.search.emptyHint}
         </p>
       </div>
     {/if}
   </div>
 
   <p class="search-hints" aria-hidden="true">
-    Press <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd>
-    to go to it. <kbd>{shortcut}</kbd> opens Search from any screen.
+    {#each i18n.parts( i18n.m.ask.search.keyboardHints, { up: "↑", down: "↓", enter: "Enter", shortcut } ) as part, index (index)}{#if part.key}<kbd>
+          {part.text}
+        </kbd>{:else}{part.text}{/if}{/each}
   </p>
   <p class="visually-hidden" aria-live="polite" aria-atomic="true">{said}</p>
 </div>

@@ -110,7 +110,9 @@ for (const [device, size] of [
       await shot("findings");
       await page
         .getByRole("group", { name: "What you found on C000101" })
-        .getByRole("button", { name: "I suspect a notifiable pest or disease" })
+        .getByRole("button", {
+          name: "I suspect a serious pest or disease that must be reported",
+        })
         .click();
       await page
         .getByLabel("What did you see on C000101?")

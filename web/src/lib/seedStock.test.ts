@@ -53,6 +53,7 @@ const baseItem = (overrides: Partial<SeedStockItem> = {}): SeedStockItem => ({
   isClosed: false,
   balanceConfirmed: false,
   ownSavedSeed: false,
+  setAside: false,
   ...overrides,
 });
 
@@ -280,7 +281,7 @@ describe("seedStock helpers", () => {
       "Invoice SO017329825 currently says 4 packets.",
     );
     expect(linkedInvoiceQuantitySentence(2, null)).toBe(
-      "The linked purchase currently says 2 packets.",
+      "The linked supplier invoice currently says 2 packets.",
     );
     expect(linkedInvoiceQuantitySentence(null, "SO017329825")).toBeNull();
 
@@ -339,6 +340,6 @@ describe("seedStock helpers", () => {
         { problem: "NotLinkedToActivePurchase" },
         linked,
       ),
-    ).toContain("active purchase invoice");
+    ).toContain("active supplier invoice");
   });
 });

@@ -12,7 +12,11 @@ internal enum NurseryFeature
     /// <summary>The map of the nursery's places and its satellite pictures.</summary>
     PlacesMap,
 
-    /// <summary>Issued and received plant passports, consignments and the authorisation renewal reminder.</summary>
+    /// <summary>
+    /// The plant health rules of England and Wales: issued and received UK plant passports, Where we stand, plant health
+    /// checks and holds, consignments, Xylella checks and the authorisation renewal reminder. Another country's rules would
+    /// be a part of their own beside this one, switched on or off the same way (docs/spec.md, "Rules for one country").
+    /// </summary>
     Passports,
 
     /// <summary>Mother plants and the cuttings taken from them.</summary>

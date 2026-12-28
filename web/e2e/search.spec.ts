@@ -281,11 +281,13 @@ test("Ctrl+K opens search and Enter goes to the best match", async ({
 
   // Everyday words find pages.
   await field.fill("sales");
-  await expect(panel.getByRole("option").first()).toContainText("Invoices");
+  await expect(panel.getByRole("option").first()).toContainText(
+    "Trade invoices",
+  );
   await field.press("Enter");
   await expect(panel).toBeHidden();
   await expect(
-    page.getByRole("heading", { name: "Invoices", level: 1 }),
+    page.getByRole("heading", { name: "Trade invoices", level: 1 }),
   ).toBeVisible();
 
   // A place chosen with the mouse opens its page.

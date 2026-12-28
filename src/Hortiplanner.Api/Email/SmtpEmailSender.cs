@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Sockets;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -105,17 +106,17 @@ internal sealed partial class SmtpEmailSender(
     {
         if (config.DisabledByEnvironment)
         {
-            return new EmailSendResult(false, "Sending email is turned off on this server.");
+            return new EmailSendResult(false, Failure("turnedOff"));
         }
 
         if (!config.Configured || config.Host is not { } host || config.FromAddress is not { } fromAddress)
         {
-            return new EmailSendResult(false, "Outgoing email is not set up yet.");
+            return new EmailSendResult(false, Failure("notSetUp"));
         }
 
         if (message.To.Count == 0)
         {
-            return new EmailSendResult(false, "At least one recipient email address is needed.");
+            return new EmailSendResult(false, Failure("noRecipient"));
         }
 
         using var mime = BuildMimeMessage(fromAddress, config.FromName, message);
@@ -173,15 +174,19 @@ internal sealed partial class SmtpEmailSender(
         _ => SecureSocketOptions.StartTls,
     };
 
+    /// <summary>In English, because it is kept with the record of the email. It is put into the reader's language when shown.</summary>
+    private static string Failure(string key, params (string Name, object? Value)[] args) =>
+        ServerText.Format(AppLanguage.English, $"emailFailure.{key}", args);
+
     private static string DescribeFailure(Exception exception) => exception switch
     {
-        AuthenticationException => "The mail server rejected the username or password.",
-        SslHandshakeException => "Could not agree on a secure connection with the mail server. Check the port and security setting.",
-        SmtpCommandException smtp => $"The mail server rejected the message ({(int)smtp.StatusCode}). Check the sender address and recipient details.",
-        SmtpProtocolException => "The mail server sent an unexpected reply. Check the server address, port and security setting.",
-        SocketException => "Could not reach the mail server. Check the server address and port.",
-        OperationCanceledException or TimeoutException => "The mail server took too long to answer. Check the server address, port and firewall.",
-        _ => "Could not send the email through the mail server. Check the mail settings and try again.",
+        AuthenticationException => Failure("signIn"),
+        SslHandshakeException => Failure("secureConnection"),
+        SmtpCommandException smtp => Failure("rejected", ("code", (int)smtp.StatusCode)),
+        SmtpProtocolException => Failure("unexpectedReply"),
+        SocketException => Failure("unreachable"),
+        OperationCanceledException or TimeoutException => Failure("tooSlow"),
+        _ => Failure("other"),
     };
 
     private static string? Clean(string? value) =>

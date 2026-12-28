@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,7 @@ internal static class BatchEditEndpoints
         }
 
         var start = await FindStartAsync(db, id, cancellationToken);
+        var startDateUnknown = start is not null && ProductionEndpoints.IsStartDateUnknown(start.Event.Payload);
         var isOwner = AccountServices.IsOwner(user);
         var (stockUnit, seedsPerPacket, stockRemaining, stockUncertain) = await LoadStockSummaryAsync(batch.SeedStockId, db, cancellationToken);
 
@@ -59,7 +61,7 @@ internal static class BatchEditEndpoints
             batch.PacketShare,
             batch.PacketSays,
             batch.MotherPlantId,
-            start?.At,
+            startDateUnknown ? null : start?.At,
             start?.Quantity,
             start is not null && await StartCanChangeAsync(db, id, start, cancellationToken),
             await db.Set<ReceivedPassport>().CountAsync(passport => passport.BatchId == id, cancellationToken),
@@ -72,7 +74,8 @@ internal static class BatchEditEndpoints
             seedsPerPacket,
             stockRemaining,
             stockUncertain,
-            batch.Purpose));
+            batch.Purpose,
+            startDateUnknown));
     }
 
     private static async Task<(SeedStockUnit? Unit, int? SeedsPerPacket, decimal? RemainingAmount, bool RemainingUncertain)> LoadStockSummaryAsync(
@@ -198,12 +201,12 @@ internal static class BatchEditEndpoints
                 && e.Lines.Any(line => line.BatchId == batch.Id && line.QuantityChange < 0), cancellationToken);
         if (hasStandingSale || await db.InvoiceLines.AsNoTracking().AnyAsync(line => line.BatchId == batch.Id, cancellationToken))
         {
-            return TypedResults.Conflict(new EditRefused("BatchHasSales", "This batch already has recorded sales, so it cannot be changed to display, seed saving or personal use."));
+            return TypedResults.Conflict(new EditRefused("BatchHasSales", ServerText.Say("work.batchHasSales")));
         }
 
-        if (await db.IssuedPassports.AsNoTracking().AnyAsync(passport => passport.BatchId == batch.Id, cancellationToken))
+        if (await db.IssuedPassports.AsNoTracking().AnyAsync(passport => passport.BatchId == batch.Id && passport.VoidedAt == null, cancellationToken))
         {
-            return TypedResults.Conflict(new EditRefused("BatchHasIssuedPassports", "This batch already has issued UK Plant Passports, so it cannot be changed to display, seed saving or personal use."));
+            return TypedResults.Conflict(new EditRefused("BatchHasIssuedPassports", ServerText.Say("work.batchHasPassports")));
         }
 
         var liveContainerIds = (await store.GetStockForBatchesAsync([batch.Id], cancellationToken))
@@ -213,9 +216,10 @@ internal static class BatchEditEndpoints
         if (liveContainerIds.Count > 0)
         {
             var stages = await ProductionEndpoints.FindStagesAsync(liveContainerIds, db, cancellationToken);
-            if (stages.Values.Any(stage => stage.Stage == ProductionStage.Ready))
+            // Only a ready step on its own can be undone first. Plants put in already ready have none, so they can change.
+            if (stages.Values.Any(stage => stage.Stage == ProductionStage.Ready && stage.Since is not null))
             {
-                return TypedResults.Conflict(new EditRefused("BatchIsReady", "A tray of this batch is currently marked ready for sale. Undo the ready step first before changing its purpose."));
+                return TypedResults.Conflict(new EditRefused("BatchIsReady", ServerText.Say("work.batchIsReady")));
             }
         }
 
@@ -568,17 +572,14 @@ internal static class BatchEditEndpoints
         }
 
         var startedAt = request.StartedAt?.ToUniversalTime() ?? start.At;
-
-        if (startedAt == start.At && quantity == start.Quantity && type == start.Type)
+        var revealingStartDate = request.StartedAt is not null && ProductionEndpoints.IsStartDateUnknown(start.Event.Payload);
+        if (!revealingStartDate && startedAt == start.At && quantity == start.Quantity && type == start.Type)
         {
             return null;
         }
 
-        // Sown earlier than recorded is always safe: everything recorded since still comes after it.
+        // Sown earlier than recorded is always safe; a later day needs nothing at all recorded since.
         var onlyEarlier = startedAt < start.At && quantity == start.Quantity && type == start.Type;
-
-        // A later day needs nothing at all recorded since: re-recorded later, the start would come after a move or a
-        // note and undo where the tray had gone.
         if (!onlyEarlier && !await StartCanChangeAsync(db, batch.Id, start, cancellationToken, anyWork: startedAt > start.At, startingAt: startedAt))
         {
             return TypedResults.Conflict(new EditRefused("StartLocked"));
@@ -596,7 +597,7 @@ internal static class BatchEditEndpoints
             ContainerId = original.ContainerId,
             LocationId = original.LocationId,
             PotSizeId = original.PotSizeId,
-            Payload = original.Payload,
+            Payload = revealingStartDate ? ClearStartDateUnknown(original.Payload) : original.Payload,
         };
         again.Lines.Add(new EventLine { ContainerId = start.ContainerId, BatchId = batch.Id, QuantityChange = quantity });
 
@@ -610,15 +611,16 @@ internal static class BatchEditEndpoints
         }
 
         await TrayLayout.FollowCorrectionAsync(db, original, again.Lines, cancellationToken);
-        NoteStartChanges(changes, start.At, startedAt, start.Quantity, quantity);
+        // An unknown start was only recorded on the day they were put in, so that day isn't given as the old date.
+        NoteStartChanges(changes, revealingStartDate ? null : start.At, startedAt, start.Quantity, quantity);
         return null;
     }
 
-    private static void NoteStartChanges(Dictionary<string, Change> changes, DateTimeOffset wasAt, DateTimeOffset isAt, int was, int now)
+    private static void NoteStartChanges(Dictionary<string, Change> changes, DateTimeOffset? wasAt, DateTimeOffset isAt, int was, int now)
     {
         if (isAt != wasAt)
         {
-            changes["Started"] = new Change(wasAt.ToString("O", CultureInfo.InvariantCulture), isAt.ToString("O", CultureInfo.InvariantCulture));
+            changes["Started"] = new Change(wasAt?.ToString("O", CultureInfo.InvariantCulture), isAt.ToString("O", CultureInfo.InvariantCulture));
         }
 
         if (now != was)
@@ -718,10 +720,23 @@ internal static class BatchEditEndpoints
                 || (e.Type == EventType.Moved && e.OccurredAt > after)
                 || (e.Type == EventType.Corrected && !e.Lines.Any() && e.LocationId != null
                     && db.Events.Any(moved => moved.Id == e.CorrectsEventId && moved.Type == EventType.Moved && moved.OccurredAt > after))));
-        var onBatch = standing.Where(e => e.Lines.Any(line => line.BatchId == id));
-        var onContainer = standing.Where(e => e.ContainerId == start.ContainerId || e.Lines.Any(line => line.ContainerId == start.ContainerId));
+        var candidateIds = await db.EventLines.AsNoTracking()
+            .Where(line => line.BatchId == id)
+            .Select(line => line.EventId)
+            .Union(db.EventLines.AsNoTracking()
+                .Where(line => line.ContainerId == start.ContainerId)
+                .Select(line => line.EventId))
+            .Union(db.Events.AsNoTracking()
+                .Where(e => e.ContainerId == start.ContainerId)
+                .Select(e => e.Id))
+            .ToListAsync(cancellationToken);
+        candidateIds.RemoveAll(eventId => eventId == start.Event.Id);
+        if (candidateIds.Count == 0)
+        {
+            return true;
+        }
 
-        return !await onBatch.AnyAsync(cancellationToken) && !await onContainer.AnyAsync(cancellationToken);
+        return !await standing.Where(e => candidateIds.Contains(e.Id)).AnyAsync(cancellationToken);
     }
 
     private sealed record Start(Event Event, Guid ContainerId, int Quantity, EventType Type, DateTimeOffset At);
@@ -830,5 +845,24 @@ internal static class BatchEditEndpoints
         int? SeedStockSeedsPerPacket = null,
         decimal? SeedStockRemainingAmount = null,
         bool SeedStockRemainingUncertain = false,
-        BatchPurpose Purpose = BatchPurpose.ForSale);
+        BatchPurpose Purpose = BatchPurpose.ForSale,
+        bool StartDateUnknown = false);
+
+    private static string ClearStartDateUnknown(string payload)
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(payload)?.AsObject();
+            if (node is not null && node.Remove("startDateUnknown"))
+            {
+                return node.ToJsonString();
+            }
+        }
+        catch (JsonException)
+        {
+            // Keep existing payload if malformed.
+        }
+
+        return payload;
+    }
 }

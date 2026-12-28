@@ -279,7 +279,9 @@ test("a seed packet photo fills in New batch, to check before starting", async (
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

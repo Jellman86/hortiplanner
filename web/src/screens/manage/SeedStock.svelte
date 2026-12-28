@@ -6,8 +6,10 @@
     groupChoices,
     readSeedPreference,
     saveSeedPreference,
+    seedGroupLabel,
     type SeedGrouping,
   } from "../../lib/seedDisplay";
+  import { i18n } from "../../lib/i18n";
   import { productionLayouts } from "../../lib/productionLayout";
   import { uploadPacket, type PendingPhoto } from "../../lib/packetPhoto";
   import SeedRows from "./SeedRows.svelte";
@@ -15,10 +17,12 @@
   import HelpTip from "../HelpTip.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import Plus from "@lucide/svelte/icons/plus";
-  import Search from "@lucide/svelte/icons/search";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
     parentBatchOptionLabel,
     sortParentBatchOptions,
@@ -28,6 +32,7 @@
   import { originCountries } from "../../lib/countries";
   import { isoDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
+  import { homeCountry, rememberHomeCountry } from "../../lib/homeCountry";
   import {
     filterSeedStock,
     isActiveSeedStock,
@@ -37,13 +42,24 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
+  import { listWords } from "../../lib/familyTree";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import type { BatchPrefill } from "../../lib/work";
   import { getHubNav } from "../../lib/hubNav";
   import Package from "@lucide/svelte/icons/package";
+  import FormFooter from "../FormFooter.svelte";
   import HubNav from "../HubNav.svelte";
+  import ListToolbar from "../ListToolbar.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import ReadLabel from "../work/ReadLabel.svelte";
   import SeedPlantPicker from "../work/SeedPlantPicker.svelte";
@@ -52,6 +68,7 @@
 
   let {
     isOwner = true,
+    startNew = false,
     seedStockId = null,
     initialPlaceId = null,
     onBack,
@@ -63,6 +80,7 @@
     onAsk,
   }: {
     isOwner?: boolean;
+    startNew?: boolean;
     initialPlaceId?: string | null;
     seedStockId?: string | null;
     onBack: () => void;
@@ -79,12 +97,16 @@
   onMount(() => {
     if (isOwner && nav && !nav.atBench) {
       // An optional reminder must never slow down or interrupt sowing.
-      void api
-        .GET("/api/consumables")
-        .then(({ data }) => {
-          uncounted = data?.filter((c) => c.needsCount).length ?? 0;
-        })
-        .catch(() => {});
+      void (async () => {
+        try {
+          const { data, response } = await api.GET("/api/consumables");
+          if (response.ok && data) {
+            uncounted = data.filter((c) => c.needsCount).length;
+          }
+        } catch {
+          // Optional badge count; sowing works without it.
+        }
+      })();
     }
   });
 
@@ -99,6 +121,8 @@
   let detail = $state<SeedStockDetailModel | null>(null);
   let busy = $state(false);
   let problem = $state("");
+  let addSessionSeq = 0;
+  let activeAddSession = 0;
   const setProblem = (message: string) => (problem = message);
 
   // Filters
@@ -123,19 +147,27 @@
   let moving = $state<SeedStockItem[]>([]);
   let notice = $state("");
   let initialFile = $state<File | null>(null);
+  let shownCount = $state(25);
+
+  $effect(() => {
+    void filter;
+    void query;
+    void locationFilter;
+    shownCount = 25;
+    selected = [];
+  });
 
   async function moved(path: string) {
     const count = moving.length;
     moving = [];
     selected = [];
-    notice =
-      count === 1
-        ? "The seed is now in " + path + "."
-        : count + " entries are now in " + path + ".";
+    notice = i18n.plural(i18n.m.production.seedStock.movedNotice, count, {
+      path,
+    });
     try {
       await loadAll();
     } catch {
-      problem = "The seed was put away. Reopen Seed store to see the changes.";
+      problem = i18n.m.production.seedStock.movedReloadFailed;
     }
   }
 
@@ -154,6 +186,10 @@
       within,
       todayIso,
     }),
+  );
+  const pagedVisible = $derived(visible.slice(0, shownCount));
+  const activeFilters = $derived(
+    (filter !== "in-stock" ? 1 : 0) + (locationFilter ? 1 : 0),
   );
   const chosen = $derived(
     visible.filter(
@@ -176,7 +212,7 @@
   let packetSays = $state("");
   let sourceReference = $state("");
   let sowBy = $state("");
-  let originCountry = $state("GB");
+  let originCountry = $state(homeCountry());
   let otherCountry = $state(false);
   let notes = $state("");
   let costAmount = $state("");
@@ -188,40 +224,84 @@
     sortParentBatchOptions(parentBatches, plantId || null),
   );
 
-  async function loadAll() {
-    const [stockRes, plantsRes, suppliersRes, locationsRes, parentsRes] =
-      await Promise.all([
-        api.GET("/api/seed-stock", {
-          params: { query: { includeFinished: true } },
-        }),
-        api.GET("/api/plants"),
-        api.GET("/api/suppliers"),
-        api.GET("/api/locations"),
-        api
-          .GET("/api/seed-stock/parent-batches")
-          .catch(() => ({ data: [] as ParentBatchOption[] })),
-      ]);
-    if (!stockRes.data) throw new Error();
-    items = stockRes.data;
-    plants = plantsRes.data ?? [];
-    suppliers = suppliersRes.data ?? [];
-    locations = seedPlaces(locationsRes.data ?? []);
-    parentBatches = parentsRes.data ?? [];
+  const loader = createLoader(() => i18n.m.production.seedStock.loadFailed);
+  let lookupsFailed = $state<
+    Array<"plants" | "suppliers" | "places" | "parentBatches">
+  >([]);
+
+  async function loadAll(reset = false) {
+    await loader.run(
+      async () => {
+        const [stockRes, plantsRes, suppliersRes, locationsRes, parentsRes] =
+          await Promise.all([
+            api.GET("/api/seed-stock", {
+              params: { query: { includeFinished: true } },
+            }),
+            api.GET("/api/plants"),
+            api.GET("/api/suppliers"),
+            api.GET("/api/locations"),
+            api.GET("/api/seed-stock/parent-batches").catch(() => null),
+          ]);
+        items = expectLoaded(stockRes, i18n.m.production.seedStock.loadFailed);
+        const failed: Array<
+          "plants" | "suppliers" | "places" | "parentBatches"
+        > = [];
+        if (plantsRes.response.ok) {
+          plants = plantsRes.data ?? [];
+        } else {
+          plants = [];
+          failed.push("plants");
+        }
+        if (suppliersRes.response.ok) {
+          suppliers = suppliersRes.data ?? [];
+        } else {
+          suppliers = [];
+          failed.push("suppliers");
+        }
+        if (locationsRes.response.ok) {
+          locations = seedPlaces(locationsRes.data ?? []);
+        } else {
+          locations = [];
+          failed.push("places");
+        }
+        if (parentsRes?.response.ok) {
+          parentBatches = parentsRes.data ?? [];
+        } else {
+          parentBatches = [];
+          failed.push("parentBatches");
+        }
+        lookupsFailed = failed;
+      },
+      { reset },
+    );
   }
 
-  async function openDetail(id: string, file?: File) {
+  async function openDetail(id: string, file?: File, push = true) {
     busy = true;
     problem = "";
     try {
-      const { data } = await api.GET("/api/seed-stock/{id}", {
+      const { data, response } = await api.GET("/api/seed-stock/{id}", {
         params: { path: { id } },
       });
-      if (data) {
+      if (response.ok && data) {
         initialFile = file ?? null;
         detail = data;
+        activeAddSession = 0;
         mode = "detail";
+        if (push) {
+          pushSteps({
+            seedView: "detail",
+            seedStep: null,
+            seedTrail: null,
+            seedId: id,
+            seedAddSession: null,
+          });
+        }
       } else {
-        problem = "That seed stock entry could not be found.";
+        problem =
+          response.status === 404
+            ? i18n.m.production.seedStock.notFound
+            : i18n.m.production.newWizard.seedReloadFailed;
       }
     } finally {
       busy = false;
@@ -231,25 +311,82 @@
   async function refreshDetail() {
     await loadAll();
     if (detail) {
-      await openDetail(detail.item.id);
+      await openDetail(detail.item.id, undefined, false);
+    }
+  }
+
+  function closeToList(syncHistory = true) {
+    const hasStep = syncHistory && stepOf<string>("seedView") !== null;
+    detail = null;
+    activeAddSession = 0;
+    mode = "list";
+    problem = "";
+    if (hasStep) {
+      addHistory.clear({
+        seedView: null,
+        seedId: null,
+        seedAddSession: null,
+      });
     }
   }
 
   onMount(() =>
-    attempt(async () => {
-      await loadAll();
-      if (seedStockId && seedStockId !== lastLinkedSeedStockId) {
-        lastLinkedSeedStockId = seedStockId;
-        await openDetail(seedStockId);
+    onStepChange(() => {
+      const nextView = stepOf<"list" | "add" | "detail">("seedView");
+      const nextId = stepOf<string>("seedId");
+      const session = stepOf<number>("seedAddSession");
+
+      if (nextView === "add") {
+        if (activeAddSession > 0 && session === activeAddSession) {
+          const target = addHistory.readStep(1);
+          const changed = mode !== "add" || addStep !== target;
+          mode = "add";
+          addStep = target;
+          problem = "";
+          if (changed) {
+            void focusStepHeading();
+          }
+        } else {
+          history.back();
+        }
+        return;
       }
-    }, setProblem),
+
+      if (nextView === "detail" && nextId) {
+        if (detail?.item.id === nextId) {
+          mode = "detail";
+          problem = "";
+        } else {
+          void attempt(() => openDetail(nextId, undefined, false), setProblem);
+        }
+        return;
+      }
+
+      if (mode !== "list") {
+        closeToList(false);
+      }
+    }),
   );
+
+  onMount(async () => {
+    if (startNew && !seedStockId && mode === "list") {
+      startAdd(false);
+    }
+    await loadAll();
+    if (loader.loaded && seedStockId && seedStockId !== lastLinkedSeedStockId) {
+      lastLinkedSeedStockId = seedStockId;
+      await attempt(
+        () => openDetail(seedStockId, undefined, false),
+        setProblem,
+      );
+    }
+  });
 
   let lastLinkedSeedStockId = "";
   $effect(() => {
     if (seedStockId && seedStockId !== lastLinkedSeedStockId) {
       lastLinkedSeedStockId = seedStockId;
-      void attempt(() => openDetail(seedStockId), setProblem);
+      void attempt(() => openDetail(seedStockId, undefined, false), setProblem);
     }
   });
 
@@ -258,7 +395,7 @@
       return [{ label: detail.item.plantName ?? detail.item.description }];
     }
     if (mode === "add") {
-      return [{ label: "Add seed stock" }];
+      return [{ label: i18n.m.production.seedStock.addSeedPacket }];
     }
     return [];
   });
@@ -272,6 +409,7 @@
     if (busy) return;
     busy = true;
     problem = "";
+    const s = i18n.m.production.seedStock;
     try {
       if (!savedId && request) {
         const { data, response } = await api.POST("/api/seed-stock", {
@@ -279,14 +417,12 @@
         });
         if (!data) {
           if (response.status >= 400 && response.status < 500) request = null;
-          problem =
-            response.status === 400
-              ? "Please check the description, starting amount and country code."
-              : "That seed couldn't be saved just now. Please try again.";
+          problem = response.status === 400 ? s.saveBadRequest : s.saveFailed;
           return;
         }
         savedId = data.id;
         request = null;
+        rememberHomeCountry(originCountry);
       }
       if (kept) {
         const refusal = await uploadPacket(savedId, kept);
@@ -297,19 +433,26 @@
         kept = null;
       }
       await loadAll();
-      await openDetail(savedId);
+      await openDetail(savedId, undefined, false);
+      replaceSteps({
+        seedView: "detail",
+        seedStep: null,
+        seedTrail: null,
+        seedId: savedId,
+        seedAddSession: null,
+      });
     } catch {
       problem = savedId
         ? kept
-          ? "The photo couldn't be saved. Check the connection and retry the photo."
-          : "The details couldn't be loaded. Check the connection and try again."
-        : "We couldn't confirm the save. Check the connection and retry.";
+          ? s.photoRetryOffline
+          : s.detailReloadOffline
+        : s.confirmSaveOffline;
     } finally {
       busy = false;
     }
   }
 
-  function startAdd() {
+  function startAdd(push = true) {
     request = null;
     savedId = "";
     kept = null;
@@ -324,7 +467,7 @@
     packetSays = "";
     sourceReference = "";
     sowBy = "";
-    originCountry = "GB";
+    originCountry = homeCountry();
     otherCountry = false;
     notes = "";
     costAmount = "";
@@ -333,16 +476,29 @@
     parentBatchId = "";
     addStep = 1;
     problem = "";
+    activeAddSession = ++addSessionSeq;
     mode = "add";
+    addHistory.start(1, push);
+    void tick().then(() => stepHeading?.focus());
   }
 
   let addStep = $state<1 | 2 | 3>(1);
+  const addHistory = createWizardHistory<1 | 2 | 3>({
+    stepKey: "seedStep",
+    trailKey: "seedTrail",
+    initialStep: 1,
+    extra: () => ({
+      seedView: "add",
+      seedId: null,
+      seedAddSession: activeAddSession,
+    }),
+  });
   let stepHeading = $state<HTMLHeadingElement>();
-  const addSteps: readonly string[] = [
-    "What seed is this?",
-    "Storage and packet details",
-    "Origin, sow-by and cost",
-  ];
+  const addSteps = $derived<readonly string[]>([
+    i18n.m.production.seedStock.addSteps.whatSeed,
+    i18n.m.production.seedStock.addSteps.storageAndDetails,
+    i18n.m.production.seedStock.addSteps.originSowByCost,
+  ]);
   const seedUnits: ("Packets" | "Seeds" | "Grams")[] = [
     "Packets",
     "Seeds",
@@ -383,21 +539,49 @@
     stepHeading?.focus({ preventScroll: true });
   }
 
-  function validateSeedDraft(upToStep: 1 | 2 | 3): {
+  type DraftField = "description" | "amount" | "seeds" | "origin" | "cost";
+  // The box the message is about shows it underneath and takes the cursor, until the message changes or goes.
+  let draftIssue = $state<SeedDraftIssue | null>(null);
+  const problemField = $derived(
+    problem && draftIssue?.message === problem ? draftIssue.field : null,
+  );
+
+  interface SeedDraftIssue {
     step: 1 | 2 | 3;
+    field: DraftField;
     message: string;
-  } | null {
+  }
+
+  async function showDraftIssue(issue: SeedDraftIssue) {
+    if (issue.step !== addStep) {
+      replaceAddStep(issue.step);
+    }
+    problem = issue.message;
+    draftIssue = issue;
+    await tick();
+    document
+      .querySelector<HTMLElement>(`[data-seed-field="${issue.field}"]`)
+      ?.focus();
+  }
+
+  function clearFieldProblem(field: DraftField) {
+    if (problemField === field) problem = "";
+  }
+
+  function validateSeedDraft(upToStep: 1 | 2 | 3): SeedDraftIssue | null {
+    const s = i18n.m.production.seedStock;
     if (!description.trim()) {
       return {
         step: 1,
-        message: "Please enter a description for this seed stock.",
+        field: "description",
+        message: s.validateDescription,
       };
     }
     if (!isValidInitialAmount(initialAmount)) {
       return {
         step: 1,
-        message:
-          "Please enter a starting amount of at least 0.001, up to 1,000,000.",
+        field: "amount",
+        message: s.validateInitialAmount,
       };
     }
     const seedsText = numericText(seedsPerPacket);
@@ -406,8 +590,8 @@
       if (!Number.isInteger(count) || count < 1 || count > 1_000_000) {
         return {
           step: 2,
-          message:
-            "Please enter a whole number of seeds per packet, or leave it blank.",
+          field: "seeds",
+          message: s.validateSeedsPerPacket,
         };
       }
     }
@@ -415,7 +599,8 @@
       if (!/^[A-Za-z]{2}$/.test(originCountry.trim())) {
         return {
           step: 3,
-          message: "Please choose or enter a two-letter country of origin.",
+          field: "origin",
+          message: s.validateOriginCountry,
         };
       }
       const costText = numericText(costAmount);
@@ -423,8 +608,8 @@
         if (!isValidMoney(costText)) {
           return {
             step: 3,
-            message:
-              "Please enter a cost greater than zero with up to two decimal places, or leave it blank.",
+            field: "cost",
+            message: s.validateCost,
           };
         }
       }
@@ -432,17 +617,31 @@
     return null;
   }
 
+  function replaceAddStep(next: 1 | 2 | 3) {
+    addStep = next;
+    addHistory.replace(next);
+  }
+
+  function jumpToAddStep(target: 1 | 2 | 3) {
+    problem = "";
+    const mode = addHistory.jumpTo(target, addStep);
+    if (mode !== "history") {
+      addStep = target;
+    }
+    void focusStepHeading();
+  }
+
   function nextAddStep() {
     const issue = validateSeedDraft(addStep);
     if (issue) {
-      addStep = issue.step;
-      problem = issue.message;
-      void focusStepHeading();
+      void showDraftIssue(issue);
       return;
     }
     problem = "";
     if (addStep < 3) {
-      addStep = (addStep + 1) as 1 | 2 | 3;
+      const next = (addStep + 1) as 1 | 2 | 3;
+      addStep = next;
+      addHistory.push(next);
       void focusStepHeading();
     }
   }
@@ -450,7 +649,11 @@
   function prevAddStep() {
     problem = "";
     if (addStep > 1) {
-      addStep = (addStep - 1) as 1 | 2 | 3;
+      const target = (addStep - 1) as 1 | 2 | 3;
+      const mode = addHistory.back(target);
+      if (mode !== "history") {
+        addStep = target;
+      }
       void focusStepHeading();
     }
   }
@@ -491,9 +694,7 @@
   const saveDraft = () => {
     const issue = validateSeedDraft(3);
     if (issue) {
-      addStep = issue.step;
-      problem = issue.message;
-      void focusStepHeading();
+      void showDraftIssue(issue);
       return;
     }
 
@@ -536,7 +737,7 @@
       sourceReference: optional(sourceReference),
       sowBy: sowBy || null,
       originCountry: (
-        originCountry.trim() || (ownSavedSeed ? "GB" : "")
+        originCountry.trim() || (ownSavedSeed ? homeCountry() : "")
       ).toUpperCase(),
       supplierDocumentRef: null,
       notes: optional(notes),
@@ -560,7 +761,7 @@
     locations.find((location) => location.id === locationFilter),
   );
   describePage(() => ({
-    page: "Seed store",
+    page: i18n.m.production.seedStock.title,
     showing: seedStockShowing({
       filter,
       location: storage?.path ?? storage?.name ?? "",
@@ -569,8 +770,20 @@
   }));
 </script>
 
+{#snippet fieldProblem(field: DraftField)}
+  {#if problemField === field}
+    <p class="problem" role="alert">{problem}</p>
+  {/if}
+{/snippet}
+
 <main class="page-wide">
   {#if mode === "detail" && detail}
+    {#if problem}
+      <LoadError
+        message={problem}
+        onRetry={() => detail && void refreshDetail()}
+      />
+    {/if}
     <SeedStockDetail
       {detail}
       {initialFile}
@@ -582,10 +795,7 @@
       {onOpenLifecycle}
       {onOpenPlant}
       {onAsk}
-      onBack={() => {
-        detail = null;
-        mode = "list";
-      }}
+      onBack={() => closeToList()}
       onRefresh={refreshDetail}
       {onStartBatch}
       {onTrace}
@@ -596,20 +806,24 @@
     />
   {:else if mode === "add" && (savedId || request)}
     <div class="card stack">
-      <h1>{savedId ? "Your seed stock has been saved." : "Add seed stock"}</h1>
+      <h1>
+        {savedId
+          ? i18n.m.production.seedStock.savedHeading
+          : i18n.m.production.seedStock.addSeedPacket}
+      </h1>
       {#if busy}<p role="status">
           {savedId && kept
-            ? "The packet photo is being saved."
-            : "Please wait while we check the details."}
+            ? i18n.m.production.seedStock.savingPhotoStatus
+            : i18n.m.production.seedStock.checkingDetailsStatus}
         </p>
       {:else}
         {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
         <button onclick={finishAdd}>
           {savedId
             ? kept
-              ? "Retry photo"
-              : "Open saved seed stock"
-            : "Retry save"}
+              ? i18n.m.production.seedStock.retryPhoto
+              : i18n.m.production.seedStock.openSavedPacket
+            : i18n.m.production.seedStock.retrySave}
         </button>
         {#if savedId && kept}<button
             class="secondary"
@@ -618,17 +832,16 @@
               void finishAdd();
             }}
           >
-            Continue without the photo
+            {i18n.m.production.seedStock.continueWithoutPhoto}
           </button>{/if}
         <button
           class="secondary"
           onclick={() => {
-            mode = "list";
-            problem = "";
+            closeToList();
             void attempt(loadAll, setProblem);
           }}
         >
-          Back to seed stock
+          {i18n.m.production.seedStock.backToSeedStore}
         </button>
       {/if}
     </div>
@@ -637,28 +850,26 @@
       <div>
         <button
           type="button"
-          class="secondary inline-btn"
-          onclick={() => (mode = "list")}
+          class="secondary inline-btn detail-back"
+          onclick={() => closeToList()}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to seed stock
+          {i18n.m.production.seedStock.backToSeedStore}
         </button>
       </div>
-      <h1>Add seed stock</h1>
+      <h1>{i18n.m.production.seedStock.addSeedPacket}</h1>
       <WizardSteps
         steps={addSteps}
         current={addStep}
-        label="Add seed stock steps"
+        label={i18n.m.production.seedStock.addSteps.ariaLabel}
         {busy}
         canVisit={(target) => target < addStep}
-        onSelect={(target) => {
-          problem = "";
-          addStep = target as 1 | 2 | 3;
-          void focusStepHeading();
-        }}
+        onSelect={(target) => jumpToAddStep(target as 1 | 2 | 3)}
       />
 
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if problem && !problemField}<p class="problem" role="alert">
+          {problem}
+        </p>{/if}
 
       <form class="form-card stack" onsubmit={saveNew} novalidate>
         {#key addStep}
@@ -670,29 +881,34 @@
               <ReadLabel stock onUse={applyPacketRead} />
               {#if kept}
                 <p role="status">
-                  This photo will be saved with the seed stock.
+                  {i18n.m.production.seedStock.photoWillBeSaved}
                 </p>
                 <button
                   type="button"
                   class="secondary"
                   onclick={() => (kept = null)}
                 >
-                  Leave out the photo
+                  {i18n.m.production.seedStock.leaveOutPhoto}
                 </button>
               {/if}
               <label>
-                Description (as on the packet or invoice)
+                {i18n.m.production.seedStock.descriptionPacketLabel}
                 <input
                   bind:value={description}
+                  data-seed-field="description"
+                  aria-invalid={problemField === "description"}
+                  oninput={() => clearFieldProblem("description")}
                   required
                   maxlength="300"
-                  placeholder="Tomato Moneymaker, 250 seeds"
+                  placeholder={i18n.m.production.seedStock
+                    .descriptionPacketPlaceholder}
                 />
               </label>
+              {@render fieldProblem("description")}
               <SeedPlantPicker
                 bind:plantId
                 {plants}
-                label="Plant (optional, can be linked later)"
+                label={i18n.m.production.seedStock.plantPickerOptionalLabel}
                 disabled={busy}
                 onPlantCreated={(plant) => {
                   plants = [...plants.filter((p) => p.id !== plant.id), plant];
@@ -706,7 +922,7 @@
                     if (ownSavedSeed) {
                       supplierId = "";
                       if (!originCountry.trim()) {
-                        originCountry = "GB";
+                        originCountry = homeCountry();
                         otherCountry = false;
                       }
                       if (!numericText(costAmount)) costNothing = true;
@@ -715,19 +931,20 @@
                     }
                   }}
                 />
-                Saved from our own plants
+                {i18n.m.production.timeline.savedFromOwnPlants}
               </label>
               {#if ownSavedSeed}
-                <p class="muted">
-                  No received supplier UK Plant Passport is needed for seed
-                  saved from your own plants. If you grow plants from it to
-                  sell, follow the usual crop health checks and issue your own
-                  UK Plant Passport with country of origin GB.
-                </p>
+                {#if isOn("Passports")}
+                  <p class="muted">
+                    {i18n.m.production.seedStock.ownSavedPassportExplainer}
+                  </p>
+                {/if}
                 <label>
-                  Parent batch it was saved from (optional)
+                  {i18n.m.production.timeline.parentBatchLabel}
                   <select bind:value={parentBatchId}>
-                    <option value="">Not linked to a specific batch</option>
+                    <option value="">
+                      {i18n.m.production.timeline.parentBatchNone}
+                    </option>
                     {#each sortedParentBatches as batch (batch.id)}
                       <option value={batch.id}>
                         {parentBatchOptionLabel(batch)}
@@ -737,39 +954,50 @@
                 </label>
               {/if}
               <div class="stack tight">
-                <span class="field-label">Unit</span>
-                <div class="segmented" role="group" aria-label="Unit">
+                <span class="field-label">
+                  {i18n.m.production.timeline.unitLabel}
+                </span>
+                <div
+                  class="segmented"
+                  role="group"
+                  aria-label={i18n.m.production.timeline.unitLabel}
+                >
                   {#each seedUnits as option (option)}
                     <button
                       type="button"
                       aria-pressed={unit === option}
                       onclick={() => (unit = option)}
                     >
-                      {option}
+                      {i18n.m.production.timeline.units[option]}
                     </button>
                   {/each}
                 </div>
               </div>
               <label>
-                How much?
+                {i18n.m.production.seedStock.howMuchLabel}
                 <input
                   type="number"
                   step="any"
                   min="0.001"
                   bind:value={initialAmount}
+                  data-seed-field="amount"
+                  aria-invalid={problemField === "amount"}
+                  oninput={() => clearFieldProblem("amount")}
                   required
                 />
               </label>
+              {@render fieldProblem("amount")}
             {:else if addStep === 2}
               <p class="muted">
-                All of these are optional. Add what's on the packet, or skip
-                straight to the last step.
+                {i18n.m.production.seedStock.step2OptionalHint}
               </p>
               <div class="field-row">
                 <label>
-                  Stored in (optional)
+                  {i18n.m.production.seedStock.storedInOptional}
                   <select bind:value={locationId}>
-                    <option value="">Not set</option>
+                    <option value="">
+                      {i18n.m.production.timeline.notSet}
+                    </option>
                     {#each locations as loc (loc.id)}
                       <option value={loc.id}>{loc.path ?? loc.name}</option>
                     {/each}
@@ -777,9 +1005,11 @@
                 </label>
                 {#if !ownSavedSeed}
                   <label>
-                    Supplier (optional)
+                    {i18n.m.production.seedStock.supplierOptional}
                     <select bind:value={supplierId}>
-                      <option value="">Not listed</option>
+                      <option value="">
+                        {i18n.m.production.timeline.notListed}
+                      </option>
                       {#each suppliers as sup (sup.id)}
                         <option value={sup.id}>{sup.name}</option>
                       {/each}
@@ -789,85 +1019,116 @@
               </div>
               <div class="field-row">
                 <label>
-                  Seeds per packet (optional)
-                  <input type="number" min="1" bind:value={seedsPerPacket} />
+                  {i18n.m.production.seedStock.seedsPerPacketOptional}
+                  <input
+                    type="number"
+                    min="1"
+                    bind:value={seedsPerPacket}
+                    data-seed-field="seeds"
+                    aria-invalid={problemField === "seeds"}
+                    oninput={() => clearFieldProblem("seeds")}
+                  />
                 </label>
                 <label>
-                  Packet says (optional)
+                  {i18n.m.production.seedStock.packetSaysOptional}
                   <input
                     bind:value={packetSays}
                     maxlength="200"
-                    placeholder="approx. 250 seeds"
+                    placeholder={i18n.m.production.seedStock
+                      .packetSaysPlaceholder}
                   />
                 </label>
               </div>
+              {@render fieldProblem("seeds")}
               <label>
-                Lot or reference (optional)
+                {i18n.m.production.seedStock.lotOptional}
                 <input
                   bind:value={sourceReference}
                   maxlength="200"
-                  placeholder="The lot or batch number on the packet"
+                  placeholder={i18n.m.production.seedStock.lotPlaceholder}
                   aria-describedby="seed-lot-note"
                 />
               </label>
               <p class="muted seed-lot-note" id="seed-lot-note">
-                The lot number printed on the packet lets you trace seed that
-                didn't come with a plant passport.
+                {i18n.m.production.seedStock.lotHelpNote}
               </p>
             {:else}
               <label>
-                Country of origin
+                {i18n.m.production.timeline.countryOfOriginLabel}
                 <select
+                  data-seed-field={otherCountry ? undefined : "origin"}
+                  aria-invalid={problemField === "origin" && !otherCountry}
                   value={otherCountry
                     ? "other"
                     : originCountries.some(
                           (country) => country.code === originCountry,
                         )
                       ? originCountry
-                      : "other"}
+                      : originCountry
+                        ? "other"
+                        : ""}
                   onchange={(event) => {
                     const chosen = event.currentTarget.value;
                     otherCountry = chosen === "other";
                     originCountry = chosen === "other" ? "" : chosen;
+                    clearFieldProblem("origin");
                   }}
                 >
+                  {#if !originCountry && !otherCountry}
+                    <option value="">
+                      {i18n.m.work.startBatch.choosePlaceholder}
+                    </option>
+                  {/if}
                   {#each originCountries as country (country.code)}
                     <option value={country.code}>{country.name}</option>
                   {/each}
-                  <option value="other">Somewhere else…</option>
+                  <option value="other">
+                    {i18n.m.production.timeline.somewhereElse}
+                  </option>
                 </select>
               </label>
+              <p class="muted">
+                {i18n.m.production.seedStock.originHelpNote}
+              </p>
               {#if otherCountry}
                 <label>
-                  Two-letter country code, as on the passport
+                  {i18n.m.production.seedStock.twoLetterPassportCode}
                   <input
                     bind:value={originCountry}
+                    data-seed-field="origin"
+                    aria-invalid={problemField === "origin"}
+                    oninput={() => clearFieldProblem("origin")}
                     maxlength="2"
                     autocapitalize="characters"
                   />
                 </label>
               {/if}
+              {@render fieldProblem("origin")}
               <SowByPicker bind:value={sowBy} />
               {#if isOwner && isOn("Costs")}
                 <div class="field-row">
                   <label>
-                    Cost paid (£, optional)
+                    {i18n.m.production.seedStock.costPaidOptional}
                     <input
                       type="number"
                       step="0.01"
                       min="0.01"
                       bind:value={costAmount}
+                      data-seed-field="cost"
+                      aria-invalid={problemField === "cost"}
+                      oninput={() => clearFieldProblem("cost")}
                       disabled={costNothing}
                     />
                   </label>
                   <label class="tick">
                     <input type="checkbox" bind:checked={costNothing} />
-                    It cost nothing (own seed or gift)
+                    {i18n.m.production.seedStock.costNothingCheckbox}
                   </label>
                 </div>
+                {@render fieldProblem("cost")}
               {/if}
               <label>
-                Notes (optional)
+                {i18n.m.production.seedStock.notesOptional}
                 <textarea bind:value={notes} rows="2" maxlength="1000"
                 ></textarea>
               </label>
@@ -875,196 +1136,243 @@
           </div>
         {/key}
 
-        <div class="row">
-          {#if addStep > 1}
-            <button
-              type="button"
-              class="secondary"
-              disabled={busy}
-              onclick={prevAddStep}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              Back
-            </button>
-          {/if}
-          {#if addStep < 3}
-            <button type="submit" disabled={busy}>
-              Next
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-            {#if step1Ready}
+        <FormFooter
+          backLabel={addStep > 1 ? i18n.m.common.back : ""}
+          onBack={addStep > 1 ? prevAddStep : undefined}
+          backDisabled={busy}
+          cancelLabel={i18n.m.common.cancel}
+          onCancel={() => closeToList()}
+          cancelDisabled={busy}
+          primaryLabel={addStep < 3
+            ? i18n.m.common.next
+            : i18n.m.production.seedStock.saveSeedPacket}
+          primaryType="submit"
+          primaryDisabled={busy}
+        >
+          {#snippet extra()}
+            {#if addStep < 3 && step1Ready}
               <button
                 type="button"
                 class="secondary"
                 disabled={busy}
                 onclick={saveDraft}
               >
-                Skip details and save
+                {i18n.m.production.seedStock.skipDetailsAndSave}
               </button>
             {/if}
-          {:else}
-            <button type="submit" disabled={busy}>Save seed stock</button>
-          {/if}
-        </div>
+          {/snippet}
+        </FormFooter>
       </form>
     </div>
   {:else}
-    <div class="seed-head">
-      <h1>Seed stock</h1>
-      <button type="button" class="inline-btn" onclick={startAdd}>
-        <Plus size={18} aria-hidden="true" />
-        Add seed stock
-      </button>
-    </div>
+    <PageHeader
+      title={i18n.m.production.seedStock.title}
+      actionLabel={!loader.failed
+        ? i18n.m.production.seedStock.addSeedPacket
+        : ""}
+      actionDisabled={!loader.loaded}
+      onAction={() => startAdd()}
+    />
     <HubNav page="seed-stock" />
-    {#if uncounted && nav && isOwner}
-      <div>
-        <button class="link-button" onclick={() => nav.open("consumables")}>
-          <Package size={16} aria-hidden="true" />
-          {uncounted === 1
-            ? "1 consumable needs a count"
-            : `${uncounted} consumables need a count`}
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      </div>
-    {/if}
-
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-    {#if notice}<p class="card done" role="status">{notice}</p>{/if}
-    <div class="card toolbar">
-      <div class="search-field">
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Search seed stock"
-          bind:value={query}
-          oninput={() => (selected = [])}
-          placeholder="Search plant, variety, supplier or lot"
-        />
-      </div>
-
-      <div class="filter-pills" role="group" aria-label="Filter seed stock">
-        <button
-          type="button"
-          class={filter === "in-stock" ? "" : "secondary"}
-          aria-pressed={filter === "in-stock"}
-          onclick={() => showFilter("in-stock")}
-        >
-          In stock ({inStockCount})
-        </button>
-        <button
-          type="button"
-          class={filter === "needs-checking" ? "" : "secondary"}
-          aria-pressed={filter === "needs-checking"}
-          onclick={() => showFilter("needs-checking")}
-          use:tooltip={helpCopy.seedStock.needsChecking}
-        >
-          Needs checking ({checkingCount})
-        </button>
-        <button
-          type="button"
-          class={filter === "finished" ? "" : "secondary"}
-          aria-pressed={filter === "finished"}
-          onclick={() => showFilter("finished")}
-        >
-          Finished ({finishedCount})
-        </button>
-      </div>
-
-      {#if locations.length > 0}
-        <label class="place-filter">
-          <span class="visually-hidden">Filter by storage place</span>
-          <select bind:value={locationFilter} onchange={() => (selected = [])}>
-            <option value="">All places</option>
-            {#each locations as loc (loc.id)}
-              <option value={loc.id}>{loc.path ?? loc.name}</option>
-            {/each}
-          </select>
-        </label>
+    {#if loader.loading}
+      <Loading text={i18n.m.production.seedStock.loading} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void loadAll(true)} />
+    {:else}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void loadAll()} />
       {/if}
-    </div>
-
-    <div class="options">
-      <label class="grouping">
-        Group by
-        <select
-          value={by}
-          onchange={(e) => {
-            preference = e.currentTarget.value as SeedGrouping;
-            saveSeedPreference("group", preference);
-          }}
-        >
-          {#each groupChoices as option (option)}<option value={option}>
-              {option}
-            </option>{/each}
-        </select>
-      </label>
-      <div class="segmented" role="group" aria-label="Layout">
-        {#each productionLayouts.filter((o) => o.layout !== "table") as option (option.layout)}
-          <button
-            type="button"
-            aria-pressed={cards === (option.layout === "cards")}
-            onclick={() => {
-              cards = option.layout === "cards";
-              saveSeedPreference("layout", option.layout);
-            }}
-          >
-            {option.label}
+      {#if lookupsFailed.length > 0}
+        {@const missingText = listWords(
+          lookupsFailed.map((key) => i18n.m.production.seedStock.lookups[key]),
+        )}
+        <LoadError
+          message={i18n.t(i18n.m.production.seedStock.lookups.loadFailed, {
+            missing: `${missingText[0].toUpperCase()}${missingText.slice(1)}`,
+          })}
+          onRetry={() => void loadAll()}
+        />
+      {/if}
+      {#if uncounted && nav && isOwner}
+        <div>
+          <button class="link-button" onclick={() => nav.open("consumables")}>
+            <Package size={16} aria-hidden="true" />
+            {i18n.plural(
+              i18n.m.production.seedStock.consumablesNeedCount,
+              uncounted,
+            )}
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
-        {/each}
-      </div>
-      <HelpTip topic="the Seed stock list" text={helpCopy.seedStock.layout} />
-    </div>
-    {#if chosen.length}
-      <div class="card options selection">
-        <button class="inline-btn" onclick={() => (moving = chosen)}>
-          Put away ({chosen.length})
-        </button>
-        <button class="secondary inline-btn" onclick={() => (selected = [])}>
-          Clear selection
-        </button>
-      </div>
-    {/if}
-    {#if moving.length}
-      <SeedPutAway
-        items={moving}
-        {locations}
-        canManage={isOwner}
-        onCancel={() => (moving = [])}
-        onSaved={moved}
-        onPlaces={(places) => (locations = seedPlaces(places))}
-      />
-    {/if}
-    {#if visible.length === 0}
-      <div class="card empty-state stack tight">
-        <p class="muted">
+        </div>
+      {/if}
+
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+      {#if notice}<p class="card done" role="status">{notice}</p>{/if}
+      <ListToolbar
+        bind:query
+        searchLabel={i18n.m.production.seedStock.searchLabel}
+        searchPlaceholder={i18n.m.production.seedStock.searchPlaceholder}
+        activeFilterCount={activeFilters}
+      >
+        {#snippet filters()}
+          <div
+            class="filter-pills"
+            role="group"
+            aria-label={i18n.m.production.seedStock.filterGroupLabel}
+          >
+            <button
+              type="button"
+              class={filter === "in-stock" ? "" : "secondary"}
+              aria-pressed={filter === "in-stock"}
+              onclick={() => showFilter("in-stock")}
+            >
+              {i18n.t(i18n.m.production.seedStock.filterInStock, {
+                count: inStockCount,
+              })}
+            </button>
+            <button
+              type="button"
+              class={filter === "needs-checking" ? "" : "secondary"}
+              aria-pressed={filter === "needs-checking"}
+              onclick={() => showFilter("needs-checking")}
+            >
+              {i18n.t(i18n.m.production.seedStock.filterNeedsChecking, {
+                count: checkingCount,
+              })}
+            </button>
+            <button
+              type="button"
+              class={filter === "finished" ? "" : "secondary"}
+              aria-pressed={filter === "finished"}
+              onclick={() => showFilter("finished")}
+            >
+              {i18n.t(i18n.m.production.seedStock.filterFinished, {
+                count: finishedCount,
+              })}
+            </button>
+          </div>
+
+          {#if locations.length > 0}
+            <label class="place-filter">
+              <span class="visually-hidden">
+                {i18n.m.production.seedStock.filterPlaceLabel}
+              </span>
+              <select
+                bind:value={locationFilter}
+                onchange={() => (selected = [])}
+              >
+                <option value="">
+                  {i18n.m.production.lifecycles.allPlaces}
+                </option>
+                {#each locations as loc (loc.id)}
+                  <option value={loc.id}>{loc.path ?? loc.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+
+          <div class="options">
+            <label class="grouping">
+              {i18n.m.production.seedStock.groupByLabel}
+              <select
+                value={by}
+                onchange={(e) => {
+                  preference = e.currentTarget.value as SeedGrouping;
+                  saveSeedPreference("group", preference);
+                }}
+              >
+                {#each groupChoices as option (option)}<option value={option}>
+                    {seedGroupLabel(option)}
+                  </option>{/each}
+              </select>
+            </label>
+            <div
+              class="segmented"
+              role="group"
+              aria-label={i18n.m.production.lifecycles.layoutGroupLabel}
+            >
+              {#each productionLayouts.filter((o) => o.layout !== "table") as option (option.layout)}
+                <button
+                  type="button"
+                  aria-pressed={cards === (option.layout === "cards")}
+                  onclick={() => {
+                    cards = option.layout === "cards";
+                    saveSeedPreference("layout", option.layout);
+                  }}
+                >
+                  {option.label}
+                </button>
+              {/each}
+            </div>
+            <HelpTip
+              topic={i18n.m.production.seedStock.layoutHelpTopic}
+              text={helpCopy.seedStock.layout}
+            />
+          </div>
+        {/snippet}
+      </ListToolbar>
+      {#if filter === "needs-checking"}
+        <p class="muted">{helpCopy.seedStock.needsChecking}</p>
+      {/if}
+      {#if chosen.length}
+        <div class="card options selection">
+          <button class="inline-btn" onclick={() => (moving = chosen)}>
+            {i18n.t(i18n.m.production.seedStock.putAwayCount, {
+              count: chosen.length,
+            })}
+          </button>
+          <button class="secondary inline-btn" onclick={() => (selected = [])}>
+            {i18n.m.production.seedStock.clearSelection}
+          </button>
+        </div>
+      {/if}
+      {#if moving.length}
+        <SeedPutAway
+          items={moving}
+          {locations}
+          canManage={isOwner}
+          onCancel={() => (moving = [])}
+          onSaved={moved}
+          onPlaces={(places) => (locations = seedPlaces(places))}
+        />
+      {/if}
+      {#if visible.length === 0}
+        <p class="note-empty muted">
           {#if items.length === 0}
-            There is no seed in stock yet. Seed lines saved on Purchases appear
-            here automatically, or you can add packets by hand.
+            {i18n.m.production.seedStock.emptyNone}
           {:else}
-            No seed stock matches those filters.
+            {i18n.m.production.seedStock.emptyFiltered}
           {/if}
         </p>
-      </div>
-    {:else}
-      <SeedRows
-        items={visible}
-        {locations}
-        {plants}
-        {by}
-        {cards}
-        {todayIso}
-        bind:selected
-        {onStartBatch}
-        {onOpenPlant}
-        {onOpenLifecycle}
-        onDetail={(id, file) => attempt(() => openDetail(id, file), setProblem)}
-        onPutAway={(item) => (moving = [item])}
-      />
+      {:else}
+        <SeedRows
+          items={pagedVisible}
+          {locations}
+          {plants}
+          {by}
+          {cards}
+          {todayIso}
+          bind:selected
+          {onStartBatch}
+          {onOpenPlant}
+          {onOpenLifecycle}
+          onDetail={(id, file) =>
+            attempt(() => openDetail(id, file), setProblem)}
+          onPutAway={(item) => (moving = [item])}
+        />
+        <ShowMore
+          total={visible.length}
+          shown={pagedVisible.length}
+          noun={i18n.m.production.seedStock.entriesNoun}
+          onMore={() => (shownCount += 25)}
+        />
+      {/if}
     {/if}
 
-    <button class="back mobile-only" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   {/if}
 </main>
 
@@ -1077,76 +1385,9 @@
     max-width: var(--page-focused);
   }
 
-  .seed-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1rem;
-    align-items: flex-start;
-    justify-content: space-between;
-  }
-
-  .seed-head > h1 {
-    flex: 1 1 14rem;
-    min-width: 0;
-  }
-
   .inline-btn,
-  .filter-pills button,
-  .row button {
+  .filter-pills button {
     width: auto;
-  }
-
-  .toolbar {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: center;
-  }
-
-  .search-field {
-    flex: 1 1 16rem;
-    min-width: 0;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 2.75rem;
-    padding: 0 0.85rem;
-    border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
-    border-radius: var(--radius);
-    background: var(--surface);
-    transition:
-      border-color 0.12s ease,
-      box-shadow 0.12s ease;
-  }
-
-  .search-field :global(svg) {
-    flex: none;
-    color: var(--muted);
-    pointer-events: none;
-  }
-
-  .search-field:focus-within {
-    border-color: var(--accent);
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .search-field input {
-    flex: 1 1 auto;
-    width: 100%;
-    min-width: 0;
-    min-height: 2.55rem;
-    padding: 0.4rem 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .search-field input:focus,
-  .search-field input:focus-visible {
-    outline: none;
   }
 
   .filter-pills {
@@ -1180,10 +1421,10 @@
 
   .filter-pills button[aria-pressed="true"],
   .filter-pills button[aria-pressed="true"]:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
-    background: var(--surface);
+    border-color: var(--accent);
+    background: var(--accent);
     box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
-    color: var(--text);
+    color: var(--on-accent);
     font-weight: 700;
   }
 
@@ -1221,9 +1462,6 @@
     width: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .row {
-    flex-wrap: wrap;
-  }
   @container page (max-width:32rem) {
     .filter-pills {
       width: 100%;
@@ -1245,11 +1483,5 @@
     .field-row {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
-
-  .empty-state {
-    padding: 2rem 1.25rem;
-    text-align: center;
-    align-items: center;
   }
 </style>

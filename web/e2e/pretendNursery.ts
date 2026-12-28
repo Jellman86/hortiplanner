@@ -184,6 +184,7 @@ export async function pretendNursery(
         isTeam: false,
       },
       "/api/bench/people": null,
+      "/api/getting-started": { dismissed: true, steps: null },
       "/api/backups/status": { known: true, healthy: true },
       "/api/assistant/status": { canAsk: false, setUp: false },
       "/api/settings/features": allFeatures.map((feature) => ({

@@ -1,34 +1,42 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileDown from "@lucide/svelte/icons/file-down";
-  import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
-  import { onMount } from "svelte";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { dayLabel } from "../../lib/dates";
-  import { isoDay } from "../../lib/days";
+  import { isoDay, longDay } from "../../lib/days";
   import { isOn } from "../../lib/features.svelte";
+  import { reveal } from "../../lib/reveal";
   import {
     buildLedgerSeries,
     defaultVatMode,
+    exportRangeChoices,
     formatMonthLong,
     formatMonthShort,
+    moneyExportRange,
     periodChoices,
+    incomeLoggedLabel,
     periodSummaryLabel,
+    spendingLoggedLabel,
     signedMoney,
     summaryOwed,
-    unpaidBillsLabel,
-    unpaidInvoicesLabel,
     vatChoices,
     vatModeSentence,
     type LedgerMonthRow,
+    type MoneyExportRange,
     type MoneyPeriod,
     type VatMode,
   } from "../../lib/money";
   import type { Column } from "../../lib/table";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { money } from "../../lib/work";
   import { aboutMoney, type AskAbout } from "../../lib/assistant.svelte";
@@ -36,27 +44,44 @@
   import BarList from "../BarList.svelte";
   import DataTable from "../DataTable.svelte";
   import DayPicker from "../DayPicker.svelte";
+  import FormFooter from "../FormFooter.svelte";
   import HelpTip from "../HelpTip.svelte";
   import HubNav from "../HubNav.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
   import SeasonalCashChart from "./SeasonalCashChart.svelte";
+  import { formatPercent, i18n } from "../../lib/i18n";
 
   let {
+    startNew = false,
     onBack,
     onAsk,
+    onOpenUnpaidPurchases,
+    onOpenUnpaidInvoices,
   }: {
+    /** Opened from + New, so the form for a day's takings is ready. */
+    startNew?: boolean;
     onBack: () => void;
     onAsk?: (about: AskAbout) => void;
+    onOpenUnpaidPurchases?: () => void;
+    onOpenUnpaidInvoices?: () => void;
   } = $props();
 
   const today = () => isoDay(new Date());
 
+  const loader = createLoader(
+    i18n.m.money.money.moneyFiguresCouldntBeLoadedJust,
+  );
   let takings = $state<Schemas["TakingResponse"][]>([]);
   let summary = $state<Schemas["MoneySummary"] | null>(null);
   let period = $state<MoneyPeriod>("12m");
+  let exportRange = $state<MoneyExportRange>("all");
   let vatMode = $state<VatMode>("inc");
   let vatModeChosen = $state(false);
   let showAllMonths = $state(false);
-  let takingFormOpen = $state(false);
+  let takingsShown = $state(25);
+  let takingFormOpen = $state(untrack(() => startNew));
+  let addButton = $state<HTMLButtonElement | null>(null);
   let takenOn = $state(today());
   let amount = $state("");
   let notes = $state("");
@@ -65,29 +90,47 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    const [takingsRes, summaryRes] = await Promise.all([
-      api.GET("/api/money/takings"),
-      api.GET("/api/money/summary"),
-    ]);
-    takings = takingsRes.data ?? [];
-    const nextSummary = summaryRes.data ?? null;
-    if (nextSummary && !vatModeChosen) {
-      vatMode = defaultVatMode(nextSummary.vatRegistered);
-    }
-    summary = nextSummary;
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [takingsRes, summaryRes] = await Promise.all([
+          api.GET("/api/money/takings"),
+          api.GET("/api/money/summary"),
+        ]);
+        takings = expectLoaded(
+          takingsRes,
+          i18n.m.money.money.moneyFiguresCouldntBeLoadedJust,
+        );
+        const nextSummary = expectLoaded(
+          summaryRes,
+          i18n.m.money.money.moneyFiguresCouldntBeLoadedJust,
+        );
+        if (!vatModeChosen) {
+          vatMode = defaultVatMode(nextSummary.vatRegistered);
+        }
+        summary = nextSummary;
+      },
+      { reset },
+    );
   }
 
-  onMount(() => attempt(load, setProblem));
+  onMount(() => void load());
 
-  function toggleTakingForm() {
-    takingFormOpen = !takingFormOpen;
+  function openTakingForm() {
+    if (takingFormOpen) return;
+    takingFormOpen = true;
     formProblem = "";
+    saved = null;
   }
 
   function closeTakingForm() {
     takingFormOpen = false;
     formProblem = "";
+    void tick().then(() => {
+      if (addButton?.isConnected && !addButton.hasAttribute("aria-hidden")) {
+        addButton.focus();
+      }
+    });
   }
 
   function choosePeriod(next: MoneyPeriod) {
@@ -100,13 +143,38 @@
     vatModeChosen = true;
   }
 
+  // What was just saved, said beside where the form was, as the list it joins is far down the page.
+  let saved = $state<{ id: string; day: string; amount: number } | null>(null);
+  let undoing = $state(false);
+
+  const undoSaved = () =>
+    attempt(async () => {
+      if (!saved || undoing) return;
+      undoing = true;
+      problem = "";
+      try {
+        const { response } = await api.POST("/api/money/takings/{id}/void", {
+          params: { path: { id: saved.id } },
+        });
+        if (!response.ok) {
+          problem = i18n.m.money.money.thoseTakingsCouldntBeVoidedJust;
+          return;
+        }
+        saved = null;
+        await load();
+      } finally {
+        undoing = false;
+      }
+    }, setProblem);
+
   const save = (event: SubmitEvent) => {
     event.preventDefault();
     formProblem = "";
+    const entry = { day: takenOn, amount: Number(amount) };
 
     return attempt(
       async () => {
-        const { response } = await api.POST("/api/money/takings", {
+        const { data, response } = await api.POST("/api/money/takings", {
           body: { takenOn, amount: Number(amount), notes: notes || null },
         });
 
@@ -115,12 +183,13 @@
           notes = "";
           takingFormOpen = false;
           formProblem = "";
+          saved = data ? { id: data.id, ...entry } : null;
           await load();
         } else {
           formProblem =
             response.status === 409
-              ? "Takings are already entered for that day. Void them first if you need to enter them again."
-              : "Please check the date and amount.";
+              ? i18n.m.money.money.takingsAreAlreadyEnteredForThat
+              : i18n.m.money.money.pleaseCheckTheDateAndAmount;
         }
       },
       (message) => (formProblem = message),
@@ -129,57 +198,80 @@
 
   type Taking = Schemas["TakingResponse"];
 
+  const exportLink = $derived(moneyExportRange(exportRange));
+  const rolling12Income = $derived(Number(summary?.rolling12MonthsIncome ?? 0));
+  const vatThresholdLevel = $derived(summary?.vatThresholdLevel ?? "None");
   const ledger = $derived(buildLedgerSeries(summary, period, vatMode));
   const owed = $derived(summaryOwed(summary));
   const ledgerRowsDesc = $derived([...ledger.rows].reverse());
   const visibleLedgerRows = $derived(
     showAllMonths ? ledgerRowsDesc : ledgerRowsDesc.slice(0, 6),
   );
+  const visibleTakings = $derived(takings.slice(0, takingsShown));
   const showSpendingMix = $derived(
     isOn("Purchases") && ledger.spendingMix.length > 0,
   );
 
   const takingColumns: Column<Taking>[] = [
     {
-      label: "Day",
+      get label() {
+        return i18n.m.money.money.day;
+      },
       value: (taking) => taking.takenOn,
       text: (taking) => dayLabel(taking.takenOn),
     },
     {
-      label: "Taken",
+      get label() {
+        return i18n.m.money.money.taken;
+      },
       value: (taking) => Number(taking.amount),
       text: (taking) => money(Number(taking.amount)),
       numeric: true,
     },
-    { label: "Notes", value: (taking) => taking.notes ?? "" },
+    {
+      get label() {
+        return i18n.m.money.money.notes;
+      },
+      value: (taking) => taking.notes ?? "",
+    },
   ];
 
   const monthColumns: Column<LedgerMonthRow>[] = [
     {
-      label: "Month",
+      get label() {
+        return i18n.m.money.money.month;
+      },
       value: (row) => row.month,
       text: (row) => formatMonthShort(row.month),
     },
     {
-      label: "Income",
+      get label() {
+        return i18n.m.money.money.income;
+      },
       value: (row) => row.income,
       text: (row) => money(row.income),
       numeric: true,
     },
     {
-      label: "Spending",
+      get label() {
+        return i18n.m.money.money.spending;
+      },
       value: (row) => row.spending,
       text: (row) => money(row.spending),
       numeric: true,
     },
     {
-      label: "Difference",
+      get label() {
+        return i18n.m.money.money.difference;
+      },
       value: (row) => row.difference,
       text: (row) => signedMoney(row.difference),
       numeric: true,
     },
     {
-      label: "Running net",
+      get label() {
+        return i18n.m.money.money.runningTotal;
+      },
       value: (row) => row.runningNet,
       text: (row) => signedMoney(row.runningNet),
       numeric: true,
@@ -188,329 +280,536 @@
   ];
 
   const voidTaking = (taking: Schemas["TakingResponse"]) => {
-    if (!confirm(`Void the takings for ${dayLabel(taking.takenOn)}?`)) {
+    if (
+      !confirm(
+        i18n.t(i18n.m.money.money.voidTheTakingsFor, {
+          takenOn: dayLabel(taking.takenOn),
+        }),
+      )
+    ) {
       return;
     }
 
     return attempt(async () => {
-      await api.POST("/api/money/takings/{id}/void", {
+      problem = "";
+      const { response } = await api.POST("/api/money/takings/{id}/void", {
         params: { path: { id: taking.id } },
       });
+      if (!response.ok) {
+        problem = i18n.m.money.money.thoseTakingsCouldntBeVoidedJust;
+        return;
+      }
+      if (saved?.id === taking.id) saved = null;
       await load();
     }, setProblem);
   };
   const subject = $derived(aboutMoney());
-  describePage(() => ({ page: "Money", about: subject, showing: null }));
+  describePage(() => ({
+    page: i18n.m.nav.pages.money,
+    about: subject,
+    showing: null,
+  }));
 </script>
 
 {#snippet takingActions(taking: Taking)}
-  <button class="link-button danger-link" onclick={() => voidTaking(taking)}>
-    <Trash2 size={16} aria-hidden="true" />Void
+  <button
+    type="button"
+    class="secondary destructive void-taking-btn"
+    aria-label={i18n.t(i18n.m.money.money.voidTheTakingsFor2, {
+      takenOn: dayLabel(taking.takenOn),
+    })}
+    onclick={() => voidTaking(taking)}
+  >
+    <Trash2 size={16} aria-hidden="true" />{i18n.m.money.money.void}
   </button>
 {/snippet}
 
-<main>
-  <h1>Money</h1>
+<main class="page-wide">
+  <PageHeader
+    title={i18n.m.money.money.money}
+    helpTopic={i18n.m.money.money.moneyFigures}
+    helpText={i18n.m.money.money.salesAndSpendingUseTheDates}
+    actionLabel={!loader.failed ? i18n.m.money.money.addADaysTakings : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={takingFormOpen}
+    actionExpanded={takingFormOpen}
+    bind:actionEl={addButton}
+    onAction={openTakingForm}
+  >
+    {#snippet extra()}
+      <AskAboutButton about={subject} {onAsk} />
+    {/snippet}
+  </PageHeader>
   <HubNav page="money" />
 
-  <div class="money-toolbar">
-    <p class="muted money-subtitle">
-      Sales and purchases use the dates on invoices, credit notes and till
-      records. Payment dates can differ.
-    </p>
-    <div class="money-toolbar-actions">
-      <AskAboutButton about={subject} {onAsk} />
-      <button
-        type="button"
-        aria-expanded={takingFormOpen}
-        onclick={toggleTakingForm}
-        use:tooltip={helpCopy.money.addTakings}
+  {#if loader.loading}
+    <Loading text={i18n.m.money.moneyFigures.workingOutTheFigures} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if takingFormOpen}
+      <section
+        class="card stack taking-drawer"
+        aria-label={i18n.m.money.money.addADaysTakings}
       >
-        <Plus size={16} aria-hidden="true" />
-        Add a day's takings
-      </button>
-      <a
-        class="button secondary"
-        href="/api/money/export.csv"
-        download
-        use:tooltip={helpCopy.money.exportCsv}
-      >
-        <FileDown size={16} aria-hidden="true" /> Download the takings and spending
-        for the accountant (CSV)
-      </a>
-    </div>
-  </div>
-
-  {#if takingFormOpen}
-    <section class="card stack taking-drawer" aria-label="Add a day's takings">
-      <form class="stack" onsubmit={save}>
-        <h2 class="form-heading">Add a day's takings</h2>
-        <DayPicker bind:value={takenOn} label="Date" />
-        <label>
-          Amount taken (£) <input
-            bind:value={amount}
-            inputmode="decimal"
-            required
+        <form class="stack" onsubmit={save}>
+          <h2 class="form-heading">{i18n.m.money.money.addADaysTakings}</h2>
+          <p class="muted">{helpCopy.money.addTakings}</p>
+          <DayPicker bind:value={takenOn} label={i18n.m.money.money.date} />
+          <label>
+            {i18n.m.money.money.amountTaken}
+            <input bind:value={amount} inputmode="decimal" required />
+          </label>
+          <label>{i18n.m.money.money.notes} <input bind:value={notes} /></label>
+          <FormFooter
+            primaryLabel={i18n.m.money.money.saveTakings}
+            primaryType="submit"
+            cancelLabel={i18n.m.common.cancel}
+            onCancel={closeTakingForm}
+            problem={formProblem}
+            quiet
           />
-        </label>
-        <label>Notes <input bind:value={notes} /></label>
-        {#if formProblem}<p class="problem" role="alert">{formProblem}</p>{/if}
-        <div class="row form-actions">
-          <button type="submit">Save takings</button>
-          <button type="button" class="secondary" onclick={closeTakingForm}>
-            <X size={16} aria-hidden="true" />
-            Cancel
-          </button>
-        </div>
-      </form>
-    </section>
-  {/if}
-
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-  {#if !summary && !problem}
-    <p class="muted" role="status">Working out the figures…</p>
-  {/if}
-
-  {#if summary}
-    <section
-      class="stack ledger-controls-wrap"
-      aria-label="Ledger view options"
-    >
-      <div class="ledger-controls">
-        <div class="control-group">
-          <p class="control-label" id="ledger-period-label">Months to show</p>
-          <div
-            class="segmented"
-            role="group"
-            aria-labelledby="ledger-period-label"
-          >
-            {#each periodChoices as choice (choice.value)}
-              <button
-                type="button"
-                class={period === choice.value ? "" : "secondary"}
-                aria-pressed={period === choice.value}
-                onclick={() => choosePeriod(choice.value)}
-              >
-                {choice.label}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div class="control-group">
-          <div class="label-with-help">
-            <p class="control-label" id="ledger-vat-label">VAT on figures</p>
-            <HelpTip topic="VAT on figures" text={helpCopy.money.vatToggle} />
-          </div>
-          <div
-            class="segmented two"
-            role="group"
-            aria-labelledby="ledger-vat-label"
-          >
-            {#each vatChoices as choice (choice.value)}
-              <button
-                type="button"
-                class={vatMode === choice.value ? "" : "secondary"}
-                aria-pressed={vatMode === choice.value}
-                onclick={() => chooseVatMode(choice.value)}
-              >
-                {choice.label}
-              </button>
-            {/each}
-          </div>
-        </div>
-      </div>
-
-      <p class="muted ledger-vat-note">
-        {vatModeSentence(owed.vatRegistered, vatMode)}
-        Current unpaid balances include VAT and cover all dates.
-      </p>
-    </section>
-
-    <div class="stat-tiles money-kpis">
-      <div class="stat-tile">
-        <strong>{money(ledger.totalIncome)}</strong>
-        <span>Income logged ({periodSummaryLabel(period).toLowerCase()})</span>
-      </div>
-      {#if isOn("Purchases")}
-        <div class="stat-tile">
-          <strong>{money(ledger.totalSpending)}</strong>
-          <span>
-            Spending logged ({periodSummaryLabel(period).toLowerCase()})
-          </span>
-        </div>
-        <div class="stat-tile">
-          <strong>{money(owed.owedToSuppliers)}</strong>
-          <span>
-            Still owed to suppliers ({unpaidBillsLabel(
-              owed.unpaidPurchases,
-            ).toLowerCase()})
-          </span>
-        </div>
-      {/if}
-      {#if isOn("Invoices")}
-        <div class="stat-tile">
-          <strong>{money(owed.owedByCustomers)}</strong>
-          <span>
-            Still owed by customers ({unpaidInvoicesLabel(
-              owed.unpaidInvoices,
-            ).toLowerCase()})
-          </span>
-        </div>
-      {/if}
-    </div>
-
-    {#if isOn("Purchases") && !summary.countsNotForNursery && Number(summary.notForNurseryLeftOut) > 0}
-      <p class="muted not-for-nursery-note">
-        {money(
-          vatMode === "ex"
-            ? Number(summary.notForNurseryLeftOutNet)
-            : Number(summary.notForNurseryLeftOut),
-        )} of items marked as not for the nursery is left out of spending. You can
-        count it in Nursery details.
-      </p>
+        </form>
+      </section>
     {/if}
 
-    <SeasonalCashChart
-      series={ledger}
-      periodLabel={periodSummaryLabel(period)}
-      vatLabel={vatMode === "ex" ? "Excluding VAT" : "Including VAT"}
-    />
+    {#if saved}
+      <div class="card done row" role="status" use:reveal={saved.id}>
+        <strong class="grow">
+          {i18n.t(i18n.m.money.money.takingsSaved, {
+            amount: money(saved.amount),
+            day: longDay(saved.day),
+          })}
+        </strong>
+        <button
+          type="button"
+          class="secondary"
+          disabled={undoing}
+          onclick={undoSaved}
+        >
+          <Undo2 size={16} aria-hidden="true" />
+          {i18n.m.common.undo}
+        </button>
+      </div>
+    {/if}
 
-    {#if showSpendingMix || ledgerRowsDesc.length > 0}
-      <div class="money-analytics">
-        {#if showSpendingMix}
-          <section class="card stack spending-mix">
-            <div class="heading-with-help">
-              <h2>Where the money went</h2>
-              <HelpTip
-                topic="spending categories"
-                text={helpCopy.money.spendingMix}
-              />
-            </div>
-            <p class="muted">
-              How spending in this period was split across what you bought.
-            </p>
-            <BarList
-              caption="Spending by what was bought"
-              series={3}
-              rows={ledger.spendingMix.map((item) => ({
-                label: item.label,
-                value: item.amount,
-                text: `${money(item.amount)} (${item.percentage}%)`,
-              }))}
-            />
-          </section>
-        {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-        {#if ledgerRowsDesc.length > 0}
-          <section class="card stack ledger-monthly-card">
-            <h2>Monthly ledger</h2>
-            <!-- On a phone, one card with a row for each month. -->
-            <ul class="narrow-only takings-list ledger-mobile-list" role="list">
-              {#each visibleLedgerRows as row (row.month)}
-                <li>
-                  <div class="stack tight month-row-main">
-                    <strong>{formatMonthLong(row.month)}</strong>
-                    <span class="muted month-meta">
-                      Income: {money(row.income)} · Spending: {money(
-                        row.spending,
-                      )}
-                    </span>
-                  </div>
-                  <div class="stack tight month-figures">
-                    <span class="muted">
-                      Difference: {signedMoney(row.difference)}
-                    </span>
-                    <strong>Net: {signedMoney(row.runningNet)}</strong>
-                  </div>
-                </li>
-              {/each}
-            </ul>
-
-            <div class="wide-only">
-              <DataTable
-                rows={visibleLedgerRows}
-                columns={monthColumns}
-                key={(row) => row.month}
-                caption="Monthly ledger"
-              />
-            </div>
-
-            {#if ledgerRowsDesc.length > 6}
-              <div>
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => (showAllMonths = !showAllMonths)}
-                >
-                  {showAllMonths ? "Show recent 6 months" : "Show all months"}
-                </button>
-              </div>
+    {#if summary}
+      {#if !summary.vatRegistered && vatThresholdLevel !== "None" && vatThresholdLevel !== "Registered"}
+        <section
+          class="card stack tight"
+          class:caution={vatThresholdLevel === "Exceeded"}
+          class:notice={vatThresholdLevel !== "Exceeded"}
+          role="status"
+          aria-label={i18n.m.money.money.ukVatRegistrationThreshold}
+        >
+          <strong>
+            {#if vatThresholdLevel === "Exceeded"}
+              {i18n.m.money.money.loggedSalesOverTheLast12}
+            {:else if vatThresholdLevel === "NearLimit"}
+              {i18n.m.money.money.loggedSalesOverTheLast122}
+            {:else}
+              {i18n.m.money.money.keepAnEyeOnThe90}
             {/if}
-          </section>
-        {/if}
+          </strong>
+          <p>
+            {i18n.t(i18n.m.money.money.salesLoggedInHortiplannerOverThe, {
+              rolling12Income: money(rolling12Income),
+            })}
+          </p>
+          <p class="muted">
+            {i18n.m.money.money.fromApril2027SoleTradersWith}
+          </p>
+          <div class="row">
+            <a
+              class="small-button"
+              href="https://www.gov.uk/register-for-vat"
+              target="_blank"
+              rel="noopener"
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              {i18n.m.money.money.govUkRegisterForVat}
+            </a>
+            <a
+              class="small-button"
+              href="https://www.gov.uk/guidance/find-out-if-and-when-you-need-to-use-making-tax-digital-for-income-tax"
+              target="_blank"
+              rel="noopener"
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              {i18n.m.money.money.govUkMakingTaxDigital}
+            </a>
+          </div>
+        </section>
+      {/if}
+      <div class="stack money-summary-flow">
+        <section
+          class="stack ledger-controls-wrap"
+          aria-label={i18n.m.money.money.ledgerViewOptions}
+        >
+          <div class="ledger-controls">
+            <div class="control-group">
+              <p class="control-label" id="ledger-period-label">
+                {i18n.m.money.money.monthsToShow}
+              </p>
+              <div
+                class="segmented"
+                role="group"
+                aria-labelledby="ledger-period-label"
+              >
+                {#each periodChoices as choice (choice.value)}
+                  <button
+                    type="button"
+                    class={period === choice.value ? "" : "secondary"}
+                    aria-pressed={period === choice.value}
+                    onclick={() => choosePeriod(choice.value)}
+                  >
+                    {choice.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="label-with-help">
+                <p class="control-label" id="ledger-vat-label">
+                  {i18n.m.money.money.vatOnFigures}
+                </p>
+                <HelpTip
+                  topic={i18n.m.money.money.vatOnFigures}
+                  text={helpCopy.money.vatToggle}
+                />
+              </div>
+              <div
+                class="segmented two"
+                role="group"
+                aria-labelledby="ledger-vat-label"
+              >
+                {#each vatChoices as choice (choice.value)}
+                  <button
+                    type="button"
+                    class={vatMode === choice.value ? "" : "secondary"}
+                    aria-pressed={vatMode === choice.value}
+                    onclick={() => chooseVatMode(choice.value)}
+                  >
+                    {choice.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          </div>
+
+          <p class="muted ledger-vat-note">
+            {i18n.t(i18n.m.money.money.balancesNotPaidYetIncludeVat, {
+              vatRegistered: vatModeSentence(owed.vatRegistered, vatMode),
+            })}
+          </p>
+        </section>
+
+        <div class="stat-tiles money-kpis">
+          <div class="stat-tile">
+            <strong>{money(ledger.totalIncome)}</strong>
+            <span>
+              {incomeLoggedLabel(period)}
+            </span>
+          </div>
+          {#if isOn("Purchases")}
+            <div class="stat-tile">
+              <strong>{money(ledger.totalSpending)}</strong>
+              <span>
+                {spendingLoggedLabel(period)}
+              </span>
+            </div>
+            <div class="stat-tile">
+              <strong>{money(owed.owedToSuppliers)}</strong>
+              {#if owed.unpaidPurchases > 0 || owed.owedToSuppliers > 0}
+                <span>
+                  {owed.unpaidPurchases > 0
+                    ? i18n.plural(
+                        i18n.m.money.money.owedOnBills,
+                        owed.unpaidPurchases,
+                      )
+                    : i18n.m.money.money.weOweSuppliersThis}
+                </span>
+                {#if onOpenUnpaidPurchases}
+                  <button
+                    type="button"
+                    class="small-button money-owed-action"
+                    onclick={onOpenUnpaidPurchases}
+                  >
+                    {i18n.m.money.money.seeWhoWeOwe}
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                {/if}
+              {:else}
+                <span>{i18n.m.money.money.youDontOweSuppliersAnything}</span>
+              {/if}
+            </div>
+          {/if}
+          {#if isOn("Invoices")}
+            <div class="stat-tile">
+              <strong>{money(owed.owedByCustomers)}</strong>
+              {#if owed.unpaidInvoices > 0 || owed.owedByCustomers > 0}
+                <span>
+                  {owed.unpaidInvoices > 0
+                    ? i18n.plural(
+                        i18n.m.money.money.owedOnInvoices,
+                        owed.unpaidInvoices,
+                      )
+                    : i18n.m.money.money.customersOweUsThis}
+                </span>
+                {#if onOpenUnpaidInvoices}
+                  <button
+                    type="button"
+                    class="small-button money-owed-action"
+                    onclick={onOpenUnpaidInvoices}
+                  >
+                    {i18n.m.money.money.seeWhoOwesUs}
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                {/if}
+              {:else}
+                <span>{i18n.m.money.money.customersDontOweYouAnything}</span>
+              {/if}
+            </div>
+          {/if}
+        </div>
       </div>
+
+      {#if isOn("Purchases") && !summary.countsNotForNursery && Number(summary.notForNurseryLeftOut) > 0}
+        <p class="muted not-for-nursery-note">
+          {i18n.t(i18n.m.money.money.ofItemsMarkedAsNotFor, {
+            notForNurseryLeftOutNet: money(
+              vatMode === "ex"
+                ? Number(summary.notForNurseryLeftOutNet)
+                : Number(summary.notForNurseryLeftOut),
+            ),
+          })}
+        </p>
+      {/if}
+
+      <SeasonalCashChart
+        series={ledger}
+        periodLabel={periodSummaryLabel(period)}
+        vatLabel={vatMode === "ex"
+          ? i18n.m.money.money.excludingVat
+          : i18n.m.money.money.includingVat}
+      />
+
+      {#if showSpendingMix || ledgerRowsDesc.length > 0}
+        <div class="money-analytics">
+          {#if showSpendingMix}
+            <section class="card stack spending-mix">
+              <div class="heading-with-help">
+                <h2>{i18n.m.money.money.whereTheMoneyWent}</h2>
+                <HelpTip
+                  topic={i18n.m.money.money.spendingCategories}
+                  text={helpCopy.money.spendingMix}
+                />
+              </div>
+              <p class="muted">
+                {i18n.m.money.money.howSpendingInThisPeriodWas}
+              </p>
+              <BarList
+                caption={i18n.m.money.money.spendingByWhatWasBought}
+                series={3}
+                rows={ledger.spendingMix.map((item) => ({
+                  label: item.label,
+                  value: item.amount,
+                  text: `${money(item.amount)} (${formatPercent(item.percentage / 100, i18n.locale)})`,
+                }))}
+              />
+            </section>
+          {/if}
+
+          {#if ledgerRowsDesc.length > 0}
+            <section class="card stack ledger-monthly-card">
+              <h2>{i18n.m.money.money.monthlyLedger}</h2>
+              <!-- On a phone, one card with a row for each month. -->
+              <ul
+                class="narrow-only takings-list ledger-mobile-list"
+                role="list"
+              >
+                {#each visibleLedgerRows as row (row.month)}
+                  <li>
+                    <div class="stack tight month-row-main">
+                      <strong>{formatMonthLong(row.month)}</strong>
+                      <span class="muted month-meta">
+                        {i18n.t(i18n.m.money.money.income2, {
+                          income: money(row.income),
+                        })} · {i18n.t(i18n.m.money.money.spending2, {
+                          spending: money(row.spending),
+                        })}
+                      </span>
+                    </div>
+                    <div class="stack tight month-figures">
+                      <span class="muted">
+                        {i18n.t(i18n.m.money.money.difference2, {
+                          difference: signedMoney(row.difference),
+                        })}
+                      </span>
+                      <strong>
+                        {i18n.t(i18n.m.money.money.runningTotal2, {
+                          runningNet: signedMoney(row.runningNet),
+                        })}
+                      </strong>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+
+              <div class="wide-only">
+                <DataTable
+                  rows={ledgerRowsDesc}
+                  columns={monthColumns}
+                  key={(row) => row.month}
+                  caption={i18n.m.money.money.monthlyLedger}
+                  limit={showAllMonths ? undefined : 6}
+                />
+              </div>
+
+              {#if ledgerRowsDesc.length > 6}
+                <div>
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => (showAllMonths = !showAllMonths)}
+                  >
+                    {showAllMonths
+                      ? i18n.m.money.money.showRecent6Months
+                      : i18n.m.money.money.showAllMonths}
+                  </button>
+                </div>
+              {/if}
+            </section>
+          {/if}
+        </div>
+      {/if}
     {/if}
+
+    <section
+      class="stack recent-takings"
+      aria-labelledby="recent-takings-heading"
+    >
+      <h2 id="recent-takings-heading" class="table-heading">
+        {i18n.m.money.money.recentTakings}
+      </h2>
+      {#if takings.length > 0}
+        <!-- On a phone, one card with a row for each day's takings. -->
+        <ul class="narrow-only card takings-list" role="list">
+          {#each visibleTakings as taking (taking.id)}
+            <li>
+              <span class="stack-tight">
+                <strong>
+                  {dayLabel(taking.takenOn)}: {money(Number(taking.amount))}
+                </strong>
+                {#if taking.notes}<span class="muted">{taking.notes}</span>{/if}
+              </span>
+              {@render takingActions(taking)}
+            </li>
+          {/each}
+        </ul>
+        <div class="wide-only">
+          <DataTable
+            rows={takings}
+            columns={takingColumns}
+            key={(taking) => taking.id}
+            caption={i18n.m.money.money.recentTakings}
+            limit={takingsShown}
+            actions={takingActions}
+          />
+        </div>
+        <ShowMore
+          total={takings.length}
+          shown={visibleTakings.length}
+          noun={i18n.m.money.money.takings}
+          onMore={() => (takingsShown += 25)}
+        />
+      {:else}
+        <p class="note-empty muted">
+          {i18n.m.money.money.noTakingsHaveBeenEnteredYet}
+        </p>
+      {/if}
+    </section>
+
+    <section
+      class="card stack tight no-print"
+      aria-label={i18n.m.money.money.exportForYourAccountant}
+    >
+      <h2>{i18n.m.money.money.accountantExport}</h2>
+      <p class="muted">{helpCopy.money.exportCsv}</p>
+      <div class="export-control">
+        <label class="visually-hidden" for="money-export-range">
+          {i18n.m.money.money.datesToExport}
+        </label>
+        <select id="money-export-range" bind:value={exportRange}>
+          {#each exportRangeChoices as choice (choice.value)}
+            <option value={choice.value}>{choice.label}</option>
+          {/each}
+        </select>
+        <a class="button secondary" href={exportLink.href} download>
+          <FileDown size={16} aria-hidden="true" />
+          {i18n.m.money.money.downloadForTheAccountantCsv}
+        </a>
+      </div>
+    </section>
   {/if}
 
-  <section
-    class="stack recent-takings"
-    aria-labelledby="recent-takings-heading"
-  >
-    <h2 id="recent-takings-heading" class="table-heading">Recent takings</h2>
-    {#if takings.length > 0}
-      <!-- On a phone, one card with a row for each day's takings. -->
-      <ul class="narrow-only card takings-list" role="list">
-        {#each takings as taking (taking.id)}
-          <li>
-            <span class="stack-tight">
-              <strong>
-                {dayLabel(taking.takenOn)}: {money(Number(taking.amount))}
-              </strong>
-              {#if taking.notes}<span class="muted">{taking.notes}</span>{/if}
-            </span>
-            {@render takingActions(taking)}
-          </li>
-        {/each}
-      </ul>
-      <div class="wide-only">
-        <DataTable
-          rows={takings}
-          columns={takingColumns}
-          key={(taking) => taking.id}
-          caption="Recent takings"
-          actions={takingActions}
-        />
-      </div>
-    {:else}
-      <p class="note-empty muted">No takings have been entered yet.</p>
-    {/if}
-  </section>
-
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
-  .money-toolbar {
+  .export-control {
     display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
   }
 
-  .money-subtitle {
-    max-width: var(--page-focused);
-  }
-
-  .money-toolbar-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
+  .export-control select {
+    width: auto;
+    max-width: 100%;
   }
 
   .taking-drawer {
     max-width: var(--page-focused);
+  }
+
+  .void-taking-btn {
+    width: auto;
+    min-height: 2.5rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.86rem;
+  }
+
+  @media (max-width: 899.98px) {
+    .void-taking-btn {
+      min-height: 2.75rem;
+    }
+  }
+
+  .money-summary-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  @media (max-width: 899.98px) {
+    .money-summary-flow > .money-kpis {
+      order: -1;
+    }
+  }
+
+  @container page (min-width: 17em) {
+    .ledger-controls .segmented:not(.two) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .ledger-controls {
@@ -534,16 +833,10 @@
     margin: 0;
   }
 
-  .label-with-help,
-  .heading-with-help {
+  .label-with-help {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    flex-wrap: wrap;
-  }
-
-  .heading-with-help h2 {
-    margin: 0;
   }
 
   .ledger-vat-note {
@@ -560,8 +853,24 @@
   }
 
   .money-kpis .stat-tile strong {
-    font-size: clamp(1.2rem, 2.4cqi, 1.7rem);
-    overflow-wrap: break-word;
+    font-size: clamp(1.1rem, 13.5cqi, 1.7rem);
+    overflow-wrap: anywhere;
+  }
+
+  .money-owed-action {
+    margin-top: 0.45rem;
+    align-self: flex-start;
+  }
+
+  /* In a narrow tile the words matter more than the arrow, so they keep to one line. */
+  @container (max-width: 11.5rem) {
+    .money-owed-action {
+      padding-inline: 0.35rem;
+    }
+
+    .money-owed-action :global(svg) {
+      display: none;
+    }
   }
 
   .money-analytics {
@@ -579,10 +888,6 @@
   .spending-mix :global(.bar-list dd) {
     margin-bottom: 0.45rem;
     white-space: nowrap;
-  }
-
-  .spending-mix :global(.bar-list .bar) {
-    flex: 0 1 auto;
   }
 
   .ledger-mobile-list {
@@ -611,6 +916,16 @@
 
   .ledger-mobile-list .month-figures > * {
     white-space: nowrap;
+  }
+
+  @container page (max-width: 17em) {
+    .takings-list li {
+      flex-wrap: wrap;
+    }
+
+    .ledger-mobile-list .month-figures > * {
+      white-space: normal;
+    }
   }
 
   .ledger-monthly-card :global(.data-table th),
@@ -645,15 +960,19 @@
   }
 
   @container page (min-width: 44rem) {
-    .money-toolbar-actions {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
+    .ledger-controls {
+      grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+      gap: 1rem;
+    }
+  }
+
+  @container page (min-width: 56rem) {
+    .ledger-controls {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
 
-    .ledger-controls {
-      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-      gap: 1rem;
+    .ledger-controls .segmented:not(.two) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 </style>

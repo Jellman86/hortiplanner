@@ -1,7 +1,8 @@
 <script lang="ts">
   import Camera from "@lucide/svelte/icons/camera";
   import { Trash2 } from "@lucide/svelte";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { i18n } from "../../lib/i18n";
+  import { cataloguePhotoUrl, shrinkPhoto } from "../../lib/photo";
   import type { AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
 
@@ -56,19 +57,17 @@
       if (response.ok) {
         await onChanged();
       } else {
-        onProblem("That couldn't be saved. Please choose a photo.");
+        onProblem(i18n.m.production.entryPhotos.saveFailed);
       }
     } catch {
-      onProblem(
-        "This device can't reach Hortiplanner. Please check the connection and try again.",
-      );
+      onProblem(i18n.m.common.offline);
     } finally {
       busy = false;
     }
   }
 
   async function remove(photoId: string) {
-    if (!confirm("Remove this photo?")) {
+    if (!confirm(i18n.m.production.entryPhotos.confirmRemove)) {
       return;
     }
 
@@ -80,12 +79,10 @@
       if (response.ok) {
         await onChanged();
       } else {
-        onProblem("That photo couldn't be removed.");
+        onProblem(i18n.m.production.entryPhotos.removeFailed);
       }
     } catch {
-      onProblem(
-        "This device can't reach Hortiplanner. Please check the connection and try again.",
-      );
+      onProblem(i18n.m.common.offline);
     }
   }
 </script>
@@ -96,8 +93,10 @@
       <a href="/api/catalogue-photos/{photoId}" target="_blank" rel="noopener">
         <img
           class="plant-thumb"
-          src="/api/catalogue-photos/{photoId}"
-          alt={entry === "PotSize" ? "The pot" : "The place"}
+          src={cataloguePhotoUrl(photoId, gallery ? "Medium" : "Small")}
+          alt={entry === "PotSize"
+            ? i18n.m.production.entryPhotos.altPot
+            : i18n.m.production.entryPhotos.altPlace}
           loading="lazy"
         />
       </a>
@@ -107,14 +106,14 @@
           <button
             type="button"
             class="link-button danger-link"
-            aria-label="Remove photo"
-            title="Remove photo"
+            aria-label={i18n.m.production.entryPhotos.removePhoto}
+            title={i18n.m.production.entryPhotos.removePhoto}
             onclick={() => remove(photoId)}
           >
             <Trash2 size={16} aria-hidden="true" /><span
               class={gallery ? undefined : "visually-hidden"}
             >
-              Remove
+              {i18n.m.common.remove}
             </span>
           </button>
         {/if}
@@ -125,7 +124,10 @@
             {onAsk}
             compact
             name={photoIds.length > 1
-              ? `Ask about photo ${index + 1} of ${photoIds.length}`
+              ? i18n.t(i18n.m.production.entryPhotos.askAboutPhoto, {
+                  index: index + 1,
+                  total: photoIds.length,
+                })
               : undefined}
           />
         {/if}
@@ -134,7 +136,9 @@
   {/each}
   <label class="file-link photo-add">
     <Camera size={16} aria-hidden="true" />
-    <span>{busy ? "Saving…" : "Add a photo"}</span>
+    <span>
+      {busy ? i18n.m.common.saving : i18n.m.production.entryPhotos.addPhoto}
+    </span>
     <input type="file" accept="image/*" disabled={busy} onchange={add} />
   </label>
 </div>

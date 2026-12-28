@@ -1,5 +1,6 @@
 <script lang="ts">
   import Camera from "@lucide/svelte/icons/camera";
+  import { i18n } from "../../lib/i18n";
   import { packetLabel } from "../../lib/seedDisplay";
   import type { Schemas } from "../../lib/types";
 
@@ -27,7 +28,10 @@
   );
   const printedName = $derived(packetLabel(title));
   const buttonLabel = $derived(
-    ariaLabel ?? (thumb ? `View details for ${title}` : undefined),
+    ariaLabel ??
+      (thumb
+        ? i18n.t(i18n.m.production.seedPacketVisual.viewDetailsFor, { title })
+        : undefined),
   );
 </script>
 
@@ -76,7 +80,7 @@
         <span class="packet-flap" aria-hidden="true"></span>
         <span class="packet-empty-body">
           <Camera size={size === "row" ? 18 : 22} aria-hidden="true" />
-          <span>Add a photo</span>
+          <span>{i18n.m.production.seedPacketVisual.addPhoto}</span>
         </span>
       </span>
     {/if}

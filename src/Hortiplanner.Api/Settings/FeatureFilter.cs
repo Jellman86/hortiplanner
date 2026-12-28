@@ -1,4 +1,5 @@
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 
 namespace Hortiplanner.Api.Settings;
 
@@ -15,7 +16,7 @@ internal static class FeatureFilter
                 ? await next(context)
                 : TypedResults.Problem(
                     statusCode: StatusCodes.Status404NotFound,
-                    title: "Turned off",
-                    detail: "This part of Hortiplanner is turned off. The owner can turn it on under Settings, Features.");
+                    title: ServerText.Say("features.off"),
+                    detail: ServerText.Say("features.offDetail"));
         });
 }

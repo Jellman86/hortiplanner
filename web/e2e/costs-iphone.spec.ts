@@ -679,6 +679,7 @@ test("plants sold from a ready tray are recorded with the price from the plant l
       "/api/backups/status": { known: true, healthy: true },
       "/api/containers/by-label/C000001": {
         ...tray(false),
+        kind: "PotGroup",
         stage: "Ready",
         potSizeId: potSize,
         potSizeName: "9cm",
@@ -834,4 +835,128 @@ test("a sale with no price can be undone, waits without a signal, and a tray not
   await expect(
     page.getByRole("button", { name: "Record the sale" }),
   ).toHaveCount(0);
+});
+
+test("a legacy tray with a saved pot size does not show that size or offer its price in Sold", async ({
+  page,
+}) => {
+  const potSize = "0193a6f0-0000-7000-8000-000000000099";
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Sam Fielding",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/containers/by-label/C000001": {
+        ...tray(false),
+        kind: "Tray",
+        stage: "Ready",
+        potSizeId: potSize,
+        potSizeName: "9cm",
+        contents: [{ ...tray(false).contents[0], quantity: 12 }],
+      },
+      "/api/plants": [
+        {
+          id: "0193a6f0-0000-7000-8000-0000000000a1",
+          commonName: "Foxglove",
+          variety: null,
+          botanicalName: null,
+          category: null,
+          position: null,
+          watering: null,
+          hardiness: null,
+          xylellaHost: false,
+          protectedVariety: false,
+          vatBand: "Standard",
+          archived: false,
+          prices: [{ potSizeId: potSize, price: 4.5 }],
+          hasPhoto: false,
+        },
+      ],
+    };
+    await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
+  });
+
+  await openTray(page);
+  await expect(page.locator("header.tray-header")).not.toContainText("9cm");
+  await page.getByRole("button", { name: "Sold", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Sold" })).toBeVisible();
+  const price = page.getByLabel("Price for each one (£)");
+  await expect(price).toHaveValue("");
+  await expect(price).toHaveAccessibleDescription(
+    /^This tray has no pot size, so there's no price to fill in from the plant list\./,
+  );
+});
+
+test("on a phone Lost keeps a refusal in the viewport after tapping the first reason", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+
+    if (
+      path === "/api/containers/0193a6f0-0000-7000-8000-0000000000c1/losses" &&
+      request.method() === "POST"
+    ) {
+      await route.fulfill({
+        status: 409,
+        json: { problem: "BelowZeroBeforeCount" },
+      });
+      return;
+    }
+
+    const data: Record<string, unknown> = {
+      "/api/account/me": {
+        id: "owner",
+        name: "Sam Fielding",
+        isOwner: true,
+        isTeam: false,
+      },
+      "/api/bench/people": null,
+      "/api/backups/status": { known: true, healthy: true },
+      "/api/containers/by-label/C000001": {
+        ...tray(false),
+        contents: [{ ...tray(false).contents[0], quantity: 100 }],
+      },
+    };
+    await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
+  });
+
+  await openTray(page);
+  const lostButton = page.getByRole("button", { name: "Lost", exact: true });
+  if (!(await lostButton.isVisible())) {
+    await page.getByRole("button", { name: /^More actions/ }).click();
+  }
+  await lostButton.click();
+  await expect(
+    page.getByRole("heading", { name: "Lost", exact: true }),
+  ).toBeVisible();
+
+  // Germinated trays hide "Didn't germinate" (already past Sown), so record a post-emergence loss.
+  await expect(
+    page.getByRole("button", { name: "Didn't germinate", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Damping off", exact: true }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(
+    "The tray did not hold that many plants at that earlier time",
+  );
+
+  const box = await alert.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      vh: window.innerHeight,
+    };
+  });
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(box.vh);
 });

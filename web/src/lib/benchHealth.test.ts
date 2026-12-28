@@ -20,6 +20,9 @@ describe("benchCheckResult", () => {
     expect(benchCheckResult({ trays: 5, minor: 2, held: 1 }, 0)).toBe(
       "The plant health check is saved for 5 trays. 2 minor problems were noted. 1 tray is now on a plant health hold, so report it to APHA on 0300 1000 313.",
     );
+    expect(benchCheckResult({ trays: 2, minor: 0, held: 1 }, 0, false)).toBe(
+      "The plant health check is saved for 2 trays. 1 tray is now on a plant health hold, so tell the owner right away so they can report to APHA.",
+    );
   });
 
   it("says what is still to save", () => {

@@ -1,11 +1,17 @@
 <script lang="ts">
   import ImageUp from "@lucide/svelte/icons/image-up";
+  import PageHeader from "../PageHeader.svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { shrinkPhoto } from "../../lib/photo";
   import { attempt } from "../../lib/types";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // What places are drawn on: Esri's satellite pictures with a key, a street map without, or the nursery's own
   // picture, such as an aerial photo or a plan.
@@ -14,6 +20,9 @@
   // Big enough to zoom into a greenhouse on an aerial photo, small enough to load quickly on a phone.
   const pictureSide = 4096;
 
+  const loader = createLoader(
+    i18n.m.settings.mapSettings.mapSettingsCouldntBeLoadedJust,
+  );
   let hasMapKey = $state(false);
   let onPicture = $state(false);
   let pictureChangedAt = $state<string | null>(null);
@@ -24,11 +33,19 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    const { data } = await api.GET("/api/locations/map");
-    hasMapKey = !!data?.imageryKey;
-    onPicture = !!data?.onPicture;
-    pictureChangedAt = data?.pictureChangedAt ?? null;
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const data = expectLoaded(
+          await api.GET("/api/locations/map"),
+          i18n.m.settings.mapSettings.mapSettingsCouldntBeLoadedJust,
+        );
+        hasMapKey = !!data.imageryKey;
+        onPicture = !!data.onPicture;
+        pictureChangedAt = data.pictureChangedAt ?? null;
+      },
+      { reset },
+    );
   }
 
   const upload = (event: Event) =>
@@ -43,9 +60,7 @@
 
       if (
         pictureChangedAt &&
-        !confirm(
-          "Replace the picture? Places drawn on it keep their outlines, so if the new one shows the nursery differently, redraw them.",
-        )
+        !confirm(i18n.m.settings.mapSettings.replaceThePicturePlacesDrawnOn)
       ) {
         return;
       }
@@ -59,9 +74,9 @@
         });
         problem = response.ok
           ? ""
-          : "That picture couldn't be used. Use a JPEG, PNG or WebP photo or plan.";
+          : i18n.m.settings.mapSettings.thatPictureCouldntBeUsedUse;
         saved = response.ok
-          ? "The picture has been saved, and places are drawn on it now."
+          ? i18n.m.settings.mapSettings.thePictureHasBeenSavedAnd
           : "";
         await load();
       } finally {
@@ -71,30 +86,40 @@
 
   const usePicture = (use: boolean) =>
     attempt(async () => {
-      await api.PUT("/api/settings/map/use-picture", { body: { use } });
+      problem = "";
+      const { response } = await api.PUT("/api/settings/map/use-picture", {
+        body: { use },
+      });
+      if (!response.ok) {
+        saved = "";
+        problem = i18n.m.settings.mapSettings.thatChangeCouldntBeSavedJust;
+        return;
+      }
       saved = use
-        ? "Places are drawn on your picture."
-        : "Places are drawn on the map.";
+        ? i18n.m.settings.mapSettings.placesAreDrawnOnYourPicture
+        : i18n.m.settings.mapSettings.placesAreDrawnOnTheMap;
       await load();
     }, setProblem);
 
   const removePicture = () => {
-    if (
-      !confirm(
-        "Remove the picture? Places drawn on it stay recorded, and show again if a picture is added.",
-      )
-    ) {
+    if (!confirm(i18n.m.settings.mapSettings.removeThePicturePlacesDrawnOn)) {
       return;
     }
 
     return attempt(async () => {
-      await api.DELETE("/api/settings/map/picture");
-      saved = "The picture has been removed, so places are drawn on the map.";
+      problem = "";
+      const { response } = await api.DELETE("/api/settings/map/picture");
+      if (!response.ok) {
+        saved = "";
+        problem = i18n.m.settings.mapSettings.thePictureCouldntBeRemovedJust;
+        return;
+      }
+      saved = i18n.m.settings.mapSettings.thePictureHasBeenRemovedSo;
       await load();
     }, setProblem);
   };
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   const saveMapKey = (event: SubmitEvent | null, key: string) => {
     event?.preventDefault();
@@ -105,10 +130,12 @@
       });
       saved = response.ok
         ? key
-          ? "The satellite key has been saved, and the places map uses it now."
-          : "The satellite key has been removed, so the places map shows a street map."
+          ? i18n.m.settings.mapSettings.theSatelliteKeyHasBeenSaved
+          : i18n.m.settings.mapSettings.theSatelliteKeyHasBeenRemoved
         : "";
-      problem = response.ok ? "" : "That doesn't look like an Esri key.";
+      problem = response.ok
+        ? ""
+        : i18n.m.settings.mapSettings.thatDoesntLookLikeAnEsri;
       mapKey = "";
       await load();
     }, setProblem);
@@ -116,134 +143,164 @@
 </script>
 
 <main>
-  <h1>Map</h1>
+  <PageHeader title={i18n.m.settings.mapSettings.map} />
   <p class="muted">
-    This sets the picture behind the map under Places, where the nursery's
-    places are drawn.
+    {i18n.m.settings.mapSettings.thisSetsThePictureBehindThe}
   </p>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
-  <p class={hasMapKey || onPicture ? "backup-ok" : ""} role="status">
-    {onPicture
-      ? "Places are drawn on your own picture."
-      : hasMapKey
-        ? "The map is showing satellite pictures from Esri."
-        : "The map is showing a street map from OpenStreetMap. Add a satellite key or your own picture to draw around greenhouses."}
-  </p>
-  <div class="split even">
-    <form
-      class="form-card stack"
-      onsubmit={(event) => saveMapKey(event, mapKey)}
-    >
-      <h2 class="form-heading">Satellite pictures</h2>
-      <p class="muted">
-        The map under Places shows satellite pictures from Esri with a free key.
-        Without one it shows a street map.
-      </p>
-      <details>
-        <summary>Getting a key</summary>
-        <ol>
-          <li>
-            Sign up for a free ArcGIS Location Platform account.
-            <a
-              class="small-button"
-              href="https://location.arcgis.com"
-              target="_blank"
-              rel="noopener"
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.mapSettings.loadingMapSettings} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+
+    <p class={hasMapKey || onPicture ? "backup-ok" : ""} role="status">
+      {onPicture
+        ? i18n.m.settings.mapSettings.placesAreDrawnOnYourOwn
+        : hasMapKey
+          ? i18n.m.settings.mapSettings.theMapIsShowingSatellitePictures
+          : i18n.m.settings.mapSettings.theMapIsShowingAStreet}
+    </p>
+    <div class="split even">
+      <form
+        class="form-card stack"
+        onsubmit={(event) => saveMapKey(event, mapKey)}
+      >
+        <h2 class="form-heading">
+          {i18n.m.settings.mapSettings.satellitePictures}
+        </h2>
+        <p class="muted">
+          {i18n.m.settings.mapSettings.theMapUnderPlacesShowsSatellite}
+        </p>
+        <details>
+          <summary>{i18n.m.settings.mapSettings.gettingAKey}</summary>
+          <ol>
+            <li>
+              {i18n.m.settings.mapSettings.signUpForAFreeArcgis}
+              <a
+                class="small-button"
+                href="https://location.arcgis.com"
+                target="_blank"
+                rel="noopener"
+              >
+                {i18n.m.settings.mapSettings.goToArcgis}
+                <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            </li>
+            <li>
+              {i18n.m.settings.mapSettings.createAnApiKeyAndTick}
+            </li>
+            <li>
+              {i18n.t(i18n.m.settings.mapSettings.limitItToThisAddressSo, {
+                origin: location.origin,
+              })}
+            </li>
+            <li>
+              {i18n.m.settings.mapSettings.pasteItHereTheFreeAllowance}
+            </li>
+          </ol>
+        </details>
+        <label>
+          {i18n.m.settings.mapSettings.esriApiKey}
+          <input
+            bind:value={mapKey}
+            type="password"
+            autocomplete="off"
+            placeholder={hasMapKey
+              ? i18n.m.settings.assistantSettings.savedLeaveBlankToKeepIt
+              : ""}
+          />
+        </label>
+        <div class="row">
+          <button type="submit" disabled={!mapKey.trim()}>
+            {i18n.m.settings.mapSettings.saveKey}
+          </button>
+          {#if hasMapKey}
+            <button
+              type="button"
+              class="secondary"
+              onclick={() => saveMapKey(null, "")}
             >
-              Go to ArcGIS <ExternalLink size={16} aria-hidden="true" />
-            </a>
-          </li>
-          <li>
-            Create an API key and tick its basemap privileges, and geocoding to
-            find places by address.
-          </li>
-          <li>
-            Limit it to this address, {location.origin}, so it can't be used
-            elsewhere.
-          </li>
-          <li>
-            Paste it here. The free allowance is far more than a nursery uses.
-          </li>
-        </ol>
-      </details>
-      <label>
-        Esri API key <input
-          bind:value={mapKey}
-          type="password"
-          autocomplete="off"
-          placeholder={hasMapKey ? "Saved. Leave blank to keep it." : ""}
-        />
-      </label>
-      <div class="row">
-        <button type="submit" disabled={!mapKey.trim()}>Save key</button>
-        {#if hasMapKey}
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => saveMapKey(null, "")}
-          >
-            Remove key
+              {i18n.m.settings.mapSettings.removeKey}
+            </button>
+          {/if}
+        </div>
+        {#if !mapKey.trim()}
+          <p class="muted">
+            {i18n.m.settings.mapSettings.pasteAnEsriApiKeyAbove}
+          </p>
+        {/if}
+      </form>
+
+      <div class="form-card stack">
+        <h2 class="form-heading">
+          {i18n.m.settings.mapSettings.yourOwnPicture}
+        </h2>
+        <p class="muted">
+          {i18n.m.settings.mapSettings.noKeyUploadAnAerialPhoto}
+        </p>
+        {#if pictureChangedAt}
+          <img
+            class="map-picture-preview"
+            src="/api/settings/map/picture?v={encodeURIComponent(
+              pictureChangedAt,
+            )}"
+            alt={i18n.m.settings.mapSettings.theNurseryFromAboveAsPlaces}
+          />
+          <fieldset class="day-picker">
+            <legend class="field-label">
+              {i18n.m.settings.mapSettings.drawPlacesOn}
+            </legend>
+            <div class="segmented two">
+              <button
+                type="button"
+                aria-pressed={!onPicture}
+                class:secondary={onPicture}
+                onclick={() => usePicture(false)}
+              >
+                {hasMapKey
+                  ? i18n.m.settings.mapSettings.satelliteMap
+                  : i18n.m.settings.mapSettings.streetMap}
+              </button>
+              <button
+                type="button"
+                aria-pressed={onPicture}
+                class:secondary={!onPicture}
+                onclick={() => usePicture(true)}
+              >
+                {i18n.m.settings.mapSettings.thisPicture}
+              </button>
+            </div>
+          </fieldset>
+        {/if}
+        <label class="file-link">
+          <ImageUp size={16} aria-hidden="true" />
+          {pictureChangedAt
+            ? i18n.m.settings.mapSettings.replaceThePicture
+            : i18n.m.settings.mapSettings.uploadAPicture}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={busy}
+            onchange={upload}
+          />
+        </label>
+        {#if pictureChangedAt}
+          <button type="button" class="link-button" onclick={removePicture}>
+            <Trash2 size={16} aria-hidden="true" />{i18n.m.settings.staff
+              .removeThePicture}
           </button>
         {/if}
       </div>
-    </form>
-
-    <div class="form-card stack">
-      <h2 class="form-heading">Your own picture</h2>
-      <p class="muted">
-        No key? Upload an aerial photo, a drone shot or a plan of the nursery
-        instead, and draw places on that. Places drawn on the picture and on the
-        map are kept apart, as the two don't line up.
-      </p>
-      {#if pictureChangedAt}
-        <img
-          class="map-picture-preview"
-          src="/api/settings/map/picture?v={encodeURIComponent(
-            pictureChangedAt,
-          )}"
-          alt="The nursery from above, as places are drawn on it"
-        />
-        <fieldset class="day-picker">
-          <legend class="field-label">Draw places on</legend>
-          <div class="segmented two">
-            <button
-              type="button"
-              aria-pressed={!onPicture}
-              class:secondary={onPicture}
-              onclick={() => usePicture(false)}
-            >
-              {hasMapKey ? "Satellite map" : "Street map"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={onPicture}
-              class:secondary={!onPicture}
-              onclick={() => usePicture(true)}
-            >
-              This picture
-            </button>
-          </div>
-        </fieldset>
-      {/if}
-      <label class="file-link">
-        <ImageUp size={16} aria-hidden="true" />
-        {pictureChangedAt ? "Replace the picture" : "Upload a picture"}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy}
-          onchange={upload}
-        />
-      </label>
-      {#if pictureChangedAt}
-        <button type="button" class="link-button" onclick={removePicture}>
-          <Trash2 size={16} aria-hidden="true" />Remove the picture
-        </button>
-      {/if}
     </div>
-  </div>
+  {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>

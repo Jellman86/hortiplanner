@@ -122,9 +122,16 @@ internal static class PhotoEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> GetBatchPhotoAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await db.BatchPhotos.AsNoTracking().FirstOrDefaultAsync(photo => photo.Id == id, cancellationToken) is { } photo
-            ? SpeciesEndpoints.Picture(context, photo.Content, photo.ContentType, permanent: true)
+    private static async Task<IResult> GetBatchPhotoAsync(Guid id, PictureSize? size, HttpContext context, HortiplannerDbContext db, PictureSizes sizes, CancellationToken cancellationToken) =>
+        !PictureSizes.IsKnown(size) ? TypedResults.BadRequest()
+        : await db.BatchPhotos.AnyAsync(photo => photo.Id == id, cancellationToken)
+            ? await sizes.ServeAsync(
+                context,
+                $"batch-photo-{id}",
+                size,
+                permanent: true,
+                token => db.BatchPhotos.AsNoTracking().Where(photo => photo.Id == id).Select(photo => new ImageFile(photo.Content, photo.ContentType)).FirstOrDefaultAsync(token),
+                cancellationToken)
             : TypedResults.NotFound();
 
     /// <param name="CanBeAsked">Small enough to hand to Ask Hortiplanner.</param>

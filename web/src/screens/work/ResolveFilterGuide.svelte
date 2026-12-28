@@ -4,6 +4,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import type { ResolveCategory } from "../../lib/resolve";
   import { resolveCategoryGuides } from "../../lib/resolveGuides";
+  import { i18n } from "../../lib/i18n";
 
   let { category }: { category: ResolveCategory } = $props();
 
@@ -33,10 +34,10 @@
     >
       {#if open}
         <ChevronUp size={16} aria-hidden="true" />
-        Hide guide
+        {i18n.m.compliance.resolveFilterGuide.hideGuide}
       {:else}
         <ChevronDown size={16} aria-hidden="true" />
-        Show full guide
+        {i18n.m.compliance.resolveFilterGuide.showFullGuide}
       {/if}
     </button>
   </div>
@@ -44,12 +45,12 @@
   {#if open}
     <div id={bodyId} class="guide-body stack tight">
       <div class="guide-section">
-        <h4>Why this matters</h4>
+        <h4>{i18n.m.compliance.resolveGuideUi.whyThisMatters}</h4>
         <p>{guide.whyItMatters}</p>
       </div>
 
       <div class="guide-section">
-        <h4>What to do here</h4>
+        <h4>{i18n.m.compliance.resolveFilterGuide.whatToDoHere}</h4>
         <ul class="guide-steps">
           {#each guide.howToResolve as step (step)}
             <li>{step}</li>
@@ -63,7 +64,7 @@
 
       {#if guide.photos && guide.photos.length > 0}
         <div class="guide-section">
-          <h4>What to look out for</h4>
+          <h4>{i18n.m.compliance.resolveGuideUi.whatToLookOutFor}</h4>
           <div class="guide-photos">
             {#each guide.photos as photo (photo.src)}
               <figure class="guide-photo">
@@ -87,7 +88,7 @@
                     rel="noopener noreferrer"
                   >
                     <ExternalLink size={16} aria-hidden="true" />
-                    Image details
+                    {i18n.m.compliance.resolveFilterGuide.imageDetails}
                   </a>
                 </figcaption>
               </figure>
@@ -98,7 +99,9 @@
 
       {#if guide.links && guide.links.length > 0}
         <div class="guide-section">
-          <h4>Official guidance and further reading</h4>
+          <h4>
+            {i18n.m.compliance.resolveGuideUi.officialGuidance}
+          </h4>
           <div class="guide-links">
             {#each guide.links as link (link.href)}
               <a

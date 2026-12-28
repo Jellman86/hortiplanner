@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 using Xunit;
 
 namespace Hortiplanner.Tests;
@@ -40,6 +41,40 @@ public sealed class ReviewMigrationTests(PostgresFixture database)
         Assert.Equal("{}", (await db.Events.SingleAsync(e => e.Id == count.Id, Cancellation)).Payload);
         Assert.Equal(AppendResult.Stored, await store.AppendAsync(Work(EventType.Lost, start.AddHours(1), -3), Cancellation));
         Assert.Equal(35, Assert.Single((await store.GetContainerStateAsync(tray.Id, Cancellation)).Contents).Quantity);
+    }
+
+    [Fact]
+    public async Task Older_consignments_and_certificates_come_through_and_their_corrections_are_kept_for_good()
+    {
+        await using var db = await database.CreateMigratedDatabaseAsync();
+        await db.GetService<IMigrator>().MigrateAsync("20261227053508_StaffPersonalDetailsRemoved", Cancellation);
+        var person = new AppUser { Id = Guid.CreateVersion7(), UserName = "Test worker" };
+        var plant = new Plant { CommonName = "Sage" };
+        var written = new DateOnly(2026, 11, 20);
+        var batch = new Batch { PlantId = plant.Id, TraceabilityCode = "B1", Source = BatchSource.BoughtIn, OriginCountry = "NL", PhytosanitaryCertificateNumber = "NL-1", PhytosanitaryCertificateDate = written };
+        var sent = new Consignment { Number = 1, Kind = ConsignmentKind.TradeSale, SentTo = "Hilltop", SentOn = written, CreatedBy = person.Id };
+        db.AddRange(person, plant, batch, sent);
+        await db.SaveChangesAsync(Cancellation);
+
+        await db.Database.MigrateAsync(Cancellation);
+        db.ChangeTracker.Clear();
+        Assert.Equal("NL-1", (await db.Batches.SingleAsync(Cancellation)).PhytosanitaryCertificateNumber);
+        Assert.Equal(written, (await db.Consignments.SingleAsync(Cancellation)).SentOn);
+        Assert.Empty(await db.RecordCorrections.ToListAsync(Cancellation));
+
+        var certificate = new RecordCorrection { BatchId = batch.Id, PreviousNumber = "NL-1", PreviousDate = written, Reason = "Wrong batch", CorrectedBy = person.Id, CorrectedAt = DateTimeOffset.UtcNow };
+        var date = new RecordCorrection { ConsignmentId = sent.Id, PreviousDate = written, NewDate = written.AddDays(1), CorrectedBy = person.Id, CorrectedAt = DateTimeOffset.UtcNow };
+        db.AddRange(certificate, date);
+        await db.SaveChangesAsync(Cancellation);
+        await Assert.ThrowsAsync<PostgresException>(() => db.RecordCorrections.ExecuteUpdateAsync(set => set.SetProperty(row => row.Reason, "Changed"), Cancellation));
+        await Assert.ThrowsAsync<PostgresException>(() => db.RecordCorrections.ExecuteDeleteAsync(Cancellation));
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"TRUNCATE record_corrections", Cancellation));
+
+        // Only removing the consignment takes the corrections to its date with it.
+        await db.Consignments.ExecuteDeleteAsync(Cancellation);
+        Assert.Equal(certificate.Id, (await db.RecordCorrections.SingleAsync(Cancellation)).Id);
+        await db.GetService<IMigrator>().MigrateAsync("20261227053508_StaffPersonalDetailsRemoved", Cancellation);
+        await db.Database.MigrateAsync(Cancellation);
     }
 
     [Fact]

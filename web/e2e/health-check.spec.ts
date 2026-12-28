@@ -96,6 +96,15 @@ test("the bell's reminder starts a check of two places, and Save records each tr
       "3 trays checked: 2 with no concerns and 1 minor problem (aphids on C000102).",
     ),
   ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Tick the box above to confirm you've looked at the plants before saving.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save the check for 3 trays" }),
+  ).toBeDisabled();
+  await page.getByLabel("I've looked at the plants in these places.").check();
   await expectAccessible(page, "Plant health check: check and save");
   await page
     .getByRole("button", { name: "Save the check for 3 trays" })

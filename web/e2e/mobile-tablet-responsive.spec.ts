@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { helpCopy } from "../src/lib/helpCopy";
+import { help as helpCopy } from "../src/lib/i18n/locales/en/help";
 import { expectAccessible } from "./accessibility";
 import { expect, test } from "./fixtures";
 
@@ -723,15 +723,16 @@ async function standInResponsive(page: Page) {
   });
 }
 
+// A phone zooms out to show a page that's too wide, and innerWidth grows with it, so measure against clientWidth.
 async function expectNoHorizontalOverflow(page: Page, label: string) {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
+    clientWidth: document.documentElement.clientWidth,
   }));
   expect(
     metrics.scrollWidth,
-    `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.innerWidth})`,
-  ).toBeLessThanOrEqual(metrics.innerWidth + 1);
+    `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.clientWidth})`,
+  ).toBeLessThanOrEqual(metrics.clientWidth);
 }
 
 async function expectInsideWidth(
@@ -783,7 +784,7 @@ async function expectTouchHeight(
   return box!;
 }
 
-async function expectSvgAxisAndPillsClean(page: Page, viewportWidth: number) {
+async function expectChartAxisAndKeyClean(page: Page, viewportWidth: number) {
   const svg = page.locator(".cash-chart-svg");
   const svgBox = await expectInsideWidth(svg, viewportWidth, "Cash chart SVG");
 
@@ -811,20 +812,12 @@ async function expectSvgAxisAndPillsClean(page: Page, viewportWidth: number) {
     }
   }
 
-  const pillBoxes = await svg
-    .locator(".milestone-pill rect")
-    .evaluateAll((els) =>
-      els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      }),
-    );
-  expect(pillBoxes.length).toBe(2);
-  for (const pill of pillBoxes) {
-    expect(pill.left).toBeGreaterThanOrEqual(svgBox.x - 1);
-    expect(pill.right).toBeLessThanOrEqual(svgBox.x + svgBox.width + 1);
-    expect(pill.top).toBeGreaterThanOrEqual(svgBox.y - 1);
-    expect(pill.bottom).toBeLessThanOrEqual(svgBox.y + svgBox.height + 1);
+  // The lowest point and the month the money recovers are in the key, where they can't cover the chart.
+  const key = page.getByRole("list", { name: "Chart legend" });
+  for (const words of ["Lowest point:", "Back to zero or above:"]) {
+    const item = key.getByRole("listitem").filter({ hasText: words });
+    await expect(item).toHaveCount(1);
+    await expectInsideWidth(item, viewportWidth, `Chart key ${words}`);
   }
 }
 
@@ -900,6 +893,10 @@ async function openSection(
   } else if (target === "register") {
     await sidebar
       .getByRole("button", { name: "Plant passports", exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: "Plant passports" })
+      .getByRole("button", { name: "Plant health register", exact: true })
       .click();
   }
 }
@@ -1027,7 +1024,7 @@ async function runUpgradedScreenAudit(
     page.getByRole("button", { name: "Next month", exact: true }),
     `Money Next month (${tag})`,
   );
-  await expectSvgAxisAndPillsClean(page, width);
+  await expectChartAxisAndKeyClean(page, width);
 
   // Analytics stack to 1 column across phone, 768px portrait, and 1024px tablet landscape
   const mixBox = await expectInsideWidth(
@@ -1054,7 +1051,7 @@ async function runUpgradedScreenAudit(
   );
   await verifyHelpTipClamp(
     page,
-    "sales and purchases",
+    "income and spending",
     helpCopy.money.cashCurve,
     width,
     height,
@@ -1066,15 +1063,19 @@ async function runUpgradedScreenAudit(
   // 3. Enriched Seed Stock + LifecyclePathway + SeedStockDetail
   await openSection(page, width, "seed-stock");
   await expect(
-    page.getByRole("heading", { name: "Seed stock", exact: true }),
+    page.getByRole("heading", { name: "Seed store", exact: true }),
   ).toBeVisible();
   const stockCards = page.locator(".stock-card");
   await expect(stockCards).toHaveCount(3);
   await expectNoHorizontalOverflow(page, `Seed stock (${tag})`);
   await expectTouchHeight(
-    page.getByRole("button", { name: "Add seed stock", exact: true }),
+    page.getByRole("button", { name: "Add seed packet", exact: true }),
     `Add seed stock (${tag})`,
   );
+  const seedFilters = page.getByRole("button", { name: /^Filters/ });
+  if (await seedFilters.isVisible()) {
+    await seedFilters.click();
+  }
   await expectTouchHeight(
     page.getByRole("button", { name: /^In stock/ }),
     `Seed In stock pill (${tag})`,
@@ -1123,16 +1124,23 @@ async function runUpgradedScreenAudit(
   ).toBeVisible();
   await expectNoHorizontalOverflow(page, `Production (${tag})`);
   await expectTouchHeight(
-    page.getByRole("button", { name: "New plant lifecycle", exact: true }),
+    page.getByRole("button", { name: "Add invoice or seed", exact: true }),
     `New plant lifecycle (${tag})`,
   );
+  const prodFilters = page.getByRole("button", { name: /^Filters/ });
+  if (await prodFilters.isVisible()) {
+    await prodFilters.click();
+  }
   await expectTouchHeight(
-    page.getByRole("button", { name: "Provenance gaps (1)", exact: true }),
+    page.getByRole("button", {
+      name: "Missing details (1)",
+      exact: true,
+    }),
     `Provenance gaps (${tag})`,
   );
   await verifyHelpTipClamp(
     page,
-    "Provenance gaps",
+    "Missing details",
     helpCopy.terms.provenanceGaps,
     width,
     height,
@@ -1145,7 +1153,7 @@ async function runUpgradedScreenAudit(
     .locator(".lifecycle-row-card")
     .filter({ hasText: "Foxglove Excelsior" });
   await foxgloveCard
-    .getByRole("button", { name: "Open timeline", exact: true })
+    .getByRole("button", { name: "See history", exact: true })
     .click();
   await expect(page.getByText("Currently in seed store")).toBeVisible();
   await expectNoHorizontalOverflow(page, `Unsown timeline (${tag})`);
@@ -1210,7 +1218,7 @@ async function runUpgradedScreenAudit(
   }
   await verifyHelpTipClamp(
     page,
-    "supplier passport registration numbers",
+    "supplier registration numbers",
     helpCopy.terms.passportRegistration,
     width,
     height,

@@ -1,4 +1,5 @@
 import type { Schemas } from "./types";
+import { i18n } from "./i18n";
 
 export type Purchase = Schemas["PurchaseResponse"];
 export type PurchaseLine = Schemas["LineResponse"];
@@ -33,7 +34,7 @@ export function purchaseItemSummary(
   >,
 ): string {
   const count = lines.length;
-  const totalWord = count === 1 ? "1 item" : `${count} items`;
+  const totalWord = i18n.plural(i18n.m.buying.purchases.items2, count);
   if (count === 0) return totalWord;
 
   let seed = 0;
@@ -45,16 +46,29 @@ export function purchaseItemSummary(
     else plants += 1;
   }
 
+  const kindCount =
+    (seed > 0 ? 1 : 0) + (plants > 0 ? 1 : 0) + (sundries > 0 ? 1 : 0);
+  const copy = i18n.m.buying.purchases.itemWords;
   const parts: string[] = [];
-  if (seed > 0) parts.push(`${seed} seed`);
-  if (plants > 0) parts.push(plants === 1 ? "1 plant" : `${plants} plants`);
-  if (sundries > 0) {
-    parts.push(sundries === 1 ? "1 sundry" : `${sundries} sundries`);
+  if (kindCount === 1) {
+    if (seed > 0) parts.push(copy.seed);
+    if (plants > 0) parts.push(copy.plants);
+    if (sundries > 0) parts.push(copy.sundries);
+  } else {
+    if (seed > 0) parts.push(i18n.plural(copy.seedLines, seed));
+    if (plants > 0) {
+      parts.push(i18n.plural(i18n.m.buying.purchases.plantLines, plants));
+    }
+    if (sundries > 0) {
+      parts.push(i18n.plural(i18n.m.buying.purchases.sundries, sundries));
+    }
   }
 
   const personal = lines.filter((line) => line.notForNursery).length;
   const personalWords =
-    personal > 0 ? ` · ${personal} not for the nursery` : "";
+    personal > 0
+      ? i18n.t(i18n.m.buying.purchases.notForTheNursery2, { personal })
+      : "";
   return `${totalWord} · ${parts.join(", ")}${personalWords}`;
 }
 

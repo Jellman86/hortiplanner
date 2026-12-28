@@ -49,7 +49,7 @@ internal static class BatchLedger
     {
         var events = await db.Events
             .AsNoTracking()
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
+            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.LocationId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
             .ToDictionaryAsync(e => e.Id, cancellationToken);
         var batches = await BatchesAsync(db.Batches.AsNoTracking(), db, cancellationToken);
         var lines = await db.EventLines.AsNoTracking().ToListAsync(cancellationToken);
@@ -73,16 +73,29 @@ internal static class BatchLedger
             .Distinct()
             .ToList();
 
-        var events = await db.Events.AsNoTracking()
-            .Where(e => named.Contains(e.Id) || (e.Type == EventType.StockCounted && e.ContainerId != null && containers.Contains(e.ContainerId.Value)))
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
-            .ToDictionaryAsync(e => e.Id, cancellationToken);
+        var events = named.Count == 0
+            ? new Dictionary<Guid, EventFacts>()
+            : await db.Events.AsNoTracking()
+                .Where(e => named.Contains(e.Id))
+                .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.LocationId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
+                .ToDictionaryAsync(e => e.Id, cancellationToken);
+
+        if (containers.Count > 0)
+        {
+            await AddAsync(events, db.Events.Where(e => e.Type == EventType.StockCounted && e.ContainerId != null && containers.Contains(e.ContainerId.Value)), cancellationToken);
+        }
 
         // What corrects any of them, then whatever a correction corrected, to know what it stands for.
         var known = events.Keys.ToList();
-        await AddAsync(events, db.Events.Where(e => e.CorrectsEventId != null && known.Contains(e.CorrectsEventId.Value)), cancellationToken);
+        if (known.Count > 0)
+        {
+            await AddAsync(events, db.Events.Where(e => e.CorrectsEventId != null && known.Contains(e.CorrectsEventId.Value)), cancellationToken);
+        }
         var originals = events.Values.Where(e => e.CorrectsEventId is { } of && !events.ContainsKey(of)).Select(e => e.CorrectsEventId!.Value).ToList();
-        await AddAsync(events, db.Events.Where(e => originals.Contains(e.Id)), cancellationToken);
+        if (originals.Count > 0)
+        {
+            await AddAsync(events, db.Events.Where(e => originals.Contains(e.Id)), cancellationToken);
+        }
 
         var batches = await BatchesAsync(db.Batches.AsNoTracking().Where(batch => batchIds.Contains(batch.Id)), db, cancellationToken);
         return Build(events, batches, lines, adjustments);
@@ -91,24 +104,46 @@ internal static class BatchLedger
     private static async Task AddAsync(Dictionary<Guid, EventFacts> events, IQueryable<Event> query, CancellationToken cancellationToken)
     {
         foreach (var e in await query.AsNoTracking()
-            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
+            .Select(e => new EventFacts(e.Id, e.Type, e.CorrectsEventId, e.ContainerId, e.LocationId, e.PotSizeId, e.Payload, e.OccurredAt, e.RecordedAt))
             .ToListAsync(cancellationToken))
         {
             events.TryAdd(e.Id, e);
         }
     }
 
-    private static async Task<Dictionary<Guid, BatchFacts>> BatchesAsync(IQueryable<Batch> query, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await query
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new BatchFacts(
+    private static async Task<Dictionary<Guid, BatchFacts>> BatchesAsync(IQueryable<Batch> query, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var rows = await query
+            .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (batch, plant) => new
+            {
                 batch.Id,
                 batch.PlantId,
                 plant.CommonName,
                 plant.Variety,
-                db.Suppliers.Where(supplier => supplier.Id == batch.SupplierId).Select(supplier => supplier.Name).FirstOrDefault(),
+                batch.SupplierId,
                 batch.SownAs,
-                batch.SownAmount))
-            .ToDictionaryAsync(batch => batch.Id, cancellationToken);
+                batch.SownAmount,
+            })
+            .ToListAsync(cancellationToken);
+
+        var supplierIds = rows.Select(row => row.SupplierId).OfType<Guid>().Distinct().ToArray();
+        var suppliers = supplierIds.Length == 0
+            ? []
+            : await db.Suppliers.AsNoTracking()
+                .Where(supplier => supplierIds.Contains(supplier.Id))
+                .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Name, cancellationToken);
+
+        return rows.ToDictionary(
+            row => row.Id,
+            row => new BatchFacts(
+                row.Id,
+                row.PlantId,
+                row.CommonName,
+                row.Variety,
+                row.SupplierId is { } sid ? suppliers.GetValueOrDefault(sid) : null,
+                row.SownAs,
+                row.SownAmount));
+    }
 
     private static Ledger Build(Dictionary<Guid, EventFacts> events, Dictionary<Guid, BatchFacts> batches, List<EventLine> lines, List<CountAdjustment> adjustments)
     {
@@ -130,7 +165,7 @@ internal static class BatchLedger
             .ToDictionary(group => group.Key, group => group.Sum(adjustment => adjustment.QuantityChange));
         var absorbedAt = standing
             .Where(adjustment => events.ContainsKey(adjustment.CountEventId))
-            .Select(adjustment => new Absorbed(adjustment.BatchId, adjustment.CountEventId, events[adjustment.CountEventId].OccurredAt, adjustment.QuantityChange))
+            .Select(adjustment => new Absorbed(adjustment.BatchId, adjustment.ContainerId, adjustment.CountEventId, events[adjustment.CountEventId].OccurredAt, adjustment.QuantityChange))
             .ToList();
 
         return new Ledger(events, reversed, batches, rows, absorbed, absorbedAt);
@@ -140,7 +175,7 @@ internal static class BatchLedger
     internal static DateTimeOffset EffectiveAt(Row row, Dictionary<Guid, EventFacts> events) =>
         row.Line.EffectiveAt ?? OriginalOccurredAt(row.Event, events);
 
-    private static DateTimeOffset OriginalOccurredAt(EventFacts ev, Dictionary<Guid, EventFacts> events)
+    internal static DateTimeOffset OriginalOccurredAt(EventFacts ev, Dictionary<Guid, EventFacts> events)
     {
         var seen = new HashSet<Guid>();
         while (ev.Type == EventType.Corrected && ev.CorrectsEventId is { } cid && seen.Add(ev.Id) && events.TryGetValue(cid, out var orig))
@@ -204,7 +239,7 @@ internal static class BatchLedger
     }
 
     /// <summary>A correction stands in for the event it reversed, so it counts as that kind of work.</summary>
-    private static EventType WorkDoneBy(EventFacts work, Dictionary<Guid, EventFacts> events)
+    internal static EventType WorkDoneBy(EventFacts work, Dictionary<Guid, EventFacts> events)
     {
         while (work.Type == EventType.Corrected)
         {
@@ -220,7 +255,7 @@ internal static class BatchLedger
     /// </summary>
     internal static bool Settled(Ledger ledger, Guid batchId)
     {
-        var batchRows = ledger.Rows.Where(row => row.Line.BatchId == batchId).ToList();
+        var batchRows = ledger.RowsByBatch[batchId].ToList();
         var isUncountedSowing = ledger.Batches[batchId].SownAs is not (null or SownMeasure.Counted);
 
         var candidateContainers = batchRows
@@ -231,15 +266,11 @@ internal static class BatchLedger
 
         if (candidateContainers.Count == 0)
         {
-            return !isUncountedSowing || CountedBatches(ledger).Contains(batchId) || LostAll(batchRows);
+            return !isUncountedSowing || ledger.CountsByBatch.Contains(batchId) || LostAll(batchRows);
         }
 
-        var standingCounts = ledger.Events.Values
-            .Where(e => !ledger.Reversed.Contains(e.Id)
-                && e.ContainerId != null
-                && candidateContainers.Contains(e.ContainerId.Value)
-                && WorkDoneBy(e, ledger.Events) == EventType.StockCounted
-                && EventStore.CountOf(e.Payload)?.BatchId == batchId)
+        var standingCounts = ledger.CountsByBatch[batchId]
+            .Where(e => e.ContainerId != null && candidateContainers.Contains(e.ContainerId.Value))
             .ToLookup(e => e.ContainerId!.Value);
 
         return candidateContainers.TrueForAll(cid => !IsContainerStillUncounted(cid, batchRows, standingCounts[cid], ledger.Events));
@@ -280,12 +311,11 @@ internal static class BatchLedger
     }
 
     internal static IEnumerable<Guid> CountedBatches(Ledger ledger) =>
-        ledger.Events.Values.Where(e => !ledger.Reversed.Contains(e.Id) && WorkDoneBy(e, ledger.Events) == EventType.StockCounted)
-            .Select(e => EventStore.CountOf(e.Payload)?.BatchId).OfType<Guid>();
+        ledger.CountsByBatch.Select(group => group.Key);
 
     /// <summary>Whether a standing loss took every plant of the batch, said as "all of them".</summary>
     internal static bool LostAll(Ledger ledger, Guid batchId) =>
-        LostAll(ledger.Rows.Where(row => row.Line.BatchId == batchId));
+        LostAll(ledger.RowsByBatch[batchId]);
 
     internal static bool LostAll(IEnumerable<Row> rows) =>
         rows.Any(row => row.Type == EventType.Lost && EventStore.LostAll(row.Event.Payload));
@@ -316,9 +346,22 @@ internal static class BatchLedger
         Dictionary<Guid, BatchFacts> Batches,
         List<Row> Rows,
         Dictionary<Guid, int> Absorbed,
-        List<Absorbed> AbsorbedAt);
+        List<Absorbed> AbsorbedAt)
+    {
+        private readonly Lazy<ILookup<Guid, Row>> rowsByBatch = new(() => Rows.ToLookup(row => row.Line.BatchId));
 
-    internal sealed record Absorbed(Guid BatchId, Guid CountEventId, DateTimeOffset At, int Change);
+        private readonly Lazy<ILookup<Guid, EventFacts>> countsByBatch = new(() => Events.Values
+            .Where(e => !Reversed.Contains(e.Id) && WorkDoneBy(e, Events) == EventType.StockCounted)
+            .Select(e => (Event: e, BatchId: EventStore.CountOf(e.Payload)?.BatchId))
+            .Where(item => item.BatchId is not null)
+            .ToLookup(item => item.BatchId!.Value, item => item.Event));
+
+        public ILookup<Guid, Row> RowsByBatch => rowsByBatch.Value;
+
+        public ILookup<Guid, EventFacts> CountsByBatch => countsByBatch.Value;
+    }
+
+    internal sealed record Absorbed(Guid BatchId, Guid ContainerId, Guid CountEventId, DateTimeOffset At, int Change);
 
     /// <param name="Alive">Still growing or sold: started, less lost, give or take what counts found.</param>
     internal sealed record Counts(int Started, int Lost, int Adjusted)
@@ -333,5 +376,5 @@ internal static class BatchLedger
     /// <param name="StartCount">For a first count, the number it counted: where the batch starts.</param>
     internal sealed record Row(EventLine Line, EventFacts Event, EventType Type, bool FirstCount = false, int? SownAbout = null, int StartCount = 0);
 
-    internal sealed record EventFacts(Guid Id, EventType Type, Guid? CorrectsEventId, Guid? ContainerId, Guid? PotSizeId, string Payload, DateTimeOffset OccurredAt, DateTimeOffset RecordedAt = default);
+    internal sealed record EventFacts(Guid Id, EventType Type, Guid? CorrectsEventId, Guid? ContainerId, Guid? LocationId, Guid? PotSizeId, string Payload, DateTimeOffset OccurredAt, DateTimeOffset RecordedAt = default);
 }

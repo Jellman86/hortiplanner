@@ -245,13 +245,13 @@ internal sealed class ExampleData(HortiplannerDbContext db, EventStore store)
 
     private async Task AddPurchasesAsync(CancellationToken cancellationToken)
     {
-        foreach (var (supplier, daysAgo, reference, paid, description, net, vat) in new[]
+        foreach (var (supplier, daysAgo, reference, paid, description, kind, net, vat) in new[]
         {
-            (suppliers[0], 60, "EX-1041", true, "Seed, spring order", 86.40m, 0m),
-            (suppliers[1], 35, "SP-2207", true, "Young plants, 3 trays", 212.00m, 0m),
-            (suppliers[2], 18, "DS-0093", true, "Peat-free compost, 20 bags", 148.00m, 29.60m),
-            (suppliers[2], 6, "DS-0118", false, "9cm pots, 2 boxes", 64.50m, 12.90m),
-            (suppliers[1], 2, "SP-2291", false, "Young plants, 1 tray", 75.00m, 0m),
+            (suppliers[0], 60, "EX-1041", true, "Seed, spring order", PurchaseLineKind.Seed, 86.40m, 0m),
+            (suppliers[1], 35, "SP-2207", true, "Young plants, 3 trays", PurchaseLineKind.Plants, 212.00m, 0m),
+            (suppliers[2], 18, "DS-0093", true, "Peat-free compost, 20 bags", PurchaseLineKind.Sundries, 148.00m, 29.60m),
+            (suppliers[2], 6, "DS-0118", false, "9cm pots, 2 boxes", PurchaseLineKind.Sundries, 64.50m, 12.90m),
+            (suppliers[1], 2, "SP-2291", false, "Young plants, 1 tray", PurchaseLineKind.Plants, 75.00m, 0m),
         })
         {
             var purchase = new Purchase
@@ -262,7 +262,7 @@ internal sealed class ExampleData(HortiplannerDbContext db, EventStore store)
                 RecordedBy = recordedBy,
                 PaidOn = paid ? DateDaysAgo(daysAgo - 1) : null,
             };
-            purchase.Lines.Add(new PurchaseLine { Description = description, NetCost = net, Vat = vat });
+            purchase.Lines.Add(new PurchaseLine { Description = description, Kind = kind, NetCost = net, Vat = vat });
             db.Purchases.Add(purchase);
         }
 

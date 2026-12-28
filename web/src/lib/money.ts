@@ -1,6 +1,13 @@
+import {
+  formatMonthShort as shortMonthAndYear,
+  formatMonthYear,
+  i18n,
+} from "./i18n";
 import { money } from "./work";
 
-export type MoneyPeriod = "12m" | "year" | "all";
+export type MoneyPeriod = "12m" | "tax-year" | "year" | "all";
+export type MoneyExportRange =
+  "all" | "this-tax-year" | "last-tax-year" | "this-quarter" | "last-quarter";
 export type VatMode = "ex" | "inc";
 export type SpendingKindKey = "sundries" | "seed" | "plants";
 
@@ -22,6 +29,9 @@ export interface MonthFiguresInput {
 
 export interface MoneySummaryInput {
   months?: readonly MonthFiguresInput[] | null;
+  taxYearMonths?: readonly MonthFiguresInput[] | null;
+  taxYearStart?: string | null;
+  taxYearEnd?: string | null;
   owed?: number | string | null;
   owedToUs?: number | string | null;
   owedNet?: number | string | null;
@@ -79,20 +89,137 @@ export interface LedgerOwedSummary {
 }
 
 export const periodChoices: { value: MoneyPeriod; label: string }[] = [
-  { value: "12m", label: "Last 12 months" },
-  { value: "year", label: "This calendar year" },
-  { value: "all", label: "All time" },
+  {
+    value: "12m",
+    get label() {
+      return i18n.m.money.money.last12Months;
+    },
+  },
+  {
+    value: "tax-year",
+    get label() {
+      return i18n.m.money.money.thisTaxYear;
+    },
+  },
+  {
+    value: "year",
+    get label() {
+      return i18n.m.money.money.thisCalendarYear;
+    },
+  },
+  {
+    value: "all",
+    get label() {
+      return i18n.m.money.money.allTime;
+    },
+  },
 ];
 
+export const exportRangeChoices: { value: MoneyExportRange; label: string }[] =
+  [
+    {
+      value: "all",
+      get label() {
+        return i18n.m.money.money.allDates;
+      },
+    },
+    {
+      value: "this-tax-year",
+      get label() {
+        return i18n.m.money.money.thisTaxYear6AprTo;
+      },
+    },
+    {
+      value: "last-tax-year",
+      get label() {
+        return i18n.m.money.money.lastTaxYear6AprTo;
+      },
+    },
+    {
+      value: "this-quarter",
+      get label() {
+        return i18n.m.money.money.thisQuarter;
+      },
+    },
+    {
+      value: "last-quarter",
+      get label() {
+        return i18n.m.money.money.lastQuarter;
+      },
+    },
+  ];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function formatDateYmd(year: number, month: number, day: number): string {
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+/** Returns exact from/to ISO dates and CSV URL for UK tax years (6 April to 5 April) or calendar quarters. */
+export function moneyExportRange(
+  range: MoneyExportRange,
+  now = new Date(),
+): { from: string | null; to: string | null; href: string } {
+  if (range === "all") {
+    return { from: null, to: null, href: "/api/money/export.csv" };
+  }
+
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+
+  let from: string;
+  let to: string;
+
+  if (range === "this-tax-year" || range === "last-tax-year") {
+    const inNewTaxYear = month > 4 || (month === 4 && day >= 6);
+    const startYear =
+      (inNewTaxYear ? year : year - 1) - (range === "last-tax-year" ? 1 : 0);
+    from = formatDateYmd(startYear, 4, 6);
+    to = formatDateYmd(startYear + 1, 4, 5);
+  } else {
+    const qIndex = Math.floor((month - 1) / 3);
+    const targetQ = range === "this-quarter" ? qIndex : (qIndex + 3) % 4;
+    const targetYear =
+      range === "last-quarter" && qIndex === 0 ? year - 1 : year;
+    const startMonth = targetQ * 3 + 1;
+    const endMonth = startMonth + 2;
+    const endDay = new Date(targetYear, endMonth, 0).getDate();
+    from = formatDateYmd(targetYear, startMonth, 1);
+    to = formatDateYmd(targetYear, endMonth, endDay);
+  }
+
+  const query = new URLSearchParams({ from, to });
+  return { from, to, href: `/api/money/export.csv?${query}` };
+}
+
 export const vatChoices: { value: VatMode; label: string }[] = [
-  { value: "ex", label: "Excluding VAT" },
-  { value: "inc", label: "Including VAT" },
+  {
+    value: "ex",
+    get label() {
+      return i18n.m.money.money.excludingVat;
+    },
+  },
+  {
+    value: "inc",
+    get label() {
+      return i18n.m.money.money.includingVat;
+    },
+  },
 ];
 
 const spendingKindLabels: Record<SpendingKindKey, string> = {
-  sundries: "Compost, pots and sundries",
-  seed: "Seeds",
-  plants: "Bought-in plants",
+  get sundries() {
+    return i18n.m.money.money.compostPotsAndSundries;
+  },
+  get seed() {
+    return i18n.m.money.money.seeds;
+  },
+  get plants() {
+    return i18n.m.money.money.boughtInPlants;
+  },
 };
 
 const emptyKinds = (): LedgerKindTotals => ({
@@ -211,6 +338,7 @@ function selectMonthKeys(
   recordedKeys: string[],
   period: MoneyPeriod,
   now: Date,
+  taxYearStart?: string | null,
 ): string[] {
   if (recordedKeys.length === 0) {
     return [];
@@ -226,6 +354,26 @@ function selectMonthKeys(
     const latestRecorded = sorted[sorted.length - 1];
     const end = latestRecorded > todayMonth ? latestRecorded : todayMonth;
     return monthSpan(shiftMonthKey(end, -11), end);
+  }
+
+  if (period === "tax-year") {
+    const parsedStartYear = taxYearStart
+      ? Number(taxYearStart.slice(0, 4))
+      : NaN;
+    const inNewTaxYear =
+      now.getMonth() + 1 > 4 ||
+      (now.getMonth() + 1 === 4 && now.getDate() >= 6);
+    const startYear = Number.isFinite(parsedStartYear)
+      ? parsedStartYear
+      : inNewTaxYear
+        ? now.getFullYear()
+        : now.getFullYear() - 1;
+    const aprStart = `${startYear}-04`;
+    const aprEnd = `${startYear + 1}-04`;
+    const inTaxYear = sorted.filter((key) => key >= aprStart && key <= aprEnd);
+    const latest = inTaxYear[inTaxYear.length - 1] ?? todayMonth;
+    const end = latest > todayMonth ? latest : todayMonth;
+    return monthSpan(aprStart, end > aprEnd ? aprEnd : end);
   }
 
   const yearPrefix = String(now.getFullYear());
@@ -244,7 +392,10 @@ export function buildLedgerSeries(
   vatMode: VatMode,
   now = new Date(),
 ): LedgerSeries {
-  const rawMonths = summary?.months ?? [];
+  const rawMonths =
+    period === "tax-year" && summary?.taxYearMonths != null
+      ? summary.taxYearMonths
+      : (summary?.months ?? []);
   if (rawMonths.length === 0) {
     return {
       rows: [],
@@ -266,7 +417,12 @@ export function buildLedgerSeries(
     byMonth.set(item.month, resolveMonth(item, vatMode));
   }
 
-  const keys = selectMonthKeys([...byMonth.keys()], period, now);
+  const keys = selectMonthKeys(
+    [...byMonth.keys()],
+    period,
+    now,
+    summary?.taxYearStart,
+  );
   let runningNet = 0;
   let totalIncome = 0;
   let totalSpending = 0;
@@ -341,7 +497,8 @@ export function buildLedgerSeries(
   const activeMix = rawMix
     .filter((item) => item.amount > 0)
     .sort(
-      (a, b) => b.amount - a.amount || a.label.localeCompare(b.label, "en-GB"),
+      (a, b) =>
+        b.amount - a.amount || a.label.localeCompare(b.label, i18n.locale),
     );
   const mixTotal = activeMix.reduce((sum, item) => sum + item.amount, 0);
 
@@ -386,14 +543,7 @@ export function formatMonthLong(month: string): string {
   if (!year || !monthNumber) {
     return month;
   }
-  return new Date(Date.UTC(year, monthNumber - 1, 15)).toLocaleDateString(
-    "en-GB",
-    {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    },
-  );
+  return formatMonthYear(year, monthNumber - 1, i18n.locale);
 }
 
 export function formatMonthShort(month: string): string {
@@ -401,14 +551,7 @@ export function formatMonthShort(month: string): string {
   if (!year || !monthNumber) {
     return month;
   }
-  return new Date(Date.UTC(year, monthNumber - 1, 15)).toLocaleDateString(
-    "en-GB",
-    {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    },
-  );
+  return shortMonthAndYear(year, monthNumber - 1, i18n.locale);
 }
 
 export function formatMonthAxis(month: string, includeYear: boolean): string {
@@ -417,11 +560,11 @@ export function formatMonthAxis(month: string, includeYear: boolean): string {
     return month;
   }
   const date = new Date(Date.UTC(year, monthNumber - 1, 15));
-  const shortMonth = date.toLocaleDateString("en-GB", {
+  return date.toLocaleDateString(i18n.bcp47, {
     month: "short",
+    ...(includeYear ? { year: "2-digit" } : {}),
     timeZone: "UTC",
   });
-  return includeYear ? `${shortMonth} ${String(year).slice(-2)}` : shortMonth;
 }
 
 export function signedMoney(value: number): string {
@@ -485,32 +628,30 @@ export function niceMoneyTicks(minValue: number, maxValue: number): number[] {
   return ticks;
 }
 
-export function unpaidBillsLabel(count: number): string {
-  if (count === 0) {
-    return "No unpaid supplier bills";
-  }
-  return count === 1
-    ? "1 unpaid supplier bill"
-    : `${count} unpaid supplier bills`;
-}
+/** How each period is named in the messages. */
+const periodKeys = {
+  "12m": "last12Months",
+  "tax-year": "taxYear",
+  year: "calendarYear",
+  all: "allTime",
+} as const;
 
-export function unpaidInvoicesLabel(count: number): string {
-  if (count === 0) {
-    return "No unpaid customer invoices";
-  }
-  return count === 1
-    ? "1 unpaid customer invoice"
-    : `${count} unpaid customer invoices`;
-}
+export const incomeLoggedLabel = (period: MoneyPeriod): string =>
+  i18n.m.money.money.incomeLogged[periodKeys[period]];
+
+export const spendingLoggedLabel = (period: MoneyPeriod): string =>
+  i18n.m.money.money.spendingLogged[periodKeys[period]];
 
 export function periodSummaryLabel(period: MoneyPeriod): string {
   switch (period) {
     case "12m":
-      return "In the last 12 months";
+      return i18n.m.money.money.inTheLast12Months;
+    case "tax-year":
+      return i18n.m.money.money.inThisTaxYear;
     case "year":
-      return "In this calendar year";
+      return i18n.m.money.money.inThisCalendarYear;
     case "all":
-      return "Across all recorded months";
+      return i18n.m.money.money.acrossAllRecordedMonths;
   }
 }
 
@@ -520,113 +661,11 @@ export function vatModeSentence(
 ): string {
   if (vatRegistered) {
     return vatMode === "ex"
-      ? "Trade invoices and purchases exclude VAT. Till takings stay as entered because their VAT split is unknown. Totals that include them may still contain VAT."
-      : "Trade invoices and purchases include VAT. Till takings are shown as entered.";
+      ? i18n.m.money.money.tradeInvoicesAndSupplierInvoicesExclude
+      : i18n.m.money.money.tradeInvoicesAndSupplierInvoicesInclude;
   }
 
   return vatMode === "inc"
-    ? "The nursery isn't registered for VAT, so the figures below include any VAT paid on purchases because it can't be claimed back."
-    : "You are comparing purchases before VAT. Switch to Including VAT for their full cost.";
-}
-
-export interface MilestonePillRequest {
-  id: "trough" | "breakEven";
-  anchorX: number;
-  anchorY: number;
-  width: number;
-  height: number;
-  preferBelow?: boolean;
-}
-
-export interface MilestonePillPlacement {
-  id: "trough" | "breakEven";
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function boxesOverlap(
-  first: { x: number; y: number; width: number; height: number },
-  second: { x: number; y: number; width: number; height: number },
-  padding = 6,
-): boolean {
-  return (
-    first.x < second.x + second.width + padding &&
-    first.x + first.width + padding > second.x &&
-    first.y < second.y + second.height + padding &&
-    first.y + first.height + padding > second.y
-  );
-}
-
-/** Places up to two annotation pills within the SVG plot bounds so they never clip or overlap each other. */
-export function placeMilestonePills(
-  bounds: { left: number; right: number; top: number; bottom: number },
-  requests: MilestonePillRequest[],
-): MilestonePillPlacement[] {
-  const placements: MilestonePillPlacement[] = [];
-
-  for (const req of requests) {
-    const maxWidth = Math.max(1, bounds.right - bounds.left);
-    const pillWidth = Math.min(req.width, maxWidth);
-    const minX = bounds.left;
-    const maxX = Math.max(bounds.left, bounds.right - pillWidth);
-    const minY = bounds.top;
-    const maxY = Math.max(bounds.top, bounds.bottom - req.height);
-
-    const centeredX = clamp(req.anchorX - pillWidth / 2, minX, maxX);
-    const aboveY = clamp(req.anchorY - req.height - 12, minY, maxY);
-    const belowY = clamp(req.anchorY + 14, minY, maxY);
-
-    const candidates: { x: number; y: number }[] = req.preferBelow
-      ? [
-          { x: centeredX, y: belowY },
-          { x: centeredX, y: aboveY },
-        ]
-      : [
-          { x: centeredX, y: aboveY },
-          { x: centeredX, y: belowY },
-        ];
-
-    for (const prev of placements) {
-      const shiftRightX = clamp(prev.x + prev.width + 8, minX, maxX);
-      const shiftLeftX = clamp(prev.x - pillWidth - 8, minX, maxX);
-      const stackAboveY = clamp(prev.y - req.height - 8, minY, maxY);
-      const stackBelowY = clamp(prev.y + prev.height + 8, minY, maxY);
-
-      candidates.push(
-        { x: centeredX, y: stackAboveY },
-        { x: centeredX, y: stackBelowY },
-        { x: shiftRightX, y: candidates[0].y },
-        { x: shiftLeftX, y: candidates[0].y },
-        { x: shiftRightX, y: stackAboveY },
-        { x: shiftLeftX, y: stackBelowY },
-      );
-    }
-
-    const chosen =
-      candidates.find((candidate) =>
-        placements.every(
-          (prev) =>
-            !boxesOverlap(
-              { ...candidate, width: pillWidth, height: req.height },
-              prev,
-            ),
-        ),
-      ) ?? candidates[0];
-
-    placements.push({
-      id: req.id,
-      x: chosen.x,
-      y: chosen.y,
-      width: pillWidth,
-      height: req.height,
-    });
-  }
-
-  return placements;
+    ? i18n.m.money.money.theNurseryIsntRegisteredForVat
+    : i18n.m.money.money.youAreComparingSupplierInvoicesBefore;
 }

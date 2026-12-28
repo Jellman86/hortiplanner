@@ -7,12 +7,12 @@ import {
 } from "./settings";
 
 describe("settings", () => {
-  it("gives staff their own account and About only", () => {
+  it("gives staff their own account, privacy and About only", () => {
     const pages = settingsGroups(false).flatMap((group) =>
       group.items.map((item) => item.page),
     );
 
-    expect(pages).toEqual(["account", "about"]);
+    expect(pages).toEqual(["account", "privacy", "about"]);
     expect(canOpen("staff", false)).toBe(false);
   });
 

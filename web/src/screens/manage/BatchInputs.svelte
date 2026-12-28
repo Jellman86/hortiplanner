@@ -1,6 +1,7 @@
 <script lang="ts">
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import { attempt, type Schemas } from "../../lib/types";
 
   let {
@@ -27,7 +28,9 @@
   let previous = "";
   const pot = $derived(pots.find((p) => p.id === itemId));
   const unit = $derived(
-    pot ? "pots" : supplies.find((c) => c.id === itemId)?.unit,
+    pot
+      ? i18n.m.production.consumables.batchInputs.potsUnit
+      : supplies.find((c) => c.id === itemId)?.unit,
   );
 
   async function open() {
@@ -51,10 +54,10 @@
           api.GET("/api/consumables"),
           api.GET("/api/pot-sizes"),
         ]);
-        supplies = items.data ?? [];
-        pots = sizes.data ?? [];
-        if (!items.data || !sizes.data)
-          problem = "We couldn’t load all your supplies. Please try again.";
+        supplies = items.response.ok ? (items.data ?? []) : [];
+        pots = sizes.response.ok ? (sizes.data ?? []) : [];
+        if (!items.response.ok || !sizes.response.ok)
+          problem = i18n.m.production.consumables.batchInputs.loadFailed;
       },
       (m) => (problem = m),
     );
@@ -85,7 +88,7 @@
         if (!response.ok) {
           problem =
             error?.message ??
-            "We couldn’t record this. Check the batch and supplies and try again.";
+            i18n.m.production.consumables.batchInputs.saveFailed;
           return;
         }
         opened = false;
@@ -101,19 +104,29 @@
 <div class="stack tight">
   {#if !opened}
     <button class="secondary compact-btn" disabled={busy} onclick={open}>
-      <PackageOpen size={16} aria-hidden="true" />Record supplies used
+      <PackageOpen size={16} aria-hidden="true" />{i18n.m.production.consumables
+        .batchInputs.recordSuppliesUsed}
     </button>
   {:else}
     <form class="form-card stack" onsubmit={save}>
-      <h2 class="form-heading">Record supplies used</h2>
+      <h2 class="form-heading">
+        {i18n.m.production.consumables.batchInputs.recordSuppliesUsed}
+      </h2>
       {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
-      {#if loading}<p role="status">We’re loading your supplies.</p>
+      {#if loading}<p role="status">
+          {i18n.m.production.consumables.batchInputs.loadingSupplies}
+        </p>
       {:else if supplies.length || pots.length}
         <div class="field-grid">
           {#if batches.length > 1}
             <label>
-              Batch<select required bind:value={batchId}>
-                <option value="">Choose a batch</option>
+              {i18n.m.production.consumables.batchInputs.batchLabel}<select
+                required
+                bind:value={batchId}
+              >
+                <option value="">
+                  {i18n.m.production.consumables.batchInputs.chooseBatch}
+                </option>
                 {#each batches as b (b.batchId)}
                   <option value={b.batchId}>
                     {b.traceabilityCode} · {b.plantName}
@@ -123,7 +136,7 @@
             </label>
           {/if}
           <label>
-            What did you use?
+            {i18n.m.production.consumables.batchInputs.whatUsedLabel}
             <select
               required
               bind:value={itemId}
@@ -132,16 +145,24 @@
                 exact = false;
               }}
             >
-              <option value="">Choose a supply</option>
+              <option value="">
+                {i18n.m.production.consumables.batchInputs.chooseSupply}
+              </option>
               {#if supplies.length}
-                <optgroup label="Consumables">
+                <optgroup
+                  label={i18n.m.production.consumables.batchInputs
+                    .groupConsumables}
+                >
                   {#each supplies as c (c.id)}<option value={c.id}>
                       {c.name} ({c.unit})
                     </option>{/each}
                 </optgroup>
               {/if}
               {#if pots.length}
-                <optgroup label="Pot sizes">
+                <optgroup
+                  label={i18n.m.production.consumables.batchInputs
+                    .groupPotSizes}
+                >
                   {#each pots as p (p.id)}<option value={p.id}>
                       {p.name}
                     </option>{/each}
@@ -150,7 +171,12 @@
             </select>
           </label>
           <label>
-            Amount{unit ? ` (${unit})` : ""} (optional)
+            {unit
+              ? i18n.t(
+                  i18n.m.production.consumables.batchInputs.amountLabelWithUnit,
+                  { unit },
+                )
+              : i18n.m.production.consumables.batchInputs.amountLabelBare}
             <input
               type="number"
               step={pot ? 1 : 0.001}
@@ -161,23 +187,23 @@
                 if (!event.currentTarget.value) exact = false;
               }}
               bind:value={quantity}
-              placeholder="Leave blank if unknown"
+              placeholder={i18n.m.production.consumables.batchInputs
+                .amountPlaceholder}
             />
           </label>
         </div>
         {#if quantity != null}
           <label class="tick">
-            <input type="checkbox" bind:checked={exact} />I measured the exact
-            amount.
+            <input type="checkbox" bind:checked={exact} />{i18n.m.production
+              .consumables.batchInputs.exactCheckbox}
           </label>
         {:else}
           <p class="muted">
-            A rough estimate is fine. If you leave the amount blank, we’ll flag
-            the stock for a count.
+            {i18n.m.production.consumables.batchInputs.roughHint}
           </p>
         {/if}
       {:else if !problem}
-        <p>An owner can add supplies and pots in Seed store.</p>
+        <p>{i18n.m.production.consumables.batchInputs.ownerCanAddNote}</p>
       {/if}
       <div class="form-actions">
         {#if supplies.length || pots.length}
@@ -185,7 +211,7 @@
             type="submit"
             disabled={busy || loading || !itemId || !batchId}
           >
-            Record use
+            {i18n.m.production.consumables.batchInputs.recordUseBtn}
           </button>
         {/if}
         <button
@@ -194,9 +220,17 @@
           disabled={busy}
           onclick={() => (opened = false)}
         >
-          Cancel
+          {i18n.m.common.cancel}
         </button>
       </div>
+      {#if !busy && !loading && (supplies.length || pots.length) && (!itemId || !batchId)}
+        <p class="muted">
+          {!batchId
+            ? i18n.m.production.consumables.batchInputs
+                .chooseBatchAndSupplyFirst
+            : i18n.m.production.consumables.batchInputs.chooseSupplyFirst}
+        </p>
+      {/if}
     </form>
   {/if}
 </div>

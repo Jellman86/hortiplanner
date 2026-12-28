@@ -17,11 +17,14 @@ import ScanLine from "@lucide/svelte/icons/scan-line";
 import Scissors from "@lucide/svelte/icons/scissors";
 import ShieldCheck from "@lucide/svelte/icons/shield-check";
 import ShoppingCart from "@lucide/svelte/icons/shopping-cart";
+import SprayCan from "@lucide/svelte/icons/spray-can";
 import Sprout from "@lucide/svelte/icons/sprout";
 import Thermometer from "@lucide/svelte/icons/thermometer";
 import Truck from "@lucide/svelte/icons/truck";
 import Wallet from "@lucide/svelte/icons/wallet";
 import { anyOn, type Feature } from "./features.svelte";
+import type { Crumb } from "./crumbs.svelte";
+import { i18n } from "./i18n";
 
 // The places in Hortiplanner and the pages in each. On a desk each place is one button in the sidebar and opens on its
 // first page, with a row of buttons under the heading for the others; on a phone, More lists the places that aren't in
@@ -36,7 +39,9 @@ export type ManageSection =
   | "plants"
   | "places"
   | "trace"
+  | "where-we-stand"
   | "register"
+  | "treatments"
   | "jobs"
   | "mothers"
   | "climate"
@@ -65,10 +70,12 @@ export type HubName =
 
 export type HubItem = {
   page: HubPage;
-  label: string;
+  readonly label: string;
   icon: typeof Flower2;
   /** Shown while any of these parts of Hortiplanner is on; always shown without. */
   features?: Feature[];
+  /** Shown only while this part is off, for a page that lives somewhere else while it's on. */
+  without?: Feature;
   ownerOnly?: true;
   /** False for a page reached from elsewhere, such as the bell, and listed in no sidebar, row or More. */
   listed?: false;
@@ -78,7 +85,7 @@ export type HubItem = {
 
 export type Hub = {
   hub: HubName;
-  label: string;
+  readonly label: string;
   icon: typeof Flower2;
   /** In the phone's bar along the bottom, so More doesn't list it. */
   inPhoneBar: boolean;
@@ -88,38 +95,54 @@ export type Hub = {
 export const hubs: Hub[] = [
   {
     hub: "home",
-    label: "Record work",
+    get label() {
+      return i18n.m.nav.hubs.home;
+    },
     icon: ScanLine,
     inPhoneBar: true,
     items: [
       {
         page: "jobs",
-        label: "Jobs",
+        get label() {
+          return i18n.m.nav.pages.jobs;
+        },
         icon: ClipboardList,
         features: ["Jobs"],
         ownerOnly: true,
-        // Reached from the jobs due on Record work, and the bell when one is late.
+        // Reached from the bell and from Figures.
         listed: false,
       },
     ],
   },
   {
     hub: "production",
-    label: "Production",
+    get label() {
+      return i18n.m.nav.hubs.production;
+    },
     icon: Sprout,
     inPhoneBar: true,
     items: [
-      { page: "lifecycles", label: "Production", icon: Sprout },
+      {
+        page: "lifecycles",
+        get label() {
+          return i18n.m.nav.pages.lifecycles;
+        },
+        icon: Sprout,
+      },
       {
         page: "production",
-        label: "Trays & bulk work",
+        get label() {
+          return i18n.m.nav.pages.production;
+        },
         icon: GitCommitVertical,
         listed: false,
         parent: "lifecycles",
       },
       {
         page: "trace",
-        label: "Trace a batch",
+        get label() {
+          return i18n.m.nav.pages.trace;
+        },
         icon: RouteIcon,
         ownerOnly: true,
         listed: false,
@@ -129,15 +152,32 @@ export const hubs: Hub[] = [
   },
   {
     hub: "seed-stock",
-    label: "Seed store",
+    get label() {
+      return i18n.m.nav.hubs.seedStock;
+    },
     icon: PackageOpen,
     inPhoneBar: false,
     items: [
-      { page: "seed-stock", label: "Seed store", icon: PackageOpen },
-      { page: "potSizes", label: "Pot sizes", icon: Cylinder, ownerOnly: true },
+      {
+        page: "seed-stock",
+        get label() {
+          return i18n.m.nav.pages.seedStock;
+        },
+        icon: PackageOpen,
+      },
+      {
+        page: "potSizes",
+        get label() {
+          return i18n.m.nav.pages.potSizes;
+        },
+        icon: Cylinder,
+        ownerOnly: true,
+      },
       {
         page: "consumables",
-        label: "Consumables",
+        get label() {
+          return i18n.m.nav.pages.consumables;
+        },
         icon: Package,
         ownerOnly: true,
       },
@@ -145,30 +185,60 @@ export const hubs: Hub[] = [
   },
   {
     hub: "plants",
-    label: "Plants",
+    get label() {
+      return i18n.m.nav.hubs.plants;
+    },
     icon: Flower2,
     inPhoneBar: false,
     items: [
-      { page: "plants", label: "Plants", icon: Flower2 },
+      {
+        page: "plants",
+        get label() {
+          return i18n.m.nav.pages.plants;
+        },
+        icon: Flower2,
+      },
       {
         page: "mothers",
-        label: "Mother plants",
+        get label() {
+          return i18n.m.nav.pages.mothers;
+        },
         icon: Scissors,
         features: ["MotherPlants"],
+        ownerOnly: true,
+      },
+      {
+        // The law asks for these records whether or not the nursery uses plant passports.
+        page: "treatments",
+        get label() {
+          return i18n.m.nav.pages.treatments;
+        },
+        icon: SprayCan,
+        without: "Passports",
         ownerOnly: true,
       },
     ],
   },
   {
     hub: "places",
-    label: "Places",
+    get label() {
+      return i18n.m.nav.hubs.places;
+    },
     icon: MapPin,
     inPhoneBar: false,
     items: [
-      { page: "places", label: "Places", icon: MapPin },
+      {
+        page: "places",
+        get label() {
+          return i18n.m.nav.pages.places;
+        },
+        icon: MapPin,
+      },
       {
         page: "climate",
-        label: "Climate",
+        get label() {
+          return i18n.m.nav.pages.climate;
+        },
         icon: Thermometer,
         features: ["Climate"],
       },
@@ -176,20 +246,26 @@ export const hubs: Hub[] = [
   },
   {
     hub: "selling",
-    label: "Selling",
+    get label() {
+      return i18n.m.nav.hubs.selling;
+    },
     icon: HandCoins,
     inPhoneBar: false,
     items: [
       {
         page: "invoices",
-        label: "Invoices",
+        get label() {
+          return i18n.m.nav.pages.invoices;
+        },
         icon: FileText,
         features: ["Invoices"],
         ownerOnly: true,
       },
       {
         page: "customers",
-        label: "Customers",
+        get label() {
+          return i18n.m.nav.pages.customers;
+        },
         icon: Contact,
         features: ["Invoices", "Passports"],
         ownerOnly: true,
@@ -198,57 +274,111 @@ export const hubs: Hub[] = [
   },
   {
     hub: "buying",
-    label: "Buying",
+    get label() {
+      return i18n.m.nav.hubs.buying;
+    },
     icon: ShoppingCart,
     inPhoneBar: false,
     items: [
       {
         page: "purchases",
-        label: "Purchases",
+        get label() {
+          return i18n.m.nav.pages.purchases;
+        },
         icon: ReceiptText,
         features: ["Purchases"],
         ownerOnly: true,
       },
-      { page: "suppliers", label: "Suppliers", icon: Truck, ownerOnly: true },
+      {
+        page: "suppliers",
+        get label() {
+          return i18n.m.nav.pages.suppliers;
+        },
+        icon: Truck,
+        ownerOnly: true,
+      },
     ],
   },
   {
     hub: "passports",
-    label: "Plant passports",
+    get label() {
+      return i18n.m.nav.hubs.passports;
+    },
     icon: ShieldCheck,
     inPhoneBar: false,
     items: [
       {
+        page: "where-we-stand",
+        get label() {
+          return i18n.m.nav.pages.whereWeStand;
+        },
+        icon: ShieldCheck,
+        features: ["Passports"],
+        ownerOnly: true,
+      },
+      {
         page: "register",
-        label: "Plant health register",
+        get label() {
+          return i18n.m.nav.pages.register;
+        },
         icon: ClipboardCheck,
         features: ["Passports"],
         ownerOnly: true,
       },
       {
         page: "consignments",
-        label: "Consignments",
+        get label() {
+          return i18n.m.nav.pages.consignments;
+        },
         icon: Package,
         features: ["Passports"],
         ownerOnly: true,
+      },
+      {
+        page: "treatments",
+        get label() {
+          return i18n.m.nav.pages.treatments;
+        },
+        icon: SprayCan,
+        features: ["Passports"],
+        ownerOnly: true,
+        listed: false,
+        parent: "register",
       },
     ],
   },
   {
     hub: "money",
-    label: "Money and figures",
+    get label() {
+      return i18n.m.nav.hubs.money;
+    },
     icon: Wallet,
     inPhoneBar: false,
     items: [
-      { page: "money", label: "Money", icon: Wallet, ownerOnly: true },
-      { page: "figures", label: "Figures", icon: ChartColumn, ownerOnly: true },
+      {
+        page: "money",
+        get label() {
+          return i18n.m.nav.pages.money;
+        },
+        icon: Wallet,
+        ownerOnly: true,
+      },
+      {
+        page: "figures",
+        get label() {
+          return i18n.m.nav.pages.figures;
+        },
+        icon: ChartColumn,
+        ownerOnly: true,
+      },
       {
         page: "costs",
-        label: "Costs to fill in",
+        get label() {
+          return i18n.m.nav.pages.costs;
+        },
         icon: PoundSterling,
         features: ["Costs"],
         ownerOnly: true,
-        // Reached from the bell and from Figures.
         listed: false,
         parent: "figures",
       },
@@ -260,7 +390,9 @@ const items = hubs.flatMap((hub) => hub.items);
 
 /** Whether this person may see a page and its part of Hortiplanner is on. */
 export const shown = (item: HubItem, isOwner: boolean) =>
-  (isOwner || !item.ownerOnly) && (!item.features || anyOn(...item.features));
+  (isOwner || !item.ownerOnly) &&
+  (!item.features || anyOn(...item.features)) &&
+  !(item.without && anyOn(item.without));
 
 /** The pages of a place this person is shown in its row and in More, in order. */
 export const listedPages = (hub: Hub, isOwner: boolean) =>
@@ -272,9 +404,19 @@ export const visibleHubs = (isOwner: boolean) =>
     (hub) => hub.hub !== "home" && listedPages(hub, isOwner).length > 0,
   );
 
-/** The place a page belongs to. */
-export const hubOf = (page: HubPage): Hub =>
-  hubs.find((hub) => hub.items.some((item) => item.page === page)) ?? hubs[0];
+/** The place a page belongs to, which for a page in two of them is the one it's shown in now. */
+export const hubOf = (page: HubPage): Hub => {
+  const holding = hubs.filter((hub) =>
+    hub.items.some((item) => item.page === page),
+  );
+  return (
+    holding.find((hub) =>
+      hub.items.some((item) => item.page === page && shown(item, true)),
+    ) ??
+    holding[0] ??
+    hubs[0]
+  );
+};
 
 /** The page a place opens on: its first one shown. */
 export const firstPage = (hub: Hub, isOwner: boolean): HubPage =>
@@ -282,6 +424,7 @@ export const firstPage = (hub: Hub, isOwner: boolean): HubPage =>
 
 /** A page's own entry, for its name and where it's reached from. */
 export const pageItem = (page: HubPage): HubItem | undefined =>
+  items.find((item) => item.page === page && shown(item, true)) ??
   items.find((item) => item.page === page);
 
 /** Whether a section can be opened, so a remembered or linked one that's been turned off isn't. */
@@ -293,4 +436,51 @@ export const isManageSection = (value: unknown): value is ManageSection =>
 
 /** A section's name, for its breadcrumb and the browser tab. */
 export const sectionLabel = (section: ManageSection) =>
-  pageItem(section)?.label ?? "More";
+  pageItem(section)?.label ?? i18n.m.nav.more.heading;
+
+/**
+ * The breadcrumb trail for a manage section. Sibling pages in one tab row sit side by side, so on a phone each goes
+ * back where the first one does (More for owners, Record work for staff); child pages keep their parent.
+ */
+export function buildManageCrumbs(
+  section: ManageSection | null,
+  options: {
+    isOwner: boolean;
+    recordWorkCrumb: Crumb;
+    openSection: (section: ManageSection) => void;
+    openHubPage: (page: HubPage) => void;
+  },
+): Crumb[] {
+  if (!section) {
+    return [{ label: i18n.m.nav.more.heading }];
+  }
+
+  const hub = hubOf(section);
+  const item = pageItem(section);
+  const isHubPeer = !item?.parent;
+  const placeCrumb: Crumb =
+    hub.hub === "home"
+      ? options.recordWorkCrumb
+      : {
+          label: hub.label,
+          go: () => options.openHubPage(firstPage(hub, options.isOwner)),
+          sameAsNext: isHubPeer,
+        };
+  const between: Crumb[] =
+    item?.parent && sectionLabel(item.parent) !== hub.label
+      ? [
+          {
+            label: sectionLabel(item.parent),
+            go: () => options.openSection(item.parent!),
+          },
+        ]
+      : [];
+  const own: Crumb = {
+    label: sectionLabel(section),
+    go: () => options.openSection(section),
+  };
+
+  return hub.label === own.label
+    ? [own, ...between]
+    : [placeCrumb, ...between, own];
+}

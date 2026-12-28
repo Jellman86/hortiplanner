@@ -26,10 +26,14 @@
     sortParentBatchOptions,
     type ParentBatchOption,
   } from "../../lib/batchPurpose";
-  import { originCountries } from "../../lib/countries";
+  import { originCountries, originCountryWords } from "../../lib/countries";
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
+  import { listWords } from "../../lib/familyTree";
   import { isOn } from "../../lib/features.svelte";
+  import { i18n } from "../../lib/i18n";
+  import { certificateProblem } from "../../lib/passports";
+  import LoadError from "../LoadError.svelte";
   import {
     asNum,
     elapsedDayLabel,
@@ -59,7 +63,7 @@
   import { loadNeeds } from "../../lib/needs.svelte";
   import { aboutLifecycle, type AskAbout } from "../../lib/assistant.svelte";
   import { attempt, optional, type Schemas } from "../../lib/types";
-  import { helpCopy, milestoneStopHelp } from "../../lib/helpCopy";
+  import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
   import {
     money,
@@ -109,6 +113,7 @@
   let notice = $state("");
   let problem = $state("");
   let busy = $state(false);
+  let headingEl = $state<HTMLHeadingElement | null>(null);
 
   // Active inline editor state (at most one event card open at a time).
   let openEditId = $state<string | null>(null);
@@ -167,13 +172,21 @@
 
   // Received seed passport inline form state
   let passportFormOpen = $state(false);
+  let ppMode = $state<"yes" | "asked" | "phyto">("yes");
   let ppSupplierId = $state("");
   let ppReceivedOn = $state(isoDay(new Date()));
   let ppPartA = $state("");
   let ppPartB = $state("");
+  let ppPartBHint = $state("");
   let ppPartC = $state("");
-  let ppPartD = $state("GB");
+  let ppPartD = $state("");
   let ppPartE = $state("");
+  let ppCopiedFromLabel = $state(false);
+  let ppAskedOn = $state(isoDay(new Date()));
+  let ppAskedNote = $state("");
+  let ppCertNumber = $state("");
+  let ppCertDate = $state(isoDay(new Date()));
+  let ppCopiedNotice = $state("");
 
   // Container count / loss inline form state
   let countMode = $state<"count" | "loss">("count");
@@ -211,7 +224,9 @@
       summary.stage === "SeedStore",
   );
   const needsSeedPlantMatch = $derived(
-    !!detail.seedStock && !detail.seedStock.plantId,
+    !!detail.seedStock &&
+      !detail.seedStock.setAside &&
+      !detail.seedStock.plantId,
   );
   const unmeasuredSeedBatchCount = $derived(
     Math.max(
@@ -292,26 +307,35 @@
       : null,
   );
 
-  onMount(async () => {
+  let lookupsFailed = $state<
+    Array<"places" | "suppliers" | "parentBatches" | "plants">
+  >([]);
+
+  async function loadLookups() {
     const [plantsRes, placesRes, suppliersRes, parentsRes] = await Promise.all([
-      api.GET("/api/plants"),
-      api.GET("/api/locations"),
-      api.GET("/api/suppliers"),
-      api.GET("/api/seed-stock/parent-batches").catch(() => ({
-        response: { ok: false },
-        data: [] as ParentBatchOption[],
-      })),
+      api.GET("/api/plants").catch(() => null),
+      api.GET("/api/locations").catch(() => null),
+      api.GET("/api/suppliers").catch(() => null),
+      api.GET("/api/seed-stock/parent-batches").catch(() => null),
     ]);
-    if (placesRes.response.ok && placesRes.data) {
+    const missing: Array<"places" | "suppliers" | "parentBatches" | "plants"> =
+      [];
+    if (placesRes?.response.ok && placesRes.data) {
       locations = placesRes.data;
+    } else {
+      missing.push("places");
     }
-    if (suppliersRes.response.ok && suppliersRes.data) {
+    if (suppliersRes?.response.ok && suppliersRes.data) {
       suppliers = suppliersRes.data;
+    } else {
+      missing.push("suppliers");
     }
-    if (parentsRes.response.ok && parentsRes.data) {
+    if (parentsRes?.response.ok && parentsRes.data) {
       parentBatches = parentsRes.data;
+    } else {
+      missing.push("parentBatches");
     }
-    if (plantsRes.response.ok && plantsRes.data) {
+    if (plantsRes?.response.ok && plantsRes.data) {
       plants = plantsRes.data;
       lookupsLoaded = true;
       const s = detail.seedStock;
@@ -320,10 +344,19 @@
           (p) => p.id === s.plantId && !p.archived,
         );
         if (!plantIsActive) {
-          seedPlantArchivedName = s.plantName ?? "Archived plant";
+          seedPlantArchivedName =
+            s.plantName ?? i18n.m.production.timeline.archivedPlant;
         }
       }
+    } else {
+      missing.push("plants");
     }
+    lookupsFailed = missing;
+  }
+
+  onMount(() => {
+    headingEl?.focus();
+    void loadLookups();
   });
 
   function closeEditors() {
@@ -341,15 +374,45 @@
     problem = "";
   }
 
+  const lifecycleSupplierRequestText = $derived.by(() => {
+    const t = i18n.m.production.timeline;
+    const what =
+      summary.title ??
+      detail.seedStock?.description ??
+      t.passportRequestFallback;
+    const ref = summary.sourceReference
+      ? i18n.t(t.passportRequestLot, { ref: summary.sourceReference })
+      : "";
+    return i18n.t(t.passportRequestMessage, { what, ref });
+  });
+
+  async function copyLifecycleSupplierRequest() {
+    try {
+      await navigator.clipboard?.writeText(lifecycleSupplierRequestText);
+      ppCopiedNotice = i18n.m.production.timeline.copied;
+    } catch {
+      ppCopiedNotice = i18n.m.production.timeline.copyFailed;
+    }
+  }
+
   async function openSeedPassportForm() {
     closeEditors();
+    const today = isoDay(new Date());
+    ppMode = "yes";
     ppSupplierId = summary.supplierId ?? "";
-    ppReceivedOn = summary.purchasedOn ?? isoDay(new Date());
+    ppReceivedOn = summary.purchasedOn ?? today;
     ppPartA = summary.botanicalName ?? "";
     ppPartB = "";
+    ppPartBHint = "";
     ppPartC = summary.sourceReference ?? "";
-    ppPartD = summary.originCountry || "GB";
+    ppPartD = "";
     ppPartE = "";
+    ppCopiedFromLabel = false;
+    ppAskedOn = detail.seedStock?.supplierPassportAskedOn ?? today;
+    ppAskedNote = detail.seedStock?.supplierPassportAskedNote ?? "";
+    ppCertNumber = detail.seedStock?.phytosanitaryCertificateNumber ?? "";
+    ppCertDate = detail.seedStock?.phytosanitaryCertificateDate ?? today;
+    ppCopiedNotice = "";
     passportFormOpen = true;
     const stockId = detail.seedStock?.id;
     if (!stockId) return;
@@ -361,25 +424,87 @@
       if (response.ok && data && passportFormOpen) {
         if (!ppSupplierId && data.supplierId) ppSupplierId = data.supplierId;
         if (!ppPartA.trim() && data.partA) ppPartA = data.partA;
-        if (!ppPartB.trim() && data.partB) ppPartB = data.partB;
+        if (data.partB) ppPartBHint = data.partB;
         if (!ppPartC.trim() && data.partC) ppPartC = data.partC;
-        if (data.partD) ppPartD = data.partD;
       }
     } catch {
-      // Keep prefilled values ready for manual entry if draft lookup fails.
+      // Keep blank fields ready for manual entry from the label if draft lookup fails.
     }
   }
 
   async function submitSeedPassport(event: SubmitEvent) {
     event.preventDefault();
+    const t = i18n.m.production.timeline;
+    if (ppMode === "asked" || ppMode === "phyto") {
+      const stockId = detail.seedStock?.id;
+      const batchId = detail.batches[0]?.batchId;
+      if (!stockId && !batchId) return;
+      busy = true;
+      problem = "";
+      notice = "";
+      try {
+        await attempt(
+          async () => {
+            const body =
+              ppMode === "asked"
+                ? {
+                    action: "AskedSupplier",
+                    askedOn: ppAskedOn,
+                    note: optional(ppAskedNote),
+                  }
+                : {
+                    action: "PhytosanitaryCertificate",
+                    certificateNumber: ppCertNumber.trim(),
+                    certificateDate: ppCertDate,
+                  };
+            const { error, response } = stockId
+              ? await api.POST("/api/seed-stock/{id}/missing-passport", {
+                  params: { path: { id: stockId } },
+                  body,
+                })
+              : await api.POST("/api/batches/{id}/missing-passport", {
+                  params: { path: { id: batchId! } },
+                  body,
+                });
+            if (response.ok) {
+              passportFormOpen = false;
+              void loadNeeds();
+              notice =
+                ppMode === "asked"
+                  ? t.passportAskedSaved
+                  : i18n.t(t.passportPhytoSaved, {
+                      number: ppCertNumber.trim(),
+                    });
+              await onRefresh(notice);
+            } else {
+              problem =
+                ppMode === "asked"
+                  ? t.passportAskedError
+                  : certificateProblem(
+                      response.status,
+                      (error as { problem?: string } | undefined)?.problem,
+                    );
+            }
+          },
+          (msg) => (problem = msg),
+        );
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+
     if (
       !ppSupplierId ||
       !ppPartA.trim() ||
       !ppPartB.trim() ||
       !ppPartD.trim()
     ) {
-      problem =
-        "Please check the supplier, received date and passport parts A, B and D.";
+      problem = t.passportFieldsError;
+      return;
+    }
+    if (!ppCopiedFromLabel) {
+      problem = t.passportConfirmCopiedError;
       return;
     }
 
@@ -389,29 +514,34 @@
     try {
       await attempt(
         async () => {
-          const { response } = await api.POST("/api/received-passports", {
-            body: {
-              batchId: detail.seedStock
-                ? null
-                : (detail.batches[0]?.batchId ?? null),
-              seedStockId: detail.seedStock?.id ?? null,
-              supplierId: ppSupplierId,
-              receivedOn: ppReceivedOn,
-              partA: ppPartA.trim(),
-              partB: ppPartB.trim(),
-              partC: optional(ppPartC),
-              partD: ppPartD.trim().toUpperCase(),
-              partE: optional(ppPartE),
+          const { response, error } = await api.POST(
+            "/api/received-passports",
+            {
+              body: {
+                batchId: detail.seedStock
+                  ? null
+                  : (detail.batches[0]?.batchId ?? null),
+                seedStockId: detail.seedStock?.id ?? null,
+                supplierId: ppSupplierId,
+                receivedOn: ppReceivedOn,
+                partA: ppPartA.trim(),
+                partB: ppPartB.trim(),
+                partC: optional(ppPartC),
+                partD: ppPartD.trim().toUpperCase(),
+                partE: optional(ppPartE),
+                copiedFromLabelConfirmed: ppCopiedFromLabel,
+              },
             },
-          });
+          );
           if (response.ok) {
             passportFormOpen = false;
             void loadNeeds();
-            notice = "Recorded the received seed passport.";
+            notice = t.passportRecorded;
             await onRefresh(notice);
           } else {
             problem =
-              "Please check the supplier, received date and passport parts (A, B and D are required).";
+              (error as { message?: string } | undefined)?.message ??
+              t.passportGenericError;
           }
         },
         (msg) => (problem = msg),
@@ -429,6 +559,7 @@
   ) {
     const stock = detail.seedStock;
     if (!stock) return;
+    const t = i18n.m.production.timeline;
     busy = true;
     problem = "";
     notice = "";
@@ -450,7 +581,7 @@
           if (response.status === 409) {
             customBalanceItemId = null;
             void loadNeeds();
-            notice = "This seed packet's balance has already been confirmed.";
+            notice = t.balanceAlreadyConfirmed;
             await onRefresh(notice);
           } else if (response.ok) {
             customBalanceItemId = null;
@@ -459,9 +590,7 @@
             await onRefresh(notice);
           } else {
             problem =
-              response.status === 400
-                ? "Please check the remaining amount and seeds per packet."
-                : "That balance couldn't be saved just now. Please try again.";
+              response.status === 400 ? t.balanceInvalid : t.balanceSaveFailed;
           }
         },
         (msg) => (problem = msg),
@@ -498,8 +627,10 @@
     }
     const doneMessage =
       parsedAmount.value === 0
-        ? "Seed packet marked empty and finished."
-        : `Remaining balance confirmed as ${formatSeedAmount(parsedAmount.value, stock.unit)}.`;
+        ? i18n.m.production.timeline.balanceEmptySaved
+        : i18n.t(i18n.m.production.timeline.balanceConfirmedAs, {
+            amount: formatSeedAmount(parsedAmount.value, stock.unit),
+          });
     await confirmSeedBalance(
       parsedAmount.value,
       parsedSeeds.value,
@@ -518,7 +649,7 @@
     seedPlantId = s.plantId ?? "";
     seedPlantArchivedName =
       lookupsLoaded && s.plantId && !plantIsActive
-        ? (s.plantName ?? "Archived plant")
+        ? (s.plantName ?? i18n.m.production.timeline.archivedPlant)
         : null;
     seedSupplierId = s.supplierId ?? "";
     seedLocationId = s.locationId ?? "";
@@ -562,7 +693,11 @@
       return;
     }
 
-    if (item.editKind === "link-seed-stock" && detail.seedStock) {
+    if (
+      item.editKind === "link-seed-stock" &&
+      detail.seedStock &&
+      !detail.seedStock.setAside
+    ) {
       closeEditors();
       linkingSeed = true;
       return;
@@ -616,20 +751,20 @@
     event.preventDefault();
     const s = detail.seedStock;
     if (!s) return;
+    const t = i18n.m.production.timeline;
 
     const parsedInitial = parsePositiveDecimal(seedInitialAmount);
     if (!seedDescription.trim()) {
-      problem = "Please enter a seed stock description.";
+      problem = t.describeSeedError;
       return;
     }
     if (parsedInitial === null) {
-      problem = "Please enter a positive starting amount.";
+      problem = t.positiveStartingAmountError;
       return;
     }
     const shouldSyncInvoice = canSyncSeedPurchaseQty && seedSyncPurchaseQty;
     if (shouldSyncInvoice && !seedInitialIsWhole) {
-      problem =
-        "Linked invoice quantities must be a whole number of packets. Enter a whole number or untick the invoice sync option.";
+      problem = t.wholeNumberInvoiceSyncError;
       return;
     }
 
@@ -675,9 +810,7 @@
           }
           closeEditors();
           void loadNeeds();
-          notice = shouldSyncInvoice
-            ? "Seed stock details and linked invoice quantity saved."
-            : "Seed stock details saved.";
+          notice = shouldSyncInvoice ? t.seedSavedAndSynced : t.seedSaved;
           await onRefresh(notice);
         },
         (msg) => (problem = msg),
@@ -688,6 +821,7 @@
   }
 
   async function undoTimelineEvent(item: LifecycleTimelineItem) {
+    const t = i18n.m.production.timeline;
     if (item.inputUseId) {
       const id = item.inputUseId;
       busy = true;
@@ -697,11 +831,11 @@
             params: { path: { id } },
           });
           if (!response.ok) {
-            problem = "We couldn’t undo this use. Please try again.";
+            problem = t.undoInputFailed;
             return;
           }
           confirmingUndoId = null;
-          notice = "We’ve undone this use.";
+          notice = t.undoInputDone;
           await onRefresh();
         },
         (m) => (problem = m),
@@ -721,7 +855,7 @@
       }
       confirmingUndoId = null;
       void loadNeeds();
-      notice = `Undid "${item.headline}".`;
+      notice = i18n.t(t.undidEvent, { headline: item.headline });
       await onRefresh(notice);
     } finally {
       busy = false;
@@ -730,7 +864,7 @@
 
   function openSeedCostForm() {
     const s = detail.seedStock;
-    if (!s) return;
+    if (!s || s.setAside) return;
     closeEditors();
     seedCostAnswer = s.costAnswer ?? "Amount";
     seedCostAmount =
@@ -746,12 +880,13 @@
     event.preventDefault();
     const s = detail.seedStock;
     if (!s) return;
+    const t = i18n.m.production.timeline;
     const parsed = Number(seedCostAmount);
     if (
       seedCostAnswer === "Amount" &&
       (!Number.isFinite(parsed) || parsed <= 0)
     ) {
-      problem = "Please enter an amount greater than zero.";
+      problem = t.costAmountPositiveError;
       return;
     }
 
@@ -761,26 +896,35 @@
     try {
       await attempt(
         async () => {
-          const { response } = await api.POST("/api/seed-stock/{id}/cost", {
-            params: { path: { id: s.id } },
-            body: {
-              eventId: crypto.randomUUID(),
-              answer: seedCostAnswer,
-              acquiredOn: seedCostAcquiredOn,
-              amount:
-                seedCostAnswer === "Amount" ? Number(parsed.toFixed(2)) : null,
-              vatBand: seedCostAnswer === "Amount" ? seedCostVatBand : null,
-              includesVat: seedCostAnswer === "Amount" ? true : null,
-              note: null,
+          const { response, error } = await api.POST(
+            "/api/seed-stock/{id}/cost",
+            {
+              params: { path: { id: s.id } },
+              body: {
+                eventId: crypto.randomUUID(),
+                answer: seedCostAnswer,
+                acquiredOn: seedCostAcquiredOn,
+                amount:
+                  seedCostAnswer === "Amount"
+                    ? Number(parsed.toFixed(2))
+                    : null,
+                vatBand: seedCostAnswer === "Amount" ? seedCostVatBand : null,
+                includesVat: seedCostAnswer === "Amount" ? true : null,
+                note: null,
+              },
             },
-          });
+          );
           if (!response.ok) {
-            problem = "Please check the amount and date.";
+            const code = (error as { problem?: string } | undefined)?.problem;
+            problem =
+              code === "SeedStockSetAside"
+                ? t.seedSetAsideCostError
+                : t.checkAmountAndDateError;
             return;
           }
           closeEditors();
           void loadNeeds();
-          notice = "Seed stock cost saved.";
+          notice = t.seedCostSaved;
           await onRefresh(notice);
         },
         (msg) => (problem = msg),
@@ -795,9 +939,10 @@
     item: LifecycleTimelineItem,
   ) {
     event.preventDefault();
+    const t = i18n.m.production.timeline;
     const live = findLiveContainer(item.containerId, item.batchId);
     if (!live || !item.containerId || !item.batchId) {
-      problem = "This container no longer has live plants from that batch.";
+      problem = t.containerNoLivePlants;
       return;
     }
 
@@ -809,7 +954,7 @@
         parsed < 0 ||
         (countMode === "loss" && parsed <= 0))
     ) {
-      problem = "Please enter a valid whole number.";
+      problem = t.wholeNumberError;
       return;
     }
 
@@ -820,6 +965,7 @@
         async () => {
           const occurredAt = new Date().toISOString();
           const eventId = crypto.randomUUID();
+          const containerName = item.containerLabel ?? t.thisContainerFallback;
           if (countMode === "count") {
             const { response } = await api.POST("/api/containers/{id}/count", {
               params: { path: { id: item.containerId! } },
@@ -832,11 +978,14 @@
               },
             });
             if (!response.ok) {
-              problem = "Could not record that stock count.";
+              problem = t.countRecordFailed;
               return;
             }
             closeEditors();
-            notice = `Count updated to ${parsed} on ${item.containerLabel ?? "this container"}.`;
+            notice = i18n.t(t.countUpdated, {
+              count: parsed,
+              container: containerName,
+            });
           } else {
             const lossBody: Schemas["LossRequest"] = isUncountedLoss
               ? {
@@ -859,14 +1008,21 @@
               body: lossBody,
             });
             if (!response.ok) {
-              problem =
-                "Could not record that loss. Check the quantity does not exceed the container count.";
+              problem = t.lossRecordFailed;
               return;
             }
             closeEditors();
             notice = isUncountedLoss
-              ? `Recorded loss (${lossAll ? "all plants" : "some plants"}) on ${item.containerLabel ?? "this container"}.`
-              : `Recorded loss of ${parsed} on ${item.containerLabel ?? "this container"}.`;
+              ? i18n.t(
+                  lossAll
+                    ? t.lossRecordedUncountedAll
+                    : t.lossRecordedUncountedSome,
+                  { container: containerName },
+                )
+              : i18n.t(t.lossRecordedCounted, {
+                  count: parsed,
+                  container: containerName,
+                });
           }
           await onRefresh(notice);
         },
@@ -879,13 +1035,14 @@
 
   async function saveExtraCost(event: SubmitEvent, batchId: string) {
     event.preventDefault();
+    const t = i18n.m.production.timeline;
     const parsed = Number.parseFloat(costAmount.trim());
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      problem = "Please enter a cost greater than zero.";
+      problem = t.extraCostPositiveError;
       return;
     }
     if (!costNote.trim()) {
-      problem = "Please describe what this cost was for.";
+      problem = t.extraCostDescribeError;
       return;
     }
 
@@ -906,11 +1063,11 @@
             },
           });
           if (!response.ok) {
-            problem = "Could not record that cost.";
+            problem = t.extraCostRecordFailed;
             return;
           }
           closeEditors();
-          notice = "Cost added to this lifecycle.";
+          notice = t.extraCostAdded;
           await onRefresh(notice);
         },
         (msg) => (problem = msg),
@@ -926,20 +1083,22 @@
     onStartBatch(seedStockPrefill(s));
   }
 
-  function inlineActionText(reason: string): string {
+  function inlineActionText(reason: string): string | null {
+    const t = i18n.m.production.timeline;
     if (reason === "MissingPlant") {
-      return "Not matched to a catalogue plant yet (needed for UK Plant Passports).";
+      return t.inlineMissingPlant;
     }
     if (reason === "MissingOrigin") {
-      return "Country of origin is missing for UK Plant Passports.";
+      return t.inlineMissingOrigin;
     }
-    return provenanceGapMessage(reason, summary.source);
+    return provenanceGapMessage(reason, summary, isOwner);
   }
 
-  function inlineActionButton(reason: string): string {
-    if (reason === "MissingPlant") return "Match plant";
-    if (reason === "MissingOrigin") return "Set origin";
-    return "Fix now";
+  function inlineActionButton(item: LifecycleTimelineItem): string {
+    const t = i18n.m.production.timeline;
+    if (item.actionNeeded === "MissingPlant") return t.actionMatchPlant;
+    if (item.actionNeeded === "MissingOrigin") return t.actionSetOrigin;
+    return isOwner ? t.actionSayWhereFrom : t.actionSayWhichSeedPacket;
   }
 
   function canConfirmOwnSeed(item: LifecycleTimelineItem): boolean {
@@ -949,7 +1108,7 @@
       isOwner &&
       summary.source === "SeedLot" &&
       (summary.kind === "seed-stock"
-        ? !!detail.seedStock
+        ? !!detail.seedStock && !detail.seedStock.setAside
         : !!(item.batchId ?? detail.batches[0]?.batchId))
     );
   }
@@ -958,6 +1117,7 @@
     item: LifecycleTimelineItem,
     answer: "Free" | "NotKnown",
   ) {
+    const t = i18n.m.production.timeline;
     busy = true;
     problem = "";
     notice = "";
@@ -965,7 +1125,7 @@
       await attempt(
         async () => {
           const eventId = crypto.randomUUID();
-          const { response } =
+          const { response, error } =
             summary.kind === "seed-stock"
               ? await api.POST("/api/seed-stock/{id}/cost", {
                   params: { path: { id: detail.seedStock?.id ?? summary.id } },
@@ -989,24 +1149,26 @@
                 });
 
           if (response.status === 409) {
+            const code = (error as { problem?: string } | undefined)?.problem;
+            if (code === "SeedStockSetAside") {
+              problem = t.seedSetAsideCostError;
+              return;
+            }
             void loadNeeds();
             closeEditors();
-            notice =
-              "This seed provenance has already been recorded, so the timeline has been refreshed.";
+            notice = t.ownSeedAlreadyRecorded;
             await onRefresh(notice);
             return;
           }
 
           if (!response.ok) {
-            problem =
-              "Could not confirm own or leftover seed just now. Please try again in a minute.";
+            problem = t.ownSeedFailed;
             return;
           }
 
           void loadNeeds();
           closeEditors();
-          notice =
-            "Confirmed as own or leftover seed with no supplier invoice.";
+          notice = t.ownSeedConfirmed;
           await onRefresh(notice);
         },
         (msg) => (problem = msg),
@@ -1036,7 +1198,12 @@
         !!onOpenPurchase
       );
     if (item.editKind === "link-seed-stock")
-      return canUsePurchases && !!detail.seedStock;
+      return (
+        canUsePurchases &&
+        !!detail.seedStock &&
+        !detail.seedStock.setAside &&
+        !detail.seedStock.ownSavedSeed
+      );
     if (item.editKind === "link-source")
       return canLinkBatchSource(item.batchId);
     if (item.editKind === "add-cost") return isOwner && !!item.batchId;
@@ -1048,25 +1215,68 @@
   }
 
   function editLabel(item: LifecycleTimelineItem): string {
-    if (item.editKind === "open-purchase") return "Open invoice";
-    if (item.editKind === "link-seed-stock") return "Link invoice";
+    const t = i18n.m.production.timeline;
+    if (item.editKind === "open-purchase") return t.editOpenPurchase;
+    if (item.editKind === "link-seed-stock") return t.editLinkSeedStock;
     if (item.editKind === "link-source")
-      return canUsePurchases ? "Link invoice or lot" : "Link seed stock";
-    if (item.editKind === "count-container") return "Adjust stock";
-    if (item.editKind === "add-cost") return "Add cost";
-    if (item.editKind === "edit-seed-stock") return "Edit seed stock";
+      return canUsePurchases
+        ? t.actionSayWhereFrom
+        : t.actionSayWhichSeedPacket;
+    if (item.editKind === "count-container") return t.editAdjustStock;
+    if (item.editKind === "add-cost") return t.editAddCost;
+    if (item.editKind === "edit-seed-stock") return t.editSeedPacket;
     if (item.editKind === "edit-batch") {
-      return item.eventType === "Sown" ? "Edit sowing" : "Edit batch";
+      return item.eventType === "Sown" ? t.editSowing : t.editBatch;
     }
-    return "Edit details";
+    return t.editDetails;
   }
 
   function stopStatusText(state: "done" | "now" | "gap" | "idle"): string {
-    if (state === "done") return "Completed";
-    if (state === "now") return "Current stage";
-    if (state === "gap") return "Provenance gap";
-    return "Upcoming";
+    const t = i18n.m.production.timeline;
+    if (state === "done") return t.stopCompleted;
+    if (state === "now") return t.stopCurrent;
+    if (state === "gap") return t.stopMissing;
+    return t.stopUpcoming;
   }
+  const showNextRow = $derived(
+    (!!detail.seedStock &&
+      detail.seedStock.status !== "UsedUp" &&
+      detail.seedStock.status !== "Discarded" &&
+      asNum(detail.seedStock.remainingAmount) > 0) ||
+      (!!detail.seedStock &&
+        detail.seedStock.status !== "Discarded" &&
+        !hasClosingAdjustment) ||
+      (isOwner &&
+        isOn("Costs") &&
+        !!detail.seedStock &&
+        !detail.seedStock.setAside &&
+        (!detail.seedStock.purchaseLineId ||
+          detail.seedStock.financialVoided)) ||
+      (isOn("Passports") &&
+        !!detail.seedStock &&
+        summary.needsSeedPassport &&
+        !detail.seedStock.hasValidPassport &&
+        !passportFormOpen) ||
+      needsSeedPlantMatch ||
+      detail.containers.length > 0 ||
+      (canUsePurchases &&
+        !!detail.seedStock &&
+        !detail.seedStock.setAside &&
+        !detail.seedStock.ownSavedSeed &&
+        (!detail.seedStock.purchaseLineId ||
+          detail.seedStock.financialVoided)) ||
+      (!detail.seedStock &&
+        detail.batches.length === 1 &&
+        !detail.batches[0].hasPurchaseLink &&
+        canLinkBatchSource(detail.batches[0].batchId)) ||
+      (isOwner && !!activeBatch) ||
+      isUnsownSeedStock ||
+      adjustingStock ||
+      seedCostOpen ||
+      passportFormOpen ||
+      openEditId === "quick-match-plant" ||
+      openEditId === "quick-add-cost",
+  );
   const subject = $derived(
     aboutLifecycle(
       summary.kind === "seed-stock" ? "seed-stock" : "batch",
@@ -1077,11 +1287,18 @@
   describePage(() => ({ page: title, about: subject, showing: null }));
 </script>
 
+{#snippet gapPill()}
+  {@const words = summary.hasProvenanceGap
+    ? provenanceGapMessage(summary.provenanceGapReason, summary, isOwner)
+    : null}
+  {#if words}<span class="lifecycle-pill warn">{words}</span>{/if}
+{/snippet}
+
 <div class="stack lifecycle-detail">
   <div class="row lifecycle-detail-head">
     <button type="button" class="secondary" onclick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" />
-      Back to production
+      {i18n.m.production.timeline.backToProduction}
     </button>
     <AskAboutButton about={subject} {onAsk} />
     {#if isOwner && activeBatch && onTrace}
@@ -1089,13 +1306,17 @@
         <button
           type="button"
           class="secondary"
-          use:tooltip={helpCopy.terms.openAphaTrace}
           onclick={() => onTrace?.(activeBatch.batchId)}
         >
           <RouteIcon size={16} aria-hidden="true" />
-          Open APHA trace ({activeBatch.traceabilityCode})
+          {i18n.t(i18n.m.production.timeline.traceThisBatchCode, {
+            code: activeBatch.traceabilityCode,
+          })}
         </button>
-        <HelpTip topic="APHA trace" text={helpCopy.terms.openAphaTrace} />
+        <HelpTip
+          topic={i18n.m.production.trace.helpTopic}
+          text={helpCopy.terms.openBatchTrace}
+        />
       </div>
     {/if}
   </div>
@@ -1105,6 +1326,17 @@
       <Check size={16} aria-hidden="true" />
       <span>{notice}</span>
     </p>
+  {/if}
+  {#if lookupsFailed.length > 0}
+    {@const missingText = listWords(
+      lookupsFailed.map((key) => i18n.m.production.timeline.lookups[key]),
+    )}
+    <LoadError
+      message={i18n.t(i18n.m.production.timeline.lookups.loadFailed, {
+        missing: `${missingText[0].toUpperCase()}${missingText.slice(1)}`,
+      })}
+      onRetry={() => void loadLookups()}
+    />
   {/if}
   {#if problem}
     <p class="error-banner" role="alert">{problem}</p>
@@ -1137,7 +1369,10 @@
     />
   {:else}
     <!-- Header + Horizontal Milestone Rail -->
-    <section class="card lifecycle-hero" aria-label="Lifecycle summary">
+    <section
+      class="card lifecycle-hero"
+      aria-label={i18n.m.production.timeline.summaryLabel}
+    >
       <div class="lifecycle-hero-top">
         <div class="lifecycle-hero-id">
           <PlantThumb
@@ -1146,12 +1381,12 @@
               : null}
           />
           <div>
-            <h2>{title}</h2>
+            <h1 tabindex="-1" bind:this={headingEl}>{title}</h1>
             <p class="muted lifecycle-hero-sub">
               {#if summary.ownSavedSeed}
-                Saved from our own plants
+                {i18n.m.production.timeline.savedFromOwnPlants}
                 {#if summary.parentBatchId && summary.parentBatchCode}
-                  · {#if onOpenLifecycle}
+                  <span aria-hidden="true"> · </span>{#if onOpenLifecycle}
                     <button
                       type="button"
                       class="secondary compact-btn"
@@ -1161,7 +1396,9 @@
                           id: summary.parentBatchId!,
                         })}
                     >
-                      From batch {summary.parentBatchCode}
+                      {i18n.t(i18n.m.production.timeline.fromBatch, {
+                        code: summary.parentBatchCode,
+                      })}
                     </button>
                   {:else if onTrace}
                     <button
@@ -1169,27 +1406,41 @@
                       class="secondary compact-btn"
                       onclick={() => onTrace(summary.parentBatchId!)}
                     >
-                      From batch {summary.parentBatchCode}
+                      {i18n.t(i18n.m.production.timeline.fromBatch, {
+                        code: summary.parentBatchCode,
+                      })}
                     </button>
                   {:else}
-                    From batch {summary.parentBatchCode}
+                    {i18n.t(i18n.m.production.timeline.fromBatch, {
+                      code: summary.parentBatchCode,
+                    })}
                   {/if}
                 {/if}
               {:else if summary.supplierName}
                 {summary.supplierName}
               {/if}
               {#if summary.purchaseReference}
-                · Invoice {summary.purchaseReference}{/if}
+                <span aria-hidden="true"> · </span>{i18n.t(
+                  i18n.m.production.lifecycles.invoiceRef,
+                  { ref: summary.purchaseReference },
+                )}{/if}
               {#if summary.sourceReference}
-                · Lot {summary.sourceReference}{/if}
+                <span aria-hidden="true"> · </span>{i18n.t(
+                  i18n.m.production.lifecycles.lotRef,
+                  { ref: summary.sourceReference },
+                )}{/if}
               {#if summary.originCountry}
-                · Origin {summary.originCountry}{/if}
+                <span aria-hidden="true"> · </span>{originCountryWords(
+                  summary.originCountry,
+                )}{/if}
             </p>
           </div>
         </div>
         <div class="row lifecycle-hero-pills">
           {#if summary.ownSavedSeed}
-            <span class="lifecycle-pill ok">Own-saved seed</span>
+            <span class="lifecycle-pill ok">
+              {i18n.m.production.lifecycles.badges.ownSavedSeed}
+            </span>
           {/if}
           {#if batchPurposeBadge(summary.purpose)}
             <span class="lifecycle-pill">
@@ -1197,79 +1448,87 @@
             </span>
           {/if}
           {#if isUnsownSeedStock}
-            <span class="lifecycle-pill ok">Currently in seed store</span>
-            {#if summary.hasProvenanceGap && summary.provenanceGapReason !== "MissingPlant"}
-              <span class="lifecycle-pill warn">
-                {provenanceGapMessage(
-                  summary.provenanceGapReason,
-                  summary.source,
-                )}
-              </span>
+            <span class="lifecycle-pill ok">
+              {i18n.m.production.timeline.currentlyInSeedStore}
+            </span>
+            {#if summary.provenanceGapReason !== "MissingPlant"}
+              {@render gapPill()}
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
               {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
-                <span class="lifecycle-pill">Seed discarded</span>
+                <span class="lifecycle-pill">
+                  {i18n.m.production.timeline.seedDiscarded}
+                </span>
               {:else if summary.seedRemainingUncertain}
                 <span class="lifecycle-pill warn">
                   {summary.seedUnit === "Packets"
-                    ? "Packet balance needs checking"
-                    : "Seed balance needs checking"}
+                    ? i18n.m.production.timeline.packetBalanceNeedsChecking
+                    : i18n.m.production.timeline.seedBalanceNeedsChecking}
                 </span>
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
-                  {formatSeedAmount(
-                    summary.seedRemainingAmount,
-                    summary.seedUnit as Schemas["SeedStockUnit"],
-                  )} left
+                  {i18n.t(i18n.m.production.timeline.leftAmount, {
+                    amount: formatSeedAmount(
+                      summary.seedRemainingAmount,
+                      summary.seedUnit as Schemas["SeedStockUnit"],
+                    ),
+                  })}
                 </span>
               {:else}
                 <span class="lifecycle-pill">
                   {summary.seedUnit === "Packets"
-                    ? "Seed packet finished"
-                    : "Seed finished"}
+                    ? i18n.m.production.timeline.seedPacketFinished
+                    : i18n.m.production.timeline.seedFinished}
                 </span>
               {/if}
             {/if}
           {:else}
             {#if summary.hasProvenanceGap}
-              <span class="lifecycle-pill warn">
-                {provenanceGapMessage(
-                  summary.provenanceGapReason,
-                  summary.source,
-                )}
+              {@render gapPill()}
+            {:else if isOn("Passports") && summary.passportReady}
+              <span class="lifecycle-pill ok">
+                {i18n.m.production.lifecycles.badges.detailsCompletePassport}
               </span>
-            {:else if summary.passportReady}
-              <span class="lifecycle-pill ok">Passport ready</span>
             {:else if summary.provenanceComplete}
-              <span class="lifecycle-pill ok">Provenance complete</span>
+              <span class="lifecycle-pill ok">
+                {i18n.m.production.lifecycles.badges.knowWhereFrom}
+              </span>
             {/if}
             {#if summary.seedRemainingAmount != null && summary.seedUnit}
               {#if summary.seedStatus === "Discarded" || detail.seedStock?.status === "Discarded"}
-                <span class="lifecycle-pill">Seed discarded</span>
+                <span class="lifecycle-pill">
+                  {i18n.m.production.timeline.seedDiscarded}
+                </span>
               {:else if summary.seedRemainingUncertain}
                 <span class="lifecycle-pill warn">
                   {summary.seedUnit === "Packets"
-                    ? "Packet balance needs checking"
-                    : "Seed balance needs checking"}
+                    ? i18n.m.production.timeline.packetBalanceNeedsChecking
+                    : i18n.m.production.timeline.seedBalanceNeedsChecking}
                 </span>
               {:else if asNum(summary.seedRemainingAmount) > 0}
                 <span class="lifecycle-pill accent">
-                  {formatSeedAmount(
-                    summary.seedRemainingAmount,
-                    summary.seedUnit as Schemas["SeedStockUnit"],
-                  )} left in seed store
+                  {i18n.t(i18n.m.production.timeline.leftInSeedStore, {
+                    amount: formatSeedAmount(
+                      summary.seedRemainingAmount,
+                      summary.seedUnit as Schemas["SeedStockUnit"],
+                    ),
+                  })}
                 </span>
               {:else}
                 <span class="lifecycle-pill">
                   {summary.seedUnit === "Packets"
-                    ? "Seed packet finished"
-                    : "Seed finished"}
+                    ? i18n.m.production.timeline.seedPacketFinished
+                    : i18n.m.production.timeline.seedFinished}
                 </span>
               {/if}
             {/if}
           {/if}
           {#if isOn("Passports") && summary.needsSeedPassport}
-            <span class="lifecycle-pill warn">Needs seed passport</span>
+            <span class="lifecycle-pill warn">
+              {summary.source === "BoughtIn"
+                ? i18n.m.production.lifecycles.badges.needsReceivedPassport
+                : i18n.m.production.lifecycles.badges.needsSeedPassport}
+            </span>
           {/if}
         </div>
       </div>
@@ -1278,7 +1537,9 @@
         {#if summary.seedInitialAmount != null && summary.seedUnit}
           <div class="lifecycle-stat">
             <span class="muted">
-              {summary.ownSavedSeed ? "Saved" : "Bought"}
+              {summary.ownSavedSeed
+                ? i18n.m.production.timeline.statSaved
+                : i18n.m.production.timeline.statBought}
             </span>
             <strong>
               {formatSeedAmount(
@@ -1291,7 +1552,9 @@
         {#if isUnsownSeedStock}
           {#if summary.seedRemainingAmount != null && summary.seedUnit}
             <div class="lifecycle-stat">
-              <span class="muted">In seed store</span>
+              <span class="muted">
+                {i18n.m.production.timeline.statInSeedStore}
+              </span>
               <strong>
                 {formatSeedRemaining(
                   summary.seedRemainingAmount,
@@ -1303,58 +1566,92 @@
           {/if}
         {:else}
           <div class="lifecycle-stat">
-            <span class="muted">Batches</span>
+            <span class="muted">{i18n.m.production.timeline.statBatches}</span>
             <strong>{summary.batchCount}</strong>
           </div>
           <div class="lifecycle-stat">
-            <span class="muted">Growing now</span>
+            <span class="muted">
+              {i18n.m.production.timeline.statGrowingNow}
+            </span>
             <strong>
               {summary.notCounted && asNum(summary.growingNow) === 0
-                ? "Unmeasured"
+                ? i18n.m.production.timeline.statUnmeasured
                 : summary.notCounted && asNum(summary.growingNow) > 0
                   ? `${summary.growingNow}+`
                   : summary.growingNow}
             </strong>
           </div>
           <div class="lifecycle-stat">
-            <span class="muted">Lost</span>
+            <span class="muted">{i18n.m.production.timeline.statLost}</span>
             <strong>{summary.lostTotal}</strong>
           </div>
           <div class="lifecycle-stat">
-            <span class="muted">Sold</span>
+            <span class="muted">{i18n.m.production.timeline.statSold}</span>
             <strong>{summary.soldTotal}</strong>
           </div>
         {/if}
         {#if !isUnsownSeedStock && isOwner && summary.unitCost != null}
           <div class="lifecycle-stat">
-            <span class="muted">Unit cost</span>
+            <span class="muted">{i18n.m.production.timeline.statUnitCost}</span>
             <strong>{money(asNum(summary.unitCost))}</strong>
           </div>
         {:else if isOwner && summary.totalCost != null}
           <div class="lifecycle-stat">
-            <span class="muted">Total cost</span>
+            <span class="muted">
+              {i18n.m.production.timeline.statTotalCost}
+            </span>
             <strong>{money(asNum(summary.totalCost))}</strong>
           </div>
         {/if}
       </div>
 
+      {#if detail.containers.length > 0}
+        <div
+          class="row lifecycle-hero-trays"
+          role="group"
+          aria-label={i18n.m.production.timeline.liveTraysLabel}
+        >
+          {#each detail.containers.slice(0, 3) as container (container.containerId)}
+            <button
+              type="button"
+              class="secondary compact-btn"
+              onclick={() => onOpenTray(container.labelCode)}
+            >
+              <ExternalLink size={15} aria-hidden="true" />
+              {container.notCounted
+                ? i18n.t(i18n.m.production.timeline.workOnTrayUncounted, {
+                    code: container.labelCode,
+                  })
+                : container.rough
+                  ? i18n.t(i18n.m.production.timeline.workOnTrayAbout, {
+                      code: container.labelCode,
+                      count: container.quantity,
+                    })
+                  : i18n.t(i18n.m.production.timeline.workOnTrayExact, {
+                      code: container.labelCode,
+                      count: container.quantity,
+                    })}
+            </button>
+          {/each}
+        </div>
+      {/if}
+
       <ol
         class="lifecycle-milestone-rail"
-        aria-label="Lifecycle stages"
+        aria-label={i18n.m.production.timeline.milestoneRailLabel}
         style:--stops={stops.length}
       >
         {#each stops as stop (stop.label)}
           <li
             class="lifecycle-stop {stop.state} seg-{stop.segment.toLowerCase()}"
             aria-current={stop.state === "now" ? "step" : undefined}
-            use:tooltip={milestoneStopHelp(stop.label)}
           >
             <span class="lifecycle-stop-dot" aria-hidden="true"></span>
             <span class="lifecycle-stop-label">{stop.label}</span>
             <span class="lifecycle-stop-sub">{stop.sub}</span>
             <span class="visually-hidden">
               ({stop.key === "Sold" && stop.state === "done"
-                ? "Recorded"
+                ? i18n.m.production.timeline.stopRecorded
                 : stopStatusText(stop.state)})
             </span>
           </li>
@@ -1365,11 +1662,11 @@
     <div class="lifecycle-segment-legend" aria-hidden="true">
       <span class="segment-key">
         <span class="segment-swatch office"></span>
-        Office &amp; admin
+        {i18n.m.production.timeline.legendOffice}
       </span>
       <span class="segment-key">
         <span class="segment-swatch growing"></span>
-        Growing &amp; nursery work
+        {i18n.m.production.timeline.legendGrowing}
       </span>
     </div>
 
@@ -1377,7 +1674,7 @@
       <div
         class="row lifecycle-batch-filter"
         role="group"
-        aria-label="Filter timeline by batch"
+        aria-label={i18n.m.production.timeline.batchFilterLabel}
       >
         <button
           type="button"
@@ -1385,7 +1682,9 @@
           aria-pressed={batchFilter === "all"}
           onclick={() => (batchFilter = "all")}
         >
-          All batches ({detail.batches.length})
+          {i18n.t(i18n.m.production.timeline.allBatchesCount, {
+            count: detail.batches.length,
+          })}
         </button>
         {#each detail.batches as batch (batch.batchId)}
           <button
@@ -1394,7 +1693,10 @@
             aria-pressed={batchFilter === batch.batchId}
             onclick={() => (batchFilter = batch.batchId)}
           >
-            {batch.traceabilityCode} ({batch.growingNow} growing)
+            {i18n.t(i18n.m.production.timeline.batchGrowingOption, {
+              code: batch.traceabilityCode,
+              count: batch.growingNow,
+            })}
           </button>
         {/each}
       </div>
@@ -1406,7 +1708,7 @@
           batches={detail.batches}
           filter={batchFilter}
           onSaved={async () => {
-            notice = "We’ve recorded the supplies used.";
+            notice = i18n.m.production.timeline.suppliesRecordedNotice;
             await onRefresh();
           }}
         />
@@ -1427,9 +1729,9 @@
         <div class="stack tight" style="flex: 1 1 100%">
           <span>
             <strong>
-              This seed was sown without recording how much was used.
+              {i18n.m.production.timeline.unmeasuredSownLead}
             </strong>
-            How much is left?
+            {i18n.m.production.timeline.howMuchIsLeft}
           </span>
           <div class="row lifecycle-callout-actions">
             <button
@@ -1441,11 +1743,11 @@
                   0,
                   null,
                   "Confirmed empty on lifecycle",
-                  "Seed packet marked empty and finished.",
+                  i18n.m.production.timeline.balanceEmptySaved,
                 )}
             >
               <CheckCircle2 size={15} aria-hidden="true" />
-              Empty, mark finished
+              {i18n.m.production.timeline.emptyMarkFinished}
             </button>
             {#each presets as preset (preset.value)}
               <button
@@ -1457,7 +1759,12 @@
                     preset.value,
                     null,
                     null,
-                    `Remaining balance confirmed as ${formatSeedAmount(preset.value, uncertainStock.unit)}.`,
+                    i18n.t(i18n.m.production.timeline.balanceConfirmedAs, {
+                      amount: formatSeedAmount(
+                        preset.value,
+                        uncertainStock.unit,
+                      ),
+                    }),
                   )}
               >
                 {preset.label}
@@ -1476,7 +1783,7 @@
                     : "";
               }}
             >
-              Other amount
+              {i18n.m.production.timeline.otherAmount}
             </button>
           </div>
           {#if isCustomOpen}
@@ -1486,17 +1793,20 @@
             >
               <div class="lifecycle-edit-grid">
                 <label>
-                  Amount left ({seedUnitLabel(uncertainStock.unit, 2)})
+                  {i18n.t(i18n.m.production.timeline.amountLeftUnit, {
+                    unit: seedUnitLabel(uncertainStock.unit, 2),
+                  })}
                   <input
                     type="text"
                     inputmode="decimal"
                     autocomplete="off"
                     bind:value={customBalanceRemaining}
-                    placeholder="e.g. 0.5"
+                    placeholder={i18n.m.production.timeline
+                      .amountLeftPlaceholder}
                   />
                 </label>
                 <label>
-                  Approx. seeds per packet (optional)
+                  {i18n.m.production.timeline.approxSeedsPerPacket}
                   <input
                     type="text"
                     inputmode="numeric"
@@ -1513,10 +1823,10 @@
                     class="secondary compact-btn"
                     onclick={() => (customBalanceItemId = null)}
                   >
-                    Cancel
+                    {i18n.m.common.cancel}
                   </button>
                   <button type="submit" class="compact-btn" disabled={busy}>
-                    Save balance
+                    {i18n.m.production.timeline.saveBalance}
                   </button>
                 </div>
               </div>
@@ -1526,7 +1836,10 @@
       </div>
     {/snippet}
 
-    <ol class="lifecycle-timeline" aria-label="Crop lifecycle timeline">
+    <ol
+      class="lifecycle-timeline"
+      aria-label={i18n.m.production.timeline.timelineLabel}
+    >
       {#each visibleTimeline as item (item.id)}
         {@const visual = resolveTimelineVisual(
           item,
@@ -1536,8 +1849,8 @@
         <li class="lifecycle-t-row">
           <div class="lifecycle-t-date">
             {#if item.kind === "ProvenanceGap"}
-              <span>Missing</span>
-              <small>Origin</small>
+              <span>{i18n.m.production.timeline.dateMissing}</span>
+              <small>{i18n.m.production.timeline.dateOrigin}</small>
             {:else}
               <span>{dayLabel(item.occurredAt.slice(0, 10))}</span>
               <small>
@@ -1591,7 +1904,7 @@
                       rel="noopener"
                     >
                       <ReceiptText size={14} aria-hidden="true" />
-                      View receipt
+                      {i18n.m.production.timeline.viewReceipt}
                     </a>
                   {/if}
                   {#if item.containerLabel}
@@ -1617,7 +1930,9 @@
                       {:else}
                         <Pencil size={14} aria-hidden="true" />
                       {/if}
-                      {openEditId === item.id ? "Close" : editLabel(item)}
+                      {openEditId === item.id
+                        ? i18n.m.common.close
+                        : editLabel(item)}
                     </button>
                   {/if}
                   {#if item.canUndo && (item.eventId || item.inputUseId)}
@@ -1631,7 +1946,7 @@
                       }}
                     >
                       <Undo2 size={14} aria-hidden="true" />
-                      Undo
+                      {i18n.m.common.undo}
                     </button>
                   {/if}
                 </div>
@@ -1639,9 +1954,16 @@
 
               {#if item.detail || item.actor}
                 <p class="muted lifecycle-event-detail">
-                  {item.detail}{#if item.detail && item.actor}
-                    ·
-                  {/if}{#if item.actor}Recorded by {item.actor}{/if}
+                  {[
+                    item.detail,
+                    item.actor
+                      ? i18n.t(i18n.m.production.timeline.recordedBy, {
+                          actor: item.actor,
+                        })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               {/if}
 
@@ -1654,7 +1976,7 @@
 
               {#if confirmingUndoId === item.id && (item.eventId || item.inputUseId)}
                 <div class="lifecycle-inline-callout">
-                  <span>Undo this step?</span>
+                  <span>{i18n.m.production.timeline.undoStepConfirm}</span>
                   <div class="row lifecycle-callout-actions">
                     <button
                       type="button"
@@ -1663,7 +1985,7 @@
                       onclick={() => void undoTimelineEvent(item)}
                     >
                       <Undo2 size={14} aria-hidden="true" />
-                      Confirm undo
+                      {i18n.m.production.timeline.confirmUndo}
                     </button>
                     <button
                       type="button"
@@ -1671,16 +1993,18 @@
                       disabled={busy}
                       onclick={() => (confirmingUndoId = null)}
                     >
-                      Cancel
+                      {i18n.m.common.cancel}
                     </button>
                   </div>
                 </div>
               {/if}
 
-              {#if item.actionNeeded && item.actionNeeded !== "UncertainBalance" && !isCalmedSeedPlantStep(item) && openEditId !== item.id && confirmingOwnSeedId !== item.id}
+              {#if item.actionNeeded && inlineActionText(item.actionNeeded) && item.actionNeeded !== "UncertainBalance" && !isCalmedSeedPlantStep(item) && openEditId !== item.id && confirmingOwnSeedId !== item.id}
                 <div class="lifecycle-inline-callout">
                   <span>
-                    <strong>Action needed on this step:</strong>
+                    <strong>
+                      {i18n.m.production.timeline.actionNeededLead}
+                    </strong>
                     {inlineActionText(item.actionNeeded)}
                   </span>
                   {#if canEdit(item) || canConfirmOwnSeed(item)}
@@ -1694,7 +2018,7 @@
                             : ""}
                           onclick={() => startEditItem(item)}
                         >
-                          {inlineActionButton(item.actionNeeded)}
+                          {inlineActionButton(item)}
                         </button>
                       {/if}
                       {#if canConfirmOwnSeed(item)}
@@ -1709,7 +2033,7 @@
                           }}
                         >
                           <Sprout size={16} aria-hidden="true" />
-                          Own or leftover seed
+                          {i18n.m.production.timeline.ownOrLeftoverSeed}
                         </button>
                       {/if}
                     </div>
@@ -1752,7 +2076,7 @@
                 >
                   <div class="lifecycle-edit-grid">
                     <label class="lifecycle-edit-full">
-                      Description
+                      {i18n.m.production.timeline.descriptionLabel}
                       <input
                         type="text"
                         bind:value={seedDescription}
@@ -1777,18 +2101,24 @@
                       />
                     </div>
                     <label>
-                      Unit
+                      {i18n.m.production.timeline.unitLabel}
                       <select
                         bind:value={seedUnit}
                         disabled={detail.seedStock.unitLocked}
                       >
-                        <option value="Packets">Packets</option>
-                        <option value="Seeds">Seeds</option>
-                        <option value="Grams">Grams</option>
+                        <option value="Packets">
+                          {i18n.m.production.timeline.units.Packets}
+                        </option>
+                        <option value="Seeds">
+                          {i18n.m.production.timeline.units.Seeds}
+                        </option>
+                        <option value="Grams">
+                          {i18n.m.production.timeline.units.Grams}
+                        </option>
                       </select>
                     </label>
                     <label>
-                      Starting amount
+                      {i18n.m.production.timeline.startingAmountLabel}
                       <input
                         type="text"
                         inputmode="decimal"
@@ -1800,17 +2130,15 @@
                     {#if !canEditInitialAmount}
                       <p class="muted lifecycle-edit-full" style="margin: 0">
                         {#if detail.seedStock?.balanceConfirmed && !detail.seedStock.isClosed}
-                          The starting amount cannot change after a balance
-                          check. Use Adjust stock instead.
+                          {i18n.m.production.timeline
+                            .startingAmountConfirmedNote}
                         {:else}
-                          Starting amount cannot change once a seed lot has been
-                          marked finished or discarded.
+                          {i18n.m.production.timeline.startingAmountClosedNote}
                         {/if}
                       </p>
                     {:else if detail.seedStock.unitLocked}
                       <p class="muted lifecycle-edit-full" style="margin: 0">
-                        Unit stays locked once sowings exist, but you can still
-                        correct the starting quantity above.
+                        {i18n.m.production.timeline.unitLockedNote}
                       </p>
                     {/if}
                     {#if canSyncSeedPurchaseQty}
@@ -1826,16 +2154,14 @@
                             bind:checked={seedSyncPurchaseQty}
                             disabled={!seedInitialIsWhole}
                           />
-                          Also update the linked invoice quantity
+                          {i18n.m.production.timeline.syncInvoiceCheckbox}
                         </label>
                         <p class="muted">
                           {#if !seedInitialIsWhole}
-                            Enter a whole number of packets to update the linked
-                            invoice quantity as well.
+                            {i18n.m.production.timeline
+                              .syncInvoiceWholeNumberNote}
                           {:else}
-                            Updating the linked invoice changes only the packet
-                            quantity on that line while keeping the line total
-                            and VAT as paid.
+                            {i18n.m.production.timeline.syncInvoiceExplainer}
                           {/if}
                         </p>
                       </div>
@@ -1855,23 +2181,23 @@
                             }
                           }}
                         />
-                        Saved from our own plants
+                        {i18n.m.production.timeline.savedFromOwnPlants}
                       </label>
                       {#if seedHasActivePurchaseLink}
                         <p class="muted" style="margin: 0">
-                          Seed linked to a supplier purchase invoice cannot be
-                          marked as own-saved seed.
+                          {i18n.m.production.timeline.linkedCannotOwnSave}
                         </p>
                       {:else if seedOwnSaved}
-                        <p class="muted" style="margin: 0">
-                          No received supplier UK Plant Passport is needed for
-                          own-saved seed.
-                        </p>
+                        {#if isOn("Passports")}
+                          <p class="muted" style="margin: 0">
+                            {i18n.m.production.timeline.ownSavedPassportNote}
+                          </p>
+                        {/if}
                         <label>
-                          Parent batch it was saved from (optional)
+                          {i18n.m.production.timeline.parentBatchLabel}
                           <select bind:value={seedParentBatchId}>
                             <option value="">
-                              Not linked to a specific batch
+                              {i18n.m.production.timeline.parentBatchNone}
                             </option>
                             {#each sortedSeedParentBatches as batch (batch.id)}
                               <option value={batch.id}>
@@ -1883,9 +2209,11 @@
                       {/if}
                     </div>
                     <label>
-                      Storage place
+                      {i18n.m.production.timeline.storagePlaceLabel}
                       <select bind:value={seedLocationId}>
-                        <option value="">Not set</option>
+                        <option value="">
+                          {i18n.m.production.timeline.notSet}
+                        </option>
                         {#each seedPlaces(locations) as place (place.id)}
                           <option value={place.id}>
                             {place.path ?? place.name}
@@ -1895,9 +2223,11 @@
                     </label>
                     {#if !seedOwnSaved}
                       <label>
-                        Supplier
+                        {i18n.m.production.lifecycles.supplierHeading}
                         <select bind:value={seedSupplierId}>
-                          <option value="">Not listed</option>
+                          <option value="">
+                            {i18n.m.production.timeline.notListed}
+                          </option>
                           {#each suppliers as sup (sup.id)}
                             <option value={sup.id}>{sup.name}</option>
                           {/each}
@@ -1905,11 +2235,11 @@
                       </label>
                     {/if}
                     <label>
-                      Lot reference
+                      {i18n.m.production.timeline.lotOrReferenceLabel}
                       <input type="text" bind:value={seedLot} maxlength="200" />
                     </label>
                     <label>
-                      Seeds per packet
+                      {i18n.m.production.timeline.seedsPerPacketLabel}
                       <input
                         type="text"
                         inputmode="numeric"
@@ -1917,7 +2247,7 @@
                       />
                     </label>
                     <label>
-                      Packet says
+                      {i18n.m.production.timeline.packetSaysLabel}
                       <input
                         type="text"
                         bind:value={seedPacketSays}
@@ -1925,7 +2255,7 @@
                       />
                     </label>
                     <label>
-                      Origin country
+                      {i18n.m.production.timeline.countryOfOriginLabel}
                       <select
                         value={seedOtherOrigin ? "other" : seedOrigin}
                         onchange={(e) => {
@@ -1938,12 +2268,14 @@
                             {country.code} · {country.name}
                           </option>
                         {/each}
-                        <option value="other">Somewhere else…</option>
+                        <option value="other">
+                          {i18n.m.production.timeline.somewhereElse}
+                        </option>
                       </select>
                     </label>
                     {#if seedOtherOrigin}
                       <label>
-                        Two-letter country code
+                        {i18n.m.production.timeline.twoLetterCodeLabel}
                         <input
                           type="text"
                           maxlength="2"
@@ -1957,7 +2289,7 @@
                       <SowByPicker bind:value={seedSowBy} />
                     </div>
                     <label class="lifecycle-edit-full">
-                      Notes
+                      {i18n.m.production.timeline.notesLabel}
                       <input
                         type="text"
                         bind:value={seedNotes}
@@ -1967,7 +2299,7 @@
                   </div>
                   <div class="row lifecycle-edit-foot">
                     <span class="muted">
-                      Changes are audited against this seed stock record.
+                      {i18n.m.production.timeline.seedChangesFootNote}
                     </span>
                     <div class="row">
                       <button
@@ -1975,18 +2307,32 @@
                         class="secondary compact-btn"
                         onclick={closeEditors}
                       >
-                        Cancel
+                        {i18n.m.common.cancel}
                       </button>
                       <button type="submit" class="compact-btn" disabled={busy}>
-                        Save seed details
+                        {i18n.m.production.timeline.saveSeedDetails}
                       </button>
                     </div>
                   </div>
                 </form>
               {:else if openEditId === item.id && item.editKind === "edit-batch" && editingBatchId}
+                {@const editTray =
+                  detail.containers.find(
+                    (c) =>
+                      c.containerId === item.containerId &&
+                      c.batchId === editingBatchId,
+                  ) ??
+                  detail.containers.find((c) => c.batchId === editingBatchId) ??
+                  null}
                 <div class="lifecycle-inline-edit">
                   <EditBatch
                     batchId={editingBatchId}
+                    containerId={editTray?.containerId ??
+                      item.containerId ??
+                      null}
+                    trayLabel={editTray?.labelCode ??
+                      item.containerLabel ??
+                      null}
                     embedded={true}
                     canLinkPurchase={canUsePurchases}
                     initialStep={editingBatchInitialStep}
@@ -2015,7 +2361,7 @@
                         aria-pressed={countMode === "count"}
                         onclick={() => (countMode = "count")}
                       >
-                        Set stock count
+                        {i18n.m.production.timeline.setStockCount}
                       </button>
                       <button
                         type="button"
@@ -2023,13 +2369,15 @@
                         aria-pressed={countMode === "loss"}
                         onclick={() => (countMode = "loss")}
                       >
-                        Record loss
+                        {i18n.m.production.timeline.recordLoss}
                       </button>
                     </div>
                     <div class="lifecycle-edit-grid">
                       {#if countMode === "loss" && liveContainer.notCounted}
                         <div class="stack">
-                          <span class="muted">Uncounted tray</span>
+                          <span class="muted">
+                            {i18n.m.production.timeline.uncountedTray}
+                          </span>
                           <div class="row">
                             <button
                               type="button"
@@ -2037,7 +2385,7 @@
                               aria-pressed={!lossAll}
                               onclick={() => (lossAll = false)}
                             >
-                              Some of them
+                              {i18n.m.production.timeline.someOfThem}
                             </button>
                             <button
                               type="button"
@@ -2045,15 +2393,15 @@
                               aria-pressed={lossAll}
                               onclick={() => (lossAll = true)}
                             >
-                              All of them
+                              {i18n.m.production.timeline.allOfThem}
                             </button>
                           </div>
                         </div>
                       {:else}
                         <label>
                           {countMode === "count"
-                            ? "Current live count"
-                            : "Plants lost"}
+                            ? i18n.m.production.timeline.currentLiveCount
+                            : i18n.m.production.timeline.plantsLost}
                           <input
                             type="text"
                             inputmode="numeric"
@@ -2064,24 +2412,40 @@
                       {/if}
                       {#if countMode === "loss"}
                         <label>
-                          Reason
+                          {i18n.m.production.timeline.reasonLabel}
                           <select bind:value={lossReason}>
-                            <option value="Disease">Disease</option>
-                            <option value="Pest">Pest</option>
-                            <option value="DampingOff">Damping off</option>
-                            <option value="FailedToGerminate">
-                              Failed to germinate
+                            <option value="Disease">
+                              {i18n.m.tray.lossReasons.Disease}
                             </option>
-                            <option value="Frost">Frost</option>
-                            <option value="Other">Other</option>
+                            <option value="Pest">
+                              {i18n.m.tray.lossReasons.Pest}
+                            </option>
+                            <option value="DampingOff">
+                              {i18n.m.tray.lossReasons.DampingOff}
+                            </option>
+                            <option value="FailedToGerminate">
+                              {i18n.m.tray.lossReasons.FailedToGerminate}
+                            </option>
+                            <option value="Frost">
+                              {i18n.m.tray.lossReasons.Frost}
+                            </option>
+                            <option value="Other">
+                              {i18n.m.tray.lossReasons.Other}
+                            </option>
                           </select>
                         </label>
                       {/if}
                     </div>
                     <div class="row lifecycle-edit-foot">
                       <span class="muted">
-                        Records a new auditable event on {item.containerLabel ??
-                          "this container"}.
+                        {i18n.t(
+                          i18n.m.production.timeline.recordsAuditableEvent,
+                          {
+                            container:
+                              item.containerLabel ??
+                              i18n.m.production.timeline.thisContainerFallback,
+                          },
+                        )}
                       </span>
                       <div class="row">
                         <button
@@ -2089,14 +2453,16 @@
                           class="secondary compact-btn"
                           onclick={closeEditors}
                         >
-                          Cancel
+                          {i18n.m.common.cancel}
                         </button>
                         <button
                           type="submit"
                           class="compact-btn"
                           disabled={busy}
                         >
-                          {countMode === "count" ? "Save count" : "Record loss"}
+                          {countMode === "count"
+                            ? i18n.m.production.timeline.saveCount
+                            : i18n.m.production.timeline.recordLoss}
                         </button>
                       </div>
                     </div>
@@ -2109,7 +2475,7 @@
                 >
                   <div class="lifecycle-edit-grid">
                     <label>
-                      Amount (£)
+                      {i18n.m.production.timeline.amountPoundsLabel}
                       <input
                         type="text"
                         inputmode="decimal"
@@ -2118,18 +2484,19 @@
                       />
                     </label>
                     <label>
-                      What it was for
+                      {i18n.m.production.timeline.whatItWasForLabel}
                       <input
                         type="text"
                         bind:value={costNote}
-                        placeholder="e.g. 9cm pots and peat-free compost"
+                        placeholder={i18n.m.production.timeline
+                          .extraCostPlaceholder}
                         required
                       />
                     </label>
                   </div>
                   <div class="row lifecycle-edit-foot">
                     <span class="muted">
-                      Adds an extra batch cost to unit costing.
+                      {i18n.m.production.timeline.addsExtraBatchCost}
                     </span>
                     <div class="row">
                       <button
@@ -2137,10 +2504,10 @@
                         class="secondary compact-btn"
                         onclick={closeEditors}
                       >
-                        Cancel
+                        {i18n.m.common.cancel}
                       </button>
                       <button type="submit" class="compact-btn" disabled={busy}>
-                        Save cost
+                        {i18n.m.production.timeline.saveCost}
                       </button>
                     </div>
                   </div>
@@ -2148,10 +2515,7 @@
               {:else if confirmingOwnSeedId === item.id && canConfirmOwnSeed(item)}
                 <div class="stack lifecycle-inline-edit">
                   <p class="muted lifecycle-own-seed-note">
-                    Confirm that this seed was own or leftover seed with no
-                    supplier invoice. Choosing saved or leftover seed records
-                    its cost as £0.00, while choosing cost not known leaves it
-                    out of the cost and profit figures.
+                    {i18n.m.production.timeline.ownSeedConfirmNote}
                   </p>
                   <div class="row lifecycle-own-seed-actions">
                     <button
@@ -2161,7 +2525,7 @@
                       onclick={() => void confirmOwnSeed(item, "Free")}
                     >
                       <Check size={16} aria-hidden="true" />
-                      Saved or leftover seed (£0)
+                      {i18n.m.production.timeline.savedOrLeftoverZero}
                     </button>
                     <button
                       type="button"
@@ -2169,7 +2533,7 @@
                       disabled={busy}
                       onclick={() => void confirmOwnSeed(item, "NotKnown")}
                     >
-                      No invoice (cost not known)
+                      {i18n.m.production.timeline.noInvoiceCostUnknown}
                     </button>
                     <button
                       type="button"
@@ -2177,7 +2541,7 @@
                       disabled={busy}
                       onclick={closeEditors}
                     >
-                      Cancel
+                      {i18n.m.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -2188,421 +2552,581 @@
       {/each}
 
       <!-- Final Next-Step Action Card on the external timeline -->
-      <li class="lifecycle-t-row">
-        <div class="lifecycle-t-date">
-          <span>Next</span>
-          <small>Live</small>
-        </div>
-        <div class="lifecycle-t-rail" aria-hidden="true">
-          <span class="lifecycle-t-node next">
-            <Sprout size={15} aria-hidden="true" />
-          </span>
-        </div>
-        <div class="lifecycle-t-slot">
-          <div class="card lifecycle-event-card next-card">
-            <div class="row lifecycle-next-actions">
-              {#if detail.seedStock && detail.seedStock.status !== "UsedUp" && detail.seedStock.status !== "Discarded" && asNum(detail.seedStock.remainingAmount) > 0}
-                <button
-                  type="button"
-                  class:secondary={detail.seedStock.remainingUncertain}
-                  use:tooltip={helpCopy.terms.sowFromSeed}
-                  onclick={sowFromSeed}
-                >
-                  <Sprout size={16} aria-hidden="true" />
-                  Sow from this seed
-                </button>
-              {/if}
-              {#if detail.seedStock && detail.seedStock.status !== "Discarded" && !hasClosingAdjustment}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={busy}
-                  onclick={() => {
-                    if (adjustingStock) {
-                      closeEditors();
-                    } else {
-                      closeEditors();
-                      adjustingStock = true;
-                    }
-                  }}
-                >
-                  <ArrowUpDown size={16} aria-hidden="true" />
-                  Adjust stock
-                </button>
-              {/if}
-              {#if isOwner && isOn("Costs") && detail.seedStock && (!detail.seedStock.purchaseLineId || detail.seedStock.financialVoided)}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={busy}
-                  onclick={openSeedCostForm}
-                >
-                  <PoundSterling size={16} aria-hidden="true" />
-                  {detail.seedStock.costAnswer
-                    ? "Change seed cost"
-                    : "Set seed cost"}
-                </button>
-              {/if}
-              {#if isOn("Passports") && detail.seedStock && summary.needsSeedPassport && !detail.seedStock.hasValidPassport && !passportFormOpen}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={openSeedPassportForm}
-                >
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  Record received seed passport
-                </button>
-              {/if}
-              {#if needsSeedPlantMatch}
-                <div class="action-with-help">
+      {#if showNextRow}
+        <li class="lifecycle-t-row">
+          <div class="lifecycle-t-date">
+            <span>{i18n.m.production.timeline.nextRowLabel}</span>
+            <small>{i18n.m.production.timeline.liveRowLabel}</small>
+          </div>
+          <div class="lifecycle-t-rail" aria-hidden="true">
+            <span class="lifecycle-t-node next">
+              <Sprout size={15} aria-hidden="true" />
+            </span>
+          </div>
+          <div class="lifecycle-t-slot">
+            <div class="card lifecycle-event-card next-card">
+              <div class="row lifecycle-next-actions">
+                {#if detail.seedStock && detail.seedStock.status !== "UsedUp" && detail.seedStock.status !== "Discarded" && asNum(detail.seedStock.remainingAmount) > 0}
                   <button
                     type="button"
-                    class="secondary"
-                    use:tooltip={openEditId === "quick-match-plant"
-                      ? ""
-                      : helpCopy.terms.matchPlant}
-                    onclick={openQuickMatchPlant}
+                    class:secondary={detail.seedStock.remainingUncertain}
+                    use:tooltip={helpCopy.terms.sowFromSeed}
+                    onclick={sowFromSeed}
                   >
-                    {#if openEditId === "quick-match-plant"}
-                      <X size={16} aria-hidden="true" />
-                      Close
-                    {:else}
-                      <Link2 size={16} aria-hidden="true" />
-                      Match plant
-                    {/if}
+                    <Sprout size={16} aria-hidden="true" />
+                    {i18n.m.production.timeline.sowFromThisSeed}
                   </button>
-                  <HelpTip
-                    topic="matching a plant"
-                    text={helpCopy.terms.matchPlant}
-                  />
-                </div>
-              {/if}
-              {#if detail.containers.length > 0}
-                {#each detail.containers.slice(0, 3) as container (container.containerId)}
-                  <button
-                    type="button"
-                    class="secondary"
-                    onclick={() => onOpenTray(container.labelCode)}
-                  >
-                    <ExternalLink size={15} aria-hidden="true" />
-                    Work on {container.labelCode} ({container.notCounted
-                      ? "uncounted"
-                      : container.rough
-                        ? `about ${container.quantity}`
-                        : container.quantity})
-                  </button>
-                {/each}
-              {/if}
-              {#if canUsePurchases && detail.seedStock && !detail.seedStock.purchaseLineId}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => {
-                    closeEditors();
-                    linkingSeed = true;
-                  }}
-                >
-                  <Link2 size={15} aria-hidden="true" />
-                  Link purchase invoice
-                </button>
-              {:else if !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink && canLinkBatchSource(detail.batches[0].batchId)}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => {
-                    closeEditors();
-                    linkingBatchId = detail.batches[0].batchId;
-                  }}
-                >
-                  <Link2 size={15} aria-hidden="true" />
-                  {canUsePurchases
-                    ? "Link to seed stock or invoice"
-                    : "Link to seed stock"}
-                </button>
-              {/if}
-              {#if isOwner && activeBatch}
-                <button
-                  type="button"
-                  class="secondary"
-                  onclick={() => {
-                    closeEditors();
-                    costAmount = "";
-                    costNote = "";
-                    quickCostBatchId = activeBatch.batchId;
-                    openEditId = "quick-add-cost";
-                  }}
-                >
-                  <Plus size={15} aria-hidden="true" />
-                  Add cost
-                </button>
-              {/if}
-            </div>
-
-            {#if isUnsownSeedStock && openEditId !== "quick-match-plant"}
-              <p class="muted lifecycle-next-note">
-                {#if needsSeedPlantMatch}
-                  Currently in the seed store. Match it to a plant in your
-                  catalogue now, or when you sow it.
-                {:else}
-                  Currently in the seed store and ready to sow whenever you need
-                  it.
                 {/if}
-              </p>
-            {/if}
-
-            {#if adjustingStock && detail.seedStock}
-              <SeedStockAdjustForm
-                stockId={detail.seedStock.id}
-                unit={detail.seedStock.unit}
-                remainingAmount={asNum(detail.seedStock.remainingAmount)}
-                bind:busy
-                onSaved={async (msg) => {
-                  closeEditors();
-                  void loadNeeds();
-                  notice = msg;
-                  await onRefresh(msg);
-                }}
-                onCancel={closeEditors}
-              />
-            {:else if seedCostOpen && detail.seedStock}
-              <form class="stack lifecycle-inline-edit" onsubmit={saveSeedCost}>
-                <div class="lifecycle-edit-grid">
-                  <label>
-                    Cost answer
-                    <select bind:value={seedCostAnswer}>
-                      <option value="Amount">Paid an amount</option>
-                      <option value="Free">
-                        Cost nothing (own seed or gift)
-                      </option>
-                      <option value="NotKnown">Not known</option>
-                    </select>
-                  </label>
-                  <label>
-                    Date acquired
-                    <input
-                      type="date"
-                      bind:value={seedCostAcquiredOn}
-                      required
+                {#if detail.seedStock && detail.seedStock.status !== "Discarded" && !hasClosingAdjustment}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={busy}
+                    onclick={() => {
+                      if (adjustingStock) {
+                        closeEditors();
+                      } else {
+                        closeEditors();
+                        adjustingStock = true;
+                      }
+                    }}
+                  >
+                    <ArrowUpDown size={16} aria-hidden="true" />
+                    {i18n.m.production.timeline.editAdjustStock}
+                  </button>
+                {/if}
+                {#if isOwner && isOn("Costs") && detail.seedStock && !detail.seedStock.setAside && (!detail.seedStock.purchaseLineId || detail.seedStock.financialVoided)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    disabled={busy}
+                    onclick={openSeedCostForm}
+                  >
+                    <PoundSterling size={16} aria-hidden="true" />
+                    {detail.seedStock.costAnswer
+                      ? i18n.m.production.timeline.changeSeedCost
+                      : i18n.m.production.timeline.setSeedCost}
+                  </button>
+                {/if}
+                {#if isOn("Passports") && detail.seedStock && summary.needsSeedPassport && !detail.seedStock.hasValidPassport && !passportFormOpen}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={openSeedPassportForm}
+                  >
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    {i18n.m.production.timeline.recordReceivedSeedPassport}
+                  </button>
+                {/if}
+                {#if needsSeedPlantMatch}
+                  <div class="action-with-help">
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={openQuickMatchPlant}
+                    >
+                      {#if openEditId === "quick-match-plant"}
+                        <X size={16} aria-hidden="true" />
+                        {i18n.m.common.close}
+                      {:else}
+                        <Link2 size={16} aria-hidden="true" />
+                        {i18n.m.production.timeline.actionMatchPlant}
+                      {/if}
+                    </button>
+                    <HelpTip
+                      topic={i18n.m.production.timeline.matchPlantHelpTopic}
+                      text={helpCopy.terms.matchPlant}
                     />
-                  </label>
-                  {#if seedCostAnswer === "Amount"}
+                  </div>
+                {/if}
+                {#if detail.containers.length > 0}
+                  {#each detail.containers.slice(0, 3) as container (container.containerId)}
+                    <button
+                      type="button"
+                      class="secondary"
+                      onclick={() => onOpenTray(container.labelCode)}
+                    >
+                      <ExternalLink size={15} aria-hidden="true" />
+                      {container.notCounted
+                        ? i18n.t(
+                            i18n.m.production.timeline.workOnTrayUncounted,
+                            { code: container.labelCode },
+                          )
+                        : container.rough
+                          ? i18n.t(i18n.m.production.timeline.workOnTrayAbout, {
+                              code: container.labelCode,
+                              count: container.quantity,
+                            })
+                          : i18n.t(i18n.m.production.timeline.workOnTrayExact, {
+                              code: container.labelCode,
+                              count: container.quantity,
+                            })}
+                    </button>
+                  {/each}
+                {/if}
+                {#if canUsePurchases && detail.seedStock && !detail.seedStock.setAside && !detail.seedStock.ownSavedSeed && (!detail.seedStock.purchaseLineId || detail.seedStock.financialVoided)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      closeEditors();
+                      linkingSeed = true;
+                    }}
+                  >
+                    <Link2 size={15} aria-hidden="true" />
+                    {i18n.m.production.lifecycles.gaps.addSupplierInvoice}
+                  </button>
+                {:else if !detail.seedStock && detail.batches.length === 1 && !detail.batches[0].hasPurchaseLink && canLinkBatchSource(detail.batches[0].batchId)}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      closeEditors();
+                      linkingBatchId = detail.batches[0].batchId;
+                    }}
+                  >
+                    <Link2 size={15} aria-hidden="true" />
+                    {canUsePurchases
+                      ? i18n.m.production.lifecycles.gaps.sayWhereFrom
+                      : i18n.m.production.lifecycles.gaps.sayWhichSeedPacket}
+                  </button>
+                {/if}
+                {#if isOwner && activeBatch}
+                  <button
+                    type="button"
+                    class="secondary"
+                    onclick={() => {
+                      closeEditors();
+                      costAmount = "";
+                      costNote = "";
+                      quickCostBatchId = activeBatch.batchId;
+                      openEditId = "quick-add-cost";
+                    }}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    {i18n.m.production.timeline.editAddCost}
+                  </button>
+                {/if}
+              </div>
+
+              {#if isUnsownSeedStock && openEditId !== "quick-match-plant"}
+                <p class="muted lifecycle-next-note">
+                  {#if needsSeedPlantMatch}
+                    {i18n.m.production.timeline.unsownNeedsPlantNote}
+                  {:else}
+                    {i18n.m.production.timeline.unsownReadyToSowNote}
+                  {/if}
+                </p>
+              {/if}
+
+              {#if adjustingStock && detail.seedStock}
+                <SeedStockAdjustForm
+                  stockId={detail.seedStock.id}
+                  unit={detail.seedStock.unit}
+                  remainingAmount={asNum(detail.seedStock.remainingAmount)}
+                  bind:busy
+                  onSaved={async (msg) => {
+                    closeEditors();
+                    void loadNeeds();
+                    notice = msg;
+                    await onRefresh(msg);
+                  }}
+                  onCancel={closeEditors}
+                />
+              {:else if seedCostOpen && detail.seedStock}
+                <form
+                  class="stack lifecycle-inline-edit"
+                  onsubmit={saveSeedCost}
+                >
+                  <div class="lifecycle-edit-grid">
                     <label>
-                      Amount paid (£, including VAT)
+                      {i18n.m.production.timeline.costAnswerLabel}
+                      <select bind:value={seedCostAnswer}>
+                        <option value="Amount">
+                          {i18n.m.production.timeline.costAnswerAmount}
+                        </option>
+                        <option value="Free">
+                          {i18n.m.production.timeline.costAnswerFree}
+                        </option>
+                        <option value="NotKnown">
+                          {i18n.m.production.timeline.costAnswerNotKnown}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      {i18n.m.production.timeline.dateAcquiredLabel}
                       <input
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        bind:value={seedCostAmount}
+                        type="date"
+                        bind:value={seedCostAcquiredOn}
+                        required
+                      />
+                    </label>
+                    {#if seedCostAnswer === "Amount"}
+                      <label>
+                        {i18n.m.production.timeline.amountPaidWithVatLabel}
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          bind:value={seedCostAmount}
+                          required
+                        />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.vatRateLabel}
+                        <select bind:value={seedCostVatBand}>
+                          <option value="Zero">
+                            {i18n.m.production.timeline.vatZero}
+                          </option>
+                          <option value="Standard">
+                            {i18n.m.production.timeline.vatStandard}
+                          </option>
+                          <option value="Reduced">
+                            {i18n.m.production.timeline.vatReduced}
+                          </option>
+                        </select>
+                      </label>
+                    {/if}
+                  </div>
+                  <div class="row lifecycle-edit-foot">
+                    <span></span>
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        onclick={closeEditors}
+                      >
+                        {i18n.m.common.cancel}
+                      </button>
+                      <button type="submit" class="compact-btn" disabled={busy}>
+                        {i18n.m.production.timeline.saveCost}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              {/if}
+
+              {#if passportFormOpen}
+                <form
+                  class="stack lifecycle-inline-edit"
+                  onsubmit={submitSeedPassport}
+                >
+                  <p class="muted" style="margin: 0">
+                    {i18n.m.production.timeline.regulatedSeedNeedsPassport}
+                  </p>
+                  {#if isOwner}
+                    <fieldset class="stack tight">
+                      <legend class="field-label">
+                        {i18n.m.production.timeline.didPassportComeLegend}
+                      </legend>
+                      <label class="tick">
+                        <input
+                          type="radio"
+                          name="lifecycle-pp-mode"
+                          value="yes"
+                          bind:group={ppMode}
+                        />
+                        {i18n.m.production.timeline.ppModeYes}
+                      </label>
+                      <label class="tick">
+                        <input
+                          type="radio"
+                          name="lifecycle-pp-mode"
+                          value="asked"
+                          bind:group={ppMode}
+                        />
+                        {i18n.m.production.timeline.ppModeAsked}
+                      </label>
+                      <label class="tick">
+                        <input
+                          type="radio"
+                          name="lifecycle-pp-mode"
+                          value="phyto"
+                          bind:group={ppMode}
+                        />
+                        {i18n.m.production.timeline.ppModePhyto}
+                      </label>
+                    </fieldset>
+                  {/if}
+                  {#if ppMode === "asked"}
+                    <div class="card stack tight">
+                      <p class="muted" style="margin: 0">
+                        {i18n.m.production.timeline.messageToSupplierLabel}
+                      </p>
+                      <p style="margin: 0">{lifecycleSupplierRequestText}</p>
+                      <div class="row">
+                        <button
+                          type="button"
+                          class="secondary compact-btn"
+                          onclick={() => void copyLifecycleSupplierRequest()}
+                        >
+                          {i18n.m.production.timeline.copyMessage}
+                        </button>
+                        {#if ppCopiedNotice}
+                          <span class="muted">{ppCopiedNotice}</span>
+                        {/if}
+                      </div>
+                    </div>
+                    <div class="lifecycle-edit-grid">
+                      <label>
+                        {i18n.m.production.timeline.dateYouAskedLabel}
+                        <input
+                          type="date"
+                          bind:value={ppAskedOn}
+                          max={isoDay(new Date())}
+                          required
+                        />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.noteOptionalLabel}
+                        <input
+                          type="text"
+                          bind:value={ppAskedNote}
+                          maxlength="500"
+                          placeholder={i18n.m.production.timeline
+                            .askedNotePlaceholder}
+                        />
+                      </label>
+                    </div>
+                    <p class="muted" style="margin: 0">
+                      {i18n.m.production.timeline.askedStaysOpenNote}
+                    </p>
+                  {:else if ppMode === "phyto"}
+                    <div class="lifecycle-edit-grid">
+                      <label>
+                        {i18n.m.production.timeline.phytoNumberLabel}
+                        <input
+                          type="text"
+                          bind:value={ppCertNumber}
+                          maxlength="100"
+                          required
+                          placeholder={i18n.m.production.timeline
+                            .phytoNumberPlaceholder}
+                        />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.phytoDateLabel}
+                        <input
+                          type="date"
+                          bind:value={ppCertDate}
+                          max={isoDay(new Date())}
+                          required
+                        />
+                      </label>
+                    </div>
+                  {:else}
+                    <div class="lifecycle-edit-grid">
+                      <label>
+                        {i18n.m.production.lifecycles.supplierHeading}
+                        <select bind:value={ppSupplierId} required>
+                          <option value="">
+                            {i18n.m.production.timeline.chooseSupplier}
+                          </option>
+                          {#each suppliers as supplier (supplier.id)}
+                            <option value={supplier.id}>{supplier.name}</option>
+                          {/each}
+                        </select>
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.dateReceivedLabel}
+                        <input type="date" bind:value={ppReceivedOn} required />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.partALabel}
+                        <input type="text" bind:value={ppPartA} required />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.partBLabel}
+                        <input
+                          type="text"
+                          bind:value={ppPartB}
+                          required
+                          aria-describedby="lifecycle-passport-part-b-note"
+                        />
+                      </label>
+                      <p
+                        class="muted lifecycle-edit-full"
+                        id="lifecycle-passport-part-b-note"
+                        style="margin: 0"
+                      >
+                        {helpCopy.terms.receivedPartB}
+                        {#if ppPartBHint}
+                          {i18n.t(i18n.m.production.timeline.partBHintNote, {
+                            hint: ppPartBHint,
+                          })}
+                        {/if}
+                      </p>
+                      <label>
+                        {i18n.m.production.timeline.partCLabel}
+                        <input type="text" bind:value={ppPartC} />
+                      </label>
+                      <label>
+                        {i18n.m.production.timeline.partDLabel}
+                        <input
+                          type="text"
+                          maxlength="2"
+                          placeholder={i18n.m.production.timeline
+                            .partDPlaceholder}
+                          bind:value={ppPartD}
+                          required
+                        />
+                      </label>
+                      <label class="lifecycle-edit-full">
+                        {i18n.m.production.timeline.partELabel}
+                        <input type="text" bind:value={ppPartE} />
+                      </label>
+                      <label class="tick lifecycle-edit-full">
+                        <input
+                          type="checkbox"
+                          bind:checked={ppCopiedFromLabel}
+                        />
+                        {i18n.m.production.timeline.copiedFromLabelCheckbox}
+                      </label>
+                    </div>
+                  {/if}
+                  <div class="row lifecycle-edit-foot">
+                    {#if !busy && ppMode === "yes" && !ppCopiedFromLabel}
+                      <span class="muted">
+                        {i18n.m.production.timeline.tickCopiedBeforeSaving}
+                      </span>
+                    {:else}
+                      <span></span>
+                    {/if}
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        onclick={closeEditors}
+                      >
+                        {i18n.m.common.cancel}
+                      </button>
+                      <button
+                        type="submit"
+                        class="compact-btn"
+                        disabled={busy ||
+                          (ppMode === "yes" && !ppCopiedFromLabel)}
+                      >
+                        {ppMode === "asked"
+                          ? i18n.m.production.timeline.saveDateAsked
+                          : ppMode === "phyto"
+                            ? i18n.m.production.timeline.saveCertificate
+                            : i18n.m.production.timeline.savePassport}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              {/if}
+
+              {#if openEditId === "quick-match-plant" && detail.seedStock}
+                <form
+                  class="stack lifecycle-inline-edit"
+                  onsubmit={saveSeedStock}
+                >
+                  <SeedPlantPicker
+                    bind:plantId={seedPlantId}
+                    {plants}
+                    fallbackName={detail.seedStock.plantName}
+                    fallbackBotanicalName={detail.seedStock.botanicalName}
+                    archivedName={seedPlantArchivedName}
+                    disabled={busy}
+                    onPlantCreated={(plant) => {
+                      plants = [
+                        ...plants.filter((p) => p.id !== plant.id),
+                        plant,
+                      ];
+                    }}
+                  />
+                  <div class="row lifecycle-edit-foot">
+                    <span class="muted">
+                      {i18n.m.production.timeline.matchPlantFootNote}
+                    </span>
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        onclick={closeEditors}
+                      >
+                        {i18n.m.common.cancel}
+                      </button>
+                      <button type="submit" class="compact-btn" disabled={busy}>
+                        {i18n.m.production.timeline.savePlantMatch}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              {:else if openEditId === "quick-add-cost" && detail.batches.length > 0}
+                {@const targetCostBatch =
+                  detail.batches.find((b) => b.batchId === quickCostBatchId) ??
+                  activeBatch ??
+                  detail.batches[0]}
+                <form
+                  class="stack lifecycle-inline-edit"
+                  onsubmit={(e) => saveExtraCost(e, targetCostBatch.batchId)}
+                >
+                  <div class="lifecycle-edit-grid">
+                    {#if detail.batches.length > 1}
+                      <label>
+                        {i18n.m.production.timeline.batchLabel}
+                        <select bind:value={quickCostBatchId}>
+                          {#each detail.batches as b (b.batchId)}
+                            <option value={b.batchId}>
+                              {i18n.t(
+                                i18n.m.production.timeline.batchGrowingOption,
+                                {
+                                  code: b.traceabilityCode,
+                                  count: b.growingNow,
+                                },
+                              )}
+                            </option>
+                          {/each}
+                        </select>
+                      </label>
+                    {/if}
+                    <label>
+                      {i18n.m.production.timeline.amountPoundsLabel}
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        bind:value={costAmount}
                         required
                       />
                     </label>
                     <label>
-                      VAT rate
-                      <select bind:value={seedCostVatBand}>
-                        <option value="Zero">No VAT (0%)</option>
-                        <option value="Standard">Standard rate</option>
-                        <option value="Reduced">Reduced rate</option>
-                      </select>
+                      {i18n.m.production.timeline.whatItWasForLabel}
+                      <input
+                        type="text"
+                        bind:value={costNote}
+                        placeholder={i18n.m.production.timeline
+                          .quickCostPlaceholder}
+                        required
+                      />
                     </label>
-                  {/if}
-                </div>
-                <div class="row lifecycle-edit-foot">
-                  <span></span>
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      onclick={closeEditors}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" class="compact-btn" disabled={busy}>
-                      Save cost
-                    </button>
                   </div>
-                </div>
-              </form>
-            {/if}
-
-            {#if passportFormOpen}
-              <form
-                class="stack lifecycle-inline-edit"
-                onsubmit={submitSeedPassport}
-              >
-                <p class="muted" style="margin: 0">
-                  This regulated seed needs a supplier plant passport on file.
-                </p>
-                <div class="lifecycle-edit-grid">
-                  <label>
-                    Supplier
-                    <select bind:value={ppSupplierId} required>
-                      <option value="">Choose supplier</option>
-                      {#each suppliers as supplier (supplier.id)}
-                        <option value={supplier.id}>{supplier.name}</option>
-                      {/each}
-                    </select>
-                  </label>
-                  <label>
-                    Date received
-                    <input type="date" bind:value={ppReceivedOn} required />
-                  </label>
-                  <label>
-                    Botanical name (Part A)
-                    <input type="text" bind:value={ppPartA} required />
-                  </label>
-                  <label>
-                    Supplier registration (Part B)
-                    <input
-                      type="text"
-                      bind:value={ppPartB}
-                      required
-                      aria-describedby="lifecycle-passport-part-b-note"
-                    />
-                  </label>
-                  <p
-                    class="muted lifecycle-edit-full"
-                    id="lifecycle-passport-part-b-note"
-                    style="margin: 0"
-                  >
-                    {helpCopy.terms.receivedPartB}
-                  </p>
-                  <label>
-                    Traceability code / lot (Part C, optional)
-                    <input type="text" bind:value={ppPartC} />
-                  </label>
-                  <label>
-                    Country of origin (Part D)
-                    <input
-                      type="text"
-                      maxlength="2"
-                      bind:value={ppPartD}
-                      required
-                    />
-                  </label>
-                  <label class="lifecycle-edit-full">
-                    Part E (optional, if shown)
-                    <input type="text" bind:value={ppPartE} />
-                  </label>
-                </div>
-                <div class="row lifecycle-edit-foot">
-                  <span></span>
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      onclick={closeEditors}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" class="compact-btn" disabled={busy}>
-                      Save passport
-                    </button>
+                  <div class="row lifecycle-edit-foot">
+                    <span class="muted">
+                      {i18n.t(i18n.m.production.timeline.recordedOnBatch, {
+                        code: targetCostBatch.traceabilityCode,
+                      })}
+                    </span>
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="secondary compact-btn"
+                        onclick={closeEditors}
+                      >
+                        {i18n.m.common.cancel}
+                      </button>
+                      <button type="submit" class="compact-btn" disabled={busy}>
+                        {i18n.m.production.timeline.saveCost}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </form>
-            {/if}
-
-            {#if openEditId === "quick-match-plant" && detail.seedStock}
-              <form
-                class="stack lifecycle-inline-edit"
-                onsubmit={saveSeedStock}
-              >
-                <SeedPlantPicker
-                  bind:plantId={seedPlantId}
-                  {plants}
-                  fallbackName={detail.seedStock.plantName}
-                  fallbackBotanicalName={detail.seedStock.botanicalName}
-                  archivedName={seedPlantArchivedName}
-                  disabled={busy}
-                  onPlantCreated={(plant) => {
-                    plants = [
-                      ...plants.filter((p) => p.id !== plant.id),
-                      plant,
-                    ];
-                  }}
-                />
-                <div class="row lifecycle-edit-foot">
-                  <span class="muted">
-                    Matching links this seed stock to your plant catalogue for
-                    sowing and UK Plant Passports.
-                  </span>
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      onclick={closeEditors}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" class="compact-btn" disabled={busy}>
-                      Save plant match
-                    </button>
-                  </div>
-                </div>
-              </form>
-            {:else if openEditId === "quick-add-cost" && detail.batches.length > 0}
-              {@const targetCostBatch =
-                detail.batches.find((b) => b.batchId === quickCostBatchId) ??
-                activeBatch ??
-                detail.batches[0]}
-              <form
-                class="stack lifecycle-inline-edit"
-                onsubmit={(e) => saveExtraCost(e, targetCostBatch.batchId)}
-              >
-                <div class="lifecycle-edit-grid">
-                  {#if detail.batches.length > 1}
-                    <label>
-                      Batch
-                      <select bind:value={quickCostBatchId}>
-                        {#each detail.batches as b (b.batchId)}
-                          <option value={b.batchId}>
-                            {b.traceabilityCode} ({b.growingNow} growing)
-                          </option>
-                        {/each}
-                      </select>
-                    </label>
-                  {/if}
-                  <label>
-                    Amount (£)
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      bind:value={costAmount}
-                      required
-                    />
-                  </label>
-                  <label>
-                    What it was for
-                    <input
-                      type="text"
-                      bind:value={costNote}
-                      placeholder="e.g. Compost, pots or labels"
-                      required
-                    />
-                  </label>
-                </div>
-                <div class="row lifecycle-edit-foot">
-                  <span class="muted">
-                    Recorded on batch {targetCostBatch.traceabilityCode}.
-                  </span>
-                  <div class="row">
-                    <button
-                      type="button"
-                      class="secondary compact-btn"
-                      onclick={closeEditors}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" class="compact-btn" disabled={busy}>
-                      Save cost
-                    </button>
-                  </div>
-                </div>
-              </form>
-            {/if}
+                </form>
+              {/if}
+            </div>
           </div>
-        </div>
-      </li>
+        </li>
+      {/if}
     </ol>
   {/if}
 </div>
@@ -2650,8 +3174,17 @@
     min-width: 0;
   }
 
-  .lifecycle-hero-id h2 {
+  .lifecycle-hero-id h1 {
     margin: 0;
+  }
+
+  .lifecycle-hero-trays {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lifecycle-hero-trays button {
+    width: auto;
   }
 
   .lifecycle-hero-sub {
@@ -2955,20 +3488,21 @@
   }
 
   .segment-swatch {
-    width: 0.85rem;
-    height: 0.85rem;
-    border-radius: 0.25rem;
-    border: 1px solid var(--line);
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
     display: inline-block;
   }
 
   .segment-swatch.office {
-    background: var(--surface);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .segment-swatch.growing {
-    background: var(--growing-surface);
-    border-color: var(--growing-border);
+    background: var(--success);
+    border-color: var(--success);
   }
 
   .lifecycle-t-slot {
@@ -3134,7 +3668,7 @@
   .lifecycle-event-detail,
   .lifecycle-hero-sub,
   .lifecycle-stop-sub,
-  .lifecycle-hero-id h2 {
+  .lifecycle-hero-id h1 {
     overflow-wrap: anywhere;
     word-break: break-word;
   }

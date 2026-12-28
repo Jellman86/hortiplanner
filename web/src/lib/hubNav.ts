@@ -8,8 +8,9 @@ export type HubNavContext = {
   atBench: boolean;
 };
 
-const key = Symbol("hub-nav");
+export const hubNavKey = Symbol("hub-nav");
 
-export const setHubNav = (context: HubNavContext) => setContext(key, context);
+export const setHubNav = (context: HubNavContext) =>
+  setContext(hubNavKey, context);
 
-export const getHubNav = () => getContext<HubNavContext | undefined>(key);
+export const getHubNav = () => getContext<HubNavContext | undefined>(hubNavKey);

@@ -15,6 +15,7 @@
     type Branch,
     type Leaf,
   } from "../../lib/familyTree";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
   import PlantThumb from "./PlantThumb.svelte";
 
@@ -55,11 +56,11 @@
     failed = false;
 
     try {
-      const { data } = await api.GET("/api/plants/{id}/family-tree", {
+      const { data, response } = await api.GET("/api/plants/{id}/family-tree", {
         params: { path: { id: plantId } },
       });
-      tree = data ?? null;
-      failed = !data;
+      tree = response.ok ? (data ?? null) : null;
+      failed = !response.ok || !data;
     } catch {
       failed = true;
     }
@@ -93,13 +94,48 @@
   const lastRank = $derived(tree?.lineage.at(-1)?.rank);
 
   const italic = (rank: string) => rank === "genus" || !aboveSpecies.has(rank);
-  const rankWord = (rank: string) => rankLabel(rank).toLowerCase();
+  const rankWord = (rank: string) => i18n.inSentence(rankLabel(rank));
   const displayCommonName = (name: string) =>
     name.length > 0 ? name[0].toUpperCase() + name.slice(1) : name;
   const nodeId = (branch: Branch) => `family-node-${branch.taxonId}`;
   const listId = (branch: Branch) => `family-children-${branch.taxonId}`;
-  const plants = (count: number) =>
-    count === 1 ? "the one plant" : `the ${count} plants`;
+
+  function foldToggleLabel(branch: Branch, open: boolean): string {
+    const m = i18n.m.work.familyTree;
+    const count = relativeCount(branch);
+    if (branch.rank === "species") {
+      return i18n.plural(
+        open ? m.hidePlantsOfSpecies : m.showPlantsOfSpecies,
+        count,
+      );
+    }
+    return i18n.plural(open ? m.hidePlantsInRank : m.showPlantsInRank, count, {
+      rank: rankWord(branch.rank),
+    });
+  }
+
+  function leavesToggleLabel(branch: Branch, all: boolean): string {
+    const m = i18n.m.work.familyTree;
+    if (branch.rank === "species") {
+      return all
+        ? i18n.t(m.showFirstOfSpecies, {
+            count: formatNumber(mostLeaves, i18n.locale),
+          })
+        : i18n.t(m.showAllOfSpecies, {
+            count: formatNumber(branch.leaves.length, i18n.locale),
+          });
+    }
+    const rank = rankWord(branch.rank);
+    return all
+      ? i18n.t(m.showFirstInRank, {
+          count: formatNumber(mostLeaves, i18n.locale),
+          rank,
+        })
+      : i18n.t(m.showAllInRank, {
+          count: formatNumber(branch.leaves.length, i18n.locale),
+          rank,
+        });
+  }
 
   /** Another genus in a crowded family starts folded; everything else starts open. */
   const isOpen = (branch: Branch, parent: Branch) =>
@@ -164,7 +200,9 @@
         <PlantThumb url={photoUrl} />
         <span class="ftree-leaf-name">
           <span class="rung-rank">
-            This plant<span class="visually-hidden">: </span>
+            {i18n.m.work.familyTree.thisPlant}<span class="visually-hidden">
+              :
+            </span>
           </span>
           <strong>{item.name}</strong>
         </span>
@@ -199,10 +237,6 @@
     .filter((item) => !item.self)
     .filter(() => !hidden)}
   {@const own = branch.leaves.find((item) => item.self)}
-  {@const word =
-    branch.rank === "species"
-      ? "of this species"
-      : `in this ${rankWord(branch.rank)}`}
   <li class="ftree-item" class:on-path={branch.onPath}>
     <div class="ftree-node" id={nodeId(branch)}>
       {@render names(branch.rank, branch.scientificName, branch.commonName)}
@@ -219,7 +253,7 @@
           {@render toggle(
             open,
             listId(branch),
-            `${open ? "Hide" : "Show"} ${plants(relativeCount(branch))} ${word}`,
+            foldToggleLabel(branch, open),
             () => (opened[branch.taxonId] = !open),
             nodeId(branch),
           )}
@@ -243,9 +277,7 @@
             {@render toggle(
               all,
               listId(branch),
-              all
-                ? `Show only the first ${mostLeaves} plants ${word}`
-                : `Show all ${branch.leaves.length} plants ${word}`,
+              leavesToggleLabel(branch, all),
               () => (showingAll[branch.taxonId] = !all),
               nodeId(branch),
             )}
@@ -261,46 +293,40 @@
   aria-labelledby="family-tree-heading"
   aria-busy={!tree && !failed}
 >
-  <h2 id="family-tree-heading">Family tree</h2>
+  <h2 id="family-tree-heading">{i18n.m.work.familyTree.heading}</h2>
 
   {#if !tree && !failed}
-    <p class="muted">Finding the family tree…</p>
+    <p class="muted">{i18n.m.work.familyTree.loading}</p>
   {:else if failed}
-    <p class="muted">
-      We couldn't get the family tree just now. Everything else on this page
-      still works.
-    </p>
+    <p class="muted">{i18n.m.work.familyTree.loadFailed}</p>
     <button class="secondary" onclick={load}>
-      <RefreshCw size={18} aria-hidden="true" /> Try again
+      <RefreshCw size={18} aria-hidden="true" />
+      {i18n.m.common.tryAgain}
     </button>
   {:else if tree && !tree.linked}
     <p class="note-empty muted">
       {canManage
-        ? "This plant isn't matched to a species yet, so we can't show its family tree. Search for it under \"Find this plant's details\" below."
-        : "This plant isn't matched to a species yet, so we can't show its family tree. The owner can match it from this page."}
+        ? i18n.m.work.familyTree.unlinkedManage
+        : i18n.m.work.familyTree.unlinkedStaff}
     </p>
   {:else if tree && tree.unavailable}
-    <p class="muted">
-      We can't reach the online plant details just now, so the family tree isn't
-      here yet. Please look again later.
-    </p>
+    <p class="muted">{i18n.m.work.familyTree.unavailable}</p>
   {:else if tree && tree.lineage.length === 0}
-    <p class="note-empty muted">
-      We couldn't find this plant in the online classification, so there's no
-      family tree to show.
-    </p>
+    <p class="note-empty muted">{i18n.m.work.familyTree.noClassification}</p>
   {:else if tree && grown}
     <p class="muted">
       {tree.relatives.length > 0
-        ? "This is where this plant sits among other plants. Its relatives at the nursery are on the branches."
-        : "This is where this plant sits among other plants, from the wider groups down to the plant itself."}
+        ? i18n.m.work.familyTree.introWithRelatives
+        : i18n.m.work.familyTree.introNoRelatives}
     </p>
     <div class="card family-card">
       {#if grown.above.length > 0 && root}
         {@render toggle(
           broader,
           "family-ladder",
-          broader ? "Hide the broader groups" : "Show the broader groups",
+          broader
+            ? i18n.m.work.familyTree.hideBroader
+            : i18n.m.work.familyTree.showBroader,
           () => (broader = !broader),
         )}
       {/if}
@@ -310,9 +336,9 @@
           id="family-ladder"
           class="family-ladder"
           role="list"
-          aria-label="The broader groups, from the {rankWord(
-            grown.above[0].rank,
-          )} down"
+          aria-label={i18n.t(i18n.m.work.familyTree.broaderAria, {
+            rank: rankWord(grown.above[0].rank),
+          })}
         >
           {#each grown.above as rung (rung.taxonId)}
             <li>
@@ -326,8 +352,10 @@
         class="ftree"
         role="list"
         aria-label={root
-          ? `Family tree, from the ${rankWord(root.rank)} down to this plant and its relatives at the nursery`
-          : "This plant"}
+          ? i18n.t(i18n.m.work.familyTree.treeAria, {
+              rank: rankWord(root.rank),
+            })
+          : i18n.m.work.familyTree.thisPlant}
       >
         {#if root}
           {@render node(root, null)}
@@ -345,19 +373,16 @@
         <div class="family-notes">
           {#if lastRank && aboveSpecies.has(lastRank)}
             <p class="muted">
-              This plant is matched to its {rankWord(lastRank)} rather than to one
-              species, so its family tree stops at the {rankWord(lastRank)}.
+              {i18n.t(i18n.m.work.familyTree.matchedToHigherRank, {
+                rank: rankWord(lastRank),
+              })}
             </p>
           {/if}
 
           {#if tree.relatives.length === 0}
-            <p class="muted">
-              Nothing else at the nursery is related to this plant yet.
-            </p>
+            <p class="muted">{i18n.m.work.familyTree.noRelativesAtNursery}</p>
           {:else if family && closeCount === 0}
-            <p class="muted">
-              Nothing else at the nursery is in this family yet.
-            </p>
+            <p class="muted">{i18n.m.work.familyTree.noRelativesInFamily}</p>
           {/if}
         </div>
       {/if}
@@ -367,19 +392,14 @@
           distant,
           listId(root),
           distant
-            ? "Hide the more distant relatives"
-            : distantCount === 1
-              ? "Show one more distant relative"
-              : `Show ${distantCount} more distant relatives`,
+            ? i18n.m.work.familyTree.hideDistant
+            : i18n.plural(i18n.m.work.familyTree.showDistant, distantCount),
           () => (distant = !distant),
         )}
       {/if}
 
       <div class="family-credits stack">
-        <p class="muted credit">
-          The classification is from the GBIF Backbone Taxonomy, which is shared
-          under CC BY 4.0. The everyday names are from iNaturalist.
-        </p>
+        <p class="muted credit">{i18n.m.work.familyTree.credits}</p>
         <div class="row">
           <a
             class="small-button"
@@ -387,10 +407,8 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            See the GBIF Backbone Taxonomy <ExternalLink
-              size={16}
-              aria-hidden="true"
-            />
+            {i18n.m.work.familyTree.seeGbif}
+            <ExternalLink size={16} aria-hidden="true" />
           </a>
           <a
             class="small-button"
@@ -398,7 +416,8 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            Go to iNaturalist <ExternalLink size={16} aria-hidden="true" />
+            {i18n.m.work.familyTree.goToINaturalist}
+            <ExternalLink size={16} aria-hidden="true" />
           </a>
         </div>
       </div>

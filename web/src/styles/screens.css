@@ -4,6 +4,7 @@
   .bottom-nav,
   .topbar,
   .hub-nav,
+  .hub-nav-shell,
   .no-print {
     display: none !important;
   }
@@ -147,7 +148,7 @@
 
 .passport-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 0.9rem;
 }
 
@@ -243,6 +244,7 @@
 /* The day work on a tray is recorded for; picked out when it isn't today. */
 .work-day {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -301,20 +303,16 @@
   min-width: 0;
 }
 
-/* The code, the place and the pot on one line: if it's too long, the place is shortened, never the code or pot. */
+/* The code, the place and the pot flow naturally and wrap cleanly if needed so long place names aren't clipped. */
 .production-where {
-  display: flex;
-  gap: 0.35rem;
+  display: block;
   min-width: 0;
-  white-space: nowrap;
-}
-
-.production-where > * {
-  flex: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .production-where > * + *::before {
-  content: "· ";
+  content: " · ";
 }
 
 .production-table .data-table :is(th, td) {
@@ -326,10 +324,9 @@
 }
 
 .production-where > .production-place {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .month-figures {
@@ -353,10 +350,51 @@ button.production-row.chosen:hover:not(:disabled) {
   color: var(--text);
 }
 
+/* The pale tint is easy to miss in a bright greenhouse, so each tray has a box that's plainly ticked or empty. */
+.choose-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.chosen > .choose-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 @media (hover: hover) {
   button.production-row[aria-pressed]:not(.chosen):hover:not(:disabled) {
     border-color: var(--primary);
   }
+}
+
+.tray-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+}
+
+.tray-code-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-subtle, var(--surface));
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
 }
 
 .many-trays {
@@ -364,6 +402,13 @@ button.production-row.chosen:hover:not(:disabled) {
   /* Above the phone's bottom bar; at the foot of the page on a desk. */
   bottom: calc(4.5rem + env(safe-area-inset-bottom));
   z-index: 6;
+  /* A long form, such as Treatment, scrolls inside itself on a small phone rather than reaching over the bottom bar. */
+  max-height: calc(
+    100dvh - var(--topbar-height) - 5.5rem - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--paper-edge);
 }
 
@@ -403,6 +448,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
   .many-trays {
     bottom: 1rem;
+    max-height: calc(100dvh - var(--topbar-height) - 2rem);
   }
 }
 
@@ -412,7 +458,7 @@ button.production-row.chosen:hover:not(:disabled) {
 
 .consignment-line {
   display: grid;
-  grid-template-columns: 1fr 6rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
   gap: 0.5rem;
   align-items: end;
 }
@@ -877,6 +923,51 @@ button.production-row.chosen:hover:not(:disabled) {
 .breadcrumbs + main,
 .breadcrumbs + .settings-layout {
   padding-top: 0.35rem;
+}
+
+/* On a phone, one compact "< Parent" row replaces both breadcrumbs and the stacked Back button. */
+.breadcrumbs.phone-crumb-bar {
+  padding: 0.2rem 0.9rem 0;
+}
+
+.breadcrumbs.phone-crumb-bar + main,
+.breadcrumbs.phone-crumb-bar + .settings-layout,
+.breadcrumbs.phone-crumb-bar + .settings-layout > main {
+  padding-top: 0.2rem;
+}
+
+.crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: max(2.75rem, 44px);
+  padding: 0.15rem 0.5rem 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.crumb-back:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+
+.with-sidebar:has(.phone-crumb-bar)
+  main
+  :is(button.back, button.detail-back):not([data-keep-back]),
+.with-sidebar:has(.phone-crumb-bar)
+  main
+  .detail-top:not(:has(> :not(.detail-back))),
+.with-sidebar main.lifecycles-screen > button.back,
+.with-sidebar main.bottom-bar-root > button.back {
+  display: none;
 }
 
 @media (min-width: 900px) {

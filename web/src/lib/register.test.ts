@@ -18,8 +18,8 @@ describe("the plant health register", () => {
         authorisationRenewsOn: "2027-04-01",
       }),
     ).toEqual([
-      "Croft View Nursery is registered as a plant health professional operator with the number 123456.",
-      "Its authorisation to issue plant passports renews on 1 April 2027.",
+      "You told us Croft View Nursery is registered as a plant health professional operator with the number 123456.",
+      "You told us its authorisation to issue plant passports renews on 1 April 2027.",
     ]);
   });
 
@@ -59,7 +59,7 @@ describe("the plant health register", () => {
         },
         "2026-12-06",
       ),
-    ).toEqual({ kind: "authorised", label: "Authorised to issue passports" });
+    ).toEqual({ kind: "authorised", label: "Authorisation recorded" });
 
     expect(
       operatorAuthorisationState(

@@ -7,6 +7,7 @@
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isOn } from "../../lib/features.svelte";
+  import { i18n } from "../../lib/i18n";
   import {
     formatSeedAmount,
     formatSeedRemaining,
@@ -15,8 +16,11 @@
     type SeedStockItem,
   } from "../../lib/seedStock";
   import { sowingWords } from "../../lib/sowing";
+  import { onStepChange } from "../../lib/steps";
   import { attempt, type Schemas } from "../../lib/types";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import { money } from "../../lib/work";
+  import LoadError from "../LoadError.svelte";
   import WizardSteps from "../WizardSteps.svelte";
 
   type SourceChoice = "SeedStock" | "PurchaseLine";
@@ -42,14 +46,40 @@
     onCancel: () => void;
   } = $props();
 
-  const steps = [
-    "Choose source",
-    "Pick stock or invoice",
-    "Amount and details",
-    "Check and link",
-  ] as const;
+  const canUseSeedStock = $derived(source === "SeedLot");
+  const canUsePurchaseLine = $derived(
+    isOwner && isOn("Purchases") && source !== "Cuttings",
+  );
+  const skipSourceChoice = $derived(!(canUseSeedStock && canUsePurchaseLine));
+  const firstStep = $derived<WizardStep>(skipSourceChoice ? 2 : 1);
+
+  const steps = $derived.by(() => {
+    const s = i18n.m.work.linkBatch.steps;
+    const step3Label =
+      chosenKind === "PurchaseLine" ? s.details : s.amountAndDetails;
+    if (skipSourceChoice) {
+      return [
+        chosenKind === "PurchaseLine"
+          ? s.chooseInvoiceLine
+          : s.chooseSeedPacket,
+        step3Label,
+        s.checkAndLink,
+      ] as const;
+    }
+    return [
+      s.chooseSource,
+      s.pickPacketOrInvoice,
+      step3Label,
+      s.checkAndLink,
+    ] as const;
+  });
 
   let step = $state<WizardStep>(1);
+  const wizardHistory = createWizardHistory<WizardStep>({
+    stepKey: "linkBatchStep",
+    trailKey: "linkBatchTrail",
+    initialStep: 1,
+  });
   let stepHeading = $state<HTMLHeadingElement>();
   let opener: HTMLElement | null = null;
   let loading = $state(true);
@@ -60,6 +90,9 @@
   let purchases = $state<Schemas["PurchaseResponse"][]>([]);
   let batchSupplierId = $state<string | null>(null);
   let batchDetails = $state<Schemas["BatchDetails"] | null>(null);
+  let batchFailed = $state(false);
+  let stockFailed = $state(false);
+  let purchasesFailed = $state(false);
 
   let chosenKind = $state<SourceChoice>("SeedStock");
   let query = $state("");
@@ -70,11 +103,6 @@
   let userEditedSeedUsed = $state(false);
   let fillMissingDetails = $state(true);
   let replaceSupplier = $state(false);
-
-  const canUseSeedStock = $derived(source === "SeedLot");
-  const canUsePurchaseLine = $derived(
-    isOwner && isOn("Purchases") && source !== "Cuttings",
-  );
 
   const matchingStock = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -112,7 +140,7 @@
     for (const purchase of purchases) {
       if (purchase.voided) continue;
       for (const line of purchase.lines) {
-        if (line.kind !== wantedKind) continue;
+        if (line.kind !== wantedKind || line.notForNursery) continue;
         // Seed lines that already have seed stock should be linked via Seed stock instead.
         if (wantedKind === "Seed" && line.seedStockId) continue;
         if (q) {
@@ -196,7 +224,9 @@
       ) {
         list.push({
           value: remaining,
-          label: `All left (${formatSeedAmount(remaining, selectedStock.unit)})`,
+          label: i18n.t(i18n.m.work.linkBatch.allLeftPreset, {
+            amount: formatSeedAmount(remaining, selectedStock.unit),
+          }),
         });
       }
       return list;
@@ -208,12 +238,16 @@
       if (half > 0 && half < remaining) {
         list.push({
           value: half,
-          label: `Half left (${formatSeedAmount(half, selectedStock.unit)})`,
+          label: i18n.t(i18n.m.work.linkBatch.halfLeftPreset, {
+            amount: formatSeedAmount(half, selectedStock.unit),
+          }),
         });
       }
       list.push({
         value: remaining,
-        label: `All left (${formatSeedAmount(remaining, selectedStock.unit)})`,
+        label: i18n.t(i18n.m.work.linkBatch.allLeftPreset, {
+          amount: formatSeedAmount(remaining, selectedStock.unit),
+        }),
       });
       return list;
     }
@@ -267,13 +301,12 @@
     stepHeading?.focus({ preventScroll: true });
   }
 
-  onMount(() => {
-    opener =
-      typeof document !== "undefined"
-        ? (document.activeElement as HTMLElement | null)
-        : null;
-    chosenKind = source === "BoughtIn" ? "PurchaseLine" : "SeedStock";
-    return attempt(
+  async function loadWizardData() {
+    problem = "";
+    batchFailed = false;
+    stockFailed = false;
+    purchasesFailed = false;
+    await attempt(
       async () => {
         loading = true;
         try {
@@ -283,17 +316,26 @@
               ? api.GET("/api/seed-stock", {
                   params: { query: { includeFinished: true } },
                 })
-              : Promise.resolve({ data: [] as SeedStockItem[] }),
+              : Promise.resolve({
+                  data: [] as SeedStockItem[],
+                  response: { ok: true },
+                }),
             canUsePurchaseLine
               ? api.GET("/api/purchases")
               : Promise.resolve({
                   data: [] as Schemas["PurchaseResponse"][],
+                  response: { ok: true },
                 }),
           ]);
-          batchSupplierId = batchRes.data?.supplierId ?? null;
-          batchDetails = batchRes.data ?? null;
-          seedStock = stockRes.data ?? [];
-          purchases = purchaseRes.data ?? [];
+          batchFailed = !batchRes.response.ok || !batchRes.data;
+          stockFailed = canUseSeedStock && !stockRes.response.ok;
+          purchasesFailed = canUsePurchaseLine && !purchaseRes.response.ok;
+          batchSupplierId = batchRes.response.ok
+            ? (batchRes.data?.supplierId ?? null)
+            : null;
+          batchDetails = batchRes.response.ok ? (batchRes.data ?? null) : null;
+          seedStock = stockRes.response.ok ? (stockRes.data ?? []) : [];
+          purchases = purchaseRes.response.ok ? (purchaseRes.data ?? []) : [];
         } finally {
           loading = false;
           void focusHeading();
@@ -301,9 +343,33 @@
       },
       (message) => (problem = message),
     );
+  }
+
+  onMount(() => {
+    opener =
+      typeof document !== "undefined"
+        ? (document.activeElement as HTMLElement | null)
+        : null;
+    chosenKind = source === "BoughtIn" ? "PurchaseLine" : "SeedStock";
+    const startStep: WizardStep = !(canUseSeedStock && canUsePurchaseLine)
+      ? 2
+      : 1;
+    step = startStep;
+    wizardHistory.start(startStep, false);
+    const stop = onStepChange(() => {
+      const kept = wizardHistory.readStep(startStep);
+      if (kept >= startStep && kept <= 4 && kept !== step) {
+        step = kept;
+        problem = "";
+        void focusHeading();
+      }
+    });
+    void loadWizardData();
+    return stop;
   });
 
   function cancelWizard() {
+    wizardHistory.clear();
     onCancel();
     if (opener?.isConnected) {
       opener.focus();
@@ -323,10 +389,19 @@
     const parsed = Number(trimmed);
     const rounded = Math.round(parsed * 1000) / 1000;
     if (!Number.isFinite(parsed) || rounded <= 0 || rounded > 1_000_000) {
-      return "Enter a positive amount used (at least 0.001), or leave it blank if you are not sure.";
+      return i18n.m.work.linkBatch.positiveAmountError;
     }
     if (selectedStock && rounded > Number(selectedStock.remainingAmount)) {
-      return `There ${Number(selectedStock.remainingAmount) === 1 ? "is" : "are"} only ${formatSeedAmount(selectedStock.remainingAmount, selectedStock.unit)} left in that seed stock entry.`;
+      return i18n.plural(
+        i18n.m.work.linkBatch.onlyAmountLeft,
+        Number(selectedStock.remainingAmount),
+        {
+          amount: formatSeedAmount(
+            selectedStock.remainingAmount,
+            selectedStock.unit,
+          ),
+        },
+      );
     }
     return "";
   }
@@ -335,14 +410,15 @@
     problem = "";
     if (step === 1) {
       if (chosenKind === "SeedStock" && !canUseSeedStock) {
-        problem = "Only seed batches can be linked to seed stock.";
+        problem = i18n.m.work.linkBatch.onlySeedBatches;
         return;
       }
       if (chosenKind === "PurchaseLine" && !canUsePurchaseLine) {
-        problem = "Only the owner can link directly to a purchase invoice.";
+        problem = i18n.m.work.linkBatch.onlyOwnerInvoice;
         return;
       }
       step = 2;
+      wizardHistory.push(2);
       void focusHeading();
       return;
     }
@@ -351,12 +427,13 @@
       if (!step2Valid()) {
         problem =
           chosenKind === "SeedStock"
-            ? "Please choose a seed stock entry before continuing."
-            : "Please choose a purchase line before continuing.";
+            ? i18n.m.work.linkBatch.chooseSeedPacketFirst
+            : i18n.m.work.linkBatch.chooseInvoiceLineFirst;
         void focusHeading();
         return;
       }
       step = 3;
+      wizardHistory.push(3);
       void focusHeading();
       return;
     }
@@ -369,49 +446,61 @@
         return;
       }
       step = 4;
+      wizardHistory.push(4);
       void focusHeading();
     }
   }
 
   function prevStep() {
     problem = "";
-    if (step > 1) {
-      step = (step - 1) as WizardStep;
+    if (step > firstStep) {
+      const target = (step - 1) as WizardStep;
+      const mode = wizardHistory.back(target);
+      if (mode !== "history") {
+        step = target;
+      }
       void focusHeading();
     }
   }
 
-  function goToStep(target: number) {
-    if (target < step) {
+  function goToStep(displayStep: number) {
+    const target = (
+      skipSourceChoice ? displayStep + 1 : displayStep
+    ) as WizardStep;
+    if (target >= firstStep && target < step) {
       problem = "";
-      step = target as WizardStep;
+      const mode = wizardHistory.jumpTo(target, step);
+      if (mode !== "history") {
+        step = target;
+      }
       void focusHeading();
     }
   }
 
   const refusalMessage = (reason?: string | null): string => {
+    const r = i18n.m.work.linkBatch.refusals;
     switch (reason) {
       case "AlreadyLinked":
-        return "This batch is already linked to a source.";
+        return r.AlreadyLinked;
       case "CuttingsCannotLink":
-        return "Cuttings batches come from a mother plant and can't be linked to seed stock or a purchase.";
+        return r.CuttingsCannotLink;
       case "SeedProvenanceCycle":
-        return "Choose seed stock that was saved from a different batch. This stock was saved from this batch or one that grew from it.";
+        return r.SeedProvenanceCycle;
       case "PlantMismatch":
-        return "That seed stock entry is set to a different plant than this batch.";
+        return r.PlantMismatch;
       case "SeedStockDiscarded":
-        return "That seed stock entry was marked as discarded and can't be linked.";
+        return r.SeedStockDiscarded;
       case "ExceedsRemainingSeed":
-        return "That amount is more than the remaining seed recorded in stock. Enter a smaller amount or leave it blank.";
+        return r.ExceedsRemainingSeed;
       case "UseSeedStock":
-        return "That invoice line already has a seed stock entry. Please link to the seed stock instead.";
+        return r.UseSeedStock;
       case "SourceKindMismatch":
       case "NotSeedBatch":
-        return "That source doesn't match whether this batch was sown from seed or bought in.";
+        return r.SourceKindMismatch;
       case "SupplierMismatch":
-        return "This batch currently has a different supplier. Tick the box to update its supplier to match the invoice, or choose the right purchase.";
+        return r.SupplierMismatch;
       default:
-        return "This batch couldn't be linked just now. Please try again.";
+        return r.generic;
     }
   };
 
@@ -451,10 +540,15 @@
             },
           );
           if (response.ok) {
+            window.scrollTo?.({ top: 0, behavior: "auto" });
             onLinked(
               chosenKind === "SeedStock"
-                ? `Batch ${traceabilityCode} is now linked to seed stock.`
-                : `Batch ${traceabilityCode} is now linked to the purchase invoice.`,
+                ? i18n.t(i18n.m.work.linkBatch.linkedSeedDone, {
+                    code: traceabilityCode,
+                  })
+                : i18n.t(i18n.m.work.linkBatch.linkedInvoiceDone, {
+                    code: traceabilityCode,
+                  }),
             );
             return;
           }
@@ -473,17 +567,18 @@
 
 <section
   class="card stack link-wizard"
-  aria-label={`Link source for batch ${traceabilityCode}`}
+  aria-label={i18n.t(i18n.m.work.linkBatch.sectionAria, {
+    code: traceabilityCode,
+  })}
 >
   <div class="wizard-header">
     <div>
       <h2 class="wizard-title">
         <Link2 size={18} aria-hidden="true" />
-        Link batch {traceabilityCode}
+        {i18n.t(i18n.m.work.linkBatch.heading, { code: traceabilityCode })}
       </h2>
       <p class="muted">
-        {plantLabel} · Connect this batch to its seed stock or supplier invoice so
-        costs and passport records stay together.
+        {i18n.t(i18n.m.work.linkBatch.intro, { plant: plantLabel })}
       </p>
     </div>
     <button
@@ -493,30 +588,31 @@
       onclick={cancelWizard}
     >
       <ArrowLeft size={16} aria-hidden="true" />
-      Cancel
+      {i18n.m.common.cancel}
     </button>
   </div>
 
   <WizardSteps
     {steps}
-    current={step}
-    label="Link batch steps"
+    current={skipSourceChoice ? step - 1 : step}
+    label={i18n.m.work.linkBatch.stepsAria}
     {busy}
     onSelect={goToStep}
   />
 
-  {#if problem}
-    <p class="problem" role="alert">{problem}</p>
-  {/if}
-
   {#if loading}
-    <p class="muted">Loading seed stock and purchases…</p>
+    <p class="muted">{i18n.m.work.linkBatch.loading}</p>
+  {:else if batchFailed}
+    <LoadError
+      message={i18n.m.work.linkBatch.batchLoadFailed}
+      onRetry={() => void loadWizardData()}
+    />
   {:else}
     {#key step}
       <div class="stack wizard-step">
         {#if step === 1}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Where did this batch come from?
+            {i18n.m.work.linkBatch.step1Heading}
           </h3>
           <div class="choice-grid">
             {#if canUseSeedStock}
@@ -530,10 +626,9 @@
                   replaceSupplier = false;
                 }}
               >
-                <strong>Seed stock</strong>
+                <strong>{i18n.m.work.linkBatch.seedStoreTitle}</strong>
                 <span class="muted">
-                  Link this tray to a packet or lot already in Seed stock. Its
-                  cost and remaining balance will update automatically.
+                  {i18n.m.work.linkBatch.seedStoreDescription}
                 </span>
               </button>
             {/if}
@@ -545,11 +640,11 @@
                 aria-pressed={chosenKind === "PurchaseLine"}
                 onclick={() => (chosenKind = "PurchaseLine")}
               >
-                <strong>Purchase invoice line</strong>
+                <strong>{i18n.m.work.linkBatch.invoiceLineTitle}</strong>
                 <span class="muted">
                   {source === "BoughtIn"
-                    ? "Link these bought-in plants straight to their supplier invoice line."
-                    : "Link directly to an older seed purchase line that isn't in Seed stock."}
+                    ? i18n.m.work.linkBatch.invoiceLineBoughtInDescription
+                    : i18n.m.work.linkBatch.invoiceLineSeedDescription}
                 </span>
               </button>
             {/if}
@@ -557,25 +652,31 @@
         {:else if step === 2}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
             {chosenKind === "SeedStock"
-              ? "Choose the seed stock entry"
-              : "Choose the purchase invoice line"}
+              ? i18n.m.work.linkBatch.step2SeedHeading
+              : i18n.m.work.linkBatch.step2InvoiceHeading}
           </h3>
           <label>
-            Filter
+            {i18n.m.work.linkBatch.filterLabel}
             <input
               type="search"
               bind:value={query}
               placeholder={chosenKind === "SeedStock"
-                ? "Search by plant, supplier or lot"
-                : "Search by supplier, reference or item"}
+                ? i18n.m.work.linkBatch.filterSeedPlaceholder
+                : i18n.m.work.linkBatch.filterInvoicePlaceholder}
             />
           </label>
 
           {#if chosenKind === "SeedStock"}
-            {#if matchingStock.length === 0}
+            {#if stockFailed}
+              <LoadError
+                message={i18n.m.work.linkBatch.stockLoadFailed}
+                onRetry={() => void loadWizardData()}
+              />
+            {:else if matchingStock.length === 0}
               <p class="muted">
-                No matching seed stock entries were found for {plantLabel}. Add
-                the purchase invoice or seed stock first, then come back here.
+                {i18n.t(i18n.m.work.linkBatch.noMatchingStock, {
+                  plant: plantLabel,
+                })}
               </p>
             {:else}
               <div class="pick-list stack tight">
@@ -590,14 +691,20 @@
                     <span class="pick-main">
                       <strong>{item.description}</strong>
                       <span class="muted">
-                        {formatSeedRemaining(
-                          item.remainingAmount,
-                          item.unit,
-                          item.remainingUncertain,
-                        )} · {formatSeedAmount(item.initialAmount, item.unit)} bought
+                        {i18n.t(i18n.m.work.linkBatch.stockBoughtMeta, {
+                          remaining: formatSeedRemaining(
+                            item.remainingAmount,
+                            item.unit,
+                            item.remainingUncertain,
+                          ),
+                          bought: formatSeedAmount(
+                            item.initialAmount,
+                            item.unit,
+                          ),
+                        })}
                         {item.supplierName ? ` · ${item.supplierName}` : ""}
                         {item.sourceReference
-                          ? ` · Lot ${item.sourceReference}`
+                          ? ` · ${i18n.t(i18n.m.work.linkBatch.lotSuffix, { reference: item.sourceReference })}`
                           : ""}
                       </span>
                     </span>
@@ -608,11 +715,13 @@
                 {/each}
               </div>
             {/if}
+          {:else if purchasesFailed}
+            <LoadError
+              message={i18n.m.work.linkBatch.purchasesLoadFailed}
+              onRetry={() => void loadWizardData()}
+            />
           {:else if eligibleLines.length === 0}
-            <p class="muted">
-              No matching purchase invoice lines were found. Make sure the
-              purchase has been recorded with the right item type.
-            </p>
+            <p class="muted">{i18n.m.work.linkBatch.noMatchingLines}</p>
           {:else}
             <div class="pick-list stack tight">
               {#each eligibleLines as entry (entry.line.id)}
@@ -637,7 +746,9 @@
                       {entry.purchase.reference
                         ? ` · ${entry.purchase.reference}`
                         : ""}
-                      · {money(Number(entry.line.netCost))} net
+                      · {i18n.t(i18n.m.work.linkBatch.netCostMeta, {
+                        amount: money(Number(entry.line.netCost)),
+                      })}
                     </span>
                   </span>
                   {#if selectedLineId === entry.line.id}
@@ -649,14 +760,15 @@
           {/if}
         {:else if step === 3}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Confirm amount and details
+            {chosenKind === "PurchaseLine"
+              ? i18n.m.work.linkBatch.step3InvoiceHeading
+              : i18n.m.work.linkBatch.step3SeedHeading}
           </h3>
           {#if chosenKind === "SeedStock" && selectedStock}
             <label>
-              How much seed was used for this batch? (optional, in {seedUnitLabel(
-                selectedStock.unit,
-                2,
-              )})
+              {i18n.t(i18n.m.work.linkBatch.seedUsedLabel, {
+                unit: seedUnitLabel(selectedStock.unit, 2),
+              })}
               <input
                 type="text"
                 inputmode="decimal"
@@ -671,8 +783,14 @@
             </label>
             {#if derivedSeedUsed !== null && !userEditedSeedUsed && !leaveUnmeasured}
               <p class="muted" style="margin: 0">
-                Worked out from how this batch was sown ({sowingSummary ||
-                  `${batchDetails?.quantity ?? 0} seeds`}). Change it if needed.
+                {i18n.t(i18n.m.work.linkBatch.derivedFromSowing, {
+                  summary:
+                    sowingSummary ||
+                    i18n.plural(
+                      i18n.m.work.linkBatch.seedsCountFallback,
+                      Number(batchDetails?.quantity ?? 0),
+                    ),
+                })}
               </p>
             {/if}
             <div class="row preset-row">
@@ -699,52 +817,50 @@
                   userEditedSeedUsed = true;
                 }}
               >
-                Not sure
+                {i18n.m.work.linkBatch.notSure}
               </button>
             </div>
           {/if}
 
           <label class="checkbox-row">
             <input type="checkbox" bind:checked={fillMissingDetails} />
-            <span>
-              Fill in any blank supplier, lot/reference or sow-by details on
-              this batch from the linked source.
-            </span>
+            <span>{i18n.m.work.linkBatch.fillMissingDetailsLabel}</span>
           </label>
           {#if supplierDiffers && selectedPurchaseEntry}
             <label class="checkbox-row">
               <input type="checkbox" bind:checked={replaceSupplier} />
               <span>
-                Replace this batch's current supplier with {selectedPurchaseEntry
-                  .purchase.supplierName} to match this invoice.
+                {i18n.t(i18n.m.work.linkBatch.replaceSupplierLabel, {
+                  supplier: selectedPurchaseEntry.purchase.supplierName,
+                })}
               </span>
             </label>
           {/if}
         {:else}
           <h3 class="wizard-step-title" tabindex="-1" bind:this={stepHeading}>
-            Check before linking
+            {i18n.m.work.linkBatch.step4Heading}
           </h3>
           <dl class="facts">
             <div>
-              <dt>Batch</dt>
+              <dt>{i18n.m.work.linkBatch.batchFact}</dt>
               <dd>{traceabilityCode} ({plantLabel})</dd>
             </div>
             {#if chosenKind === "SeedStock" && selectedStock}
               <div>
-                <dt>Seed stock</dt>
+                <dt>{i18n.m.work.linkBatch.seedPacketFact}</dt>
                 <dd>{selectedStock.description}</dd>
               </div>
               <div>
-                <dt>Amount used</dt>
+                <dt>{i18n.m.work.linkBatch.amountUsedFact}</dt>
                 <dd>
                   {String(seedUsed ?? "").trim()
                     ? formatSeedAmount(Number(seedUsed), selectedStock.unit)
-                    : "Not specified (balance unchanged)"}
+                    : i18n.m.work.linkBatch.amountNotSpecified}
                 </dd>
               </div>
             {:else if selectedPurchaseEntry}
               <div>
-                <dt>Purchase</dt>
+                <dt>{i18n.m.work.linkBatch.supplierInvoiceFact}</dt>
                 <dd>
                   {selectedPurchaseEntry.purchase.supplierName} · {dayLabel(
                     selectedPurchaseEntry.purchase.purchasedOn,
@@ -755,25 +871,30 @@
                 </dd>
               </div>
               <div>
-                <dt>Invoice line</dt>
+                <dt>{i18n.m.work.linkBatch.invoiceLineFact}</dt>
                 <dd>{selectedPurchaseEntry.line.description}</dd>
               </div>
             {/if}
             <div>
-              <dt>Fill missing details</dt>
-              <dd>{fillMissingDetails ? "Yes" : "No, keep batch as it is"}</dd>
+              <dt>{i18n.m.work.linkBatch.fillMissingFact}</dt>
+              <dd>
+                {fillMissingDetails
+                  ? i18n.m.common.yes
+                  : i18n.m.work.linkBatch.keepBatchAsIs}
+              </dd>
             </div>
           </dl>
-          <p class="muted">
-            This link is recorded in the batch's correction history so your
-            trace and plant passport audit trail stays complete.
-          </p>
+          <p class="muted">{i18n.m.work.linkBatch.historyNote}</p>
         {/if}
       </div>
     {/key}
 
+    {#if problem}
+      <p class="problem" role="alert">{problem}</p>
+    {/if}
+
     <div class="row wizard-actions">
-      {#if step > 1}
+      {#if step > firstStep}
         <button
           type="button"
           class="secondary"
@@ -781,18 +902,20 @@
           onclick={prevStep}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back
+          {i18n.m.common.back}
         </button>
       {/if}
       {#if step < 4}
         <button type="button" disabled={busy} onclick={nextStep}>
-          Continue
+          {i18n.m.common.continue}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       {:else}
         <button type="button" disabled={busy} onclick={submitLink}>
           <Link2 size={16} aria-hidden="true" />
-          {busy ? "Linking…" : "Link this batch"}
+          {busy
+            ? i18n.m.work.linkBatch.linking
+            : i18n.m.work.linkBatch.linkThisBatch}
         </button>
       {/if}
     </div>
@@ -826,7 +949,7 @@
 
   .choice-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: 0.65rem;
   }
 

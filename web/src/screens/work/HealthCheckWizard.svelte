@@ -1,8 +1,6 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import CameraIcon from "@lucide/svelte/icons/camera";
   import ExternalLink from "@lucide/svelte/icons/external-link";
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
   import {
     benchCheckResult,
@@ -15,45 +13,56 @@
     checkablePlaces,
     checkSummary,
     coveredBy,
+    duePlaces,
     placeLabels,
     traysInPlaces,
+    type CheckablePlace,
   } from "../../lib/healthCheck";
   import { findPlaceByCode, type Place } from "../../lib/places";
   import type { ProductionRow } from "../../lib/production";
-  import {
-    focusHeading,
-    onStepChange,
-    pushStep,
-    stepOf,
-  } from "../../lib/steps";
+  import { focusHeading, onStepChange } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
   import type { Schemas } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
-  import { tooltip } from "../../lib/tooltip.svelte";
+  import { i18n } from "../../lib/i18n";
+  import FormFooter from "../FormFooter.svelte";
   import HelpTip from "../HelpTip.svelte";
   import WizardSteps from "../WizardSteps.svelte";
   import BenchHealthList from "./BenchHealthList.svelte";
   import Camera from "./Camera.svelte";
+  import ScanInput from "./ScanInput.svelte";
 
   let {
     placeIds,
+    isOwner = true,
     onDone,
+    onDoneAfterLeaving,
     onCancel,
   }: {
     placeIds?: string[];
+    isOwner?: boolean;
     onDone: (message: string) => void;
+    /** The last trays finished saving after the person opened something else. `unsaved` if any of them didn't. */
+    onDoneAfterLeaving?: (message: string, unsaved: boolean) => void;
     onCancel: () => void;
   } = $props();
 
-  const titles = [
-    "Where are you checking?",
-    "What did you find?",
-    "Check and save",
-  ];
+  const titles = $derived([
+    i18n.m.work.healthCheck.titles.step1,
+    i18n.m.work.healthCheck.titles.step2,
+    i18n.m.work.healthCheck.titles.step3,
+  ]);
   const initial = untrack(() => (placeIds?.length ? 2 : 1));
+  const healthHistory = createWizardHistory<number>({
+    stepKey: "healthStep",
+    trailKey: "healthTrail",
+    initialStep: initial,
+  });
   let step = $state(initial);
   let furthest = $state(initial);
   let places = $state<Place[]>([]);
   let rows = $state<ProductionRow[]>([]);
+  let dueNow = $state<Schemas["StaffDuePlace"][]>([]);
   let selected = $state<string[]>(untrack(() => [...(placeIds ?? [])]));
   let checks = $state<BenchCheck[]>([]);
   let loaded = $state(false);
@@ -65,16 +74,24 @@
   let busy = $state(false);
   let attempted = $state(false);
   let confirmingCancel = $state(false);
+  let lookedAtPlants = $state(false);
   let saved = $state({ trays: 0, minor: 0, held: 0 });
+  // Each tray is saved on its own, so on a weak signal the person may have moved on before the last one.
+  let gone = false;
+  onDestroy(() => (gone = true));
   const pending: Record<string, Schemas["PlantHealthRequest"]> = {};
 
   const options = $derived(checkablePlaces(places, rows));
-  const filtered = $derived(
-    options.filter(({ place }) =>
-      (place.path ?? place.name)
-        .toLocaleLowerCase("en-GB")
-        .includes(query.trim().toLocaleLowerCase("en-GB")),
-    ),
+  const matching = ({ place }: CheckablePlace) =>
+    (place.path ?? place.name)
+      .toLocaleLowerCase("en-GB")
+      .includes(query.trim().toLocaleLowerCase("en-GB"));
+  const due = $derived(duePlaces(options, dueNow));
+  const dueIds = $derived(due.map(({ place }) => place.id));
+  const everyDueTicked = $derived(dueIds.every((id) => selected.includes(id)));
+  const dueShown = $derived(due.filter(matching));
+  const others = $derived(
+    options.filter((item) => !dueIds.includes(item.place.id) && matching(item)),
   );
   const groups = $derived(traysInPlaces(selected, places, rows));
   const trayCount = $derived(
@@ -92,8 +109,10 @@
         .map((place) => labels.get(place.id) ?? place.name),
     ),
   );
-  const count = $derived(
-    `${checks.length} ${checks.length === 1 ? "tray" : "trays"}`,
+  const selectedWholeSite = $derived(
+    places.some(
+      (place) => selected.includes(place.id) && place.kind === "Site",
+    ),
   );
   const problems = $derived(
     checks.filter((check) => check.outcome !== "Clear" || check.problem),
@@ -111,9 +130,11 @@
   async function load() {
     loadFailed = false;
     try {
-      const [locations, production] = await Promise.all([
+      const [locations, production, health] = await Promise.all([
         api.GET("/api/locations"),
         api.GET("/api/production"),
+        // Only says which places to mark as due, so the check goes ahead without it.
+        api.GET("/api/staff-home-health").catch(() => null),
       ]);
       if (!locations.response.ok || !production.response.ok) {
         loadFailed = true;
@@ -121,7 +142,9 @@
       }
       places = (locations.data ?? []).filter((place) => !place.archived);
       rows = production.data ?? [];
+      dueNow = health?.response.ok ? (health.data?.duePlaces ?? []) : [];
       if (initial === 2) prepare();
+      else if (selected.length === 0) selected = [...dueIds];
       loaded = true;
     } catch {
       loadFailed = true;
@@ -135,10 +158,11 @@
   }
 
   onMount(() => {
+    healthHistory.start(initial, false);
     void load();
     return onStepChange(() => {
       if (!busy && !attempted) {
-        const kept = stepOf<number>("healthStep") ?? initial;
+        const kept = healthHistory.readStep(initial);
         step = Math.min(kept, furthest);
         problem = "";
         camera = false;
@@ -172,12 +196,20 @@
     confirmingCancel = false;
   }
 
+  function tickDue() {
+    selected = everyDueTicked
+      ? selected.filter((id) => !dueIds.includes(id))
+      : [...new Set([...selected, ...dueIds])];
+    furthest = 1;
+    problem = "";
+    confirmingCancel = false;
+  }
+
   function scan(value: string) {
     camera = false;
     const place = findPlaceByCode(value, places);
     if (!place || !options.some((item) => item.place.id === place.id)) {
-      problem =
-        "We couldn't find a place with trays for that label. Check the label or choose a place below.";
+      problem = i18n.m.work.healthCheck.scanNotFound;
       return;
     }
     if (!coveredBy(place.id, selected, places)) choose(place.id, true);
@@ -186,12 +218,18 @@
   }
 
   function visit(next: number) {
-    step = next;
+    const previous = step;
     furthest = Math.max(furthest, next);
     problem = "";
     camera = false;
     confirmingCancel = false;
-    pushStep("healthStep", next);
+    if (next < 3) {
+      lookedAtPlants = false;
+    }
+    const mode = healthHistory.jumpTo(next, previous);
+    if (mode !== "history") {
+      step = next;
+    }
     window.scrollTo(0, 0);
     void focusHeading();
   }
@@ -214,11 +252,13 @@
     const missing = unexplained(checks);
     for (const check of checks) {
       check.problem = missing.includes(check)
-        ? "Please write down what you found on this tray."
+        ? i18n.m.work.healthCheck.missingNoteOnTray
         : "";
     }
     if (missing.length) {
-      problem = `Please write down what you found on ${listWords(missing.map((check) => check.labelCode))}.`;
+      problem = i18n.t(i18n.m.work.healthCheck.missingNotesSummary, {
+        trays: listWords(missing.map((check) => check.labelCode)),
+      });
       // Next is at the foot of what may be a long list, so go to the first tray that still needs a note.
       void tick().then(() =>
         document
@@ -231,7 +271,7 @@
   }
 
   async function save() {
-    if (busy || checks.length === 0) return;
+    if (busy || checks.length === 0 || !lookedAtPlants) return;
     busy = true;
     attempted = true;
     confirmingCancel = false;
@@ -253,8 +293,9 @@
     const done = new Set(result.done);
     checks = checks.filter((check) => !done.has(check.id));
     busy = false;
-    const message = benchCheckResult(saved, checks.length);
-    if (checks.length) {
+    const message = benchCheckResult(saved, checks.length, isOwner);
+    if (gone) onDoneAfterLeaving?.(message, checks.length > 0);
+    else if (checks.length) {
       problem = message;
       window.scrollTo(0, 0);
     } else onDone(message);
@@ -263,27 +304,61 @@
 
 {#snippet aphaNotice()}
   <div class="card caution stack report-notice">
-    <p>
-      {reporting === 1 ? "The tray" : `The ${reporting} trays`} you are reporting
-      will go on a plant health hold. Keep the plants isolated. Do not move, sell
-      or treat them. Report what you found to APHA straight away on 0300 1000 313.
-    </p>
-    <a
-      class="small-button"
-      href="https://planthealthportal.defra.gov.uk/pests-and-diseases/reporting-a-pestdisease"
-      target="_blank"
-      rel="noopener"
-    >
-      <ExternalLink size={16} aria-hidden="true" />Go to APHA reporting guidance
-    </a>
+    {#if isOwner}
+      <p>{i18n.plural(i18n.m.work.healthCheck.aphaOwnerNotice, reporting)}</p>
+      <a
+        class="small-button"
+        href="https://planthealthportal.defra.gov.uk/pests-and-diseases/reporting-a-pestdisease"
+        target="_blank"
+        rel="noopener"
+      >
+        <ExternalLink size={16} aria-hidden="true" />
+        {i18n.m.work.healthCheck.aphaGuidanceLink}
+      </a>
+    {:else}
+      <p>{i18n.plural(i18n.m.work.healthCheck.aphaStaffNotice, reporting)}</p>
+    {/if}
   </div>
+{/snippet}
+
+{#snippet placeOption({ place, depth, trays }: CheckablePlace, isDue: boolean)}
+  {@const parent = coveredBy(place.id, selected, places)}
+  {@const within = sitsIn(place)}
+  <label
+    class="card place-option"
+    class:covered={!!parent}
+    style:--depth={query.trim() ? 0 : Math.min(depth, 3)}
+  >
+    <input
+      type="checkbox"
+      checked={!!parent || selected.includes(place.id)}
+      disabled={!!parent}
+      onchange={(event) => choose(place.id, event.currentTarget.checked)}
+    />
+    <span>
+      <strong>{place.name}</strong>
+      {#if parent}<small>
+          {i18n.t(i18n.m.work.healthCheck.includedWithParent, {
+            parent: parent.name,
+          })}
+        </small>
+      {:else if within}<small>
+          {i18n.t(i18n.m.work.healthCheck.inParent, { parent: within })}
+        </small>{/if}
+    </span>
+    <small>
+      {isDue
+        ? i18n.plural(i18n.m.work.healthCheck.traysDue, trays)
+        : i18n.plural(i18n.m.work.healthCheck.traysCount, trays)}
+    </small>
+  </label>
 {/snippet}
 
 <main class="stack health-wizard">
   <div class="health-heading">
     <h1>{titles[step - 1]}</h1>
     <HelpTip
-      topic="the plant health check"
+      topic={i18n.m.work.healthCheck.helpTopic}
       text={helpCopy.terms.healthCheckWizard}
     />
   </div>
@@ -297,113 +372,146 @@
 
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if loadFailed}
-    <p class="problem" role="alert">
-      The places and trays couldn't be loaded. Check your signal and try again.
-    </p>
-    <div><button class="secondary" onclick={load}>Try again</button></div>
+    <p class="problem" role="alert">{i18n.m.work.healthCheck.loadFailed}</p>
+    <div>
+      <button class="secondary" onclick={load}>{i18n.m.common.tryAgain}</button>
+    </div>
   {:else if !loaded}
-    <p class="muted" role="status">We're looking up the places and trays.</p>
+    <p class="muted" role="status">{i18n.m.work.healthCheck.loading}</p>
   {:else if step === 1}
     {#if options.length === 0}
       <p class="muted note-empty">
-        None of your places has any trays in it, so there's nothing to check
-        yet. Move a tray to a place, then start the check again.
+        {i18n.m.work.healthCheck.noPlacesWithTrays}
       </p>
     {:else}
-      <p>
-        Choose the places you're checking. Each one includes the trays in any
-        places inside it.
-      </p>
-      <div class="card find-places">
-        <form
-          class="stack tight"
-          onsubmit={(event) => {
-            event.preventDefault();
-            scan(code);
-          }}
-        >
-          <label for="health-place-code">Scan a place's label</label>
-          <div class="scan-row">
-            <input
-              id="health-place-code"
-              bind:value={code}
-              autocomplete="off"
-              autocapitalize="characters"
-              placeholder="Place code"
-            />
-            {#if typeof navigator.mediaDevices?.getUserMedia === "function"}
-              <button
-                type="button"
-                class="secondary scan-camera"
-                aria-label="Use camera"
-                use:tooltip={helpCopy.home.camera}
-                onclick={() => (camera = true)}
-              >
-                <CameraIcon size={20} aria-hidden="true" />
+      <p>{i18n.m.work.healthCheck.choosePlacesIntro}</p>
+      {#if selectedWholeSite}
+        <p class="card caution" role="status">
+          {i18n.m.work.healthCheck.wholeSiteWarning}
+        </p>
+      {/if}
+      {#if dueShown.length > 0}
+        <fieldset class="place-options">
+          <legend class="visually-hidden">
+            {i18n.m.work.healthCheck.dueHeading}
+          </legend>
+          <div class="due-heading">
+            <h2 aria-hidden="true">{i18n.m.work.healthCheck.dueHeading}</h2>
+            {#if due.length > 1}
+              <button type="button" class="small-button" onclick={tickDue}>
+                {everyDueTicked
+                  ? i18n.m.work.healthCheck.untickAllDue
+                  : i18n.m.work.healthCheck.tickAllDue}
               </button>
             {/if}
-            <button type="submit" class="secondary" disabled={!code.trim()}>
-              Add this place
-            </button>
           </div>
-        </form>
+          {#each dueShown as item (item.place.id)}
+            {@render placeOption(item, true)}
+          {/each}
+        </fieldset>
+      {/if}
+      <div class="card find-places">
+        <ScanInput
+          bind:value={code}
+          inputId="health-place-code"
+          label={i18n.m.work.healthCheck.scanPlaceLabel}
+          placeholder={i18n.m.work.healthCheck.placeCodePlaceholder}
+          touchPlaceholder="P0003"
+          submitLabel={i18n.m.work.healthCheck.addPlaceButton}
+          submitDisabled={!code.trim()}
+          cameraTooltip={helpCopy.home.camera}
+          onSubmit={(value) => scan(value)}
+          onCamera={() => (camera = true)}
+        />
         <label>
-          No label? Find a place
-          <input type="search" bind:value={query} placeholder="Place name" />
+          {i18n.m.work.healthCheck.findPlaceLabel}
+          <input
+            type="search"
+            bind:value={query}
+            placeholder={i18n.m.work.healthCheck.placeNamePlaceholder}
+          />
         </label>
       </div>
       {#if camera}<Camera
           onScan={scan}
           onCancel={() => (camera = false)}
         />{/if}
-      <fieldset class="place-options">
-        <legend class="visually-hidden">Places with trays</legend>
-        {#each filtered as { place, depth, trays } (place.id)}
-          {@const parent = coveredBy(place.id, selected, places)}
-          {@const within = sitsIn(place)}
-          <label
-            class="card place-option"
-            class:covered={!!parent}
-            style:--depth={query.trim() ? 0 : Math.min(depth, 3)}
-          >
-            <input
-              type="checkbox"
-              checked={!!parent || selected.includes(place.id)}
-              disabled={!!parent}
-              onchange={(event) =>
-                choose(place.id, event.currentTarget.checked)}
-            />
-            <span>
-              <strong>{place.name}</strong>
-              {#if parent}<small>Included with {parent.name}.</small>
-              {:else if within}<small>In {within}</small>{/if}
-            </span>
-            <small>{trays} {trays === 1 ? "tray" : "trays"}</small>
-          </label>
-        {:else}
-          <p class="muted note-empty">
-            No place with trays matches “{query.trim()}”.
-          </p>
-        {/each}
-      </fieldset>
+      {#if others.length > 0 || dueShown.length === 0}
+        <fieldset class="place-options">
+          <legend class="visually-hidden">
+            {dueShown.length > 0
+              ? i18n.m.work.healthCheck.otherPlacesHeading
+              : i18n.m.work.healthCheck.placesLegend}
+          </legend>
+          {#if dueShown.length > 0}
+            <h2 aria-hidden="true">
+              {i18n.m.work.healthCheck.otherPlacesHeading}
+            </h2>
+          {/if}
+          {#each others as item (item.place.id)}
+            {@render placeOption(item, false)}
+          {:else}
+            <p class="muted note-empty">
+              {i18n.t(i18n.m.work.healthCheck.noMatchingPlace, {
+                query: query.trim(),
+              })}
+            </p>
+          {/each}
+        </fieldset>
+      {/if}
     {/if}
   {:else if step === 2}
     {#if checks.length}
-      <p>You're checking {count} in {names}.</p>
-      <p class="muted">
-        A tray already on a plant health hold stays on hold until the owner
-        records the inspector’s clearance on that tray’s own page.
+      <p>
+        {i18n.plural(i18n.m.work.healthCheck.checkingInPlaces, checks.length, {
+          places: names,
+        })}
       </p>
+      <p class="muted">{i18n.m.work.healthCheck.existingHoldNote}</p>
+      <details class="card stack tight">
+        <summary>{i18n.m.work.healthCheck.guideSummary}</summary>
+        <p class="muted">{i18n.m.work.healthCheck.guideBody}</p>
+        <div class="health-guide-photos">
+          <figure>
+            <img
+              src="/guides/xylella/oleander-leaf-scorch.jpg"
+              alt={i18n.m.work.healthCheck.guideScorchAlt}
+              loading="lazy"
+            />
+            <figcaption class="muted">
+              {i18n.m.work.healthCheck.guideScorchCaption}
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="/guides/xylella/olive-dieback.jpg"
+              alt={i18n.m.work.healthCheck.guideDiebackAlt}
+              loading="lazy"
+            />
+            <figcaption class="muted">
+              {i18n.m.work.healthCheck.guideDiebackCaption}
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="/guides/xylella/meadow-froghopper.jpg"
+              alt={i18n.m.work.healthCheck.guideSpittlebugAlt}
+              loading="lazy"
+            />
+            <figcaption class="muted">
+              {i18n.m.work.healthCheck.guideSpittlebugCaption}
+            </figcaption>
+          </figure>
+        </div>
+      </details>
       <BenchHealthList {checks} />
       {#if reporting}{@render aphaNotice()}{/if}
     {:else}
-      <p class="muted note-empty">
-        There are no trays to check in the chosen places.
-      </p>
+      <p class="muted note-empty">{i18n.m.work.healthCheck.noTraysInChosen}</p>
     {/if}
   {:else}
     <div class="stack check-review">
-      <section class="card" aria-label="What you found">
+      <section class="card" aria-label={i18n.m.work.healthCheck.reviewAria}>
         <p class="check-summary">{checkSummary(checks)}</p>
         {#if problems.length}
           <ul class="check-findings">
@@ -415,8 +523,8 @@
                   <span class="finding">
                     <b>
                       {check.outcome === "Suspected"
-                        ? "Suspected notifiable pest or disease:"
-                        : "Minor problem:"}
+                        ? i18n.m.work.healthCheck.suspectedLabel
+                        : i18n.m.work.healthCheck.minorLabel}
                     </b>
                     {check.findings}
                   </span>
@@ -429,84 +537,68 @@
           </ul>
         {/if}
       </section>
+      <label class="card tick">
+        <input type="checkbox" bind:checked={lookedAtPlants} />
+        {i18n.m.work.healthCheck.lookedAtPlantsCheckbox}
+      </label>
       {#if reporting}{@render aphaNotice()}{/if}
     </div>
   {/if}
 
   <!-- Kept in view at the foot of the screen, as the list of places or trays above it can be long. -->
-  <div
-    class="card wizard-actions"
-    class:review={step === 3}
-    class:quiet={!confirmingCancel &&
-      (!loaded || (step === 1 && !options.length))}
-  >
-    {#if confirmingCancel}
-      <p role="alert">
-        {hasRecordedFindings
-          ? "If you leave now, the findings you've noted won't be saved. Discard this check?"
-          : "Nothing has been saved yet. Leave this plant health check?"}
-      </p>
-      <div class="row">
-        <button
-          type="button"
-          class="secondary"
-          onclick={() => (confirmingCancel = false)}
-        >
-          Keep checking
-        </button>
-        <button type="button" class="danger" onclick={onCancel}>
-          Discard check
-        </button>
-      </div>
-    {:else}
-      {#if busy}
-        <p role="status">We're saving the check.</p>
-      {:else if loaded && step === 1 && options.length}
-        <p role="status">
-          {trayCount
-            ? `You're checking ${trayCount} ${trayCount === 1 ? "tray" : "trays"}.`
-            : "Choose at least one place to carry on."}
-        </p>
-      {/if}
-      <div class="row">
-        {#if loaded && step === 1 && options.length}
-          <button type="button" onclick={next} disabled={!trayCount}>
-            Next
-          </button>
-        {:else if loaded && step === 2}
-          <button type="button" onclick={next} disabled={!checks.length}>
-            Next
-          </button>
-        {:else if loaded && step === 3}
-          <button
-            type="button"
-            onclick={save}
-            disabled={busy || !checks.length}
-          >
-            Save the check for {count}
-          </button>
-        {/if}
-        {#if loaded && step > 1 && !attempted}
-          <button
-            type="button"
-            class="secondary"
-            onclick={() => visit(step - 1)}
-            disabled={busy}
-          >
-            <ArrowLeft size={16} aria-hidden="true" /> Back
-          </button>
-        {/if}
-        <button
-          type="button"
-          class="secondary"
-          onclick={requestCancel}
-          disabled={busy}
-        >
-          Cancel
-        </button>
-      </div>
-    {/if}
-  </div>
+  {#snippet cancelConfirm()}
+    <p role="alert">
+      {hasRecordedFindings
+        ? i18n.m.work.healthCheck.cancelWithFindings
+        : i18n.m.work.healthCheck.cancelEmpty}
+    </p>
+    <div class="row">
+      <button
+        type="button"
+        class="secondary"
+        onclick={() => (confirmingCancel = false)}
+      >
+        {i18n.m.work.healthCheck.keepChecking}
+      </button>
+      <button type="button" class="danger" onclick={onCancel}>
+        {i18n.m.work.healthCheck.discardCheck}
+      </button>
+    </div>
+  {/snippet}
+
+  <FormFooter
+    primaryLabel={loaded && step === 1 && options.length
+      ? i18n.m.common.next
+      : loaded && step === 2
+        ? i18n.m.common.next
+        : loaded && step === 3
+          ? i18n.plural(i18n.m.work.healthCheck.saveCheckButton, checks.length)
+          : ""}
+    primaryDisabled={step === 1
+      ? !trayCount
+      : step === 2
+        ? !checks.length
+        : busy || !checks.length || !lookedAtPlants}
+    onPrimary={step === 3 ? save : next}
+    backLabel={loaded && step > 1 && !attempted ? i18n.m.common.back : ""}
+    backDisabled={busy}
+    onBack={() => visit(step - 1)}
+    cancelLabel={i18n.m.common.cancel}
+    cancelDisabled={busy}
+    onCancel={requestCancel}
+    status={busy
+      ? i18n.m.work.healthCheck.savingCheckStatus
+      : loaded && step === 1 && options.length
+        ? trayCount
+          ? i18n.plural(i18n.m.work.healthCheck.checkingCountStatus, trayCount)
+          : i18n.m.work.healthCheck.choosePlaceStatus
+        : loaded && step === 3 && checks.length && !lookedAtPlants
+          ? i18n.m.work.healthCheck.confirmLookedStatus
+          : ""}
+    quiet={!confirmingCancel && (!loaded || (step === 1 && !options.length))}
+    narrow={step === 3}
+    confirming={confirmingCancel ? cancelConfirm : undefined}
+  />
 </main>
 
 <style>
@@ -541,14 +633,22 @@
     gap: 0.85rem;
   }
 
-  .scan-row button[type="submit"] {
-    flex: none;
-    padding-inline: 0.8rem;
-  }
-
   .place-options {
     display: grid;
     gap: 0.45rem;
+  }
+
+  .place-options h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .due-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
   }
 
   .place-option {
@@ -600,8 +700,7 @@
     cursor: default;
   }
 
-  .check-review,
-  .wizard-actions.review {
+  .check-review {
     max-width: var(--page-focused);
   }
 
@@ -635,50 +734,26 @@
     font-weight: 400;
   }
 
-  .wizard-actions {
-    position: sticky;
-    /* Above the phone's bottom bar; at the foot of the page on a desk. */
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
-    z-index: 6;
-    padding: 0.7rem 0.8rem;
-    box-shadow: var(--paper-edge);
+  .health-guide-photos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
   }
 
-  .wizard-actions.quiet {
-    position: static;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
+  .health-guide-photos figure {
+    margin: 0;
+    display: grid;
+    gap: 0.25rem;
   }
 
-  /* Cancel keeps to its own word beside the main button, and moves beneath it when that one's words need the width. */
-  .wizard-actions .row > button {
-    flex: 999 0 auto;
+  .health-guide-photos img {
+    width: 100%;
+    height: 6rem;
+    object-fit: cover;
+    border-radius: 0.45rem;
   }
 
-  .wizard-actions .row > .secondary,
-  .wizard-actions .row > .danger {
-    flex: 1 0 auto;
-  }
-
-  .wizard-actions.quiet .row > .secondary {
-    flex: 0 0 auto;
-  }
-
-  @media (min-width: 900px) {
-    .wizard-actions {
-      flex-direction: row-reverse;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 1rem;
-      bottom: 1rem;
-    }
-
-    .wizard-actions .row > button,
-    .wizard-actions .row > .secondary,
-    .wizard-actions .row > .danger {
-      flex: 0 0 auto;
-    }
+  .health-guide-photos figcaption {
+    font-size: 0.8rem;
   }
 </style>

@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 // The steps of reading a supplier's invoice, and the sentence shown for each while the person waits.
 
 /** Where reading an invoice has got to. */
@@ -30,65 +32,28 @@ export function uploadPercent(loaded: number, total: number): number | null {
 
 /** The sentence for a stage, such as "Sending the invoice… 40%". */
 export function stageSentence(state: ReadingState): string {
+  const m = i18n.m.nav.readingProgress;
   switch (state.stage) {
     case "Sending":
       return state.percent === null
-        ? "Sending the invoice…"
-        : `Sending the invoice… ${state.percent}%`;
+        ? m.sending
+        : i18n.t(m.sendingPercent, { percent: state.percent });
     case "Reading":
-      return "Reading the invoice…";
+      return m.reading;
     case "ReadingPage":
       return state.page && state.pages
-        ? `Reading page ${state.page} of ${state.pages}…`
-        : "Reading the invoice…";
+        ? i18n.t(m.readingPage, { page: state.page, pages: state.pages })
+        : m.reading;
     case "Checking":
-      return "Checking that the items add up…";
+      return m.checking;
     case "Done":
-      return "The invoice has been read.";
-    case "Failed":
-      if (state.reason === "TooLarge") {
-        return "That file is bigger than 10 MB. Please choose a smaller one or type the purchase in.";
-      }
-
-      if (state.reason === "Unsupported") {
-        return "That file isn't a PDF or a photo that can be read. Please choose a PDF, or a JPEG, PNG or WebP photo, or type the purchase in.";
-      }
-
-      if (state.reason === "OcrUnavailable") {
-        return "Photos and scans can't be read just now. You can still use a digital PDF invoice, or type the purchase in.";
-      }
-
-      if (state.reason === "AiNotSetUp") {
-        return "AI invoice reading isn't set up. Add an OpenRouter key and model under Settings, AI assistant, or use standard reading.";
-      }
-
-      if (state.reason === "CantReadPhotos") {
-        return "The chosen AI model can't read photos. Choose a vision model under Settings, AI assistant, or use standard reading.";
-      }
-
-      if (state.reason === "TooMany") {
-        return "Too many AI requests this hour. Please wait a while or use standard reading.";
-      }
-
-      if (state.reason === "KeyRefused") {
-        return "OpenRouter turned the API key away. Check your OpenRouter credit or limit, or use standard reading.";
-      }
-
-      if (state.reason === "ModelUnavailable") {
-        return "The chosen AI model isn't available right now. Choose another under Settings, AI assistant, or use standard reading.";
-      }
-
-      if (state.reason === "AiTruncated") {
-        return "This invoice was too long for the AI model to finish in one go. Please use standard reading or type the purchase in.";
-      }
-
-      if (state.reason === "AiUnavailable") {
-        return "The AI service didn't answer in time. Please try again or use standard reading.";
-      }
-
-      return "That invoice couldn't be read, so please type the purchase in.";
+      return m.done;
+    case "Failed": {
+      const reasons = m.failed as Record<string, string>;
+      return (state.reason && reasons[state.reason]) || m.failed.generic;
+    }
     case "Cancelled":
-      return "You stopped reading the invoice, so nothing was filled in.";
+      return m.cancelled;
   }
 }
 

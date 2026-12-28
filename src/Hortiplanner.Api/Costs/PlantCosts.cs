@@ -20,8 +20,8 @@ internal static class PlantCosts
         var counts = BatchLedger.CountsOf(rows, absorbed);
         var lostAll = BatchLedger.LostAll(rows);
 
-        // Seed sown without a count has no number of plants until someone counts it, or it's all lost.
-        if (uncounted && !lostAll)
+        // Seed sown without a count has no number of plants until every tray of the batch is counted or all lost.
+        if (uncounted)
         {
             return new PerPlant(counts.Alive, counts.Lost, counts.Adjusted, true, false, null, null);
         }
@@ -50,15 +50,7 @@ internal static class PlantCosts
     /// </summary>
     private static MoneyPair LostValue(List<BatchLedger.Row> rows, IEnumerable<BatchLedger.Absorbed> absorbed, IReadOnlyList<Charge> charges)
     {
-        // Sales leave the tray but still carry their share of the cost, so they don't change the plants counted.
-        var steps = rows
-            .Where(row => row.Type != EventType.Sold)
-            .Select(row => new Step(row.Line.EffectiveAt ?? row.Event.OccurredAt, row.Event.Id, row.Type, row.Line.QuantityChange))
-            .Concat(absorbed.Select(item => new Step(item.At, item.CountEventId, EventType.StockCounted, item.Change)))
-            .GroupBy(step => (step.At, step.Work))
-            .Select(group => new Step(group.Key.At, group.Key.Work, group.First().Type, group.Sum(step => step.Change)))
-            .OrderBy(step => step.At)
-            .ThenBy(step => step.Work);
+        var steps = BuildSteps(rows, absorbed);
 
         var alive = 0;
         decimal spentWith = 0, spentBefore = 0, lostWith = 0, lostBefore = 0;
@@ -87,6 +79,43 @@ internal static class PlantCosts
         }
 
         return new MoneyPair(lostWith, lostBefore);
+    }
+
+    private static IOrderedEnumerable<Step> BuildSteps(List<BatchLedger.Row> rows, IEnumerable<BatchLedger.Absorbed> absorbed)
+    {
+        var startedAt = rows
+            .Where(row => BatchLedger.StartingTypes.Contains(row.Type))
+            .Select(row => (DateTimeOffset?)(row.Line.EffectiveAt ?? row.Event.OccurredAt))
+            .Min();
+
+        // Sales leave the tray but still carry their share of the cost, so they don't change the plants counted.
+        var raw = new List<Step>();
+        foreach (var row in rows.Where(row => row.Type != EventType.Sold))
+        {
+            var at = row.Line.EffectiveAt ?? row.Event.OccurredAt;
+            if (row.FirstCount && row.StartCount > 0 && startedAt is { } start && start < at)
+            {
+                // Seedlings from an uncounted sowing were there from the start, so losses on pricked-out trays
+                // recorded before the remaining tray was counted share the batch's cost across all of them.
+                raw.Add(new Step(start, Guid.Empty, EventType.Sown, row.StartCount));
+                var remainder = row.Line.QuantityChange - row.StartCount;
+                if (remainder != 0)
+                {
+                    raw.Add(new Step(at, row.Event.Id, row.Type, remainder));
+                }
+            }
+            else
+            {
+                raw.Add(new Step(at, row.Event.Id, row.Type, row.Line.QuantityChange));
+            }
+        }
+
+        raw.AddRange(absorbed.Select(item => new Step(item.At, item.CountEventId, EventType.StockCounted, item.Change)));
+        return raw
+            .GroupBy(step => (step.At, step.Work))
+            .Select(group => new Step(group.Key.At, group.Key.Work, group.First().Type, group.Sum(step => step.Change)))
+            .OrderBy(step => step.At)
+            .ThenBy(step => step.Work);
     }
 
     /// <summary>Something charged to a batch at a moment, for working out what lost plants had cost by then.</summary>

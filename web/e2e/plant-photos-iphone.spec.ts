@@ -214,14 +214,16 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
   asked.length = 0;
   await page.getByRole("button", { name: "Close Ask Hortiplanner" }).click();
   await page
-    .getByRole("navigation", { name: "Breadcrumb" })
-    .getByRole("link", { name: "Record work" })
+    .getByRole("navigation", { name: "Phone" })
+    .getByRole("button", { name: "Record", exact: true })
     .click();
   await page.getByLabel("Scan a label").fill("C000001");
   await page.getByLabel("Scan a label").press("Enter");
 
   await page.getByRole("button", { name: "About this plant" }).click();
-  await expect(page.getByRole("heading", { name: "Foxglove" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Foxglove", exact: true }),
+  ).toBeVisible();
 
   // Nothing yet: it says what to add, and the batches' photos are already there.
   await expect(
@@ -316,7 +318,9 @@ test("a plant's photos are added, captioned, chosen and asked about on a phone",
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -639,7 +643,9 @@ test("a wrong online species photo can be hidden, replaced directly below the he
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 
@@ -650,7 +656,14 @@ test("a wrong online species photo can be hidden, replaced directly below the he
   }
 
   // Going back to Plants shows the cache-busted thumbnail URL so lists refresh straight away.
-  await page.getByRole("button", { name: "Back to plants" }).click();
+  if (testInfo.project.name === "chromium") {
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Plants" })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "Back to Plants" }).click();
+  }
   await expect(
     page
       .getByRole("button", { name: /Chilli Pepper '7 Pot Congo Chocolate'/ })
