@@ -2,6 +2,7 @@
   import type { AskSession } from "../../lib/askSession.svelte";
   import { assistant } from "../../lib/assistant.svelte";
   import { isOn } from "../../lib/features.svelte";
+  import { i18n } from "../../lib/i18n";
   import type { AskOpeners } from "./askOpen";
 
   // What goes with a question about the subject in view, and what the owner can turn on to ask about money.
@@ -27,16 +28,16 @@
 {#if subject && !needsFinances && session.lines.length === 0}
   <p class="muted">
     {subject.kind === "photo"
-      ? `Hortiplanner sends this photo, and what it knows about ${subject.subject ?? subject.title}, with your question.`
-      : `Hortiplanner sends what it knows about ${subject.title} with your question.`}
+      ? i18n.t(i18n.m.ask.subjectPhotoSent, {
+          subject: subject.subject ?? subject.title,
+        })
+      : i18n.t(i18n.m.ask.subjectSent, { title: subject.title })}
   </p>
 {/if}
 {#if needsFinances}
   <div class="card notice stack tight">
     <p>
-      Sharing nursery finances and buying records with Ask Hortiplanner is
-      turned off by default. Turn it on in settings to ask about Money ledgers,
-      purchases, trade invoices, or batch costs.
+      {i18n.m.ask.financesOffNotice}
     </p>
     {#if me.isOwner && openers.onOpenSettings}
       <div>
@@ -45,7 +46,7 @@
           class="secondary"
           onclick={() => openers.onOpenSettings?.("assistant")}
         >
-          Open Ask Hortiplanner settings
+          {i18n.m.ask.openSettingsButton}
         </button>
       </div>
     {/if}

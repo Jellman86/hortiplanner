@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { formatNumber, i18n } from "../lib/i18n";
+
   // One series as horizontal bars, each labelled with its value at the tip.
   // The series picks the colour: 1 for how many plants, 2 for survival, 3 for losses.
   let {
@@ -18,13 +20,19 @@
 
 <dl class="bar-list series-{series}" aria-label={caption}>
   {#each rows as row (row.label)}
+    {@const shown = row.text ?? formatNumber(row.value, i18n.locale)}
     <dt>{row.label}</dt>
-    <dd title="{row.label}: {row.text ?? row.value}">
-      <span
-        class="bar"
-        style:width="{Math.max(0, (row.value / largest) * 100) * 0.8}%"
-      ></span>
-      {row.text ?? row.value}
+    <dd title="{row.label}: {shown}">
+      <span class="bar-track">
+        <span
+          class="bar"
+          style:width="{Math.min(
+            100,
+            Math.max(0, (row.value / largest) * 100),
+          )}%"
+        ></span>
+      </span>
+      <span class="bar-value">{shown}</span>
     </dd>
   {/each}
 </dl>

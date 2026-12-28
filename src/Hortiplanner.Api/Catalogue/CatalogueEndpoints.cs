@@ -135,37 +135,47 @@ internal static class CatalogueEndpoints
     internal static async Task<PlantResponse?> GetPlantAsync(HortiplannerDbContext db, Guid plantId, CancellationToken cancellationToken = default) =>
         (await QueryPlantsAsync(db, includeArchived: true, plantId, cancellationToken)).FirstOrDefault();
 
-    private static async Task<List<PlantResponse>> QueryPlantsAsync(HortiplannerDbContext db, bool includeArchived, Guid? plantId, CancellationToken cancellationToken) =>
-        await db.Plants
+    private static async Task<List<PlantResponse>> QueryPlantsAsync(HortiplannerDbContext db, bool includeArchived, Guid? plantId, CancellationToken cancellationToken)
+    {
+        var lastUsedByPlant = plantId is null
+            ? await db.EventLines
+                .AsNoTracking()
+                .Join(db.Batches.AsNoTracking(), line => line.BatchId, batch => batch.Id, (line, batch) => new { batch.PlantId, line.EventId })
+                .Join(db.Events.AsNoTracking(), row => row.EventId, e => e.Id, (row, e) => new { row.PlantId, e.OccurredAt })
+                .GroupBy(row => row.PlantId)
+                .Select(group => new { PlantId = group.Key, LastUsed = group.Max(row => row.OccurredAt) })
+                .ToDictionaryAsync(row => row.PlantId, row => row.LastUsed, cancellationToken)
+            : [];
+
+        var plants = await db.Plants
+            .AsNoTracking()
             .Where(plant => (plantId == null || plant.Id == plantId.Value) && (includeArchived || plant.ArchivedAt == null))
-            .Select(plant => new
-            {
-                Plant = plant,
-                LastUsed = db.Events
-                    .Where(e => e.Lines.Any(line => db.Batches.Any(batch => batch.Id == line.BatchId && batch.PlantId == plant.Id)))
-                    .Max(e => (DateTimeOffset?)e.OccurredAt),
-            })
-            .OrderByDescending(row => row.LastUsed != null)
-            .ThenByDescending(row => row.LastUsed)
-            .ThenBy(row => row.Plant.CommonName)
-            .ThenBy(row => row.Plant.Variety)
-            .Select(row => new PlantResponse(
-                row.Plant.Id,
-                row.Plant.CommonName,
-                row.Plant.Variety,
-                row.Plant.BotanicalName,
-                row.Plant.Category,
-                row.Plant.Position,
-                row.Plant.Watering,
-                row.Plant.Hardiness,
-                row.Plant.XylellaHost,
-                row.Plant.ProtectedVariety,
-                row.Plant.VatBand,
-                row.Plant.ArchivedAt != null,
-                row.Plant.Prices.Select(price => new PlantPriceDto(price.PotSizeId, price.Price)).ToList(),
-                db.PlantPhotos.Any(photo => photo.PlantId == row.Plant.Id)
-                    || (!row.Plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == row.Plant.SpeciesId && species.PhotoUrl != null))))
+            .OrderBy(plant => plant.CommonName)
+            .ThenBy(plant => plant.Variety)
+            .Select(plant => new PlantResponse(
+                plant.Id,
+                plant.CommonName,
+                plant.Variety,
+                plant.BotanicalName,
+                plant.Category,
+                plant.Position,
+                plant.Watering,
+                plant.Hardiness,
+                plant.XylellaHost,
+                plant.ProtectedVariety,
+                plant.VatBand,
+                plant.ArchivedAt != null,
+                plant.Prices.Select(price => new PlantPriceDto(price.PotSizeId, price.Price)).ToList(),
+                db.PlantPhotos.Any(photo => photo.PlantId == plant.Id)
+                    || (!plant.HideSpeciesPhoto && db.Species.Any(species => species.Id == plant.SpeciesId && species.PhotoUrl != null))))
             .ToListAsync(cancellationToken);
+
+        return plantId is null
+            ? [.. plants
+                .OrderByDescending(plant => lastUsedByPlant.ContainsKey(plant.Id))
+                .ThenByDescending(plant => lastUsedByPlant.TryGetValue(plant.Id, out var at) ? at : DateTimeOffset.MinValue)]
+            : plants;
+    }
 
     private static bool IsValid(PlantRequest request) =>
         Clean(request.CommonName) is not null
@@ -419,26 +429,33 @@ internal static class CatalogueEndpoints
     internal static async Task<List<PotSizeResponse>> ListPotSizesAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
     {
         var used = await InputEndpoints.BalancesAsync(true, db, cancellationToken);
+        var lastUsedBySize = await db.Events
+            .AsNoTracking()
+            .Where(e => e.PotSizeId != null)
+            .GroupBy(e => e.PotSizeId!.Value)
+            .Select(group => new { PotSizeId = group.Key, LastUsed = group.Max(e => e.OccurredAt) })
+            .ToDictionaryAsync(row => row.PotSizeId, row => row.LastUsed, cancellationToken);
         var rows = await db.PotSizes
+            .AsNoTracking()
             .Where(size => includeArchived || size.ArchivedAt == null)
-            .Select(size => new { Size = size, LastUsed = db.Events.Where(e => e.PotSizeId == size.Id).Max(e => (DateTimeOffset?)e.OccurredAt) })
-            .OrderByDescending(row => row.LastUsed != null)
-            .ThenByDescending(row => row.LastUsed)
-            .ThenBy(row => row.Size.Name)
-            .Select(row => new
+            .OrderBy(size => size.Name)
+            .Select(size => new
             {
-                row.Size,
-                Delivered = db.PurchaseLines.Where(l => l.StockPotSizeId == row.Size.Id && l.PotCountId == row.Size.CountId)
+                Size = size,
+                Delivered = db.PurchaseLines.Where(l => l.StockPotSizeId == size.Id && l.PotCountId == size.CountId)
                     .Sum(l => (long?)l.PotsReceived) ?? 0,
-                Photos = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == row.Size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+                Photos = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.PotSize && photo.EntryId == size.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
             })
             .ToListAsync(cancellationToken);
-        return rows.ConvertAll(row =>
-        {
-            var size = row.Size;
-            var balance = InputEndpoints.Remaining(size.QuantityInStock + row.Delivered, used.GetValueOrDefault((size.Id, size.CountId)));
-            return new PotSizeResponse(size.Id, size.Name, size.ArchivedAt != null, (int?)balance.Quantity, row.Photos, balance.Estimated, balance.NeedsCount && (size.QuantityInStock != null || row.Delivered > 0));
-        });
+        return [.. rows
+            .OrderByDescending(row => lastUsedBySize.ContainsKey(row.Size.Id))
+            .ThenByDescending(row => lastUsedBySize.TryGetValue(row.Size.Id, out var at) ? at : DateTimeOffset.MinValue)
+            .Select(row =>
+            {
+                var size = row.Size;
+                var balance = InputEndpoints.Remaining(size.QuantityInStock + row.Delivered, used.GetValueOrDefault((size.Id, size.CountId)));
+                return new PotSizeResponse(size.Id, size.Name, size.ArchivedAt != null, (int?)balance.Quantity, row.Photos, balance.Estimated, balance.NeedsCount && (size.QuantityInStock != null || row.Delivered > 0));
+            })];
     }
 
     private static async Task<IResult> SetPotQuantityAsync(Guid id, PotQuantityRequest request, HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -514,18 +531,27 @@ internal static class CatalogueEndpoints
 
     internal static async Task<List<SupplierResponse>> ListAllSuppliersAsync(HortiplannerDbContext db, bool includeArchived, bool includeSpend, CancellationToken cancellationToken, Guid? supplierId = null)
     {
-        var rows = await db.Suppliers
+        var lastUsedBySupplier = supplierId is null
+            ? await db.Batches
+                .AsNoTracking()
+                .Where(b => b.SupplierId != null)
+                .GroupBy(b => b.SupplierId!.Value)
+                .Select(group => new { SupplierId = group.Key, LastUsed = group.Max(b => b.CreatedAt) })
+                .ToDictionaryAsync(row => row.SupplierId, row => row.LastUsed, cancellationToken)
+            : [];
+
+        var suppliers = await db.Suppliers
             .AsNoTracking()
             .Where(supplier => (supplierId == null || supplier.Id == supplierId.Value) && (includeArchived || supplier.ArchivedAt == null))
-            .Select(supplier => new
-            {
-                Supplier = supplier,
-                LastUsed = db.Batches.Where(b => b.SupplierId == supplier.Id).Max(b => (DateTimeOffset?)b.CreatedAt),
-            })
-            .OrderByDescending(row => row.LastUsed != null)
-            .ThenByDescending(row => row.LastUsed)
-            .ThenBy(row => row.Supplier.Name)
+            .OrderBy(supplier => supplier.Name)
             .ToListAsync(cancellationToken);
+
+        if (supplierId is null)
+        {
+            suppliers = [.. suppliers
+                .OrderByDescending(supplier => lastUsedBySupplier.ContainsKey(supplier.Id))
+                .ThenByDescending(supplier => lastUsedBySupplier.TryGetValue(supplier.Id, out var at) ? at : DateTimeOffset.MinValue)];
+        }
 
         var logos = (await db.SupplierLogos
             .AsNoTracking()
@@ -535,24 +561,24 @@ internal static class CatalogueEndpoints
 
         var stats = includeSpend ? await LoadSupplierSpendStatsAsync(db, supplierId, cancellationToken) : [];
 
-        return rows.ConvertAll(row =>
+        return suppliers.ConvertAll(supplier =>
         {
-            var hasStats = stats.TryGetValue(row.Supplier.Id, out var spend);
+            var hasStats = stats.TryGetValue(supplier.Id, out var spend);
             return new SupplierResponse(
-                row.Supplier.Id,
-                row.Supplier.Name,
-                row.Supplier.ContactName,
-                row.Supplier.Phone,
-                row.Supplier.Email,
-                row.Supplier.Address,
-                row.Supplier.AccountReference,
-                row.Supplier.Supplies,
-                row.Supplier.TypicalLeadTimeDays,
-                row.Supplier.PassportRegistrationNumber,
-                row.Supplier.OtherRegistrations,
-                row.Supplier.Notes,
-                row.Supplier.ArchivedAt != null,
-                logos.Contains(row.Supplier.Id),
+                supplier.Id,
+                supplier.Name,
+                supplier.ContactName,
+                supplier.Phone,
+                supplier.Email,
+                supplier.Address,
+                supplier.AccountReference,
+                supplier.Supplies,
+                supplier.TypicalLeadTimeDays,
+                supplier.PassportRegistrationNumber,
+                supplier.OtherRegistrations,
+                supplier.Notes,
+                supplier.ArchivedAt != null,
+                logos.Contains(supplier.Id),
                 hasStats ? spend.Count : 0,
                 hasStats ? spend.LastOn : null,
                 hasStats ? spend.Total : (includeSpend ? 0m : null));
@@ -790,29 +816,40 @@ internal static class CatalogueEndpoints
     internal static async Task<List<LocationResponse>> ListLocationsAsync(HortiplannerDbContext db, bool includeArchived = false, CancellationToken cancellationToken = default)
     {
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
+        var lastUsedByLocation = await db.Events
+            .AsNoTracking()
+            .Where(e => e.LocationId != null)
+            .GroupBy(e => e.LocationId!.Value)
+            .Select(group => new { LocationId = group.Key, LastUsed = group.Max(e => e.OccurredAt) })
+            .ToDictionaryAsync(row => row.LocationId, row => row.LastUsed, cancellationToken);
 
         var places = await db.Locations
+            .AsNoTracking()
             .Where(location => includeArchived || location.ArchivedAt == null)
-            .Select(location => new { Location = location, LastUsed = db.Events.Where(e => e.LocationId == location.Id).Max(e => (DateTimeOffset?)e.OccurredAt) })
-            .OrderByDescending(row => row.LastUsed != null)
-            .ThenByDescending(row => row.LastUsed)
-            .ThenBy(row => row.Location.Name)
-            .Select(row => new LocationResponse(
-                row.Location.Id,
-                row.Location.Name,
-                row.Location.Kind,
-                row.Location.ParentId,
-                row.Location.ArchivedAt != null,
-                db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == row.Location.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
-                row.Location.Name,
-                row.Location.LabelCode,
-                row.LastUsed)
+            .OrderBy(location => location.Name)
+            .Select(location => new LocationResponse(
+                location.Id,
+                location.Name,
+                location.Kind,
+                location.ParentId,
+                location.ArchivedAt != null,
+                db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == location.Id).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+                location.Name,
+                location.LabelCode,
+                null)
             {
-                AskablePhotoIds = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == row.Location.Id && photo.Content.Length <= AssistantEndpoints.LargestImage).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
+                AskablePhotoIds = db.CatalogueEntryPhotos.Where(photo => photo.Entry == CataloguePhotoEntry.Location && photo.EntryId == location.Id && photo.Content.Length <= AssistantEndpoints.LargestImage).OrderBy(photo => photo.Id).Select(photo => photo.Id).ToList(),
             })
             .ToListAsync(cancellationToken);
 
-        return places.ConvertAll(place => place with { Path = paths.GetValueOrDefault(place.Id) ?? place.Name });
+        return [.. places
+            .Select(place => place with
+            {
+                Path = paths.GetValueOrDefault(place.Id) ?? place.Name,
+                LastUsedAt = lastUsedByLocation.TryGetValue(place.Id, out var at) ? at : null,
+            })
+            .OrderByDescending(place => place.LastUsedAt != null)
+            .ThenByDescending(place => place.LastUsedAt)];
     }
 
     /// <summary>Only a site stands alone.</summary>

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 using static Hortiplanner.Api.Buying.PurchaseEndpoints;
@@ -89,22 +90,22 @@ internal static class PurchaseLineUse
     {
         if (await db.PurchaseLines.AnyAsync(line => line.Id == lineId && line.StockPotSizeId != null, cancellationToken))
         {
-            return new PurchaseRefused(LineInUse, "Remove the pot link before setting this item aside.");
+            return new PurchaseRefused(LineInUse, ServerText.Say("buying.itemPotsLinked"));
         }
 
         if (await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, cancellationToken))
         {
-            return new PurchaseRefused(LineInUse, "This item is linked to Consumables, so it counts as nursery stock.");
+            return new PurchaseRefused(LineInUse, ServerText.Say("buying.itemInConsumables"));
         }
 
         if (await db.Batches.AnyAsync(batch => batch.PurchaseLineId == lineId, cancellationToken))
         {
-            return new PurchaseRefused(LineInUse, "A batch was started from this item, so it is nursery stock and can't be marked as not for the nursery.");
+            return new PurchaseRefused(LineInUse, ServerText.Say("buying.itemBatchStarted"));
         }
 
         if (stockId is { } seedStockId && await db.Batches.AnyAsync(batch => batch.SeedStockId == seedStockId, cancellationToken))
         {
-            return new PurchaseRefused(LineInUse, "Seed from this item has been sown, so it is nursery stock and can't be marked as not for the nursery.");
+            return new PurchaseRefused(LineInUse, ServerText.Say("buying.itemSeedSown"));
         }
 
         return null;

@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +10,26 @@ namespace Hortiplanner.Api.Production;
 /// <summary>Everything growing, and the stage each container has reached, worked out from what was recorded.</summary>
 internal static class ProductionEndpoints
 {
+    private static readonly EventType[] StageAndCorrectionTypes =
+    [
+        EventType.Sown,
+        EventType.CuttingsTaken,
+        EventType.Received,
+        EventType.Germinated,
+        EventType.PrickedOut,
+        EventType.PottedOn,
+        EventType.Ready,
+        EventType.Corrected,
+    ];
+
+    private static readonly EventType[] StartAndCorrectionTypes =
+    [
+        EventType.Sown,
+        EventType.CuttingsTaken,
+        EventType.Received,
+        EventType.Corrected,
+    ];
+
     private static readonly Dictionary<EventType, ProductionStage> Stages = new()
     {
         [EventType.Sown] = ProductionStage.Sown,
@@ -18,7 +41,124 @@ internal static class ProductionEndpoints
         [EventType.Ready] = ProductionStage.Ready,
     };
 
-    public static void MapProductionEndpoints(this IEndpointRouteBuilder app) => app.MapGet("/api/production", ListAsync);
+    public static void MapProductionEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/production", ListAsync);
+        app.MapGet("/api/production/bench-counts", GetBenchCountsAsync).Produces<BenchCounts>();
+    }
+
+    /// <summary>
+    /// Live stage counts for Record work's Lifecycle Bench strip, matching the client calculation without
+    /// downloading full purchases, seed stock and production lists on every save.
+    /// </summary>
+    internal static async Task<BenchCounts> GetBenchCountsAsync(
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        var isOwner = AccountServices.IsOwner(user) && user.FindFirst(AccountServices.BenchSessionClaim) is null;
+        var canSeePurchases = isOwner && await db.IsOnAsync(NurseryFeature.Purchases, cancellationToken);
+        var (buyingWaitingCount, loggedInvoiceCount) = canSeePurchases
+            ? await CountBuyingAsync(db, cancellationToken)
+            : (0, 0);
+        var (seedStoreCount, uncertainSeedCount) = await CountSeedStoreAsync(db, cancellationToken);
+        var (growingTrayCount, readyTrayCount) = await CountTraysAsync(db, store, cancellationToken);
+
+        return new BenchCounts(
+            buyingWaitingCount,
+            loggedInvoiceCount,
+            seedStoreCount,
+            uncertainSeedCount,
+            growingTrayCount,
+            readyTrayCount);
+    }
+
+    private static async Task<(int BuyingWaiting, int LoggedInvoices)> CountBuyingAsync(
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var loggedInvoiceCount = await db.Purchases.AsNoTracking()
+            .CountAsync(purchase => purchase.VoidedAt == null, cancellationToken);
+        var buyingWaitingCount = await db.PurchaseLines.AsNoTracking()
+            .Where(line => line.Kind == PurchaseLineKind.Plants
+                && db.Purchases.Any(purchase => purchase.Id == line.PurchaseId && purchase.VoidedAt == null)
+                && !db.Batches.Any(batch => batch.PurchaseLineId == line.Id))
+            .CountAsync(cancellationToken);
+        return (buyingWaitingCount, loggedInvoiceCount);
+    }
+
+    private static async Task<(int SeedStore, int UncertainSeed)> CountSeedStoreAsync(
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var seedItems = await db.SeedStock.AsNoTracking().ToListAsync(cancellationToken);
+        if (seedItems.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var stockIds = seedItems.Select(item => item.Id).ToArray();
+        var usages = (await SeedStockAccounting.LoadStandingUsageAsync(db, stockIds, cancellationToken))
+            .ToLookup(row => row.SeedStockId);
+        var adjustments = (await db.SeedStockAdjustments.AsNoTracking()
+            .Where(adjustment => stockIds.Contains(adjustment.SeedStockId))
+            .ToListAsync(cancellationToken))
+            .ToLookup(adjustment => adjustment.SeedStockId);
+
+        var seedStoreCount = 0;
+        var uncertainSeedCount = 0;
+        foreach (var item in seedItems)
+        {
+            var balance = SeedStockAccounting.Compute(item, usages[item.Id].ToList(), adjustments[item.Id].ToList());
+            if (balance.Status is SeedStockAccounting.SeedStockStatus.Held or SeedStockAccounting.SeedStockStatus.PartlySown)
+            {
+                seedStoreCount += 1;
+                if (balance.RemainingUncertain)
+                {
+                    uncertainSeedCount += 1;
+                }
+            }
+        }
+
+        return (seedStoreCount, uncertainSeedCount);
+    }
+
+    private static async Task<(int GrowingTrays, int ReadyTrays)> CountTraysAsync(
+        HortiplannerDbContext db,
+        EventStore store,
+        CancellationToken cancellationToken)
+    {
+        var stock = await store.GetStockAsync(cancellationToken);
+        if (stock.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
+        var batchIds = stock.Select(row => row.BatchId).Distinct().ToArray();
+        var purposes = await db.Batches.AsNoTracking()
+            .Where(batch => batchIds.Contains(batch.Id))
+            .ToDictionaryAsync(batch => batch.Id, batch => batch.Purpose, cancellationToken);
+        var stages = await FindStagesAsync(containerIds, db, cancellationToken);
+
+        var growingTrayCount = 0;
+        var readyTrayCount = 0;
+        foreach (var tray in stock.GroupBy(row => row.ContainerId))
+        {
+            var isForSale = tray.All(row => purposes.GetValueOrDefault(row.BatchId, BatchPurpose.ForSale) == BatchPurpose.ForSale);
+            if (stages.GetValueOrDefault(tray.Key)?.Stage == ProductionStage.Ready && isForSale)
+            {
+                readyTrayCount += 1;
+            }
+            else
+            {
+                growingTrayCount += 1;
+            }
+        }
+
+        return (growingTrayCount, readyTrayCount);
+    }
 
     internal static async Task<List<ProductionRow>> ListAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
@@ -92,17 +232,25 @@ internal static class ProductionEndpoints
     /// <summary>The latest stage for each container that hasn't been undone. A correction that replaces work stands in for it.</summary>
     internal static async Task<Dictionary<Guid, StageReached>> FindStagesAsync(List<Guid> containerIds, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        if (containerIds.Count == 0)
+        {
+            return [];
+        }
+
         var events = await db.Events
             .AsNoTracking()
-            .Where(e => e.ContainerId != null && containerIds.Contains(e.ContainerId.Value))
+            .Where(e => e.ContainerId != null
+                && containerIds.Contains(e.ContainerId.Value)
+                && StageAndCorrectionTypes.Contains(e.Type))
             .Select(e => new EventFacts(
                 e.Id,
                 e.Type,
                 e.ContainerId!.Value,
                 e.CorrectsEventId,
-                e.CorrectsEventId == null ? e.OccurredAt : db.Events.Where(o => o.Id == e.CorrectsEventId).Select(o => o.OccurredAt).First(),
+                e.OccurredAt,
                 e.RecordedAt,
-                e.LocationId != null || e.Lines.Any()))
+                e.Type == EventType.Corrected && (e.LocationId != null || e.Lines.Any()),
+                e.Type == EventType.Sown || e.Type == EventType.CuttingsTaken || e.Type == EventType.Received ? e.Payload : null))
             .ToListAsync(cancellationToken);
 
         var byId = events.ToDictionary(e => e.Id);
@@ -117,14 +265,32 @@ internal static class ProductionEndpoints
                 group => group.Key,
                 group =>
                 {
-                    var latest = group.OrderBy(row => row.Event.OccurredAt).ThenBy(row => row.Event.RecordedAt).Last();
-                    return new StageReached(latest.Stage!.Value, latest.Event.OccurredAt);
+                    var latest = group
+                        .OrderBy(row => EffectiveOccurredAt(row.Event, byId))
+                        .ThenBy(row => row.Event.RecordedAt)
+                        .Last();
+                    var payload = EffectivePayload(latest.Event, byId);
+
+                    // Put in already growing: the day is when they were sown or arrived, not when they reached this stage.
+                    var since = ReadStartingStage(payload) is null ? EffectiveOccurredAt(latest.Event, byId) : (DateTimeOffset?)null;
+                    return new StageReached(latest.Stage!.Value, since);
                 });
     }
+
+    private static DateTimeOffset EffectiveOccurredAt(EventFacts work, Dictionary<Guid, EventFacts> byId) =>
+        work.CorrectsEventId is { } cid && byId.TryGetValue(cid, out var original)
+            ? original.OccurredAt
+            : work.OccurredAt;
+
+    private static string? EffectivePayload(EventFacts work, Dictionary<Guid, EventFacts> byId) =>
+        work.Type == EventType.Corrected && work.CorrectsEventId is { } cid && byId.TryGetValue(cid, out var original)
+            ? original.Payload
+            : work.Payload;
 
     private static ProductionStage? StageOf(EventFacts work, Dictionary<Guid, EventFacts> byId)
     {
         var type = work.Type;
+        var payload = work.Payload;
 
         if (type == EventType.Corrected)
         {
@@ -135,14 +301,127 @@ internal static class ProductionEndpoints
             }
 
             type = original.Type;
+            payload = original.Payload;
+        }
+
+        if (type is EventType.Sown or EventType.CuttingsTaken or EventType.Received
+            && ReadStartingStage(payload) is { } startingStage)
+        {
+            return startingStage;
         }
 
         return Stages.TryGetValue(type, out var stage) ? stage : null;
     }
 
-    private sealed record EventFacts(Guid Id, EventType Type, Guid ContainerId, Guid? CorrectsEventId, DateTimeOffset OccurredAt, DateTimeOffset RecordedAt, bool Replaces);
+    private static ProductionStage? ReadStartingStage(string? payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload) || !payload.Contains("startingStage", StringComparison.Ordinal))
+        {
+            return null;
+        }
 
-    internal sealed record StageReached(ProductionStage Stage, DateTimeOffset Since);
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            if (doc.RootElement.TryGetProperty("startingStage", out var prop)
+                && prop.ValueKind == JsonValueKind.String
+                && Enum.TryParse<ProductionStage>(prop.GetString(), ignoreCase: false, out var stage))
+            {
+                return stage;
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed payload and fall back to event type stage.
+        }
+
+        return null;
+    }
+
+    internal static bool IsStartDateUnknown(string? payload)
+    {
+        if (string.IsNullOrWhiteSpace(payload) || !payload.Contains("startDateUnknown", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            return IsStartDateUnknown(doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool IsStartDateUnknown(JsonElement details) =>
+        details.ValueKind == JsonValueKind.Object
+        && details.TryGetProperty("startDateUnknown", out var prop)
+        && prop.ValueKind == JsonValueKind.True;
+
+    /// <summary>Batches whose standing start event(s) were recorded with an unknown start date.</summary>
+    internal static async Task<HashSet<Guid>> BatchesWithUnknownStartDateAsync(
+        IReadOnlyCollection<Guid> batchIds,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (batchIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = batchIds as Guid[] ?? [.. batchIds];
+        var rows = await db.EventLines
+            .AsNoTracking()
+            .Where(line => ids.Contains(line.BatchId) && !db.Events.Any(c => c.CorrectsEventId == line.EventId))
+            .Join(
+                db.Events.AsNoTracking().Where(e => StartAndCorrectionTypes.Contains(e.Type)),
+                line => line.EventId,
+                e => e.Id,
+                (line, e) => new
+                {
+                    line.BatchId,
+                    e.Type,
+                    e.CorrectsEventId,
+                    e.Payload,
+                })
+            .ToListAsync(cancellationToken);
+
+        var correctedIds = rows.Select(row => row.CorrectsEventId).OfType<Guid>().Distinct().ToArray();
+        var originals = correctedIds.Length == 0
+            ? []
+            : await db.Events.AsNoTracking()
+                .Where(o => correctedIds.Contains(o.Id))
+                .Select(o => new { o.Id, o.Type, o.Payload })
+                .ToDictionaryAsync(o => o.Id, cancellationToken);
+
+        return rows
+            .Select(row =>
+            {
+                var orig = row.CorrectsEventId is { } cid && originals.TryGetValue(cid, out var found) ? found : null;
+                return (row.BatchId, EffectiveType: orig?.Type ?? row.Type, EffectivePayload: orig is not null ? orig.Payload : row.Payload);
+            })
+            .Where(row => row.EffectiveType is EventType.Sown or EventType.CuttingsTaken or EventType.Received)
+            .GroupBy(row => row.BatchId)
+            .Where(group => group.All(row => IsStartDateUnknown(row.EffectivePayload)))
+            .Select(group => group.Key)
+            .ToHashSet();
+    }
+
+    internal sealed record BenchCounts(
+        int BuyingWaitingCount,
+        int LoggedInvoiceCount,
+        int SeedStoreCount,
+        int UncertainSeedCount,
+        int GrowingTrayCount,
+        int ReadyTrayCount);
+
+    private sealed record EventFacts(Guid Id, EventType Type, Guid ContainerId, Guid? CorrectsEventId, DateTimeOffset OccurredAt, DateTimeOffset RecordedAt, bool Replaces, string? Payload);
+
+    /// <param name="Since">When they reached it, or null when they were put in already at this stage.</param>
+    internal sealed record StageReached(ProductionStage Stage, DateTimeOffset? Since);
 
     private sealed record BatchFacts(Guid Id, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, string? BotanicalName, string? SupplierName, bool HasPhoto, SownMeasure? SownAs, decimal? SownAmount, PacketShare? PacketShare, string? PacketSays, BatchPurpose Purpose);
 

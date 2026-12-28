@@ -3,6 +3,7 @@
 
 import type { Schemas } from "./types";
 import { money } from "./work";
+import { i18n } from "./i18n";
 
 type Draft = Schemas["InvoiceDraft"];
 type DraftLine = Schemas["DraftLine"];
@@ -70,7 +71,9 @@ export function draftFormLines(draft: Draft, rates: Rates): DraftFormLine[] {
       vat: vat !== null ? vat.toFixed(2) : "",
       vatTyped: !rates.known || vat !== null,
       kind: line.kind,
-      unsureReason: line.unsure ? (line.unsureReason ?? "Unsure") : null,
+      unsureReason: line.unsure
+        ? (line.unsureReason ?? i18n.m.buying.invoiceDraft.unsure)
+        : null,
       kindSuggested: line.kindSuggested ?? false,
       seedDetails: line.seedDetails ?? null,
       seedStockDescription: line.seedDetails?.displayName ?? "",
@@ -94,29 +97,46 @@ export function warningSentence(warning: Schemas["InvoiceWarning"]): string {
 
   switch (warning.code) {
     case "LinesDontAddUp":
-      return `The items add up to ${found} before VAT, but the invoice says ${printed}, so please check them.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.theItemsAddUpToBefore, {
+        found,
+        printed,
+      });
     case "VatDoesntMatch":
-      return `The VAT on the items comes to ${found}, but the invoice says ${printed}, so please check the VAT rate on each item.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.theVatOnTheItemsComes, {
+        found,
+        printed,
+      });
     case "TotalDoesntMatch":
-      return `The items come to ${found} with VAT, but the invoice's total is ${printed}, so please check them.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.theItemsComeToWithVat, {
+        found,
+        printed,
+      });
     case "DiscountSpread":
-      return `A discount of ${found} on the invoice has been taken off the items in proportion.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.aDiscountOfOnTheInvoice, {
+        found,
+      });
     case "DiscountNotSpread":
-      return `The invoice shows a discount of ${found}, which is more than the items cost, so it hasn't been taken off. Please check the costs.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.theInvoiceShowsADiscountOf, {
+        found,
+      });
     case "DiscountsDontAddUp":
-      return `The discounts on the items add up to ${found}, but the invoice says ${printed}, so please check each item's cost.`;
+      return i18n.t(i18n.m.buying.invoiceDraft.theDiscountsOnTheItemsAdd, {
+        found,
+        printed,
+      });
     case "NoTableFound":
-      return "The table of items couldn't be found on the invoice, so the items were picked out one line at a time. Please check them carefully.";
+      return i18n.m.buying.invoiceDraft.theTableOfItemsCouldntBe;
     case "ScannedPagesNotRead": {
       const pages = Math.max(1, Math.round(asNumber(warning.found) ?? 1));
-      return pages === 1
-        ? "1 scanned page of this invoice couldn't be read just now, so its items aren't here. Please add them from the invoice."
-        : `${pages} scanned pages of this invoice couldn't be read just now, so their items aren't here. Please add them from the invoice.`;
+      return i18n.plural(
+        i18n.m.buying.invoiceDraft.scannedPagesOfThisInvoiceCouldnt,
+        pages,
+      );
     }
     case "AiTextClipped":
-      return "Only the first part of this very long PDF was sent to the AI model, so please check the end of the invoice for any missing items.";
+      return i18n.m.buying.invoiceDraft.onlyTheFirstPartOfThis;
     default:
-      return "Something on the invoice didn't add up, so please check the items carefully.";
+      return i18n.m.buying.invoiceDraft.somethingOnTheInvoiceDidntAdd;
   }
 }
 
@@ -124,13 +144,13 @@ export function warningSentence(warning: Schemas["InvoiceWarning"]): string {
 export function unsureSentence(reason: string | null): string {
   switch (reason) {
     case "DoesntAddUp":
-      return "The quantity and price on the invoice don't come to this cost, so please check it.";
+      return i18n.m.buying.invoiceDraft.theQuantityAndPriceOnThe;
     case "NoAmount":
-      return "The cost of this item couldn't be read, so please type it in from the invoice.";
+      return i18n.m.buying.invoiceDraft.theCostOfThisItemCouldnt;
     case "VatUnclear":
-      return "The VAT for this item couldn't be read clearly, so please check its VAT rate.";
+      return i18n.m.buying.invoiceDraft.theVatForThisItemCouldnt;
     default:
-      return "Please check this item against the invoice.";
+      return i18n.m.buying.invoiceDraft.pleaseCheckThisItemAgainstThe;
   }
 }
 
@@ -143,6 +163,8 @@ export interface ReadNotice {
   toCheck: string[];
   details: string[];
   hasItems: boolean;
+  /** The line in `toCheck` about a supplier who isn't in the list yet, so it can go once they've been added. */
+  unknownSupplier?: string;
 }
 
 /**
@@ -194,9 +216,7 @@ export function unsureCountSentence(count: number): string | null {
     return null;
   }
 
-  return count === 1
-    ? "1 item needs checking."
-    : `${count} items need checking.`;
+  return i18n.plural(i18n.m.buying.invoiceDraft.itemsNeedChecking, count);
 }
 
 /** The next flagged item after `afterIndex`, wrapping back to the first, or null when none are flagged. */
@@ -224,6 +244,27 @@ export function nextUnsureIndex(
   return null;
 }
 
+/** Whether the form comes to the invoice's own total and VAT, or null when the invoice had no printed total. */
+export function invoiceTotalsMatch(
+  printed: Schemas["InvoiceTotals"] | null | undefined,
+  formTotal: number,
+  formVat?: number,
+): boolean | null {
+  const total = asNumber(printed?.total);
+  const vat = asNumber(printed?.vat);
+
+  if (total === null) {
+    return null;
+  }
+
+  const samePence = (a: number, b: number) =>
+    Math.round(a * 100) === Math.round(b * 100);
+  return (
+    samePence(formTotal, total) &&
+    (vat === null || formVat === undefined || samePence(formVat, vat))
+  );
+}
+
 /**
  * Compares the form's total against the invoice's printed total, returning one sentence for the totals card,
  * or null when the invoice had no printed total.
@@ -244,19 +285,18 @@ export function invoiceTotalsSentence(
     return null;
   }
 
-  const samePence = (a: number, b: number) =>
-    Math.round(a * 100) === Math.round(b * 100);
-  const matches =
-    samePence(formTotal, total) &&
-    (vat === null || formVat === undefined || samePence(formVat, vat));
-
-  if (matches) {
-    return "This matches the invoice's total.";
+  if (invoiceTotalsMatch(printed, formTotal, formVat)) {
+    return i18n.m.buying.invoiceDraft.thisMatchesTheInvoicesTotal;
   }
 
   return vat !== null
-    ? `The invoice's total is ${money(total)}, with ${money(vat)} of VAT.`
-    : `The invoice's total is ${money(total)}.`;
+    ? i18n.t(i18n.m.buying.invoiceDraft.theInvoicesTotalIsWithOf, {
+        total: money(total),
+        vat: money(vat),
+      })
+    : i18n.t(i18n.m.buying.invoiceDraft.theInvoicesTotalIs, {
+        total: money(total),
+      });
 }
 
 /**
@@ -273,34 +313,30 @@ export function readNotes(
   if (count === 0) {
     return {
       tone: "caution",
-      summary:
-        "No items could be found in that invoice, so please type them in yourself.",
+      summary: i18n.m.buying.invoiceDraft.noItemsCouldBeFoundIn,
       toCheck: [],
       details: [],
       hasItems: false,
     };
   }
 
-  const summary =
-    count === 1
-      ? "1 item has been filled in from the invoice. Please check it against the invoice before you save. You can change, add or remove anything."
-      : `${count} items have been filled in from the invoice. Please check them against the invoice before you save. You can change, add or remove anything.`;
+  const summary = i18n.plural(
+    i18n.m.buying.invoiceDraft.itemsHaveBeenFilledInFrom,
+    count,
+  );
   const toCheck: string[] = [];
   const details: string[] = [];
+  let unknownSupplier: string | undefined;
   const bandsRead = draft.lines.some((line) => line.vatBand !== null);
 
   if (rates.known) {
     if (bandsRead) {
       details.push(
-        count === 1
-          ? "Its VAT rate is the one that matches the VAT on the invoice."
-          : "Each item's VAT rate is the one that matches the VAT on the invoice.",
+        i18n.plural(i18n.m.buying.invoiceDraft.eachItemsVatRateIsThe, count),
       );
     } else {
       toCheck.push(
-        count === 1
-          ? "Its VAT is at the standard rate, so please change the rate if the invoice shows a different one."
-          : "Each item's VAT is at the standard rate, so please change the rate on any item where the invoice shows a different one.",
+        i18n.plural(i18n.m.buying.invoiceDraft.eachItemsVatIsAtThe, count),
       );
     }
   }
@@ -310,23 +346,27 @@ export function readNotes(
   ).length;
 
   if (sundries === 1) {
-    details.push(
-      "1 item is marked as sundries rather than seed or plants, so it won't start a batch.",
-    );
+    details.push(i18n.m.buying.invoiceDraft.n1ItemIsMarkedAsSundries);
   } else if (sundries > 1) {
     details.push(
-      `${sundries} items are marked as sundries rather than seed or plants, so they won't start batches.`,
+      i18n.t(i18n.m.buying.invoiceDraft.itemsAreMarkedAsSundriesRather, {
+        sundries,
+      }),
     );
   }
 
   if (supplierChosen) {
     details.push(
-      `The supplier is set to ${supplierChosen}, from the name on the invoice.`,
+      i18n.t(i18n.m.buying.invoiceDraft.theSupplierIsSetToFrom, {
+        supplierChosen,
+      }),
     );
   } else if (draft.supplierName) {
-    toCheck.push(
-      `The invoice looks as if it's from ${draft.supplierName}, but that doesn't match one supplier in your list, so please choose the supplier yourself.`,
+    unknownSupplier = i18n.t(
+      i18n.m.buying.invoiceDraft.theInvoiceLooksAsIfIts,
+      { supplierName: draft.supplierName },
     );
+    toCheck.push(unknownSupplier);
   }
 
   for (const warning of draft.warnings) {
@@ -347,5 +387,6 @@ export function readNotes(
     toCheck,
     details,
     hasItems: true,
+    ...(unknownSupplier ? { unknownSupplier } : {}),
   };
 }

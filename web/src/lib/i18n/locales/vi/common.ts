@@ -1,0 +1,78 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Đang tải…",
+  back: "Quay lại",
+  cancel: "Hủy",
+  close: "Đóng",
+  save: "Lưu",
+  saving: "Đang lưu…",
+  done: "Xong",
+  change: "Đổi",
+  remove: "Xóa",
+  undo: "Hoàn tác",
+  tryAgain: "Thử lại",
+  add: "Thêm",
+  edit: "Sửa",
+  delete: "Xóa",
+  search: "Tìm kiếm",
+  clear: "Xóa",
+  next: "Tiếp",
+  continue: "Tiếp tục",
+  yes: "Có",
+  no: "Không",
+  more: "Thêm",
+  optional: "Không bắt buộc",
+  find: "Tìm",
+  findPlaceholder: "Tìm…",
+  sortBy: "Sắp xếp theo",
+  filters: "Bộ lọc",
+  filtersCount: "Bộ lọc ({count})",
+  items: "mục",
+  showingOf: "Đang hiện {shown} / {total} {noun}.",
+  showMore: "Hiện thêm {count}",
+  showAll: "Hiện tất cả {total}",
+  savedWork: "Công việc đã lưu",
+  offline:
+    "Thiết bị này không thể kết nối tới Hortiplanner. Vui lòng kiểm tra mạng và thử lại.",
+  serverProblem:
+    "Hortiplanner chưa tải được phần này. Vui lòng thử lại sau ít phút.",
+  mayBeOutOfDate: "{base} Nội dung đang hiện có thể đã cũ.",
+  lazy: {
+    staleChunk: "Hortiplanner đã được cập nhật. Vui lòng mở lại.",
+    screenUnavailable: "Hiện chưa mở được màn hình này.",
+    fetchingUpdate: "Đang lấy phiên bản mới…",
+    reopenFailed: "Chưa lấy được phiên bản mới. Hãy kiểm tra sóng rồi thử lại.",
+    reopenApp: "Mở lại Hortiplanner",
+    screenNeedsConnection:
+      "Màn hình này cần kết nối để mở. Hãy kiểm tra sóng rồi thử lại.",
+  },
+  appUpdate: {
+    ready:
+      "Đã có phiên bản Hortiplanner mới. Hãy lưu việc đang làm trước khi tải lại.",
+    waitingWork:
+      "Những gì đang chờ trên thiết bị này vẫn được giữ khi tải lại.",
+    pendingPhotos: {
+      other:
+        "Còn {count} ảnh chưa lưu. Hãy lưu trước khi tải lại, nếu không ảnh sẽ mất.",
+    },
+  },
+  language: {
+    heading: "Ngôn ngữ",
+    label: "Ngôn ngữ",
+    hint: "Chọn ngôn ngữ hiển thị của Hortiplanner trên thiết bị này. Tên riêng do vườn ươm nhập, ghi chú và tài liệu pháp lý in ra vẫn giữ nguyên.",
+    switching: "Đang tải ngôn ngữ…",
+    loadFailed:
+      "Hiện chưa thể tải ngôn ngữ đó. Vui lòng kiểm tra mạng và thử lại.",
+  },
+  dates: {
+    today: "Hôm nay",
+    yesterday: "Hôm qua",
+    todayLower: "hôm nay",
+    yesterdayLower: "hôm qua",
+    todayAt: "hôm nay lúc {time}",
+    yesterdayAt: "hôm qua lúc {time}",
+    dayAt: "{day} lúc {time}",
+    onDay: "ngày {day}",
+  },
+  someone: "Ai đó",
+} as const;

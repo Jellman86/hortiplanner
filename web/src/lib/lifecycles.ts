@@ -1,3 +1,5 @@
+import { originCountryName } from "./countries";
+import { formatNumber, i18n } from "./i18n";
 import { pathWords } from "./places";
 import type { Stage } from "./production";
 import type { Schemas } from "./types";
@@ -59,22 +61,7 @@ export function asNum(value: number | string | null | undefined): number {
 }
 
 export function lifecycleStageLabel(stage: LifecycleStage): string {
-  switch (stage) {
-    case "SeedStore":
-      return "Seed store";
-    case "Sown":
-      return "Sown";
-    case "Germinated":
-      return "Germinated";
-    case "Growing":
-      return "Growing";
-    case "Ready":
-      return "Ready to sell";
-    case "Sold":
-      return "Sold";
-    case "Finished":
-      return "Finished";
-  }
+  return i18n.m.production.lifecycles.stages[stage];
 }
 
 /** Where a stage comes in a crop's life, so a table sorts stages in that order rather than alphabetically. */
@@ -90,9 +77,70 @@ export function lifecycleStageOrder(stage: LifecycleStage): number {
   ].indexOf(stage);
 }
 
+export type LifecycleBadgeKind =
+  | "hold"
+  | "own-saved"
+  | "purpose"
+  | "gap"
+  | "passport-ready"
+  | "provenance-ok"
+  | "needs-passport";
+
 export interface LifecycleBadge {
   label: string;
   tone: "ok" | "warn" | "plain";
+}
+
+export interface LifecycleBadgeEntry extends LifecycleBadge {
+  kind: LifecycleBadgeKind;
+}
+
+/** Structured badges with a stable `kind` so screens never compare translated labels. */
+export function lifecycleBadgeEntries(
+  item: LifecycleSummary,
+  purposeBadge: string | null,
+  passportsOn: boolean,
+  isOwner = true,
+): LifecycleBadgeEntry[] {
+  const b = i18n.m.production.lifecycles.badges;
+  const badges: LifecycleBadgeEntry[] = [];
+  const hasBatches = asNum(item.batchCount) > 0;
+  if (passportsOn && item.onPlantHealthHold)
+    badges.push({ kind: "hold", label: b.onPlantHealthHold, tone: "warn" });
+  if (item.ownSavedSeed)
+    badges.push({ kind: "own-saved", label: b.ownSavedSeed, tone: "ok" });
+  if (purposeBadge)
+    badges.push({ kind: "purpose", label: purposeBadge, tone: "plain" });
+  if (
+    item.hasProvenanceGap &&
+    (hasBatches || item.provenanceGapReason !== "MissingPlant")
+  ) {
+    const label = provenanceGapMessage(item.provenanceGapReason, item, isOwner);
+    if (label) badges.push({ kind: "gap", label, tone: "warn" });
+  } else if (item.passportReady) {
+    badges.push({
+      kind: "passport-ready",
+      label: b.detailsCompletePassport,
+      tone: "ok",
+    });
+  } else if (item.provenanceComplete) {
+    badges.push({
+      kind: "provenance-ok",
+      label: b.knowWhereFrom,
+      tone: "ok",
+    });
+  }
+  if (passportsOn && item.needsSeedPassport) {
+    badges.push({
+      kind: "needs-passport",
+      label:
+        item.source === "BoughtIn"
+          ? b.needsReceivedPassport
+          : b.needsSeedPassport,
+      tone: "warn",
+    });
+  }
+  return badges;
 }
 
 /** The badges a crop wears in every layout: own-saved seed, purpose, provenance and passport state. */
@@ -100,30 +148,11 @@ export function lifecycleBadges(
   item: LifecycleSummary,
   purposeBadge: string | null,
   passportsOn: boolean,
+  isOwner = true,
 ): LifecycleBadge[] {
-  const badges: LifecycleBadge[] = [];
-  const hasBatches = asNum(item.batchCount) > 0;
-  if (passportsOn && item.onPlantHealthHold)
-    badges.push({ label: "On plant health hold", tone: "warn" });
-  if (item.ownSavedSeed) badges.push({ label: "Own-saved seed", tone: "ok" });
-  if (purposeBadge) badges.push({ label: purposeBadge, tone: "plain" });
-  if (
-    item.hasProvenanceGap &&
-    (hasBatches || item.provenanceGapReason !== "MissingPlant")
-  ) {
-    badges.push({
-      label: provenanceGapMessage(item.provenanceGapReason, item.source),
-      tone: "warn",
-    });
-  } else if (item.passportReady) {
-    badges.push({ label: "Passport ready", tone: "ok" });
-  } else if (item.provenanceComplete) {
-    badges.push({ label: "Provenance complete", tone: "ok" });
-  }
-  if (passportsOn && item.needsSeedPassport) {
-    badges.push({ label: "Needs seed passport", tone: "warn" });
-  }
-  return badges;
+  return lifecycleBadgeEntries(item, purposeBadge, passportsOn, isOwner).map(
+    ({ label, tone }) => ({ label, tone }),
+  );
 }
 
 /** Sorts what needs attention first: crops with a warning, then those with nothing said, then those in good order. */
@@ -136,22 +165,38 @@ export function badgeSortKey(badges: LifecycleBadge[]): string {
   return `${rank} ${badges.map((badge) => badge.label).join(" ")}`;
 }
 
+/**
+ * What to put right about where a crop came from, or null when the person looking can't do it. A packet or bought-in
+ * plants need their supplier's invoice, which only the owner can add. Anyone can say which packet a batch was sown from.
+ */
 export function provenanceGapMessage(
   reason: string | null | undefined,
-  source?: Schemas["BatchSource"] | null,
-): string {
+  item: Pick<LifecycleSummary, "kind" | "source">,
+  isOwner = true,
+): string | null {
+  const g = i18n.m.production.lifecycles.gaps;
   switch (reason) {
     case "MissingPlant":
-      return "Match this seed stock to a plant";
+      return g.missingPlant;
     case "MissingOrigin":
-      return "Add country of origin for passports";
+      return g.missingOrigin;
     case "MissingInvoice":
-      return source === "SeedLot"
-        ? "Link invoice or confirm own seed"
-        : "Link supplier invoice for provenance";
+      if (item.kind === "seed-stock" || item.source !== "SeedLot")
+        return isOwner ? g.addSupplierInvoice : null;
+      return isOwner ? g.sayWhereFrom : g.sayWhichSeedPacket;
     default:
-      return "Complete provenance details";
+      return g.sayWhereFrom;
   }
+}
+
+/** The button that opens a crop's page: a packet nobody has sown from has a history but no batch yet. */
+export function openLifecycleLabel(
+  item: Pick<LifecycleSummary, "batchCount">,
+): string {
+  const m = i18n.m.production.lifecycles;
+  const batches = asNum(item.batchCount);
+  if (batches === 0) return m.openSeeHistory;
+  return batches === 1 ? m.openBatch : m.openBatches;
 }
 
 export function formatLifecycleTitle(summary: LifecycleSummary): string {
@@ -162,16 +207,22 @@ export function formatLifecycleTitle(summary: LifecycleSummary): string {
 
 /** How many plants a crop has now, in a few words. A crop nobody has counted is never shown as none. */
 export function plantsNowWords(item: LifecycleSummary): string {
+  const m = i18n.m.production.lifecycles;
   const now = asNum(item.growingNow);
-  if (asNum(item.batchCount) === 0) return "Not sown yet";
+  if (asNum(item.batchCount) === 0) return m.notSownYet;
   if (item.notCounted) {
-    return now === 0 ? "Not counted yet" : `At least ${plants(now)}`;
+    return now === 0
+      ? m.notCountedYet
+      : i18n.plural(m.atLeastPlants, now, {
+          count: formatNumber(now, i18n.locale),
+        });
   }
-  return now === 0 ? "No plants left" : plants(now);
+  return now === 0
+    ? m.noPlantsLeft
+    : i18n.plural(m.plantsCount, now, {
+        count: formatNumber(now, i18n.locale),
+      });
 }
-
-const plants = (count: number) =>
-  `${count.toLocaleString("en-GB")} ${count === 1 ? "plant" : "plants"}`;
 
 /** Where a crop is, with the first place in full: "Tunnel 1 › Bench A and 2 more places". */
 export function cropPlaceWords(item: LifecycleSummary): string {
@@ -180,20 +231,27 @@ export function cropPlaceWords(item: LifecycleSummary): string {
   const where = pathWords(first.path || first.name);
   return more.length === 0
     ? where
-    : `${where} and ${more.length} more ${more.length === 1 ? "place" : "places"}`;
+    : i18n.plural(i18n.m.production.lifecycles.placeAndMore, more.length, {
+        where,
+      });
 }
 
 export function elapsedDayLabel(
-  startedAtIso: string,
+  startedAtIso: string | null | undefined,
   occurredAtIso: string,
 ): string {
+  if (!startedAtIso) {
+    return "";
+  }
   const start = Date.parse(startedAtIso);
   const current = Date.parse(occurredAtIso);
   if (!Number.isFinite(start) || !Number.isFinite(current)) {
     return "";
   }
   const days = Math.max(0, Math.round((current - start) / 86_400_000));
-  return `Day ${days}`;
+  return i18n.t(i18n.m.production.lifecycles.elapsedDay, {
+    days: formatNumber(days, i18n.locale),
+  });
 }
 
 export function stageCounts(
@@ -225,6 +283,8 @@ export function stageCounts(
 }
 
 export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
+  const m = i18n.m.production.lifecycles;
+  const s = m.stops;
   const { stage, source } = summary;
   const fromSeed = source !== "BoughtIn" && source !== "Cuttings";
   const closed = stage === "Sold" || stage === "Finished";
@@ -263,51 +323,53 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     {
       key: "SeedStore",
       segment: "Office",
-      label: summary.kind === "seed-stock" ? "Bought" : "Origin",
+      label: summary.kind === "seed-stock" ? s.bought : s.origin,
       sub: missingInvoice
-        ? "Missing"
+        ? s.missing
         : summary.purchaseReference
           ? summary.purchaseReference
           : summary.hasPurchaseLink
-            ? "Linked"
-            : summary.originCountry || "Recorded",
+            ? s.invoiceLinked
+            : summary.originCountry
+              ? originCountryName(summary.originCountry)
+              : s.recorded,
       state: boughtState,
     },
     {
       key: "SeedStore",
       segment: "Office",
-      label: summary.kind === "seed-stock" ? "Seed store" : "Started",
+      label: summary.kind === "seed-stock" ? s.seedStore : s.started,
       sub:
         missingPlant && batchCount > 0
-          ? "Match plant"
+          ? s.matchPlant
           : summary.kind === "seed-stock" && missingOrigin
-            ? "Add origin"
+            ? s.addOrigin
             : isUnsownSeedStock
-              ? "In seed store"
+              ? s.inSeedStore
               : summary.seedRemainingUncertain
                 ? summary.seedUnit === "Packets"
-                  ? "Check packet"
-                  : "Check balance"
+                  ? s.checkPacket
+                  : s.checkBalance
                 : summary.seedInitialAmount != null
-                  ? `${seedRemaining}/${seedInitial}`
-                  : `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`,
+                  ? `${formatNumber(seedRemaining, i18n.locale, { useGrouping: false, maximumFractionDigits: 3 })}/${formatNumber(seedInitial, i18n.locale, { useGrouping: false, maximumFractionDigits: 3 })}`
+                  : i18n.plural(m.batchesCount, batchCount),
       state: seedStoreGap ? "gap" : stage === "SeedStore" ? "now" : "done",
     },
     {
       key: "Sown",
       segment: "Growing",
-      label: "Sown",
-      sub:
-        batchCount > 0
-          ? `${batchCount} ${batchCount === 1 ? "batch" : "batches"}`
-          : "Not yet",
+      label: s.sown,
+      sub: batchCount > 0 ? i18n.plural(m.batchesCount, batchCount) : s.notYet,
       state: stage === "Sown" ? "now" : batchCount > 0 ? "done" : "idle",
     },
     {
       key: "Germinated",
       segment: "Growing",
-      label: "Emerged",
-      sub: germinated > 0 ? `${germinated}` : "-",
+      label: s.germinated,
+      sub:
+        germinated > 0
+          ? formatNumber(germinated, i18n.locale, { useGrouping: false })
+          : "-",
       state:
         stage === "Germinated"
           ? "now"
@@ -318,14 +380,20 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     {
       key: stage === "Ready" ? "Ready" : "Growing",
       segment: "Growing",
-      label: stage === "Ready" ? lifecycleStageLabel(stage) : "Growing",
+      label: stage === "Ready" ? lifecycleStageLabel(stage) : s.growing,
       sub:
         growing > 0 && summary.notCounted
-          ? `${growing}+ live`
+          ? i18n.t(s.livePlus, {
+              count: formatNumber(growing, i18n.locale, { useGrouping: false }),
+            })
           : growing > 0
-            ? `${growing} live`
+            ? i18n.plural(s.liveCount, growing, {
+                count: formatNumber(growing, i18n.locale, {
+                  useGrouping: false,
+                }),
+              })
             : summary.notCounted
-              ? "Unmeasured"
+              ? s.notCounted
               : "-",
       state: stage === "Ready" || stage === "Growing" ? "now" : "idle",
     },
@@ -337,16 +405,26 @@ export function milestoneStops(summary: LifecycleSummary): MilestoneStop[] {
     stops.push({
       key: stage,
       segment: "Growing",
-      label: "Finished",
-      sub: lost > 0 ? `${lost} lost` : "No live plants",
+      label: s.finished,
+      sub:
+        lost > 0
+          ? i18n.plural(s.lostCount, lost, {
+              count: formatNumber(lost, i18n.locale, { useGrouping: false }),
+            })
+          : s.noLivePlants,
       state: "now",
     });
   } else {
     stops.push({
       key: "Sold",
       segment: "Office",
-      label: stage === "Sold" ? "Sold" : "Sales",
-      sub: sold > 0 ? `${sold} sold` : "None recorded",
+      label: s.sold,
+      sub:
+        sold > 0
+          ? i18n.plural(s.soldCount, sold, {
+              count: formatNumber(sold, i18n.locale, { useGrouping: false }),
+            })
+          : s.noneYet,
       state: stage === "Sold" ? "now" : sold > 0 ? "done" : "idle",
     });
   }

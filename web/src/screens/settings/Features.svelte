@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from "../PageHeader.svelte";
   import {
     featureInfo,
     isOn,
@@ -7,6 +8,7 @@
     type Feature,
   } from "../../lib/features.svelte";
   import { onMount } from "svelte";
+  import { i18n } from "../../lib/i18n";
 
   // Parts of Hortiplanner a nursery may not use. Off hides them everywhere for everyone; their records are kept, so
   // turning one back on brings it all back.
@@ -22,12 +24,9 @@
     problem = "";
 
     try {
-      if (!(await setFeature(feature, input.checked))) {
-        problem = "That couldn't be changed. Please try again.";
-      }
+      problem = await setFeature(feature, input.checked);
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
       busy = null;
       // Shows what's really saved, whether or not the change went through.
@@ -37,11 +36,9 @@
 </script>
 
 <main>
-  <h1>Features</h1>
+  <PageHeader title={i18n.m.settings.features.features} />
   <p class="muted">
-    Turn off what the nursery doesn't use, so nobody sees it. It's hidden
-    everywhere, for everyone, until it's turned back on. Nothing recorded is
-    lost.
+    {i18n.m.settings.features.turnOffWhatTheNurseryDoesnt}
   </p>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -61,9 +58,7 @@
           <span class="stack tight">
             <strong>{item.label}</strong>
             <span class="muted" id="feature-{item.feature}">
-              {on
-                ? `It's on. Turning it off hides ${item.hides}.`
-                : `It's off. Turning it on brings back ${item.hides}.`}
+              {on ? item.whileOn : item.whileOff}
               {item.note ?? ""}
             </span>
           </span>
@@ -72,5 +67,7 @@
     {/each}
   </ul>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>

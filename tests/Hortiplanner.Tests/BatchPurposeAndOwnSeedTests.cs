@@ -100,13 +100,15 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
     [Fact]
     public async Task Display_stays_in_health_checks_while_personal_use_is_excluded_from_commercial_queues()
     {
-        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var clock = new TestClock(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
         await ConfigureNurseryRegistrationAsync(nursery.Owner);
         var placeId = await AddPlaceAsync(nursery.Owner);
         var personalPlantId = await AddPlantAsync(nursery.Owner, "Mystery Herb", variety: null, botanicalName: null);
 
-        var personal = await StartBatchAsync(nursery.Owner, personalPlantId, placeId, quantity: 10, purpose: "PersonalUse");
+        var personal = await StartBatchAsync(nursery.Owner, personalPlantId, placeId, quantity: 10, purpose: "PersonalUse", occurredAt: clock.GetUtcNow());
 
+        clock.Advance(TimeSpan.FromDays(15));
         Assert.Empty((await GetJsonAsync(nursery.Owner, "/api/costs/missing")).EnumerateArray());
         var personalAlerts = (await GetJsonAsync(nursery.Owner, "/api/alerts")).EnumerateArray().Select(a => a.GetProperty("kind").GetString()).ToList();
         Assert.DoesNotContain("CropHealthCheckDue", personalAlerts, StringComparer.Ordinal);
@@ -121,7 +123,7 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
         Assert.Equal(0, personalCounts.GetProperty("plantBotanicalMissing").GetInt32());
 
         var displayPlantId = await AddPlantAsync(nursery.Owner, "Foxglove", "Alba", "Digitalis purpurea");
-        _ = await StartBatchAsync(nursery.Owner, displayPlantId, placeId, quantity: 12, purpose: "DisplayOrSeedSaving");
+        _ = await StartBatchAsync(nursery.Owner, displayPlantId, placeId, quantity: 12, purpose: "DisplayOrSeedSaving", occurredAt: clock.GetUtcNow().AddDays(-15));
 
         var displayAlerts = (await GetJsonAsync(nursery.Owner, "/api/alerts")).EnumerateArray().Select(a => a.GetProperty("kind").GetString()).ToList();
         Assert.Contains("CropHealthCheckDue", displayAlerts, StringComparer.Ordinal);
@@ -322,8 +324,11 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
     private static async Task<Guid> AddSupplierAsync(HttpClient owner) =>
         Json(await PostForTextAsync(owner, "/api/suppliers", new { name = "Seed Co", passportRegistrationNumber = "UK-54321" })).GetProperty("id").GetGuid();
 
-    private static async Task<Guid> AddCustomerAsync(HttpClient owner) =>
-        Json(await PostForTextAsync(owner, "/api/customers", new { name = "Garden Centre" })).GetProperty("id").GetGuid();
+    private static async Task<Guid> AddCustomerAsync(HttpClient owner)
+    {
+        await NameNurseryAsync(owner);
+        return Json(await PostForTextAsync(owner, "/api/customers", new { name = "Garden Centre" })).GetProperty("id").GetGuid();
+    }
 
     private static async Task ConfigureNurseryRegistrationAsync(HttpClient owner)
     {
@@ -333,6 +338,7 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
             {
                 name = "Test Nursery",
                 registrationNumber = "123456",
+                passportAuthorisationStatus = "Yes",
                 authorisationRenewsOn = Today.AddMonths(6),
                 setsRenewal = true,
                 vatRegistered = false,
@@ -350,12 +356,13 @@ public sealed class BatchPurposeAndOwnSeedTests(PostgresFixture database)
         string purpose = "ForSale",
         string containerKind = "Tray",
         Guid? seedStockId = null,
-        Guid? parentBatchId = null)
+        Guid? parentBatchId = null,
+        DateTimeOffset? occurredAt = null)
     {
         var started = Json(await PostForTextAsync(client, "/api/batches", new
         {
             eventId = Guid.CreateVersion7(),
-            occurredAt = DateTimeOffset.UtcNow,
+            occurredAt = occurredAt ?? DateTimeOffset.UtcNow,
             plantId,
             quantity,
             source = "SeedLot",

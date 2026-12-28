@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  certificateChangeLine,
   containerOf,
   correctionValue,
+  deliveryWords,
   describeStep,
   originRows,
   stillGrowing,
@@ -87,6 +89,40 @@ describe("describeStep", () => {
     expect(
       describeStep(step("Moved", { place: "Greenhouse 1, Bench A" })),
     ).toBe("Moved to Greenhouse 1, Bench A");
+  });
+
+  it("includes inspector instruction details on treatments and moves", () => {
+    const treated = describeStep(
+      step("Treated", {
+        details: {
+          product: "Neem oil",
+          dose: "5ml/L",
+          area: "Bench A",
+          inspectorInstruction: {
+            who: "Inspector Jones",
+            instructedOn: "2026-11-01",
+            note: "Apply under APHA notice",
+          },
+        },
+      }),
+    );
+    expect(treated).toContain("Inspector Jones");
+    expect(treated).toContain("Apply under APHA notice");
+
+    const moved = describeStep(
+      step("Moved", {
+        place: "Isolation bay",
+        details: {
+          inspectorInstruction: {
+            who: "Inspector Patel",
+            instructedOn: "2026-11-01",
+            note: "Isolate immediately",
+          },
+        },
+      }),
+    );
+    expect(moved).toContain("Inspector Patel");
+    expect(moved).toContain("Isolate immediately");
   });
 });
 
@@ -261,5 +297,76 @@ describe("correctionValue", () => {
 
     expect(correctionValue(correction, "before")).toBe("Seed");
     expect(correctionValue(correction, "after")).toBe("not set");
+  });
+});
+
+describe("where a batch went", () => {
+  const now = new Date("2026-12-28T12:00:00Z");
+  const delivery = {
+    date: "2026-12-20",
+    recipient: "Hilltop Garden Centre",
+    quantity: 12,
+    reference: "Consignment 4",
+    credited: false,
+    consignmentNumber: 4,
+    withoutPassport: false,
+    billedTo: null,
+    passportCodes: ["LAV-1"],
+    invoiceNumbers: [7],
+  };
+
+  it("names the consignment, its passports and its invoices once, with the day", () => {
+    expect(deliveryWords(delivery, true, now)).toMatch(
+      /^Consignment 4 · Plant passport LAV-1 · Invoice 0007 · .*20 Dec/,
+    );
+  });
+
+  it("says when plants went without a passport, and who paid if that was somebody else", () => {
+    const words = deliveryWords(
+      {
+        ...delivery,
+        passportCodes: [],
+        withoutPassport: true,
+        billedTo: "Hilltop Head Office",
+      },
+      true,
+      now,
+    );
+    expect(words).toContain("No plant passport");
+    expect(words).toContain("billed to Hilltop Head Office");
+    expect(
+      deliveryWords({ ...delivery, withoutPassport: true }, true, now),
+    ).toContain("Some plants had no plant passport");
+  });
+
+  it("leaves passports out when the nursery doesn't use them", () => {
+    expect(
+      deliveryWords({ ...delivery, withoutPassport: true }, false, now),
+    ).not.toMatch(/passport/i);
+  });
+});
+
+describe("changes to a phytosanitary certificate", () => {
+  const change = {
+    previousNumber: "NL-1",
+    previousDate: "2026-12-01",
+    newNumber: "NL-2",
+    newDate: "2026-12-02",
+    reason: "Copied wrongly",
+    changedAt: "2026-12-28T10:00:00Z",
+    changedBy: "Sam Fielding",
+  };
+  const now = new Date("2026-12-28T12:00:00Z");
+
+  it("says what replaced it and why", () => {
+    expect(certificateChangeLine(change, now)).toMatch(
+      /^Sam Fielding replaced certificate NL-1 \(.*1 Dec\) with NL-2 \(.*2 Dec\), today at 10:00\. Reason: Copied wrongly$/,
+    );
+  });
+
+  it("says when it was removed", () => {
+    expect(
+      certificateChangeLine({ ...change, newNumber: null, newDate: null }, now),
+    ).toMatch(/^Sam Fielding removed certificate NL-1/);
   });
 });

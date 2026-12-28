@@ -1,15 +1,23 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Archive from "@lucide/svelte/icons/archive";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Hash from "@lucide/svelte/icons/hash";
   import ReceiptText from "@lucide/svelte/icons/receipt-text";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { api } from "../../api/client";
   import { dayLabel } from "../../lib/dates";
   import { isOn } from "../../lib/features.svelte";
+  import { formatNumber, i18n } from "../../lib/i18n";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import HubNav from "../HubNav.svelte";
   import FormPanel from "../FormPanel.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
+  import Loading from "../work/Loading.svelte";
   import SupplyForm from "./SupplyForm.svelte";
   type Supply = Schemas["SupplyResponse"];
   let {
@@ -24,6 +32,10 @@
   let items = $state<Supply[]>([]);
 
   let counting = $state("");
+  let moreFor = $state("");
+  let addOpen = $state(false);
+  let addButton = $state<HTMLButtonElement | null>(null);
+  let shownCount = $state(25);
   let amount = $state<number | undefined>();
   let problem = $state("");
   let busy = $state(false);
@@ -34,23 +46,44 @@
       .filter((i) => i.archived === archived)
       .sort((a, b) => Number(b.needsCount) - Number(a.needsCount)),
   );
+  const pagedVisible = $derived(visible.slice(0, shownCount));
 
-  async function load() {
+  $effect(() => {
+    void archived;
+    shownCount = 25;
+  });
+
+  const loader = createLoader(() => i18n.m.production.consumables.loadFailed);
+
+  async function load(reset = false) {
     problem = "";
-    const { data } = await api.GET("/api/consumables", {
-      params: { query: { includeArchived: true } },
-    });
-    if (!data) {
-      problem = "We couldn’t load the supplies. Please try again.";
-      return;
-    }
-    items = data;
-    loaded = true;
+    await loader.run(
+      async () => {
+        items = expectLoaded(
+          await api.GET("/api/consumables", {
+            params: { query: { includeArchived: true } },
+          }),
+          i18n.m.production.consumables.loadFailed,
+        );
+        loaded = true;
+      },
+      { reset },
+    );
   }
-  onMount(() => void attempt(load, (m) => (problem = m)));
+  onMount(() => void load());
 
   async function change(item: Supply, archive?: boolean) {
     if (busy) return;
+    if (
+      archive === true &&
+      !confirm(
+        i18n.t(i18n.m.production.consumables.confirmStopUsing, {
+          name: item.name,
+        }),
+      )
+    ) {
+      return;
+    }
     busy = true;
     problem = "";
     await attempt(
@@ -60,11 +93,11 @@
           body: { quantity: amount ?? null, archived: archive },
         });
         if (!response.ok) {
-          problem =
-            error?.message ?? "We couldn’t save that change. Please try again.";
+          problem = error?.message ?? i18n.m.production.consumables.saveFailed;
           return;
         }
         counting = "";
+        moreFor = "";
         await load();
       },
       (m) => (problem = m),
@@ -74,49 +107,79 @@
 </script>
 
 <main class="page-wide">
-  <h1>Consumables</h1>
+  <PageHeader
+    title={i18n.m.production.consumables.title}
+    helpTopic={i18n.m.production.consumables.helpTopic}
+    helpText={i18n.m.production.consumables.helpText}
+    actionLabel={!loader.failed
+      ? i18n.m.production.consumables.addConsumable
+      : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={addOpen}
+    actionExpanded={addOpen}
+    bind:actionEl={addButton}
+    onAction={() => (addOpen = true)}
+  />
   <HubNav page="consumables" />
-  <p class="muted">
-    Record what you use on a batch in Production. A fresh count here replaces
-    the estimate.
-  </p>
-  <div class="split">
-    <section>
-      <FormPanel label="Add a consumable">
-        <SupplyForm
-          onSaved={async () => {
-            archived = false;
-            await load();
-          }}
-        />
-      </FormPanel>
+  {#if loader.loading}
+    <Loading text={i18n.m.production.consumables.loading} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <FormPanel
+      bind:open={addOpen}
+      label={i18n.m.production.consumables.addConsumable}
+      hideTrigger
+      returnFocusTo={addButton}
+    >
+      <SupplyForm
+        onSaved={async () => {
+          addOpen = false;
+          archived = false;
+          await load();
+        }}
+        onCancel={() => (addOpen = false)}
+      />
+    </FormPanel>
+    <section class="stack">
       {#if isOn("Purchases")}
-        <button class="secondary" onclick={onPurchases}>
-          <ReceiptText size={16} aria-hidden="true" />Open purchases
-        </button>
-        <p class="muted">
-          To bring supplies in from an invoice, choose Add to Consumables beside
-          a sundries item.
-        </p>
+        <div class="row consumables-purchases-note">
+          <p class="muted">
+            {i18n.m.production.consumables.purchasesNote}
+          </p>
+          <button type="button" class="secondary" onclick={onPurchases}>
+            <ReceiptText size={16} aria-hidden="true" />{i18n.m.production
+              .consumables.openSupplierInvoices}
+          </button>
+        </div>
       {/if}
-    </section>
-    <section>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if archived || items.some((i) => i.archived)}
         <label class="tick">
-          <input type="checkbox" bind:checked={archived} /> Show items we’ve stopped
-          using
+          <input type="checkbox" bind:checked={archived} />
+          {i18n.m.production.consumables.showStoppedCheckbox}
         </label>
       {/if}
       <div class="card-grid record-grid">
-        {#each visible as item (item.id)}
+        {#each pagedVisible as item (item.id)}
           {@const source = item.source}
           <article class="card stack">
             <h2 class="form-heading">{item.name}</h2>
             <strong>
               {item.needsCount
-                ? "Needs a count"
-                : `${item.estimated ? "About " : ""}${Number(item.quantity).toLocaleString("en-GB")} ${item.unit}`}
+                ? i18n.m.production.consumables.needsCount
+                : i18n.t(
+                    item.estimated
+                      ? i18n.m.production.consumables.aboutAmount
+                      : i18n.m.production.consumables.exactAmount,
+                    {
+                      amount: formatNumber(Number(item.quantity), i18n.locale),
+                      unit: item.unit,
+                    },
+                  )}
             </strong>
             {#if source && isOn("Purchases")}
               <button
@@ -139,7 +202,9 @@
                 }}
               >
                 <label>
-                  Amount in stock ({item.unit})<input
+                  {i18n.t(i18n.m.production.consumables.amountInStockLabel, {
+                    unit: item.unit,
+                  })}<input
                     type="number"
                     required
                     min="0"
@@ -150,13 +215,15 @@
                   />
                 </label>
                 <div class="form-actions">
-                  <button disabled={busy} type="submit">Save count</button>
+                  <button disabled={busy} type="submit">
+                    {i18n.m.production.consumables.saveCount}
+                  </button>
                   <button
                     type="button"
                     class="secondary"
                     onclick={() => (counting = "")}
                   >
-                    Cancel
+                    {i18n.m.common.cancel}
                   </button>
                 </div>
               </form>
@@ -166,38 +233,94 @@
                 disabled={busy}
                 onclick={() => change(item, false)}
               >
-                <Undo2 size={16} aria-hidden="true" />Use again
+                <Undo2 size={16} aria-hidden="true" />{i18n.m.production
+                  .consumables.useAgain}
               </button>
             {:else}
               <div class="row card-actions">
                 <button
                   class="link-button"
+                  aria-label={i18n.t(
+                    i18n.m.production.consumables.countAriaLabel,
+                    { name: item.name },
+                  )}
                   onclick={() => {
                     counting = item.id;
+                    moreFor = "";
                     amount = undefined;
                   }}
                 >
-                  <Hash size={16} aria-hidden="true" />Count
+                  <Hash size={16} aria-hidden="true" />{i18n.m.production
+                    .potSizes.countBtn}
                 </button>
                 <button
+                  type="button"
                   class="link-button"
-                  disabled={busy}
-                  onclick={() => change(item, true)}
+                  aria-expanded={moreFor === item.id}
+                  aria-label={i18n.t(
+                    i18n.m.production.consumables.moreOptionsAriaLabel,
+                    { name: item.name },
+                  )}
+                  onclick={() => (moreFor = moreFor === item.id ? "" : item.id)}
                 >
-                  <Archive size={16} aria-hidden="true" />Stop using
+                  {i18n.m.common.more}
+                  <ChevronDown size={16} aria-hidden="true" />
                 </button>
               </div>
+              {#if moreFor === item.id}
+                <div class="consumable-more">
+                  <button
+                    type="button"
+                    class="secondary destructive"
+                    aria-label={i18n.t(
+                      i18n.m.production.potSizes.stopUsingLabel,
+                      { name: item.name },
+                    )}
+                    disabled={busy}
+                    onclick={() => change(item, true)}
+                  >
+                    <Archive size={16} aria-hidden="true" />{i18n.m.production
+                      .potSizes.stopUsingBtn}
+                  </button>
+                </div>
+              {/if}
             {/if}
           </article>
         {:else}
           {#if loaded}<p class="note-empty muted">
               {archived
-                ? "You haven’t stopped using any supplies."
-                : "You haven’t added any supplies yet."}
+                ? i18n.m.production.consumables.emptyArchived
+                : i18n.m.production.consumables.emptyActive}
             </p>{/if}
         {/each}
       </div>
+      <ShowMore
+        total={visible.length}
+        shown={pagedVisible.length}
+        noun={i18n.m.production.consumables.consumablesNoun}
+        onMore={() => (shownCount += 25)}
+      />
     </section>
-  </div>
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  {/if}
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  .consumables-purchases-note {
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .consumables-purchases-note p {
+    margin: 0;
+    flex: 1 1 18rem;
+  }
+
+  .consumable-more {
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--line);
+  }
+</style>

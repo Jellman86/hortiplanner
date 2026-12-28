@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -86,25 +87,26 @@ internal static class InputEndpoints
         });
     }
 
-    private static Task<IResult> AddAsync(SupplyRequest request, HortiplannerDbContext db, CancellationToken token) =>
-        CreateAsync(request, null, db, token);
+    private static Task<IResult> AddAsync(SupplyRequest request, HttpContext http, HortiplannerDbContext db, CancellationToken token) =>
+        CreateAsync(request, null, AppLanguage.Resolve(http), db, token);
 
-    private static async Task<IResult> ImportAsync(Guid lineId, SupplyRequest request, HortiplannerDbContext db, CancellationToken token)
+    private static async Task<IResult> ImportAsync(Guid lineId, SupplyRequest request, HttpContext http, HortiplannerDbContext db, CancellationToken token)
     {
+        var lang = AppLanguage.Resolve(http);
         await using var tx = await db.Database.BeginTransactionAsync(token);
         var line = await LockSundriesAsync(lineId, db, token);
         if (line is null) return TypedResults.NotFound();
         if (line.StockPotSizeId != null)
         {
-            return TypedResults.Conflict(new InputProblem("This item is already linked to Pot sizes."));
+            return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.alreadyLinkedPotSizes")));
         }
 
         if (await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, token))
         {
-            return TypedResults.Conflict(new InputProblem("This item has already been added to Consumables."));
+            return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.alreadyAddedConsumables")));
         }
 
-        var result = await CreateAsync(request, lineId, db, token);
+        var result = await CreateAsync(request, lineId, lang, db, token);
         await tx.CommitAsync(token);
         return result;
     }
@@ -117,15 +119,16 @@ internal static class InputEndpoints
     }
 
     // A delivery belongs to one physical count. Later recounts include those pots already.
-    private static async Task<IResult> ReceivePotsAsync(Guid lineId, PotDelivery request, HortiplannerDbContext db, CancellationToken token)
+    private static async Task<IResult> ReceivePotsAsync(Guid lineId, PotDelivery request, HttpContext http, HortiplannerDbContext db, CancellationToken token)
     {
+        var lang = AppLanguage.Resolve(http);
         if (request.Quantity is <= 0 || (request.FromEmpty && request.Quantity is null)) return TypedResults.BadRequest();
         await using var tx = await db.Database.BeginTransactionAsync(token);
         var line = await LockSundriesAsync(lineId, db, token);
         if (line is null) return TypedResults.NotFound();
         if (line.StockPotSizeId != null || await db.Consumables.AnyAsync(c => c.PurchaseLineId == lineId, token))
         {
-            return TypedResults.Conflict(new InputProblem("This item is already in stock. Refresh the purchase to check it."));
+            return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.alreadyInStock")));
         }
 
         var size = await db.PotSizes.FromSql($"SELECT * FROM pot_sizes WHERE id = {request.PotSizeId} FOR UPDATE")
@@ -135,7 +138,7 @@ internal static class InputEndpoints
         {
             if (size.QuantityInStock != null || await db.PurchaseLines.AnyAsync(l => l.StockPotSizeId == size.Id && l.PotCountId == size.CountId, token))
             {
-                return TypedResults.Conflict(new InputProblem("The stock count has changed. Check it before adding these pots."));
+                return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.stockCountChanged")));
             }
 
             size.CountId = Guid.CreateVersion7();
@@ -148,7 +151,7 @@ internal static class InputEndpoints
                 .SumAsync(l => (long?)l.PotsReceived, token);
             if ((size.QuantityInStock ?? 0) + (received ?? 0) + amount > int.MaxValue)
             {
-                return TypedResults.Conflict(new InputProblem("Check the number of pots or enter a fresh count for this size."));
+                return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.potCountTooHigh")));
             }
             line.PotCountId = size.CountId;
             line.PotsReceived = amount;
@@ -173,7 +176,7 @@ internal static class InputEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> CreateAsync(SupplyRequest request, Guid? lineId, HortiplannerDbContext db, CancellationToken token)
+    private static async Task<IResult> CreateAsync(SupplyRequest request, Guid? lineId, string lang, HortiplannerDbContext db, CancellationToken token)
     {
         if (request.Name?.Trim() is not { Length: > 0 and <= 200 } name || request.Unit?.Trim() is not { Length: > 0 and <= 30 } unit || !Valid(request.Quantity))
         {
@@ -181,10 +184,10 @@ internal static class InputEndpoints
         }
 
         db.Consumables.Add(new Consumable { Name = name, Unit = unit, Quantity = request.Quantity, PurchaseLineId = lineId });
-        return await SaveAsync(db, token);
+        return await SaveAsync(lang, db, token);
     }
 
-    private static async Task<IResult> CountAsync(Guid id, SupplyCount request, HortiplannerDbContext db, CancellationToken token)
+    private static async Task<IResult> CountAsync(Guid id, SupplyCount request, HttpContext http, HortiplannerDbContext db, CancellationToken token)
     {
         if (!Valid(request.Quantity)) return TypedResults.BadRequest();
         await using var tx = await db.Database.BeginTransactionAsync(token);
@@ -200,12 +203,12 @@ internal static class InputEndpoints
             row.Quantity = request.Quantity;
         }
 
-        var result = await SaveAsync(db, token);
+        var result = await SaveAsync(AppLanguage.Resolve(http), db, token);
         await tx.CommitAsync(token);
         return result;
     }
 
-    private static async Task<IResult> SaveAsync(HortiplannerDbContext db, CancellationToken token)
+    private static async Task<IResult> SaveAsync(string lang, HortiplannerDbContext db, CancellationToken token)
     {
         try
         {
@@ -214,13 +217,14 @@ internal static class InputEndpoints
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return TypedResults.Conflict(new InputProblem("That name is already in use. Add a supplier or date to tell the two lots apart."));
+            return TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.nameInUse")));
         }
     }
 
-    private static async Task<IResult> UseAsync(Guid batchId, RecordInput request, ClaimsPrincipal user, HortiplannerDbContext db,
+    private static async Task<IResult> UseAsync(Guid batchId, RecordInput request, HttpContext http, ClaimsPrincipal user, HortiplannerDbContext db,
         EventStore store, TimeProvider clock, CancellationToken token)
     {
+        var lang = AppLanguage.Resolve(http);
         var amount = request.Quantity;
         if (request.RequestId == Guid.Empty || (request.PotSizeId is null) == (request.ConsumableId is null)
             || !Valid(amount) || amount == 0 || (request.PotSizeId != null && amount % 1 is > 0))
@@ -235,7 +239,7 @@ internal static class InputEndpoints
         {
             return saved.BatchId == batchId && saved.RecordedBy == actor && saved.ConsumableId == request.ConsumableId
                 && saved.PotSizeId == request.PotSizeId && saved.Quantity == amount && saved.Estimated == (amount != null && request.Estimated)
-                ? TypedResults.NoContent() : TypedResults.Conflict(new InputProblem("These details have already been sent with a different answer."));
+                ? TypedResults.NoContent() : TypedResults.Conflict(new InputProblem(ServerText.Get(lang, "inputs.requestConflict")));
         }
 
         // An undo of the batch start must see this use, or finish before we check for a live batch.

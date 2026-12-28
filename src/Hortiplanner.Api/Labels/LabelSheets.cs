@@ -9,11 +9,11 @@ internal static class LabelSheets
     /// <summary>The usual A4 sheets: sizes from the makers' templates, which most own-brand sheets copy.</summary>
     public static readonly IReadOnlyList<LabelSheet> All =
     [
-        new("65", "65 a sheet, 38 × 21 mm (like Avery L7651)", 5, 13, 38.1m, 21.2m, 2.5m, 0m),
-        new("24", "24 a sheet, 64 × 34 mm (like Avery L7159)", 3, 8, 63.5m, 33.9m, 2.54m, 0m),
-        new("21", "21 a sheet, 64 × 38 mm (like Avery L7160)", 3, 7, 63.5m, 38.1m, 2.54m, 0m),
-        new("14", "14 a sheet, 99 × 38 mm (like Avery L7163)", 2, 7, 99.1m, 38.1m, 2.5m, 0m),
-        new("8", "8 a sheet, 99 × 68 mm (like Avery L7165)", 2, 4, 99.1m, 67.7m, 2.5m, 0m),
+        new("65", "Avery L7651", 5, 13, 38.1m, 21.2m, 2.5m, 0m),
+        new("24", "Avery L7159", 3, 8, 63.5m, 33.9m, 2.54m, 0m),
+        new("21", "Avery L7160", 3, 7, 63.5m, 38.1m, 2.54m, 0m),
+        new("14", "Avery L7163", 2, 7, 99.1m, 38.1m, 2.5m, 0m),
+        new("8", "Avery L7165", 2, 4, 99.1m, 67.7m, 2.5m, 0m),
     ];
 
     public static LabelSheet? Find(string id) => All.FirstOrDefault(sheet => string.Equals(sheet.Id, id, StringComparison.Ordinal));

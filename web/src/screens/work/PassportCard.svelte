@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { i18n } from "../../lib/i18n";
 
   // A plant passport drawn the way it's printed: "UK Plant Passport" over its lettered parts, in its own border.
   let {
@@ -40,7 +41,8 @@
         class:botanical={part.botanical}
         class:missing={!part.value && part.key !== "E"}
       >
-        {part.value || (part.key === "E" ? "" : "missing")}
+        {part.value ||
+          (part.key === "E" ? "" : i18n.m.tray.passportCard.missing)}
       </dd>
     {/each}
   </dl>
@@ -48,3 +50,13 @@
     <div class="passport-foot">{@render children()}</div>
   {/if}
 </figure>
+<p class="muted passport-legend no-print">
+  {i18n.m.tray.passportCard.legend}
+</p>
+
+<style>
+  .passport-legend {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+  }
+</style>

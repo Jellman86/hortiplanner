@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Check from "@lucide/svelte/icons/check";
   import Wifi from "@lucide/svelte/icons/wifi";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
@@ -19,7 +18,11 @@
     type PrinterRequest,
   } from "../../lib/printing";
   import { attempt } from "../../lib/types";
+  import { onStepChange, stepOf } from "../../lib/steps";
+  import { createWizardHistory } from "../../lib/wizardHistory";
+  import FormFooter from "../FormFooter.svelte";
   import WizardSteps from "../WizardSteps.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     stocks,
@@ -33,7 +36,11 @@
     onCancel: () => void;
   } = $props();
 
-  const stepLabels = ["Printer model", "Network and test", "Roll and labels"];
+  const stepLabels = [
+    i18n.m.settings.printerWizard.printerModel,
+    i18n.m.settings.printerWizard.networkAndTest,
+    i18n.m.settings.printerWizard.rollAndLabels,
+  ];
 
   const visibleKinds = $derived(kindsInUse());
 
@@ -61,7 +68,7 @@
           maxWidthMm: editing.maxWidthMm ?? 104,
         }
       : {
-          name: "Zebra ZT230",
+          name: i18n.m.settings.printerWizard.zebraZt230,
           address: "",
           port: 9100,
           language: "Zpl",
@@ -84,6 +91,11 @@
         };
 
   let step = $state(0);
+  const wizardHistory = createWizardHistory<number>({
+    stepKey: "printerStep",
+    trailKey: "printerTrail",
+    initialStep: 0,
+  });
   let formEl = $state<HTMLFormElement | null>(null);
   let headingEl = $state<HTMLHeadingElement | null>(null);
   let nameTouched = $state(untrack(() => Boolean(editing)));
@@ -107,10 +119,24 @@
     headingEl?.focus({ preventScroll: true });
   }
 
-  onMount(() => void showStep());
+  onMount(() => {
+    void showStep();
+    return onStepChange(() => {
+      if (stepOf<number>("printerWizardSession") == null) return;
+      const kept = wizardHistory.readStep(0);
+      if (kept >= 0 && kept < stepLabels.length && kept !== step) {
+        step = kept;
+        problem = "";
+        void showStep();
+      }
+    });
+  });
 
   function moveStep(next: number) {
-    step = next;
+    const mode = wizardHistory.jumpTo(next, step);
+    if (mode !== "history") {
+      step = next;
+    }
     void showStep();
   }
 
@@ -163,7 +189,7 @@
     if (!address) {
       pingResult = {
         ok: false,
-        message: "Enter the printer's IP address or network name first.",
+        message: i18n.m.settings.printerWizard.enterThePrintersIpAddressOr,
       };
       return;
     }
@@ -182,16 +208,32 @@
       );
       if (response.ok && data) {
         const parts: string[] = [
-          `Hortiplanner reached the printer at ${data.resolvedAddress || address}.`,
+          i18n.t(
+            i18n.m.settings.printerWizard.hortiplannerReachedThePrinterAt,
+            { resolvedAddress: data.resolvedAddress || address },
+          ),
         ];
         if (data.identity?.model) {
-          const dpiNote = data.identity.dotsPerInch
-            ? ` printing ${data.identity.dotsPerInch} dots an inch`
-            : "";
-          const fwNote = data.identity.firmware
-            ? `, with firmware ${data.identity.firmware}`
-            : "";
-          parts.push(`It's a ${data.identity.model}${dpiNote}${fwNote}.`);
+          const { model, dotsPerInch, firmware } = data.identity;
+          parts.push(
+            dotsPerInch
+              ? firmware
+                ? i18n.t(i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch, {
+                    model,
+                    dotsPerInch,
+                    firmware,
+                  })
+                : i18n.t(
+                    i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch2,
+                    { model, dotsPerInch },
+                  )
+              : firmware
+                ? i18n.t(i18n.m.settings.printerAdjust.itsAWithFirmware, {
+                    model,
+                    firmware,
+                  })
+                : i18n.t(i18n.m.settings.printerWizard.itsA, { model }),
+          );
         }
         if (data.twoWaySupported && data.liveStatus) {
           parts.push(describeLiveStatus(data).summary);
@@ -213,14 +255,13 @@
           ok: false,
           message:
             printProblems[code] ??
-            "Check the address (for example 192.168.110.50, without http://) and port (usually 9100).",
+            i18n.m.settings.printerWizard.checkTheAddressForExample192,
         };
       }
     } catch {
       pingResult = {
         ok: false,
-        message:
-          "Could not reach the server to test the printer. Check your connection and try again.",
+        message: i18n.m.settings.printerWizard.couldNotReachTheServerTo,
       };
     } finally {
       pinging = false;
@@ -230,12 +271,11 @@
   function nextStep() {
     problem = "";
     if (step === 0 && !form.name.trim()) {
-      problem = "Give this printer a clear name first.";
+      problem = i18n.m.settings.printerWizard.giveThisPrinterAClearName;
       return;
     }
     if (step === 1 && !form.address.trim()) {
-      problem =
-        "Enter the printer's IP address or network name (without http://).";
+      problem = i18n.m.settings.printerWizard.enterThePrintersIpAddressOr2;
       return;
     }
     moveStep(Math.min(stepLabels.length - 1, step + 1));
@@ -290,12 +330,15 @@
             (data as { id?: string } | undefined)?.id ??
             editing?.id ??
             undefined;
-          await onSaved(`${body.name} saved.`, id);
+          await onSaved(
+            i18n.t(i18n.m.settings.printerWizard.saved, { name: body.name }),
+            id,
+          );
         } else {
           problem =
             response.status === 409
-              ? "There's already a printer with that name."
-              : "Please check the printer address, port and calibration numbers.";
+              ? i18n.m.settings.printerWizard.theresAlreadyAPrinterWithThat
+              : i18n.m.settings.printerWizard.pleaseCheckThePrinterAddressPort;
         }
       },
       (message) => (problem = message),
@@ -307,11 +350,10 @@
 <form class="form-card stack wizard" bind:this={formEl} onsubmit={submit}>
   <div class="wizard-head">
     <h2 class="form-heading" bind:this={headingEl} tabindex="-1">
-      {editing ? `Edit ${editing.name}` : "Set up a label printer"}
+      {editing
+        ? i18n.t(i18n.m.settings.printerWizard.edit, { name: editing.name })
+        : i18n.m.settings.printerWizard.setUpALabelPrinter}
     </h2>
-    <button type="button" class="small-button" onclick={onCancel}>
-      Close
-    </button>
   </div>
 
   <WizardSteps
@@ -325,7 +367,9 @@
   {#if step === 0}
     {#if !editing}
       <div class="stack tight">
-        <p class="field-label">Choose a printer model preset</p>
+        <p class="field-label">
+          {i18n.m.settings.printerWizard.chooseAPrinterModelPreset}
+        </p>
         <div class="preset-grid">
           {#each printerPresets as preset (preset.id)}
             <button
@@ -344,18 +388,18 @@
     {/if}
 
     <label>
-      Printer name
+      {i18n.m.settings.printerWizard.printerName}
       <input
         bind:value={form.name}
         oninput={() => (nameTouched = true)}
         required
-        placeholder="Potting bench Zebra ZT230"
+        placeholder={i18n.m.settings.printerWizard.pottingBenchZebraZt230}
       />
     </label>
 
     <div class="field-grid">
       <label>
-        Printer language
+        {i18n.m.settings.printerWizard.printerLanguage}
         <select bind:value={form.language}>
           {#each languages as item (item.language)}
             <option value={item.language}>{item.label}</option>
@@ -363,32 +407,40 @@
         </select>
       </label>
       <label>
-        Print head resolution
+        {i18n.m.settings.printerWizard.printHeadResolution}
         <select bind:value={form.dotsPerInch}>
-          <option value={203}>203 dots an inch</option>
-          <option value={300}>300 dots an inch</option>
-          <option value={600}>600 dots an inch</option>
+          <option value={203}>
+            {i18n.m.settings.printerWizard.n203DotsAnInch}
+          </option>
+          <option value={300}>
+            {i18n.m.settings.printerWizard.n300DotsAnInch}
+          </option>
+          <option value={600}>
+            {i18n.m.settings.printerWizard.n600DotsAnInch}
+          </option>
         </select>
       </label>
     </div>
 
     <div class="field-grid">
       <label>
-        Print method
+        {i18n.m.settings.printerWizard.printMethod}
         <select
           value={form.printMethod ?? ""}
           onchange={(e) =>
             (form.printMethod =
               (e.currentTarget.value as PrinterPrintMethod) || null)}
         >
-          <option value="">Leave the printer's own setting</option>
+          <option value="">
+            {i18n.m.settings.printerAdjust.leaveThePrintersOwnSetting}
+          </option>
           {#each Object.entries(printMethodLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
         </select>
       </label>
       <label>
-        Max printable width (mm)
+        {i18n.m.settings.printerWizard.maxPrintableWidthMm}
         <input
           type="number"
           min="20"
@@ -398,15 +450,16 @@
         />
       </label>
     </div>
+    <p class="muted">
+      {i18n.m.settings.printerWizard.choosingAPresetAboveFillsIn}
+    </p>
   {:else if step === 1}
     <p class="muted">
-      Reserve a fixed IP address for the printer on your router so it never
-      changes. Most printers print their IP address when you hold the feed or
-      cancel button.
+      {i18n.m.settings.printerWizard.reserveAFixedIpAddressFor}
     </p>
     <div class="field-grid">
       <label>
-        IP address or network name
+        {i18n.m.settings.printerWizard.ipAddressOrNetworkName}
         <input
           bind:value={form.address}
           required
@@ -417,7 +470,7 @@
         />
       </label>
       <label>
-        Port
+        {i18n.m.settings.printerWizard.port}
         <input
           bind:value={form.port}
           type="number"
@@ -437,7 +490,9 @@
         onclick={checkConnection}
       >
         <Wifi size={16} aria-hidden="true" />
-        {pinging ? "Checking…" : "Check the printer (no label)"}
+        {pinging
+          ? i18n.m.settings.printerWizard.checking
+          : i18n.m.settings.printerWizard.checkThePrinterNoLabel}
       </button>
     </div>
 
@@ -456,7 +511,9 @@
                 form.dotsPerInch = pingResult!.detectedDpi!;
               }}
             >
-              Use {pingResult.detectedDpi} dots an inch
+              {i18n.t(i18n.m.settings.printerWizard.useDotsAnInch, {
+                detectedDpi: pingResult.detectedDpi,
+              })}
             </button>
           </div>
         {/if}
@@ -465,21 +522,23 @@
 
     <div class="field-grid">
       <label>
-        How it finds each label
+        {i18n.m.settings.printerAdjust.howItFindsEachLabel}
         <select
           value={form.mediaType ?? ""}
           onchange={(e) =>
             (form.mediaType =
               (e.currentTarget.value as PrinterMediaType) || null)}
         >
-          <option value="">Leave the printer's own setting</option>
+          <option value="">
+            {i18n.m.settings.printerAdjust.leaveThePrintersOwnSetting}
+          </option>
           {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
             <option {value}>{text}</option>
           {/each}
         </select>
       </label>
       <label>
-        Gap or mark size (mm)
+        {i18n.m.settings.labelRolls.gapOrMarkSizeMm}
         <input
           type="number"
           step="0.5"
@@ -489,14 +548,17 @@
         />
       </label>
     </div>
+    <p class="muted">
+      {i18n.m.settings.printerWizard.leaveTheGapAt2Mm}
+    </p>
   {:else}
     <label>
-      Roll currently loaded in this printer
+      {i18n.m.settings.printerWizard.rollCurrentlyLoadedInThisPrinter}
       <select
         value={form.loadedStockId ?? ""}
         onchange={(e) => applyLoadedStock(e.currentTarget.value)}
       >
-        <option value="">No roll chosen</option>
+        <option value="">{i18n.m.settings.printerWizard.noRollChosen}</option>
         {#each stocks as stock (stock.id)}
           <option value={stock.id}>
             {stock.name}
@@ -505,12 +567,13 @@
       </select>
     </label>
     <p class="muted">
-      The printer takes on the roll's own settings, such as darkness and speed.
-      You can choose another roll later under Adjust and test.
+      {i18n.m.settings.printerWizard.thePrinterTakesOnTheRolls}
     </p>
 
     <fieldset class="stack tight">
-      <legend class="field-label">Which labels print here</legend>
+      <legend class="field-label">
+        {i18n.m.settings.printerWizard.whichLabelsPrintHere}
+      </legend>
       <div class="tick-row">
         {#each visibleKinds as item (item.kind)}
           <label class="tick">
@@ -528,71 +591,69 @@
 
     <div class="field-grid">
       <label>
-        Darkness ({form.language === "Tspl" ? "0 to 15" : "0 to 30"}, leave
-        blank for the printer's own)
+        {form.language === "Tspl"
+          ? i18n.m.settings.printerWizard.darkness0To15LeaveBlank
+          : i18n.m.settings.printerWizard.darkness0To30LeaveBlank}
         <input
           type="number"
           min="0"
           max={form.language === "Tspl" ? 15 : 30}
           bind:value={form.darkness}
-          placeholder="20 for resin"
+          placeholder={i18n.m.settings.printerWizard.n20ForResin}
         />
       </label>
       <label>
-        Speed in inches a second, 1 to 12
+        {i18n.m.settings.labelRolls.speedInInchesASecond1}
         <input
           type="number"
           min="1"
           max="12"
           bind:value={form.speedIps}
-          placeholder="3 or 4 for resin"
+          placeholder={i18n.m.settings.printerWizard.n3Or4ForResin}
         />
       </label>
     </div>
+    <p class="muted">
+      {i18n.m.settings.printerWizard.darknessAndSpeedAreOptionalSo}
+    </p>
 
     {#if !editing}
       <div class="first-day">
-        <h3>On the first day</h3>
+        <h3>{i18n.m.settings.printerWizard.onTheFirstDay}</h3>
         <ol>
           <li>
-            Reserve the printer's address on your router, so it never changes.
+            {i18n.m.settings.printerWizard.reserveThePrintersAddressOnYour}
           </li>
           <li>
-            Load a full resin ribbon, ink side out, so labels last outdoors.
+            {i18n.m.settings.printerWizard.loadAFullResinRibbonInk}
           </li>
           <li>
-            Once it's saved here, open Adjust and test. Choose the roll,
-            calibrate the sensors and print the alignment ruler.
+            {i18n.m.settings.printerWizard.onceItsSavedHereOpenAdjust}
           </li>
           <li>
-            Print a sample and rub it with a wet thumb. If the ink smudges, try
-            a darkness sweep. Resin on a Zebra ZT230 is usually best at 18 to
-            22.
+            {i18n.m.settings.printerWizard.printASampleAndRubIt}
           </li>
         </ol>
       </div>
     {/if}
   {/if}
 
-  <div class="row wizard-actions">
-    {#if step > 0}
-      <button
-        type="button"
-        class="secondary"
-        onclick={() => moveStep(step - 1)}
-      >
-        Back
-      </button>
-    {/if}
-    {#if step < stepLabels.length - 1}
-      <button type="button" onclick={nextStep}>Continue</button>
-    {:else}
-      <button type="submit" disabled={saving}>
-        <Check size={16} aria-hidden="true" />
-        {saving ? "Saving…" : editing ? "Save changes" : "Save printer"}
-      </button>
-    {/if}
-  </div>
+  <FormFooter
+    primaryLabel={step < stepLabels.length - 1
+      ? i18n.m.common.continue
+      : saving
+        ? i18n.m.common.saving
+        : editing
+          ? i18n.m.settings.printerWizard.saveChanges
+          : i18n.m.settings.printerWizard.savePrinter}
+    primaryType={step < stepLabels.length - 1 ? "button" : "submit"}
+    primaryDisabled={step < stepLabels.length - 1 ? false : saving}
+    onPrimary={step < stepLabels.length - 1 ? nextStep : undefined}
+    backLabel={step > 0 ? i18n.m.common.back : ""}
+    onBack={step > 0 ? () => moveStep(step - 1) : undefined}
+    cancelLabel={i18n.m.common.cancel}
+    {onCancel}
+  />
 </form>
 
 <style>
@@ -636,7 +697,7 @@
 
   .preset-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: 0.6rem;
   }
 
@@ -664,9 +725,5 @@
   .preset-card span {
     font-size: 0.85rem;
     line-height: 1.35;
-  }
-
-  .wizard-actions {
-    justify-content: flex-end;
   }
 </style>

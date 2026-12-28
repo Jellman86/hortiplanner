@@ -2,10 +2,10 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Eye from "@lucide/svelte/icons/eye";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Lock from "@lucide/svelte/icons/lock";
-  import Plus from "@lucide/svelte/icons/plus";
   import {
     fieldLabels,
     inferStockForm,
@@ -19,6 +19,7 @@
     type LabelStyle,
   } from "../../lib/labels";
   import { stockFormLabels, type LabelStockDetails } from "../../lib/printing";
+  import { i18n } from "../../lib/i18n";
 
   let {
     kind,
@@ -80,7 +81,6 @@
     fieldOrder.filter((key) => reorderableFields.includes(key)),
   );
   const activeOrder = $derived(visibleOrder.filter((key) => fieldEnabled(key)));
-  const hiddenKeys = $derived(visibleOrder.filter((key) => !fieldEnabled(key)));
   const hasSafeZone = $derived(
     margins.left > 0 ||
       margins.right > 0 ||
@@ -110,16 +110,49 @@
   function sampleCopy(key: LabelFieldKey): string {
     switch (key) {
       case "plant":
-        return "Lavender 'Hidcote'";
+        return i18n.m.settings.labelCanvasEditor.lavenderHidcote;
       case "botanical":
-        return "Lavandula angustifolia";
+        return i18n.m.settings.labelCanvasEditor.lavandulaAngustifolia;
       case "care":
-        return "Full sun · Low water · Hardy (H5)";
+        return i18n.m.settings.labelCanvasEditor.fullSunLowWaterHardyH5;
       case "price":
         return "£4.50";
       case "nursery":
-        return nurseryName.trim() || "Croftview Nursery";
+        return (
+          nurseryName.trim() || i18n.m.settings.emailSettings.yourNurseryName
+        );
     }
+  }
+
+  // Scale text proportionally to the printable label height and chosen layout size.
+  const printableHeightMm = $derived(
+    Math.max(15, size.height - margins.top - margins.bottom),
+  );
+  const layoutScale = $derived(
+    style.layout === "Compact" ? 0.86 : style.layout === "Large" ? 1.15 : 1,
+  );
+  const baseTextPx = $derived(
+    Math.max(
+      11,
+      Math.min(
+        20,
+        (printableHeightMm / Math.max(2.4, totalEnabledLines * 1.15)) *
+          2.1 *
+          layoutScale,
+      ),
+    ),
+  );
+
+  function lineFontPx(key: LabelFieldKey): string {
+    const factor =
+      key === "plant"
+        ? 1.12
+        : key === "price"
+          ? 1.05
+          : key === "botanical"
+            ? 0.9
+            : 0.78;
+    return `${Math.max(10, Math.round(baseTextPx * factor * 10) / 10)}px`;
   }
 
   const leftPct = $derived(
@@ -148,11 +181,18 @@
   );
 
   const pictureWidth = $derived(
-    `min(100%, ${size.width * 3.2}mm, ${(24 * size.width) / Math.max(1, size.height)}rem)`,
+    i18n.t(i18n.m.settings.labelCanvasEditor.min100MmRem, {
+      width: size.width * 3.2,
+      value: (24 * size.width) / Math.max(1, size.height),
+    }),
   );
 </script>
 
-<div class="canvas-panel stack" role="group" aria-label="Preview">
+<div
+  class="canvas-panel stack"
+  role="group"
+  aria-label={i18n.m.settings.labelCanvasEditor.preview}
+>
   <div class="canvas-toolbar">
     <div>
       <strong class="canvas-title">
@@ -160,15 +200,13 @@
       </strong>
       <p class="muted canvas-sub">
         {#if canDrag}
-          Drag fields directly inside this {stockFormLabels[
-            stockForm
-          ].toLowerCase()}
-          to reorder them, or hide fields to open up space.
+          {i18n.t(i18n.m.settings.labelCanvasEditor.dragLinesOnThisOrUse, {
+            stockFormLabel: i18n.inSentence(stockFormLabels[stockForm]),
+          })}
         {:else if lockedNotice}
-          This layout is fixed by APHA rules, so Parts A to E stay clear and
-          separate.
+          {i18n.m.settings.labelCanvasEditor.thisLayoutIsFixedByApha}
         {:else}
-          This is how the label will look on the roll.
+          {i18n.m.settings.labelCanvasEditor.thisIsHowTheLabelWill}
         {/if}
       </p>
     </div>
@@ -177,7 +215,7 @@
       <div
         class="segmented two mode-switch"
         role="group"
-        aria-label="Preview mode"
+        aria-label={i18n.m.settings.labelCanvasEditor.previewMode}
       >
         <button
           type="button"
@@ -185,7 +223,7 @@
           aria-pressed={mode === "interactive"}
           onclick={() => (mode = "interactive")}
         >
-          Arrange the fields
+          {i18n.m.settings.labelCanvasEditor.arrangeTheFields}
         </button>
         <button
           type="button"
@@ -193,7 +231,7 @@
           aria-pressed={mode === "typst"}
           onclick={() => (mode = "typst")}
         >
-          Exact print preview
+          {i18n.m.settings.labelCanvasEditor.exactPrintPreview}
         </button>
       </div>
     {/if}
@@ -201,8 +239,7 @@
 
   {#if hasProblem}
     <p class="muted">
-      Choose a size and blank edges that leave at least 15 × 15 mm to preview
-      this label.
+      {i18n.m.settings.labelCanvasEditor.chooseASizeAndBlankEdges}
     </p>
   {:else if canDrag && mode === "interactive"}
     <div
@@ -213,9 +250,12 @@
     >
       <div class="stage-inner" style:max-width={stageMaxWidth}>
         <div class="stock-ruler-top" aria-hidden="true">
-          <span>0 mm</span>
+          <span>{i18n.m.settings.labelCanvasEditor.n0Mm}</span>
           <span class="ruler-label">
-            {size.width} × {size.height} mm · {stockFormLabels[stockForm]}
+            {i18n.t(i18n.m.settings.labels.mm, {
+              width: size.width,
+              height: size.height,
+            })} · {stockFormLabels[stockForm]}
           </span>
           <span>{size.width} mm</span>
         </div>
@@ -247,7 +287,11 @@
                 class="dead-zone dead-top"
                 style:min-height={`${Math.max(22, topPct * 1.8)}px`}
               >
-                <span>Safe ({margins.top} mm)</span>
+                <span>
+                  {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
+                    top: margins.top,
+                  })}
+                </span>
               </div>
             {/if}
 
@@ -258,7 +302,9 @@
                   style:flex={`0 0 ${Math.max(18, leftPct)}%`}
                 >
                   <span>
-                    {isStickIn ? "Soil tip" : "Safe"}
+                    {isStickIn
+                      ? i18n.m.settings.labelCanvasEditor.soilTip
+                      : i18n.m.settings.labelCanvasEditor.safe}
                     <br />
                     {margins.left} mm
                   </span>
@@ -268,26 +314,33 @@
               <div class="printable-area">
                 {#if kind === "BenchCard" && (style.showNurseryName || style.showLogo)}
                   <div class="fixed-band">
-                    <span class="fixed-tag">Header</span>
+                    <span class="fixed-tag">
+                      {i18n.m.settings.labelCanvasEditor.header}
+                    </span>
                     <span>
-                      {style.showLogo ? "[Logo] " : ""}
+                      {#if style.showLogo}{i18n.m.settings.labelCanvasEditor
+                          .logo}{/if}
                       {style.showNurseryName
-                        ? nurseryName.trim() || "Croftview Nursery"
+                        ? nurseryName.trim() ||
+                          i18n.m.settings.emailSettings.yourNurseryName
                         : ""}
                     </span>
                   </div>
                 {/if}
 
                 <ul
-                  class="visual-blocks"
+                  class="visual-lines"
                   class:slim-blocks={isStickIn ||
                     isLoopLock ||
                     size.height <= 30}
-                  aria-label="Draggable fields inside {labelTitle.toLowerCase()}"
+                  aria-label={i18n.t(
+                    i18n.m.settings.labelCanvasEditor.previewLinesInside,
+                    { labelTitle: i18n.inSentence(labelTitle) },
+                  )}
                 >
-                  {#each activeOrder as key, idx (key)}
+                  {#each activeOrder as key (key)}
                     <li
-                      class="visual-block block-{key}"
+                      class="visual-line block-{key}"
                       class:block-dragging={draggedKey === key}
                       class:block-over={overKey === key && draggedKey !== key}
                       draggable="true"
@@ -320,56 +373,24 @@
                         overKey = null;
                       }}
                     >
-                      <span class="block-grip" aria-hidden="true">
-                        <GripVertical size={14} />
+                      <span
+                        class="block-sample"
+                        style:font-size={lineFontPx(key)}
+                      >
+                        {sampleCopy(key)}
                       </span>
-                      <div class="block-preview">
-                        <span class="block-sample">{sampleCopy(key)}</span>
-                        {#if !isStickIn && !isLoopLock}
-                          <span class="block-role">{fieldLabels[key]}</span>
-                        {/if}
-                      </div>
-                      <div class="block-controls">
-                        {#if key !== "plant"}
-                          <button
-                            type="button"
-                            class="mini-tool"
-                            aria-label="Hide {fieldLabels[key]}"
-                            title="Hide {fieldLabels[key]} on this label"
-                            onclick={() => onToggleField(key, false)}
-                          >
-                            <EyeOff size={13} aria-hidden="true" />
-                          </button>
-                        {/if}
-                        <button
-                          type="button"
-                          class="mini-tool"
-                          disabled={idx === 0}
-                          aria-label="Move {fieldLabels[key]} up"
-                          onclick={() =>
-                            onReorder(moveField(visibleOrder, key, -1))}
-                        >
-                          <ArrowUp size={13} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          class="mini-tool"
-                          disabled={idx === activeOrder.length - 1}
-                          aria-label="Move {fieldLabels[key]} down"
-                          onclick={() =>
-                            onReorder(moveField(visibleOrder, key, 1))}
-                        >
-                          <ArrowDown size={13} aria-hidden="true" />
-                        </button>
-                      </div>
                     </li>
                   {/each}
                 </ul>
 
                 {#if kind === "BenchCard" && style.showPrice}
                   <div class="fixed-band fixed-prices">
-                    <span class="fixed-tag">Prices</span>
-                    <strong>9 cm £3.50 · 2 L £7.99</strong>
+                    <span class="fixed-tag">
+                      {i18n.m.settings.labelCanvasEditor.prices}
+                    </span>
+                    <strong>
+                      {i18n.m.settings.labelCanvasEditor.n9Cm350} · 2 L £7.99
+                    </strong>
                   </div>
                 {/if}
               </div>
@@ -380,7 +401,9 @@
                   style:flex={`0 0 ${Math.max(18, rightPct)}%`}
                 >
                   <span>
-                    {isStickIn ? "Soil tip" : "Safe"}
+                    {isStickIn
+                      ? i18n.m.settings.labelCanvasEditor.soilTip
+                      : i18n.m.settings.labelCanvasEditor.safe}
                     <br />
                     {margins.right} mm
                   </span>
@@ -393,28 +416,16 @@
                 class="dead-zone dead-bottom"
                 style:min-height={`${Math.max(22, bottomPct * 1.8)}px`}
               >
-                <span>Safe ({margins.bottom} mm)</span>
+                <span>
+                  {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
+                    top: margins.bottom,
+                  })}
+                </span>
               </div>
             {/if}
           </div>
         </div>
       </div>
-
-      {#if hiddenKeys.length > 0}
-        <div class="hidden-tray" role="group" aria-label="Hidden fields">
-          <span class="muted hidden-label">Hidden (tap to add back):</span>
-          {#each hiddenKeys as key (key)}
-            <button
-              type="button"
-              class="small-button"
-              onclick={() => onToggleField(key, true)}
-            >
-              <Plus size={13} aria-hidden="true" />
-              {fieldLabels[key]}
-            </button>
-          {/each}
-        </div>
-      {/if}
 
       <div class="stage-footer">
         <p
@@ -427,11 +438,113 @@
         {#if (margins.left > 0 || margins.right > 0) && onFlipTip}
           <button type="button" class="small-button" onclick={onFlipTip}>
             <ArrowLeftRight size={14} aria-hidden="true" />
-            Flip tip side ({tipSide === "left"
-              ? "left to right"
-              : "right to left"})
+            {tipSide === "left"
+              ? i18n.m.settings.labelCanvasEditor.flipTipSideLeftToRight
+              : i18n.m.settings.labelCanvasEditor.flipTipSideRightToLeft}
           </button>
         {/if}
+      </div>
+
+      <div class="field-order-section stack tight">
+        <p class="field-label" id="field-order-{kind}">
+          {i18n.m.settings.labelCanvasEditor.itemsOnThisLabelTopTo}
+        </p>
+        <ol class="field-order-list" aria-labelledby="field-order-{kind}">
+          {#each visibleOrder as key, idx (key)}
+            {@const enabled = fieldEnabled(key)}
+            <li
+              class="field-order-row"
+              class:row-hidden={!enabled}
+              class:block-dragging={draggedKey === key}
+              class:block-over={overKey === key && draggedKey !== key}
+              draggable="true"
+              ondragstart={(event) => {
+                draggedKey = key;
+                event.dataTransfer?.setData("text/plain", key);
+                if (event.dataTransfer) {
+                  event.dataTransfer.effectAllowed = "move";
+                }
+              }}
+              ondragover={(event) => {
+                event.preventDefault();
+                overKey = key;
+              }}
+              ondragleave={() => {
+                if (overKey === key) overKey = null;
+              }}
+              ondrop={(event) => {
+                event.preventDefault();
+                if (draggedKey && draggedKey !== key) {
+                  onReorder(reorderField(visibleOrder, draggedKey, key));
+                }
+                draggedKey = null;
+                overKey = null;
+              }}
+              ondragend={() => {
+                draggedKey = null;
+                overKey = null;
+              }}
+            >
+              <span class="block-grip" aria-hidden="true">
+                <GripVertical size={16} />
+              </span>
+              <div class="field-order-name">
+                <strong>{fieldLabels[key]}</strong>
+                <span class="muted">
+                  {enabled
+                    ? sampleCopy(key)
+                    : i18n.m.settings.labelCanvasEditor.hidden}
+                </span>
+              </div>
+              <div class="field-order-controls">
+                {#if key !== "plant"}
+                  <button
+                    type="button"
+                    class="secondary field-tool"
+                    aria-label={enabled
+                      ? i18n.t(i18n.m.settings.labelCanvasEditor.hide, {
+                          fieldLabel: fieldLabels[key],
+                        })
+                      : i18n.t(i18n.m.settings.labelCanvasEditor.show, {
+                          fieldLabel: fieldLabels[key],
+                        })}
+                    aria-pressed={enabled}
+                    onclick={() => onToggleField(key, !enabled)}
+                  >
+                    {#if enabled}
+                      <EyeOff size={16} aria-hidden="true" />
+                    {:else}
+                      <Eye size={16} aria-hidden="true" />
+                    {/if}
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  class="secondary field-tool"
+                  disabled={idx === 0}
+                  aria-label={i18n.t(i18n.m.settings.labelCanvasEditor.moveUp, {
+                    fieldLabel: fieldLabels[key],
+                  })}
+                  onclick={() => onReorder(moveField(visibleOrder, key, -1))}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="secondary field-tool"
+                  disabled={idx === visibleOrder.length - 1}
+                  aria-label={i18n.t(
+                    i18n.m.settings.labelCanvasEditor.moveDown,
+                    { fieldLabel: fieldLabels[key] },
+                  )}
+                  onclick={() => onReorder(moveField(visibleOrder, key, 1))}
+                >
+                  <ArrowDown size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ol>
       </div>
     </div>
   {:else}
@@ -446,7 +559,10 @@
         <div class="preview-frame" style:width={pictureWidth}>
           <img
             src={picture}
-            alt="A sample {labelTitle.toLowerCase()} as it will print"
+            alt={i18n.t(
+              i18n.m.settings.labelCanvasEditor.aSampleAsItWillPrint,
+              { labelTitle: i18n.inSentence(labelTitle) },
+            )}
           />
           {#if margins.right > 0}
             <div
@@ -454,7 +570,11 @@
               style:width={`${(margins.right / size.width) * 100}%`}
               aria-hidden="true"
             >
-              <span>Tip safe ({margins.right} mm)</span>
+              <span>
+                {i18n.t(i18n.m.settings.labelCanvasEditor.tipSafeMm, {
+                  right: margins.right,
+                })}
+              </span>
             </div>
           {/if}
           {#if margins.left > 0}
@@ -463,7 +583,11 @@
               style:width={`${(margins.left / size.width) * 100}%`}
               aria-hidden="true"
             >
-              <span>Safe ({margins.left} mm)</span>
+              <span>
+                {i18n.t(i18n.m.settings.labelCanvasEditor.safeMm, {
+                  top: margins.left,
+                })}
+              </span>
             </div>
           {/if}
           {#if margins.top > 0}
@@ -482,14 +606,16 @@
           {/if}
         </div>
         <figcaption class="muted">
-          Sample {labelTitle.toLowerCase()}, {sizeLabel(size)} (shown larger than
-          actual size).
+          {i18n.t(
+            i18n.m.settings.labelCanvasEditor.sampleShownLargerThanActualSize,
+            { labelTitle: i18n.inSentence(labelTitle), size: sizeLabel(size) },
+          )}
           {#if hasSafeZone}
-            Shaded edge stays blank for the soil tip.
+            {i18n.m.settings.labelCanvasEditor.shadedEdgeStaysBlankForThe}
           {/if}
         </figcaption>
       {:else}
-        <p class="muted">Drawing a sample…</p>
+        <p class="muted">{i18n.m.settings.labelCanvasEditor.drawingASample}</p>
       {/if}
     </figure>
   {/if}
@@ -728,169 +854,154 @@
     font-weight: 700;
   }
 
-  .visual-blocks {
+  .visual-lines {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.2rem;
   }
 
   .slim-blocks {
-    gap: 0.22rem;
+    gap: 0.12rem;
   }
 
-  .visual-block {
+  .visual-line {
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.38rem 0.5rem;
-    border-radius: 6px;
-    border: 1.5px solid #d7d4c8;
-    background: #fffefb;
+    align-items: baseline;
+    padding: 0.1rem 0.25rem;
+    border-radius: 4px;
+    border: 1px solid transparent;
     cursor: grab;
     transition:
       border-color 120ms ease,
       background 120ms ease;
   }
 
-  .slim-blocks .visual-block {
-    padding: 0.22rem 0.42rem;
+  .visual-line:hover {
+    border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
   }
 
-  .visual-block:hover {
-    border-color: var(--primary);
-    background: #f8fbf7;
-  }
-
-  .visual-block:active {
+  .visual-line:active {
     cursor: grabbing;
   }
 
-  .visual-block.block-dragging {
+  .block-dragging {
     opacity: 0.55;
   }
 
-  .visual-block.block-over {
+  .block-over {
     border-color: var(--accent);
     box-shadow: 0 -3px 0 0 var(--accent);
-    background: #edf6f5;
+    background: var(--accent-surface);
   }
 
   .block-grip {
-    color: #6b766a;
+    color: var(--muted);
     display: inline-flex;
     flex: none;
   }
 
-  .block-preview {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-    gap: 0.04rem;
-  }
-
   .block-sample {
     color: #111611;
-    line-height: 1.18;
+    line-height: 1.2;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 100%;
   }
 
   .block-plant .block-sample {
-    font-size: 1.08rem;
     font-weight: 800;
   }
 
   .block-botanical .block-sample {
     font-family: Georgia, serif;
     font-style: italic;
-    font-size: 0.92rem;
   }
 
   .block-care .block-sample {
-    font-size: 0.8rem;
     color: #2b352c;
   }
 
   .block-price .block-sample {
-    font-size: 1.05rem;
     font-weight: 800;
   }
 
   .block-nursery .block-sample {
-    font-size: 0.82rem;
     font-weight: 600;
     color: #2b352c;
   }
 
-  .slim-blocks .block-plant .block-sample {
-    font-size: 0.98rem;
+  .field-order-section {
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--line);
   }
 
-  .slim-blocks .block-price .block-sample {
-    font-size: 0.94rem;
+  .field-order-section .field-label {
+    margin: 0;
   }
 
-  .compact-size .block-plant .block-sample {
-    font-size: 0.94rem;
-  }
-
-  .large-size .block-plant .block-sample {
-    font-size: 1.24rem;
-  }
-
-  .block-role {
-    font-size: 0.7rem;
-    color: #647064;
-  }
-
-  .block-controls {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.18rem;
-    flex: none;
-  }
-
-  .mini-tool {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    min-width: 1.75rem;
-    min-height: 1.75rem;
+  .field-order-list {
+    list-style: none;
+    margin: 0;
     padding: 0;
-    border-radius: 5px;
-    border: 1px solid #d4d0c3;
-    background: #f5f2e9;
-    color: #18261c;
-    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
   }
 
-  .mini-tool:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: #e9efe7;
-  }
-
-  .mini-tool:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
-  .hidden-tray {
+  .field-order-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.5rem 0.65rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    cursor: grab;
   }
 
-  .hidden-label {
-    font-size: 0.82rem;
+  .field-order-row.row-hidden {
+    background: var(--surface-subtle);
+    border-style: dashed;
+  }
+
+  .field-order-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 10rem;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+
+  .field-order-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.84rem;
+    white-space: nowrap;
+  }
+
+  .field-order-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+    margin-left: auto;
+  }
+
+  .field-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
   }
 
   .stage-footer {

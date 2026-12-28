@@ -1,11 +1,15 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Plus from "@lucide/svelte/icons/plus";
   import PrinterIcon from "@lucide/svelte/icons/printer";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
     describePrints,
     forgetLabelStocks,
@@ -16,7 +20,14 @@
     type PrinterDetails,
   } from "../../lib/printing";
   import { attempt } from "../../lib/types";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
   import PrinterWizard from "./PrinterWizard.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let {
     onBack,
@@ -30,13 +41,18 @@
     onAdjust: (printerId: string) => void;
   } = $props();
 
+  const loader = createLoader(
+    i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+  );
   let list = $state<PrinterDetails[]>([]);
   let stocks = $state<LabelStockDetails[]>([]);
-  let loaded = $state(false);
   let problem = $state("");
   /** The printer being edited, "new" while one is set up, or null with the wizard closed. */
   let wizard = $state<PrinterDetails | "new" | null>(null);
+  let addButton = $state<HTMLButtonElement | null>(null);
   let wizardKey = $state(0);
+  let wizardSessionSeq = 0;
+  let activeWizardSession = 0;
   let saved = $state<{ id: string; message: string; isNew: boolean } | null>(
     null,
   );
@@ -48,31 +64,81 @@
 
   const kinds = $derived(kindsInUse());
 
-  async function load() {
-    const [printerRows, stockRows] = await Promise.all([
-      api.GET("/api/printers"),
-      api.GET("/api/label-stocks"),
-    ]);
-    list = printerRows.data ?? [];
-    stocks = stockRows.data ?? [];
-    loaded = true;
-    // Print buttons elsewhere ask again, now this may have changed.
-    forgetPrinters();
-    forgetLabelStocks();
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [printerRows, stockRows] = await Promise.all([
+          api.GET("/api/printers"),
+          api.GET("/api/label-stocks"),
+        ]);
+        list = expectLoaded(
+          printerRows,
+          i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+        );
+        stocks = expectLoaded(
+          stockRows,
+          i18n.m.settings.printers.printersCouldntBeLoadedJustNow,
+        );
+        // Print buttons elsewhere ask again, now this may have changed.
+        forgetPrinters();
+        forgetLabelStocks();
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, (message) => (problem = message)));
+  onMount(() => {
+    void load();
+    return onStepChange(() => {
+      const session = stepOf<number>("printerWizardSession");
+      if (session != null) {
+        if (activeWizardSession === 0 || session !== activeWizardSession) {
+          history.back();
+        }
+      } else if (wizard !== null) {
+        wizard = null;
+        activeWizardSession = 0;
+      }
+    });
+  });
 
   function openWizard(which: PrinterDetails | "new") {
+    activeWizardSession = ++wizardSessionSeq;
     wizard = which;
     wizardKey += 1;
     saved = null;
     routing = null;
+    pushSteps({
+      printerWizardSession: activeWizardSession,
+      printerStep: 0,
+      printerTrail: [0],
+    });
+  }
+
+  function closeWizard() {
+    const hadSession = stepOf<number>("printerWizardSession") != null;
+    const wasNew = wizard === "new";
+    wizard = null;
+    activeWizardSession = 0;
+    if (hadSession) {
+      replaceSteps({
+        printerWizardSession: null,
+        printerStep: null,
+        printerTrail: null,
+      });
+    }
+    if (wasNew) {
+      void tick().then(() => {
+        if (addButton?.isConnected && !addButton.hasAttribute("aria-hidden")) {
+          addButton.focus();
+        }
+      });
+    }
   }
 
   async function wizardSaved(message: string, id?: string) {
     const isNew = wizard === "new";
-    wizard = null;
+    closeWizard();
     await attempt(load, (said) => (problem = said));
     saved = id ? { id, message, isNew } : null;
   }
@@ -107,15 +173,19 @@
               kind: item.kind,
               ok: true,
               message: on
-                ? `Saved. These now print on ${printer.name}.`
-                : `Saved. These no longer print on ${printer.name}.`,
+                ? i18n.t(i18n.m.settings.printers.savedTheseNowPrintOn, {
+                    name: printer.name,
+                  })
+                : i18n.t(i18n.m.settings.printers.savedTheseNoLongerPrintOn, {
+                    name: printer.name,
+                  }),
             };
           } else {
             await load();
             routing = {
               kind: item.kind,
               ok: false,
-              message: "That change couldn't be saved. Please try again.",
+              message: i18n.m.settings.printers.thatChangeCouldntBeSavedPlease,
             };
           }
         },
@@ -131,24 +201,23 @@
 </script>
 
 <main class="stack page-wide">
-  <div class="title-row">
-    <h1>Printers</h1>
-    {#if wizard !== "new"}
-      <button type="button" class="set-up" onclick={() => openWizard("new")}>
-        <Plus size={16} aria-hidden="true" /> Set up a printer
-      </button>
-    {/if}
-  </div>
-  <p class="muted">
-    Labels can go straight to a label printer on your network. Any label can
-    still be opened as a PDF and printed from there.
-  </p>
+  <PageHeader
+    title={i18n.m.settings.printers.printers}
+    subtitle={i18n.m.settings.printers.labelsCanGoStraightToA}
+    actionLabel={!loader.failed ? i18n.m.settings.printers.setUpAPrinter : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={wizard !== null}
+    bind:actionEl={addButton}
+    onAction={() => openWizard("new")}
+  />
   <div class="row page-links">
     <button type="button" class="link-button" onclick={onLabelRolls}>
-      <ArrowRight size={16} aria-hidden="true" /> Go to Label rolls
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.printerAdjust.goToLabelRolls}
     </button>
     <button type="button" class="link-button" onclick={onLabels}>
-      <ArrowRight size={16} aria-hidden="true" /> Go to Labels
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.printers.goToLabels}
     </button>
   </div>
 
@@ -160,13 +229,20 @@
         {stocks}
         editing={wizard === "new" ? null : wizard}
         onSaved={wizardSaved}
-        onCancel={() => (wizard = null)}
+        onCancel={closeWizard}
       />
     {/key}
   {/if}
 
-  {#if list.length > 0}
-    <ul class="printer-list" aria-label="Your printers">
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.printers.loadingPrinters} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else if list.length > 0}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    <ul class="printer-list" aria-label={i18n.m.settings.printers.yourPrinters}>
       {#each list as printer (printer.id)}
         <li class="card">
           <div class="printer-row">
@@ -174,15 +250,20 @@
             <div class="printer-who">
               <h2>{printer.name}</h2>
               <span class="muted">
-                {printer.address}, port {printer.port}
+                {i18n.t(i18n.m.settings.printers.port, {
+                  address: printer.address,
+                  port: printer.port,
+                })}
               </span>
             </div>
             <div class="printer-what">
               <span>
                 {#if printer.loadedStock}
-                  Loaded with <strong>{printer.loadedStock.name}</strong>
+                  {#each i18n.parts( i18n.m.settings.printers.loadedWith, { name: printer.loadedStock.name } ) as part, index (index)}{#if part.key === "name"}<strong>
+                        {part.text}
+                      </strong>{:else}{part.text}{/if}{/each}
                 {:else}
-                  No roll is chosen for this printer yet.
+                  {i18n.m.settings.printers.noRollIsChosenForThis}
                 {/if}
               </span>
               <span class="muted">{describePrints(printer, kinds)}</span>
@@ -191,27 +272,38 @@
               <button
                 type="button"
                 class="secondary"
-                aria-label="Adjust and test {printer.name}"
+                aria-label={i18n.t(
+                  i18n.m.settings.printerAdjust.adjustAndTest,
+                  {
+                    name: printer.name,
+                  },
+                )}
                 onclick={() => onAdjust(printer.id)}
               >
-                <SlidersHorizontal size={16} aria-hidden="true" /> Adjust and test
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {i18n.m.settings.printers.adjustAndTest2}
               </button>
               <button
                 type="button"
                 class="secondary"
-                aria-label="Edit {printer.name}"
+                aria-label={i18n.t(i18n.m.settings.printers.edit, {
+                  name: printer.name,
+                })}
                 onclick={() => openWizard(printer)}
               >
-                <Pencil size={16} aria-hidden="true" /> Edit
+                <Pencil size={16} aria-hidden="true" />
+                {i18n.m.common.edit}
               </button>
             </div>
           </div>
           {#if saved?.id === printer.id}
             <p class="card done" role="status">
               <span>
-                {saved.message}{saved.isNew
-                  ? " Next, choose Adjust and test to check it and line up the labels."
-                  : ""}
+                {saved.isNew
+                  ? i18n.t(i18n.m.settings.printers.nextChooseAdjustAndTestTo, {
+                      message: saved.message,
+                    })
+                  : `${saved.message}`}
               </span>
             </p>
           {/if}
@@ -221,17 +313,18 @@
 
     <section class="stack routing" aria-labelledby="routing-title">
       <div>
-        <h2 id="routing-title">Which printer prints each label</h2>
+        <h2 id="routing-title">
+          {i18n.m.settings.printers.whichPrinterPrintsEachLabel}
+        </h2>
         <p class="muted">
-          Tick more than one printer to be asked which to use. A label with no
-          ticks opens as a PDF.
+          {i18n.m.settings.printers.tickMoreThanOnePrinterTo}
         </p>
       </div>
       <div class="table-wrap">
         <table class="data-table" aria-labelledby="routing-title">
           <thead>
             <tr>
-              <th scope="col">Label</th>
+              <th scope="col">{i18n.m.settings.printers.label}</th>
               {#each list as printer (printer.id)}
                 <th scope="col" class="pick">{printer.name}</th>
               {/each}
@@ -243,7 +336,9 @@
                 <th scope="row">
                   {item.label}
                   {#if printsOn(item.kind).length === 0}
-                    <span class="muted">Opens as a PDF</span>
+                    <span class="muted">
+                      {i18n.m.settings.printers.opensAsAPdf}
+                    </span>
                   {/if}
                   {#if routing?.kind === item.kind}
                     <span
@@ -259,7 +354,10 @@
                     <label class="pick-box">
                       <input
                         type="checkbox"
-                        aria-label="Print {item.label.toLowerCase()} on {printer.name}"
+                        aria-label={i18n.t(i18n.m.settings.printers.printOn, {
+                          item: i18n.inSentence(item.label),
+                          name: printer.name,
+                        })}
                         checked={printer.labels.includes(item.kind)}
                         onchange={(event) =>
                           tickKind(printer, item, event.currentTarget.checked)}
@@ -273,21 +371,18 @@
         </table>
       </div>
     </section>
-  {:else if loaded && !wizard}
+  {:else if loader.loaded && !wizard}
     <p class="note-empty muted">
-      You haven't set up a label printer yet, so every label opens as a PDF.
-      Choose Set up a printer to be taken through it in three steps.
+      {i18n.m.settings.printers.youHaventSetUpALabel}
     </p>
   {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
-  .set-up {
-    flex: none;
-  }
-
   .page-links {
     flex-wrap: wrap;
   }

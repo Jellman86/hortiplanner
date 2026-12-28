@@ -1,51 +1,58 @@
+import { stageLabel } from "./production";
+import { scoreOf } from "./search";
 import type { Schemas } from "./types";
+import { plantName } from "./work";
 
 type Container = Schemas["ContainerResponse"];
 
-const wordsIn = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-
 /**
- * Trays whose plant, variety, place, tray code or batch code have a word starting with each word typed, so they can be opened
- * without a label. Closer matches first: a code or plant name that starts with what was typed.
+ * Uses the same matching rules as Search in the top bar: label and batch codes (including "15", "C15",
+ * "tray 15"), common names, varieties, botanical names, places, pot sizes, stages and single-letter typos.
  */
 export function findTrays(containers: Container[], query: string): Container[] {
-  const words = wordsIn(query);
-
-  if (words.length === 0) {
+  if (!query.trim()) {
     return [];
   }
 
-  const text = (container: Container) =>
-    [
-      container.labelCode,
-      container.locationName ?? "",
-      container.potSizeName ?? "",
-      ...container.contents.flatMap((line) => [
-        line.commonName,
-        line.variety ?? "",
-        line.traceabilityCode,
-      ]),
-    ].join(" ");
-
-  const startsWell = (container: Container) =>
-    [
-      container.labelCode,
-      ...container.contents.map((line) => line.commonName),
-    ].some((name) => name.toLowerCase().startsWith(words[0]));
-
   return containers
-    .filter((container) => {
-      // Each typed word must begin a word of the tray's, so a single letter doesn't match everything.
-      const known = wordsIn(text(container));
-      return words.every((word) => known.some((each) => each.startsWith(word)));
+    .map((container) => {
+      const names = [
+        ...new Set(
+          container.contents.map((line) =>
+            plantName(line.commonName, line.variety),
+          ),
+        ),
+      ].join(" ");
+      const botanicals = container.contents
+        .map((line) => line.botanicalName ?? "")
+        .filter(Boolean);
+      const batchCodes = [
+        ...new Set(container.contents.map((line) => line.traceabilityCode)),
+      ];
+      const own = scoreOf(query, {
+        codes: [container.labelCode],
+        name: names,
+        other: [
+          ...botanicals,
+          container.locationName ?? "",
+          container.potSizeName ?? "",
+          container.stage ? stageLabel(container.stage) : "",
+        ],
+      });
+      const batchScore = Math.max(
+        0,
+        ...batchCodes.map((code) => {
+          const hit = scoreOf(query, { codes: [code], name: "" });
+          return hit > 0 ? hit - 50 : 0;
+        }),
+      );
+      return { container, score: Math.max(own, batchScore) };
     })
+    .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>
-        Number(startsWell(b)) - Number(startsWell(a)) ||
-        a.labelCode.localeCompare(b.labelCode),
-    );
+        b.score - a.score ||
+        a.container.labelCode.localeCompare(b.container.labelCode),
+    )
+    .map((entry) => entry.container);
 }

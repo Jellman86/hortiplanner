@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Reminders;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -21,8 +22,10 @@ internal static class EmailEndpoints
 
         app.MapPut("/api/settings/email", SaveSettingsAsync)
             .RequireAuthorization(AccountServices.OwnerPolicy)
+            .AddEndpointFilter<PersonalCredentialFilter>()
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<EmailActionProblem>(StatusCodes.Status400BadRequest);
+            .Produces<EmailActionProblem>(StatusCodes.Status400BadRequest)
+            .Produces<CredentialCheckRefused>(StatusCodes.Status403Forbidden);
 
         app.MapPost("/api/settings/email/test", SendTestEmailAsync)
             .RequireAuthorization(AccountServices.OwnerPolicy)
@@ -64,7 +67,7 @@ internal static class EmailEndpoints
                 delivery.Recipients,
                 delivery.Subject,
                 delivery.Status,
-                delivery.ErrorSummary,
+                ServerText.InCurrentLanguage("emailFailure.", delivery.ErrorSummary),
                 delivery.SentAt))
             .ToListAsync(cancellationToken);
 
@@ -107,10 +110,33 @@ internal static class EmailEndpoints
         var (parsed, error) = ValidateSettingsRequest(request);
         if (error is not null || parsed is null)
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, error ?? "Those email settings do not look right.");
+            return ProblemResult(StatusCodes.Status400BadRequest, error ?? ServerText.Say("email.settingsWrong"));
         }
 
         var settings = await RowAsync(db, cancellationToken);
+        var previousHost = Clean(settings.EmailSmtpHost);
+        var previousUsername = Clean(settings.EmailSmtpUsername);
+        var previousSecurity = EmailAddressValidator.NormalizeSecurity(settings.EmailSmtpSecurity) ?? "StartTls";
+        var hasSavedPassword = !string.IsNullOrEmpty(settings.EmailSmtpPassword);
+        var hostChanged = !string.Equals(previousHost, parsed.Host, StringComparison.OrdinalIgnoreCase);
+        var usernameChanged = !string.Equals(previousUsername, parsed.Username, StringComparison.Ordinal);
+        var droppedEncryption = !string.Equals(previousSecurity, "None", StringComparison.Ordinal)
+            && string.Equals(parsed.Security, "None", StringComparison.Ordinal);
+
+        if (hasSavedPassword && !request.ClearPassword && string.IsNullOrEmpty(request.SmtpPassword))
+        {
+            if (parsed.Host is null)
+            {
+                settings.EmailSmtpPassword = null;
+            }
+            else if (hostChanged || usernameChanged || droppedEncryption)
+            {
+                return ProblemResult(
+                    StatusCodes.Status400BadRequest,
+                    ServerText.Say("email.passwordAgain"));
+            }
+        }
+
         settings.EmailSmtpHost = parsed.Host;
         settings.EmailSmtpPort = parsed.Host is null && request.SmtpPort is null ? null : request.SmtpPort ?? 587;
         settings.EmailSmtpSecurity = parsed.Security;
@@ -139,24 +165,24 @@ internal static class EmailEndpoints
         var host = Clean(request.SmtpHost);
         if (host is { Length: > 255 })
         {
-            return (null, "The SMTP server host name is too long.");
+            return (null, ServerText.Say("email.hostTooLong"));
         }
 
         if (request.SmtpPort is { } port && port is < 1 or > 65535)
         {
-            return (null, "The SMTP port must be between 1 and 65535.");
+            return (null, ServerText.Say("email.portRange"));
         }
 
         var security = EmailAddressValidator.NormalizeSecurity(request.SmtpSecurity);
         if (security is null)
         {
-            return (null, "Choose StartTls, SslOnConnect or None for SMTP security.");
+            return (null, ServerText.Say("email.security"));
         }
 
         var username = Clean(request.SmtpUsername);
         if (username is { Length: > 255 })
         {
-            return (null, "The SMTP username is too long.");
+            return (null, ServerText.Say("email.usernameTooLong"));
         }
 
         var (normalizedFrom, fromError) = ValidateOptionalFromAddress(request.FromAddress);
@@ -168,13 +194,13 @@ internal static class EmailEndpoints
         var fromName = Clean(request.FromName);
         if (fromName is { Length: > 120 })
         {
-            return (null, "The sender name must be 120 characters or fewer.");
+            return (null, ServerText.Say("email.senderNameTooLong"));
         }
 
         var frequency = EmailAddressValidator.NormalizeFrequency(request.DigestFrequency);
         if (frequency is null)
         {
-            return (null, "Choose Daily or Weekly for the digest schedule.");
+            return (null, ServerText.Say("email.frequency"));
         }
 
         var (joinedDigest, digestError) = ValidateDigestRecipients(request.DigestRecipients, request.DigestEnabled);
@@ -196,7 +222,7 @@ internal static class EmailEndpoints
 
         return EmailAddressValidator.TryNormalizeAddress(fromAddress, out var validFrom)
             ? (validFrom, null)
-            : (null, "Enter a valid sender email address.");
+            : (null, ServerText.Say("email.senderAddress"));
     }
 
     private static (string? Joined, string? Error) ValidateDigestRecipients(string? raw, bool digestEnabled)
@@ -204,22 +230,22 @@ internal static class EmailEndpoints
         var (recipients, invalid) = EmailAddressValidator.ParseRecipientList(raw);
         if (invalid.Count > 0)
         {
-            return (null, $"These digest email addresses do not look right: {string.Join(", ", invalid)}.");
+            return (null, ServerText.Say("email.digestAddressesWrong", ("addresses", string.Join(", ", invalid))));
         }
 
         if (recipients.Count > EmailAddressValidator.MaxRecipients)
         {
-            return (null, $"List at most {EmailAddressValidator.MaxRecipients} digest recipient email addresses.");
+            return (null, ServerText.SayCount("email.digestMost", EmailAddressValidator.MaxRecipients));
         }
 
         if (digestEnabled && recipients.Count == 0)
         {
-            return (null, "Add at least one recipient email address before turning on scheduled digests.");
+            return (null, ServerText.Say("email.digestNeedsRecipient"));
         }
 
         var joined = recipients.Count == 0 ? null : string.Join(", ", recipients);
         return joined is { Length: > 1000 }
-            ? (null, "The digest recipient list is too long.")
+            ? (null, ServerText.Say("email.digestListTooLong"))
             : (joined, null);
     }
 
@@ -233,7 +259,7 @@ internal static class EmailEndpoints
     {
         if (!EmailAddressValidator.TryNormalizeAddress(request.To, out var recipient))
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, "Enter a valid email address for the test message.");
+            return ProblemResult(StatusCodes.Status400BadRequest, ServerText.Say("email.testAddress"));
         }
 
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
@@ -253,7 +279,7 @@ internal static class EmailEndpoints
 
         return result.Succeeded
             ? TypedResults.Ok(new EmailSentResponse(delivery.Id, delivery.SentAt, [recipient], delivery.Subject, ActionCount: 0))
-            : ProblemResult(StatusCodes.Status502BadGateway, result.ErrorSummary ?? "Could not send the test email.");
+            : ProblemResult(StatusCodes.Status502BadGateway, ServerText.InCurrentLanguage("emailFailure.", result.ErrorSummary) ?? ServerText.Say("email.testFailed"));
     }
 
     private static async Task<IResult> SendInspectionReadinessEmailAsync(
@@ -268,7 +294,7 @@ internal static class EmailEndpoints
         var (recipients, recipientName, note, error) = ValidateInspectionRequest(request);
         if (error is not null || recipients is null)
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, error ?? "Check the email recipient details.");
+            return ProblemResult(StatusCodes.Status400BadRequest, error ?? ServerText.Say("email.checkRecipients"));
         }
 
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
@@ -300,7 +326,7 @@ internal static class EmailEndpoints
 
         return result.Succeeded
             ? TypedResults.Ok(new EmailSentResponse(delivery.Id, delivery.SentAt, recipients, delivery.Subject, actionCount))
-            : ProblemResult(StatusCodes.Status502BadGateway, result.ErrorSummary ?? "Could not send the checklist email.");
+            : ProblemResult(StatusCodes.Status502BadGateway, ServerText.InCurrentLanguage("emailFailure.", result.ErrorSummary) ?? ServerText.Say("email.checklistFailed"));
     }
 
     private static (List<string>? Recipients, string? RecipientName, string? Note, string? Error) ValidateInspectionRequest(
@@ -309,29 +335,29 @@ internal static class EmailEndpoints
         var (recipients, invalid) = EmailAddressValidator.ParseRecipients(request.Recipients);
         if (invalid.Count > 0)
         {
-            return (null, null, null, $"These email addresses do not look right: {string.Join(", ", invalid)}.");
+            return (null, null, null, ServerText.Say("email.addressesWrong", ("addresses", string.Join(", ", invalid))));
         }
 
         if (recipients.Count == 0)
         {
-            return (null, null, null, "Add at least one recipient email address.");
+            return (null, null, null, ServerText.Say("email.needsRecipient"));
         }
 
         if (recipients.Count > EmailAddressValidator.MaxRecipients)
         {
-            return (null, null, null, $"Send to at most {EmailAddressValidator.MaxRecipients} email addresses at once.");
+            return (null, null, null, ServerText.SayCount("email.sendMost", EmailAddressValidator.MaxRecipients));
         }
 
         var note = Clean(request.Note);
         if (note is { Length: > 1000 })
         {
-            return (null, null, null, "Keep the personal note under 1,000 characters.");
+            return (null, null, null, ServerText.Say("email.noteTooLong"));
         }
 
         var recipientName = Clean(request.RecipientName);
         if (recipientName is { Length: > 120 })
         {
-            return (null, null, null, "Keep the recipient name under 120 characters.");
+            return (null, null, null, ServerText.Say("email.recipientNameTooLong"));
         }
 
         return (recipients, recipientName, note, null);
@@ -360,17 +386,17 @@ internal static class EmailEndpoints
 
         if (invalid.Count > 0)
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, $"These email addresses do not look right: {string.Join(", ", invalid)}.");
+            return ProblemResult(StatusCodes.Status400BadRequest, ServerText.Say("email.addressesWrong", ("addresses", string.Join(", ", invalid))));
         }
 
         if (recipients.Count == 0)
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, "Add at least one digest recipient email address first.");
+            return ProblemResult(StatusCodes.Status400BadRequest, ServerText.Say("email.digestRecipientFirst"));
         }
 
         if (recipients.Count > EmailAddressValidator.MaxRecipients)
         {
-            return ProblemResult(StatusCodes.Status400BadRequest, $"Send to at most {EmailAddressValidator.MaxRecipients} email addresses at once.");
+            return ProblemResult(StatusCodes.Status400BadRequest, ServerText.SayCount("email.sendMost", EmailAddressValidator.MaxRecipients));
         }
 
         var alerts = await AlertEndpoints.ListAsync(db, store, clock, forOwner: true, cancellationToken);
@@ -395,7 +421,7 @@ internal static class EmailEndpoints
                 recipients,
                 delivery.Subject,
                 alerts.Count + report.ActionNeededCount + report.AttentionCount))
-            : ProblemResult(StatusCodes.Status502BadGateway, result.ErrorSummary ?? "Could not send the alert digest.");
+            : ProblemResult(StatusCodes.Status502BadGateway, ServerText.InCurrentLanguage("emailFailure.", result.ErrorSummary) ?? ServerText.Say("email.digestFailed"));
     }
 
     internal static EmailDelivery NewDelivery(
@@ -420,12 +446,12 @@ internal static class EmailEndpoints
     {
         if (config.DisabledByEnvironment)
         {
-            return ProblemResult(StatusCodes.Status409Conflict, "Sending email is turned off on this server.");
+            return ProblemResult(StatusCodes.Status409Conflict, ServerText.Say("emailFailure.turnedOff"));
         }
 
         if (!config.Configured)
         {
-            return ProblemResult(StatusCodes.Status409Conflict, "Outgoing email is not set up yet. Add your mail server details under Settings, Email & alerts.");
+            return ProblemResult(StatusCodes.Status409Conflict, ServerText.Say("email.notSetUp"));
         }
 
         return null;

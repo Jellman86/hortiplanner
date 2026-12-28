@@ -1,10 +1,13 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { helpCopy } from "../../lib/helpCopy";
   import {
     describeStock,
@@ -24,8 +27,16 @@
     type StockPreset,
   } from "../../lib/printing";
   import { attempt } from "../../lib/types";
-  import HelpTip from "../HelpTip.svelte";
+  import {
+    onStepChange,
+    pushSteps,
+    replaceSteps,
+    stepOf,
+  } from "../../lib/steps";
+  import FormFooter from "../FormFooter.svelte";
+  import PageHeader from "../PageHeader.svelte";
   import RollShape from "./RollShape.svelte";
+  import { formatList, i18n } from "../../lib/i18n";
 
   let { onBack, onPrinters }: { onBack: () => void; onPrinters: () => void } =
     $props();
@@ -49,16 +60,22 @@
     notes: "",
   });
 
+  const loader = createLoader(
+    i18n.m.settings.labelRolls.labelRollsCouldntBeLoadedJust,
+  );
   let stocks = $state<LabelStockDetails[]>([]);
   let printers = $state<PrinterDetails[]>([]);
-  let loaded = $state(false);
   let problem = $state("");
   /** The roll being changed, "new" for one being added, or null with no form open. */
   let open = $state<string | null>(null);
+  let addButton = $state<HTMLButtonElement | null>(null);
   let form = $state<LabelStockRequest>(blankStock());
   let presetId = $state<string | null>(null);
+  let moreOpen = $state(false);
   let formProblem = $state("");
   let busy = $state(false);
+  let formSessionSeq = 0;
+  let activeFormSession = 0;
   /** What just happened, shown where it happened: beside a roll, or in the place of one that has gone. */
   let said = $state<{
     ok: boolean;
@@ -69,20 +86,47 @@
 
   const presets = $derived(presetsToAdd(stocks));
 
-  async function load() {
-    const [stockRows, printerRows] = await Promise.all([
-      api.GET("/api/label-stocks"),
-      api.GET("/api/printers"),
-    ]);
-    stocks = stockRows.data ?? [];
-    printers = printerRows.data ?? [];
-    loaded = true;
-    // A roll's name and size show wherever labels are printed.
-    forgetLabelStocks();
-    forgetPrinters();
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [stockRows, printerRows] = await Promise.all([
+          api.GET("/api/label-stocks"),
+          api.GET("/api/printers"),
+        ]);
+        stocks = expectLoaded(
+          stockRows,
+          i18n.m.settings.labelRolls.labelRollsCouldntBeLoadedJust,
+        );
+        printers = expectLoaded(
+          printerRows,
+          i18n.m.settings.labelRolls.labelRollsCouldntBeLoadedJust,
+        );
+        // A roll's name and size show wherever labels are printed.
+        forgetLabelStocks();
+        forgetPrinters();
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, (message) => (problem = message)));
+  onMount(() => {
+    void load();
+    return onStepChange(() => {
+      const nextOpen = stepOf<string>("labelRollOpen");
+      const session = stepOf<number>("labelRollSession");
+      if (nextOpen) {
+        if (activeFormSession > 0 && session === activeFormSession) {
+          open = nextOpen;
+        } else {
+          history.back();
+        }
+      } else if (open !== null) {
+        open = null;
+        activeFormSession = 0;
+        formProblem = "";
+      }
+    });
+  });
 
   async function showForm() {
     formProblem = "";
@@ -96,14 +140,36 @@
     heading?.focus({ preventScroll: true });
   }
 
+  function closeForm() {
+    const hadSession = stepOf<number>("labelRollSession") != null;
+    const wasNew = open === "new";
+    open = null;
+    activeFormSession = 0;
+    formProblem = "";
+    if (hadSession) {
+      replaceSteps({ labelRollOpen: null, labelRollSession: null });
+    }
+    if (wasNew) {
+      void tick().then(() => {
+        if (addButton?.isConnected && !addButton.hasAttribute("aria-hidden")) {
+          addButton.focus();
+        }
+      });
+    }
+  }
+
   function startNew() {
+    activeFormSession = ++formSessionSeq;
     open = "new";
     presetId = null;
     form = blankStock();
+    moreOpen = false;
+    pushSteps({ labelRollOpen: "new", labelRollSession: activeFormSession });
     void showForm();
   }
 
   function startEdit(stock: LabelStockDetails) {
+    activeFormSession = ++formSessionSeq;
     open = stock.id;
     presetId = null;
     form = {
@@ -111,6 +177,16 @@
       ribbonNote: stock.ribbonNote ?? "",
       notes: stock.notes ?? "",
     };
+    // What this roll already says about itself is on show, not folded away.
+    moreOpen =
+      Boolean(stock.ribbonNote) ||
+      stock.darkness != null ||
+      stock.speedIps != null ||
+      stock.coreMm != null;
+    pushSteps({
+      labelRollOpen: stock.id,
+      labelRollSession: activeFormSession,
+    });
     void showForm();
   }
 
@@ -158,19 +234,23 @@
         }
 
         if (response.ok) {
-          open = null;
+          closeForm();
           await load();
           await sayBeside(
             id,
             editing
-              ? `The changes to ${body.name} are saved.`
-              : `${body.name} is added. Choose it on the printer's Adjust and test page when you load it.`,
+              ? i18n.t(i18n.m.settings.labelRolls.theChangesToAreSaved, {
+                  name: body.name,
+                })
+              : i18n.t(i18n.m.settings.labelRolls.isAddedChooseItOnThe, {
+                  name: body.name,
+                }),
           );
         } else {
           formProblem =
             response.status === 409
-              ? "You already have a roll with that name. Please choose another."
-              : "Please check the sizes. Width and height can be 15 to 300 mm, and the blank edges must leave at least 15 × 15 mm to print on.";
+              ? i18n.m.settings.labelRolls.youAlreadyHaveARollWith
+              : i18n.m.settings.labelRolls.pleaseCheckTheSizesWidthAnd;
         }
       },
       (message) => (formProblem = message),
@@ -192,8 +272,11 @@
     if (
       !confirm(
         holders
-          ? `Remove ${stock.name}? ${holders} will then have no roll chosen.`
-          : `Remove ${stock.name}?`,
+          ? i18n.t(i18n.m.settings.labelRolls.removeWillThenHaveNoRoll, {
+              name: stock.name,
+              holders,
+            })
+          : i18n.t(i18n.m.settings.labelRolls.remove, { name: stock.name }),
       )
     ) {
       return;
@@ -207,11 +290,20 @@
         });
         if (response.ok) {
           await load();
-          said = { ok: true, message: `${stock.name} is removed.`, index };
+          said = {
+            ok: true,
+            message: i18n.t(i18n.m.settings.labelRolls.isRemoved, {
+              name: stock.name,
+            }),
+            index,
+          };
         } else {
           said = {
             ok: false,
-            message: `${stock.name} couldn't be removed. Please try again.`,
+            message: i18n.t(
+              i18n.m.settings.labelRolls.couldntBeRemovedPleaseTryAgain,
+              { name: stock.name },
+            ),
             id: stock.id,
           };
         }
@@ -224,18 +316,25 @@
   }
 
   const loadedIn = (stockId: string) =>
-    new Intl.ListFormat("en-GB", { type: "conjunction" }).format(
+    formatList(
       printers
         .filter((printer) => printer.loadedStockId === stockId)
         .map((printer) => printer.name),
+      i18n.locale,
     );
 
   const details = (stock: LabelStockDetails) =>
     [
-      numberOrNull(stock.darkness) !== null && `Darkness ${stock.darkness}`,
+      numberOrNull(stock.darkness) !== null &&
+        i18n.t(i18n.m.settings.labelRolls.darkness, {
+          darkness: stock.darkness,
+        }),
       numberOrNull(stock.speedIps) !== null &&
-        `Speed ${stock.speedIps} inches a second`,
-      numberOrNull(stock.coreMm) !== null && `${stock.coreMm} mm core`,
+        i18n.t(i18n.m.settings.labelRolls.speedInchesASecond, {
+          speedIps: stock.speedIps,
+        }),
+      numberOrNull(stock.coreMm) !== null &&
+        i18n.t(i18n.m.settings.labelRolls.mmCore, { coreMm: stock.coreMm }),
       stock.ribbonNote,
     ]
       .filter(Boolean)
@@ -256,17 +355,18 @@
 {#snippet rollForm(name: string)}
   <form class="form-card stack roll-form" onsubmit={save}>
     <h2 class="form-heading" id="roll-form-heading" tabindex="-1">
-      {name ? `Change ${name}` : "Add a roll"}
+      {name
+        ? i18n.t(i18n.m.settings.labelRolls.change, { name })
+        : i18n.m.settings.labelRolls.addARoll}
     </h2>
 
     {#if !name && presets.length > 0}
       <div class="stack tight">
         <p class="field-label" id="roll-presets">
-          Start from a roll we already know
+          {i18n.m.settings.labelRolls.startFromARollWeAlready}
         </p>
         <p class="muted">
-          Choosing one fills in the form below. You can change anything before
-          you add it.
+          {i18n.m.settings.labelRolls.choosingOneFillsInTheForm}
         </p>
         <div class="preset-list" role="group" aria-labelledby="roll-presets">
           {#each presets as preset (preset.id)}
@@ -289,16 +389,16 @@
 
     <div class="field-grid">
       <label>
-        Roll name
+        {i18n.m.settings.labelRolls.rollName}
         <input
           bind:value={form.name}
           required
           maxlength="120"
-          placeholder="Bluepoint 98 × 25 mm stick-in tags"
+          placeholder={i18n.m.settings.printing.bluepoint9825MmStickIn}
         />
       </label>
       <label>
-        Label shape
+        {i18n.m.settings.labelRolls.labelShape}
         <select
           value={form.form}
           onchange={(e) =>
@@ -310,7 +410,7 @@
         </select>
       </label>
       <label>
-        Width across the roll (mm)
+        {i18n.m.settings.labelRolls.widthAcrossTheRollMm}
         <input
           type="number"
           min="15"
@@ -321,7 +421,7 @@
         />
       </label>
       <label>
-        Height along the roll (mm)
+        {i18n.m.settings.labelRolls.heightAlongTheRollMm}
         <input
           type="number"
           min="15"
@@ -334,14 +434,15 @@
     </div>
 
     <fieldset class="stack tight">
-      <legend class="field-label">Edges to leave blank (mm)</legend>
+      <legend class="field-label">
+        {i18n.m.settings.labelRolls.edgesToLeaveBlankMm}
+      </legend>
       <p class="muted">
-        A stick-in tag needs its pointed end left blank, so the name and price
-        stay above the compost. That's 25 mm on a Bluepoint 98 × 25 mm tag.
+        {i18n.m.settings.labelRolls.aStickInTagNeedsIts}
       </p>
       <div class="edge-grid">
         <label>
-          Left
+          {i18n.m.settings.labelRolls.left}
           <input
             type="number"
             min="0"
@@ -351,7 +452,7 @@
           />
         </label>
         <label>
-          Right
+          {i18n.m.settings.labelRolls.right}
           <input
             type="number"
             min="0"
@@ -361,7 +462,7 @@
           />
         </label>
         <label>
-          Top
+          {i18n.m.settings.labelRolls.top}
           <input
             type="number"
             min="0"
@@ -371,7 +472,7 @@
           />
         </label>
         <label>
-          Bottom
+          {i18n.m.settings.labelRolls.bottom}
           <input
             type="number"
             min="0"
@@ -385,9 +486,9 @@
 
     <div class="field-grid">
       <label>
-        How the printer finds each label
+        {i18n.m.settings.labelRolls.howThePrinterFindsEachLabel}
         <select
-          value={form.mediaType ?? "Gap"}
+          value={form.mediaType ?? i18n.m.settings.labelRolls.gap}
           onchange={(e) =>
             (form.mediaType = e.currentTarget.value as PrinterMediaType)}
         >
@@ -397,7 +498,7 @@
         </select>
       </label>
       <label>
-        Gap or mark size (mm)
+        {i18n.m.settings.labelRolls.gapOrMarkSizeMm}
         <input
           type="number"
           step="0.5"
@@ -407,7 +508,7 @@
         />
       </label>
       <label>
-        Print method
+        {i18n.m.settings.labelRolls.printMethod}
         <select
           value={form.printMethod ?? "ThermalTransfer"}
           onchange={(e) =>
@@ -418,153 +519,190 @@
           {/each}
         </select>
       </label>
-      <label>
-        Ribbon to use (optional)
-        <input
-          bind:value={form.ribbonNote}
-          maxlength="200"
-          placeholder="110 mm × 300 m full resin (outside wound)"
-        />
-      </label>
-      <label>
-        Darkness, 0 to 30 (optional)
-        <input
-          type="number"
-          min="0"
-          max="30"
-          inputmode="numeric"
-          bind:value={form.darkness}
-          placeholder="20"
-        />
-      </label>
-      <label>
-        Speed in inches a second, 1 to 12 (optional)
-        <input
-          type="number"
-          min="1"
-          max="12"
-          inputmode="numeric"
-          bind:value={form.speedIps}
-          placeholder="3 or 4"
-        />
-      </label>
-      <label>
-        Core size in mm (optional)
-        <input
-          type="number"
-          min="10"
-          max="100"
-          inputmode="numeric"
-          bind:value={form.coreMm}
-          placeholder="76 or 45"
-        />
-      </label>
     </div>
 
+    <!-- A mistake in a closed section can't be shown by the browser, so a mistake opens it. -->
+    <details
+      class="more"
+      bind:open={moreOpen}
+      oninvalidcapture={() => (moreOpen = true)}
+    >
+      <summary>{i18n.m.settings.labelRolls.moreAboutThisRollOptional}</summary>
+      <div class="stack tight">
+        <p class="muted">
+          {i18n.m.settings.labelRolls.darknessSpeedAndCoreSizeAre}
+        </p>
+        <div class="field-grid">
+          <label>
+            {i18n.m.settings.labelRolls.ribbonToUseOptional}
+            <input
+              bind:value={form.ribbonNote}
+              maxlength="200"
+              placeholder={i18n.m.settings.labelRolls.resin110Mm300M}
+            />
+          </label>
+          <label>
+            {i18n.m.settings.labelRolls.darkness0To30Optional}
+            <input
+              type="number"
+              min="0"
+              max="30"
+              inputmode="numeric"
+              bind:value={form.darkness}
+              placeholder="20"
+            />
+          </label>
+          <label>
+            {i18n.m.settings.labelRolls.speedInInchesASecond1}
+            <input
+              type="number"
+              min="1"
+              max="12"
+              inputmode="numeric"
+              bind:value={form.speedIps}
+              placeholder={i18n.m.settings.labelRolls.n3Or4}
+            />
+          </label>
+          <label>
+            {i18n.m.settings.labelRolls.coreSizeInMmOptional}
+            <input
+              type="number"
+              min="10"
+              max="100"
+              inputmode="numeric"
+              bind:value={form.coreMm}
+              placeholder={i18n.m.settings.labelRolls.n76Or45}
+            />
+          </label>
+        </div>
+      </div>
+    </details>
+
     <label>
-      Notes (optional)
+      {i18n.m.settings.labelRolls.notesOptional}
       <textarea bind:value={form.notes} rows="2" maxlength="500"></textarea>
     </label>
 
-    {#if formProblem}<p class="problem" role="alert">{formProblem}</p>{/if}
-    <div class="form-actions">
-      <button type="submit" disabled={busy}>
-        {name ? "Save the roll" : "Add the roll"}
-      </button>
-      <button type="button" class="secondary" onclick={() => (open = null)}>
-        Cancel
-      </button>
-    </div>
+    <FormFooter
+      primaryLabel={name
+        ? i18n.m.settings.labelRolls.saveTheRoll
+        : i18n.m.settings.labelRolls.addTheRoll}
+      primaryType="submit"
+      saving={busy}
+      cancelLabel={i18n.m.common.cancel}
+      onCancel={closeForm}
+      problem={formProblem}
+    />
   </form>
 {/snippet}
 
 <main class="stack page-wide">
-  <div class="title-row">
-    <div class="heading">
-      <h1>Label rolls</h1>
-      <HelpTip topic="label rolls" text={helpCopy.printing.stockRolls} />
-    </div>
-    {#if open !== "new"}
-      <button type="button" class="add-roll" onclick={startNew}>
-        <Plus size={16} aria-hidden="true" /> Add a roll
-      </button>
-    {/if}
-  </div>
+  <PageHeader
+    title={i18n.m.settings.labelRolls.labelRolls}
+    helpTopic={i18n.m.settings.labelRolls.labelRolls2}
+    helpText={helpCopy.printing.stockRolls}
+    actionLabel={!loader.failed ? i18n.m.settings.labelRolls.addARoll : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={open !== null}
+    bind:actionEl={addButton}
+    onAction={startNew}
+  />
   <p class="muted">
-    Keep the rolls you buy here, so labels are drawn to fit them. When you load
-    one, choose it on that printer's Adjust and test page.
+    {i18n.m.settings.labelRolls.keepTheRollsYouBuyHere}
   </p>
   <button type="button" class="link-button" onclick={onPrinters}>
-    <ArrowRight size={16} aria-hidden="true" /> Go to Printers
+    <ArrowRight size={16} aria-hidden="true" />
+    {i18n.m.settings.labelRolls.goToPrinters}
   </button>
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.labelRolls.loadingLabelRolls} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  {#if open === "new"}{@render rollForm("")}{/if}
+    {#if open === "new"}{@render rollForm("")}{/if}
 
-  {#if stocks.length > 0}
-    <ul class="card roll-list" aria-label="Your label rolls">
-      {#each stocks as stock, index (stock.id)}
-        {@const holders = loadedIn(stock.id)}
-        {#if said?.index === index}
+    {#if stocks.length > 0}
+      <ul
+        class="card roll-list"
+        aria-label={i18n.m.settings.labelRolls.yourLabelRolls}
+      >
+        {#each stocks as stock, index (stock.id)}
+          {@const holders = loadedIn(stock.id)}
+          {#if said?.index === index}
+            <li>{@render note()}</li>
+          {/if}
+          <li id="roll-{stock.id}">
+            {#if open === stock.id}
+              {@render rollForm(stock.name)}
+            {:else}
+              <div class="roll-row">
+                <RollShape {stock} />
+                <div class="roll-words">
+                  <strong>{stock.name}</strong>
+                  <span>{describeStock(stock)}</span>
+                  {#if details(stock)}
+                    <span class="muted">{details(stock)}</span>
+                  {/if}
+                  {#if holders}
+                    <span class="loaded-in">
+                      {i18n.t(i18n.m.settings.labelRolls.loadedIn, { holders })}
+                    </span>
+                  {/if}
+                </div>
+                <div class="roll-actions">
+                  <button
+                    type="button"
+                    class="small-button"
+                    aria-label={i18n.t(i18n.m.settings.labelRolls.change, {
+                      name: stock.name,
+                    })}
+                    disabled={busy}
+                    onclick={() => startEdit(stock)}
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                    {i18n.m.common.change}
+                  </button>
+                  <button
+                    type="button"
+                    class="small-button"
+                    aria-label={i18n.t(i18n.m.settings.labelRolls.remove2, {
+                      name: stock.name,
+                    })}
+                    disabled={busy}
+                    onclick={() => remove(stock, index)}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    {i18n.m.common.remove}
+                  </button>
+                </div>
+              </div>
+              {#if said?.id === stock.id}{@render note()}{/if}
+            {/if}
+          </li>
+        {/each}
+        {#if said?.index !== undefined && said.index >= stocks.length}
           <li>{@render note()}</li>
         {/if}
-        <li id="roll-{stock.id}">
-          {#if open === stock.id}
-            {@render rollForm(stock.name)}
-          {:else}
-            <div class="roll-row">
-              <RollShape {stock} />
-              <div class="roll-words">
-                <strong>{stock.name}</strong>
-                <span>{describeStock(stock)}</span>
-                {#if details(stock)}
-                  <span class="muted">{details(stock)}</span>
-                {/if}
-                {#if holders}
-                  <span class="loaded-in">Loaded in {holders}</span>
-                {/if}
-              </div>
-              <div class="roll-actions">
-                <button
-                  type="button"
-                  class="small-button"
-                  aria-label="Change {stock.name}"
-                  disabled={busy}
-                  onclick={() => startEdit(stock)}
-                >
-                  <Pencil size={16} aria-hidden="true" /> Change
-                </button>
-                <button
-                  type="button"
-                  class="small-button"
-                  aria-label="Remove {stock.name}"
-                  disabled={busy}
-                  onclick={() => remove(stock, index)}
-                >
-                  <Trash2 size={16} aria-hidden="true" /> Remove
-                </button>
-              </div>
-            </div>
-            {#if said?.id === stock.id}{@render note()}{/if}
-          {/if}
-        </li>
-      {/each}
-      {#if said?.index !== undefined && said.index >= stocks.length}
-        <li>{@render note()}</li>
+      </ul>
+    {:else}
+      {#if said?.index !== undefined}{@render note()}{/if}
+      {#if open !== "new"}
+        <p class="note-empty muted">
+          {i18n.m.settings.labelRolls.youHaventAddedAnyRollsYet}
+        </p>
       {/if}
-    </ul>
-  {:else}
-    {#if said?.index !== undefined}{@render note()}{/if}
-    {#if loaded && open !== "new"}
-      <p class="note-empty muted">
-        You haven't added any rolls yet. Choose Add a roll to start from a roll
-        we already know, or to type in the sizes of your own.
-      </p>
     {/if}
   {/if}
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
@@ -573,10 +711,11 @@
     align-items: end;
   }
 
-  .heading {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+  .more summary {
+    min-height: 2.75rem;
+    padding-block: 0.6rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .preset-list {
@@ -604,7 +743,7 @@
 
   .edge-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
     gap: 0.75rem;
     max-width: 34rem;
   }
@@ -667,10 +806,6 @@
 
   .roll-form h2:focus {
     outline: none;
-  }
-
-  .add-roll {
-    flex: none;
   }
 
   @container page (min-width: 40rem) {

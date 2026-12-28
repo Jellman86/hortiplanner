@@ -4,6 +4,7 @@
   import { tick } from "svelte";
   import { api } from "../../api/client";
   import { aboutMoney, moneyProblem, readMoney } from "../../lib/costs";
+  import { i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
 
   // What it costs to pot one plant into a size, under Seed store, Pot sizes: the owner's alone.
@@ -16,19 +17,18 @@
     size: { id: string; name: string };
     /** Undefined when the amounts couldn't be fetched. */
     allowance: Schemas["PotAllowance"] | undefined;
-    /** Today's standard rate, which a new amount is worked out at. */
-    standardRate: number;
+    /** Today's standard rate, which a new amount is worked out at, or null if not loaded. */
+    standardRate: number | null;
     onSaved: () => Promise<void>;
   } = $props();
 
   const mostEach = 999.99;
-  const tooMuch =
-    "That's more than Hortiplanner can take for one plant. Please put in £999.99 or less.";
 
   let editing = $state(false);
   let amount = $state("");
   let beforeVat = $state(false);
   let problem = $state("");
+  let inputInvalid = $state(false);
   let said = $state("");
   let busy = $state(false);
   let box = $state<HTMLInputElement>();
@@ -48,14 +48,20 @@
 
   /** "That's £0.35 before VAT at 20%." for what's typed, as it's typed. */
   const preview = $derived.by(() => {
-    if (!typed || typed > mostEach) {
+    if (!typed || typed > mostEach || standardRate === null) {
       return "";
     }
 
     const factor = 1 + standardRate / 100;
     return beforeVat
-      ? `That's ${aboutMoney(typed * factor)} with VAT at ${standardRate}%.`
-      : `That's ${aboutMoney(typed / factor)} before VAT at ${standardRate}%.`;
+      ? i18n.t(i18n.m.production.potSizes.allowance.previewWithVat, {
+          amount: aboutMoney(typed * factor),
+          rate: standardRate,
+        })
+      : i18n.t(i18n.m.production.potSizes.allowance.previewBeforeVat, {
+          amount: aboutMoney(typed / factor),
+          rate: standardRate,
+        });
   });
 
   const describedBy = $derived(
@@ -71,6 +77,7 @@
   async function open() {
     said = "";
     problem = "";
+    inputInvalid = false;
     amount = allowance?.costEach ? Number(allowance.costEach).toFixed(2) : "";
     beforeVat = allowance?.costEach ? !allowance.includesVat : false;
     editing = true;
@@ -87,21 +94,25 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    const a = i18n.m.production.potSizes.allowance;
 
     if (typed === null) {
-      problem = moneyProblem;
+      problem = moneyProblem();
+      inputInvalid = true;
       box?.focus();
       return;
     }
 
     if (typed > mostEach) {
-      problem = tooMuch;
+      problem = a.tooMuch;
+      inputInvalid = true;
       box?.focus();
       return;
     }
 
     busy = true;
     problem = "";
+    inputInvalid = false;
 
     try {
       const costEach = typed || null;
@@ -114,27 +125,25 @@
       );
 
       if (!response.ok || !data) {
-        problem =
-          "The cost of potting couldn't be saved. Please try again in a minute.";
+        problem = a.saveFailed;
         return;
       }
 
       said = !data.changed
-        ? "That's already the amount in use, so nothing has changed."
+        ? a.unchanged
         : costEach === null
           ? data.reachesBack
-            ? `Nothing is charged for potting into ${size.name}, including potting already recorded.`
-            : `Nothing is charged for potting into ${size.name} from today. Potting recorded before today keeps the amount it had.`
+            ? i18n.t(a.clearedBack, { name: size.name })
+            : i18n.t(a.clearedFromToday, { name: size.name })
           : data.first
-            ? `As this is the first amount for ${size.name}, it's used for potting already recorded as well.`
+            ? i18n.t(a.firstAmount, { name: size.name })
             : data.reachesBack
-              ? `As ${size.name} had no amount before today, the new amount is used for potting already recorded as well.`
-              : "The new amount is used for potting from today, including any recorded earlier today. Potting before today keeps the amount it had.";
+              ? i18n.t(a.reachesBack, { name: size.name })
+              : a.fromToday;
       await onSaved();
       await close();
     } catch {
-      problem =
-        "This device can't reach Hortiplanner. Please check the connection and try again.";
+      problem = i18n.m.common.offline;
     } finally {
       busy = false;
     }
@@ -145,16 +154,17 @@
   {#if editing}
     <form class="stack tight" onsubmit={save}>
       <label>
-        What it costs to pot one plant into this size, with VAT (£, optional)
+        {i18n.m.production.potSizes.allowance.costInputLabel}
         <input
           bind:this={box}
           bind:value={amount}
-          oninput={() => (problem = "")}
+          oninput={() => {
+            problem = "";
+            inputInvalid = false;
+          }}
           inputmode="decimal"
           autocomplete="off"
-          aria-invalid={problem === moneyProblem || problem === tooMuch
-            ? "true"
-            : undefined}
+          aria-invalid={inputInvalid ? "true" : undefined}
           aria-describedby={describedBy}
         />
       </label>
@@ -169,9 +179,7 @@
           {preview}
         </p>{/if}
       <p class="muted" id="allowance-help-{size.id}">
-        Count the pot, the compost that fills it and the label. Each time plants
-        are pricked out or potted on into this size, their batch is charged this
-        much for each plant. Leave it empty for seed trays.
+        {i18n.m.production.potSizes.allowance.helpText}
       </p>
       <label class="tick">
         <input
@@ -180,37 +188,50 @@
           aria-describedby={preview
             ? `allowance-preview-${size.id}`
             : undefined}
-        /> This amount is before VAT.
+        />
+        {i18n.m.production.potSizes.allowance.beforeVatCheckbox}
       </label>
       <div class="row">
         <button type="submit" disabled={busy}>
-          <Check size={16} aria-hidden="true" /> Save the cost of potting
+          <Check size={16} aria-hidden="true" />
+          {i18n.m.production.potSizes.allowance.saveBtn}
         </button>
-        <button type="button" class="secondary" onclick={close}>Cancel</button>
+        <button type="button" class="secondary" onclick={close}>
+          {i18n.m.common.cancel}
+        </button>
       </div>
     </form>
   {:else if allowance === undefined}
-    <span class="muted">The cost of potting couldn't be fetched just now.</span>
+    <span class="muted">
+      {i18n.m.production.potSizes.allowance.fetchFailed}
+    </span>
   {:else}
     <span class="muted">
       {each
-        ? `It costs ${aboutMoney(each.withVat)} with VAT to pot one plant into this size, which is ${aboutMoney(each.beforeVat)} before VAT.`
+        ? i18n.t(i18n.m.production.potSizes.allowance.summarySet, {
+            withVat: aboutMoney(each.withVat),
+            beforeVat: aboutMoney(each.beforeVat),
+          })
         : allowance.set
-          ? "Nothing is charged for potting into this size at the moment."
-          : "Nobody has said what it costs to pot a plant into this size yet."}
+          ? i18n.m.production.potSizes.allowance.summaryNothing
+          : i18n.m.production.potSizes.allowance.summaryUnset}
     </span>
     <button
       type="button"
       class="link-button"
       bind:this={opener}
       aria-label={each
-        ? `Change the cost of potting into ${size.name}`
-        : `Set the cost of potting into ${size.name}`}
+        ? i18n.t(i18n.m.production.potSizes.allowance.changeAriaLabel, {
+            name: size.name,
+          })
+        : i18n.t(i18n.m.production.potSizes.allowance.setAriaLabel, {
+            name: size.name,
+          })}
       onclick={open}
     >
       <PoundSterling size={16} aria-hidden="true" />{each
-        ? "Change the cost of potting"
-        : "Set the cost of potting"}
+        ? i18n.m.production.potSizes.allowance.changeBtn
+        : i18n.m.production.potSizes.allowance.setBtn}
     </button>
   {/if}
   {#if said}<p class="card done" role="status">{said}</p>{/if}

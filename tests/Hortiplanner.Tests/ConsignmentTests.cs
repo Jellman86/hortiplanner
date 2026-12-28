@@ -39,7 +39,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task A_large_package_requires_the_complete_pdf_before_any_bytes_go_to_the_printer()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database, settings: [("Printing:AllowLocal", "true")]);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", registrationNumber = "123456", vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Example Nursery", registrationNumber = "123456", passportAuthorisationStatus = "Yes", vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         settings.EnsureSuccessStatusCode();
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -97,7 +97,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Each_package_gets_one_passport_covering_every_batch_in_it()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", registrationNumber = "123456", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", registrationNumber = "123456", passportAuthorisationStatus = "Yes", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         settings.EnsureSuccessStatusCode();
         var (lavender, lavenderTray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var (sage, sageTray) = await SowAsync(nursery, "Sage", "Salvia officinalis");
@@ -146,9 +146,10 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Plants_already_invoiced_can_still_go_in_a_consignment_with_a_passport()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", registrationNumber = "123456", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { name = "Croft View", registrationNumber = "123456", passportAuthorisationStatus = "Yes", hasLogo = false, vatRegistered = false, paymentTermsDays = 30 }, Cancellation);
         settings.EnsureSuccessStatusCode();
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop Garden Centre" });
         using var invoiced = await PostAsync(nursery.Owner, "/api/invoices", new { customerId = customer, notes = "", lines = new[] { new { description = "Lavender", quantity = 12, unitPrice = 3m, vatRate = 0m, containerId = tray, batchId = batch } } });
         Assert.Equal(HttpStatusCode.Created, invoiced.StatusCode);
@@ -173,7 +174,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Package_quantities_are_grouped_again_when_the_passport_is_issued()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 15), Line(tray, batch, 15) } } } });
         await PostForTextAsync(nursery.Staff, $"/api/containers/{tray}/count", new { eventId = Guid.NewGuid(), occurredAt = DateTimeOffset.UtcNow, batchId = batch, counted = 20 });
@@ -185,7 +186,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Packages_already_passported_still_count_against_the_stock_allocation()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var package = new { lines = new[] { Line(tray, batch, 15) } };
         var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { package, package } });
@@ -218,8 +219,9 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task A_cancelled_invoice_cannot_back_a_package_passport()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        await NameNurseryAsync(nursery.Owner);
         var customer = await AddAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" });
         var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 10, unitPrice = 3m, vatRate = 0m, containerId = tray, batchId = batch } } })).GetProperty("id").GetGuid();
         var waiting = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/consignments/invoiced"), Cancellation))[0];
@@ -236,7 +238,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Consignment_and_package_retries_refuse_changed_content()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var id = Guid.NewGuid();
         var body = new { id, kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } };
@@ -253,7 +255,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task A_package_passport_preview_matches_what_is_issued_and_refuses_a_stale_preview()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } });
         var package = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/consignments/{id}"), Cancellation)).GetProperty("packages")[0].GetProperty("id").GetGuid();
@@ -275,7 +277,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task Own_site_movements_over_ten_miles_require_and_issue_a_package_passport()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
 
         var nearbyId = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "OwnSite", overTenMiles = false, sentTo = "Lower Field", packages = new[] { new { lines = new[] { Line(tray, batch, 5) } } } });
@@ -297,7 +299,7 @@ public sealed class ConsignmentTests(PostgresFixture database)
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
         var today = DateOnly.FromDateTime(DateTime.Today);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", authorisationRenewsOn = today.AddDays(-5), setsRenewal = true }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes", authorisationRenewsOn = today.AddDays(-5), setsRenewal = true }, Cancellation);
         settings.EnsureSuccessStatusCode();
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
         var id = await AddAsync(nursery.Owner, "/api/consignments", new { kind = "TradeSale", sentTo = "Hilltop", packages = new[] { new { lines = new[] { Line(tray, batch, 10) } } } });
@@ -317,8 +319,9 @@ public sealed class ConsignmentTests(PostgresFixture database)
     public async Task A_consignment_warns_without_blocking_when_an_invoiced_line_belongs_to_another_customer()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { registrationNumber = "123456", passportAuthorisationStatus = "Yes" }, Cancellation);
         var (batch, tray) = await SowAsync(nursery, "Lavender", "Lavandula angustifolia");
+        await NameNurseryAsync(nursery.Owner);
         var billed = await AddAsync(nursery.Owner, "/api/customers", new { name = "Oakwood Garden Centre" });
         var recipient = await AddAsync(nursery.Owner, "/api/customers", new { name = "Brookside Nursery" });
         await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = billed, lines = new[] { new { description = "Lavender", quantity = 10, unitPrice = 3m, vatRate = 0m, containerId = tray, batchId = batch } } });

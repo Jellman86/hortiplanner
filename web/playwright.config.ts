@@ -21,7 +21,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // One long story that grows with Hortiplanner, including a phone waiting for its signal back.
   timeout: 120_000,
-  use: { baseURL: origin, ignoreHTTPSErrors: layoutWebkit },
+  use: {
+    baseURL: origin,
+    ignoreHTTPSErrors: layoutWebkit,
+    // A button that never appears fails here, rather than using up the whole of a long story's time.
+    actionTimeout: 60_000,
+  },
   projects: [
     {
       // The whole story, phone-sized. Passkeys use Chromium's virtual authenticator, so this one runs in Chromium.

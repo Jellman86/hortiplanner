@@ -1,0 +1,80 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Loading…",
+  back: "Back",
+  cancel: "Cancel",
+  close: "Close",
+  save: "Save",
+  saving: "Saving…",
+  done: "Done",
+  change: "Change",
+  remove: "Remove",
+  undo: "Undo",
+  tryAgain: "Try again",
+  add: "Add",
+  edit: "Edit",
+  delete: "Delete",
+  search: "Search",
+  clear: "Clear",
+  next: "Next",
+  continue: "Continue",
+  yes: "Yes",
+  no: "No",
+  more: "More",
+  optional: "Optional",
+  find: "Find",
+  findPlaceholder: "Find…",
+  sortBy: "Sort by",
+  filters: "Filters",
+  filtersCount: "Filters ({count})",
+  items: "items",
+  showingOf: "Showing {shown} of {total} {noun}.",
+  showMore: "Show {count} more",
+  showAll: "Show all {total}",
+  savedWork: "Saved work",
+  offline:
+    "This device can't reach Hortiplanner. Please check the connection and try again.",
+  serverProblem:
+    "Hortiplanner couldn't load this just now. Please try again in a moment.",
+  mayBeOutOfDate: "{base} What is shown may be out of date.",
+  lazy: {
+    staleChunk: "Hortiplanner has been updated. Please reopen it.",
+    screenUnavailable: "This screen couldn't be opened just now.",
+    fetchingUpdate: "Getting the new version…",
+    reopenFailed:
+      "The new version couldn't be fetched just now. Check your signal and try again.",
+    reopenApp: "Reopen Hortiplanner",
+    screenNeedsConnection:
+      "This screen needs a connection to open. Check your signal and try again.",
+  },
+  appUpdate: {
+    ready:
+      "A new version of Hortiplanner is ready. Save what you're doing before you reload.",
+    waitingWork:
+      "Anything already waiting on this device stays saved when you reload.",
+    pendingPhotos: {
+      one: "You still have 1 photo waiting to be saved. Save it before you reload, or it will be lost.",
+      other:
+        "You still have {count} photos waiting to be saved. Save them before you reload, or they will be lost.",
+    },
+  },
+  language: {
+    heading: "Language",
+    label: "Language",
+    hint: "Choose the language for Hortiplanner on this device. Your nursery's own names, notes and printed legal documents stay as entered.",
+    switching: "Loading language…",
+    loadFailed:
+      "That language couldn't be loaded right now. Please check the connection and try again.",
+  },
+  dates: {
+    today: "Today",
+    yesterday: "Yesterday",
+    todayLower: "today",
+    yesterdayLower: "yesterday",
+    todayAt: "today at {time}",
+    yesterdayAt: "yesterday at {time}",
+    dayAt: "{day} at {time}",
+    onDay: "on {day}",
+  },
+  someone: "Someone",
+} as const;

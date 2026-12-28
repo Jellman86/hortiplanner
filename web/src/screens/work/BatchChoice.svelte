@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
   import { plantName } from "../../lib/work";
   import { seedNote } from "../../lib/sowing";
@@ -15,7 +16,7 @@
 
 {#if lines.length > 1}
   <div class="stack choices">
-    <p>Which plants?</p>
+    <p>{i18n.m.tray.batchChoice.whichPlants}</p>
     {#each lines as line (line.batchId)}
       <button
         type="button"

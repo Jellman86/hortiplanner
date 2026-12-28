@@ -1,0 +1,80 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Wird geladen…",
+  back: "Zurück",
+  cancel: "Abbrechen",
+  close: "Schließen",
+  save: "Speichern",
+  saving: "Wird gespeichert…",
+  done: "Fertig",
+  change: "Ändern",
+  remove: "Entfernen",
+  undo: "Rückgängig",
+  tryAgain: "Erneut versuchen",
+  add: "Hinzufügen",
+  edit: "Bearbeiten",
+  delete: "Löschen",
+  search: "Suchen",
+  clear: "Leeren",
+  next: "Weiter",
+  continue: "Weiter",
+  yes: "Ja",
+  no: "Nein",
+  more: "Mehr",
+  optional: "Optional",
+  find: "Suchen",
+  findPlaceholder: "Suchen…",
+  sortBy: "Sortieren nach",
+  filters: "Filter",
+  filtersCount: "Filter ({count})",
+  items: "Einträge",
+  showingOf: "{shown} von {total} {noun} angezeigt.",
+  showMore: "{count} weitere anzeigen",
+  showAll: "Alle {total} anzeigen",
+  savedWork: "Gespeicherte Arbeit",
+  offline:
+    "Dieses Gerät kann Hortiplanner nicht erreichen. Bitte prüfe die Verbindung und versuche es erneut.",
+  serverProblem:
+    "Hortiplanner konnte das gerade nicht laden. Bitte versuch es gleich noch einmal.",
+  mayBeOutOfDate: "{base} Die Anzeige ist vielleicht nicht mehr aktuell.",
+  lazy: {
+    staleChunk: "Hortiplanner wurde aktualisiert. Bitte öffne es neu.",
+    screenUnavailable: "Diese Ansicht konnte gerade nicht geöffnet werden.",
+    fetchingUpdate: "Neue Version wird geholt…",
+    reopenFailed:
+      "Die neue Version konnte gerade nicht geholt werden. Prüfe deinen Empfang und versuch es noch einmal.",
+    reopenApp: "Hortiplanner neu öffnen",
+    screenNeedsConnection:
+      "Diese Ansicht braucht eine Verbindung. Prüfe deinen Empfang und versuch es noch einmal.",
+  },
+  appUpdate: {
+    ready:
+      "Eine neue Version von Hortiplanner ist bereit. Speichere, woran du gerade arbeitest, bevor du neu lädst.",
+    waitingWork:
+      "Alles, was auf diesem Gerät schon wartet, bleibt beim Neuladen gespeichert.",
+    pendingPhotos: {
+      one: "1 Foto wartet noch aufs Speichern. Speichere es vor dem Neuladen, sonst geht es verloren.",
+      other:
+        "{count} Fotos warten noch aufs Speichern. Speichere sie vor dem Neuladen, sonst gehen sie verloren.",
+    },
+  },
+  language: {
+    heading: "Sprache",
+    label: "Sprache",
+    hint: "Wähle die Sprache für Hortiplanner auf diesem Gerät. Eigene Namen, Notizen der Gärtnerei und gedruckte gesetzliche Dokumente bleiben wie eingegeben.",
+    switching: "Sprache wird geladen…",
+    loadFailed:
+      "Diese Sprache konnte gerade nicht geladen werden. Bitte prüfe die Verbindung und versuche es erneut.",
+  },
+  dates: {
+    today: "Heute",
+    yesterday: "Gestern",
+    todayLower: "heute",
+    yesterdayLower: "gestern",
+    todayAt: "heute um {time}",
+    yesterdayAt: "gestern um {time}",
+    dayAt: "{day} um {time}",
+    onDay: "am {day}",
+  },
+  someone: "Jemand",
+} as const;

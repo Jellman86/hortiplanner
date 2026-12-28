@@ -1,0 +1,80 @@
+export const common = {
+  appName: "Hortiplanner",
+  loading: "Cargando…",
+  back: "Volver",
+  cancel: "Cancelar",
+  close: "Cerrar",
+  save: "Guardar",
+  saving: "Guardando…",
+  done: "Hecho",
+  change: "Cambiar",
+  remove: "Quitar",
+  undo: "Deshacer",
+  tryAgain: "Intentar de nuevo",
+  add: "Añadir",
+  edit: "Editar",
+  delete: "Eliminar",
+  search: "Buscar",
+  clear: "Borrar",
+  next: "Siguiente",
+  continue: "Continuar",
+  yes: "Sí",
+  no: "No",
+  more: "Más",
+  optional: "Opcional",
+  find: "Buscar",
+  findPlaceholder: "Buscar…",
+  sortBy: "Ordenar por",
+  filters: "Filtros",
+  filtersCount: "Filtros ({count})",
+  items: "elementos",
+  showingOf: "Se muestran {shown} de {total} {noun}.",
+  showMore: "Mostrar {count} más",
+  showAll: "Mostrar los {total}",
+  savedWork: "Trabajo guardado",
+  offline:
+    "Este dispositivo no puede conectar con Hortiplanner. Comprueba la conexión e inténtalo de nuevo.",
+  serverProblem:
+    "Hortiplanner no ha podido cargar esto. Inténtalo de nuevo en un momento.",
+  mayBeOutOfDate: "{base} Lo que se muestra puede no estar al día.",
+  lazy: {
+    staleChunk: "Hortiplanner se ha actualizado. Vuelve a abrirlo.",
+    screenUnavailable: "No se ha podido abrir esta pantalla ahora mismo.",
+    fetchingUpdate: "Obteniendo la versión nueva…",
+    reopenFailed:
+      "No se ha podido obtener la versión nueva. Comprueba la señal e inténtalo de nuevo.",
+    reopenApp: "Volver a abrir Hortiplanner",
+    screenNeedsConnection:
+      "Esta pantalla necesita conexión para abrirse. Comprueba la señal e inténtalo de nuevo.",
+  },
+  appUpdate: {
+    ready:
+      "Hay una versión nueva de Hortiplanner lista. Guarda lo que estés haciendo antes de recargar.",
+    waitingWork:
+      "Lo que ya está pendiente en este dispositivo se conserva al recargar.",
+    pendingPhotos: {
+      one: "Todavía tienes 1 foto sin guardar. Guárdala antes de recargar o se perderá.",
+      other:
+        "Todavía tienes {count} fotos sin guardar. Guárdalas antes de recargar o se perderán.",
+    },
+  },
+  language: {
+    heading: "Idioma",
+    label: "Idioma",
+    hint: "Elige el idioma de Hortiplanner en este dispositivo. Los nombres propios del vivero, las notas y los documentos legales impresos se mantienen tal como se introdujeron.",
+    switching: "Cargando idioma…",
+    loadFailed:
+      "No se ha podido cargar ese idioma ahora mismo. Comprueba la conexión e inténtalo de nuevo.",
+  },
+  dates: {
+    today: "Hoy",
+    yesterday: "Ayer",
+    todayLower: "hoy",
+    yesterdayLower: "ayer",
+    todayAt: "hoy a las {time}",
+    yesterdayAt: "ayer a las {time}",
+    dayAt: "{day} a las {time}",
+    onDay: "el {day}",
+  },
+  someone: "Alguien",
+} as const;

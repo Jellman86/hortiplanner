@@ -124,7 +124,7 @@ internal static class ExternalSignInEndpoints
             person = created;
         }
 
-        if (person.ArchivedAt is not null || await users.IsLockedOutAsync(person))
+        if (person.ArchivedAt is not null || person.IsTeamAccount)
         {
             return Back("refused");
         }
@@ -188,9 +188,10 @@ internal static class ExternalSignInEndpoints
             return (null, "failed");
         }
 
-        if (await users.FindByNameAsync(name) is not null)
+        var existingByName = await users.FindByNameAsync(name);
+        if (existingByName is not null)
         {
-            return (null, "name-taken");
+            return (null, existingByName.ArchivedAt is not null ? "refused" : "name-taken");
         }
 
         var person = new AppUser { Id = Guid.CreateVersion7(), UserName = name };

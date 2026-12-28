@@ -169,7 +169,7 @@ test("a camera that won't start leaves the code, the search and another try", as
     0,
   );
 
-  await button(page, "Back").click();
+  await button(page, "Back to Record work").click();
   await expect(button(page, "Scan with the camera")).toBeVisible();
 });
 
@@ -254,7 +254,7 @@ test("held trays come first, then jobs, then the last thing done, and setting up
   await expect(
     entries.nth(1).getByRole("button", { name: /again/ }),
   ).toBeVisible();
-  await button(page, "Show all recent work").click();
+  await button(page, "Show more recent work").click();
   await expect(entries).toHaveCount(3);
   await expectAccessible(page, "Record work on a busy day");
 });

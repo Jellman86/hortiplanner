@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
 using Hortiplanner.Api.Labels;
+using Hortiplanner.Api.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Printing;
@@ -38,7 +39,7 @@ internal static partial class PrinterEndpoints
         printers.MapPost("/{id:guid}/print", PrintAsync).Produces<PrintProblem>(StatusCodes.Status502BadGateway).Produces<PrintProblem>(StatusCodes.Status422UnprocessableEntity);
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$", RegexOptions.None, matchTimeoutMilliseconds: TextPattern.TimeLimit)]
     private static partial Regex AddressPattern();
 
     private static async Task<List<PrinterDetails>> ListAsync(HortiplannerDbContext db, CancellationToken cancellationToken)
@@ -542,13 +543,34 @@ internal static partial class PrinterEndpoints
             return TypedResults.NotFound();
         }
 
+        if (request.Kind is LabelKind.PlantPassport or LabelKind.PackagePassport)
+        {
+            if (!Guid.TryParse(request.Target, out var passportId))
+            {
+                return TypedResults.NotFound();
+            }
+
+            var resolved = await LabelEndpoints.ResolvePassportLabelAsync(passportId, db, cancellationToken);
+            if (resolved.RefusedProblem is not null)
+            {
+                return TypedResults.Conflict(new PrintProblem(resolved.RefusedProblem, resolved.RefusedMessage));
+            }
+
+            if (resolved.Job is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            var passportStock = await LoadStockAsync(printer.LoadedStockId, db, cancellationToken);
+            return await SendAsync(printer, passportStock, resolved.Job, Math.Clamp(request.Copies, 1, LabelPrinter.MostCopies), renderer, connection, cancellationToken);
+        }
+
         var job = request.Kind switch
         {
             LabelKind.ContainerLabel => await LabelEndpoints.ContainerLabelAsync(request.Target, db, store, cancellationToken),
             LabelKind.PlaceLabel when Guid.TryParse(request.Target, out var place) => await LabelEndpoints.PlaceLabelAsync(place, db, cancellationToken),
             LabelKind.PlantLabel when Guid.TryParse(request.Target, out var plant) => await LabelEndpoints.PlantLabelAsync(plant, request.PotSizeId, db, cancellationToken),
             LabelKind.BenchCard when Guid.TryParse(request.Target, out var card) => await LabelEndpoints.BenchCardAsync(card, db, cancellationToken),
-            LabelKind.PlantPassport or LabelKind.PackagePassport when Guid.TryParse(request.Target, out var passport) => await LabelEndpoints.PassportLabelAsync(passport, db, cancellationToken),
             _ => null,
         };
 
@@ -733,6 +755,8 @@ internal static partial class PrinterEndpoints
     /// <summary>A label to print: a tray's code, or a place's, plant's or bench card's id, and for a plant label the pot size priced.</summary>
     internal sealed record PrintRequest(LabelKind Kind, string Target, Guid? PotSizeId, int Copies = 1);
 
-    /// <summary>Why it didn't print: not-found, not-allowed or unreachable.</summary>
-    internal sealed record PrintProblem(string Problem);
+    /// <summary>Why it didn't print: not-found, not-allowed, unreachable, or PassportNotUsed.</summary>
+    internal sealed record PrintProblem(
+        string Problem,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
 }

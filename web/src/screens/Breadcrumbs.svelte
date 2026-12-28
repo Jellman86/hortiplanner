@@ -1,11 +1,27 @@
 <script lang="ts">
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { trail } from "../lib/crumbs.svelte";
+  import { phoneBackTarget, trail, type Crumb } from "../lib/crumbs.svelte";
+  import { i18n } from "../lib/i18n";
 
-  // Where the person is, from the top level down. Every level but the last can be tapped to go back to it.
+  // Where the person is, from the top level down. On a desk every level sits in the top bar;
+  // on a phone a single compact "< Parent" row does the job of both breadcrumbs and Back.
+  let {
+    compact = false,
+    fallbackBack = null,
+  }: {
+    compact?: boolean;
+    fallbackBack?: Crumb | null;
+  } = $props();
+
   const items = $derived(trail());
 
-  // On a narrow screen a long trail scrolls to show where the person is, and fades at the start to show there's more.
+  // On a phone, step back to the nearest ancestor crumb that actually goes somewhere else.
+  const phoneTarget = $derived.by((): Crumb | null =>
+    compact ? phoneBackTarget(items, fallbackBack) : null,
+  );
+
+  // On a narrow screen with full trail (e.g. bench), scroll to show where the person is and fade at the start.
   let list = $state<HTMLOListElement | null>(null);
   let cut = $state(false);
 
@@ -27,8 +43,27 @@
   });
 </script>
 
-{#if items.length > 1}
-  <nav class="breadcrumbs" aria-label="Breadcrumb">
+{#if compact}
+  {#if phoneTarget && phoneTarget.go}
+    <nav
+      class="breadcrumbs phone-crumb-bar no-print"
+      aria-label={i18n.m.nav.breadcrumbAria}
+    >
+      <button
+        type="button"
+        class="crumb-back"
+        aria-label={i18n.t(i18n.m.nav.backToAria, {
+          label: phoneTarget.label,
+        })}
+        onclick={() => phoneTarget.go?.()}
+      >
+        <ChevronLeft size={18} aria-hidden="true" />
+        <span>{phoneTarget.label}</span>
+      </button>
+    </nav>
+  {/if}
+{:else if items.length > 1}
+  <nav class="breadcrumbs" aria-label={i18n.m.nav.breadcrumbAria}>
     <ol
       bind:this={list}
       class:cut

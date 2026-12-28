@@ -1,5 +1,6 @@
 <script lang="ts">
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import { i18n } from "../../lib/i18n";
   import type { Schemas } from "../../lib/types";
 
   let { title, article }: { title: string; article: Schemas["Credited"] } =
@@ -35,12 +36,12 @@
       aria-expanded={open}
       onclick={() => (open = !open)}
     >
-      {open ? "Show less" : "Read more"}
+      {open ? i18n.m.work.article.showLess : i18n.m.work.article.readMore}
     </button>
   {/if}
   <p class="muted credit">
-    From
     {#if article.url}
+      {i18n.m.work.article.fromLead}
       <a
         class="small-button"
         href={article.url}
@@ -51,7 +52,7 @@
         <ExternalLink size={16} aria-hidden="true" />
       </a>
     {:else}
-      {credit}
+      {i18n.t(i18n.m.work.article.fromCredit, { credit })}
     {/if}
   </p>
 </section>

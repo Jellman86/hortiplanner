@@ -1,135 +1,203 @@
-# Purchases, invoices, and seed stock
+# Buying and the Seed store
 
-Hortiplanner links supplier buying straight to **Seed stock**, batch costing, and received UK Plant Passports so you only enter an invoice once. Choose **+ New**, then **Supplier invoice** to upload a PDF or photo. After checking and saving the invoice, go to **Seed store** to match any packets to plants and check their lot, balance and sow-by date. Start batches from those packets or bought-in plants and record the work as they grow. When the plants are ready, **+ New** opens a sale or a consignment if your nursery uses those features.
+This guide shows you how to put in what you buy, and how to look after your seed, pots and compost.
 
-## Managing suppliers
+Only the owner sees prices, invoices and suppliers. Everyone can use the Seed store.
 
-Open **Buying** > **Suppliers** to keep your supplier list up to date.
+In these guides, "open **Suppliers**" means press **More** and then **Suppliers** on a phone. On a computer, press **Buying** on the left first.
 
-- Choose **Add a supplier** to run the 4-step wizard (**Name and logo**, **Contact details and address**, **Registrations**, and **What they supply and notes**). Numbered step chips track progress, show checkmarks on completed steps, and let you step back to earlier steps at any time.
-- Each supplier has its own detail page showing their logo, registration numbers, total spend, and purchase history.
-- Staff recording work can fill in missing supplier registration numbers from **New batch** or **Edit batch**, while supplier contact details stay owner-only.
+## Add a supplier's invoice
 
-## Recording a purchase
+Do this when a delivery arrives. You only type things in once. Seed goes into the Seed store by itself, and plants are ready to start a batch from.
 
-Open **Buying** > **Purchases** and choose **Add a purchase**. The guided wizard adapts to what you are buying (three steps for plants and sundries, or a four-step flow when seed lines are present) and uses numbered step chips across desktop and compact numbered pills on phones:
+1. Press **New**, then **Supplier invoice**.
+2. If you have the invoice as a file or on paper, press **Fill in from an invoice** and choose the file, or take a photo of it. Hortiplanner fills in what it can read.
+3. Choose the **Supplier**. If they aren't listed, press **Add a new supplier**.
+4. Check the date and the **Invoice reference**. That's the number printed on the invoice.
+5. Press **Next**.
+6. Check each item. Press **Seed**, **Plants** or **Sundries** to say what it is. Sundries are things like pots, compost and delivery.
+7. Check the **Quantity** and **Cost of all of these, before VAT (£)**. If there's another item, press **Add another item**.
+8. Press **Next**.
+9. Compare the total with the paper invoice. They should match.
+10. Press **Save supplier invoice**.
 
-1. **Invoice and details:** pick the supplier, purchase date, and invoice reference. If you have the supplier's PDF or a photo of the invoice, choose **Fill in from an invoice** (or **Read an invoice with AI** when the optional AI assistant is configured) here.
-2. **Items and costs:** add each line and mark it as **Seed**, **Plants**, or **Sundries** (compost, pots, labels, carriage). Enter quantity, cost before VAT, and VAT rate. For **Seed** lines, Hortiplanner automatically previews a clean **Seed store name** (stripping supplier SKU codes, e-commerce listing tags such as `300x`, `- Perennial - Flower`, `Packet`, or `Wholesale`, promotional notes such as `FREE OF CHARGE` or `LOWER GERM`, and inline `(PP ...)` plant passport blocks while keeping the raw invoice line verbatim), extracts structured suggestions for common name, variety, category, and UK VAT band, populates **Suggested matches** using common name, variety, and botanical hints, and lets you edit the **Seed store name**, choose **Match to plant**, or press **Create new plant** to add a new catalogue entry (with species lookup and automatic Xylella host checks) without leaving the purchase draft. VAT is calculated using the UK rates in force on the purchase date, and any figure you type by hand is preserved. Use **Mark all plants as seed** when a seed invoice was initially read as plants.
-3. **Check and save:** check the cost before VAT, VAT by rate, and total with VAT against the supplier invoice before saving with **Save purchase**.
-4. **Put new seed in stock** *(shown when the purchase includes seed lines)*: saving takes you straight to the **New seed** tab (**Check your new seed**) on **Purchase details**, where you can assign a shared storage place with **Apply to all**, link each seed line to a plant, press **Save seed details** (or **Skip for now**), or press **Sow now** (which saves any pending plant or storage edits first before starting a batch).
+If you don't have the invoice to hand, skip step 2 and type everything in.
 
-![Purchases list showing unpaid balance, supplier badges, Not paid and Has seed filters, and purchase totals](../images/purchases-desktop-light.png)
+### If the invoice wasn't read properly
 
-### Reading supplier invoices automatically
+A blurred photo is hard to read. Ask the supplier for a PDF, or type over anything that's wrong. Nothing is saved until you press **Save supplier invoice**.
 
-When you upload a supplier invoice (up to 10 MB; up to 10 pages for PDFs):
+To clear what was read and start again, press **Clear the form**.
 
-- **Phone photos (HEIC and other formats):** before uploading or reading, your browser converts iPhone HEIC/HEIF and other browser-decodable images (such as GIF, BMP, or TIFF) to JPEG, scaling very large photos down to 3,200 pixels on the longest edge so phone uploads work reliably alongside JPEG, PNG, and WebP files.
-- **Digital PDFs** are read directly inside the Hortiplanner application container, handling forwarded email order confirmations, unheaded Shopify-style `Order summary` layouts, and typographic ligatures.
-- **Scanned PDFs and photos** are sent only to your local `hortiplanner-ocr` sidecar container (configured via `InvoiceOcr__Url`). Files stay in memory and are never sent outside your stack.
-- **Mixed PDFs** read text from digital pages and OCR scanned pages. If the OCR sidecar is offline, digital pages are still extracted and Hortiplanner warns you which scanned pages need manual entry.
-- **Discounts and UK VAT:** whole-invoice discounts and loyalty points are allocated proportionally across goods lines so line totals match what you paid. Carriage and delivery charges become **Sundries** lines. For mixed UK seed orders where uniform VAT rates do not match the printed VAT total, Hortiplanner checks zero-rated edible vegetable and culinary herb seed alongside standard-rated ornamental flower seed, and converts VAT-inclusive order totals back to ex-VAT net figures so totals agree.
-- **Clear error messages:** if a file is over 10 MB, an unsupported format, or the OCR sidecar is unreachable, Hortiplanner explains what happened and lets you enter the purchase by hand. You always review every field before saving. To test the reader without saving, choose **Clear the form** in the notice card.
+### Check your new seed
 
-### Optional AI invoice reading
+If the invoice had seed on it, you'll see **Check your new seed** after you save.
 
-If the owner has turned on **Ask Hortiplanner** under **Settings** > **Features** and configured an OpenRouter API key and model under **Settings** > **AI assistant**, opt-in AI buttons appear beside standard local reading:
+1. Choose where the seed will be kept, and press **Apply to all**.
+2. Check that each packet is matched to the right plant.
+3. Press **Save seed details**.
 
-- **Read an invoice with AI** on step 1 of **Add a purchase** or **Change this purchase**, and **Upload & read with AI** inside **Production** > **New plant lifecycle**.
-- **Read with AI** on an already-uploaded file in **Purchase details** > **Invoice**.
-- **Read saved invoice with AI** (or **Read receipt 1 with AI** when several receipts are attached) inside **Change this purchase**.
-- **Try reading with AI instead** in the notice card after a standard local read.
+To sow some straight away, press **Sow now**. To do this another day, press **Skip for now**.
 
-If the chosen OpenRouter model cannot read images, AI reading is offered for PDFs only. Every AI button explains what happens: only that single invoice document is sent to your configured OpenRouter model with data collection denied (`data_collection: "deny"`), scanned PDFs use OpenRouter's Mistral OCR parser, and nothing is saved until you check the result. The extracted lines run through the exact same VAT, total reconciliation, and seed-matching checks as local reading. Spend is recorded against your **Ask Hortiplanner** usage and shares the hourly request limit.
+### Using AI to read invoices
 
-### Viewing, editing, and re-reading a saved purchase
+If the owner has set up Ask Hortiplanner, there's a second button called **Read an invoice with AI**. It can be better with difficult photos.
 
-Opening any purchase opens tabbed **Purchase details**:
+This sends that one invoice to the AI company the owner chose. The ordinary **Fill in from an invoice** button doesn't send it anywhere outside your own nursery's system.
 
-- **Overview:** supplier details, paid status, line items with VAT, linked batches or seed stock, and actions (**Mark paid** / **Mark as not paid**, **Change**, **Open supplier**, or **Void a duplicate**). Each line not yet in use also offers **Not for the nursery**, and a line already marked offers **Count for the nursery**.
-- **Invoice:** view saved PDF receipts or receipt photos beside the purchase record, attach more files with **Add a receipt**, press **Read this invoice** (or **Read with AI**) to re-read an already-uploaded receipt into **Change this purchase**, download or open full screen, or press **Remove receipt** to hide a receipt uploaded by mistake while keeping the underlying database append-only.
-- **New seed** *(shown when the purchase has seed lines)*: review the seed stock entries created from this purchase, set a shared storage place or plant links, save details, or choose **Sow now**.
+## Look at or change an invoice
 
-![Tabbed Purchase details screen showing Overview and Invoice tabs, line items with Start a batch, and payment and edit controls](../images/purchase-detail-desktop-light.png)
+1. Open **Supplier invoices**.
+2. Press the invoice.
 
-Editing a saved purchase opens the 3-step **Change this purchase** wizard (**Supplier and details**, **Items and costs**, **Check and save**). Step 1 also offers **Read saved invoice** (or **Read saved invoice with AI**) to re-read an attached receipt directly into the form. Saving voids the old record and saves a corrected replacement in its place, keeping the paid date, attached receipts, and batch links intact. When a correction changes the packet quantity on a carried **Seed** line, Hortiplanner also updates the linked **Seed stock** starting packet count (even if sowings have already started) as long as the lot is still open, has no confirmed balance, and still matches the old invoice quantity; if the new quantity is lower than the packets already sown, the correction is refused with the minimum allowed quantity, while closed, balance-confirmed, manually adjusted, or manually changed seed lots stay untouched. Once a batch has been started from a line, the supplier and date stay locked, and re-reading an invoice matches those batch-linked lines one-to-one so existing batch links are preserved while flagging unmatched rows to check.
+- When you've paid it, press **Mark paid**.
+- To put something right, press **Change**. Go through the three steps and save.
+- To see the file you uploaded, press **Invoice**. To add one, press **Add a receipt**.
+- To start growing plants from it, press **Start a batch** beside them.
 
-### Items bought for home or family
+To see only what you still owe, press **Filters**, then **Not paid**.
 
-Sometimes a nursery invoice includes something that isn't for the nursery, such as a packet of seed for the family garden. Save the whole invoice as normal, then mark that line instead of removing it or voiding the invoice:
+![A supplier's invoice. Mark paid and Change are near the top, and each item below has its own buttons.](../images/supplier-invoice-desktop-light.png)
 
-- Tick **Not for the nursery** on the line while adding or changing the purchase, or press **Not for the nursery** on the line in **Purchase details**.
-- The line stays on the invoice, so the totals still match the paper copy and the amount owed is still the full invoice.
-- It never goes into **Seed stock** and can't start a batch. Seed already added to the store from that line is set aside, and shows as discarded.
-- A line that has started a batch, or whose seed has been sown, is nursery stock and can't be marked.
-- Changed your mind? Press **Count for the nursery** and the line, and any seed set aside from it, comes back.
-- Every change is recorded in the audit history with who made it and when.
+### Things that aren't for the nursery
 
-By default, marked lines are left out of spending on **Money**, item costs and supplier spending, and **Money** says how much was left out. To count them, tick **Count spending on items that aren't for the nursery** under **Settings** > **Nursery details**. The Money CSV marks each spending row as for the nursery or not either way.
+If an invoice includes something for home, leave it on the invoice so the total still matches. Then say it isn't for the nursery.
 
-### Voiding an invoice entered twice
+1. Open the invoice.
+2. Press **Not for the nursery** beside the item.
 
-**Void a duplicate** is only for an invoice that was entered twice by mistake. You must give a reason, and Hortiplanner records who voided it, when and why. To keep the paper trail intact, an invoice can't be voided when:
+It won't count in what the nursery spends. If you change your mind, press **Count for the nursery**.
 
-- a batch was started from it, or seed from it has been sown;
-- its seed is still in the store and any of its open seed lots lacks a matching lot on another live invoice from the same supplier with the same reference. The other lot must be for the same plant or, if no plant is linked, have the same description. It must be on a line for the nursery and still count as nursery stock.
+### If you put in the same invoice twice
 
-For something bought for home or family, use **Not for the nursery** on the line instead. Voided invoices stay visible: press the **Voided** filter on **Purchases** to see them, with who voided each one and why. Invoices replaced by **Change** aren't listed there, because the corrected copy takes their place.
+1. Open the extra one.
+2. Press **Void a duplicate**.
+3. Say why.
 
-## Consumables and pot sizes
+You can't do this if you've already sown seed or started plants from it. In that case, keep that one and void the other.
 
-Owners can open **Seed store** and choose **Consumables** for compost, feed or labels, or **Pot sizes** for pots and their usual potting costs. Choose **Add a consumable**, name the item and give it a unit such as litres. Leave the amount blank if you haven't counted it.
+## Add or change a supplier
 
-With Purchases on, open a saved purchase in **Buying**. In **Overview**, choose **Add to Consumables** beside a nursery sundries item. Check the name and enter the unit you use when growing. If two 50 litre bags are still full, put 100 in stock and use litres. You can add each line once. Give separate lots distinctive names, for example by including the date.
+1. Press **New**, then **Supplier**.
+2. Type the name, and press **Next**.
+3. Fill in what you know on the next steps. You can leave boxes empty.
+4. Save the supplier on the last step.
 
-The compost can come from a different supplier to the seed. Record use on as many batches as needed in [Production](daily-work.md#recording-supplies-used). Owners can follow a linked supply back to its own purchase. This keeps the original seed history intact.
+If they send you plant passports, type their registration number in. It's printed beside the letter B on their labels.
 
-### Receiving pots from a supplier
+To change a supplier, open **Suppliers**, press their name, and press **Change**.
 
-In **Buying**, open the saved invoice and choose **Add to Pot sizes** on a nursery sundries line. Pick an existing size or add a new one. Enter the individual pots delivered, for example 100 for two sleeves of 50. Leave the number blank if you already counted them or just want to keep the link. You can also leave the line alone and manage pots entirely in **Seed store**.
+## Add a seed packet by hand
 
-A delivery adds to the balance for that size. If the starting stock is unknown, only confirm you had none if you are sure. Otherwise count the pots when convenient. Use **Remove pot link** on the invoice to undo a mistake before linking it again. A later stocktake stays intact. Correcting the invoice keeps the link. Remove it before voiding the invoice or setting that item aside.
+Use this when you don't have an invoice, or when you've saved your own seed.
 
-The purchases spreadsheet in the data export includes the linked size and number received. Use either **Pot sizes** or **Consumables** for a line. When recording supplies used on a batch, choose the pot size. Pots of the same size share a balance, so a batch does not claim a particular supplier’s delivery. Recording use does not add a second charge or change the usual potting allowance.
+1. Press **New**, then **Seed packet**. Staff open **Seed store** and press **Add seed packet**.
+2. Type what the packet says it is.
+3. Choose the plant if it's on your list.
+4. If you saved the seed yourself, tick **Saved from our own plants**.
+5. Say how much there is, in **Packets**, **Seeds** or **Grams**.
+6. Press **Next**.
+7. Fill in anything else you'd like to keep, such as the **Lot or reference** printed on the packet. It helps you trace the seed if there's a problem.
+8. Press **Next**, fill in the sow-by date if there is one, and press **Save seed packet**.
 
-## Tracking seed stock before sowing
+In a hurry? Press **Skip details and save** on the second step.
 
-Open **Seed store** (the **Seed stock** screen) to see packets, seeds, and grams held in storage before they are sown.
+## Look after the Seed store
 
-### Finding and putting away seed
+1. Open **Seed store**.
+2. Type in the search box to find a packet, or press **Filters**.
 
-**List** shows a row for each entry. **Cards** gives the pictures more room. **Group by** starts with **Type of plant** until there is a seed box, then defaults to **Box**. You can also choose **Supplier** or **Nothing**. This device remembers your choices. Entries kept loose, including those directly in a store or another place, come last under **Not in a box yet**.
+Each packet shows how much is left and when to sow it by.
 
-Choose a place to include the boxes inside it. Search by name, supplier, lot or storage path. **Sow from this** starts a batch with the packet details filled in. The balance shows how much is left. A bar and the amount sown appear after measured use. If the balance is uncertain, check the packet first.
+- To sow it, press **Sow from this**.
+- For everything else, press **More**. Then press **Open details**.
 
-For one entry choose **More** then **Put in a box**. For several, tick up to 500 entries and choose **Put away**. Choose a destination and **Put away here**. Stores and boxes come first, but you can keep seed in any active place. The owner can add a store or a box here before putting the seed away. Creating a place and moving the seed are separate steps. If any entry is finished or the place is unavailable, none of the entries move. If the connection drops, retry the same move.
+![The Seed store. Each packet shows how much is left, with buttons called Sow from this and More.](../images/seed-store-desktop-light.png)
 
-To make nested boxes and print their scannable labels, see [Places](daily-work.md#places-climate-and-repeating-jobs).
+### Put seed away in a box
+
+1. Tick each packet that's going into the same box.
+2. Press **Put away**.
+3. Choose the box under **Put in**.
+4. Press **Put away here**.
+
+The owner sets boxes up. See [Seed stores and boxes](running-the-nursery.md#seed-stores-and-boxes).
+
+### Say how much seed is left
+
+If you sowed from a packet without saying how much, Hortiplanner can't know what's left. It asks you to check the packet.
+
+1. Open the packet's details.
+2. Press **Confirm how much is left**.
+3. Put in how much there is, and press **Save balance**.
+
+If you've spilt some, or found more, press **Adjust stock** instead. When it's empty, press **Mark packet finished**.
 
 ### Packet photos
 
-Each entry in **Seed store** and on its details page shows a seed packet preview. Uploaded packet photos appear directly in full frame; until a packet photo is added, Hortiplanner frames the nursery's own plant photo or a species picture inside a kraft-paper seed packet without covering the picture with text. Opening **Packet photos** on the details page notes when a species picture is in use, because it may differ from your variety. Named plants can gain a picture in the background when their botanical name matches a species. The nursery's name and care notes stay unchanged.
+1. Open the packet's details.
+2. Under **Packet photos**, press **Add a photo**.
+3. Take a picture of the front. Add the back as well if it has the sowing notes on it.
 
-Choose **Add a photo** in an empty picture space, under **More**, or in **Open details**. You can keep up to 30 photos per entry, including the front and back. Open a thumbnail for the full photo. The first is the main picture. Choose **Make main picture** to change it. The owner or the person who uploaded a photo can choose **Remove this photo**. If the main photo goes, the oldest remaining one takes its place.
+The first photo is the one you'll see in the list. To use a different one, press it, then press **Make main picture**.
 
-With an image-capable Ask Hortiplanner account, choose **Read this photo** to send the picture for reading. Check the suggestions before choosing **Fill in missing details**. This can add a missing sow-by date, seeds per packet, packet wording or **Lot or reference**. Existing values stay unchanged. You can close the photo without sending it or saving suggestions.
+If Ask Hortiplanner is set up, press the photo and then **Read this photo**. It suggests details from the packet. Check them, then press **Fill in missing details**.
 
-In **Add seed stock**, choose whether to **Keep this photo with the seed stock** before using the suggested details. Saving the entry also saves the chosen photo, even with **Skip details and save**. If only the photo fails, choose **Retry photo** or continue without it. The entry is already saved.
+### Link seed to its invoice later
 
-### How seed stock gets created and linked
+Only the owner can do this. It gives the seed its cost.
 
-- **From purchases:** saving a purchase with **Seed** lines automatically creates matching **Seed stock** entries. The saved purchase keeps the supplier's raw line text verbatim, while **Seed store** receives the clean **Seed store name**, moves supplier codes, promotional notes, and inline `(PP ...)` passport wording into **Notes** (keeping UK Plant Passport rules intact), takes two-letter **Part D** country codes as `originCountry` when present, and links any selected plant immediately.
-- **By hand (with optional packet photo reading and own-saved seed):** choose **Add seed stock** to run the 3-step wizard:
-  1. **What seed is this?:** if the optional AI assistant is configured with an image-capable model, you can press **Read a photo of the seed packet** to prefill plant, variety, supplier, lot, sow-by date, packet contents, and price. Otherwise, fill in the plant or description, unit (**Packets**, **Seeds**, or **Grams**), and starting amount. For seed harvested from your own plants, tick **Saved from our own plants**: this hides the supplier field, defaults origin country to `GB`, optionally lets you pick the **Parent batch** it was saved from (prioritising display or seed-saving batches and matching plants), notes that no received supplier UK Plant Passport is needed, and records the lot at zero cost without nagging for a supplier invoice. Once step 1 is filled in, you can choose **Skip details and save** or continue.
-  2. **Storage and packet details:** storage place, supplier (for bought seed), seeds per packet, packet notes, and lot or reference.
-  3. **Origin, sow-by and cost:** country of origin, sow-by month, optional purchase cost or **It cost nothing (own seed or gift)**, and notes.
-- **Linking existing seed stock to an invoice later (owner only):** if you entered seed stock by hand before recording the supplier's invoice, open the entry's detail screen and choose **Link to a purchase invoice** to run the 3-step wizard (**Pick purchase**, **Pick seed line**, **Check and link**). Hortiplanner links the stock to the supplier's **Seed** line so it inherits the purchase cost, supplier, and retained invoice without disturbing any trays already sown from it. If saving the invoice earlier created an untouched placeholder seed stock entry on that line (with no storage place, packet photos, notes, edits, sowings, adjustments, manual costs, or passports), Hortiplanner retires that unused placeholder cleanly as part of linking; if the placeholder has already been used or edited, linking is safely refused to protect your records.
+1. Open the packet's details.
+2. Press **Say where it came from**.
+3. Press the supplier's invoice, then **Continue**.
+4. Press the seed on it, then **Continue**.
+5. Check the details, and press **Link to this invoice**.
 
-### Balances, drawdown, and cost sharing
+## Keep track of pots
 
-- **Balances, adjustments, and editing packet counts:** Filter **Seed store** by **In stock**, **Needs checking**, or **Finished**. Choose **More** for **Open lifecycle**, **Plant info** when linked, or **Open details**. You can edit a seed lot's details, storage place, sow-by date, and starting packet count in both **Seed stock details** and **Crop lifecycle** even after sowing has started (provided the unit stays fixed, enough seed covers already-measured sowings, and the lot has not been confirmed or marked finished or discarded), or use **Adjust stock** to add extra packets found, fix a recount, or write off spilt seed without going below zero. For owners editing a purchase-linked packet lot, Hortiplanner shows what the linked invoice currently records and offers **Also update the linked invoice quantity** to update the invoice line's packet count atomically while keeping the paid line total, VAT, receipts, and links intact (hidden from staff and bench sessions). For seed lots without a linked purchase invoice, the owner can also use **Set seed cost** or **Change seed cost** directly on the crop's **Lifecycle** page.
-- **Needs checking and unmeasured sowings:** Highlights packets missing a linked plant, needing a received UK Plant Passport, approaching or past their sow-by date, or needing a balance check. Unmatched non-regulated packets sitting unsown on the shelf stay listed here for when you want to catalogue or sow them, without triggering bell alerts, Missing details items or Inspection readiness warnings until sown (regulated missing passports and sow-by dates still alert). You can confirm exact remaining packets (`0`, presets such as half left or whole packets, or a custom count and seeds per packet) directly on the unmeasured sowing card inside the crop's **Lifecycle** timeline, inside **Seed stock details** (open straight away when uncertain), or from **Needs a look** > **Missing details** (including one-tap bulk confirmation when several single-packet sowings just need marking empty).
-- When you start a batch from **Seed stock**, or retrospectively connect a sown batch via **Link batch**, Hortiplanner automatically works out and draws down the amount sown when it is unambiguous (whole packets including multi-packet sowings, half packets, grams on gram stock, or seed counts once seeds per packet are filled in) and allocates a proportional share of the seed cost to the batch. If an entered sowing needs more than the remaining balance logged in **Seed store**, **New batch** warns you so you can update the packet count first or tick to leave that sowing unmeasured on purpose. Unmeasured sowings stay marked clearly as **Check packet** until someone confirms what remains.
-- Marking an active packet as **Empty, mark finished** allocates the full seed cost proportionally across its sown batches without leaving unallocated pence behind, whereas **Discard** keeps wasted unsown remainder off your crop margins. Purchase costs and invoices stay hidden from staff and bench sessions, while confirming remaining physical packets is open to everyone.
-- **Own-saved seed and leftover seed without an invoice:** ticking **Saved from our own plants** on **Add seed stock**, **Seed stock details**, or the inline seed editor on a crop's **Lifecycle** records seed harvested on the nursery, shows an **Own-saved seed** pill with a clickable link to the **Parent batch** if chosen, values the seed at £0.00 without missing-cost or missing-invoice alerts, and clears received-passport warnings even for regulated species (because no received supplier passport exists for own-saved seed). Seed stock linked to a commercial supplier purchase invoice cannot be marked as own-saved seed, and own-saved seed cannot be linked to a supplier purchase invoice. The parent batch must come from a different seed source. Hortiplanner also checks this when you use **Link batch** to record seed stock after sowing. If you sow leftover bought seed with no supplier invoice, saying it cost nothing, or that nobody knows what it cost, under **Costs to fill in**, on the tray, or with **Own or leftover seed** in the crop lifecycle clears the missing-invoice provenance warning. Typing a price doesn't clear it, because a price says what the seed cost, not where it came from while keeping genuine invoice gaps flagged; bought regulated crops (such as tomato or pepper) still require a held received passport first.
+1. Open **Pot sizes**. On a computer, press **Seed store** first.
+2. Press **Add a pot size**, type the size, such as 9cm, and press **Add this pot size**.
+3. Press **Count**, put in how many you have, and press **Save count**.
+
+To work out what your plants cost, say what one pot costs to fill:
+
+1. Press **Set the cost of potting**.
+2. Add up the pot, its compost and its label, and type that in.
+3. Press **Save the cost of potting**.
+
+Each time you pot plants into that size, their batch is charged that much for each plant.
+
+### When a delivery of pots arrives
+
+1. Put the supplier's invoice in, with the pots as **Sundries**.
+2. Open the invoice.
+3. Press **Add to Pot sizes** beside the pots.
+4. Choose the size, and say how many pots came. For two boxes of 50, put in 100.
+5. If you had none before, tick **We had no pots of this size before this delivery**.
+6. Press **Add pots to stock**.
+
+If you already had some and had never counted them, count them all in **Pot sizes** afterwards.
+
+## Keep track of compost, labels and other supplies
+
+You don't have to do this. It's useful if you often run out.
+
+1. Open **Consumables**. On a computer, press **Seed store** first.
+2. Press **Add a consumable**.
+3. Type its name and how you measure it, such as litres.
+4. If you know how much you have, put that in.
+5. Press **Add to stock**.
+
+If it came on an invoice, open the invoice and press **Add to Consumables** beside it instead.
+
+## Recording supplies used
+
+Anyone can do this. You can skip it, and everything else still works.
+
+1. Press **Production**, and open the batch.
+2. Press **Record supplies used**.
+3. Choose what you used.
+4. Put in how much. A rough guess is fine. If you don't know, leave it empty.
+5. Press **Record use**.
+
+This keeps your stock right. It doesn't change what the batch cost.

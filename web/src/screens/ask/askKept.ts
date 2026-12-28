@@ -1,4 +1,5 @@
 import type { AskSession } from "../../lib/askSession.svelte";
+import { i18n } from "../../lib/i18n";
 
 // Deleting kept conversations, asked about first the same way on the page and in the panel, and the notice that
 // conversations are kept, shown until the person says they've read it.
@@ -8,7 +9,7 @@ export async function deleteConversation(session: AskSession) {
   return (
     !session.busy &&
     !!session.conversationId &&
-    confirm("Delete this conversation? It can't be brought back.") &&
+    confirm(i18n.m.ask.confirmDeleteOne) &&
     (await session.deleteThis())
   );
 }
@@ -18,11 +19,7 @@ export async function deleteAllConversations(session: AskSession) {
   const count = session.conversations.length;
   return (
     !session.busy &&
-    confirm(
-      count === 1
-        ? "Delete your conversation? It can't be brought back."
-        : `Delete all your conversations? There are ${count}, and they can't be brought back.`,
-    ) &&
+    confirm(i18n.plural(i18n.m.ask.confirmDeleteAll, count)) &&
     (await session.deleteAll())
   );
 }

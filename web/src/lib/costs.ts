@@ -1,5 +1,6 @@
 import type { Schemas } from "./types";
 import type { WorkRequest } from "./work";
+import { formatDayAndMonth, formatList, i18n } from "./i18n";
 import { money, plantName } from "./work";
 
 export type Costing = Schemas["BatchCosting"];
@@ -21,19 +22,26 @@ export function halfOf(price: number): number {
   return Math.round(Math.round(price * 100) / 2) / 100;
 }
 
+/** Whether a figure isn't a whole number of pence, such as £0.7083, so it can only be said as "about". */
+const isRounded = (value: number) => {
+  const pence = value * 100;
+  return Math.abs(pence - Math.round(pence)) > 1e-6;
+};
+
 /** Money to the penny, said as "about" when the figure isn't a whole number of pence, such as £0.71 for £0.7083. */
 export function aboutMoney(value: number): string {
-  const pence = value * 100;
-  return Math.abs(pence - Math.round(pence)) > 1e-6
-    ? `about ${money(value)}`
+  return isRounded(value)
+    ? i18n.t(i18n.m.money.costs.about, { money: money(value) })
     : money(value);
 }
 
-export const moneyProblem =
-  "Please put the cost in as pounds and pence, such as 2.99.";
+export const moneyProblem = () => i18n.m.money.costs.pleasePutTheCostInAs;
+
+/** What a cost is of. Each sentence is written out whole for each one, as other languages bend their words around it. */
+export type CostSubject = "seed" | "plants" | "cuttings" | "cost";
 
 /** What the batch's own cost is of: its seed, the plants bought in, or the cuttings. */
-export function materialWord(source: Source): string {
+export function costSubject(source: Source): "seed" | "plants" | "cuttings" {
   return source === "SeedLot"
     ? "seed"
     : source === "BoughtIn"
@@ -41,16 +49,13 @@ export function materialWord(source: Source): string {
       : "cuttings";
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "What the seed cost", for a heading or a box. */
+export const whatItCost = (source: Source): string =>
+  i18n.m.money.costs.whatItCost[costSubject(source)];
 
 /** A day as "3 March", with the year when it isn't this year. */
 export function costDay(moment: string, today = new Date()): string {
-  const day = new Date(moment);
-  return day.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    ...(day.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
-  });
+  return formatDayAndMonth(new Date(moment), i18n.locale, today);
 }
 
 const percent = (rate: number | string | null | undefined) =>
@@ -77,76 +82,114 @@ export function firstOf(entry: CostEntry, history: CostEntry[]): CostEntry {
 }
 
 /** The sentence about the VAT in a cost: assumed or said, with VAT in it or added to it, or none. */
-export function vatSentence(entry: CostEntry, what: string): string {
+export function vatSentence(entry: CostEntry, what: CostSubject): string {
   const rate = Number(entry.vatRate ?? 0);
 
   if (!entry.vatSaid) {
     return rate === 0
-      ? `This plant has no VAT on it, so the ${what} is taken as having none either.`
-      : `Nobody has said how much of it was VAT, so it's taken as including VAT at ${percent(rate)}.`;
+      ? i18n.m.money.costs.noVatEither[what]
+      : i18n.t(i18n.m.money.costs.nobodyHasSaidHowMuchOf, {
+          rate: percent(rate),
+        });
   }
 
   if (rate === 0) {
-    return "You said there was no VAT on it, so both figures are the same.";
+    return i18n.m.money.costs.youSaidThereWasNoVat;
   }
 
   return entry.includesVat
-    ? `You said it included VAT at ${percent(rate)}.`
-    : `You said ${money(Number(entry.amountPaid))} was the price before VAT, and VAT at ${percent(rate)} was added.`;
+    ? i18n.t(i18n.m.money.costs.youSaidItIncludedVatAt, { rate: percent(rate) })
+    : i18n.t(i18n.m.money.costs.youSaidWasThePriceBefore, {
+        amountPaid: money(Number(entry.amountPaid)),
+        rate: percent(rate),
+      });
 }
 
 /** What's said beneath a cost: who added it and when, then its VAT. */
 export function entrySentence(
   entry: CostEntry,
   history: CostEntry[],
-  what: string,
+  what: CostSubject,
 ): string {
   const first = firstOf(entry, history);
-  return `${first.addedBy} added the cost of the ${what} on ${costDay(first.addedAt)}. ${vatSentence(entry, what)}`;
+  const added = i18n.t(i18n.m.money.costs.addedCostOf[what], {
+    name: first.addedBy,
+    day: costDay(first.addedAt),
+  });
+  return `${added} ${vatSentence(entry, what)}`;
 }
 
 /** What's said beneath anything else added to a batch. */
 export function otherSentence(entry: CostEntry, history: CostEntry[]): string {
   const first = firstOf(entry, history);
-  return `${first.addedBy} added this on ${costDay(first.addedAt)}. ${vatSentence(entry, "cost")}`;
+  const added = i18n.t(i18n.m.money.costs.addedCostOf.cost, {
+    name: first.addedBy,
+    day: costDay(first.addedAt),
+  });
+  return `${added} ${vatSentence(entry, "cost")}`;
 }
 
 /** The line beneath the seed or plants, for every state but a typed amount. */
 export function materialSentence(costing: Costing): string {
-  const what = materialWord(costing.source);
+  const what = costSubject(costing.source);
+  const words = i18n.m.money.costs;
   const material = costing.material;
 
   switch (material.state) {
     case "Free":
-      return `${material.entry?.addedBy ?? "Someone"} said on ${costDay(material.entry?.addedAt ?? "")} that the ${what} cost nothing.`;
+      return i18n.t(words.saidItCostNothing[what], {
+        name: material.entry?.addedBy ?? i18n.m.common.someone,
+        day: costDay(material.entry?.addedAt ?? ""),
+      });
     case "NotKnown":
-      return `You said nobody knows what the ${what} cost, so this batch has no total.`;
+      return words.nobodyKnows[what];
     case "Cuttings":
-      return "These were cuttings taken here, so they cost nothing to buy.";
+      return i18n.m.money.costs.theseWereCuttingsTakenHereSo;
     case "Purchase": {
       const purchase = material.purchase;
-      const from = `The ${what} ${what === "seed" ? "is" : "are"} from the purchase from ${purchase?.supplier} on ${costDay(`${purchase?.purchasedOn}T12:00:00`)}, which gives the cost and its VAT.`;
+      const from = i18n.t(words.fromSupplierInvoice[what], {
+        supplier: purchase?.supplier,
+        day: costDay(`${purchase?.purchasedOn}T12:00:00`),
+      });
 
       if (!purchase?.shared) {
         return from;
       }
 
+      const otherBatches = purchase.otherBatches ?? true;
+      const seedRemaining = purchase.seedRemaining ?? false;
+
+      if (!otherBatches && seedRemaining) {
+        return i18n.t(i18n.m.money.costs.someOfTheSeedIsStill, { from });
+      }
+
+      if (otherBatches && seedRemaining) {
+        return purchase.equally
+          ? i18n.t(i18n.m.money.costs.otherBatchesWereStartedFromThe, { from })
+          : i18n.t(i18n.m.money.costs.otherBatchesWereStartedFromThe2, {
+              from,
+            });
+      }
+
       return purchase.equally
-        ? `${from} Other batches were started from the same purchase, so the cost is shared equally between them, because one was sown without a count.`
-        : `${from} Other batches were started from the same purchase, so this is this batch's share of the cost, by how many plants each one started with.`;
+        ? i18n.t(i18n.m.money.costs.otherBatchesWereStartedFromThe3, { from })
+        : i18n.t(i18n.m.money.costs.otherBatchesWereStartedFromThe4, { from });
     }
     default:
-      return `Nobody has said what the ${what} for this batch cost, so we can't work out what the batch has cost.`;
+      return words.nobodyHasSaid[what];
   }
 }
 
 /** Said when a purchase has taken over from a cost typed in. */
 export function supersededSentence(entry: CostEntry): string {
-  const typed =
-    entry.answer === "Free"
-      ? `the answer that it cost nothing, given on ${costDay(entry.addedAt)},`
-      : `the ${money(Number(entry.amountPaid))} typed in on ${costDay(entry.addedAt)}`;
-  return `The purchase now gives this batch's cost, so ${typed} is no longer counted.`;
+  return entry.answer === "Free"
+    ? i18n.t(i18n.m.money.costs.theSupplierInvoiceNowGivesThis, {
+        addedAt: costDay(entry.addedAt),
+      })
+    : i18n.t(i18n.m.money.costs.theSupplierInvoiceNowGivesThis2, {
+        amountPaid: money(Number(entry.amountPaid)),
+        addedAt: costDay(entry.addedAt),
+      });
 }
 
 /** An amount with what VAT was in it: "£2.99 including VAT at 20%", "£2.49 before VAT at 20%" or "£2.99 with no VAT". */
@@ -155,53 +198,56 @@ export function amountWithVat(entry: CostEntry): string {
   const rate = Number(entry.vatRate ?? 0);
 
   if (rate === 0) {
-    return `${paid} with no VAT`;
+    return i18n.t(i18n.m.money.costs.withNoVat, { paid });
   }
 
   return entry.includesVat
-    ? `${paid} including VAT at ${percent(rate)}`
-    : `${paid} before VAT at ${percent(rate)}`;
+    ? i18n.t(i18n.m.money.costs.includingVatAt, { paid, rate: percent(rate) })
+    : i18n.t(i18n.m.money.costs.beforeVatAt, { paid, rate: percent(rate) });
 }
 
 /**
- * An earlier answer, kept in the list once something has replaced it, in three parts so only the amount is
- * struck through: the word before it, the amount, and the rest.
+ * An earlier answer, kept in the list once something has replaced it, as one sentence in pieces so only the amount
+ * is struck through.
  */
 export function replacedParts(
   entry: CostEntry,
   history: CostEntry[],
-): { lead: string; struck: string; rest: string } {
+): { text: string; struck: boolean }[] {
+  const words = i18n.m.money.costs.replaced;
   const day = costDay(entry.addedAt);
+  const name = entry.addedBy;
+  const whole = (template: string) => [
+    { text: i18n.t(template, { name, day }), struck: false },
+  ];
 
   switch (entry.answer) {
     case "Amount": {
       const removed = history.some(
         (later) => later.replacesId === entry.id && later.answer === "Removed",
       );
-      return {
-        lead: removed ? "Removed: " : "Replaced: ",
-        struck: amountWithVat(entry),
-        rest: `${entry.note ? ` for ${entry.note}` : ""}, added by ${entry.addedBy} on ${day}.`,
-      };
+      const template = removed
+        ? entry.note
+          ? words.removedAmountFor
+          : words.removedAmount
+        : entry.note
+          ? words.replacedAmountFor
+          : words.replacedAmount;
+      return i18n
+        .parts(template, {
+          amount: amountWithVat(entry),
+          note: entry.note,
+          name,
+          day,
+        })
+        .map((part) => ({ text: part.text, struck: part.key === "amount" }));
     }
     case "Free":
-      return {
-        lead: `Replaced: ${entry.addedBy} said on ${day} that it cost nothing.`,
-        struck: "",
-        rest: "",
-      };
+      return whole(words.saidNothing);
     case "NotKnown":
-      return {
-        lead: `Replaced: ${entry.addedBy} said on ${day} that nobody knows what it cost.`,
-        struck: "",
-        rest: "",
-      };
+      return whole(words.saidNotKnown);
     default:
-      return {
-        lead: `Replaced: ${entry.addedBy} removed the cost on ${day}.`,
-        struck: "",
-        rest: "",
-      };
+      return whole(words.removedCost);
   }
 }
 
@@ -210,27 +256,31 @@ export function replacedSentence(
   entry: CostEntry,
   history: CostEntry[] = [],
 ): string {
-  const parts = replacedParts(entry, history);
-  return `${parts.lead}${parts.struck}${parts.rest}`;
+  return replacedParts(entry, history)
+    .map((part) => part.text)
+    .join("");
 }
 
 /** The row's name in the table. */
 export function rowName(entry: CostEntry | null, source: Source): string {
   return entry?.kind === "Other"
-    ? `Something else: ${entry.note}`
-    : capital(materialWord(source));
+    ? i18n.t(i18n.m.money.costs.somethingElse, { note: entry.note })
+    : i18n.m.money.costs.rowNames[costSubject(source)];
 }
 
 /** Which figures count, said above the table. */
 export function countsSentence(registered: boolean): string {
   return registered
-    ? "The nursery is registered for VAT, so the VAT on what it buys can be claimed back. The figures before VAT are the ones that count, and the figures with VAT are there to compare."
-    : "The nursery isn't registered for VAT, so the VAT on what it buys can't be claimed back. The figures with VAT are the ones that count, and the figures before VAT are there to compare.";
+    ? i18n.m.money.costs.theNurseryIsRegisteredForVat
+    : i18n.m.money.costs.theNurseryIsntRegisteredForVat;
 }
 
 /** Said after the VAT on a cost is changed. */
 export function madeSentence(cost: MoneyPair): string {
-  return `That makes it ${money(Number(cost.withVat))} with VAT and ${money(Number(cost.beforeVat))} before VAT.`;
+  return i18n.t(i18n.m.money.costs.thatMakesItWithVatAnd, {
+    withVat: money(Number(cost.withVat)),
+    beforeVat: money(Number(cost.beforeVat)),
+  });
 }
 
 type CostBody = Schemas["CostRequest"];
@@ -252,13 +302,6 @@ export function costWork(
 
 type Missing = Schemas["MissingCost"];
 
-/** "C000101", "C000101 and C000102", or "C000101, C000102 and C000103". */
-function trayList(trays: string[]): string {
-  return trays.length < 2
-    ? trays.join("")
-    : `${trays.slice(0, -1).join(", ")} and ${trays.at(-1)}`;
-}
-
 /**
  * A batch waiting for its cost, as a short name for its card and a sentence beneath: "Lavender 'Hidcote', batch
  * B000042" and "It was sown on 3 March and is in tray C000101."
@@ -267,27 +310,48 @@ export function missingCostWords(
   batch: Missing,
   today = new Date(),
 ): { name: string; detail: string } {
-  const name = `${plantName(batch.commonName, batch.variety)}, batch ${batch.traceabilityCode}`;
-  const where =
-    batch.trays.length === 0
-      ? "isn't in a tray now"
-      : `is in ${batch.trays.length === 1 ? "tray" : "trays"} ${trayList(batch.trays)}`;
+  const name = i18n.t(i18n.m.money.costs.batch, {
+    commonName: plantName(batch.commonName, batch.variety),
+    traceabilityCode: batch.traceabilityCode,
+  });
+  const trays = formatList(batch.trays, i18n.locale);
+  const count = batch.trays.length;
 
   if (!batch.startedAt) {
     return {
       name,
       detail:
-        batch.trays.length === 0
-          ? "It isn't in a tray now."
-          : `It's in ${batch.trays.length === 1 ? "tray" : "trays"} ${trayList(batch.trays)}.`,
+        count === 0
+          ? i18n.m.money.costs.itIsntInATrayNow
+          : i18n.plural(i18n.m.money.costs.itsInTrays, count, { trays }),
     };
   }
 
+  const day = costDay(batch.startedAt, today);
+
   // Cuttings taken here are never waiting for a cost, so only seed and bought-in plants are worded.
-  const started = batch.source === "BoughtIn" ? "It arrived" : "It was sown";
+  if (batch.source === "BoughtIn") {
+    return {
+      name,
+      detail:
+        count === 0
+          ? i18n.t(i18n.m.money.costs.itArrivedOnAndIsntIn, { day })
+          : i18n.plural(i18n.m.money.costs.itArrivedOnAndIsIn, count, {
+              day,
+              trays,
+            }),
+    };
+  }
+
   return {
     name,
-    detail: `${started} on ${costDay(batch.startedAt, today)} and ${where}.`,
+    detail:
+      count === 0
+        ? i18n.t(i18n.m.money.costs.itWasSownOnAndIsnt, { day })
+        : i18n.plural(i18n.m.money.costs.itWasSownOnAndIs, count, {
+            day,
+            trays,
+          }),
   };
 }
 
@@ -295,29 +359,38 @@ type Pots = Schemas["PotsCost"];
 
 /** What's said beneath "Pots and compost": each size potted into, and anything not counted. */
 export function potsSentences(pots: Pots): string[] {
+  const words = i18n.m.money.costs.pots;
   const one = pots.lines.length === 1;
   const lines = pots.lines.map((line) => {
-    const plants = Number(line.plants);
-    const withVat = money(Number(line.each.withVat));
-    const before = aboutMoney(Number(line.each.beforeVat));
-    const each = plants === 1 ? "" : " each";
+    const before = Number(line.each.beforeVat);
+    const rounded = isRounded(before);
 
     // One line is the whole row; with several, each says only its own part.
-    if (one) {
-      return `That's ${plants === 1 ? "1 plant" : `${plants} plants`} potted into ${line.size} at ${withVat}${each} with VAT, which is ${before} before VAT.`;
-    }
-
-    return plants === 1
-      ? `1 plant was potted into ${line.size} at ${withVat} with VAT, which is ${before} before VAT.`
-      : `${plants} plants were potted into ${line.size} at ${withVat} each with VAT, which is ${before} before VAT.`;
+    return i18n.plural(
+      one
+        ? rounded
+          ? words.oneSizeAbout
+          : words.oneSize
+        : rounded
+          ? words.sizeAbout
+          : words.size,
+      Number(line.plants),
+      {
+        size: line.size,
+        withVat: money(Number(line.each.withVat)),
+        beforeVat: money(before),
+      },
+    );
   });
   const missing = pots.withoutAllowance;
 
   if (missing.length > 0) {
     lines.push(
-      missing.length === 1
-        ? `Pots and compost for ${missing[0]} aren't counted, because no cost of potting is set for that size.`
-        : `Pots and compost for ${trayList(missing)} aren't counted, because no cost of potting is set for those sizes.`,
+      i18n.plural(
+        i18n.m.money.costs.potsAndCompostForArentCounted,
+        missing.length,
+        { missing: formatList(missing, i18n.locale) },
+      ),
     );
   }
 
@@ -325,50 +398,38 @@ export function potsSentences(pots: Pots): string[] {
 
   if (unsized > 0) {
     lines.push(
-      unsized === 1
-        ? "1 plant was potted with no pot size recorded, so its pot isn't counted."
-        : `${unsized} plants were potted with no pot size recorded, so their pots aren't counted.`,
+      i18n.plural(i18n.m.money.costs.plantsWerePottedWithNoPot, unsized),
     );
   }
 
   return lines;
 }
 
-/**
- * Both figures in words, the one that counts first, always "about" as they're shares: "about £0.80 with VAT, or
- * about £0.67 before VAT", or "about £0.07, the same with VAT and before VAT" when they're equal.
- */
-export function bothFigures(
+/** Which way round two figures are said: once when they're the same, or the one that counts first. */
+type FigureOrder = "same" | "withVatFirst" | "beforeVatFirst";
+
+function figureOrder(cost: MoneyPair, counts: Costing["counts"]): FigureOrder {
+  return money(Number(cost.withVat)) === money(Number(cost.beforeVat))
+    ? "same"
+    : counts === "BeforeVat"
+      ? "beforeVatFirst"
+      : "withVatFirst";
+}
+
+const figureValues = (cost: MoneyPair) => ({
+  withVat: money(Number(cost.withVat)),
+  beforeVat: money(Number(cost.beforeVat)),
+});
+
+/** "Altogether it has cost £14.39 with VAT, or £11.99 before VAT.", exactly, the one that counts first. */
+export const altogetherSentence = (
   cost: MoneyPair,
   counts: Costing["counts"],
-): string {
-  const withVat = Number(cost.withVat);
-  const before = Number(cost.beforeVat);
-
-  if (money(withVat) === money(before)) {
-    return `about ${money(withVat)}, the same with VAT and before VAT`;
-  }
-
-  const withWords = `about ${money(withVat)} with VAT`;
-  const beforeWords = `about ${money(before)} before VAT`;
-  return counts === "BeforeVat"
-    ? `${beforeWords}, or ${withWords}`
-    : `${withWords}, or ${beforeWords}`;
-}
-
-/** A whole cost in words, exactly, the one that counts first: "£14.39 with VAT, or £11.99 before VAT". */
-export function wholeCost(cost: MoneyPair, counts: Costing["counts"]): string {
-  const withVat = money(Number(cost.withVat));
-  const before = money(Number(cost.beforeVat));
-
-  if (withVat === before) {
-    return `${withVat}, the same with VAT and before VAT`;
-  }
-
-  return counts === "BeforeVat"
-    ? `${before} before VAT, or ${withVat} with VAT`
-    : `${withVat} with VAT, or ${before} before VAT`;
-}
+): string =>
+  i18n.t(
+    i18n.m.money.costs.altogether[figureOrder(cost, counts)],
+    figureValues(cost),
+  );
 
 /** What each plant has cost, what the lost ones had cost, and what stock counts found. */
 export function perPlantSentences(costing: Costing): string[] {
@@ -379,9 +440,7 @@ export function perPlantSentences(costing: Costing): string[] {
   const total = costing.total;
 
   if (plant.notCounted) {
-    return [
-      "These plants haven't been counted yet, so the cost can't be shared out between them.",
-    ];
+    return [i18n.m.money.costs.thesePlantsHaventBeenCountedYet];
   }
 
   if (!total) {
@@ -389,68 +448,66 @@ export function perPlantSentences(costing: Costing): string[] {
   }
 
   if (Number(total.withVat) === 0 && Number(total.beforeVat) === 0) {
-    return [
-      "Nothing has been spent on this batch, so its plants have cost nothing.",
-    ];
+    return [i18n.m.money.costs.nothingHasBeenSpentOnThis];
   }
 
+  const words = i18n.m.money.costs;
   const sentences: string[] = [];
-  const already = " That's already counted in what each plant has cost.";
 
   if (plant.allLost) {
     sentences.push(
-      `Every plant in this batch was lost, so the whole cost was lost with them: ${wholeCost(total, costing.counts)}.`,
+      i18n.t(
+        words.allLost[figureOrder(total, costing.counts)],
+        figureValues(total),
+      ),
     );
   } else {
     if (alive <= 0) {
-      sentences.push(
-        "None of this batch's plants are left, so there are none to share the cost between.",
-      );
+      sentences.push(i18n.m.money.costs.noneOfThisBatchsPlantsAre);
     } else if (plant.each) {
       sentences.push(
-        alive === 1
-          ? `1 plant is still growing or has been sold, so it has cost ${bothFigures(plant.each, costing.counts)}.`
-          : `${alive} plants are still growing or have been sold, so each one has cost ${bothFigures(plant.each, costing.counts)}.`,
+        i18n.plural(
+          words.eachPlant[figureOrder(plant.each, costing.counts)],
+          alive,
+          figureValues(plant.each),
+        ),
       );
     }
 
     if (lost > 0 && plant.lostValue) {
-      // Said as part of the cost already shared out, unless there are no plants left to share it.
-      const tail = alive > 0 ? already : "";
-      sentences.push(
-        lost === 1
-          ? `1 was lost. It had cost ${bothFigures(plant.lostValue, costing.counts)}.${tail}`
-          : `${lost} were lost. Between them they had cost ${bothFigures(plant.lostValue, costing.counts)}.${tail}`,
+      const had = i18n.plural(
+        words.lost[figureOrder(plant.lostValue, costing.counts)],
+        lost,
+        figureValues(plant.lostValue),
       );
+      // Said as part of the cost already shared out, unless there are no plants left to share it.
+      sentences.push(alive > 0 ? `${had} ${words.alreadyCounted}` : had);
     }
   }
 
   if (adjusted < 0) {
     sentences.push(
       adjusted === -1
-        ? "1 fewer was found at a stock count. It isn't counted as lost."
-        : `${-adjusted} fewer were found at a stock count. They aren't counted as lost.`,
+        ? i18n.m.money.costs.n1FewerWasFoundAtA
+        : i18n.t(i18n.m.money.costs.fewerWereFoundAtAStock, {
+            value: -adjusted,
+          }),
     );
   } else if (adjusted > 0) {
     sentences.push(
-      adjusted === 1
-        ? "1 more was found at a stock count than had been recorded, so it shares the cost too."
-        : `${adjusted} more were found at a stock count than had been recorded, so they share the cost too.`,
+      i18n.plural(i18n.m.money.costs.moreWereFoundAtAStock, adjusted),
     );
   }
 
   return sentences;
 }
 
-/** The figure that counts, in words: "£21.00", or "£17.50 before VAT" once registered. */
-function counted(cost: MoneyPair, counts: Costing["counts"]): string {
-  return counts === "BeforeVat"
-    ? `${money(Number(cost.beforeVat))} before VAT`
-    : money(Number(cost.withVat));
-}
-
 /** What the batch has taken, on invoices and from trays. */
 export function takingsSentences(costing: Costing): string[] {
+  const words = i18n.m.money.costs.takings;
+  const beforeVat = costing.counts === "BeforeVat";
+  const counted = (cost: MoneyPair) =>
+    money(Number(beforeVat ? cost.beforeVat : cost.withVat));
   const takings = costing.takings;
   const invoiced = Number(takings.invoiced);
   const fromTrays = Number(takings.fromTrays);
@@ -459,30 +516,36 @@ export function takingsSentences(costing: Costing): string[] {
 
   if (invoiced > 0) {
     sentences.push(
-      invoiced === 1
-        ? `1 was sold on an invoice for ${counted(takings.invoiceTakings, costing.counts)}.`
-        : `${invoiced} were sold on invoices for ${counted(takings.invoiceTakings, costing.counts)}.`,
+      i18n.plural(
+        beforeVat ? words.invoicedBeforeVat : words.invoiced,
+        invoiced,
+        { amount: counted(takings.invoiceTakings) },
+      ),
     );
   }
 
   if (fromTrays > 0) {
     sentences.push(
-      `${fromTrays === 1 ? "1 was" : `${fromTrays} were`} sold from the tray for ${counted(takings.trayTakings, costing.counts)}.`,
+      i18n.plural(
+        beforeVat ? words.fromTraysBeforeVat : words.fromTrays,
+        fromTrays,
+        { amount: counted(takings.trayTakings) },
+      ),
     );
   }
 
   if (noPrice > 0) {
-    const more = invoiced + fromTrays > 0 ? " more" : "";
     sentences.push(
-      noPrice === 1
-        ? `1${more} was sold from the tray with no price recorded, so it isn't in the takings.`
-        : `${noPrice}${more} were sold from the tray with no price recorded, so they aren't in the takings.`,
+      i18n.plural(
+        invoiced + fromTrays > 0 ? words.moreWithNoPrice : words.noPrice,
+        noPrice,
+      ),
     );
   }
 
   return sentences.length > 0
     ? sentences
-    : ["Nothing from this batch has been sold yet."];
+    : [i18n.m.money.costs.nothingFromThisBatchHasBeen];
 }
 
 /**
@@ -506,39 +569,44 @@ export function soFarSentence(costing: Costing): string {
   const left = plant.notCounted
     ? null
     : Math.max(Number(plant.alive) - Number(costing.takings.sold ?? 0), 0);
-  const still =
-    left === null || left === 0
-      ? ""
-      : left === 1
-        ? ", with 1 plant still to sell"
-        : `, with ${left} plants still to sell`;
-
   // Nothing spent and nothing taken has nothing to say.
   if (taken === 0 && cost === 0) {
     return "";
   }
 
+  const words = i18n.m.money.costs.soFar;
+  const figures = before ? words.beforeVat : words.withVat;
+  const values = {
+    taken: pounds(taken),
+    cost: pounds(cost),
+    made: pounds(made),
+    lost: pounds(-made),
+  };
+
   if (left === 0) {
-    const how =
-      made > 0
-        ? `so it made ${pounds(made)}`
-        : made < 0
-          ? `so it lost ${pounds(-made)}`
-          : "so it broke even";
-    return cost === 0
-      ? `This batch has finished. It took ${pounds(taken)} and cost nothing, ${how}.`
-      : `This batch has finished. It took ${pounds(taken)} and cost ${pounds(cost)}${before ? ", both before VAT," : " with VAT,"} ${how}.`;
+    return i18n.t(
+      cost === 0
+        ? words.finishedCostNothing
+        : made > 0
+          ? figures.finishedMade
+          : made < 0
+            ? figures.finishedLost
+            : figures.finishedEven,
+      values,
+    );
   }
 
-  if (taken === 0) {
-    return `It has cost ${pounds(cost)}${before ? " before VAT" : " with VAT"} so far${still}.`;
-  }
+  const soFar =
+    taken === 0
+      ? figures.costOnly
+      : cost === 0
+        ? words.takenOnly
+        : made >= 0
+          ? figures.made
+          : figures.notYet;
 
-  if (cost === 0) {
-    return `It has taken ${pounds(taken)} and cost nothing, so it has made ${pounds(made)} so far${still}.`;
-  }
-
-  return made >= 0
-    ? `It has taken ${pounds(taken)} and cost ${pounds(cost)}${before ? ", both before VAT," : " with VAT,"} so it has made ${pounds(made)} so far${still}.`
-    : `So far it has cost ${pounds(cost)}${before ? " and taken " + pounds(taken) + ", both before VAT" : " with VAT and taken " + pounds(taken)}${still}.`;
+  // How many are left to sell is said only once they've been counted.
+  return left === null
+    ? i18n.t(soFar.alone, values)
+    : i18n.plural(soFar.stillToSell, left, values);
 }

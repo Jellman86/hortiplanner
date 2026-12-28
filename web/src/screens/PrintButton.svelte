@@ -3,6 +3,7 @@
   import Printer from "@lucide/svelte/icons/printer";
   import { onMount } from "svelte";
   import { api } from "../api/client";
+  import { i18n } from "../lib/i18n";
   import { withCopies } from "../lib/labels";
   import {
     labelOf,
@@ -42,6 +43,21 @@
     chosen && what ? stockMismatchWarning(chosen, styles[what.kind]) : "",
   );
 
+  function copiesAriaLabel(buttonLabel: string): string {
+    if (i18n.locale === "en") {
+      const cleaned = buttonLabel.trim().replace(/^print\s+/i, "");
+      if (!cleaned) return i18n.m.nav.printButton.copiesAriaGeneric;
+      const lower = cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+      return /^(the|a|an)\s+/i.test(lower)
+        ? i18n.t(i18n.m.nav.printButton.copiesAriaBare, { label: lower })
+        : i18n.t(i18n.m.nav.printButton.copiesAria, { label: lower });
+    }
+    const cleaned = buttonLabel.trim();
+    return cleaned
+      ? i18n.t(i18n.m.nav.printButton.copiesAria, { label: cleaned })
+      : i18n.m.nav.printButton.copiesAriaGeneric;
+  }
+
   onMount(() => {
     void Promise.all([printers(), labelStyles()]).then(([all, savedStyles]) => {
       choices = all.filter(
@@ -74,23 +90,23 @@
       outcome = response.ok
         ? {
             ok: true,
-            message:
-              copies > 1
-                ? `${copies} copies have been sent to ${chosen.name}.`
-                : `It has been sent to ${chosen.name}.`,
+            message: i18n.plural(i18n.m.nav.printButton.sentCopies, copies, {
+              name: chosen.name,
+            }),
           }
         : {
             ok: false,
             message:
+              (error as { message?: string } | undefined)?.message ??
               printProblems[
                 (error as { problem?: string } | undefined)?.problem ?? ""
-              ] ?? "That didn't print. Try the PDF instead.",
+              ] ??
+              i18n.m.nav.printButton.printFailed,
           };
     } catch {
       outcome = {
         ok: false,
-        message:
-          "There's no connection, so it couldn't be sent. Please try again shortly.",
+        message: i18n.m.nav.printButton.noConnection,
       };
     } finally {
       sending = false;
@@ -115,13 +131,10 @@
         <Printer size={18} />{label}
       </a>
     {/if}
-    <select
-      bind:value={copies}
-      aria-label="How many copies of the {label.toLowerCase()}"
-    >
+    <select bind:value={copies} aria-label={copiesAriaLabel(label)}>
       {#each [1, 2, 5, 10, 20, 50] as count (count)}
         <option value={count}>
-          {count === 1 ? "1 copy" : `${count} copies`}
+          {i18n.plural(i18n.m.nav.printButton.copiesOption, count)}
         </option>
       {/each}
     </select>
@@ -130,7 +143,8 @@
     <span class="print-choice muted">
       {#if choices.length > 1}
         <label>
-          On <select bind:value={chosenId}>
+          {i18n.m.nav.printButton.onPrinter}
+          <select bind:value={chosenId}>
             {#each choices as printer (printer.id)}
               <option value={printer.id}>
                 {printer.name}{printer.loadedStock
@@ -140,9 +154,13 @@
             {/each}
           </select>
         </label>
+      {:else if chosen.loadedStock}
+        {i18n.t(i18n.m.nav.printButton.willPrintOnWithStock, {
+          name: chosen.name,
+          stock: chosen.loadedStock.name,
+        })}
       {:else}
-        It will print on {chosen.name}{#if chosen.loadedStock}
-          ({chosen.loadedStock.name}){/if}.
+        {i18n.t(i18n.m.nav.printButton.willPrintOn, { name: chosen.name })}
       {/if}
       <a
         class="small-button"
@@ -150,7 +168,8 @@
         target="_blank"
         rel="noopener"
       >
-        <FileDown size={16} aria-hidden="true" /> Open the PDF instead
+        <FileDown size={16} aria-hidden="true" />
+        {i18n.m.nav.printButton.openPdfInstead}
       </a>
     </span>
     {#if mismatch}

@@ -1,9 +1,11 @@
 <script lang="ts">
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import PageHeader from "../PageHeader.svelte";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
-  import { currentAppIconSrc } from "../../lib/appIcon.svelte";
+  import AppLogo from "../AppLogo.svelte";
   import { momentLabel } from "../../lib/dates";
+  import { i18n } from "../../lib/i18n";
   import { attempt, type Schemas } from "../../lib/types";
 
   // Hortiplanner is under the GNU AGPL: everyone using it over the network is offered the source of this version.
@@ -18,57 +20,130 @@
     () =>
       void attempt(
         async () => {
-          about = (await api.GET("/api/about")).data ?? null;
+          const { data, response } = await api.GET("/api/about");
+          if (!response.ok || !data) {
+            problem = i18n.m.account.about.loadFailed;
+            return;
+          }
+          about = data;
         },
         (message) => (problem = message),
       ),
   );
 
-  const licence = $derived(`${project}/blob/${about?.commit ?? "dev"}/LICENSE`);
+  // A changed copy's commits aren't in the original project, so its licence link goes to the current licence there.
+  const licence = $derived(
+    `${project}/blob/${about?.sourceUrl.startsWith(`${project}/tree/`) ? about.commit : "dev"}/LICENSE`,
+  );
 
-  const parts: { name: string; use: string; licence: string }[] = [
-    { name: ".NET and ASP.NET Core", use: "the server", licence: "MIT" },
-    { name: "PostgreSQL", use: "the database", licence: "PostgreSQL" },
-    { name: "Npgsql", use: "talking to the database", licence: "PostgreSQL" },
-    { name: "Svelte", use: "the screens", licence: "MIT" },
-    { name: "Typst", use: "label and invoice PDFs", licence: "Apache 2.0" },
+  const parts = $derived([
+    {
+      name: ".NET and ASP.NET Core",
+      use: i18n.m.account.about.credits.dotnet,
+      licence: "MIT",
+    },
+    {
+      name: "PostgreSQL",
+      use: i18n.m.account.about.credits.postgres,
+      licence: "PostgreSQL",
+    },
+    {
+      name: "Npgsql",
+      use: i18n.m.account.about.credits.npgsql,
+      licence: "PostgreSQL",
+    },
+    {
+      name: "Svelte",
+      use: i18n.m.account.about.credits.svelte,
+      licence: "MIT",
+    },
+    {
+      name: "Typst",
+      use: i18n.m.account.about.credits.typst,
+      licence: "Apache 2.0",
+    },
     {
       name: "QRCoder",
-      use: "QR codes on labels and invitations",
+      use: i18n.m.account.about.credits.qrcoder,
       licence: "MIT",
     },
-    { name: "jsQR", use: "scanning with the camera", licence: "Apache 2.0" },
-    { name: "PdfPig", use: "reading supplier invoices", licence: "Apache 2.0" },
-    { name: "Leaflet", use: "the places map", licence: "BSD 2-clause" },
+    {
+      name: "jsQR",
+      use: i18n.m.account.about.credits.jsqr,
+      licence: "Apache 2.0",
+    },
+    {
+      name: "PdfPig",
+      use: i18n.m.account.about.credits.pdfpig,
+      licence: "Apache 2.0",
+    },
+    {
+      name: "Leaflet",
+      use: i18n.m.account.about.credits.leaflet,
+      get licence() {
+        return i18n.m.settings.about.bsd2Clause;
+      },
+    },
     {
       name: "Leaflet-Geoman",
-      use: "drawing places on the map",
+      use: i18n.m.account.about.credits.geoman,
       licence: "MIT",
     },
-    { name: "Lucide", use: "icons", licence: "ISC" },
-  ];
+    {
+      name: "Lucide",
+      use: i18n.m.account.about.credits.lucide,
+      licence: "ISC",
+    },
+    {
+      name: "SkiaSharp",
+      use: i18n.m.account.about.credits.skiaSharp,
+      licence: "MIT",
+    },
+    {
+      name: "MailKit",
+      use: i18n.m.account.about.credits.mailKit,
+      licence: "MIT",
+    },
+    {
+      name: "MimeKit",
+      use: i18n.m.account.about.credits.mimeKit,
+      licence: "MIT",
+    },
+    {
+      name: "marked",
+      use: i18n.m.account.about.credits.marked,
+      licence: "MIT",
+    },
+    {
+      name: "DOMPurify",
+      use: i18n.m.account.about.credits.domPurify,
+      licence: "MPL 2.0 / Apache 2.0",
+    },
+    {
+      name: "openapi-fetch",
+      use: i18n.m.account.about.credits.openapiFetch,
+      licence: "MIT",
+    },
+  ]);
 </script>
 
 <main>
-  <h1>About Hortiplanner</h1>
+  <PageHeader title={i18n.m.account.about.heading} />
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
   <div class="split even">
     <section class="stack">
       <div class="about-intro">
-        <img src={currentAppIconSrc()} alt="" width="64" height="64" />
-        <p>
-          Simple, open-source record keeping for small plant nurseries. Scan a
-          label, press what happened, and get on with the day.
-        </p>
+        <AppLogo size={64} />
+        <p>{i18n.m.account.about.intro}</p>
       </div>
 
       {#if about}
         <dl class="facts card">
-          <dt>Version</dt>
+          <dt>{i18n.m.account.about.version}</dt>
           <dd>{about.version}</dd>
           {#if about.commit}
-            <dt>Built from</dt>
+            <dt>{i18n.m.account.about.builtFrom}</dt>
             <dd>
               <a
                 class="small-button"
@@ -82,31 +157,31 @@
             </dd>
           {/if}
           {#if about.builtAt}
-            <dt>Built</dt>
+            <dt>{i18n.m.account.about.built}</dt>
             <dd>{momentLabel(about.builtAt)}</dd>
           {/if}
-          <dt>Runs on</dt>
+          <dt>{i18n.m.account.about.runsOn}</dt>
           <dd>{about.runtime}, {about.database}</dd>
         </dl>
       {:else if !problem}
-        <p class="muted">Loading…</p>
+        <p class="muted">{i18n.m.common.loading}</p>
       {/if}
 
       <div class="form-card stack">
-        <h2 class="form-heading">Free software</h2>
-        <p>
-          Hortiplanner is free software. You can use, share and change it under
-          the GNU Affero General Public License, version 3 or any later version.
-          It comes with no warranty.
-        </p>
+        <h2 class="form-heading">{i18n.m.account.about.rulesHeading}</h2>
+        <p>{i18n.m.account.about.rulesBody}</p>
+        <p class="muted">{i18n.m.account.about.rulesNote}</p>
+        <p class="muted">{i18n.m.account.about.rulesElsewhere}</p>
+      </div>
+
+      <div class="form-card stack">
+        <h2 class="form-heading">{i18n.m.account.about.freeSoftwareHeading}</h2>
+        <p>{i18n.m.account.about.freeSoftwareBody}</p>
         <a class="small-button" href={licence} target="_blank" rel="noopener">
-          Read the licence <ExternalLink size={16} aria-hidden="true" />
+          {i18n.m.account.about.readLicence}
+          <ExternalLink size={16} aria-hidden="true" />
         </a>
-        <p class="muted">
-          Anyone using Hortiplanner is entitled to its source code, including
-          any changes made to this copy. The source of this exact version is
-          here.
-        </p>
+        <p class="muted">{i18n.m.account.about.sourceNote}</p>
         <div class="row">
           <a
             class="button secondary"
@@ -114,7 +189,8 @@
             target="_blank"
             rel="noopener"
           >
-            <ExternalLink size={18} /> Source code
+            <ExternalLink size={18} />
+            {i18n.m.account.about.sourceCode}
           </a>
           <a
             class="button secondary"
@@ -122,7 +198,8 @@
             target="_blank"
             rel="noopener"
           >
-            <ExternalLink size={18} /> Report a problem
+            <ExternalLink size={18} />
+            {i18n.m.account.about.reportProblem}
           </a>
         </div>
       </div>
@@ -130,16 +207,27 @@
 
     <section>
       <div class="form-card stack">
-        <h2 class="form-heading">Built with</h2>
-        <p class="muted">
-          Hortiplanner stands on other people's open-source work. Thank you to
-          everyone behind it.
-        </p>
+        <h2 class="form-heading">{i18n.m.account.about.builtWithHeading}</h2>
+        <p class="muted">{i18n.m.account.about.builtWithIntro}</p>
+        <a
+          class="small-button"
+          href="/THIRD-PARTY-NOTICES.txt"
+          target="_blank"
+          rel="noopener"
+        >
+          {i18n.m.account.about.readNotices}
+          <ExternalLink size={16} aria-hidden="true" />
+        </a>
         <ul class="credits">
           {#each parts as part (part.name)}
             <li>
               <strong>{part.name}</strong>
-              <span class="muted">{part.use}, {part.licence} licence</span>
+              <span class="muted">
+                {i18n.t(i18n.m.account.about.creditDetail, {
+                  use: part.use,
+                  licence: part.licence,
+                })}
+              </span>
             </li>
           {/each}
         </ul>
@@ -147,5 +235,7 @@
     </section>
   </div>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Production;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -119,7 +120,7 @@ internal static class PurchaseCorrections
         db.Purchases.Add(corrected);
         if (!await MoveSuppliesAsync(old, corrected, moved, db, cancellationToken))
         {
-            return TypedResults.Conflict(new PurchaseRefused("LineInUse", "Keep items linked to Consumables or Pot sizes as nursery sundries."));
+            return TypedResults.Conflict(new PurchaseRefused("LineInUse", ServerText.Say("buying.keepAsSundries")));
         }
 
         MoveBatches(batches, moved, person, db);
@@ -357,7 +358,7 @@ internal static class PurchaseCorrections
             .Concat(stockState.Linked.Where(stock => stockState.Consumed.Contains(stock.Id) && stock.PurchaseLineId != null).Select(stock => stock.PurchaseLineId!.Value))
             .ToHashSet();
         return request.Lines.Any(line => line.NotForNursery && line.ReplacesLineId is { } lineId && inUse.Contains(lineId))
-            ? new PurchaseRefused(PurchaseLineUse.LineInUse, "A batch or sown seed came from an item marked as not for the nursery. Only items that aren't nursery stock can be marked.")
+            ? new PurchaseRefused(PurchaseLineUse.LineInUse, ServerText.Say("buying.markedItemInUse"))
             : null;
     }
 
@@ -406,11 +407,11 @@ internal static class PurchaseCorrections
 
     private static string BuildBelowUsedMessage(string description, decimal minimumAllowed)
     {
-        var minWhole = (int)Math.Ceiling(minimumAllowed);
-        var usedLabel = minimumAllowed.ToString("0.###", CultureInfo.InvariantCulture);
-        var packetWord = minimumAllowed == 1m ? "packet" : "packets";
-        var minPacketWord = minWhole == 1 ? "packet" : "packets";
-        return $"You have already sown {usedLabel} {packetWord} from \"{description}\", so this purchase needs at least {minWhole} {minPacketWord}.";
+        var lang = AppLanguage.Current;
+        return ServerText.Sentences(
+            lang,
+            ServerText.PluralDecimal(lang, "buying.alreadySown", minimumAllowed, "0.###", ("item", description)),
+            ServerText.Plural(lang, "buying.needsAtLeast", (int)Math.Ceiling(minimumAllowed)));
     }
 
     private static async Task MoveSeedStockAsync(
@@ -447,6 +448,7 @@ internal static class PurchaseCorrections
             else
             {
                 stock.FinancialVoidedAt ??= now;
+                stock.SetAsideAt ??= now;
             }
         }
 

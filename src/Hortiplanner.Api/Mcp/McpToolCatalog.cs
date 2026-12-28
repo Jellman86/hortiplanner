@@ -166,7 +166,7 @@ internal static class McpToolCatalog
             {
                 query = Prop("string", "Optional search text."),
                 stage = Prop("string", "Optional stage filter."),
-                gapsOnly = Prop("boolean", "Only return lifecycles with missing provenance or cost gaps. Defaults to false."),
+                gapsOnly = Prop("boolean", "Only return lifecycles with provenance gaps: a missing plant, supplier invoice or country of origin. Missing costs aren't included. Defaults to false."),
                 includeFinished = Prop("boolean", "Include finished lifecycles. Defaults to false."),
                 limit = Prop("integer", "Maximum number of lifecycles to return (1 to 500, defaults to 200)."),
             }),

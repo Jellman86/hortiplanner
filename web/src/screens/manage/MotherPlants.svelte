@@ -1,13 +1,25 @@
 <script lang="ts">
-  import HubNav from "../HubNav.svelte";
+  import Archive from "@lucide/svelte/icons/archive";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Route from "@lucide/svelte/icons/route";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { isoDay } from "../../lib/days";
   import { showForm } from "../../lib/showForm";
+  import type { Column } from "../../lib/table";
+  import DataTable from "../DataTable.svelte";
+  import FormFooter from "../FormFooter.svelte";
   import FormPanel from "../FormPanel.svelte";
-  import { onMount } from "svelte";
+  import HubNav from "../HubNav.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { dayLabel } from "../../lib/dates";
+  import { i18n } from "../../lib/i18n";
   import { attempt, optional, type Schemas } from "../../lib/types";
   import { plantName, workPlaces } from "../../lib/work";
 
@@ -19,45 +31,128 @@
 
   type Mother = Schemas["MotherSummary"];
 
+  const loader = createLoader(() => i18n.m.production.mothers.loadFailed);
   let mothers = $state<Mother[]>([]);
   let plants = $state<Schemas["PlantResponse"][]>([]);
   let places = $state<{ id: string; label: string }[]>([]);
+  let plantsFailed = $state(false);
+  let placesFailed = $state(false);
   let opened = $state<Schemas["MotherDetails"] | null>(null);
+  let openedSection = $state<HTMLElement | null>(null);
+  let openedHeading = $state<HTMLHeadingElement | null>(null);
+  let openedTrigger: HTMLElement | null = null;
 
   crumbs(() =>
     opened ? [{ label: `${opened.name}, ${opened.plantName}` }] : [],
   );
   let form = $state({ plantId: "", name: "", locationId: "", notes: "" });
   let editing = $state<string | null>(null);
-  // On a phone the form waits behind a button, and Change opens it.
   let formOpen = $state(false);
+  let addButton = $state<HTMLButtonElement | null>(null);
+  let shownCount = $state(25);
   let problem = $state("");
+
+  const editingMother = $derived(
+    editing ? (mothers.find((m) => m.id === editing) ?? null) : null,
+  );
+  const visibleMothers = $derived(mothers.slice(0, shownCount));
+
+  function cuttingsSummary(mother: Mother): string {
+    const m = i18n.m.production.mothers;
+    const count = Number(mother.cuttingsTaken);
+    if (count === 0) return m.noCuttingsYet;
+    return mother.lastTakenAt
+      ? i18n.plural(m.cuttingsSummaryWithLast, count, {
+          day: dayLabel(isoDay(new Date(mother.lastTakenAt))),
+        })
+      : i18n.plural(m.cuttingsSummaryBare, count);
+  }
+
+  const columns: Column<Mother>[] = $derived([
+    {
+      label: i18n.m.production.mothers.columns.name,
+      value: (m) => m.name,
+      strong: true,
+    },
+    {
+      label: i18n.m.production.mothers.columns.plant,
+      value: (m) => m.plantName,
+    },
+    {
+      label: i18n.m.production.mothers.columns.where,
+      value: (m) => m.locationName ?? i18n.m.production.timeline.notSet,
+    },
+    {
+      label: i18n.m.production.mothers.columns.cuttings,
+      value: (m) => Number(m.cuttingsTaken),
+      text: (m) => cuttingsSummary(m),
+    },
+  ]);
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    mothers = (await api.GET("/api/mother-plants")).data ?? [];
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [mothersRes, plantsRes, locRes] = await Promise.all([
+          api.GET("/api/mother-plants"),
+          api.GET("/api/plants"),
+          api.GET("/api/locations"),
+        ]);
+        mothers = expectLoaded(
+          mothersRes,
+          i18n.m.production.mothers.loadFailed,
+        );
+        plantsFailed = !plantsRes.response.ok;
+        placesFailed = !locRes.response.ok;
+        plants = (plantsRes.response.ok ? (plantsRes.data ?? []) : []).filter(
+          (plant) => !plant.archived,
+        );
+        places = workPlaces(locRes.response.ok ? (locRes.data ?? []) : []);
+      },
+      { reset },
+    );
   }
 
-  onMount(() =>
-    attempt(async () => {
-      plants = ((await api.GET("/api/plants")).data ?? []).filter(
-        (plant) => !plant.archived,
-      );
-      places = workPlaces((await api.GET("/api/locations")).data ?? []);
-      await load();
-    }, setProblem),
-  );
+  onMount(() => void load());
 
-  const open = (mother: Mother) =>
-    attempt(async () => {
-      opened =
-        (
-          await api.GET("/api/mother-plants/{id}", {
-            params: { path: { id: mother.id } },
-          })
-        ).data ?? null;
+  const open = (mother: Mother) => {
+    openedTrigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    return attempt(async () => {
+      problem = "";
+      const { data, response } = await api.GET("/api/mother-plants/{id}", {
+        params: { path: { id: mother.id } },
+      });
+      if (!response.ok || !data) {
+        problem =
+          response.status === 404
+            ? i18n.m.production.mothers.notFound
+            : i18n.m.production.mothers.detailLoadFailed;
+        opened = null;
+        return;
+      }
+      opened = data;
+      await tick();
+      openedSection?.scrollIntoView?.({ block: "start" });
+      openedHeading?.focus?.({ preventScroll: true });
     }, setProblem);
+  };
+
+  function closeOpened() {
+    opened = null;
+    const trigger = openedTrigger;
+    openedTrigger = null;
+    if (trigger) {
+      void tick().then(() => {
+        if (trigger.isConnected) {
+          trigger.focus();
+        }
+      });
+    }
+  }
 
   function edit(mother: Mother) {
     editing = mother.id;
@@ -71,8 +166,17 @@
     };
   }
 
+  function openAdd() {
+    if (formOpen) return;
+    editing = null;
+    form = { plantId: "", name: "", locationId: "", notes: "" };
+    formOpen = true;
+    problem = "";
+  }
+
   function reset() {
     editing = null;
+    formOpen = false;
     form = { plantId: "", name: "", locationId: "", notes: "" };
   }
 
@@ -100,8 +204,8 @@
       } else {
         problem =
           response.status === 409
-            ? "That plant already has a mother with that name, or its cuttings belong to another plant."
-            : "Choose the plant and give the mother a name.";
+            ? i18n.m.production.mothers.duplicateOrConflictError
+            : i18n.m.production.mothers.choosePlantAndNameError;
       }
     }, setProblem);
   };
@@ -109,140 +213,282 @@
   const archive = (mother: Mother) => {
     if (
       !confirm(
-        `Stop using ${mother.name}? The cuttings taken from it stay recorded.`,
+        i18n.t(i18n.m.production.mothers.confirmStopUsing, {
+          name: mother.name,
+        }),
       )
     ) {
       return;
     }
 
     return attempt(async () => {
-      await api.POST("/api/mother-plants/{id}/archive", {
+      problem = "";
+      const { response } = await api.POST("/api/mother-plants/{id}/archive", {
         params: { path: { id: mother.id } },
       });
+      if (!response.ok) {
+        problem = i18n.t(i18n.m.production.mothers.archiveFailed, {
+          name: mother.name,
+        });
+        return;
+      }
+      if (editing === mother.id) {
+        reset();
+      }
       opened = null;
       await load();
     }, setProblem);
   };
 </script>
 
-<main>
-  <h1>Mother plants</h1>
+{#snippet rowActions(mother: Mother)}
+  <div class="row table-row-actions">
+    <button
+      type="button"
+      class="link-button"
+      aria-label={i18n.t(i18n.m.production.mothers.cuttingsTakenAria, {
+        name: mother.name,
+      })}
+      onclick={() => open(mother)}
+    >
+      {i18n.m.production.mothers.cuttingsTakenBtn}
+    </button>
+    <button
+      type="button"
+      class="link-button"
+      aria-label={i18n.t(i18n.m.production.mothers.changeAria, {
+        name: mother.name,
+      })}
+      onclick={() => edit(mother)}
+    >
+      <Pencil size={16} aria-hidden="true" />{i18n.m.common.change}
+    </button>
+  </div>
+{/snippet}
+
+<main class="page-wide">
+  <PageHeader
+    title={i18n.m.production.mothers.title}
+    helpTopic={i18n.m.production.mothers.helpTopic}
+    helpText={i18n.m.production.mothers.helpText}
+    actionLabel={!loader.failed ? i18n.m.production.mothers.addMotherPlant : ""}
+    actionDisabled={!loader.loaded}
+    actionHidden={formOpen}
+    actionExpanded={formOpen && !editing}
+    bind:actionEl={addButton}
+    onAction={openAdd}
+  />
   <HubNav page="mothers" />
-  <p class="muted">
-    These are the plants kept for cuttings. Each batch of cuttings taken from
-    one is numbered in turn, and leads back to it.
-  </p>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if loader.loading}
+    <Loading text={i18n.m.production.mothers.loading} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if plantsFailed || placesFailed}
+      <LoadError
+        message={plantsFailed && placesFailed
+          ? i18n.m.production.mothers.plantsAndPlacesFailed
+          : plantsFailed
+            ? i18n.m.production.mothers.plantsFailed
+            : i18n.m.production.mothers.placesFailed}
+        onRetry={() => void load()}
+      />
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-  <div class="split">
-    <section>
-      <FormPanel
-        bind:open={formOpen}
-        label={editing ? "Change the mother plant" : "Add a mother plant"}
-      >
-        <form class="form-card stack" onsubmit={save} data-edit-form>
-          <h2 class="form-heading">
-            {editing ? "Change the mother plant" : "Add a mother plant"}
-          </h2>
-          <label>
-            Plant <select bind:value={form.plantId} required>
-              <option value="">Choose…</option>
-              {#each plants as plant (plant.id)}
-                <option value={plant.id}>
-                  {plantName(plant.commonName, plant.variety)}
-                </option>
-              {/each}
-            </select>
-          </label>
-          <label>
-            Name <input
-              bind:value={form.name}
-              required
-              maxlength="100"
-              placeholder="By the door"
-            />
-          </label>
-          <label>
-            Where it is (optional) <select bind:value={form.locationId}>
-              <option value="">Not set</option>
-              {#each places as place (place.id)}
-                <option value={place.id}>{place.label}</option>
-              {/each}
-            </select>
-          </label>
-          <label>
-            Notes (optional) <textarea bind:value={form.notes} rows="2"
-            ></textarea>
-          </label>
-          <button type="submit">
-            {editing ? "Save" : "Add this mother plant"}
-          </button>
-          {#if editing}
-            <button type="button" class="secondary" onclick={reset}>
-              Cancel
-            </button>
-          {/if}
-        </form>
-      </FormPanel>
-    </section>
-
-    <section class="stack">
-      {#each mothers as mother (mother.id)}
-        <div class="card stack tight">
-          <strong>{mother.name}</strong>
-          <span class="muted">
-            {mother.plantName}{mother.locationName
-              ? ` · ${mother.locationName}`
-              : ""}
-          </span>
-          <span>
-            {mother.cuttingsTaken === 0
-              ? "No cuttings taken yet"
-              : `${mother.cuttingsTaken} batch${Number(mother.cuttingsTaken) === 1 ? "" : "es"} of cuttings${mother.lastTakenAt ? `, last ${dayLabel(isoDay(new Date(mother.lastTakenAt)))}` : ""}`}
-          </span>
-          <div class="row">
-            <button class="secondary" onclick={() => open(mother)}>
-              Cuttings taken
-            </button>
-            <button class="secondary" onclick={() => edit(mother)}>
-              Change
-            </button>
-            <button class="secondary" onclick={() => archive(mother)}>
-              Stop using
+    <FormPanel
+      bind:open={formOpen}
+      label={editing
+        ? i18n.m.production.mothers.changeMotherPlant
+        : i18n.m.production.mothers.addMotherPlant}
+      hideTrigger
+      returnFocusTo={addButton}
+    >
+      <form class="form-card stack" onsubmit={save} data-edit-form>
+        <h2 class="form-heading">
+          {editing
+            ? i18n.m.production.mothers.changeMotherPlant
+            : i18n.m.production.mothers.addMotherPlant}
+        </h2>
+        <label>
+          {i18n.m.production.mothers.columns.plant}
+          <select bind:value={form.plantId} required>
+            <option value="">{i18n.m.production.mothers.chooseOption}</option>
+            {#each plants as plant (plant.id)}
+              <option value={plant.id}>
+                {plantName(plant.commonName, plant.variety)}
+              </option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          {i18n.m.production.mothers.columns.name}
+          <input
+            bind:value={form.name}
+            required
+            maxlength="100"
+            placeholder={i18n.m.production.mothers.namePlaceholder}
+          />
+        </label>
+        <label>
+          {i18n.m.production.mothers.whereOptionalLabel}
+          <select bind:value={form.locationId}>
+            <option value="">{i18n.m.production.timeline.notSet}</option>
+            {#each places as place (place.id)}
+              <option value={place.id}>{place.label}</option>
+            {/each}
+          </select>
+        </label>
+        <label>
+          {i18n.m.production.seedStock.notesOptional}
+          <textarea bind:value={form.notes} rows="2"></textarea>
+        </label>
+        <FormFooter
+          cancelLabel={i18n.m.common.cancel}
+          onCancel={reset}
+          primaryLabel={editing
+            ? i18n.m.common.save
+            : i18n.m.production.mothers.addThisMotherPlant}
+          primaryType="submit"
+        />
+        {#if editingMother}
+          <div class="mother-danger-zone">
+            <button
+              type="button"
+              class="secondary destructive"
+              aria-label={i18n.t(i18n.m.production.potSizes.stopUsingLabel, {
+                name: editingMother.name,
+              })}
+              onclick={() => archive(editingMother)}
+            >
+              <Archive size={16} aria-hidden="true" />{i18n.m.production
+                .potSizes.stopUsingBtn}
             </button>
           </div>
-          {#if opened?.id === mother.id}
-            <ol class="timeline">
-              {#each opened.batches as batch (batch.batchId)}
-                <li>
-                  <span class="timeline-what">
-                    Cuttings {batch.round}: batch {batch.traceabilityCode}
-                  </span>
-                  <span class="muted credit">
-                    {dayLabel(isoDay(new Date(batch.startedAt)))}
-                  </span>
-                  <button
-                    class="link-button"
-                    onclick={() => onTrace(batch.batchId)}
-                  >
-                    <Route size={16} aria-hidden="true" />Trace
-                  </button>
-                </li>
-              {:else}
-                <li>
-                  <span class="muted">
-                    No cuttings have been taken from it yet.
-                  </span>
-                </li>
-              {/each}
-            </ol>
-          {/if}
-        </div>
-      {:else}
-        <p class="note-empty muted">There are no mother plants yet.</p>
-      {/each}
-    </section>
-  </div>
+        {/if}
+      </form>
+    </FormPanel>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+    {#if opened}
+      <section
+        class="card stack tight"
+        aria-label={i18n.m.production.mothers.cuttingsTakenBtn}
+        bind:this={openedSection}
+      >
+        <div class="row opened-head">
+          <h2 tabindex="-1" bind:this={openedHeading}>
+            {i18n.t(i18n.m.production.mothers.cuttingsTakenAria, {
+              name: opened.name,
+            })}
+          </h2>
+          <button type="button" class="secondary" onclick={closeOpened}>
+            {i18n.m.common.close}
+          </button>
+        </div>
+        <ol class="timeline">
+          {#each opened.batches as batch (batch.batchId)}
+            <li>
+              <span class="timeline-what">
+                {i18n.t(i18n.m.production.mothers.cuttingsRoundBatch, {
+                  round: batch.round,
+                  code: batch.traceabilityCode,
+                })}
+              </span>
+              <span class="muted credit">
+                {batch.startedAt
+                  ? dayLabel(isoDay(new Date(batch.startedAt)))
+                  : i18n.m.production.mothers.startDateNotKnown}
+              </span>
+              <button
+                class="link-button"
+                onclick={() => onTrace(batch.batchId)}
+              >
+                <Route size={16} aria-hidden="true" />{i18n.m.production.mothers
+                  .traceBtn}
+              </button>
+            </li>
+          {:else}
+            <li>
+              <span class="muted">
+                {i18n.m.production.mothers.noCuttingsRecorded}
+              </span>
+            </li>
+          {/each}
+        </ol>
+      </section>
+    {/if}
+
+    <section class="stack">
+      {#if mothers.length === 0}
+        <p class="note-empty muted">{i18n.m.production.mothers.emptyNone}</p>
+      {:else}
+        <div class="wide-only">
+          <DataTable
+            rows={mothers}
+            {columns}
+            key={(m) => m.id}
+            caption={i18n.m.production.mothers.title}
+            limit={shownCount}
+            actions={rowActions}
+          />
+        </div>
+        <div class="narrow-only stack">
+          {#each visibleMothers as mother (mother.id)}
+            <div class="card stack tight">
+              <strong>{mother.name}</strong>
+              <span class="muted">
+                {mother.plantName}{mother.locationName
+                  ? ` · ${mother.locationName}`
+                  : ""}
+              </span>
+              <span>{cuttingsSummary(mother)}</span>
+              <div class="row">
+                <button class="secondary" onclick={() => open(mother)}>
+                  {i18n.m.production.mothers.cuttingsTakenBtn}
+                </button>
+                <button class="secondary" onclick={() => edit(mother)}>
+                  {i18n.m.common.change}
+                </button>
+              </div>
+            </div>
+          {/each}
+        </div>
+        <ShowMore
+          total={mothers.length}
+          shown={visibleMothers.length}
+          noun={i18n.m.production.mothers.motherPlantsNoun}
+          onMore={() => (shownCount += 25)}
+        />
+      {/if}
+    </section>
+  {/if}
+
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>
+
+<style>
+  .table-row-actions {
+    gap: 0.35rem;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .mother-danger-zone {
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .opened-head {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .opened-head h2 {
+    margin: 0;
+  }
+</style>

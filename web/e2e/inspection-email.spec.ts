@@ -188,6 +188,65 @@ async function setupMockApi(page: Page) {
       return;
     }
 
+    if (path === "/api/where-we-stand" && method === "GET") {
+      await route.fulfill({
+        json: {
+          checkedAt: "2026-12-06T10:15:00Z",
+          nurseryName: "Croft View Nursery",
+          registrationNumber: "123456",
+          passportAuthorisationStatus: "Yes",
+          authorisationRenewsOn: "2027-04-01",
+          needsDoingToday: [
+            {
+              id: "botanical-names",
+              kind: "BotanicalNames",
+              sentence:
+                "1 growing plant needs a full botanical name for UK plant passports (Lavender 'Hidcote').",
+              basis: "Law",
+              why: "Part A of a UK plant passport must show the plant's botanical name.",
+              ruleUrl:
+                "https://www.gov.uk/guidance/issuing-plant-passports-to-trade-plants-in-great-britain",
+              target: "resolve",
+              targetId: "PlantBotanicalMissing",
+              actionLabel: "Add botanical names",
+            },
+            {
+              id: "legal-provenance",
+              kind: "Provenance",
+              sentence:
+                "Lavender 'Hidcote' (B000012) is missing its supplier needed for plant health traceability.",
+              basis: "Law",
+              why: "Plant health rules require supplier records for three years.",
+              ruleUrl:
+                "https://www.legislation.gov.uk/eur/2016/2031/article/69",
+              target: "resolve",
+              targetId: "BatchProvenanceGap",
+              actionLabel: "Add missing details",
+            },
+          ],
+          comingUp: [],
+          goodPractice: [
+            {
+              id: "purchase-receipts",
+              kind: "PurchaseReceipts",
+              sentence:
+                "1 supplier purchase has no receipt PDF or photo attached.",
+              basis: "GoodPractice",
+              why: "Attaching supplier receipts keeps your cost and tax records together.",
+              ruleUrl: null,
+              target: "purchases",
+              targetId: null,
+              actionLabel: "Open Purchases",
+            },
+          ],
+          declarations: [],
+          pastGaps: [],
+          activeHolds: [],
+        },
+      });
+      return;
+    }
+
     if (path === "/api/inspection-readiness" && method === "GET") {
       await route.fulfill({ json: initialReport });
       return;
@@ -364,7 +423,7 @@ async function setupMockApi(page: Page) {
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-test("owner views inspection readiness, emails checklist to Steve on a phone, and manages Email & alerts on a desk", async ({
+test("owner views Where we stand, emails checklist to Steve on a phone, and manages Email & alerts on a desk", async ({
   page,
 }) => {
   const captures = await setupMockApi(page);
@@ -372,27 +431,24 @@ test("owner views inspection readiness, emails checklist to Steve on a phone, an
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await button(page, "More").click();
-  await button(page, "Plant health register").click();
+  await button(page, "Where we stand").click();
 
   await expect(
-    page.getByRole("heading", { name: "Inspection readiness" }),
+    page.getByRole("heading", { name: "Where we stand" }),
   ).toBeVisible();
-  await expect(page.getByTestId("inspection-overall-pill")).toHaveText(
-    "3 things to do before inspection",
+  await expect(page.getByTestId("wws-headline")).toHaveText(
+    "2 things need doing today",
   );
+  await expect(page.getByText("B000012")).toBeVisible();
 
   await expect(
     page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).resolves.toBe(true);
-  await expectAccessible(page, "Inspection readiness on a phone");
-
-  // The checklist opens from its summary, and each check from the checklist.
-  await button(page, "Show the checklist").click();
-  await expectAccessible(page, "Inspection checklist on a phone");
-  await page.getByRole("button", { name: "Show 1 item" }).first().click();
-  await expect(page.getByText("B000012").first()).toBeVisible();
+  await expectAccessible(page, "Where we stand on a phone");
 
   // Open Email this checklist composer and email Steve.
   await button(page, "Email this checklist").click();
@@ -478,23 +534,27 @@ test("owner views inspection readiness, emails checklist to Steve on a phone, an
 
   await expect(
     page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).resolves.toBe(true);
   await expectAccessible(page, "Email & alerts settings on a desk");
 
-  // Also verify register + inspection readiness on desktop.
+  // Also verify Where we stand on desktop.
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Plant passports" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Inspection readiness" }),
+    page.getByRole("heading", { name: "Where we stand" }),
   ).toBeVisible();
   await expect(
     page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).resolves.toBe(true);
-  await expectAccessible(page, "Inspection readiness on a desk");
+  await expectAccessible(page, "Where we stand on a desk");
 });

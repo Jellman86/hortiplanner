@@ -5,11 +5,15 @@
     cellsUsedLine,
     commonCellSizes,
     fewestCells,
+    lastCellSize,
     mostCells,
     mostTrays,
+    rememberCellSize,
     suggestedTrays,
+    typedCellSize,
   } from "../../lib/trayLayout";
   import { helpCopy } from "../../lib/helpCopy";
+  import { i18n } from "../../lib/i18n";
   import HelpTip from "../HelpTip.svelte";
 
   let {
@@ -43,28 +47,6 @@
   const used = $derived(
     modules ? cellsUsedLine(plants, trays, cellsPerTray) : null,
   );
-  const rememberedKey = "hortiplanner.cellsPerTray";
-
-  function remembered(): number | null {
-    try {
-      const value = Number(localStorage.getItem(rememberedKey));
-      return Number.isInteger(value) &&
-        value >= fewestCells &&
-        value <= mostCells
-        ? value
-        : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function remember(value: number) {
-    try {
-      localStorage.setItem(rememberedKey, String(value));
-    } catch {
-      // Remembering is only a convenience.
-    }
-  }
 
   $effect(() => {
     complete = !modules || cellsPerTray != null;
@@ -78,18 +60,14 @@
   function chooseModules(value: boolean) {
     if (modules === value) return;
     modules = value;
-    cellsPerTray = value ? remembered() : null;
-    customCellSize =
-      cellsPerTray != null &&
-      !(commonCellSizes as readonly number[]).includes(cellsPerTray)
-        ? String(cellsPerTray)
-        : null;
+    cellsPerTray = value ? lastCellSize() : null;
+    customCellSize = typedCellSize(cellsPerTray);
   }
 
   function chooseCells(value: number) {
     customCellSize = null;
     cellsPerTray = value;
-    remember(value);
+    rememberCellSize(value);
   }
 
   function chooseCustomSize() {
@@ -104,7 +82,7 @@
     const value = Number(input);
     if (/^\d+$/.test(input) && value >= fewestCells && value <= mostCells) {
       cellsPerTray = value;
-      remember(value);
+      rememberCellSize(value);
     } else {
       cellsPerTray = null;
     }
@@ -124,8 +102,13 @@
 
 <div class="layout-picker">
   <div class="question">
-    <span class="question-text" id={`${id}-sort`}>What sort of trays?</span>
-    <HelpTip topic="seed and module trays" text={helpCopy.terms.trayLayout} />
+    <span class="question-text" id={`${id}-sort`}>
+      {i18n.m.work.trayLayoutPicker.whatSort}
+    </span>
+    <HelpTip
+      topic={i18n.m.work.trayLayoutPicker.helpTopic}
+      text={helpCopy.terms.trayLayout}
+    />
   </div>
   <div class="segmented two" role="group" aria-labelledby={`${id}-sort`}>
     <button
@@ -133,27 +116,27 @@
       aria-pressed={!modules}
       onclick={() => chooseModules(false)}
     >
-      Seed trays
+      {i18n.m.work.trayLayoutPicker.seedTrays}
     </button>
     <button
       type="button"
       aria-pressed={modules}
       onclick={() => chooseModules(true)}
     >
-      Module trays
+      {i18n.m.work.trayLayoutPicker.moduleTrays}
     </button>
   </div>
 
   {#if modules}
     <div class="question">
       <span class="question-text" id={`${id}-cells`}>
-        How many cells does each tray have?
+        {i18n.m.work.trayLayoutPicker.howManyCells}
       </span>
     </div>
     <div
       class="chips"
       role="group"
-      aria-label="Cells in each tray"
+      aria-label={i18n.m.work.trayLayoutPicker.cellsInEachTray}
       id={cellsPerTray == null && customCellSize == null
         ? problemId
         : undefined}
@@ -177,12 +160,12 @@
         aria-pressed={customCellSize != null}
         onclick={chooseCustomSize}
       >
-        Another size
+        {i18n.m.work.trayLayoutPicker.anotherSize}
       </button>
     </div>
     {#if customCellSize != null}
       <label class="custom-size">
-        Cells in each tray
+        {i18n.m.work.trayLayoutPicker.cellsInEachTray}
         <input
           id={cellsPerTray == null ? problemId : undefined}
           inputmode="numeric"
@@ -196,23 +179,25 @@
       </label>
       {#if cellsPerTray == null}
         <p class="muted hint" id={`${id}-cell-size`}>
-          Enter a whole number from 2 to 1,000.
+          {i18n.m.work.trayLayoutPicker.cellsHintRange}
         </p>
       {/if}
     {:else if cellsPerTray == null}
       <p class="muted hint" id={`${id}-cell-size`}>
-        Choose how many cells each tray has.
+        {i18n.m.work.trayLayoutPicker.cellsHintChoose}
       </p>
     {/if}
   {/if}
 
   <div class="question">
-    <span class="question-text" id={`${id}-trays`}>How many trays?</span>
+    <span class="question-text" id={`${id}-trays`}>
+      {i18n.m.work.trayLayoutPicker.howManyTrays}
+    </span>
   </div>
   <div
     class="tray-count"
     role="group"
-    aria-label="Adjust the number of trays"
+    aria-label={i18n.m.work.trayLayoutPicker.adjustTraysAria}
     id={used && !used.fits ? problemId : undefined}
     tabindex="-1"
     aria-describedby={used ? `${id}-used` : undefined}
@@ -220,7 +205,7 @@
     <button
       type="button"
       class="secondary"
-      aria-label="−½, half a tray fewer"
+      aria-label={i18n.m.work.trayLayoutPicker.halfTrayFewerAria}
       disabled={trays <= 0.5}
       onclick={() => setTrays(trays - 0.5)}
     >
@@ -237,14 +222,18 @@
     <button
       type="button"
       class="secondary"
-      aria-label="+½, half a tray more"
+      aria-label={i18n.m.work.trayLayoutPicker.halfTrayMoreAria}
       disabled={trays >= mostTrays}
       onclick={() => setTrays(trays + 0.5)}
     >
       +½
     </button>
   </div>
-  <div class="chips" role="group" aria-label="How many trays">
+  <div
+    class="chips"
+    role="group"
+    aria-label={i18n.m.work.trayLayoutPicker.howManyTrays}
+  >
     {#each [0.5, 1, 1.5, 2, 3, 4] as preset (preset)}
       <button
         type="button"
@@ -269,6 +258,7 @@
   /* Its own grid, so it reads as one block of questions wherever it sits. */
   .layout-picker {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
     min-width: 0;
   }
@@ -334,6 +324,7 @@
 
   .tray-count {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
   }

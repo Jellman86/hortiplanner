@@ -246,9 +246,10 @@ public sealed class ExternalSignInTests(PostgresFixture database)
         var id = me.GetProperty("id").GetGuid();
         Assert.NotEqual(JsonValueKind.Null, me.GetProperty("pictureAt").ValueKind);
 
-        // Anyone on the sign-in screen sees it, as they see the name.
+        // An unrecognised device cannot see the picture, while signed-in or recognised devices can.
         using var stranger = Browser(app);
-        Assert.Equal(Png, await PictureOfAsync(stranger, id));
+        Assert.Null(await PictureOfAsync(stranger, id));
+        Assert.Equal(Png, await PictureOfAsync(owner, id));
 
         // The same address isn't fetched again.
         await GoThroughProviderAsync(browser, provider);
@@ -263,21 +264,21 @@ public sealed class ExternalSignInTests(PostgresFixture database)
         // An uploaded picture wins over the staff login's, even when the login sends a new one.
         provider.Picture = "https://idp.test/jo-new.png";
         await GoThroughProviderAsync(browser, provider);
-        Assert.Equal(Jpeg, await PictureOfAsync(stranger, id));
+        Assert.Equal(Jpeg, await PictureOfAsync(owner, id));
 
         using (var removed = await browser.DeleteAsync(Route("/api/account/picture"), Cancellation))
         {
             Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         }
 
-        Assert.Null(await PictureOfAsync(stranger, id));
+        Assert.Null(await PictureOfAsync(owner, id));
         await GoThroughProviderAsync(browser, provider);
-        Assert.Equal(Png, await PictureOfAsync(stranger, id));
+        Assert.Equal(Png, await PictureOfAsync(owner, id));
 
         // A login that stops sending a picture takes its own copy away, never an upload.
         provider.Picture = null;
         await GoThroughProviderAsync(browser, provider);
-        Assert.Null(await PictureOfAsync(stranger, id));
+        Assert.Null(await PictureOfAsync(owner, id));
 
         using (var content = new ByteArrayContent(Jpeg))
         using (var uploaded = await browser.PutAsync(Route("/api/account/picture"), content, Cancellation))
@@ -286,7 +287,7 @@ public sealed class ExternalSignInTests(PostgresFixture database)
         }
 
         await GoThroughProviderAsync(browser, provider);
-        Assert.Equal(Jpeg, await PictureOfAsync(stranger, id));
+        Assert.Equal(Jpeg, await PictureOfAsync(owner, id));
     }
 
     [Fact]
@@ -448,6 +449,42 @@ public sealed class ExternalSignInTests(PostgresFixture database)
 
         Assert.Equal("/?sso=refused", await GoThroughProviderAsync(browser, provider));
         Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(browser));
+    }
+
+    [Fact]
+    public async Task A_leaver_whose_staff_login_was_cleared_is_still_refused()
+    {
+        var provider = new Provider();
+        await using var app = await CreateAsync(database, provider);
+        using var owner = Browser(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        using (var first = Browser(app))
+        {
+            Assert.Equal("/", await GoThroughProviderAsync(first, provider));
+        }
+
+        var staffId = (await StaffAsync(owner))
+            .Single(member => string.Equals(member.GetProperty("name").GetString(), "Jo Reed", StringComparison.Ordinal))
+            .GetProperty("id")
+            .GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{staffId}/archive"));
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Hortiplanner.Api.Data.HortiplannerDbContext>();
+            Assert.False(await db.UserLogins.AnyAsync(login => login.UserId == staffId, Cancellation));
+        }
+
+        using var sameSubject = Browser(app);
+        Assert.Equal("/?sso=refused", await GoThroughProviderAsync(sameSubject, provider));
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(sameSubject));
+
+        provider.Subject = "staff-new-subject";
+        using var freshSubject = Browser(app);
+        Assert.Equal("/?sso=refused", await GoThroughProviderAsync(freshSubject, provider));
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(freshSubject));
     }
 
     [Fact]
@@ -747,5 +784,57 @@ public sealed class ExternalSignInTests(PostgresFixture database)
 
         Assert.Equal("/", await GoThroughProviderAsync(unlinked, newProvider));
         Assert.Equal(userId, (await MeAsync(unlinked)).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task Repeated_wrong_passwords_do_not_block_external_staff_sign_in()
+    {
+        var provider = new Provider();
+        await using var app = await CreateAsync(database, provider);
+        using var owner = Browser(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        using (var first = Browser(app))
+        {
+            Assert.Equal("/", await GoThroughProviderAsync(first, provider));
+        }
+
+        var staffId = (await StaffAsync(owner))
+            .Single(member => string.Equals(member.GetProperty("name").GetString(), "Jo Reed", StringComparison.Ordinal))
+            .GetProperty("id")
+            .GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, await PostStatusAsync(owner, $"/api/staff/{staffId}/password", new { password = "a sensible staff password" }));
+
+        using var caller = Client(app);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostStatusAsync(caller, "/api/account/sign-in/password", new { userId = staffId, password = "wrong password" }));
+        }
+
+        Assert.Equal(HttpStatusCode.Locked, await PostStatusAsync(caller, "/api/account/sign-in/password", new { userId = staffId, password = "wrong password" }));
+
+        using var browser = Browser(app);
+        Assert.Equal("/", await GoThroughProviderAsync(browser, provider));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(browser));
+    }
+
+    [Fact]
+    public async Task Changing_provider_address_requires_reentering_the_client_secret()
+    {
+        var provider = new Provider();
+        await using var app = await CreateAsync(database, provider);
+        using var owner = Browser(app);
+        using var key = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, key);
+
+        // Changing authority while enabled without a new secret is refused.
+        Assert.Equal("incomplete", await RefusalAsync(owner, Settings(enabled: true, authority: "https://other.test/", secret: null)));
+
+        // Changing authority while disabled clears the saved secret rather than carrying it over.
+        using var savedDisabled = await SaveAsync(owner, Settings(enabled: false, authority: "https://other.test/", secret: null));
+        Assert.Equal(HttpStatusCode.NoContent, savedDisabled.StatusCode);
+        var shown = await owner.GetFromJsonAsync<JsonElement>(Route("/api/external-sign-in"), Cancellation);
+        Assert.False(shown.GetProperty("hasClientSecret").GetBoolean());
     }
 }

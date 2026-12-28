@@ -1,9 +1,12 @@
 <script lang="ts">
   import CircleHelp from "@lucide/svelte/icons/circle-help";
+  import { i18n } from "../lib/i18n";
   import {
     cancelPendingTooltip,
+    focusCameFromPointer,
     hideTooltip,
     isTooltipOpenFor,
+    notePress,
     scheduleHoverTooltip,
     showTooltip,
     toggleTooltip,
@@ -13,15 +16,12 @@
   let { topic, text }: { topic: string; text: string } = $props();
 
   let buttonEl = $state<HTMLButtonElement | null>(null);
-  let suppressNextFocus = false;
-  let clearSuppressTimer: ReturnType<typeof setTimeout> | undefined;
 
   const open = $derived(isTooltipOpenFor(buttonEl));
 
   $effect(() => {
     const el = buttonEl;
     return () => {
-      clearTimeout(clearSuppressTimer);
       if (el) {
         hideTooltip(el);
       }
@@ -46,28 +46,19 @@
   }
 
   function onPointerDown() {
-    suppressNextFocus = true;
-    clearTimeout(clearSuppressTimer);
-    clearSuppressTimer = setTimeout(() => {
-      suppressNextFocus = false;
-    }, 0);
+    notePress("pointer");
     if (buttonEl) {
       cancelPendingTooltip(buttonEl);
     }
   }
 
   function onFocusIn() {
-    if (suppressNextFocus) {
-      suppressNextFocus = false;
-      return;
-    }
-    if (buttonEl) {
+    if (buttonEl && !focusCameFromPointer()) {
       showTooltip(buttonEl, text, "focus");
     }
   }
 
   function onFocusOut() {
-    suppressNextFocus = false;
     if (!buttonEl) {
       return;
     }
@@ -100,7 +91,7 @@
   bind:this={buttonEl}
   type="button"
   class="icon-button help-tip no-print"
-  aria-label="Explain {topic}"
+  aria-label={i18n.t(i18n.m.nav.helpTip.explainAria, { topic })}
   aria-expanded={open}
   onpointerenter={onPointerEnter}
   onpointerleave={onPointerLeave}

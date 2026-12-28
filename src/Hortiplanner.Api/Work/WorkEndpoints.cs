@@ -5,6 +5,7 @@ using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Catalogue;
 using Hortiplanner.Api.Costs;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Passports;
 using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
@@ -43,6 +44,7 @@ internal static partial class WorkEndpoints
         containers.MapPost("/{id:guid}/notes", RecordNoteAsync).ProducesWork();
         containers.MapGet("/{id:guid}/plant-health", PlantHealthAsync).Produces<PlantHealthStatus>().RequireFeature(NurseryFeature.Passports);
         containers.MapPost("/{id:guid}/plant-health", RecordPlantHealthAsync).ProducesWork().RequireFeature(NurseryFeature.Passports);
+        containers.MapPost("/{id:guid}/plant-health/apha-report", RecordAphaReportAsync).ProducesWork().RequireFeature(NurseryFeature.Passports);
         containers.MapPost("/{id:guid}/sold", RecordSaleAsync).ProducesWork();
 
         var events = app.MapGroup("/api/events").AddEndpointFilter(RequestFingerprint.Capture);
@@ -87,7 +89,7 @@ internal static partial class WorkEndpoints
     private static Conflict<WorkRefused> Refused(string problem, string? message = null) => TypedResults.Conflict(new WorkRefused(problem, message));
 
     /// <summary>Stores the event and anything tracked with it, turning refusals into answers a screen can act on.</summary>
-    private static async Task<IResult> StoreAsync(Func<Task<AppendResult>> append, Func<Task<object>> describe, bool move = false)
+    private static async Task<IResult> StoreAsync(Func<Task<AppendResult>> append, Func<Task<object>> describe, bool move = false, string lang = AppLanguage.English)
     {
         try
         {
@@ -99,8 +101,9 @@ internal static partial class WorkEndpoints
                 AppendResult.NotInContainer => Refused("NotInContainer"),
                 AppendResult.BeforeStart => Refused("BeforeStart"),
                 AppendResult.PlaceUnavailable => TypedResults.BadRequest(),
-                AppendResult.SeedOnly => Refused("SeedOnly", "Trays cannot stand in a seed store or seed box. Choose another place."),
+                AppendResult.SeedOnly => Refused("SeedOnly", ServerText.Get(lang, "work.seedOnly")),
                 AppendResult.OnSite => move ? TypedResults.BadRequest() : Refused("OnSite"),
+                AppendResult.BelowZeroBeforeCount => Refused("BelowZeroBeforeCount"),
                 _ => Refused("BelowZero"),
             };
         }
@@ -121,11 +124,12 @@ internal static partial class WorkEndpoints
         }
     }
 
-    private static Task<IResult> StoreSimpleAsync(EventStore store, Event work, CancellationToken cancellationToken) =>
-        StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id, CountedSince: work.Adjustments.Any(adjustment => adjustment.CountEventId != work.Id))));
+    private static Task<IResult> StoreSimpleAsync(EventStore store, Event work, CancellationToken cancellationToken, string lang = AppLanguage.English) =>
+        StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id, CountedSince: work.Adjustments.Any(adjustment => adjustment.CountEventId != work.Id))), lang: lang);
 
     private static async Task<IResult> StartBatchAsync(
         StartBatchRequest request,
+        HttpContext http,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
@@ -178,7 +182,7 @@ internal static partial class WorkEndpoints
             request = request with { SupplierId = purchase.SupplierId, OccurredAt = PurchaseLinkedStart(purchase, request.Source, request.OccurredAt, clock) };
         }
 
-        var result = await SaveNewBatchAsync(request, user, db, store, device, clock, fromPurchase, cancellationToken);
+        var result = await SaveNewBatchAsync(request, user, db, store, device, clock, fromPurchase, AppLanguage.Resolve(http), cancellationToken);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -189,7 +193,7 @@ internal static partial class WorkEndpoints
 
     private static async Task<IResult> SaveNewBatchAsync(
         StartBatchRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store,
-        DeviceClock device, TimeProvider clock, bool fromPurchase, CancellationToken cancellationToken)
+        DeviceClock device, TimeProvider clock, bool fromPurchase, string lang, CancellationToken cancellationToken)
     {
         // Seed sown without a count starts the tray at nought, "not counted yet", until the first count.
         var sownAs = request.Source == BatchSource.SeedLot ? request.SownAs : null;
@@ -198,6 +202,11 @@ internal static partial class WorkEndpoints
         if (!IsValidStart(request, counted))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (request.StartingStage == ProductionStage.Ready && request.Purpose != BatchPurpose.ForSale)
+        {
+            return Refused("NotForSale");
         }
 
         // Cuttings from a mother plant take its next number. The mother is locked while it's chosen, so two people
@@ -220,22 +229,14 @@ internal static partial class WorkEndpoints
 
             db.Add(passport);
         }
-        var container = new Container
-        {
-            LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
-            Kind = request.ContainerKind,
-            Trays = request.Trays,
-            CellsPerTray = request.CellsPerTray,
-            CellsUsed = TrayLayout.CellsUsedFor(request.ContainerKind, request.Trays, request.CellsPerTray, counted ? request.Quantity : null),
-        };
-
-        var type = request.Source switch
-        {
-            BatchSource.SeedLot => EventType.Sown,
-            BatchSource.BoughtIn => EventType.Received,
-            _ => EventType.CuttingsTaken,
-        };
-        var work = NewEvent(request.EventId, type, request.OccurredAt, user, container.Id, request.LocationId, request.PotSizeId);
+        var container = await NewContainerAsync(request, counted, db, cancellationToken);
+        var potSizeId = request.ContainerKind == ContainerKind.Tray ? null : request.PotSizeId;
+        object? details = request.StartingStage is { } startingStage
+            ? request.StartDateUnknown
+                ? new { startingStage = startingStage.ToString(), startDateUnknown = true }
+                : new { startingStage = startingStage.ToString() }
+            : null;
+        var work = NewEvent(request.EventId, StartEventType(request.Source), request.OccurredAt, user, container.Id, request.LocationId, potSizeId, details);
         AddLine(work, container.Id, batch.Id, counted ? request.Quantity : 0);
 
         // Tracked now and saved with the event, so a refused or repeated request leaves nothing behind.
@@ -244,8 +245,28 @@ internal static partial class WorkEndpoints
 
         return await StoreAsync(
             () => store.AppendAsync(work, cancellationToken, alreadyOnServerClock: fromPurchase),
-            async () => await DescribeStartedBatchAsync(request.EventId, db, cancellationToken));
+            async () => await DescribeStartedBatchAsync(request.EventId, db, cancellationToken),
+            lang: lang);
     }
+
+    private static EventType StartEventType(BatchSource source) => source switch
+    {
+        BatchSource.SeedLot => EventType.Sown,
+        BatchSource.BoughtIn => EventType.Received,
+        _ => EventType.CuttingsTaken,
+    };
+
+    private static async Task<Container> NewContainerAsync(
+        StartBatchRequest request, bool counted, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        new()
+        {
+            LabelCode = await LabelCodes.NextContainerAsync(db, cancellationToken),
+            Kind = request.ContainerKind,
+            Trays = request.Trays,
+            CellsPerTray = request.CellsPerTray,
+            CellsUsed = TrayLayout.CellsUsedFor(
+                request.ContainerKind, request.Trays, request.CellsPerTray, counted ? request.Quantity : null),
+        };
 
     private static bool IsValidStart(StartBatchRequest request, bool counted) =>
         (!counted || IsValidQuantity(request.Quantity))
@@ -255,7 +276,10 @@ internal static partial class WorkEndpoints
         && (request.Source != BatchSource.BoughtIn || request.SupplierId is not null)
         && IsSensibleSowing(request)
         && CostEndpoints.IsValidStartingCost(request.CostAmount, request.CostNothing)
-        && (request.MotherPlantId is null || request.Source == BatchSource.Cuttings);
+        && (request.MotherPlantId is null || request.Source == BatchSource.Cuttings)
+        && (request.StartingStage is null
+            || (counted && request.StartingStage is ProductionStage.Germinated or ProductionStage.PrickedOut or ProductionStage.PottedOn or ProductionStage.Ready))
+        && (!request.StartDateUnknown || (request.StartingStage is not null && request.PurchaseLineId is null));
 
     internal static Task<Purchase?> BatchPurchaseAsync(Guid lineId, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         db.Purchases.FromSqlInterpolated($"""
@@ -472,11 +496,13 @@ internal static partial class WorkEndpoints
 
         var batches = await db.Batches
             .Where(batch => batchIds.Contains(batch.Id))
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { batch.Id, batch.TraceabilityCode, PlantId = plant.Id, plant.CommonName, plant.Variety, batch.Source, batch.Purpose, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays })
+            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { batch.Id, batch.TraceabilityCode, PlantId = plant.Id, plant.CommonName, plant.Variety, plant.BotanicalName, batch.Source, batch.Purpose, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays, batch.PhytosanitaryCertificateNumber })
             .ToListAsync(cancellationToken);
 
         var rough = await store.RoughlyCountedAsync([container.Id], cancellationToken);
         var costMissing = await BatchCostings.MissingAsync(db, batchIds, cancellationToken);
+        var boughtInIds = batches.Where(b => b.Source == BatchSource.BoughtIn && b.Purpose != BatchPurpose.PersonalUse && string.IsNullOrWhiteSpace(b.PhytosanitaryCertificateNumber)).Select(b => b.Id).ToArray();
+        var missingReceived = await MissingReceivedPassportsAsync(boughtInIds, db, cancellationToken);
         var contents = state.Contents
             .Join(batches, count => count.BatchId, batch => batch.Id, (count, batch) => new ContainerLine(
                 batch.Id,
@@ -491,7 +517,9 @@ internal static partial class WorkEndpoints
                 SeedSown.For(count.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
                 costMissing.Contains(batch.Id),
                 SeedSown.For(true, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
-                batch.Purpose))
+                batch.Purpose,
+                batch.BotanicalName,
+                missingReceived.Contains(batch.Id)))
             .ToList();
 
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
@@ -515,6 +543,21 @@ internal static partial class WorkEndpoints
             container.CellsUsed));
     }
 
+    private static async Task<HashSet<Guid>> MissingReceivedPassportsAsync(Guid[] boughtInIds, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (boughtInIds.Length == 0)
+        {
+            return [];
+        }
+
+        var withPassport = (await db.Set<ReceivedPassport>().AsNoTracking()
+            .Where(p => p.BatchId != null && boughtInIds.Contains(p.BatchId.Value) && p.Status != ReceivedPassportStatus.NoLongerValid)
+            .Select(p => p.BatchId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+        return boughtInIds.Where(id => !withPassport.Contains(id)).ToHashSet();
+    }
+
     /// <summary>When each container was started: its earliest work that still stands. Work can't be dated before it.</summary>
     private static async Task<Dictionary<Guid, DateTimeOffset>> StartsAsync(List<Guid> containerIds, HortiplannerDbContext db, CancellationToken cancellationToken) =>
         await db.EventLines
@@ -528,17 +571,25 @@ internal static partial class WorkEndpoints
     private static async Task<List<ContainerResponse>> ListActiveAsync(HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         var stock = await store.GetStockAsync(cancellationToken);
-        var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
+        if (stock.Count == 0)
+        {
+            return [];
+        }
 
-        var containers = await db.Containers.Where(container => containerIds.Contains(container.Id)).ToListAsync(cancellationToken);
+        var containerIds = stock.Select(row => row.ContainerId).Distinct().ToList();
+        var batchIds = stock.Select(row => row.BatchId).Distinct().ToArray();
+        var stockByContainer = stock.ToLookup(row => row.ContainerId);
+
+        var containers = await db.Containers.AsNoTracking().Where(container => containerIds.Contains(container.Id)).ToListAsync(cancellationToken);
         var batches = await db.Batches
-            .Where(batch => db.EventLines.Any(line => line.BatchId == batch.Id && containerIds.Contains(line.ContainerId)))
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { batch.Id, batch.TraceabilityCode, PlantId = plant.Id, plant.CommonName, plant.Variety, batch.Source, batch.Purpose, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays })
+            .AsNoTracking()
+            .Where(batch => batchIds.Contains(batch.Id))
+            .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { batch.Id, batch.TraceabilityCode, PlantId = plant.Id, plant.CommonName, plant.Variety, plant.BotanicalName, batch.Source, batch.Purpose, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays })
             .ToDictionaryAsync(batch => batch.Id, cancellationToken);
         var places = await store.GetPlacementsAsync(containerIds, cancellationToken);
         var locationNames = await PlacePaths.LoadAsync(db, cancellationToken);
         var stages = await ProductionEndpoints.FindStagesAsync(containerIds, db, cancellationToken);
-        var potSizeNames = await db.PotSizes.ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken);
+        var potSizeNames = await db.PotSizes.AsNoTracking().ToDictionaryAsync(size => size.Id, size => size.Name, cancellationToken);
         var rough = await store.RoughlyCountedAsync(containerIds, cancellationToken);
         var starts = await StartsAsync(containerIds, db, cancellationToken);
         var costMissing = await BatchCostings.MissingAsync(db, batches.Keys, cancellationToken);
@@ -546,41 +597,24 @@ internal static partial class WorkEndpoints
         return containers.ConvertAll(container =>
         {
             var placement = places.GetValueOrDefault(container.Id);
-
-            var contents = stock
-                .Where(row => row.ContainerId == container.Id)
-                .Select(row => new ContainerLine(
-                    row.BatchId,
-                    batches[row.BatchId].TraceabilityCode,
-                    batches[row.BatchId].PlantId,
-                    batches[row.BatchId].CommonName,
-                    batches[row.BatchId].Variety,
-                    row.Quantity,
-                    batches[row.BatchId].Source,
-                    row.NotCounted,
-                    rough.Contains((row.ContainerId, row.BatchId)),
-                    SeedSown.For(row.NotCounted, batches[row.BatchId].SownAs, batches[row.BatchId].SownAmount, batches[row.BatchId].PacketShare, batches[row.BatchId].PacketSays),
+            var contents = stockByContainer[container.Id].Select(row =>
+            {
+                var batch = batches[row.BatchId];
+                return new ContainerLine(
+                    row.BatchId, batch.TraceabilityCode, batch.PlantId, batch.CommonName, batch.Variety,
+                    row.Quantity, batch.Source, row.NotCounted, rough.Contains((row.ContainerId, row.BatchId)),
+                    SeedSown.For(row.NotCounted, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
                     costMissing.Contains(row.BatchId),
-                    SeedSown.For(true, batches[row.BatchId].SownAs, batches[row.BatchId].SownAmount, batches[row.BatchId].PacketShare, batches[row.BatchId].PacketSays),
-                    batches[row.BatchId].Purpose))
-                .ToList();
+                    SeedSown.For(true, batch.SownAs, batch.SownAmount, batch.PacketShare, batch.PacketSays),
+                    batch.Purpose, batch.BotanicalName);
+            }).ToList();
             var stage = stages.GetValueOrDefault(container.Id);
-
             return new ContainerResponse(
-                container.Id,
-                container.LabelCode,
-                container.Kind,
-                contents,
-                placement?.LocationId,
-                placement?.LocationId is { } locationId ? locationNames[locationId] : null,
-                placement?.PotSizeId,
-                placement?.PotSizeId is { } potSizeId ? potSizeNames[potSizeId] : null,
-                stage?.Stage,
-                stage?.Since,
-                starts.TryGetValue(container.Id, out var startedAt) ? startedAt : null,
-                container.Trays,
-                container.CellsPerTray,
-                container.CellsUsed);
+                container.Id, container.LabelCode, container.Kind, contents,
+                placement?.LocationId, placement?.LocationId is { } locationId ? locationNames[locationId] : null,
+                placement?.PotSizeId, placement?.PotSizeId is { } potSizeId ? potSizeNames[potSizeId] : null,
+                stage?.Stage, stage?.Since, starts.TryGetValue(container.Id, out var startedAt) ? startedAt : null,
+                container.Trays, container.CellsPerTray, container.CellsUsed);
         });
     }
 
@@ -626,11 +660,13 @@ internal static partial class WorkEndpoints
     private static async Task<IResult> RecordReadyAsync(
         Guid id,
         ReadyRequest request,
+        HttpContext http,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
         CancellationToken cancellationToken)
     {
+        var lang = AppLanguage.Resolve(http);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
@@ -645,16 +681,16 @@ internal static partial class WorkEndpoints
         var batchIds = state.Contents.Select(line => line.BatchId).Distinct().ToArray();
         if (await PlantHealth.IsTrayHeldAsync(id, batchIds, db, store, cancellationToken))
         {
-            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+            return Refused("PlantHealthHold", ServerText.Get(lang, "work.plantHealthHold"));
         }
 
         if (batchIds.Length > 0
             && await db.Batches.AsNoTracking().AnyAsync(batch => batchIds.Contains(batch.Id) && batch.Purpose != BatchPurpose.ForSale, cancellationToken))
         {
-            return Refused("NotForSale", "These plants are marked for display, seed saving or personal use, so they cannot be marked ready for sale.");
+            return Refused("NotForSale", ServerText.Get(lang, "work.notForSaleReady"));
         }
 
-        var result = await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Ready, request.OccurredAt, user, id), cancellationToken);
+        var result = await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Ready, request.OccurredAt, user, id), cancellationToken, lang);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -729,8 +765,9 @@ internal static partial class WorkEndpoints
     }
 
     /// <summary>A tray goes on a bench, bed or house that's still in use, never on the site as a whole.</summary>
-    private static async Task<IResult> MoveAsync(Guid id, MoveRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> MoveAsync(Guid id, MoveRequest request, HttpContext http, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var lang = AppLanguage.Resolve(http);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
@@ -740,13 +777,16 @@ internal static partial class WorkEndpoints
 
         await PlantHealth.LockAsync(db, cancellationToken);
         await store.LockAsync([id], cancellationToken);
-        if (await PlantHealth.IsTrayHeldAsync(id, null, db, store, cancellationToken))
+        var (instruction, holdError) = await CheckHoldActionAsync(
+            id, request.OccurredAt, allowBeforeHold: false, request.InspectorInstruction, user, db, store, clock, lang, cancellationToken);
+        if (holdError is not null)
         {
-            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+            return holdError;
         }
 
-        var work = NewEvent(request.EventId, EventType.Moved, request.OccurredAt, user, id, request.LocationId);
-        var result = await StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id)), move: true);
+        var details = instruction is null ? null : (object)new { inspectorInstruction = instruction };
+        var work = NewEvent(request.EventId, EventType.Moved, request.OccurredAt, user, id, request.LocationId, details: details);
+        var result = await StoreAsync(() => store.AppendAsync(work, cancellationToken), () => Task.FromResult<object>(new WorkRecorded(work.Id)), move: true, lang: lang);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -755,15 +795,57 @@ internal static partial class WorkEndpoints
         return result;
     }
 
+    private static async Task<(object? Instruction, IResult? Error)> CheckHoldActionAsync(
+        Guid id,
+        DateTimeOffset occurredAt,
+        bool allowBeforeHold,
+        InspectorInstruction? raw,
+        ClaimsPrincipal user,
+        HortiplannerDbContext db,
+        EventStore store,
+        TimeProvider clock,
+        string lang,
+        CancellationToken cancellationToken)
+    {
+        var effectiveOccurredAt = store.AdjustToServerClock(occurredAt);
+        var holdAt = await PlantHealth.EarliestActiveHoldAtAsync(id, null, db, store, cancellationToken);
+        if (holdAt is null || (allowBeforeHold && effectiveOccurredAt < holdAt.Value))
+        {
+            return (null, null);
+        }
+
+        if (raw is null)
+        {
+            return (null, Refused("PlantHealthHold", ServerText.Get(lang, "work.plantHealthHold")));
+        }
+
+        if (!AccountServices.IsOwner(user))
+        {
+            return (null, TypedResults.Forbid());
+        }
+
+        var who = Clean(raw.Who);
+        var note = Clean(raw.Note);
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        if (who is null or { Length: > 120 } || note is null or { Length: > 500 } || raw.InstructedOn > today)
+        {
+            return (null, TypedResults.BadRequest());
+        }
+
+        return (new { who, instructedOn = raw.InstructedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), note }, null);
+    }
+
     /// <summary>Potting on or pricking out: moves plants into a new container, within the same batch.</summary>
     private static async Task<IResult> TransferAsync(
         Guid id,
         TransferRequest request,
+        HttpContext http,
         ClaimsPrincipal user,
         HortiplannerDbContext db,
         EventStore store,
         CancellationToken cancellationToken)
     {
+        var lang = AppLanguage.Resolve(http);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await store.LockRequestAsync(request.EventId, cancellationToken);
         if (await store.MatchRequestAsync(request.EventId, UserId(user), cancellationToken) is { } repeated)
@@ -782,7 +864,7 @@ internal static partial class WorkEndpoints
 
         if (await PlantHealth.IsTrayHeldAsync(id, [request.BatchId], db, store, cancellationToken))
         {
-            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+            return Refused("PlantHealthHold", ServerText.Get(lang, "work.plantHealthHold"));
         }
 
         var locationId = request.LocationId ?? (await store.GetContainerStateAsync(id, cancellationToken)).LocationId;
@@ -812,7 +894,8 @@ internal static partial class WorkEndpoints
         // Taken from a tray counted after the time it's dated, which keeps its count.
         var result = await StoreAsync(
             () => StoreTransferEventsAsync(id, request, user, works, isNotCounted, store, cancellationToken),
-            async () => await TransferCreatedAsync(request, works.Exists(work => work.Adjustments.Any(adjustment => adjustment.ContainerId == id)), db, cancellationToken));
+            async () => await TransferCreatedAsync(request, works.Exists(work => work.Adjustments.Any(adjustment => adjustment.ContainerId == id)), db, cancellationToken),
+            lang: lang);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
@@ -889,7 +972,8 @@ internal static partial class WorkEndpoints
                 ? (object)new { uncountedSource = true, moved = part.Quantity }
                 : new { uncountedRemaining = true, moved = part.Quantity }
             : null;
-        var work = NewEvent(part.EventId, request.Type, request.OccurredAt, user, targetId, locationId, request.PotSizeId, details);
+        var potSizeId = request.ContainerKind == ContainerKind.Tray ? null : request.PotSizeId;
+        var work = NewEvent(part.EventId, request.Type, request.OccurredAt, user, targetId, locationId, potSizeId, details);
         AddLine(work, sourceId, request.BatchId, request.KeepUncounted && isNotCounted ? 0 : -part.Quantity);
         AddLine(work, targetId, request.BatchId, part.Quantity);
         return work;
@@ -962,11 +1046,14 @@ internal static partial class WorkEndpoints
             () => Task.FromResult<object>(new WorkRecorded(work.Id)));
     }
 
-    private static async Task<IResult> RecordTreatmentAsync(Guid id, TreatmentRequest request, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> RecordTreatmentAsync(Guid id, TreatmentRequest request, HttpContext http, ClaimsPrincipal user, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var lang = AppLanguage.Resolve(http);
+        var mappNumber = Clean(request.MappNumber);
         if (Clean(request.Product) is not { Length: <= LongestShortText } product
             || Clean(request.Dose) is not { Length: <= LongestShortText } dose
-            || Clean(request.Area) is not { Length: <= LongestShortText } area)
+            || Clean(request.Area) is not { Length: <= LongestShortText } area
+            || mappNumber?.Length > 40)
         {
             return TypedResults.BadRequest();
         }
@@ -980,18 +1067,49 @@ internal static partial class WorkEndpoints
 
         await PlantHealth.LockAsync(db, cancellationToken);
         await store.LockAsync([id], cancellationToken);
-        if (await PlantHealth.IsTrayHeldAsync(id, null, db, store, cancellationToken))
+        var (instruction, holdError) = await CheckHoldActionAsync(
+            id, request.OccurredAt, allowBeforeHold: true, request.InspectorInstruction, user, db, store, clock, lang, cancellationToken);
+        if (holdError is not null)
         {
-            return Refused("PlantHealthHold", PlantHealth.HoldProblem);
+            return holdError;
         }
 
-        var result = await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Treated, request.OccurredAt, user, id, details: new { product, dose, area }), cancellationToken);
+        var plants = await PlantsInContainerAsync(id, db, store, cancellationToken);
+        var details = BuildTreatmentPayload(product, dose, area, mappNumber, plants, instruction);
+        var result = await StoreSimpleAsync(store, NewEvent(request.EventId, EventType.Treated, request.OccurredAt, user, id, details: details), cancellationToken, lang);
         if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK or StatusCodes.Status201Created })
         {
             await transaction.CommitAsync(cancellationToken);
         }
 
         return result;
+    }
+
+    /// <summary>What was treated: the names as they are now, for the history, and the batches, whose plant can be put right later.</summary>
+    private static async Task<(string[] Names, Guid[] Batches)> PlantsInContainerAsync(Guid containerId, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
+    {
+        var batchIds = (await store.GetContainerStateAsync(containerId, cancellationToken)).Contents.Select(line => line.BatchId).Distinct().ToArray();
+        if (batchIds.Length == 0)
+        {
+            return ([], []);
+        }
+
+        var rows = await db.Batches.AsNoTracking()
+            .Where(batch => batchIds.Contains(batch.Id))
+            .Join(db.Plants.AsNoTracking(), batch => batch.PlantId, plant => plant.Id, (_, plant) => new { plant.CommonName, plant.Variety })
+            .ToListAsync(cancellationToken);
+        return (TreatedPlants.Tidy(rows.Select(plant => TreatedPlants.Name(plant.CommonName, plant.Variety))), batchIds);
+    }
+
+    private static Dictionary<string, object> BuildTreatmentPayload(
+        string product, string dose, string area, string? mappNumber, (string[] Names, Guid[] Batches) plants, object? instruction)
+    {
+        var payload = new Dictionary<string, object>(StringComparer.Ordinal) { ["product"] = product, ["dose"] = dose, ["area"] = area };
+        if (mappNumber is not null) payload["mappNumber"] = mappNumber;
+        if (plants.Names.Length > 0) payload["crops"] = plants.Names;
+        if (plants.Batches.Length > 0) payload["batches"] = plants.Batches;
+        if (instruction is not null) payload["inspectorInstruction"] = instruction;
+        return payload;
     }
 
     private static async Task<IResult> RecordNoteAsync(Guid id, NoteRequest request, ClaimsPrincipal user, EventStore store, CancellationToken cancellationToken)
@@ -1086,6 +1204,32 @@ internal static partial class WorkEndpoints
                 && !db.Events.Any(e => e.CorrectsEventId == l.EventId)), token);
     }
 
+    /// <summary>
+    /// Whether an undo would take away how plants came to be in a tray while a later count still says they're there.
+    /// The count would keep them, with no start, stage or place, as well as any put back where they came from.
+    /// </summary>
+    private static async Task<bool> LeavesCountedPlantsAsync(Event original, Event correction, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (correction.Lines.Count != 0
+            || original.Type is not (EventType.Sown or EventType.Received or EventType.CuttingsTaken or EventType.PrickedOut or EventType.PottedOn))
+        {
+            return false;
+        }
+
+        // A tray sown without a count starts at nothing, and the tray plants were taken from is never above it.
+        var starts = original.Type is EventType.Sown or EventType.Received or EventType.CuttingsTaken;
+        var filled = original.Lines.Where(line => starts || line.QuantityChange > 0).Select(line => (line.ContainerId, line.BatchId)).ToHashSet();
+        var trays = filled.Select(line => line.ContainerId).ToArray();
+        var counts = await db.Events.AsNoTracking()
+            .Where(e => e.Type == EventType.StockCounted && e.ContainerId != null && trays.Contains(e.ContainerId.Value)
+                && !db.Events.Any(undone => undone.CorrectsEventId == e.Id))
+            .Select(e => new { ContainerId = e.ContainerId!.Value, e.Payload })
+            .ToListAsync(cancellationToken);
+
+        return counts.Exists(count => EventStore.CountOf(count.Payload) is not { } counted
+            || (counted.Counted > 0 && filled.Contains((count.ContainerId, counted.BatchId))));
+    }
+
     private static async Task<IResult> StoreCorrectionAsync(Event original, Event correction, HortiplannerDbContext db, EventStore store, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -1101,37 +1245,20 @@ internal static partial class WorkEndpoints
             return Refused("SuppliesUsed");
         }
 
-        using var details = JsonDocument.Parse(original.Payload);
-        if (original.Type == EventType.Germinated && details.RootElement.TryGetProperty("countEventId", out var count))
+        if (await LeavesCountedPlantsAsync(original, correction, db, cancellationToken))
         {
-            var undoCount = new Event
-            {
-                Id = Guid.CreateVersion7(),
-                Type = EventType.Corrected,
-                OccurredAt = correction.OccurredAt,
-                RecordedBy = correction.RecordedBy,
-                ContainerId = original.ContainerId,
-                CorrectsEventId = count.GetGuid(),
-            };
-            if (await store.AppendAsync(undoCount, cancellationToken) is var undone and not (AppendResult.Stored or AppendResult.AlreadyStored))
-            {
-                return undone == AppendResult.PlaceUnavailable ? TypedResults.BadRequest() : Refused(undone == AppendResult.SeedOnly ? "SeedOnly" : undone == AppendResult.OnSite ? "OnSite" : "BelowZero");
-            }
+            return Refused("CountedSince");
+        }
+
+        using var details = JsonDocument.Parse(original.Payload);
+        if (original.Type == EventType.Germinated && details.RootElement.TryGetProperty("countEventId", out var count)
+            && await UndoGerminationCountAsync(original, correction, count.GetGuid(), store, cancellationToken) is { } refused)
+        {
+            return refused;
         }
         if (original.Type == EventType.Sown && correction.Lines.Count == 0 && original.Lines.Count > 0)
         {
-            var sownBatchIds = original.Lines.Select(l => l.BatchId).Distinct().ToArray();
-            var stockIds = await db.Batches.AsNoTracking()
-                .Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockId != null)
-                .Select(b => b.SeedStockId!.Value)
-                .Distinct()
-                .ToArrayAsync(cancellationToken);
-            await SeedStockAccounting.LockStockAsync(db, stockIds, cancellationToken);
-            var sownBatches = await db.Batches.Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockUsed != null).ToListAsync(cancellationToken);
-            foreach (var batch in sownBatches)
-            {
-                batch.SeedStockUsed = null;
-            }
+            await ClearSownSeedUsageAsync(original, db, cancellationToken);
         }
 
         await TrayLayout.FollowCorrectionAsync(db, original, correction.Lines, cancellationToken);
@@ -1148,9 +1275,47 @@ internal static partial class WorkEndpoints
         return result;
     }
 
+    private static async Task<IResult?> UndoGerminationCountAsync(Event original, Event correction, Guid countId, EventStore store, CancellationToken cancellationToken)
+    {
+        var undoCount = new Event
+        {
+            Id = Guid.CreateVersion7(),
+            Type = EventType.Corrected,
+            OccurredAt = correction.OccurredAt,
+            RecordedBy = correction.RecordedBy,
+            ContainerId = original.ContainerId,
+            CorrectsEventId = countId,
+        };
+        return await store.AppendAsync(undoCount, cancellationToken) switch
+        {
+            AppendResult.Stored or AppendResult.AlreadyStored => null,
+            AppendResult.PlaceUnavailable => TypedResults.BadRequest(),
+            AppendResult.SeedOnly => Refused("SeedOnly"),
+            AppendResult.OnSite => Refused("OnSite"),
+            AppendResult.BelowZeroBeforeCount => Refused("BelowZeroBeforeCount"),
+            _ => Refused("BelowZero"),
+        };
+    }
+
+    private static async Task ClearSownSeedUsageAsync(Event original, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        var sownBatchIds = original.Lines.Select(l => l.BatchId).Distinct().ToArray();
+        var stockIds = await db.Batches.AsNoTracking()
+            .Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockId != null)
+            .Select(b => b.SeedStockId!.Value)
+            .Distinct()
+            .ToArrayAsync(cancellationToken);
+        await SeedStockAccounting.LockStockAsync(db, stockIds, cancellationToken);
+        var sownBatches = await db.Batches.Where(b => sownBatchIds.Contains(b.Id) && b.SeedStockUsed != null).ToListAsync(cancellationToken);
+        foreach (var batch in sownBatches)
+        {
+            batch.SeedStockUsed = null;
+        }
+    }
+
     /// <summary>The signed-in person's latest actions, with what a screen needs to offer them again in one press.</summary>
     /// <param name="everyone">For the owner: everyone's work, not just their own.</param>
-    private static async Task<List<RecentAction>> RecentAsync(ClaimsPrincipal user, HortiplannerDbContext db, int limit = 10, bool everyone = false, CancellationToken cancellationToken = default)
+    private static async Task<List<RecentAction>> RecentAsync(ClaimsPrincipal user, HortiplannerDbContext db, int limit = 10, bool everyone = false, int skip = 0, CancellationToken cancellationToken = default)
     {
         Guid? userId = everyone && user.IsInRole(AccountServices.OwnerRole) && user.FindFirst(AccountServices.BenchSessionClaim) is null
             ? null
@@ -1161,6 +1326,7 @@ internal static partial class WorkEndpoints
             .Where(e => (userId == null || e.RecordedBy == userId) && e.Type != EventType.Corrected && !db.Events.Any(c => c.CorrectsEventId == e.Id))
             .OrderByDescending(e => e.RecordedAt)
             .ThenByDescending(e => e.Id)
+            .Skip(Math.Max(0, skip))
             .Take(Math.Clamp(limit, 1, MaxRecent))
             .Select(e => new
             {
@@ -1224,8 +1390,10 @@ internal static partial class WorkEndpoints
                     row.batch.SourceReference,
                     row.batch.SupplierId,
                     row.batch.OriginCountry,
+                    row.batch.Purpose,
                     row.batch.MotherPlantId,
-                    row.batch.MotherPlant),
+                    row.batch.MotherPlant,
+                    row.batch.SeedStockId),
             })
             .ToListAsync(cancellationToken);
 
@@ -1282,7 +1450,9 @@ internal static partial class WorkEndpoints
         BatchPurpose Purpose = BatchPurpose.ForSale,
         // Omitted when empty so work queued before trays were recorded keeps its fingerprint.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Trays = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CellsPerTray = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProductionStage? StartingStage = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool StartDateUnknown = false);
 
     internal sealed record GerminatedRequest(
         Guid EventId,
@@ -1297,7 +1467,13 @@ internal static partial class WorkEndpoints
     /// <param name="All">For a tray nobody has counted: whether all of them were lost, or some.</param>
     internal sealed record LossRequest(Guid EventId, DateTimeOffset OccurredAt, Guid BatchId, int Quantity, LossReason Reason, bool? All = null);
 
-    internal sealed record MoveRequest(Guid EventId, DateTimeOffset OccurredAt, Guid LocationId);
+    internal sealed record InspectorInstruction(string Who, DateOnly InstructedOn, string Note);
+
+    internal sealed record MoveRequest(
+        Guid EventId,
+        DateTimeOffset OccurredAt,
+        Guid LocationId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InspectorInstruction? InspectorInstruction = null);
 
     internal sealed record TransferRequest(
         Guid EventId,
@@ -1331,7 +1507,14 @@ internal static partial class WorkEndpoints
     /// <param name="Rough">Only a guess, as when seedlings are estimated as they come up.</param>
     internal sealed record CountRequest(Guid EventId, DateTimeOffset OccurredAt, Guid BatchId, int Counted, bool Rough = false);
 
-    internal sealed record TreatmentRequest(Guid EventId, DateTimeOffset OccurredAt, string Product, string Dose, string Area);
+    internal sealed record TreatmentRequest(
+        Guid EventId,
+        DateTimeOffset OccurredAt,
+        string Product,
+        string Dose,
+        string Area,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InspectorInstruction? InspectorInstruction = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MappNumber = null);
 
     internal sealed record NoteRequest(Guid EventId, DateTimeOffset OccurredAt, string Note);
 
@@ -1344,7 +1527,7 @@ internal static partial class WorkEndpoints
     /// <param name="Sown">For a tray not counted yet, the seed that went in, if it was measured at all.</param>
     /// <param name="CostMissing">Nobody has said what the batch's seed or plants cost yet, so the tray can ask. No amounts.</param>
     /// <param name="SownOriginally">The seed that went in when sown, kept visible after the tray has been counted.</param>
-    internal sealed record ContainerLine(Guid BatchId, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, int Quantity, BatchSource Source, bool NotCounted = false, bool Rough = false, SeedSown? Sown = null, bool CostMissing = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedSown? SownOriginally = null, BatchPurpose Purpose = BatchPurpose.ForSale);
+    internal sealed record ContainerLine(Guid BatchId, string TraceabilityCode, Guid PlantId, string CommonName, string? Variety, int Quantity, BatchSource Source, bool NotCounted = false, bool Rough = false, SeedSown? Sown = null, bool CostMissing = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SeedSown? SownOriginally = null, BatchPurpose Purpose = BatchPurpose.ForSale, string? BotanicalName = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool MissingReceivedPassport = false);
 
     internal sealed record ContainerResponse(
         Guid Id,
@@ -1373,8 +1556,10 @@ internal static partial class WorkEndpoints
         string? SourceReference,
         Guid? SupplierId,
         string OriginCountry,
+        BatchPurpose Purpose,
         Guid? MotherPlantId = null,
-        string? MotherPlant = null);
+        string? MotherPlant = null,
+        Guid? SeedStockId = null);
 
     internal sealed record RecentAction(
         Guid Id,

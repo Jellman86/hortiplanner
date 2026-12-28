@@ -1,14 +1,20 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
+  import PageHeader from "../PageHeader.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Droplets from "@lucide/svelte/icons/droplets";
+  import Settings from "@lucide/svelte/icons/settings";
   import Thermometer from "@lucide/svelte/icons/thermometer";
   import { onMount } from "svelte";
   import { aboutPlace, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import {
     climateDays,
     degrees,
@@ -17,29 +23,53 @@
     type HourPoint,
   } from "../../lib/climate";
   import { dayLabel } from "../../lib/dates";
-  import { attempt, type Schemas } from "../../lib/types";
+  import { type Schemas } from "../../lib/types";
   import ClimateChart from "./ClimateChart.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // How warm and damp each place with a sensor is, now and over the last days.
   let {
     onBack,
     onAsk,
+    onOpenSensors,
   }: {
     onBack: () => void;
     /** Asks Ask Hortiplanner about a place, when this person can ask. */
     onAsk?: (about: AskAbout) => void;
+    /** Opens Settings, Sensors for the owner. */
+    onOpenSensors?: () => void;
   } = $props();
 
   type Place = Schemas["PlaceClimate"];
 
   const spans = [
-    { days: 1, label: "Today" },
-    { days: 7, label: "7 days" },
-    { days: 31, label: "31 days" },
+    {
+      days: 1,
+      get label() {
+        return i18n.m.places.climate.today;
+      },
+    },
+    {
+      days: 7,
+      get label() {
+        return i18n.m.places.climate.n7Days;
+      },
+    },
+    {
+      days: 31,
+      get label() {
+        return i18n.m.places.climate.n31Days;
+      },
+    },
   ];
 
+  const loader = createLoader(
+    i18n.m.places.climate.climateReadingsCouldntBeLoadedJust,
+  );
+  const historyLoader = createLoader(
+    i18n.m.places.climate.climateHistoryCouldntBeLoadedJust,
+  );
   let places = $state<Place[]>([]);
-  let loaded = $state(false);
   let opened = $state<Place | null>(null);
 
   crumbs(() => (opened ? [{ label: opened.place }] : []));
@@ -48,20 +78,47 @@
   let problem = $state("");
 
   let now = $state(new Date());
-  const setProblem = (message: string) => (problem = message);
+
+  async function refresh(reset = false) {
+    await loader.run(
+      async () => {
+        now = new Date();
+        places = expectLoaded(
+          await api.GET("/api/climate"),
+          i18n.m.places.climate.climateReadingsCouldntBeLoadedJust,
+        );
+      },
+      { reset },
+    );
+  }
+
+  async function loadHistory(place: Place, span: number) {
+    history = null;
+    await historyLoader.run(
+      async () => {
+        const result = expectLoaded(
+          await api.GET("/api/climate/{locationId}", {
+            params: {
+              path: { locationId: place.locationId },
+              query: { days: span },
+            },
+          }),
+          i18n.m.places.climate.climateHistoryCouldntBeLoadedJust,
+        );
+        if (opened?.locationId === place.locationId && days === span) {
+          history = result;
+        }
+      },
+      { reset: true },
+    );
+  }
 
   onMount(() => {
-    const refresh = () =>
-      void attempt(async () => {
-        now = new Date();
-        places = (await api.GET("/api/climate")).data ?? [];
-        loaded = true;
-      }, setProblem);
     const visible = () => {
-      if (!document.hidden) refresh();
+      if (!document.hidden) void refresh();
     };
-    refresh();
-    const timer = setInterval(refresh, 180_000);
+    void refresh();
+    const timer = setInterval(() => void refresh(), 180_000);
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearInterval(timer);
@@ -72,32 +129,11 @@
   $effect(() => {
     const place = opened;
     const span = days;
-    void now;
-    let current = true;
-    history = null;
-
     if (place) {
-      void attempt(
-        async () => {
-          const result =
-            (
-              await api.GET("/api/climate/{locationId}", {
-                params: {
-                  path: { locationId: place.locationId },
-                  query: { days: span },
-                },
-              })
-            ).data ?? null;
-          if (current) history = result;
-        },
-        (message) => {
-          if (current) setProblem(message);
-        },
-      );
+      void loadHistory(place, span);
+    } else {
+      history = null;
     }
-    return () => {
-      current = false;
-    };
   });
 
   const hours = $derived(history?.hours ?? []);
@@ -130,7 +166,7 @@
       : null,
   );
   describePage(() => ({
-    page: subject?.title ?? "Climate",
+    page: subject?.title ?? i18n.m.places.climate.climate,
     about: subject,
     showing: null,
   }));
@@ -146,12 +182,19 @@
         onclick={() => (opened = null)}
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to climate
+        {i18n.m.places.climate.backToClimate}
       </button>
     </div>
-    <h1>{place.place}</h1>
+    <PageHeader title={place.place} />
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void refresh()} />
+    {/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <div class="segmented" role="group" aria-label="How far back">
+    <div
+      class="segmented"
+      role="group"
+      aria-label={i18n.m.places.climate.howFarBack}
+    >
       {#each spans as span (span.days)}
         <button
           class={days === span.days ? "" : "secondary"}
@@ -162,10 +205,23 @@
         </button>
       {/each}
     </div>
-    {#if history}
+    {#if historyLoader.loading}
+      <Loading text={i18n.m.places.climate.loadingClimateHistory} />
+    {:else if historyLoader.failed}
+      <LoadError
+        message={historyLoader.problem}
+        onRetry={() => void loadHistory(place, days)}
+      />
+    {:else if history}
+      {#if historyLoader.reloadFailed}
+        <LoadError
+          message={historyLoader.problem}
+          onRetry={() => void loadHistory(place, days)}
+        />
+      {/if}
       <div class="card stack">
         <ClimateChart
-          title="Temperature"
+          title={i18n.m.places.climate.temperature}
           points={temperature}
           {since}
           until={now.getTime()}
@@ -174,7 +230,7 @@
           colour="var(--chart-warm)"
         />
         <ClimateChart
-          title="Humidity"
+          title={i18n.m.places.climate.humidity}
           points={humidity}
           {since}
           until={now.getTime()}
@@ -182,21 +238,20 @@
           colour="var(--chart-cool)"
         />
         <p class="muted">
-          The line is each hour's average; the shading runs from the hour's
-          lowest to its highest. A gap means nothing was heard then.
+          {i18n.m.places.climate.theLineIsEachHoursAverage}
         </p>
       </div>
       {#if table.length > 0}
         <details class="card">
-          <summary>Day by day</summary>
+          <summary>{i18n.m.places.climate.dayByDay}</summary>
           <div class="table-wrap">
             <table class="climate-table">
               <thead>
                 <tr>
-                  <th>Day</th>
-                  <th>Lowest</th>
-                  <th>Highest</th>
-                  <th>Humidity</th>
+                  <th>{i18n.m.places.climate.day}</th>
+                  <th>{i18n.m.places.climate.lowest}</th>
+                  <th>{i18n.m.places.climate.highest}</th>
+                  <th>{i18n.m.places.climate.humidity}</th>
                 </tr>
               </thead>
               <tbody>
@@ -215,57 +270,81 @@
       {/if}
       <!-- Named as on its own page, without the places it sits in. -->
       <AskAboutButton about={subject!} {onAsk} />
-    {:else}
-      <p class="muted">Loading…</p>
     {/if}
   </main>
 {:else}
   <main>
-    <h1>Climate</h1>
+    <PageHeader title={i18n.m.places.climate.climate} />
     <HubNav page="climate" />
     <p class="muted">
-      This shows how warm and damp each place is, from the readings its sensors
-      send in. The owner adds sensors under Settings, Sensors.
+      {i18n.m.places.climate.thisShowsHowWarmAndDamp}
     </p>
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    {#if loaded && places.length === 0}
-      <p class="note-empty muted">There are no sensors yet.</p>
-    {/if}
-    <div class="stack">
-      {#each places as place (place.locationId)}
-        {@const age = place.latest
-          ? readingAge(place.latest.takenAt, now)
-          : null}
-        <button class="climate-card" onclick={() => (opened = place)}>
-          <strong class="climate-place">{place.place}</strong>
-          {#if place.latest}
-            <span class="climate-now">
-              <span>
-                <Thermometer size={20} />
-                <strong>{degrees(place.latest.temperature)}</strong>
+    {#if loader.loading}
+      <Loading text={i18n.m.places.climate.loadingClimateReadings} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void refresh(true)} />
+    {:else}
+      {#if loader.reloadFailed}
+        <LoadError message={loader.problem} onRetry={() => void refresh()} />
+      {/if}
+      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if places.length === 0}
+        <div class="card stack tight">
+          <p class="note-empty muted">
+            {i18n.m.places.climate.thereAreNoSensorsYetAdd}
+          </p>
+          {#if onOpenSensors}
+            <div>
+              <button type="button" class="secondary" onclick={onOpenSensors}>
+                <Settings size={16} aria-hidden="true" />
+                {i18n.m.places.climate.setUpSensors}
+              </button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class="stack">
+        {#each places as place (place.locationId)}
+          {@const age = place.latest
+            ? readingAge(place.latest.takenAt, now)
+            : null}
+          <button class="climate-card" onclick={() => (opened = place)}>
+            <strong class="climate-place">{place.place}</strong>
+            {#if place.latest}
+              <span class="climate-now">
+                <span>
+                  <Thermometer size={20} />
+                  <strong>{degrees(place.latest.temperature)}</strong>
+                </span>
+                <span>
+                  <Droplets size={20} />
+                  <strong>{percent(place.latest.humidity)}</strong>
+                </span>
               </span>
-              <span>
-                <Droplets size={20} />
-                <strong>{percent(place.latest.humidity)}</strong>
+              {#if place.today}
+                <span class="muted">
+                  {i18n.t(i18n.m.places.climate.todayTo, {
+                    lowestTemperature: degrees(place.today.lowestTemperature),
+                    highestTemperature: degrees(place.today.highestTemperature),
+                  })}
+                </span>
+              {/if}
+              <span class={age?.stale ? "problem" : "muted"}>
+                {age?.stale
+                  ? i18n.t(i18n.m.places.climate.theLastReadingWas, {
+                      age: age.words,
+                    })
+                  : i18n.t(i18n.m.places.climate.read, { age: age?.words })}
               </span>
-            </span>
-            {#if place.today}
+            {:else}
               <span class="muted">
-                Today {degrees(place.today.lowestTemperature)} to {degrees(
-                  place.today.highestTemperature,
-                )}
+                {i18n.m.places.climate.thereAreNoReadingsYet}
               </span>
             {/if}
-            <span class={age?.stale ? "problem" : "muted"}>
-              {age?.stale ? "The last reading was" : "Read"}
-              {age?.words}
-            </span>
-          {:else}
-            <span class="muted">There are no readings yet.</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
-    <button class="back" onclick={onBack}>Back</button>
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <button class="back" onclick={onBack}>{i18n.m.common.back}</button>
   </main>
 {/if}

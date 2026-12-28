@@ -6,7 +6,7 @@ internal enum ConsignmentKind
     /// <summary>To another business: a passport is needed.</summary>
     TradeSale,
 
-    /// <summary>Sold at a distance, by post, courier or online, to anyone: a passport is needed.</summary>
+    /// <summary>Sold online, by phone or by post, to anyone, however the plants get there: a passport is needed.</summary>
     DistanceSale,
 
     /// <summary>Sold in person to someone who will grow them themselves: no passport.</summary>

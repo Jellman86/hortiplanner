@@ -20,7 +20,11 @@ internal static class ExternalSignInSettingsEndpoints
     {
         var settings = app.MapGroup("/api/external-sign-in").RequireAuthorization(AccountServices.OwnerPolicy);
         settings.MapGet("/", Get).Produces<ExternalSignInSettings>();
-        settings.MapPut("/", SaveAsync).Produces(StatusCodes.Status204NoContent).Produces<SaveRefused>(StatusCodes.Status400BadRequest);
+        settings.MapPut("/", SaveAsync)
+            .AddEndpointFilter<PersonalCredentialFilter>()
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<SaveRefused>(StatusCodes.Status400BadRequest)
+            .Produces<CredentialCheckRefused>(StatusCodes.Status403Forbidden);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -56,7 +60,8 @@ internal static class ExternalSignInSettingsEndpoints
         var before = store.Current;
         var authority = Clean(request.Authority);
         var clientId = Clean(request.ClientId);
-        var secret = Clean(request.ClientSecret) ?? before.ClientSecret;
+        var sameProvider = SameProvider(before.Authority, authority);
+        var secret = Clean(request.ClientSecret) ?? (sameProvider ? before.ClientSecret : null);
 
         if (request.Enabled && await FindProblemAsync(authority, clientId, secret, httpClients, cancellationToken) is { } problem)
         {

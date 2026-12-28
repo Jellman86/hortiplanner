@@ -776,10 +776,10 @@ public sealed class CostTests(PostgresFixture database)
         var size = await AddPotSizeAsync(nursery.Owner, "9cm");
         var (batch, tray) = await StartedAtAsync(nursery, clock.GetUtcNow().AddDays(-1));
 
-        // Day one: two amounts, the later one counting; pricked out counts as potting too.
+        // Day one: two amounts, the later one counting; pricking out into pots counts as potting too.
         await SetAllowanceAsync(nursery.Owner, size, 0.30m);
         await SetAllowanceAsync(nursery.Owner, size, 0.40m);
-        Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{tray}/transfer", new { eventId = Guid.NewGuid(), occurredAt = clock.GetUtcNow(), type = "PrickedOut", batchId = batch, quantity = 10, containerKind = "Tray", potSizeId = size, locationId = (Guid?)null }));
+        Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{tray}/transfer", new { eventId = Guid.NewGuid(), occurredAt = clock.GetUtcNow(), type = "PrickedOut", batchId = batch, quantity = 10, containerKind = "PotGroup", potSizeId = size, locationId = (Guid?)null }));
 
         // Day two: taken away.
         clock.Advance(TimeSpan.FromDays(1));
@@ -1105,6 +1105,7 @@ public sealed class CostTests(PostgresFixture database)
         Assert.Equal(20, await HereAsync(nursery.Staff, tray));
 
         // An invoice's sale is undone only by a credit note.
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" })).GetProperty("id").GetGuid();
         var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 2, unitPrice = 5m, vatRate = 0m, plantId = (Guid?)null, containerId = tray, batchId = batch } } }));
         await using var scope = nursery.App.Services.CreateAsyncScope();
@@ -1161,6 +1162,7 @@ public sealed class CostTests(PostgresFixture database)
         await SellAsync(nursery.Staff, tray, batch, 2, null);
         var undone = (await SellAsync(nursery.Staff, tray, batch, 5, 9m)).Id;
         await CorrectAsync(nursery.Staff, undone);
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" })).GetProperty("id").GetGuid();
         await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 6, unitPrice = 3.50m, vatRate = 0m, plantId = (Guid?)null, containerId = tray, batchId = batch } } });
 
@@ -1178,11 +1180,15 @@ public sealed class CostTests(PostgresFixture database)
     public async Task Invoice_VAT_pennies_are_shared_across_batch_details_money_figures_and_CSV()
     {
         await using var nursery = await TwoPersonNursery.CreateAsync(database);
-        using var settings = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/nursery"), new { vatRegistered = true, vatNumber = "123456789" }, Cancellation);
+        using var settings = await nursery.Owner.PutAsJsonAsync(
+            Route("/api/settings/nursery"),
+            new { name = "Croft View", address = "1 Croft Lane", vatRegistered = true, vatNumber = "123456789" },
+            Cancellation);
         settings.EnsureSuccessStatusCode();
         var plant = await AddPlantAsync(nursery.Owner);
         var (first, firstTray) = await StartAsync(nursery.Staff, plant);
         var (second, secondTray) = await StartAsync(nursery.Staff, plant);
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" })).GetProperty("id").GetGuid();
         object Line(Guid? batchId, Guid? containerId) =>
             new { description = "Lavender", quantity = 1, unitPrice = 0.03m, vatRate = 20m, plantId = plant, batchId, containerId };
@@ -1253,6 +1259,7 @@ public sealed class CostTests(PostgresFixture database)
 
         var (batch, tray) = await SowAsync(nursery, 20, 3m, DateTimeOffset.UtcNow.AddDays(-10));
         await SellAsync(nursery.Staff, tray, batch, 2, 6m);
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop", address = "1 High Street" })).GetProperty("id").GetGuid();
         var invoice = Json(await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 4, unitPrice = 5m, vatRate = 20m, plantId = (Guid?)null, containerId = tray, batchId = batch } } })).GetProperty("id").GetGuid();
 
@@ -1317,6 +1324,7 @@ public sealed class CostTests(PostgresFixture database)
         var sown = Json(await PostForTextAsync(nursery.Staff, "/api/batches", new { eventId = Guid.NewGuid(), occurredAt = at, plantId = lavender, quantity = 20, source = "SeedLot", originCountry = "GB", containerKind = "Tray", costAmount = 3m }));
         var (batch, tray) = (sown.GetProperty("batchId").GetGuid(), sown.GetProperty("containerId").GetGuid());
         await SellAsync(nursery.Staff, tray, batch, 4, 4.50m);
+        await NameNurseryAsync(nursery.Owner);
         var customer = Json(await PostForTextAsync(nursery.Owner, "/api/customers", new { name = "Hilltop" })).GetProperty("id").GetGuid();
         await PostForTextAsync(nursery.Owner, "/api/invoices", new { customerId = customer, lines = new[] { new { description = "Lavender", quantity = 2, unitPrice = 5m, vatRate = 0m, plantId = (Guid?)lavender, containerId = (Guid?)null, batchId = (Guid?)null } } });
 
@@ -1598,5 +1606,117 @@ public sealed class CostTests(PostgresFixture database)
         var finishedUnmeasured = await nursery.Owner.GetFromJsonAsync<JsonElement>(Route($"/api/batches/{unmeasuredBatch}/costing"), Cancellation);
         Assert.Equal(1.00m, finishedMeasured.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
         Assert.Equal(99.00m, finishedUnmeasured.GetProperty("material").GetProperty("cost").GetProperty("beforeVat").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Losing_one_pricked_out_tray_does_not_write_off_a_batch_with_an_uncounted_tray_still_growing()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var now = DateTimeOffset.UtcNow;
+        var (batch, sourceTray) = await SowAsync(nursery, 0, 3m, now.AddDays(-5), "Unknown");
+
+        var pricked = Json(await PostForTextAsync(nursery.Staff, $"/api/containers/{sourceTray}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = now.AddDays(-2),
+            type = "PrickedOut",
+            batchId = batch,
+            quantity = 30,
+            containerKind = "Tray",
+            keepUncounted = true,
+        }));
+        var secondTray = pricked.GetProperty("containerId").GetGuid();
+
+        // Bulk full loss on the second tray leaves the first tray still growing and uncounted.
+        await LoseAsync(nursery.Staff, secondTray, batch, 0, now.AddDays(-1), all: true);
+
+        var whileUncounted = await PerPlantAsync(nursery, batch);
+        Assert.True(whileUncounted.GetProperty("notCounted").GetBoolean());
+        Assert.False(whileUncounted.GetProperty("allLost").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, whileUncounted.GetProperty("lostValue").ValueKind);
+
+        // Counting the first tray at 20 settles the batch: 20 of 50 alive, so only 30/50 (£1.80) was lost.
+        await CountAsync(nursery.Staff, sourceTray, batch, 20, now);
+        var afterCount = await PerPlantAsync(nursery, batch);
+        Assert.False(afterCount.GetProperty("notCounted").GetBoolean());
+        Assert.False(afterCount.GetProperty("allLost").GetBoolean());
+        Assert.Equal(20, afterCount.GetProperty("alive").GetInt32());
+        Assert.Equal(30, afterCount.GetProperty("lost").GetInt32());
+        Assert.Equal(0.15m, afterCount.GetProperty("each").GetProperty("withVat").GetDecimal());
+        Assert.Equal(0.125m, afterCount.GetProperty("each").GetProperty("beforeVat").GetDecimal());
+        Assert.Equal((1.80m, 1.50m), Rounded(afterCount.GetProperty("lostValue")));
+    }
+
+    [Fact]
+    public async Task A_late_sale_before_a_count_that_exceeds_what_was_in_the_tray_is_refused()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var now = DateTimeOffset.UtcNow;
+        var (batch, tray) = await SowAsync(nursery, 100, 10m, now.AddDays(-20));
+
+        // 09:50 prick out 60 (leaving 40), 10:30 count 40.
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, $"/api/containers/{tray}/transfer", new
+        {
+            eventId = Guid.NewGuid(),
+            occurredAt = now.AddMinutes(-130),
+            type = "PrickedOut",
+            batchId = batch,
+            quantity = 60,
+            containerKind = "Tray",
+        }));
+        await CountAsync(nursery.Staff, tray, batch, 40, now.AddMinutes(-90));
+
+        // 10:00 offline phone tries to sell 80 at £2.50 when only 40 stood there.
+        var (status, problem, _) = await SellAsync(nursery.Staff, tray, batch, 80, 2.50m, now.AddMinutes(-120));
+        Assert.Equal((HttpStatusCode.Conflict, "BelowZeroBeforeCount"), (status, problem));
+        Assert.Equal(40, await HereAsync(nursery.Staff, tray));
+
+        var costing = await CostingAsync(nursery.Owner, batch);
+        Assert.Equal(0, costing.GetProperty("takings").GetProperty("sold").GetInt32());
+        Assert.Equal(100, costing.GetProperty("perPlant").GetProperty("alive").GetInt32());
+    }
+
+    [Fact]
+    public async Task Pricking_out_into_a_module_tray_is_not_charged_as_pots_even_for_past_records_with_a_pot_size()
+    {
+        var clock = new TestClock();
+        await using var nursery = await TwoPersonNursery.CreateAsync(database, clock: clock);
+        var oneLitre = await AddPotSizeAsync(nursery.Owner, "1L");
+        await SetAllowanceAsync(nursery.Owner, oneLitre, 0.85m);
+        var (batch, seedTray) = await SowAsync(nursery, 100, 2.49m, clock.GetUtcNow().AddDays(-10));
+
+        // Simulate a historical record where pricking out 67 foxgloves into a module tray saved a 1L pot size.
+        await using (var scope = nursery.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HortiplannerDbContext>();
+            var ownerId = await nursery.OwnerIdAsync();
+            var moduleTray = new Container { LabelCode = "C999901", Kind = ContainerKind.Tray, Trays = 1.5m, CellsPerTray = 60, CellsUsed = 67 };
+            db.Containers.Add(moduleTray);
+            var legacyPrick = new Event
+            {
+                Id = Guid.NewGuid(),
+                Type = EventType.PrickedOut,
+                OccurredAt = clock.GetUtcNow().AddDays(-5),
+                RecordedBy = ownerId,
+                ContainerId = moduleTray.Id,
+                PotSizeId = oneLitre,
+            };
+            legacyPrick.Lines.Add(new EventLine { ContainerId = seedTray, BatchId = batch, QuantityChange = -67 });
+            legacyPrick.Lines.Add(new EventLine { ContainerId = moduleTray.Id, BatchId = batch, QuantityChange = 67 });
+            await new EventStore(db, clock).AppendAsync(legacyPrick, Cancellation);
+        }
+
+        // Past tray prick-out must incur no pot cost: total stays at the £2.49 seed cost, not £59.44.
+        var beforePots = await CostingAsync(nursery.Owner, batch);
+        Assert.Equal(JsonValueKind.Null, beforePots.GetProperty("pots").ValueKind);
+        Assert.Equal(2.49m, beforePots.GetProperty("total").GetProperty("withVat").GetDecimal());
+
+        // Later potting on into 1L pots DOES charge the 1L allowance (£56.95, total £59.44).
+        var moduleId = (await nursery.Staff.GetFromJsonAsync<JsonElement>(Route("/api/containers/by-label/C999901"), Cancellation)).GetProperty("id").GetGuid();
+        await PotOnAsync(nursery.Staff, moduleId, batch, 67, oneLitre, clock.GetUtcNow());
+
+        var afterPots = await CostingAsync(nursery.Owner, batch);
+        Assert.Equal(56.95m, Math.Round(afterPots.GetProperty("pots").GetProperty("cost").GetProperty("withVat").GetDecimal(), 2));
+        Assert.Equal(59.44m, Math.Round(afterPots.GetProperty("total").GetProperty("withVat").GetDecimal(), 2));
     }
 }

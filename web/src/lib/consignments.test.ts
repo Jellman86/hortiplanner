@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   consignmentProblem,
+  dateChangeWords,
   kindChoices,
   overdrawn,
   packagesReady,
@@ -9,6 +10,21 @@ import {
 } from "./consignments";
 
 describe("consignments", () => {
+  it("says who changed the date sent, from what to what, and why", () => {
+    const words = dateChangeWords(
+      {
+        before: "2026-12-20",
+        after: "2026-12-21",
+        changedAt: "2026-12-22T10:00:00Z",
+        changedBy: "Sam Fielding",
+        reason: "The courier came a day late",
+      },
+      new Date("2026-12-28T12:00:00Z"),
+    );
+    expect(words).toMatch(/^Sam Fielding changed it from .*20 Dec to .*21 Dec/);
+    expect(words).toMatch(/Reason: The courier came a day late$/);
+  });
+
   it("needs a passport for trade and distance sales only", () => {
     expect(
       kindChoices

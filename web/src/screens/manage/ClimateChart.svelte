@@ -1,5 +1,6 @@
 <script lang="ts">
   import { niceTicks, runs, type HourPoint } from "../../lib/climate";
+  import { i18n } from "../../lib/i18n";
 
   // One measure over time: a line for the hourly average and, where given, a faint band from each hour's
   // lowest to highest. Drag or hover along it to read any hour. A gap means the sensor sent nothing then.
@@ -113,7 +114,7 @@
 
   const dayName = (at: number, long: boolean) =>
     new Date(at).toLocaleDateString(
-      "en-GB",
+      i18n.bcp47,
       long ? { day: "numeric", month: "short" } : { weekday: "short" },
     );
 
@@ -132,7 +133,7 @@
   }
 
   const when = (at: number) =>
-    new Date(at).toLocaleString("en-GB", {
+    new Date(at).toLocaleString(i18n.bcp47, {
       weekday: "short",
       day: "numeric",
       month: "short",
@@ -144,15 +145,17 @@
 <figure class="climate-chart" bind:clientWidth={width}>
   <figcaption>{title}</figcaption>
   {#if points.length === 0}
-    <p class="muted">There are no readings for this time.</p>
+    <p class="muted">{i18n.m.places.climateChart.thereAreNoReadingsForThis}</p>
   {:else}
     <svg
       {width}
       {height}
       role="img"
-      aria-label="{title}: from {format(Math.min(...values))} to {format(
-        Math.max(...values),
-      )}"
+      aria-label={i18n.t(i18n.m.places.climateChart.fromTo, {
+        title,
+        min: format(Math.min(...values)),
+        max: format(Math.max(...values)),
+      })}
       style="--series: {colour}"
       onpointermove={pick}
       onpointerdown={pick}
@@ -209,7 +212,10 @@
         <strong>{format(picked.value)}</strong>
         {#if picked.low != null && picked.high != null && picked.low !== picked.high}
           <span class="muted">
-            {format(picked.low)} to {format(picked.high)}
+            {i18n.t(i18n.m.places.climateChart.to, {
+              low: format(picked.low),
+              high: format(picked.high),
+            })}
           </span>
         {/if}
       </p>

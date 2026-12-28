@@ -1,19 +1,24 @@
 # Getting started
 
-This guide walks through deploying Hortiplanner with Docker Compose, completing first-run setup, optionally loading example nursery data, and preparing backups for real records.
+This guide takes you from nothing to your first batch, with its label printed.
 
-## Prerequisites
-
-- Docker Engine and Docker Compose on a Linux host, NAS, or local machine.
-- A domain name and TLS reverse proxy (such as Caddy, Nginx, or Traefik) if you plan to use passkeys, phone camera scanning over HTTPS, or OpenID Connect (OIDC) sign-in.
-- At least 1 GB of RAM for PostgreSQL and the Hortiplanner application container, plus roughly 2 GB of RAM if you also run the optional local OCR container.
+It has two parts. The first part, steps 1 and 2, puts Hortiplanner on a computer. If you aren't used to servers, ask someone who is to do those two steps for you. The rest is for the nursery's owner.
 
 > [!NOTE]
-> Mobile browsers restrict camera access (for QR code scanning) and WebAuthn passkeys to HTTPS origins (or `localhost`). Plan to run behind HTTPS for everyday phone use.
+> These guides describe the version after `v0.2.0`. That version isn't out yet. If you install `v0.2.0`, some buttons will be missing or have different names. To try the newer version now, use `:dev` instead of `:v0.2.0` in step 1, but don't keep real records in it.
 
-## 1. Create a Docker Compose file
+## What you need
 
-Create a directory for Hortiplanner and save the following `compose.yaml`. Replace every `change-me` password and set `Passkeys__ServerDomain` to your own hostname.
+- A computer that stays on, with Docker and Docker Compose on it. A small Linux server or a home storage box (a NAS) is fine. It needs at least 1 GB of memory for Hortiplanner.
+- About half an hour.
+
+To use it with phones in the greenhouse, you'll also need a web address, such as `nursery.example.com`. You can sort that out later, in [step 6](#6-get-ready-for-real-use).
+
+## 1. Make the settings file
+
+1. Make a new folder called `hortiplanner`.
+2. In that folder, make a file called `compose.yaml`.
+3. Copy everything below into it.
 
 ```yaml
 services:
@@ -31,15 +36,11 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-
-  ocr:
-    image: ghcr.io/jellman86/hortiplanner-ocr:v0.2.0
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/health', timeout=2).close()"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
+    logging: &small-logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   app:
     image: ghcr.io/jellman86/hortiplanner:v0.2.0
@@ -51,73 +52,141 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       ConnectionStrings__Hortiplanner: Host=db;Database=hortiplanner;Username=hortiplanner;Password=change-me
-      Passkeys__ServerDomain: nursery.example.com
+      Setup__Token: change-me-setup-code
+      Passkeys__ServerDomain: localhost
+      Passkeys__Origin: http://localhost:8080
       TZ: Europe/London
-      InvoiceOcr__Url: http://ocr:8081
       Demo__Enabled: "false"
+    logging: *small-logs
 
 volumes:
   pgdata:
 ```
 
-Notes on the stack:
+4. Change `change-me` to a password of your own. It's in two places. Use the same one in both, with only letters and numbers.
+5. Change `change-me-setup-code` to a word or phrase you'll remember. You'll type it once, in step 3.
+6. Save the file.
 
-- **PostgreSQL 18 volume path:** The official `postgres:18-alpine` image stores data under `/var/lib/postgresql/18/docker`, so mount your persistent volume at `/var/lib/postgresql` rather than `/var/lib/postgresql/data`.
-- **Optional OCR sidecar:** The `ocr` container is only needed if you want to read scanned supplier PDFs or photographed invoices. Digital PDFs and manual purchase entry work without it; remove the `ocr` service and `InvoiceOcr__Url` if you do not need OCR.
-- **Local HTTP testing:** If you are testing on `http://localhost:8080` without HTTPS, set `Passkeys__ServerDomain: localhost` and `Passkeys__Origin: http://localhost:8080`.
-- **Rolling development builds:** Replace `:v0.2.0` with `:dev` if you specifically want the latest development branch build.
+## 2. Start Hortiplanner
 
-## 2. Start the stack and verify health
+1. Open a terminal in that folder.
+2. Type this and press Enter. The first time, it takes a few minutes.
 
 ```sh
 docker compose up -d
 ```
 
-Hortiplanner runs database migrations automatically on startup. Check that the application is ready:
+3. Check that it's running:
 
 ```sh
-curl -fsS http://127.0.0.1:8080/api/health
+curl http://localhost:8080/api/health
 ```
 
-You should see `{"status":"ok"}`. The `/api/health/live` endpoint checks liveness without querying PostgreSQL.
+You should see `{"status":"ok"}`. If you don't, wait a minute and try again. If it still isn't there, `docker compose logs app` says what's wrong.
 
-## 3. Complete first-run setup
+## 3. Create your owner account
 
-Open Hortiplanner in your browser. On a fresh database, Hortiplanner opens the setup screen so you can create the first owner account (and optionally protect first-time setup with a `Setup__Token` environment variable on a shared network).
+1. On the same computer, open a web browser and go to `http://localhost:8080`.
+2. You'll see **Set up Hortiplanner**.
+3. Under **Setup code**, type the word or phrase you chose in step 1.
+4. Type **Your name**.
+5. Under **Password (at least 12 characters)**, make up a password.
+6. Press **Use this password**.
 
-Once signed in, start with **Nursery details** and **Features** in **Settings**.
+You'll see "Hello" and your name. You're signed in as the owner.
 
-1. **Nursery details:** Add your nursery name, logo, VAT registration number, and UK Plant Passport registration number if you issue passports.
-2. **Features:** Turn off any areas your nursery does not use (for example, climate sensors, AI assistant, or invoices).
-3. Open **Seed store** and choose **Pot sizes** to add the pots you use and any potting allowances. Choose **Consumables** to add compost, labels or feed. You can leave quantities blank. If you already counted a pot delivery, leave the number blank when linking its invoice in **Buying**. With Plant passports on, check each growing area and use **Inspection readiness** to find any trays still due.
-4. **Places:** Create your site, greenhouses, polytunnels, benches, or bays under **Places**.
+Write the password down and keep it somewhere safe. If you're the only owner and you lose it, nobody can let you back in.
 
-Once running, the sidebar organises everyday work into **Record work**, **Production**, **Seed store**, **Plants**, **Places**, **Selling**, **Buying**, **Plant passports**, and **Money and figures**, with **Settings** (including **API access** and **AI assistant**) kept separate.
+## 4. Get your nursery ready
 
-The **+ New** menu is in the top bar on a desk and the bottom bar on a phone. The menu lists all forms available to the signed-in person. **Start something new** on **Record work** shows growing shortcuts and, for owners with Purchases on, **Supplier invoice**. Bench stations show growing work. Turn on **Plant passports** to make the plant health check wizard available.
+The first screen has a card called **Get your nursery ready**, with six steps. Each step opens by itself when you've finished the one before, and shows a tick when it's done. You can stop and come back at any time.
 
-## 4. Optional: try Hortiplanner with example data
+![The Get your nursery ready card, with its six steps. The first is open, with boxes for the nursery's name and address.](../images/get-ready-desktop-light.png)
 
-If you are evaluating Hortiplanner on a test instance, set `Demo__Enabled: "true"` in the `app` environment and restart the container.
+### Your nursery's name and address
 
-- On an empty database, **Settings** > **Data and backups** lets you load a full set of realistic example nursery records (plants, trays, purchases, seed stock, passports, invoices, and jobs).
-- While `Demo__Enabled` is `true`, **Settings** > **Data and backups** also offers **Clear records** so you can wipe the test data and start fresh.
-- Always set `Demo__Enabled: "false"` (or remove it) before recording real nursery data.
+1. Type your **Nursery name**.
+2. Type your **Address**.
+3. Press **Save name and address**.
 
-## 5. Production checklist: HTTPS, keys, and backups
+### Whether you sell to businesses
 
-Before keeping real nursery records in Hortiplanner:
+1. If you sell to businesses, or online, by phone or by post, press **Yes, one or more of these**. If you only sell face to face, press **No, only face to face to the public**.
+2. If you pressed yes, type your **APHA registration number** and press **Save registration number**. APHA is the government's plant health agency. If you don't have a number yet, press **I'll add it later**. That finishes this step. **Where we stand** keeps reminding you until you add the number.
+3. If you pressed no, press **Turn off plant passports**. This also hides plant health checks and consignments. You can switch them on again if things change.
+4. If your nursery is outside the UK, press **Our nursery isn't in the UK**, then **Turn off UK plant passports**.
 
-1. **Put a TLS reverse proxy in front of `127.0.0.1:8080`.** Pass `Passkeys__ServerDomain` matching your public or internal HTTPS hostname.
-2. **Encrypt Data Protection keys.** Hortiplanner stores ASP.NET Core Data Protection keys in PostgreSQL. Follow [src/Hortiplanner.Api/Accounts/README.md](../../src/Hortiplanner.Api/Accounts/README.md) to mount a PKCS#12 certificate and set `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Back up the certificate and its password separately from your database dumps.
-3. **Schedule regular PostgreSQL backups.** Use `pg_dump --format=custom` against the `db` container and copy dumps off the host. Hortiplanner's append-only event log makes consistent database dumps straightforward to test and restore.
-4. **Export CSV copies when needed.** You can also export nursery data as CSV files from **Settings** > **Data and backups** at any time.
+### Where you grow
 
-## Optional: enable Ask Hortiplanner
+1. Type a **Site name**, such as Main nursery.
+2. Choose the **Area type**, such as **Greenhouse**.
+3. Under **First growing area**, type its name, such as Greenhouse 1.
+4. If it has benches, say how many under **Number of benches inside it (optional)**.
+5. Press **Save places**.
 
-In **Settings** > **AI assistant**, add an OpenRouter API key and choose a model. Check that **AI assistant** is on in **Settings** > **Features**. To verify the setup, choose **Ask Hortiplanner** in the top bar. It opens a panel on the page you are using. The panel’s **Open full page** button takes you to the conversation, spend and privacy information. [Read the daily work guide](../usage/daily-work.md#ask-hortiplanner). Finance sharing is off by default. When it is off, questions from the purchases list or a purchase use only “Buying” as their page context.
+### The pots you use
 
-## Next steps
+1. Tick each size you use.
+2. Press **Add chosen pot sizes**.
 
-- Review [Configuration and settings](configuration.md) for sign-in options, OIDC, thermal printers, and sensors.
-- Walk through everyday nursery workflows in [Daily work and production](../usage/daily-work.md).
+### What you've got
+
+Press one of these, whichever is easiest to start with:
+
+- **Add a supplier invoice**, if you have one to hand
+- **Add a seed packet by hand**
+- **Add plants you're already growing**
+- **Bring in from a spreadsheet**
+
+You only need to put in one thing for now. When you've saved it, press **Record** to go back to the first screen. On a computer, it's called **Record work**.
+
+### Your first batch
+
+A batch is a group of the same plant, started at the same time.
+
+1. Press **Start your first batch**.
+2. Say what you're starting with. If you've just put in a seed packet, press **Sow from Seed store** and then the packet. For plants already on your benches, press **Plants I'm already growing**.
+3. If you're asked **What are you planting?**, type the plant's name and press it in the list.
+4. If it isn't in the list, press **Not listed? Add it by hand**. Check the name, then press **Next**.
+5. Answer the questions on each step, and press **Next** each time.
+6. On the last step, press **Start batch**.
+7. Press **Print label**. The label opens as a page you can print.
+
+You'll see "You're ready." and the card goes away.
+
+## 5. Try it with example data
+
+If you'd like to look round first, you can fill Hortiplanner with made-up plants. Do this before you put in anything real, because you'll clear it all out afterwards.
+
+1. In `compose.yaml`, change `Demo__Enabled: "false"` to `Demo__Enabled: "true"`.
+2. Run `docker compose up -d` again.
+3. In Hortiplanner, open **Settings** and press **Data and backups**.
+4. Press **Load example data**.
+
+You'll see a message when it's in. Have a look round and press things. You can't do any harm.
+
+If you've already put a plant or a batch in, there's no **Load example data** button. Clear everything first, as below.
+
+When you're ready to start for real:
+
+1. Open **Settings** and press **Data and backups**.
+2. Press **Start afresh** to open that part of the page.
+3. Type `clear everything` in the box.
+4. Press **Clear all records**, then **OK** when it asks if you're sure.
+5. Change `Demo__Enabled` back to `"false"`, and run `docker compose up -d` again. This stops anyone clearing your real records by mistake.
+
+Your account and the nursery's name are kept.
+
+## 6. Get ready for real use
+
+This step is for the person who looks after the server. Do all of it before you rely on Hortiplanner.
+
+1. Give it a web address. Phones only let a website use the camera if its address starts with `https`. See [A web address for phones](configuration.md#a-web-address-for-phones).
+2. Set up backups, and test one. See [Backups and updates](backups-and-updates.md). Until you do, Hortiplanner warns the owner that it isn't being backed up.
+3. Protect the saved passwords. Follow [Data Protection keys](../../src/Hortiplanner.Api/Accounts/README.md), so that a stolen backup can't be used to read them.
+
+## What next
+
+- [Everyday work](../usage/daily-work.md) is for everyone in the nursery.
+- [Running the nursery](../usage/running-the-nursery.md) shows the owner how to add staff, places and jobs.
+- [Settings](configuration.md) covers email, printers, sensors and everything else you can change.

@@ -1,5 +1,7 @@
 import { api } from "../api/client";
 import { isOn } from "./features.svelte";
+import { formatList, i18n } from "./i18n";
+import { settings as englishSettings } from "./i18n/locales/en/settings";
 import type { Schemas } from "./types";
 
 export type PrinterDetails = Schemas["PrinterDetails"];
@@ -46,13 +48,19 @@ let knownStyles: Promise<Record<string, Schemas["LabelStyle"]>> | null = null;
 
 /** The nursery's printers, asked for once per visit. */
 export function printers(): Promise<PrinterDetails[]> {
-  knownPrinters ??= api
-    .GET("/api/printers")
-    .then(({ data }) => data ?? [])
-    .catch(() => {
+  knownPrinters ??= (async () => {
+    try {
+      const { data, response } = await api.GET("/api/printers");
+      if (!response.ok) {
+        knownPrinters = null;
+        return [];
+      }
+      return data ?? [];
+    } catch {
       knownPrinters = null;
       return [];
-    });
+    }
+  })();
   return knownPrinters;
 }
 
@@ -63,13 +71,19 @@ export function forgetPrinters() {
 
 /** The nursery's physical label rolls, asked for once per visit. */
 export function labelStocks(): Promise<LabelStockDetails[]> {
-  knownStocks ??= api
-    .GET("/api/label-stocks")
-    .then(({ data }) => data ?? [])
-    .catch(() => {
+  knownStocks ??= (async () => {
+    try {
+      const { data, response } = await api.GET("/api/label-stocks");
+      if (!response.ok) {
+        knownStocks = null;
+        return [];
+      }
+      return data ?? [];
+    } catch {
       knownStocks = null;
       return [];
-    });
+    }
+  })();
   return knownStocks;
 }
 
@@ -79,13 +93,19 @@ export function forgetLabelStocks() {
 
 /** The nursery's saved label sizes, asked for once per visit for roll-mismatch checks. */
 export function labelStyles(): Promise<Record<string, Schemas["LabelStyle"]>> {
-  knownStyles ??= api
-    .GET("/api/settings/labels")
-    .then(({ data }) => (data ?? {}) as Record<string, Schemas["LabelStyle"]>)
-    .catch(() => {
+  knownStyles ??= (async () => {
+    try {
+      const { data, response } = await api.GET("/api/settings/labels");
+      if (!response.ok) {
+        knownStyles = null;
+        return {};
+      }
+      return (data ?? {}) as Record<string, Schemas["LabelStyle"]>;
+    } catch {
       knownStyles = null;
       return {};
-    });
+    }
+  })();
   return knownStyles;
 }
 
@@ -94,23 +114,42 @@ export function forgetLabelStyles() {
 }
 
 export const printProblems: Record<string, string> = {
-  MultiPagePassport:
-    "This passport needs several pages. Open the PDF instead and print every page. Nothing was sent to the printer.",
-  LabelTooSmall:
-    "This roll is too small for this passport. Choose a larger roll.",
-  "not-found": "Hortiplanner couldn't find a printer at that address.",
-  "not-allowed":
-    "That address belongs to the server itself, so it can't be a printer.",
-  unreachable:
-    "The printer didn't answer. Check it's switched on, on the network, and the address is right.",
+  get PassportNotUsed() {
+    return i18n.m.nav.printButton.problems.PassportNotUsed;
+  },
+  get MultiPagePassport() {
+    return i18n.m.nav.printButton.problems.MultiPagePassport;
+  },
+  get LabelTooSmall() {
+    return i18n.m.nav.printButton.problems.LabelTooSmall;
+  },
+  get "not-found"() {
+    return i18n.m.nav.printButton.problems["not-found"];
+  },
+  get "not-allowed"() {
+    return i18n.m.nav.printButton.problems["not-allowed"];
+  },
+  get unreachable() {
+    return i18n.m.nav.printButton.problems.unreachable;
+  },
 };
 
 export const languages: {
   language: Schemas["PrinterLanguage"];
   label: string;
 }[] = [
-  { language: "Zpl", label: "ZPL: Zebra, Citizen and printers that copy it" },
-  { language: "Tspl", label: "TSPL: TSC and printers that copy it" },
+  {
+    language: "Zpl",
+    get label() {
+      return i18n.m.settings.printing.zplZebraCitizenAndPrintersThat;
+    },
+  },
+  {
+    language: "Tspl",
+    get label() {
+      return i18n.m.settings.printing.tsplTscAndPrintersThatCopy;
+    },
+  },
 ];
 
 export const printableKinds: {
@@ -118,16 +157,60 @@ export const printableKinds: {
   label: string;
   shortLabel: string;
 }[] = [
-  { kind: "PlantLabel", label: "Plant labels", shortLabel: "Plant" },
-  { kind: "ContainerLabel", label: "Tray labels", shortLabel: "Tray" },
-  { kind: "BenchCard", label: "Bench cards", shortLabel: "Bench card" },
-  { kind: "PlantPassport", label: "Plant passports", shortLabel: "Passport" },
+  {
+    kind: "PlantLabel",
+    get label() {
+      return i18n.m.settings.printing.plantLabels;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.plant;
+    },
+  },
+  {
+    kind: "ContainerLabel",
+    get label() {
+      return i18n.m.settings.printing.trayLabels;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.tray;
+    },
+  },
+  {
+    kind: "BenchCard",
+    get label() {
+      return i18n.m.settings.printing.benchCards;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.benchCard;
+    },
+  },
+  {
+    kind: "PlantPassport",
+    get label() {
+      return i18n.m.settings.printing.plantPassports;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.passport;
+    },
+  },
   {
     kind: "PackagePassport",
-    label: "Package passports",
-    shortLabel: "Package passport",
+    get label() {
+      return i18n.m.settings.printing.packagePassports;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.packagePassport;
+    },
   },
-  { kind: "PlaceLabel", label: "Place labels", shortLabel: "Place" },
+  {
+    kind: "PlaceLabel",
+    get label() {
+      return i18n.m.settings.printing.placeLabels;
+    },
+    get shortLabel() {
+      return i18n.m.settings.printing.place;
+    },
+  },
 ];
 
 /** The kinds of label this nursery prints: the passports only while plant passports are turned on. */
@@ -139,21 +222,39 @@ export const kindsInUse = () =>
   );
 
 export const stockFormLabels: Record<LabelStockForm, string> = {
-  SelfAdhesive: "Self-adhesive sticker",
-  StickIn: "Stick-in soil tag",
-  LoopLock: "Loop-lock tie tag",
-  Card: "Bench card or tag",
+  get SelfAdhesive() {
+    return i18n.m.settings.printing.selfAdhesiveSticker;
+  },
+  get StickIn() {
+    return i18n.m.settings.printing.stickInSoilTag;
+  },
+  get LoopLock() {
+    return i18n.m.settings.printing.loopLockTieTag;
+  },
+  get Card() {
+    return i18n.m.settings.printing.benchCardOrTag;
+  },
 };
 
 export const mediaTypeLabels: Record<PrinterMediaType, string> = {
-  Gap: "Gap or notch between labels",
-  BlackMark: "Black mark on the backing",
-  Continuous: "Continuous roll (no gaps)",
+  get Gap() {
+    return i18n.m.settings.printing.gapOrNotchBetweenLabels;
+  },
+  get BlackMark() {
+    return i18n.m.settings.printing.blackMarkOnTheBacking;
+  },
+  get Continuous() {
+    return i18n.m.settings.printing.continuousRollNoGaps;
+  },
 };
 
 export const printMethodLabels: Record<PrinterPrintMethod, string> = {
-  ThermalTransfer: "Thermal transfer (with resin ribbon)",
-  DirectThermal: "Direct thermal (no ribbon, indoor only)",
+  get ThermalTransfer() {
+    return i18n.m.settings.printing.thermalTransferResinRibbon;
+  },
+  get DirectThermal() {
+    return i18n.m.settings.printing.directThermalNoRibbonIndoor;
+  },
 };
 
 export type PrinterPreset = {
@@ -166,10 +267,16 @@ export type PrinterPreset = {
 export const printerPresets: PrinterPreset[] = [
   {
     id: "zebra-zt230-203",
-    label: "Zebra ZT230 (203 dpi, Ethernet)",
-    note: "Industrial metal printer. Takes 76 mm cores, 450 m resin ribbons and stiff stick-in soil tags.",
+    get label() {
+      return i18n.m.settings.printing.zebraZt230203DpiEthernet;
+    },
+    get note() {
+      return i18n.m.settings.printing.industrialMetalPrinterTakes76Mm;
+    },
     defaults: {
-      name: "Zebra ZT230",
+      get name() {
+        return i18n.m.settings.printing.zebraZt230;
+      },
       port: 9100,
       language: "Zpl",
       dotsPerInch: 203,
@@ -184,10 +291,16 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "zebra-zt-300",
-    label: "Zebra ZT230 / ZT410 (300 dpi, Ethernet)",
-    note: "High-resolution industrial Zebra for fine text, dense QR codes and large rolls.",
+    get label() {
+      return i18n.m.settings.printing.zebraZt230Zt410300DpiEthernet;
+    },
+    get note() {
+      return i18n.m.settings.printing.highResolutionIndustrialZebraForFine;
+    },
     defaults: {
-      name: "Zebra ZT (300 dpi)",
+      get name() {
+        return i18n.m.settings.printing.zebraZt300Dpi;
+      },
       port: 9100,
       language: "Zpl",
       dotsPerInch: 300,
@@ -202,10 +315,16 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "zebra-desktop-300",
-    label: "Zebra GX430t / ZD421t (300 dpi)",
-    note: "Compact desktop Zebra for pot stickers and plant passports.",
+    get label() {
+      return i18n.m.settings.printing.zebraGx430tZd421t300Dpi;
+    },
+    get note() {
+      return i18n.m.settings.printing.compactDesktopZebraForPotStickers;
+    },
     defaults: {
-      name: "Potting bench Zebra",
+      get name() {
+        return i18n.m.settings.printing.pottingBenchZebra;
+      },
       port: 9100,
       language: "Zpl",
       dotsPerInch: 300,
@@ -220,10 +339,16 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "tsc-300",
-    label: "TSC TE310 / TTP-345 (300 dpi, TSPL)",
-    note: "A desktop printer that takes 300 m resin ribbons and uses TSPL.",
+    get label() {
+      return i18n.m.settings.printing.tscTe310Ttp345300Dpi;
+    },
+    get note() {
+      return i18n.m.settings.printing.aDesktopPrinterThatTakes300;
+    },
     defaults: {
-      name: "TSC label printer",
+      get name() {
+        return i18n.m.settings.printing.tscLabelPrinter;
+      },
       port: 9100,
       language: "Tspl",
       dotsPerInch: 300,
@@ -238,10 +363,16 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "citizen-cls631",
-    label: "Citizen CL-S631 (300 dpi, ZPL)",
-    note: "A metal printer that takes 360 m ribbons and thick stick-in tags. It speaks Zebra's language (ZPL).",
+    get label() {
+      return i18n.m.settings.printing.citizenClS631300DpiZpl;
+    },
+    get note() {
+      return i18n.m.settings.printing.aMetalPrinterThatTakes360;
+    },
     defaults: {
-      name: "Citizen CL-S631",
+      get name() {
+        return i18n.m.settings.printing.citizenClS631;
+      },
       port: 9100,
       language: "Zpl",
       dotsPerInch: 300,
@@ -256,10 +387,16 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "pi-bridge",
-    label: "USB printer via Raspberry Pi (p910nd)",
-    note: "Connects a USB label printer through a Raspberry Pi on port 9100, 9101 or 9102.",
+    get label() {
+      return i18n.m.settings.printing.usbPrinterViaRaspberryPiP910nd;
+    },
+    get note() {
+      return i18n.m.settings.printing.connectsAUsbLabelPrinterThrough;
+    },
     defaults: {
-      name: "Bench printer (Pi)",
+      get name() {
+        return i18n.m.settings.printing.benchPrinterPi;
+      },
       port: 9100,
       language: "Zpl",
       dotsPerInch: 203,
@@ -272,8 +409,12 @@ export const printerPresets: PrinterPreset[] = [
   },
   {
     id: "custom",
-    label: "Other network label printer",
-    note: "Choose the language, resolution and port yourself.",
+    get label() {
+      return i18n.m.settings.printing.otherNetworkLabelPrinter;
+    },
+    get note() {
+      return i18n.m.settings.printing.chooseTheLanguageResolutionAndPort;
+    },
     defaults: {
       name: "",
       port: 9100,
@@ -297,9 +438,13 @@ export type StockPreset = {
 export const stockPresets: StockPreset[] = [
   {
     id: "bluepoint-stickin-98x25",
-    summary: "200 micron PVC soil tags, 76 mm core, 25 mm tip kept clear",
+    get summary() {
+      return i18n.m.settings.printing.n200MicronPvcSoilTags76;
+    },
     stock: {
-      name: "Bluepoint 98 × 25 mm stick-in tags",
+      get name() {
+        return i18n.m.settings.printing.bluepoint9825MmStickIn;
+      },
       form: "StickIn",
       widthMm: 98,
       heightMm: 25,
@@ -307,22 +452,29 @@ export const stockPresets: StockPreset[] = [
       gapMm: 3,
       printMethod: "ThermalTransfer",
       coreMm: 76,
-      ribbonNote: "110 mm × 300 m full resin (outside wound)",
+      get ribbonNote() {
+        return i18n.m.settings.printing.n110Mm300MFullResin;
+      },
       unprintableLeftMm: 0,
       unprintableRightMm: 25,
       unprintableTopMm: 0,
       unprintableBottomMm: 0,
       darkness: 20,
       speedIps: 3,
-      notes:
-        "Leaves the pointed 25 mm soil tip blank so names and prices stay above the compost.",
+      get notes() {
+        return i18n.m.settings.printing.leavesThePointed25MmSoil;
+      },
     },
   },
   {
     id: "bluepoint-pot-51x34",
-    summary: "Poly-Tac Wet waterproof pot & tray stickers, 45 mm core",
+    get summary() {
+      return i18n.m.settings.printing.polyTacWetWaterproofPotTray;
+    },
     stock: {
-      name: "Bluepoint 51 × 34 mm pot stickers",
+      get name() {
+        return i18n.m.settings.printing.bluepoint5134MmPotStickers;
+      },
       form: "SelfAdhesive",
       widthMm: 51,
       heightMm: 34,
@@ -330,21 +482,29 @@ export const stockPresets: StockPreset[] = [
       gapMm: 2,
       printMethod: "ThermalTransfer",
       coreMm: 45,
-      ribbonNote: "110 mm × 300 m full resin (outside wound)",
+      get ribbonNote() {
+        return i18n.m.settings.printing.n110Mm300MFullResin;
+      },
       unprintableLeftMm: 0,
       unprintableRightMm: 0,
       unprintableTopMm: 0,
       unprintableBottomMm: 0,
       darkness: 18,
       speedIps: 4,
-      notes: "Waterproof gloss synthetic labels made to stick on damp pots.",
+      get notes() {
+        return i18n.m.settings.printing.waterproofGlossSyntheticLabelsMadeTo;
+      },
     },
   },
   {
     id: "pp-50x25",
-    summary: "Standard waterproof polypropylene pot, tray and passport roll",
+    get summary() {
+      return i18n.m.settings.printing.standardWaterproofPolypropylenePotTrayAnd;
+    },
     stock: {
-      name: "50 × 25 mm polypropylene labels",
+      get name() {
+        return i18n.m.settings.printing.n5025MmPolypropyleneLabels;
+      },
       form: "SelfAdhesive",
       widthMm: 50,
       heightMm: 25,
@@ -352,7 +512,9 @@ export const stockPresets: StockPreset[] = [
       gapMm: 2,
       printMethod: "ThermalTransfer",
       coreMm: 76,
-      ribbonNote: "Full resin ribbon (outside wound)",
+      get ribbonNote() {
+        return i18n.m.settings.printing.fullResinRibbonOutsideWound;
+      },
       unprintableLeftMm: 0,
       unprintableRightMm: 0,
       unprintableTopMm: 0,
@@ -363,9 +525,13 @@ export const stockPresets: StockPreset[] = [
   },
   {
     id: "bluepoint-card-100x149",
-    summary: "Wide waterproof synthetic stickers for bench cards and packages",
+    get summary() {
+      return i18n.m.settings.printing.wideWaterproofSyntheticStickersForBench;
+    },
     stock: {
-      name: "100 × 149 mm bench & package labels",
+      get name() {
+        return i18n.m.settings.printing.n100149MmBenchPackageLabels;
+      },
       form: "SelfAdhesive",
       widthMm: 100,
       heightMm: 149,
@@ -373,7 +539,9 @@ export const stockPresets: StockPreset[] = [
       gapMm: 3,
       printMethod: "ThermalTransfer",
       coreMm: 76,
-      ribbonNote: "110 mm × 300 m full resin (outside wound)",
+      get ribbonNote() {
+        return i18n.m.settings.printing.n110Mm300MFullResin;
+      },
       unprintableLeftMm: 0,
       unprintableRightMm: 0,
       unprintableTopMm: 0,
@@ -384,9 +552,13 @@ export const stockPresets: StockPreset[] = [
   },
   {
     id: "slim-stickin-100x19",
-    summary: "Slim 19 mm PVC stick-in soil tags with 25 mm tip kept clear",
+    get summary() {
+      return i18n.m.settings.printing.slim19MmPvcStickIn;
+    },
     stock: {
-      name: "100 × 19 mm slim stick-in tags",
+      get name() {
+        return i18n.m.settings.printing.n10019MmSlimStickIn;
+      },
       form: "StickIn",
       widthMm: 100,
       heightMm: 19,
@@ -394,7 +566,9 @@ export const stockPresets: StockPreset[] = [
       gapMm: 3,
       printMethod: "ThermalTransfer",
       coreMm: 76,
-      ribbonNote: "110 mm × 300 m full resin (outside wound)",
+      get ribbonNote() {
+        return i18n.m.settings.printing.n110Mm300MFullResin;
+      },
       unprintableLeftMm: 0,
       unprintableRightMm: 25,
       unprintableTopMm: 0,
@@ -420,7 +594,10 @@ export function maxVerticalOffsetMm(
 
 export function describeStock(stock: LabelStockDetails): string {
   const parts = [
-    `${stock.widthMm} × ${stock.heightMm} mm`,
+    i18n.t(i18n.m.settings.printing.mm, {
+      widthMm: stock.widthMm,
+      heightMm: stock.heightMm,
+    }),
     stockFormLabels[stock.form],
   ];
   const deadZone =
@@ -431,8 +608,8 @@ export function describeStock(stock: LabelStockDetails): string {
   if (deadZone > 0) {
     parts.push(
       stock.form === "StickIn"
-        ? `${deadZone} mm tip safe zone`
-        : `${deadZone} mm safe margin`,
+        ? i18n.t(i18n.m.settings.printing.mmTipSafeZone, { deadZone })
+        : i18n.t(i18n.m.settings.printing.mmSafeMargin, { deadZone }),
     );
   }
   return parts.join(" · ");
@@ -475,7 +652,14 @@ export function stockMismatchWarning(
     Math.abs(loadedH - styleW) <= 3;
 
   if (!sameOrientation && !rotatedOrientation) {
-    return `${printer.name} currently has ${loaded.name} (${loadedW} × ${loadedH} mm) loaded, but this label is ${styleW} × ${styleH} mm. Change the roll under Settings > Printers > Adjust and test, or open the PDF instead.`;
+    return i18n.t(i18n.m.settings.printing.otherRollLoaded, {
+      printer: printer.name,
+      roll: loaded.name,
+      rollWidth: loadedW,
+      rollHeight: loadedH,
+      width: styleW,
+      height: styleH,
+    });
   }
 
   const loadedMargin =
@@ -490,7 +674,11 @@ export function stockMismatchWarning(
     Number(style.unprintableBottomMm ?? 0);
 
   if (loadedMargin > 0 && styleMargin === 0) {
-    return `${printer.name} has ${loaded.name} loaded (${loadedMargin} mm safe zone). Hortiplanner will keep that tip clear automatically. You can choose this roll under Settings > Labels to see the blank tip in the preview.`;
+    return i18n.t(i18n.m.settings.printing.tipKeptClear, {
+      printer: printer.name,
+      roll: loaded.name,
+      edge: loadedMargin,
+    });
   }
 
   return "";
@@ -499,15 +687,24 @@ export function stockMismatchWarning(
 export type SampleFitTier = "best" | "ok" | "wide-recommended";
 
 const sampleHints: Partial<Record<LabelKind, string>> = {
-  PlantLabel:
-    "Check that the name and price are crisp, then rub the ink with a wet thumb.",
-  ContainerLabel:
-    "Scan the square code with a phone or USB scanner to check that it reads.",
-  BenchCard: "Check that the prices and care notes can be read a step away.",
-  PlantPassport: "Check that every part from A to D is clear and complete.",
-  PackagePassport:
-    "Check that every plant is listed with its own passport details.",
-  PlaceLabel: "Scan the square code from as far away as people will stand.",
+  get PlantLabel() {
+    return i18n.m.settings.printing.checkThatTheNameAndPrice;
+  },
+  get ContainerLabel() {
+    return i18n.m.settings.printing.scanTheSquareCodeWithA;
+  },
+  get BenchCard() {
+    return i18n.m.settings.printing.checkThatThePricesAndCare;
+  },
+  get PlantPassport() {
+    return i18n.m.settings.printing.checkThatEveryPartFromA;
+  },
+  get PackagePassport() {
+    return i18n.m.settings.printing.checkThatEveryPlantIsListed;
+  },
+  get PlaceLabel() {
+    return i18n.m.settings.printing.scanTheSquareCodeFromAs;
+  },
 };
 
 /** How well a kind of label suits the loaded roll, and what to look for once a sample has printed. */
@@ -533,14 +730,14 @@ export function sampleFitForStock(
   if (kind === "BenchCard" || kind === "PackagePassport") {
     return {
       tier: "wide-recommended",
-      hint: "This kind is made for a wider roll, such as 100 × 149 mm, so it may be too small to read here.",
+      hint: i18n.m.settings.printing.thisKindIsMadeForA,
     };
   }
 
   if (stock.form === "StickIn" && kind === "PlaceLabel") {
     return {
       tier: "wide-recommended",
-      hint: "A place label is easier to scan on a wider roll, such as 100 × 149 mm.",
+      hint: i18n.m.settings.printing.aPlaceLabelIsEasierTo,
     };
   }
 
@@ -559,26 +756,25 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
   if (!status.twoWaySupported || !live) {
     return {
       level: "ready",
-      summary:
-        "It's switched on and answering. It can't tell Hortiplanner about its labels or ribbon, so please check those by eye.",
+      summary: i18n.m.settings.printing.itsSwitchedOnAndAnsweringIt,
       alerts: [],
     };
   }
 
   const alerts: string[] = [];
-  if (live.paperOut) alerts.push("It has run out of labels.");
-  if (live.ribbonOut) alerts.push("It has run out of ribbon.");
-  if (live.headOpen) alerts.push("Its print head is open.");
-  if (live.paused) alerts.push("It's paused.");
-  if (live.headTooHot) alerts.push("Its print head is too hot.");
-  if (live.headTooCold) alerts.push("Its print head is too cold.");
-  if (live.bufferFull) alerts.push("Its memory is full.");
+  if (live.paperOut) alerts.push(i18n.m.settings.printing.itHasRunOutOfLabels);
+  if (live.ribbonOut) alerts.push(i18n.m.settings.printing.itHasRunOutOfRibbon);
+  if (live.headOpen) alerts.push(i18n.m.settings.printing.itsPrintHeadIsOpen);
+  if (live.paused) alerts.push(i18n.m.settings.printing.itsPaused);
+  if (live.headTooHot)
+    alerts.push(i18n.m.settings.printing.itsPrintHeadIsTooHot);
+  if (live.headTooCold)
+    alerts.push(i18n.m.settings.printing.itsPrintHeadIsTooCold);
+  if (live.bufferFull) alerts.push(i18n.m.settings.printing.itsMemoryIsFull);
   const queued = Number(live.formatsInBuffer ?? 0);
   if (queued > 0) {
     alerts.push(
-      queued === 1
-        ? "1 label is waiting to print."
-        : `${queued} labels are waiting to print.`,
+      i18n.plural(i18n.m.settings.printing.labelsAreWaitingToPrint, queued),
     );
   }
 
@@ -595,15 +791,17 @@ export function describeLiveStatus(status: PrinterStatusResponse): {
   return {
     level: "ready",
     summary: live.thermalTransferMode
-      ? "It's ready to print, with labels and ribbon loaded."
-      : "It's ready to print, with labels loaded.",
+      ? i18n.m.settings.printing.itsReadyToPrintWithLabels
+      : i18n.m.settings.printing.itsReadyToPrintWithLabels2,
     alerts: [],
   };
 }
 
-const listed = new Intl.ListFormat("en-GB", { type: "conjunction" });
-const inWords = (kinds: readonly { label: string }[]) =>
-  listed.format(kinds.map((item) => item.label.toLowerCase()));
+const inWords = (kinds: readonly { kind: LabelKind }[]) =>
+  formatList(
+    kinds.map((item) => i18n.m.settings.printing.inASentence[item.kind]),
+    i18n.locale,
+  );
 
 /** What a printer is for, such as "Prints plant labels and tray labels." */
 export function describePrints(
@@ -612,8 +810,8 @@ export function describePrints(
 ): string {
   const here = kinds.filter((item) => printer.labels.includes(item.kind));
   return here.length > 0
-    ? `Prints ${inWords(here)}.`
-    : "No labels are sent to this printer yet.";
+    ? i18n.t(i18n.m.settings.printing.prints, { here: inWords(here) })
+    : i18n.m.settings.printing.noLabelsAreSentToThis;
 }
 
 /** Everything about a printer as it stands, ready to send back with one thing changed. */
@@ -670,23 +868,52 @@ export function samplesFor(
     );
 }
 
-/** The ready-made rolls the nursery hasn't added yet. */
-export const presetsToAdd = (stocks: readonly { name: string }[]) =>
-  stockPresets.filter(
+/** Each ready-made roll's English name, as it's saved by anyone using Hortiplanner in English. */
+const englishStockNames: Record<string, string> = {
+  "bluepoint-stickin-98x25": englishSettings.printing.bluepoint9825MmStickIn,
+  "bluepoint-pot-51x34": englishSettings.printing.bluepoint5134MmPotStickers,
+  "pp-50x25": englishSettings.printing.n5025MmPolypropyleneLabels,
+  "bluepoint-card-100x149":
+    englishSettings.printing.n100149MmBenchPackageLabels,
+  "slim-stickin-100x19": englishSettings.printing.n10019MmSlimStickIn,
+};
+
+/** The ready-made rolls the nursery hasn't added yet, whether they were added in English or in the language now chosen. */
+export const presetsToAdd = (stocks: readonly { name: string }[]) => {
+  const added = new Set(stocks.map((stock) => stock.name.trim().toLowerCase()));
+  return stockPresets.filter(
     (preset) =>
-      !stocks.some(
-        (stock) =>
-          stock.name.trim().toLowerCase() === preset.stock.name.toLowerCase(),
-      ),
+      !added.has(preset.stock.name.toLowerCase()) &&
+      !added.has(englishStockNames[preset.id]?.toLowerCase()),
   );
+};
 
 /** Where printing has been nudged to, in words: right and down are plus. */
 export function describeOffset(across: number, down: number): string {
-  const moves = [
-    across !== 0 && `${Math.abs(across)} mm ${across > 0 ? "right" : "left"}`,
-    down !== 0 && `${Math.abs(down)} mm ${down > 0 ? "down" : "up"}`,
-  ].filter((move) => move !== false);
-  return moves.length > 0
-    ? `Printing is moved ${moves.join(" and ")}.`
-    : "Printing hasn't been moved.";
+  const x = Math.abs(across);
+  const y = Math.abs(down);
+
+  if (x === 0 && y === 0) {
+    return i18n.m.settings.printing.printingHasntBeenMoved;
+  }
+
+  if (y === 0) {
+    return across > 0
+      ? i18n.t(i18n.m.settings.printing.printingIsMovedMmRight, { x })
+      : i18n.t(i18n.m.settings.printing.printingIsMovedMmLeft, { x });
+  }
+
+  if (x === 0) {
+    return down > 0
+      ? i18n.t(i18n.m.settings.printing.printingIsMovedMmDown, { y })
+      : i18n.t(i18n.m.settings.printing.printingIsMovedMmUp, { y });
+  }
+
+  return across > 0
+    ? down > 0
+      ? i18n.t(i18n.m.settings.printing.printingIsMovedMmRightAnd, { x, y })
+      : i18n.t(i18n.m.settings.printing.printingIsMovedMmRightAnd2, { x, y })
+    : down > 0
+      ? i18n.t(i18n.m.settings.printing.printingIsMovedMmLeftAnd, { x, y })
+      : i18n.t(i18n.m.settings.printing.printingIsMovedMmLeftAnd2, { x, y });
 }

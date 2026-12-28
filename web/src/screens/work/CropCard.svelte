@@ -6,6 +6,7 @@
     batchPurposeBadge,
     containerKindLabel,
   } from "../../lib/batchPurpose";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import { plantThumbUrl } from "../../lib/photo";
   import {
     insideName,
@@ -50,7 +51,7 @@
       trayLayoutShort(line.trays, line.cellsPerTray) ??
         (kind === "Tray" ? null : containerKindLabel(kind)),
       insideName(line.locationId, here, places),
-      tray.shared ? "shared with other plants" : null,
+      tray.shared ? i18n.m.work.cropCard.sharedWithOtherPlants : null,
     ]
       .filter((text) => text !== null)
       .join(" · ");
@@ -73,7 +74,10 @@
   </button>
 
   <div class="crop-body">
-    <StageTotals rows={crop.rows} label="{name} at each stage" />
+    <StageTotals
+      rows={crop.rows}
+      label={i18n.t(i18n.m.work.cropCard.stageTotalsAria, { name })}
+    />
 
     <ul class="crop-trays">
       {#each shown as tray (tray.id)}
@@ -111,9 +115,13 @@
             onclick={() => (all = !all)}
           >
             {#if all}
-              <ChevronUp size={16} aria-hidden="true" /> Show fewer
+              <ChevronUp size={16} aria-hidden="true" />
+              {i18n.m.work.cropCard.showFewer}
             {:else}
-              <ChevronDown size={16} aria-hidden="true" /> Show {more} more
+              <ChevronDown size={16} aria-hidden="true" />
+              {i18n.t(i18n.m.work.cropCard.showMore, {
+                count: formatNumber(more, i18n.locale),
+              })}
             {/if}
           </button>
         </li>

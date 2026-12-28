@@ -61,5 +61,19 @@ internal sealed class Batch
     /// <summary>Original country of origin as a two-letter ISO code.</summary>
     public required string OriginCountry { get; set; }
 
+    /// <summary>When the nursery asked the supplier for a missing received plant passport.</summary>
+    public DateOnly? SupplierPassportAskedOn { get; set; }
+
+    public string? SupplierPassportAskedNote { get; set; }
+
+    /// <summary>Phytosanitary certificate number for directly imported plants, when no GB received passport applies.</summary>
+    public string? PhytosanitaryCertificateNumber { get; set; }
+
+    public DateOnly? PhytosanitaryCertificateDate { get; set; }
+
+    public Guid? PhytosanitaryCertificateRecordedBy { get; set; }
+
+    public DateTimeOffset? PhytosanitaryCertificateRecordedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 }

@@ -66,7 +66,7 @@ internal static partial class AssistantTools
 
         if (detail is null)
         {
-            return new { problem = "There's no such plant lifecycle." };
+            return new { problem = "There's no such crop." };
         }
 
         var summary = detail.Summary;
@@ -101,7 +101,8 @@ internal static partial class AssistantTools
             plant = batch.PlantName,
             purpose = FormatBatchPurpose(batch.Purpose),
             source = batch.Source.ToString(),
-            startedAt = batch.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            startedAt = batch.StartedAt?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            startDateUnknown = batch.StartDateUnknown ? true : (bool?)null,
             sown = FormatBatchSown(batch),
             seedStockUsed = batch.SeedStockUsed,
             originCountry = batch.OriginCountry,
@@ -135,7 +136,7 @@ internal static partial class AssistantTools
                 packetProgress = item.PacketProgress,
                 stockBalanceAfter = item.StockBalanceAfter,
                 detail = !context.ShareBusinessData && item.Kind == LifecycleTimelineKind.Purchase
-                    ? "Linked supplier purchase recorded"
+                    ? "Linked supplier invoice recorded"
                     : item.Detail,
                 batch = item.TraceabilityCode,
                 tray = item.ContainerLabel,
@@ -194,7 +195,8 @@ internal static partial class AssistantTools
             growingIn = summary.Places?.Select(place => new { place = place.Path, trays = place.Trays }),
             onPlantHealthHold = passportsOn ? summary.OnPlantHealthHold : (bool?)null,
             batches = summary.TraceabilityCodes,
-            startedAt = summary.StartedAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            startedAt = summary.StartedAt?.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
+            startDateUnknown = summary.StartDateUnknown ? true : (bool?)null,
             latestActivityAt = summary.LatestActivityAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             // Financial fields strictly withheld unless ShareBusinessData is active.
             purchaseId = context.ShareBusinessData ? summary.PurchaseId : null,

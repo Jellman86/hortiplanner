@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import PageHeader from "../PageHeader.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
@@ -17,6 +18,10 @@
   import Wifi from "@lucide/svelte/icons/wifi";
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import { crumbs } from "../../lib/crumbs.svelte";
   import { helpCopy } from "../../lib/helpCopy";
   import {
@@ -43,8 +48,7 @@
     type PrinterRequest,
     type PrinterStatusResponse,
   } from "../../lib/printing";
-  import { attempt, unreachable } from "../../lib/types";
-  import HelpTip from "../HelpTip.svelte";
+  import { i18n } from "../../lib/i18n";
   import RollShape from "./RollShape.svelte";
 
   let {
@@ -62,7 +66,6 @@
   let printer = $state<PrinterDetails | null>(null);
   let stocks = $state<LabelStockDetails[]>([]);
   let loaded = $state(false);
-  let problem = $state("");
   /** What's being sent or saved. One thing at a time, as the printer takes one connection. */
   let busy = $state("");
   /** The latest result in each part of the page, shown beside the button that caused it. */
@@ -119,29 +122,41 @@
     fillHardware();
   }
 
-  async function load() {
-    const [printerRows, stockRows] = await Promise.all([
-      api.GET("/api/printers"),
-      api.GET("/api/label-stocks"),
-    ]);
-    printer =
-      (printerRows.data ?? []).find((item) => item.id === printerId) ?? null;
-    stocks = stockRows.data ?? [];
-    loaded = true;
-    // Print buttons elsewhere ask again, now this may have changed.
-    forgetPrinters();
-    forgetLabelStocks();
+  const loader = createLoader(
+    i18n.m.settings.printerAdjust.thisPrintersSettingsCouldntBeLoaded,
+  );
+
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [printerRows, stockRows] = await Promise.all([
+          api.GET("/api/printers"),
+          api.GET("/api/label-stocks"),
+        ]);
+        const list = expectLoaded(
+          printerRows,
+          i18n.m.settings.printerAdjust.thisPrintersSettingsCouldntBeLoaded,
+        );
+        stocks = expectLoaded(
+          stockRows,
+          i18n.m.settings.printerAdjust.thisPrintersSettingsCouldntBeLoaded,
+        );
+        printer = list.find((item) => item.id === printerId) ?? null;
+        loaded = true;
+        // Print buttons elsewhere ask again, now this may have changed.
+        forgetPrinters();
+        forgetLabelStocks();
+      },
+      { reset },
+    );
   }
 
-  onMount(() => {
+  onMount(async () => {
     window.scrollTo(0, 0);
-    void attempt(
-      async () => {
-        await load();
-        fillAll();
-      },
-      (message) => (problem = message),
-    );
+    await load();
+    if (loader.loaded) {
+      fillAll();
+    }
   });
 
   type Sent = { response: Response; error?: unknown };
@@ -164,7 +179,7 @@
         : { ok: false, message: printProblems[why] ?? failed };
       return response.ok;
     } catch {
-      notes[part] = { ok: false, message: unreachable };
+      notes[part] = { ok: false, message: i18n.m.common.offline };
       return false;
     } finally {
       busy = "";
@@ -212,7 +227,7 @@
         };
       }
     } catch {
-      notes.ready = { ok: false, message: unreachable };
+      notes.ready = { ok: false, message: i18n.m.common.offline };
     } finally {
       busy = "";
     }
@@ -227,13 +242,13 @@
           ...path,
           body: { action },
         });
-        if (action === "DarknessSweep") {
+        if (sent.response.ok && action === "DarknessSweep") {
           sweep = (sent.data?.levels ?? []).map(Number);
         }
         return sent;
       },
       done,
-      "The printer couldn't do that. Please check it and try again.",
+      i18n.m.settings.printerAdjust.thePrinterCouldntDoThatPlease,
     );
 
   async function resume() {
@@ -253,13 +268,15 @@
           ...path,
           body: { stockId: stockId || null, applyStockSettings: true },
         });
-        await load();
+        if (sent.response.ok) await load();
         return sent;
       },
       roll
-        ? `${roll.name} is loaded, and the printer now uses its settings. Once the roll is fitted, calibrate the sensors.`
-        : "No roll is chosen now, so test prints use the sizes saved under Labels.",
-      "The roll couldn't be changed. Please try again.",
+        ? i18n.t(i18n.m.settings.printerAdjust.isLoadedAndThePrinterNow, {
+            name: roll.name,
+          })
+        : i18n.m.settings.printerAdjust.noRollIsChosenNowSo,
+      i18n.m.settings.printerAdjust.theRollCouldntBeChangedPlease,
     );
     if (saved) {
       fillAll();
@@ -273,8 +290,8 @@
       "roll",
       "calibrate",
       () => api.POST("/api/printers/{id}/calibrate", path),
-      "The printer is feeding a few labels to find where each one starts. When it stops, print the alignment ruler.",
-      "The sensors couldn't be calibrated. Please check the printer and try again.",
+      i18n.m.settings.printerAdjust.thePrinterIsFeedingAFew,
+      i18n.m.settings.printerAdjust.theSensorsCouldntBeCalibratedPlease,
     );
 
   const print = (part: Part, kind: LabelKind | null, done: string) =>
@@ -287,7 +304,7 @@
           body: { kind, alignmentGrid: kind === null, useLoadedStock: true },
         }),
       done,
-      "That didn't print. Please check the printer and try again.",
+      i18n.m.settings.printerAdjust.thatDidntPrintPleaseCheckThe,
     );
 
   async function move(nextAcross: number, nextDown: number) {
@@ -297,8 +314,10 @@
       "line",
       "move",
       { offsetXMm: x, offsetYMm: y },
-      `${describeOffset(x, y)} Print the ruler again to check it.`,
-      "The print position couldn't be saved. Please try again.",
+      i18n.t(i18n.m.settings.printerAdjust.printTheRulerAgainToCheck, {
+        x: describeOffset(x, y),
+      }),
+      i18n.m.settings.printerAdjust.thePrintPositionCouldntBeSaved,
     );
     if (saved) fillExact();
   }
@@ -311,8 +330,12 @@
       "line",
       "exact",
       { offsetXMm: x, offsetYMm: y, rotation: Number(exact.rotation) },
-      `The position is saved. ${describeOffset(x, y)} Print the ruler again to check it.`,
-      `Please check those numbers. Printing can move up to 25 mm left or right, and up to ${mostDown} mm up or down.`,
+      i18n.t(i18n.m.settings.printerAdjust.thePositionIsSavedPrintThe, {
+        x: describeOffset(x, y),
+      }),
+      i18n.t(i18n.m.settings.printerAdjust.pleaseCheckThoseNumbersPrintingCan, {
+        mostDown,
+      }),
     );
     if (saved) fillExact();
   }
@@ -325,8 +348,10 @@
     const roll = keepOnRoll ? printer!.loadedStock : null;
     const what =
       changed === "speed"
-        ? "The speed is saved"
-        : `The darkness is now ${level ?? "the printer's own"}`;
+        ? i18n.m.settings.printerAdjust.theSpeedIsSaved
+        : i18n.t(i18n.m.settings.printerAdjust.theDarknessIsNow, {
+            level: level ?? i18n.m.settings.printerAdjust.thePrintersOwn,
+          });
     return send(
       "dark",
       "darkness",
@@ -338,8 +363,15 @@
         if (saved.response.ok) await load();
         return saved;
       },
-      roll ? `${what}, and it's kept for ${roll.name}.` : `${what}.`,
-      `Please check those numbers. Darkness can be 0 to ${darkest}, and speed 1 to 12 inches a second.`,
+      roll
+        ? i18n.t(i18n.m.settings.printerAdjust.andItsKeptFor, {
+            what,
+            name: roll.name,
+          })
+        : `${what}.`,
+      i18n.t(i18n.m.settings.printerAdjust.pleaseCheckThoseNumbersDarknessCan, {
+        darkest,
+      }),
     );
   };
 
@@ -360,8 +392,8 @@
         mediaType: hardware.mediaType || null,
         gapMm: numberOrNull(hardware.gapMm),
       },
-      "The printer settings are saved. Calibrate the sensors again if you changed how it finds each label.",
-      "Please check the gap. It can be 0 to 25 mm.",
+      i18n.m.settings.printerAdjust.thePrinterSettingsAreSavedCalibrate,
+      i18n.m.settings.printerAdjust.pleaseCheckTheGapItCan,
     );
     if (saved) fillHardware();
   }
@@ -369,7 +401,9 @@
   async function remove() {
     if (
       !confirm(
-        `Remove ${printer!.name}? Its labels will open as PDFs until another printer takes them.`,
+        i18n.t(i18n.m.settings.printerAdjust.removeItsLabelsWillOpenAs, {
+          name: printer!.name,
+        }),
       )
     ) {
       return;
@@ -379,7 +413,7 @@
       "remove",
       () => api.DELETE("/api/printers/{id}", path),
       "",
-      "The printer couldn't be removed. Please try again.",
+      i18n.m.settings.printerAdjust.thePrinterCouldntBeRemovedPlease,
     );
     if (removed) {
       forgetPrinters();
@@ -401,34 +435,49 @@
 {/snippet}
 
 <main class="stack page-wide">
-  <div class="title-row title">
-    <h1>Adjust and test{printer ? ` ${printer.name}` : ""}</h1>
-    <HelpTip
-      topic="adjusting and testing a printer"
-      text={helpCopy.printing.calibration}
+  <PageHeader
+    title={printer
+      ? i18n.t(i18n.m.settings.printerAdjust.adjustAndTest, {
+          name: printer.name,
+        })
+      : i18n.m.settings.printerAdjust.adjustAndTest2}
+    helpTopic={i18n.m.settings.printerAdjust.adjustingAndTestingAPrinter}
+    helpText={helpCopy.printing.calibration}
+  />
+
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.printerAdjust.loadingPrinterSettings} />
+  {:else if loader.failed}
+    <LoadError
+      message={loader.problem}
+      onRetry={async () => {
+        await load(true);
+        if (loader.loaded) fillAll();
+      }}
     />
-  </div>
-
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-
-  {#if printer}
+  {:else if printer}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
     <p class="muted">
-      Work through these in order when the printer is new or you've changed its
-      roll. After that, use whichever part you need.
+      {i18n.m.settings.printerAdjust.workThroughTheseInOrderWhen}
     </p>
 
     <div class="adjust-grid">
       <section class="card stack" aria-labelledby="adjust-ready">
         <h2 id="adjust-ready">
-          <span class="part" aria-hidden="true">1</span> Is it ready?
+          <span class="part" aria-hidden="true">1</span>
+          {i18n.m.settings.printerAdjust.isItReady}
         </h2>
         <p class="muted">
-          Hortiplanner asks the printer how it is, without using a label.
+          {i18n.m.settings.printerAdjust.hortiplannerAsksThePrinterHowIt}
         </p>
         <div class="buttons">
           <button type="button" disabled={!!busy} onclick={checkStatus}>
             <Wifi size={16} aria-hidden="true" />
-            {busy === "status" ? "Checking…" : "Check the printer"}
+            {busy === "status"
+              ? i18n.m.settings.printerAdjust.checking
+              : i18n.m.settings.printerAdjust.checkThePrinter}
           </button>
           {#if zebra && status?.liveStatus?.paused}
             <button
@@ -437,7 +486,8 @@
               disabled={!!busy}
               onclick={resume}
             >
-              <Play size={16} aria-hidden="true" /> Resume printing
+              <Play size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.resumePrinting}
             </button>
           {/if}
         </div>
@@ -451,15 +501,38 @@
             <strong>{reply.summary}</strong>
             {#if status.identity}
               <span>
-                It's a {status.identity.model}{status.identity.dotsPerInch
-                  ? ` printing ${status.identity.dotsPerInch} dots an inch`
-                  : ""}{status.identity.firmware
-                  ? `, with firmware ${status.identity.firmware}`
-                  : ""}.
+                {status.identity.dotsPerInch
+                  ? status.identity.firmware
+                    ? i18n.t(
+                        i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch,
+                        {
+                          model: status.identity.model,
+                          dotsPerInch: status.identity.dotsPerInch,
+                          firmware: status.identity.firmware,
+                        },
+                      )
+                    : i18n.t(
+                        i18n.m.settings.printerAdjust.itsAPrintingDotsAnInch2,
+                        {
+                          model: status.identity.model,
+                          dotsPerInch: status.identity.dotsPerInch,
+                        },
+                      )
+                  : status.identity.firmware
+                    ? i18n.t(i18n.m.settings.printerAdjust.itsAWithFirmware, {
+                        model: status.identity.model,
+                        firmware: status.identity.firmware,
+                      })
+                    : i18n.t(i18n.m.settings.printerAdjust.itsA, {
+                        model: status.identity.model,
+                      })}
               </span>
             {/if}
             <span>
-              It answered from {status.resolvedAddress} in {status.latencyMs} ms.
+              {i18n.t(i18n.m.settings.printerAdjust.itAnsweredFromInMs, {
+                resolvedAddress: status.resolvedAddress,
+                latencyMs: status.latencyMs,
+              })}
             </span>
           </div>
         {/if}
@@ -468,17 +541,20 @@
 
       <section class="card stack" aria-labelledby="adjust-roll">
         <h2 id="adjust-roll">
-          <span class="part" aria-hidden="true">2</span> Roll
+          <span class="part" aria-hidden="true">2</span>
+          {i18n.m.settings.printerAdjust.roll}
         </h2>
         {#if stocks.length > 0}
           <label>
-            Roll loaded in this printer
+            {i18n.m.settings.printerAdjust.rollLoadedInThisPrinter}
             <select
               value={printer.loadedStockId ?? ""}
               disabled={!!busy}
               onchange={(e) => void loadRoll(e.currentTarget.value)}
             >
-              <option value="">No roll chosen</option>
+              <option value="">
+                {i18n.m.settings.printerAdjust.noRollChosen}
+              </option>
               {#each stocks as stock (stock.id)}
                 <option value={stock.id}>{stock.name}</option>
               {/each}
@@ -486,26 +562,28 @@
           </label>
         {:else}
           <p class="muted">
-            Add the rolls you buy first, so test prints are drawn to fit them.
+            {i18n.m.settings.printerAdjust.addTheRollsYouBuyFirst}
           </p>
           <button type="button" class="link-button" onclick={onLabelRolls}>
-            <ArrowRight size={16} aria-hidden="true" /> Go to Label rolls
+            <ArrowRight size={16} aria-hidden="true" />
+            {i18n.m.settings.printerAdjust.goToLabelRolls}
           </button>
         {/if}
         {#if printer.loadedStock}
           <div class="roll-now">
             <RollShape stock={printer.loadedStock} />
             <p class="muted">
-              {describeStock(printer.loadedStock)}{printer.loadedStock
-                .ribbonNote
-                ? `. Use this ribbon: ${printer.loadedStock.ribbonNote}.`
-                : ""}
+              {printer.loadedStock.ribbonNote
+                ? i18n.t(i18n.m.settings.printerAdjust.useThisRibbon, {
+                    loadedStock: describeStock(printer.loadedStock),
+                    ribbonNote: printer.loadedStock.ribbonNote,
+                  })
+                : `${describeStock(printer.loadedStock)}`}
             </p>
           </div>
         {/if}
         <p class="muted">
-          Calibrate after fitting a roll, so the printer finds where each label
-          starts. It feeds 2 to 4 labels.
+          {i18n.m.settings.printerAdjust.calibrateAfterFittingARollSo}
         </p>
         <div class="buttons">
           <button
@@ -515,7 +593,9 @@
             onclick={calibrate}
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
-            {busy === "calibrate" ? "Sending…" : "Calibrate sensors"}
+            {busy === "calibrate"
+              ? i18n.m.settings.printerAdjust.sending
+              : i18n.m.settings.printerAdjust.calibrateSensors}
           </button>
         </div>
         {@render note("roll")}
@@ -523,13 +603,14 @@
 
       <section class="card stack" aria-labelledby="adjust-line">
         <h2 id="adjust-line">
-          <span class="part" aria-hidden="true">3</span> Line it up
+          <span class="part" aria-hidden="true">3</span>
+          {i18n.m.settings.printerAdjust.lineItUp}
         </h2>
         <p class="muted">
-          Print the ruler, then check that all four outer lines are on the label{printer
-            .loadedStock?.form === "StickIn"
-            ? " and the shaded box sits over the pointed end"
-            : ""}. If not, move the printing and print it again.
+          {printer.loadedStock?.form === "StickIn"
+            ? i18n.m.settings.printerAdjust.printTheRulerThenCheckThat
+            : i18n.m.settings.printerAdjust.printTheRulerThenCheckThat2}
+          {i18n.m.settings.printerAdjust.ifNotMoveThePrintingAnd}
         </p>
         <div class="buttons">
           <button
@@ -539,23 +620,30 @@
               void print(
                 "line",
                 null,
-                "The alignment ruler is on its way to the printer.",
+                i18n.m.settings.printerAdjust.theAlignmentRulerIsOnIts,
               )}
           >
             <Crosshair size={16} aria-hidden="true" />
-            {busy === "line" ? "Sending…" : "Print alignment ruler"}
+            {busy === "line"
+              ? i18n.m.settings.printerAdjust.sending
+              : i18n.m.settings.printerAdjust.printAlignmentRuler}
           </button>
         </div>
         <div class="stack tight">
           <p>{describeOffset(across, down)}</p>
-          <div class="buttons" role="group" aria-label="Move the printing">
+          <div
+            class="buttons"
+            role="group"
+            aria-label={i18n.m.settings.printerAdjust.moveThePrinting}
+          >
             <button
               type="button"
               class="small-button"
               disabled={!!busy || across <= -25}
               onclick={() => void move(across - 0.5, down)}
             >
-              <ArrowLeft size={16} aria-hidden="true" /> Left 0.5 mm
+              <ArrowLeft size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.left05Mm}
             </button>
             <button
               type="button"
@@ -563,7 +651,8 @@
               disabled={!!busy || across >= 25}
               onclick={() => void move(across + 0.5, down)}
             >
-              <ArrowRight size={16} aria-hidden="true" /> Right 0.5 mm
+              <ArrowRight size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.right05Mm}
             </button>
             <button
               type="button"
@@ -571,7 +660,8 @@
               disabled={!!busy || down <= -mostDown}
               onclick={() => void move(across, down - 0.5)}
             >
-              <ArrowUp size={16} aria-hidden="true" /> Up 0.5 mm
+              <ArrowUp size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.up05Mm}
             </button>
             <button
               type="button"
@@ -579,7 +669,8 @@
               disabled={!!busy || down >= mostDown}
               onclick={() => void move(across, down + 0.5)}
             >
-              <ArrowDown size={16} aria-hidden="true" /> Down 0.5 mm
+              <ArrowDown size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.down05Mm}
             </button>
             {#if across !== 0 || down !== 0}
               <button
@@ -588,17 +679,20 @@
                 disabled={!!busy}
                 onclick={() => void move(0, 0)}
               >
-                <RotateCcw size={16} aria-hidden="true" /> Undo all moves
+                <RotateCcw size={16} aria-hidden="true" />
+                {i18n.m.settings.printerAdjust.undoAllMoves}
               </button>
             {/if}
           </div>
         </div>
         {@render note("line")}
         <form class="stack exact" onsubmit={saveExact}>
-          <p class="field-label">Or type the exact position</p>
+          <p class="field-label">
+            {i18n.m.settings.printerAdjust.orTypeTheExactPosition}
+          </p>
           <div class="number-grid">
             <label>
-              Right (mm)
+              {i18n.m.settings.printerAdjust.rightMm}
               <input
                 type="number"
                 step="0.5"
@@ -609,7 +703,7 @@
               />
             </label>
             <label>
-              Down (mm)
+              {i18n.m.settings.printerAdjust.downMm}
               <input
                 type="number"
                 step="0.5"
@@ -620,19 +714,29 @@
               />
             </label>
             <label>
-              Turn the label
+              {i18n.m.settings.printerAdjust.turnTheLabel}
               <select bind:value={exact.rotation}>
-                <option value={0}>Not turned</option>
-                <option value={90}>90° clockwise</option>
-                <option value={180}>Upside down</option>
-                <option value={270}>270° clockwise</option>
+                <option value={0}>
+                  {i18n.m.settings.printerAdjust.notTurned}
+                </option>
+                <option value={90}>
+                  {i18n.m.settings.printerAdjust.n90Clockwise}
+                </option>
+                <option value={180}>
+                  {i18n.m.settings.printerAdjust.upsideDown}
+                </option>
+                <option value={270}>
+                  {i18n.m.settings.printerAdjust.n270Clockwise}
+                </option>
               </select>
             </label>
           </div>
-          <p class="muted">Use a minus number to move it left or up.</p>
+          <p class="muted">
+            {i18n.m.settings.printerAdjust.useAMinusNumberToMove}
+          </p>
           <div class="buttons">
             <button type="submit" class="secondary" disabled={!!busy}>
-              Save the position
+              {i18n.m.settings.printerAdjust.saveThePosition}
             </button>
           </div>
         </form>
@@ -640,25 +744,39 @@
 
       <section class="card stack" aria-labelledby="adjust-dark">
         <h2 id="adjust-dark">
-          <span class="part" aria-hidden="true">4</span> Darkness and speed
+          <span class="part" aria-hidden="true">4</span>
+          {i18n.m.settings.printerAdjust.darknessAndSpeed}
         </h2>
         <p>
           {darkness === null
-            ? "This printer is using its own darkness."
-            : `The darkness is ${darkness}, on a scale of 0 to ${darkest}.`}
+            ? i18n.m.settings.printerAdjust.thisPrinterIsUsingItsOwn
+            : i18n.t(i18n.m.settings.printerAdjust.theDarknessIsOnAScale, {
+                darkness,
+                darkest,
+              })}
         </p>
         {#if printer.loadedStock}
           <label class="tick">
             <input type="checkbox" bind:checked={keepOnRoll} />
-            Save darkness and speed for this roll
+            {i18n.m.settings.printerAdjust.saveDarknessAndSpeedForThis}
           </label>
           <p class="muted">
             {keepOnRoll
-              ? `Each time you load ${printer.loadedStock.name}, the darkness and speed you save here come back.`
-              : `This changes the printer for now. Loading ${printer.loadedStock.name} again brings back the roll's own darkness and speed.`}
+              ? i18n.t(
+                  i18n.m.settings.printerAdjust.eachTimeYouLoadTheDarkness,
+                  { name: printer.loadedStock.name },
+                )
+              : i18n.t(
+                  i18n.m.settings.printerAdjust.thisChangesThePrinterForNow,
+                  { name: printer.loadedStock.name },
+                )}
           </p>
         {/if}
-        <div class="buttons" role="group" aria-label="Change the darkness">
+        <div
+          class="buttons"
+          role="group"
+          aria-label={i18n.m.settings.printerAdjust.changeTheDarkness}
+        >
           <button
             type="button"
             class="small-button"
@@ -670,7 +788,8 @@
                 "darkness",
               )}
           >
-            <Sun size={16} aria-hidden="true" /> Lighter
+            <Sun size={16} aria-hidden="true" />
+            {i18n.m.settings.printerAdjust.lighter}
           </button>
           <button
             type="button"
@@ -683,12 +802,12 @@
                 "darkness",
               )}
           >
-            <Moon size={16} aria-hidden="true" /> Darker
+            <Moon size={16} aria-hidden="true" />
+            {i18n.m.settings.printerAdjust.darker}
           </button>
         </div>
         <p class="muted">
-          Not sure which is best? A darkness sweep prints 5 labels, each a
-          little darker than the last, with its number on it.
+          {i18n.m.settings.printerAdjust.notSureWhichIsBestA}
         </p>
         <div class="buttons">
           <button
@@ -699,15 +818,21 @@
               void act(
                 "dark",
                 "DarknessSweep",
-                "Five labels are on their way. Rub each one with a wet thumb, then save the number that is sharpest without smudging.",
+                i18n.m.settings.printerAdjust.fiveLabelsAreOnTheirWay,
               )}
           >
             <PrinterIcon size={16} aria-hidden="true" />
-            {busy === "DarknessSweep" ? "Sending…" : "Print darkness sweep"}
+            {busy === "DarknessSweep"
+              ? i18n.m.settings.printerAdjust.sending
+              : i18n.m.settings.printerAdjust.printDarknessSweep}
           </button>
         </div>
         {#if sweep.length > 0}
-          <div class="buttons" role="group" aria-label="Save the best darkness">
+          <div
+            class="buttons"
+            role="group"
+            aria-label={i18n.m.settings.printerAdjust.saveTheBestDarkness}
+          >
             {#each sweep as level (level)}
               <button
                 type="button"
@@ -715,26 +840,26 @@
                 disabled={!!busy}
                 onclick={() => void saveDarkness(level, savedSpeed, "darkness")}
               >
-                Save {level}
+                {i18n.t(i18n.m.settings.printerAdjust.save, { level })}
               </button>
             {/each}
           </div>
         {/if}
         <form class="speed" onsubmit={saveSpeed}>
           <label>
-            Speed in inches a second, 1 to 12
+            {i18n.m.settings.printerAdjust.speedInInchesASecond1}
             <input
               type="number"
               min="1"
               max="12"
               inputmode="numeric"
-              placeholder="The printer's own"
+              placeholder={i18n.m.settings.printerAdjust.thePrintersOwn2}
               bind:value={speed}
             />
           </label>
           <div class="buttons">
             <button type="submit" class="secondary" disabled={!!busy}>
-              Save the speed
+              {i18n.m.settings.printerAdjust.saveTheSpeed}
             </button>
           </div>
         </form>
@@ -743,15 +868,18 @@
 
       <section class="card stack sample" aria-labelledby="adjust-sample">
         <h2 id="adjust-sample">
-          <span class="part" aria-hidden="true">5</span> Print a sample
+          <span class="part" aria-hidden="true">5</span>
+          {i18n.m.settings.printerAdjust.printASample}
         </h2>
         <p class="muted">
           {printer.loadedStock
-            ? `Samples are drawn to fit ${printer.loadedStock.name}. The best fit is chosen for you.`
-            : "Samples are the size saved under Labels, as no roll is chosen."}
+            ? i18n.t(i18n.m.settings.printerAdjust.samplesAreDrawnToFitThe, {
+                name: printer.loadedStock.name,
+              })
+            : i18n.m.settings.printerAdjust.samplesAreTheSizeSavedUnder}
         </p>
         <label>
-          Kind of label
+          {i18n.m.settings.printerAdjust.kindOfLabel}
           <select
             value={sample?.kind}
             onchange={(e) =>
@@ -771,54 +899,62 @@
               void print(
                 "sample",
                 sample!.kind,
-                "The sample is on its way to the printer.",
+                i18n.m.settings.printerAdjust.theSampleIsOnItsWay,
               )}
           >
             <PrinterIcon size={16} aria-hidden="true" />
-            {busy === "sample" ? "Sending…" : "Print sample"}
+            {busy === "sample"
+              ? i18n.m.settings.printerAdjust.sending
+              : i18n.m.settings.printerAdjust.printSample}
           </button>
         </div>
         {@render note("sample")}
       </section>
 
       <details class="card more">
-        <summary><h2>More printer controls</h2></summary>
+        <summary>
+          <h2>{i18n.m.settings.printerAdjust.morePrinterControls}</h2>
+        </summary>
         <div class="stack">
           <form class="stack" onsubmit={saveHardware}>
             <div class="field-grid">
               <label>
-                Print method
+                {i18n.m.settings.printerAdjust.printMethod}
                 <select bind:value={hardware.printMethod}>
-                  <option value="">Leave the printer's own setting</option>
+                  <option value="">
+                    {i18n.m.settings.printerAdjust.leaveThePrintersOwnSetting}
+                  </option>
                   {#each Object.entries(printMethodLabels) as [value, text] (value)}
                     <option {value}>{text}</option>
                   {/each}
                 </select>
               </label>
               <label>
-                How it finds each label
+                {i18n.m.settings.printerAdjust.howItFindsEachLabel}
                 <select bind:value={hardware.mediaType}>
-                  <option value="">Leave the printer's own setting</option>
+                  <option value="">
+                    {i18n.m.settings.printerAdjust.leaveThePrintersOwnSetting}
+                  </option>
                   {#each Object.entries(mediaTypeLabels) as [value, text] (value)}
                     <option {value}>{text}</option>
                   {/each}
                 </select>
               </label>
               <label>
-                Gap or mark size (mm)
+                {i18n.m.settings.labelRolls.gapOrMarkSizeMm}
                 <input
                   type="number"
                   step="0.5"
                   min="0"
                   max="25"
-                  placeholder="The printer's own"
+                  placeholder={i18n.m.settings.printerAdjust.thePrintersOwn2}
                   bind:value={hardware.gapMm}
                 />
               </label>
             </div>
             <div class="buttons">
               <button type="submit" class="secondary" disabled={!!busy}>
-                Save printer settings
+                {i18n.m.settings.printerAdjust.savePrinterSettings}
               </button>
             </div>
           </form>
@@ -832,10 +968,11 @@
                   void act(
                     "more",
                     "CancelQueue",
-                    "The labels waiting in the printer have been cleared.",
+                    i18n.m.settings.printerAdjust.theLabelsWaitingInThePrinter,
                   )}
               >
-                <CircleX size={16} aria-hidden="true" /> Clear the print queue
+                <CircleX size={16} aria-hidden="true" />
+                {i18n.m.settings.printerAdjust.clearThePrintQueue}
               </button>
               <button
                 type="button"
@@ -845,11 +982,12 @@
                   void act(
                     "more",
                     "SaveDefaults",
-                    "The printer will keep these settings after it's switched off.",
+                    i18n.m.settings.printerAdjust
+                      .thePrinterWillKeepTheseSettings,
                   )}
               >
-                <HardDrive size={16} aria-hidden="true" /> Save settings to the printer's
-                memory
+                <HardDrive size={16} aria-hidden="true" />
+                {i18n.m.settings.printerAdjust.saveSettingsToThePrintersMemory}
               </button>
             {/if}
             <button
@@ -860,10 +998,11 @@
                 void act(
                   "more",
                   "PrintConfig",
-                  "The printer is printing a list of its own settings.",
+                  i18n.m.settings.printerAdjust.thePrinterIsPrintingAList,
                 )}
             >
-              <FileText size={16} aria-hidden="true" /> Print printer configuration
+              <FileText size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.printPrinterConfiguration}
             </button>
             <button
               type="button"
@@ -871,7 +1010,8 @@
               disabled={!!busy}
               onclick={remove}
             >
-              <Trash2 size={16} aria-hidden="true" /> Remove this printer
+              <Trash2 size={16} aria-hidden="true" />
+              {i18n.m.settings.printerAdjust.removeThisPrinter}
             </button>
           </div>
           {@render note("more")}
@@ -880,23 +1020,20 @@
     </div>
   {:else if loaded}
     <p class="muted">
-      This printer isn't here any more. It may have been removed on another
-      device.
+      {i18n.m.settings.printerAdjust.thisPrinterIsntHereAnyMore}
     </p>
     <button type="button" class="link-button" onclick={onPrinters}>
-      <ArrowRight size={16} aria-hidden="true" /> Go to Printers
+      <ArrowRight size={16} aria-hidden="true" />
+      {i18n.m.settings.printerAdjust.goToPrinters}
     </button>
   {/if}
 
-  <button class="back mobile-only" onclick={onPrinters}>Back</button>
+  <button class="back mobile-only" onclick={onPrinters}>
+    {i18n.m.common.back}
+  </button>
 </main>
 
 <style>
-  .title {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-  }
-
   .adjust-grid {
     display: grid;
     gap: 1rem;
@@ -979,7 +1116,7 @@
 
   .number-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     gap: 0.75rem;
     align-items: end;
   }

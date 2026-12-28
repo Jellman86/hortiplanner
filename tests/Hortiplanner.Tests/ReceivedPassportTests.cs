@@ -44,7 +44,7 @@ public sealed class ReceivedPassportTests(PostgresFixture database)
         return new Scene(nursery, supplier, started.GetProperty("batchId").GetGuid(), started.GetProperty("containerId").GetGuid());
     }
 
-    private static object Passport(Scene scene, string partA = "Lavandula angustifolia", string partB = "12345", string? partC = "LOT-77", string partD = "NL", string? partE = null, DateOnly? receivedOn = null) => new
+    private static object Passport(Scene scene, string partA = "Lavandula angustifolia", string partB = "12345", string? partC = "LOT-77", string partD = "NL", string? partE = null, DateOnly? receivedOn = null, bool copiedFromLabelConfirmed = true) => new
     {
         batchId = scene.Batch,
         supplierId = scene.Supplier,
@@ -54,6 +54,7 @@ public sealed class ReceivedPassportTests(PostgresFixture database)
         partC,
         partD,
         partE,
+        copiedFromLabelConfirmed,
     };
 
     private static Task<JsonElement> ListAsync(Scene scene) =>

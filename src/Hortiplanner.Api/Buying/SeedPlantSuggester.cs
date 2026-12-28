@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -527,15 +528,15 @@ internal static partial class SeedPlantSuggester
         return VatBand.Standard;
     }
 
-    [GeneratedRegex(@"^(?<common>.+?)\s+['\u2018\u201C""](?<variety>[^'\u2019\u201D""]{2,80})['\u2019\u201D""](?:\s+(?<rest>.+))?$", RegexOptions.CultureInvariant, 500)]
+    [GeneratedRegex(@"^(?<common>.+?)\s+['\u2018\u201C""](?<variety>[^'\u2019\u201D""]{2,80})['\u2019\u201D""](?:\s+(?<rest>.+))?$", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex QuotedVarietyRegex();
 
-    [GeneratedRegex(@"^(?<left>[^-,:]{2,50}?)(?:\s+-\s+|,\s+|:\s+)(?<right>.{2,80})$", RegexOptions.CultureInvariant, 500)]
+    [GeneratedRegex(@"^(?<left>[^-,:]{2,50}?)(?:\s+-\s+|,\s+|:\s+)(?<right>.{2,80})$", RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex SeparatorSplitRegex();
 
-    [GeneratedRegex(@"\b(?<cat>ornamental\s+grass|perennial|biennial|annual|climber|climbing|shrub|tree|bulb|grass|alpine|vegetable|veg|herb|fruit)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 500)]
+    [GeneratedRegex(@"\b(?<cat>ornamental\s+grass|perennial|biennial|annual|climber|climbing|shrub|tree|bulb|grass|alpine|vegetable|veg|herb|fruit)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex CategoryCueRegex();
 
-    [GeneratedRegex(@"\b(?:sweet\s+pea|clary\s+sage|ornamental)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 500)]
+    [GeneratedRegex(@"\b(?:sweet\s+pea|clary\s+sage|ornamental)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TextPattern.TimeLimit)]
     private static partial Regex OrnamentalSalviaOrSweetPeaRegex();
 }

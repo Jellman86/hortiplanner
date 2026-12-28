@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
@@ -9,7 +10,7 @@ namespace Hortiplanner.Api.Buying;
 /// </summary>
 internal static partial class InvoiceTable
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
     private const int MostLines = 200;
     private const int MostLabelWords = 5;
 

@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Hortiplanner.Api.Operations;
 
 namespace Hortiplanner.Api.Buying;
 
 /// <summary>Reads amounts of money, quantities and percentages as invoices print them.</summary>
 internal static partial class InvoiceAmounts
 {
-    private const int MatchTimeout = 500;
+    private const int MatchTimeout = TextPattern.TimeLimit;
 
     /// <summary>No invoice line or total comes near ten million pounds: anything bigger is a misreading, and refused.</summary>
     private const decimal Largest = 10_000_000m;

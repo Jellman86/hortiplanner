@@ -1,8 +1,10 @@
 <script lang="ts">
   import { api } from "../../api/client";
   import { findTrays } from "../../lib/findTray";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import { pathWords } from "../../lib/places";
   import { rememberContainers, rememberedContainers } from "../../lib/offline";
+  import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
   import { stageLabel } from "../../lib/production";
   import { lineAmount } from "../../lib/sowing";
   import type { Schemas } from "../../lib/types";
@@ -15,6 +17,7 @@
   let containers = $state<Schemas["ContainerResponse"][]>(
     rememberedContainers(),
   );
+  let fromDevice = $state(false);
   let fetched = false;
 
   const mostShown = 20;
@@ -30,17 +33,22 @@
     fetched = true;
 
     try {
-      const { data } = await api.GET("/api/containers/active");
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/containers/active", { signal }),
+      );
 
-      if (data) {
+      if (response.ok && data) {
         containers = data;
         rememberContainers(data);
+        fromDevice = false;
       } else {
         fetched = false;
+        fromDevice = true;
       }
     } catch {
       // No signal: the remembered trays will do, and the next look tries again.
       fetched = false;
+      fromDevice = true;
     }
   }
 
@@ -50,12 +58,12 @@
         (line) =>
           `${lineAmount(line)} ${plantName(line.commonName, line.variety)}`,
       )
-      .join(", ") || "Empty";
+      .join(", ") || i18n.m.home.lookup.emptyContainer;
 </script>
 
 <div class="find-tray stack tight">
   <label>
-    No label? Find a tray
+    {i18n.m.home.lookup.findTrayLabel}
     <input
       type="search"
       bind:value={query}
@@ -69,15 +77,20 @@
         );
       }}
       autocomplete="off"
-      placeholder="Plant, place or code"
+      placeholder={i18n.m.home.lookup.findTrayPlaceholder}
     />
   </label>
 
   {#if query.trim()}
+    {#if fromDevice}
+      <p class="muted" role="status">
+        {i18n.m.home.lookup.fromDeviceNotice}
+      </p>
+    {/if}
     {#if found.length === 0}
-      <p class="muted">No tray with plants matches that.</p>
+      <p class="muted">{i18n.m.home.lookup.findTrayEmpty}</p>
     {:else}
-      <ul class="place-tree" aria-label="Trays found">
+      <ul class="place-tree" aria-label={i18n.m.home.lookup.traysFoundAria}>
         {#each shown as container (container.id)}
           <li>
             <button
@@ -89,7 +102,7 @@
                 <em>
                   {container.labelCode} · {container.locationName
                     ? pathWords(container.locationName)
-                    : "No place recorded"}{container.stage
+                    : i18n.m.home.lookup.noPlaceRecorded}{container.stage
                     ? ` · ${stageLabel(container.stage)}`
                     : ""}
                 </em>
@@ -100,8 +113,10 @@
       </ul>
       {#if found.length > shown.length}
         <p class="muted">
-          Showing the first {shown.length} of {found.length}. Type more to
-          narrow it down.
+          {i18n.t(i18n.m.home.lookup.showingFirst, {
+            shown: formatNumber(shown.length, i18n.locale),
+            total: formatNumber(found.length, i18n.locale),
+          })}
         </p>
       {/if}
     {/if}

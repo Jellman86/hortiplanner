@@ -3,13 +3,11 @@ import {
   axisMoney,
   buildLedgerSeries,
   defaultVatMode,
+  moneyExportRange,
   niceMoneyTicks,
   periodSummaryLabel,
-  placeMilestonePills,
   signedMoney,
   summaryOwed,
-  unpaidBillsLabel,
-  unpaidInvoicesLabel,
   vatModeSentence,
   type MoneySummaryInput,
 } from "./money";
@@ -282,14 +280,6 @@ describe("money seasonal ledger helpers", () => {
   });
 
   it("formats singular and plural counts, signed money, ticks, and VAT sentences without em dashes", () => {
-    expect(unpaidBillsLabel(0)).toBe("No unpaid supplier bills");
-    expect(unpaidBillsLabel(1)).toBe("1 unpaid supplier bill");
-    expect(unpaidBillsLabel(3)).toBe("3 unpaid supplier bills");
-
-    expect(unpaidInvoicesLabel(0)).toBe("No unpaid customer invoices");
-    expect(unpaidInvoicesLabel(1)).toBe("1 unpaid customer invoice");
-    expect(unpaidInvoicesLabel(4)).toBe("4 unpaid customer invoices");
-
     expect(signedMoney(120)).toBe("+£120.00");
     expect(signedMoney(-45.5)).toBe("-£45.50");
     expect(signedMoney(0)).toBe("£0.00");
@@ -301,6 +291,7 @@ describe("money seasonal ledger helpers", () => {
     expect(niceMoneyTicks(-350, 520)).toContain(0);
 
     expect(periodSummaryLabel("12m")).toBe("In the last 12 months");
+    expect(periodSummaryLabel("tax-year")).toBe("In this tax year");
     expect(periodSummaryLabel("year")).toBe("In this calendar year");
     expect(periodSummaryLabel("all")).toBe("Across all recorded months");
 
@@ -313,71 +304,84 @@ describe("money seasonal ledger helpers", () => {
     }
   });
 
-  it("places adjacent trough and break-even pills without overlapping or clipping", () => {
-    const bounds = { left: 56, right: 600, top: 6, bottom: 240 };
-    const placed = placeMilestonePills(bounds, [
-      {
-        id: "trough",
-        anchorX: 120,
-        anchorY: 180,
-        width: 136,
-        height: 26,
-        preferBelow: true,
-      },
-      { id: "breakEven", anchorX: 145, anchorY: 135, width: 136, height: 26 },
-    ]);
+  it("computes UK tax-year (6 April to 5 April) and quarter export ranges accurately across boundaries", () => {
+    const beforeBoundary = new Date(2027, 3, 5); // 5 April 2027 -> still 2026/27 tax year
+    expect(moneyExportRange("this-tax-year", beforeBoundary)).toEqual({
+      from: "2026-04-06",
+      to: "2027-04-05",
+      href: "/api/money/export.csv?from=2026-04-06&to=2027-04-05",
+    });
 
-    expect(placed).toHaveLength(2);
-    const [a, b] = placed;
-    for (const box of placed) {
-      expect(box.x).toBeGreaterThanOrEqual(bounds.left);
-      expect(box.x + box.width).toBeLessThanOrEqual(bounds.right);
-      expect(box.y).toBeGreaterThanOrEqual(bounds.top);
-      expect(box.y + box.height).toBeLessThanOrEqual(bounds.bottom);
-    }
+    const onBoundary = new Date(2027, 3, 6); // 6 April 2027 -> new 2027/28 tax year
+    expect(moneyExportRange("this-tax-year", onBoundary)).toEqual({
+      from: "2027-04-06",
+      to: "2028-04-05",
+      href: "/api/money/export.csv?from=2027-04-06&to=2028-04-05",
+    });
+    expect(moneyExportRange("last-tax-year", onBoundary)).toEqual({
+      from: "2026-04-06",
+      to: "2027-04-05",
+      href: "/api/money/export.csv?from=2026-04-06&to=2027-04-05",
+    });
 
-    const overlaps =
-      a.x < b.x + b.width &&
-      a.x + a.width > b.x &&
-      a.y < b.y + b.height &&
-      a.y + a.height > b.y;
-    expect(overlaps).toBe(false);
+    const inJan = new Date(2027, 0, 15); // Jan 2027 -> last quarter is Q4 2026
+    expect(moneyExportRange("last-quarter", inJan)).toEqual({
+      from: "2026-10-01",
+      to: "2026-12-31",
+      href: "/api/money/export.csv?from=2026-10-01&to=2026-12-31",
+    });
+
+    const series = buildLedgerSeries(
+      sampleSummary,
+      "tax-year",
+      "ex",
+      new Date(2026, 4, 10),
+    );
+    expect(series.rows.map((row) => row.month)).toEqual(["2026-04", "2026-05"]);
   });
 
-  it("clamps milestone pills inside narrow 300px SVG plot bounds without clipping or overlap", () => {
-    const bounds = { left: 50, right: 288, top: 6, bottom: 240 };
-    const placed = placeMilestonePills(bounds, [
-      {
-        id: "trough",
-        anchorX: 70,
-        anchorY: 190,
-        width: 150,
-        height: 24,
-        preferBelow: true,
-      },
-      {
-        id: "breakEven",
-        anchorX: 275,
-        anchorY: 110,
-        width: 150,
-        height: 24,
-      },
-    ]);
+  it("switches This tax year on 6 April (not 1 April) and uses server-split April figures while leaving calendar views unchanged", () => {
+    const summaryBeforeFlip = {
+      months: [
+        { month: "2026-04", income: 100, spending: 0 },
+        { month: "2027-04", income: 700, spending: 115 },
+      ],
+      taxYearStart: "2026-04-06",
+      taxYearEnd: "2027-04-05",
+      taxYearMonths: [
+        { month: "2026-04", income: 100, spending: 0 },
+        { month: "2027-04", income: 200, spending: 40 },
+      ],
+    };
+    const summaryAfterFlip = {
+      months: summaryBeforeFlip.months,
+      taxYearStart: "2027-04-06",
+      taxYearEnd: "2028-04-05",
+      taxYearMonths: [{ month: "2027-04", income: 500, spending: 75 }],
+    };
 
-    expect(placed).toHaveLength(2);
-    for (const box of placed) {
-      expect(box.x).toBeGreaterThanOrEqual(bounds.left);
-      expect(box.x + box.width).toBeLessThanOrEqual(bounds.right);
-      expect(box.y).toBeGreaterThanOrEqual(bounds.top);
-      expect(box.y + box.height).toBeLessThanOrEqual(bounds.bottom);
+    for (const day of [new Date(2027, 3, 3), new Date(2027, 3, 5)]) {
+      const tax = buildLedgerSeries(summaryBeforeFlip, "tax-year", "inc", day);
+      expect(tax.totalIncome).toBe(300);
+      expect(tax.totalSpending).toBe(40);
+      expect(tax.rows[0].month).toBe("2026-04");
+      expect(tax.rows[tax.rows.length - 1].month).toBe("2027-04");
     }
 
-    const [a, b] = placed;
-    const overlaps =
-      a.x < b.x + b.width &&
-      a.x + a.width > b.x &&
-      a.y < b.y + b.height &&
-      a.y + a.height > b.y;
-    expect(overlaps).toBe(false);
+    for (const day of [new Date(2027, 3, 6), new Date(2027, 4, 10)]) {
+      const tax = buildLedgerSeries(summaryAfterFlip, "tax-year", "inc", day);
+      expect(tax.totalIncome).toBe(500);
+      expect(tax.totalSpending).toBe(75);
+      expect(tax.rows[0].month).toBe("2027-04");
+    }
+
+    const cal = buildLedgerSeries(
+      summaryAfterFlip,
+      "year",
+      "inc",
+      new Date(2027, 3, 6),
+    );
+    expect(cal.totalIncome).toBe(700);
+    expect(cal.totalSpending).toBe(115);
   });
 });

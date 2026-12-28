@@ -6,6 +6,7 @@ import {
   hideTooltip,
   HOVER_DELAY_MS,
   isTooltipOpenFor,
+  notePress,
   showTooltip,
   toggleTooltip,
   tooltip,
@@ -192,6 +193,30 @@ describe("computeTooltipPosition", () => {
     expect(pos.top).toBe(128);
   });
 
+  it("sits beside a button in the closed sidebar, and goes above or below where there's no room", () => {
+    const anchor = {
+      top: 200,
+      left: 12,
+      right: 56,
+      bottom: 240,
+      width: 44,
+      height: 40,
+    };
+    const size = {
+      anchor,
+      tooltipWidth: 280,
+      tooltipHeight: 80,
+      viewportHeight: 900,
+      side: "right" as const,
+    };
+
+    const beside = computeTooltipPosition({ ...size, viewportWidth: 1280 });
+    expect(beside).toEqual({ left: 64, top: 180, placement: "right" });
+
+    const narrow = computeTooltipPosition({ ...size, viewportWidth: 320 });
+    expect(narrow.placement).toBe("top");
+  });
+
   it("clamps topbar trigger tooltips below the fixed top bar", () => {
     const pos = computeTooltipPosition({
       anchor: {
@@ -261,6 +286,7 @@ describe("tooltip state and action", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     hideTooltip();
+    notePress("key");
   });
 
   afterEach(() => {
@@ -345,7 +371,11 @@ describe("tooltip state and action", () => {
     el.dispatch("focusin");
     expect(tooltipState.open).toBe(false);
 
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(500);
+    el.dispatch("focusin");
+    expect(tooltipState.open).toBe(false);
+
+    notePress("key");
     el.dispatch("focusin");
     expect(tooltipState.open).toBe(true);
 
@@ -361,6 +391,51 @@ describe("tooltip state and action", () => {
     action.destroy?.();
     expect(tooltipState.open).toBe(false);
     expect(el.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("stays shut when a tap moves focus late, or on to another button, until a key is pressed", () => {
+    const tapped = makeMockElement();
+    const next = makeMockElement();
+    const actions = [
+      tooltip(tapped, "About the button that was tapped."),
+      tooltip(next, "About the button focus moved to."),
+    ];
+
+    // On Android the focus can follow the tap by several moments.
+    tapped.dispatch("pointerdown", { pointerType: "touch" });
+    vi.advanceTimersByTime(300);
+    tapped.dispatch("focusin");
+    expect(tooltipState.open).toBe(false);
+
+    // Cancel gives focus back to the button that opened the form.
+    next.dispatch("focusin");
+    expect(tooltipState.open).toBe(false);
+
+    notePress("key");
+    next.dispatch("focusin");
+    expect(tooltipState.open).toBe(true);
+    actions.forEach((action) => action.destroy?.());
+  });
+
+  it("gives a picture-only button's name first, and forgets it when the tip closes", () => {
+    const el = makeMockElement();
+    const action = tooltip(el, {
+      text: "Check the seed packets.",
+      name: "Seed store",
+      side: "right",
+    });
+
+    el.dispatch("focusin");
+    expect(tooltipState.name).toBe("Seed store");
+    expect(tooltipState.side).toBe("right");
+
+    action.update?.("Check the seed packets.");
+    expect(tooltipState.name).toBe("");
+    expect(tooltipState.side).toBeNull();
+
+    hideTooltip();
+    expect(tooltipState.name).toBe("");
+    action.destroy?.();
   });
 
   it("toggles tap tooltips open and closed, switches between triggers, and dismisses outside clicks", () => {

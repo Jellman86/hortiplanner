@@ -1,5 +1,7 @@
 # Seed stock with pictures and boxes
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 Seed stock lists packets with no pictures, three rows of buttons each, and nowhere to say which box a packet is in. Staff should be able to recognise a packet at a glance, see where it is kept and sow from it.

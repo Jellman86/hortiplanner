@@ -1,4 +1,5 @@
 import type { Schemas } from "./types";
+import { i18n } from "./i18n";
 import { money, plantName } from "./work";
 
 // The words of Figures, What the plants cost and made. Every figure that counts is with VAT while the nursery
@@ -12,12 +13,27 @@ type Pair = Schemas["MoneyPair"];
 type Counts = Schemas["VatCounts"];
 
 export const startedChoices: { value: StartedIn; label: string }[] = [
-  { value: "ThisYear", label: "Started this year" },
-  { value: "LastYear", label: "Started last year" },
-  { value: "All", label: "All of them" },
+  {
+    value: "ThisYear",
+    get label() {
+      return i18n.m.money.moneyFigures.startedThisYear;
+    },
+  },
+  {
+    value: "LastYear",
+    get label() {
+      return i18n.m.money.moneyFigures.startedLastYear;
+    },
+  },
+  {
+    value: "All",
+    get label() {
+      return i18n.m.money.moneyFigures.allOfThem;
+    },
+  },
 ];
 
-export const notKnownYet = "Not known yet";
+export const notKnownYet = () => i18n.m.money.moneyFigures.notKnownYet;
 
 /** The figure that counts, as a number. */
 export function counting(pair: Pair, counts: Counts): number {
@@ -35,7 +51,13 @@ export function comparedWords(pair: Pair, counts: Counts): string {
     return "";
   }
 
-  return `${money(compared(pair, counts))} ${counts === "BeforeVat" ? "with VAT" : "before VAT"}`;
+  return counts === "BeforeVat"
+    ? i18n.t(i18n.m.money.moneyFigures.withVat, {
+        pair: money(compared(pair, counts)),
+      })
+    : i18n.t(i18n.m.money.moneyFigures.beforeVat, {
+        pair: money(compared(pair, counts)),
+      });
 }
 
 /** The two cost columns, the one that counts first. */
@@ -52,43 +74,40 @@ export function costCell(
   side: "withVat" | "beforeVat",
 ): string {
   if (!cost) {
-    return notKnownYet;
+    return notKnownYet();
   }
 
   const amount = money(Number(cost[side]));
-  return complete ? amount : `${amount} so far`;
+  return complete
+    ? amount
+    : i18n.t(i18n.m.money.moneyFigures.soFar, { amount });
 }
 
 /** A cell of a figure that counts, or "Not known yet". */
 export function figureCell(pair: Pair | null, counts: Counts): string {
-  return pair ? money(counting(pair, counts)) : notKnownYet;
+  return pair ? money(counting(pair, counts)) : notKnownYet();
 }
 
 /** The amber notice while batches have no answer. */
 export function unansweredSentence(count: number): string {
-  return count === 1
-    ? "1 batch has no cost yet, so the figures for its plant are incomplete."
-    : `${count} batches have no cost yet, so the figures for their plants are incomplete.`;
+  return i18n.plural(i18n.m.money.moneyFigures.batchesHaveNoCostYetSo, count);
 }
 
 /** Said beneath the amber notice: what was spent and made so far leaves the unanswered batches out. */
-export const soFarNote =
-  "What was spent and made so far counts only the batches that have a cost.";
+export const soFarNote = () => i18n.m.money.moneyFigures.whatWasSpentAndMadeSo;
 
 /** The muted note about batches nobody knows the cost of. */
 export function notKnownSentence(count: number): string {
-  return count === 1
-    ? "1 batch is left out of the cost and profit because nobody knows what it cost. What it took is still counted."
-    : `${count} batches are left out of the cost and profit because nobody knows what they cost. What they took is still counted.`;
+  return i18n.plural(i18n.m.money.moneyFigures.batchesAreLeftOutOfThe, count);
 }
 
 /** Said when no batch was started in the time chosen and nothing was sold. */
 export function emptySentence(started: StartedIn): string {
   return started === "ThisYear"
-    ? "No batches have been started this year yet."
+    ? i18n.m.money.moneyFigures.noBatchesHaveBeenStartedThis
     : started === "LastYear"
-      ? "No batches were started last year."
-      : "Nothing has a cost or a sale recorded yet.";
+      ? i18n.m.money.moneyFigures.noBatchesWereStartedLastYear
+      : i18n.m.money.moneyFigures.nothingHasACostOrA;
 }
 
 /**
@@ -101,24 +120,25 @@ export function tillSentence(
 ): string {
   const taken = money(Number(till.taken));
   const trays = money(Number(till.fromTrays.withVat));
-  return started === "ThisYear"
-    ? `The till took ${taken} this year. Sales recorded from trays came to ${trays} in the same time.`
-    : started === "LastYear"
-      ? `The till took ${taken} last year. Sales recorded from trays came to ${trays} in the same time.`
-      : `The till has taken ${taken} altogether, and sales recorded from trays have come to ${trays}.`;
+  return i18n.t(i18n.m.money.moneyFigures.till[started], { taken, trays });
 }
 
 /** Said on a plant's card when some of its takings came from sales that didn't name a batch. */
 export function unbatchedSentence(plant: PlantMoney, counts: Counts): string {
   return plant.unbatched
-    ? `${money(counting(plant.unbatched, counts))} of these takings is from plants sold without saying which batch, so it's in the plant's takings but not in any batch's.`
+    ? i18n.t(i18n.m.money.moneyFigures.ofTheseTakingsIsFromPlants, {
+        unbatched: money(counting(plant.unbatched, counts)),
+      })
     : "";
 }
 
 /** The same, said with the plant's name, for the note under the table. */
 export function unbatchedNote(plant: PlantMoney, counts: Counts): string {
   return plant.unbatched
-    ? `${money(counting(plant.unbatched, counts))} of the takings for ${plantName(plant.commonName, plant.variety)} is from plants sold without saying which batch, so it's in the plant's takings but not in any batch's.`
+    ? i18n.t(i18n.m.money.moneyFigures.ofTheTakingsForIsFrom, {
+        unbatched: money(counting(plant.unbatched, counts)),
+        commonName: plantName(plant.commonName, plant.variety),
+      })
     : "";
 }
 
@@ -133,7 +153,6 @@ export function tiles(figures: MoneyFigures): {
   compare: string;
 }[] {
   const { totals, counts } = figures;
-  const sofar = totals.complete ? "" : " so far";
   const unknown = (key: string, words: string) => ({
     key,
     amount: "",
@@ -146,39 +165,44 @@ export function tiles(figures: MoneyFigures): {
     {
       key: "taken",
       amount: money(counting(totals.taken, counts)),
-      words: "taken from plants",
+      words: i18n.m.money.moneyFigures.takenFromPlants,
       compare: "",
     },
     totals.spent
       ? {
           key: "spent",
           amount: money(counting(totals.spent, counts)),
-          words: `spent${sofar} on what went into them`,
+          words: totals.complete
+            ? i18n.m.money.moneyFigures.spentOnWhatWentIntoThem
+            : i18n.m.money.moneyFigures.spentSoFarOnWhatWent,
           compare: comparedWords(totals.spent, counts),
         }
-      : unknown(
-          "spent",
-          "What was spent on what went into them isn't known yet.",
-        ),
+      : unknown("spent", i18n.m.money.moneyFigures.whatWasSpentOnWhatWent),
     made === null
-      ? unknown("made", "What was made isn't known yet.")
+      ? unknown("made", i18n.m.money.moneyFigures.whatWasMadeIsntKnownYet)
       : {
           key: "made",
           amount: money(Math.abs(made)),
-          words: made < 0 ? `more spent than taken${sofar}` : `made${sofar}`,
+          words: totals.complete
+            ? made < 0
+              ? i18n.m.money.moneyFigures.moreSpentThanTaken
+              : "made"
+            : made < 0
+              ? i18n.m.money.moneyFigures.moreSpentThanTakenSoFar
+              : i18n.m.money.moneyFigures.madeSoFar,
           // Otherwise it doesn't look like what was taken less what was spent.
           compare:
             Number(figures.unanswered) + Number(figures.notKnown) > 0
-              ? "counting only batches with a known cost"
+              ? i18n.m.money.moneyFigures.countingOnlyBatchesWithAKnown
               : "",
         },
     totals.lost
       ? {
           key: "lost",
           amount: money(counting(totals.lost, counts)),
-          words: "went on plants that were lost",
+          words: i18n.m.money.moneyFigures.wentOnPlantsThatWereLost,
           compare: comparedWords(totals.lost, counts),
         }
-      : unknown("lost", "What went on plants that were lost isn't known yet."),
+      : unknown("lost", i18n.m.money.moneyFigures.whatWentOnPlantsThatWere),
   ];
 }

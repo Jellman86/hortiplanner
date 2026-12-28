@@ -4,24 +4,48 @@
   import PackageOpen from "@lucide/svelte/icons/package-open";
   import Sprout from "@lucide/svelte/icons/sprout";
   import { helpCopy } from "../../lib/helpCopy";
+  import { momentLabel } from "../../lib/dates";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import type { LifecycleBenchCounts } from "../../lib/lifecycleBench";
   import { tooltip } from "../../lib/tooltip.svelte";
 
   let {
-    counts,
+    counts: known,
+    countedAt = null,
+    loading = false,
     showBuying = false,
     onOpenPurchases,
     onOpenSeedStock,
     onOpenGrowing,
     onOpenReady,
   }: {
-    counts: LifecycleBenchCounts;
+    /** Nothing when they couldn't be fetched and this device has none from before. */
+    counts: LifecycleBenchCounts | null;
+    /** When they were counted, if that wasn't just now. */
+    countedAt?: number | null;
+    loading?: boolean;
     showBuying?: boolean;
     onOpenPurchases?: () => void;
     onOpenSeedStock: () => void;
     onOpenGrowing: () => void;
     onOpenReady: () => void;
   } = $props();
+
+  const none: LifecycleBenchCounts = {
+    buyingWaitingCount: 0,
+    loggedInvoiceCount: 0,
+    seedStoreCount: 0,
+    uncertainSeedCount: 0,
+    growingTrayCount: 0,
+    readyTrayCount: 0,
+  };
+  const counts = $derived(known ?? none);
+  /** A dash for a number nobody has, so it can't be read as none. */
+  const shown = (value: number) =>
+    loading ? "…" : known ? formatNumber(value, i18n.locale) : "–";
+
+  /** Every tray with something in it, which is what its list shows. The ready ones are counted on their own tile too. */
+  const liveTrays = $derived(counts.growingTrayCount + counts.readyTrayCount);
 
   const buyingValue = $derived(
     counts.buyingWaitingCount > 0
@@ -30,20 +54,34 @@
   );
   const buyingWords = $derived(
     counts.buyingWaitingCount > 0
-      ? counts.buyingWaitingCount === 1
-        ? "plant line waiting"
-        : "plant lines waiting"
-      : counts.loggedInvoiceCount === 1
-        ? "invoice logged"
-        : "invoices logged",
+      ? i18n.plural(
+          i18n.m.home.benchBar.plantLinesWaiting,
+          counts.buyingWaitingCount,
+        )
+      : i18n.plural(
+          i18n.m.home.benchBar.invoicesLogged,
+          counts.loggedInvoiceCount,
+        ),
   );
 </script>
 
 <section
   class="lifecycle-bench-bar"
   class:three-stages={!showBuying || !onOpenPurchases}
-  aria-label="Nursery stages"
+  aria-label={i18n.m.home.benchBar.regionAria}
+  aria-busy={loading || undefined}
 >
+  {#if !loading && !known}
+    <p class="muted bench-counted">
+      {i18n.m.home.benchBar.numbersNotKnown}
+    </p>
+  {:else if countedAt !== null}
+    <p class="muted bench-counted">
+      {i18n.t(i18n.m.home.benchBar.numbersFrom, {
+        when: momentLabel(new Date(countedAt).toISOString()),
+      })}
+    </p>
+  {/if}
   <div class="bench-stage-grid">
     {#if showBuying && onOpenPurchases}
       <button
@@ -54,10 +92,14 @@
       >
         <span class="bench-stage-top">
           <FileText size={16} aria-hidden="true" />
-          <span class="bench-stage-name">Buying</span>
+          <span class="bench-stage-name">{i18n.m.home.benchBar.buying}</span>
         </span>
-        <strong class="bench-stage-count">{buyingValue}</strong>
-        <span class="bench-stage-sub">{buyingWords}</span>
+        <strong class="bench-stage-count">
+          {shown(buyingValue)}
+        </strong>
+        <span class="bench-stage-sub">
+          {loading ? i18n.m.common.loading : buyingWords}
+        </span>
       </button>
     {/if}
 
@@ -69,19 +111,27 @@
     >
       <span class="bench-stage-top">
         <PackageOpen size={16} aria-hidden="true" />
-        <span class="bench-stage-name">Seed store</span>
+        <span class="bench-stage-name">{i18n.m.home.benchBar.seedStore}</span>
       </span>
-      <strong class="bench-stage-count">{counts.seedStoreCount}</strong>
+      <strong class="bench-stage-count">
+        {shown(counts.seedStoreCount)}
+      </strong>
       <span class="bench-stage-sub">
-        {#if counts.uncertainSeedCount > 0}
-          {counts.seedStoreCount === 1
-            ? "1 packet"
-            : `${counts.seedStoreCount} packets`} · {counts.uncertainSeedCount} to
-          check
+        {#if loading}
+          {i18n.m.common.loading}
+        {:else if counts.uncertainSeedCount > 0}
+          {i18n.plural(
+            i18n.m.home.benchBar.packetsToCheck,
+            counts.seedStoreCount,
+            {
+              uncertain: formatNumber(counts.uncertainSeedCount, i18n.locale),
+            },
+          )}
         {:else}
-          {counts.seedStoreCount === 1
-            ? "packet ready to sow"
-            : "packets ready to sow"}
+          {i18n.plural(
+            i18n.m.home.benchBar.packetsReadyToSow,
+            counts.seedStoreCount,
+          )}
         {/if}
       </span>
     </button>
@@ -94,11 +144,17 @@
     >
       <span class="bench-stage-top">
         <Sprout size={16} aria-hidden="true" />
-        <span class="bench-stage-name">Growing</span>
+        <span class="bench-stage-name">{i18n.m.home.benchBar.growing}</span>
       </span>
-      <strong class="bench-stage-count">{counts.growingTrayCount}</strong>
+      <strong class="bench-stage-count">
+        {shown(liveTrays)}
+      </strong>
       <span class="bench-stage-sub">
-        {counts.growingTrayCount === 1 ? "tray growing" : "trays growing"}
+        {#if loading}
+          {i18n.m.common.loading}
+        {:else}
+          {i18n.plural(i18n.m.home.benchBar.traysGrowing, liveTrays)}
+        {/if}
       </span>
     </button>
 
@@ -110,13 +166,20 @@
     >
       <span class="bench-stage-top">
         <PackageCheck size={16} aria-hidden="true" />
-        <span class="bench-stage-name">Ready</span>
+        <span class="bench-stage-name">{i18n.m.home.benchBar.ready}</span>
       </span>
-      <strong class="bench-stage-count">{counts.readyTrayCount}</strong>
+      <strong class="bench-stage-count">
+        {shown(counts.readyTrayCount)}
+      </strong>
       <span class="bench-stage-sub">
-        {counts.readyTrayCount === 1
-          ? "tray ready to sell"
-          : "trays ready to sell"}
+        {#if loading}
+          {i18n.m.common.loading}
+        {:else}
+          {i18n.plural(
+            i18n.m.home.benchBar.traysReadyToSell,
+            counts.readyTrayCount,
+          )}
+        {/if}
       </span>
     </button>
   </div>
@@ -127,6 +190,11 @@
     width: 100%;
     min-width: 0;
     margin-top: 1rem;
+  }
+
+  .bench-counted {
+    margin: 0 0 0.5rem;
+    font-size: 0.92rem;
   }
 
   .bench-stage-grid {

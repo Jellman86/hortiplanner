@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
+  import { i18n } from "../../lib/i18n";
 
   // The box a label's code goes into, whether a handheld scanner types it or a person does. A scanner ends with Enter.
   let {
@@ -39,7 +40,7 @@
 </script>
 
 <form class="label-code-form" class:beside onsubmit={submit}>
-  <label for="scan-label-input">Scan a label or type its code</label>
+  <label for="scan-label-input">{i18n.m.home.lookup.codeLabel}</label>
   <input
     id="scan-label-input"
     bind:this={input}
@@ -50,17 +51,20 @@
     autocorrect="off"
     spellcheck="false"
     enterkeyhint="go"
-    placeholder={beside ? "C000012" : "Tray or place code"}
+    placeholder={beside
+      ? i18n.m.home.lookup.codePlaceholderShort
+      : i18n.m.home.lookup.codePlaceholderLong}
     aria-invalid={blank || undefined}
     aria-describedby={blank ? "scan-label-hint" : undefined}
   />
   {#if blank}
     <p id="scan-label-hint" class="problem" role="alert">
-      The box is empty. Scan a label, or type the code printed on it, such as
-      C000012 for a tray or P0003 for a place.
+      {i18n.m.home.lookup.codeEmptyAlert}
     </p>
   {/if}
-  <button type="submit" class:secondary={beside}>Open this label</button>
+  <button type="submit" class:secondary={beside}>
+    {i18n.m.home.lookup.openLabelButton}
+  </button>
   {@render more?.()}
 </form>
 

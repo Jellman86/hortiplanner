@@ -1,9 +1,13 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { attempt, type Schemas } from "../../lib/types";
   import { rateHistory } from "../../lib/vatRates";
+  import { i18n } from "../../lib/i18n";
 
   // The VAT rates, under Settings, Nursery details. A change is used from today: invoices already issued keep the
   // rate they were worked out with.
@@ -11,6 +15,11 @@
 
   type Rates = Schemas["VatRatesSummary"];
 
+  const notFetched = $derived(
+    i18n.m.settings.vatRatesCard.theVatRatesCouldntBeFetched,
+  );
+
+  const loader = createLoader(() => notFetched);
   let rates = $state<Rates | null>(null);
   let standard = $state("");
   let reduced = $state("");
@@ -21,27 +30,22 @@
   let saveButton = $state<HTMLButtonElement>();
   let question = $state<HTMLDivElement>();
 
-  const notFetched =
-    "The VAT rates couldn't be fetched just now. Please try again in a minute.";
-
-  async function load() {
-    const { data } = await api.GET("/api/settings/vat-rates");
-
-    if (!data) {
-      // Nothing is guessed: without the rates, the card says so rather than showing 20 and 5.
-      problem = notFetched;
-      return;
-    }
-
-    rates = data;
-    standard = String(Number(data.standard));
-    reduced = String(Number(data.reduced));
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const data = expectLoaded(
+          await api.GET("/api/settings/vat-rates"),
+          notFetched,
+        );
+        rates = data;
+        standard = String(Number(data.standard));
+        reduced = String(Number(data.reduced));
+      },
+      { reset },
+    );
   }
 
-  // Also told "" as it starts, which isn't a problem.
-  onMount(() =>
-    attempt(load, (message) => (problem = message ? notFetched : "")),
-  );
+  onMount(() => void load());
 
   const isRate = (text: string) =>
     /^\d{1,3}(\.\d{1,2})?$/.test(text.trim()) && Number(text) <= 100;
@@ -58,11 +62,32 @@
     ].filter((change) => change.from !== change.to);
   });
 
-  const asked = $derived(
-    changes.length === 1
-      ? `Change the ${changes[0].band} rate from ${changes[0].from}% to ${changes[0].to}%? It will be used from today, and nothing already recorded changes.`
-      : `Change the standard rate from ${changes[0]?.from}% to ${changes[0]?.to}% and the reduced rate from ${changes[1]?.from}% to ${changes[1]?.to}%? They will be used from today, and nothing already recorded changes.`,
-  );
+  const asked = $derived.by(() => {
+    const [first, second] = changes;
+
+    if (!first) {
+      return "";
+    }
+
+    if (second) {
+      return i18n.t(i18n.m.settings.vatRatesCard.changeTheStandardRateFromTo, {
+        from: first.from,
+        to: first.to,
+        from2: second.from,
+        to2: second.to,
+      });
+    }
+
+    return first.band === "standard"
+      ? i18n.t(i18n.m.settings.vatRatesCard.changeTheStandardRateFromTo2, {
+          from: first.from,
+          to: first.to,
+        })
+      : i18n.t(i18n.m.settings.vatRatesCard.changeTheReducedRateFromTo, {
+          from: first.from,
+          to: first.to,
+        });
+  });
 
   const history = $derived(rates ? rateHistory(rates.changes) : []);
 
@@ -84,18 +109,17 @@
     }
 
     if (!isRate(standard) || !isRate(reduced)) {
-      problem =
-        "Please put the rate in as a percentage between 0 and 100, such as 20 or 17.5.";
+      problem = i18n.m.settings.vatRatesCard.pleasePutTheRateInAs;
       return;
     }
 
     if (Number(reduced) > Number(standard)) {
-      problem = "The reduced rate can't be higher than the standard rate.";
+      problem = i18n.m.settings.vatRatesCard.theReducedRateCantBeHigher;
       return;
     }
 
     if (changes.length === 0) {
-      saved = "Those are already the rates in use, so nothing has changed.";
+      saved = i18n.m.settings.vatRatesCard.thoseAreAlreadyTheRatesIn;
       return;
     }
 
@@ -122,15 +146,21 @@
           });
 
           if (!response.ok) {
-            problem =
-              "The VAT rates couldn't be saved. Please check them and try again.";
+            problem = i18n.m.settings.vatRatesCard.theVatRatesCouldntBeSaved;
             return;
           }
 
+          const [first] = said;
+          const text = i18n.m.settings.vatRatesCard;
           saved =
-            said.length === 1
-              ? `The ${said[0].band} rate is ${said[0].to}% from today.`
-              : "The new VAT rates are used from today.";
+            said.length > 1
+              ? text.theNewVatRatesAreUsed
+              : i18n.t(
+                  first.band === "standard"
+                    ? text.theStandardRateIsFromToday
+                    : text.theReducedRateIsFromToday,
+                  { to: first.to },
+                );
           await load();
           await backToSave();
         } finally {
@@ -142,14 +172,15 @@
 </script>
 
 <form class="form-card stack" onsubmit={ask}>
-  <h2 class="form-heading">VAT rates</h2>
+  <h2 class="form-heading">{i18n.m.settings.vatRatesCard.vatRates}</h2>
   <p class="muted">
     {vatRegistered
-      ? "These are used to work out the VAT on invoices."
-      : "The nursery isn't registered for VAT, so invoices don't charge it. These rates are kept ready for when it is."}
+      ? i18n.m.settings.vatRatesCard.theseAreUsedToWorkOut
+      : i18n.m.settings.vatRatesCard.theNurseryIsntRegisteredForVat}
   </p>
   <label>
-    Standard rate (%) <input
+    {i18n.m.settings.vatRatesCard.standardRate}
+    <input
       bind:value={standard}
       inputmode="decimal"
       disabled={confirming || !rates}
@@ -157,7 +188,8 @@
     />
   </label>
   <label>
-    Reduced rate (%) <input
+    {i18n.m.settings.vatRatesCard.reducedRate}
+    <input
       bind:value={reduced}
       inputmode="decimal"
       disabled={confirming || !rates}
@@ -165,7 +197,7 @@
     />
   </label>
   <p class="muted">
-    The zero rate is always 0%, so there's nothing to set for it.
+    {i18n.m.settings.vatRatesCard.theZeroRateIsAlways0}
   </p>
 
   {#if confirming}
@@ -181,29 +213,53 @@
       <div class="row">
         <button type="button" disabled={busy} onclick={save}>
           <Check size={18} aria-hidden="true" />
-          {changes.length === 1 ? "Change the rate" : "Change the rates"}
+          {i18n.plural(
+            i18n.m.settings.vatRatesCard.changeTheRates,
+            changes.length,
+          )}
         </button>
         <button type="button" class="secondary" onclick={keep}>
-          {changes.length === 1
-            ? `Keep it at ${changes[0].from}%`
-            : "Keep the rates as they are"}
+          {i18n.plural(
+            i18n.m.settings.vatRatesCard.keepTheRatesAsTheyAre,
+            changes.length,
+            { from: changes[0]?.from ?? "" },
+          )}
         </button>
       </div>
     </div>
   {:else}
     <button type="submit" bind:this={saveButton} disabled={!rates}>
-      <Check size={18} aria-hidden="true" /> Save the VAT rates
+      <Check size={18} aria-hidden="true" />
+      {i18n.m.settings.vatRatesCard.saveTheVatRates}
     </button>
   {/if}
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+  {#if loader.failed}
+    <p class="problem" role="alert">{loader.problem}</p>
+    <div>
+      <button type="button" class="secondary" onclick={() => void load(true)}>
+        <RefreshCw size={16} aria-hidden="true" />
+        {i18n.m.common.tryAgain}
+      </button>
+    </div>
+  {:else}
+    {#if loader.reloadFailed}
+      <p class="problem" role="alert">{loader.problem}</p>
+      <div>
+        <button type="button" class="secondary" onclick={() => void load()}>
+          <RefreshCw size={16} aria-hidden="true" />
+          {i18n.m.common.tryAgain}
+        </button>
+      </div>
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+  {/if}
   <p class="muted">
-    A new rate is used from today. Invoices already issued keep the rate they
-    were worked out with.
+    {i18n.m.settings.vatRatesCard.aNewRateIsUsedFrom}
   </p>
 
   {#if history.length > 0}
-    <h3 class="form-heading">Earlier rates</h3>
+    <h3 class="form-heading">{i18n.m.settings.vatRatesCard.earlierRates}</h3>
     <ul class="plain-list stack tight">
       {#each history as sentence, index (index)}
         <li class="muted">{sentence}</li>

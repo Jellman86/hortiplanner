@@ -17,8 +17,17 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # The server tests now take 18 to 24 minutes on a hosted runner, so 25 cut releases short.
     timeout-minutes: 40
+    # All the server tests together take over half an hour on a hosted runner, so they're split by the first letter of
+    # the test class. The second half is everything the first leaves out, so a new class is always in one of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: first
+            filter: --filter-class
+          - half: second
+            filter: --filter-not-class
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,12 +45,19 @@ jobs:
       - name: Restore, with dependency audit
         run: dotnet restore Hortiplanner.slnx
       - name: Check formatting
+        if: matrix.half == 'first'
         run: dotnet format Hortiplanner.slnx --verify-no-changes --no-restore
       - name: Build, treating warnings and analyser findings as errors
         run: dotnet build Hortiplanner.slnx --configuration Release --no-restore
       - name: Test
-        run: dotnet test --solution Hortiplanner.slnx --configuration Release --no-build
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: |
+          classes=()
+          for letter in A B C D E F G H I J K L; do classes+=("$FILTER" "Hortiplanner.Tests.$letter*"); done
+          dotnet test --solution Hortiplanner.slnx --configuration Release --no-build -- "${classes[@]}"
       - name: Check the API contract is current
+        if: matrix.half == 'first'
         run: |
           dotnet build src/Hortiplanner.Api --configuration Release --no-restore -p:OpenApiGenerateDocumentsOnBuild=true
           git diff --exit-code web/src/api/openapi.json
@@ -104,7 +120,18 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - screens: desk
+            test: npm run e2e -- --project chromium
+          - screens: iphone
+            test: npm run e2e -- --project iphone
+          # Every screen fits phones, tablets and desks.
+          - screens: layout
+            test: npm run e2e:layout && npm run e2e:layout:webkit
     defaults:
       run:
         working-directory: web
@@ -132,11 +159,9 @@ jobs:
       - name: Install the browser
         run: npx playwright install --with-deps chromium webkit
       - name: Test in a real browser
-        run: npm run e2e
-      - name: Check every screen fits phones, tablets and desks
-        run: |
-          npm run e2e:layout
-          npm run e2e:layout:webkit
+        env:
+          TEST: ${{ matrix.test }}
+        run: bash -c "$TEST"
 
   image:
     runs-on: ubuntu-latest

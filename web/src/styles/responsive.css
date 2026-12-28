@@ -63,9 +63,9 @@
     max-width: var(--page-focused);
   }
 
-  /* Nothing here yet: a quiet dashed note the size of its sentence, not a box across the page. */
+  /* Nothing here yet: one calm card pattern across every list, capped to reading measure. */
   .with-sidebar .note-empty {
-    width: fit-content;
+    width: 100%;
     max-width: min(100%, var(--page-focused));
     text-align: start;
   }
@@ -84,8 +84,7 @@
       .link-button,
       .small-button,
       .back,
-      .icon-button,
-      .app-icon-choice
+      .icon-button
     ) {
     align-self: flex-start;
     min-width: 8rem;
@@ -125,7 +124,8 @@
 
   /* On a desk the sidebar and the breadcrumbs lead back from every screen, so none needs a Back button too. A place's
      first page has a trail of one, which isn't shown, and still has the sidebar. */
-  .with-sidebar button.back {
+  .with-sidebar :is(button.back, button.detail-back),
+  .with-sidebar .detail-top:not(:has(> :not(.detail-back))) {
     display: none;
   }
 
@@ -140,7 +140,7 @@
   /* More, if a desk ever lands on it, as a grid of cards rather than a long column repeating the sidebar. */
   .with-sidebar .menu-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     max-width: 64rem;
   }
 
@@ -230,9 +230,10 @@ label.file-link:has(input:disabled):hover {
   opacity: 0;
 }
 
-/* Something that can't be undone, such as voiding: quiet, but in the problem colour. */
+/* Something that can't be undone, such as voiding or Lost: quiet, with a red-tinted edge and red text. */
 button:is(.link-button, .small-button).danger-link:not(:disabled),
 button.secondary.destructive:not(:disabled) {
+  border-color: color-mix(in srgb, var(--problem) 52%, var(--border));
   color: var(--problem);
 }
 
@@ -308,7 +309,7 @@ button.secondary.destructive:hover:not(:disabled) {
 /* Quantity and price can share a row on a focused page, with room for VAT when it applies. */
 @container page (min-width: 35rem) {
   .invoice-line .line-amounts {
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
 
   .invoice-line .field-grid {
@@ -473,8 +474,7 @@ select:not([multiple]) {
 
 /* Settings' own list already uses a column. Let the remaining page decide
    whether two forms fit, and use all of it even when they stack. */
-.with-sidebar .settings-layout .split > *,
-.with-sidebar .settings-layout .app-icon-section {
+.with-sidebar .settings-layout .split > * {
   min-width: 0;
   max-width: none;
 }
@@ -1559,25 +1559,23 @@ main.record-work {
 
 @container page (min-width: 56rem) {
   .place-page {
-    grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
-    /* The actions stand beside the summary and the start of what's here. The summary's row never stretches to fit
-       them: its largest size isn't a size of its content, so the next row takes what's left over. */
-    grid-template-rows: minmax(min-content, 0) auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
+    grid-template-rows: auto auto auto 1fr;
     grid-template-areas:
-      "actions summary"
-      "actions main"
-      "media main"
-      "manage main";
-    column-gap: 1.5rem;
+      "summary actions"
+      "main actions"
+      "main media"
+      "main manage";
+    column-gap: 1.75rem;
   }
 
   /* With nothing growing there's no summary, and what's here starts level with the actions. */
   .place-page:not(:has(> .place-summary)) {
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
-      "actions main"
-      "media main"
-      "manage main";
+      "main actions"
+      "main media"
+      "main manage";
   }
 
   .place-summary {
@@ -1970,7 +1968,7 @@ button.crop-more {
   text-wrap: pretty;
 }
 
-@container place-list (min-width: 28rem) {
+@container place-list (min-width: 36rem) {
   .place-list button.place-row {
     /* Room kept for the photos on every row, so the figures line up down the list. */
     grid-template-columns: minmax(0, 1fr) minmax(0, 13rem) 4.4rem auto;
@@ -2043,7 +2041,7 @@ button.place-row.quiet {
 }
 
 .place-list {
-  max-width: var(--page-focused);
+  max-width: min(100%, 62rem);
 }
 
 /* Keep search and period controls readable beside the wider lists and tables. */
@@ -2119,18 +2117,18 @@ button.place-row.quiet {
   position: absolute;
   top: -0.45rem;
   right: -0.55rem;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding: 0 0.25rem;
+  min-width: min(1.15rem, 20px);
+  height: min(1.15rem, 20px);
+  padding: 0 min(0.25rem, 4px);
   border-radius: 999px;
   background: var(--accent);
   /* A ring in the sidebar's colour keeps the number apart from whatever it sits on, light or dark. */
   box-shadow: 0 0 0 2px var(--sidebar);
   color: var(--on-accent);
   font-family: system-ui, sans-serif;
-  font-size: max(0.7rem, 11px);
+  font-size: clamp(11px, 0.7rem, 13px);
   font-weight: 700;
-  line-height: 1.15rem;
+  line-height: min(1.15rem, 20px);
   text-align: center;
 }
 
@@ -2141,8 +2139,8 @@ button.place-row.quiet {
 }
 
 .topbar-bell .bell-badge {
-  top: 0.2rem;
-  right: 0.15rem;
+  top: min(0.2rem, 3px);
+  right: min(0.15rem, 2px);
   box-shadow: 0 0 0 2px var(--topbar-ring, var(--sidebar));
 }
 
@@ -2389,21 +2387,102 @@ button.place-row.quiet {
 /* The row under a page's heading for the other pages in its place: tabs, plain words that sit on the page's dividing
    line, so they read as places to go and never as buttons that do something, nor as the filters below them. The open
    one is underlined in the accent as well as coloured, so it isn't told by colour alone. */
+.hub-nav-shell {
+  position: relative;
+  max-width: 100%;
+  margin: 0.1rem 0 0.75rem;
+}
+
+.hub-nav-shell::before,
+.hub-nav-shell::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  width: 2.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+}
+
+.hub-nav-shell::before {
+  left: 0;
+  background: linear-gradient(to right, var(--background) 20%, transparent);
+}
+
+.hub-nav-shell::after {
+  right: 0;
+  background: linear-gradient(to left, var(--background) 20%, transparent);
+}
+
+.hub-nav-shell.can-scroll-left::before {
+  opacity: 1;
+}
+
+.hub-nav-shell.can-scroll-right::after {
+  opacity: 1;
+}
+
 .hub-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.4rem;
-  margin: 0.15rem 0 0.9rem;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  gap: 0 1.25rem;
+  margin: 0.1rem 0 0.75rem;
   border-bottom: 1px solid var(--line);
+}
+
+.hub-nav-shell > .hub-nav {
+  margin: 0;
+}
+
+.hub-nav::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .hub-nav-shell {
+    margin: -0.35rem 0 -0.25rem;
+  }
+
+  .hub-nav {
+    margin: -0.35rem 0 -0.25rem;
+  }
+
+  .hub-nav-shell > .hub-nav {
+    margin: 0;
+  }
 }
 
 @media (max-width: 639.98px) {
   .hub-nav {
-    gap: 0 1rem;
+    gap: 0 0.95rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .hub-nav-shell {
+    margin: 0.15rem 0 0.9rem;
+  }
+
+  .hub-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0 1.4rem;
+    margin: 0.15rem 0 0.9rem;
+  }
+
+  .hub-nav-shell > .hub-nav {
+    margin: 0;
   }
 }
 
 .hub-nav button {
+  flex: none;
   gap: 0.4rem;
   min-height: 2.6rem;
   margin-bottom: -1px;
@@ -2414,6 +2493,7 @@ button.place-row.quiet {
   box-shadow: none;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .hub-nav button:hover:not(:disabled) {
@@ -2452,6 +2532,31 @@ button.place-row.quiet {
 .hub-nav.purchase-tabs button {
   flex: none;
   white-space: nowrap;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+/* On a phone the words alone say what each tab is, so all of them fit across the screen with none cut off. */
+@media (max-width: 639.98px) {
+  .hub-nav.tray-tabs,
+  .hub-nav.purchase-tabs {
+    gap: 0 0.25rem;
+  }
+
+  .hub-nav.tray-tabs button,
+  .hub-nav.purchase-tabs button {
+    flex: 1 0 auto;
+    min-width: 2.75rem;
+    padding-inline: 0.25rem;
+    font-size: 0.86rem;
+  }
+
+  .hub-nav.tray-tabs svg,
+  .hub-nav.purchase-tabs svg {
+    display: none;
+  }
 }
 
 @media (min-width: 900px) {
@@ -2569,8 +2674,8 @@ button.place-row.quiet {
   }
 
   .topbar-tools .topbar-bell .bell-badge {
-    top: -0.22rem;
-    right: -0.22rem;
+    top: max(-0.22rem, -4px);
+    right: max(-0.22rem, -4px);
   }
 
   .topbar-search-kbd {
@@ -2945,8 +3050,108 @@ button.place-row.quiet {
     max-width: 56rem;
   }
 }
-@media (max-width: 899.98px) {
-  :root:has(.with-sidebar main.action-frame .transfer) {
+/* Leave room above a floating FormFooter so focusing any field scrolls it clear of the bar. */
+:root:has(.form-footer.sticky) {
+  scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 900px) {
+  :root:has(.form-footer.sticky) {
+    scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 34rem) {
+  :root:has(.form-footer.sticky) {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Small buttons are a full 44px tall to tap on a phone. */
+@media (max-width: 899.98px) {
+  .chips button,
+  .segmented button,
+  .card.recent .row button,
+  .alert-card-footer .alert-card-action,
+  .place-page-main .section-head > button,
+  .place-rename-trigger {
+    min-height: 2.75rem;
+  }
+}
+
+/* At 150-200% text zoom on a phone (em tracks the container's own font size), stack multi-column controls
+   and let pills and quiet buttons wrap rather than overflowing the screen. Lives at the end of the cascade
+   so earlier rules in base.css and shell.css cannot override it. */
+@container page (max-width: 17em) {
+  .segmented,
+  .segmented.two,
+  .segmented.four,
+  .segmented.sowing-choices,
+  .consignment-line,
+  .next-actions,
+  .other-actions,
+  .actions,
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepper-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hub-nav.tray-tabs,
+  .hub-nav.purchase-tabs {
+    flex-wrap: wrap;
+  }
+
+  /* Each fact's name sits above it, so a long answer has the whole line. */
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facts dt {
+    padding: 0.5rem 0 0;
+  }
+
+  .facts dd {
+    padding-top: 0;
+    border-top: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .feature-switch label,
+  .alert-card-head {
+    flex-wrap: wrap;
+  }
+
+  .feature-switch label > span,
+  .alert-card-copy {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .needs-alert-card .alert-card-kicker {
+    flex: 1 1 100%;
+    order: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .pill {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  button.link-button,
+  button.small-button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 17rem) {
+  .stepper-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

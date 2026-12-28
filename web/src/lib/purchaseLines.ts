@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 
 export type PurchaseLineKind = Schemas["PurchaseLineKind"];
@@ -8,6 +9,10 @@ export const purchaseLineKinds: readonly PurchaseLineKind[] = [
   "Plants",
   "Sundries",
 ];
+
+export function purchaseLineKindLabel(kind: PurchaseLineKind): string {
+  return i18n.m.production.purchaseLineKinds[kind];
+}
 
 /** Seed and plants can start batches; sundries such as compost never do. */
 export const startsBatches = (kind: PurchaseLineKind) => kind !== "Sundries";

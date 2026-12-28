@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 // Converts between the JSON the server uses and the binary values browsers need.
 // Written out rather than using the browser's newer helpers, which older iPhones lack.
 
@@ -134,6 +136,6 @@ export async function usePasskey(optionsJson: string) {
 /** Plain words for what went wrong while talking to the phone's passkey system. */
 export function passkeyProblem(error: unknown): string {
   return error instanceof DOMException && error.name === "NotAllowedError"
-    ? "That was cancelled, or the passkey wasn't available. Please try again."
-    : "Something went wrong with the passkey. Please try again.";
+    ? i18n.m.auth.passkeyProblems.cancelled
+    : i18n.m.auth.passkeyProblems.generic;
 }

@@ -7,7 +7,7 @@ import { tick } from "svelte";
 export async function showForm() {
   await tick();
   const form = document.querySelector<HTMLFormElement>("form[data-edit-form]");
-  form?.scrollIntoView({ behavior: "smooth", block: "start" });
+  form?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   form
     ?.querySelector<HTMLInputElement | HTMLSelectElement>(
       "input:not(:disabled), select:not(:disabled)",

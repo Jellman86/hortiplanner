@@ -58,14 +58,60 @@ internal static class EmailContentBuilder
         var alreadyGood = report.Checks.Where(check => string.Equals(check.Status, "Pass", StringComparison.Ordinal)).ToList();
 
         var actionItemCount = requiredTodo.Sum(CountOrOne) + optionalTodo.Sum(CountOrOne);
+        var checklist = ChecklistName(report);
         var subject = actionItemCount == 0
-            ? Cap($"{nursery}: APHA inspection checklist (ready)", MaxSubjectLength)
-            : Cap($"{nursery}: APHA inspection checklist ({Plural(actionItemCount, "item", "items")} to check)", MaxSubjectLength);
+            ? Cap($"{nursery}: {checklist} (checks clear)", MaxSubjectLength)
+            : Cap($"{nursery}: {checklist} ({Plural(actionItemCount, "item", "items")} to check)", MaxSubjectLength);
 
-        var text = BuildInspectionText(nursery, greeting, report.RegistrationNumber, generated, cleanedNote, requiredTodo, optionalTodo, alreadyGood, includeOptionalTidying);
-        var html = BuildInspectionHtml(nursery, greeting, report.RegistrationNumber, generated, cleanedNote, requiredTodo, optionalTodo, alreadyGood, includeOptionalTidying);
+        var text = BuildInspectionText(nursery, greeting, report, generated, cleanedNote, requiredTodo, optionalTodo, alreadyGood, includeOptionalTidying);
+        var html = BuildInspectionHtml(nursery, greeting, report, generated, cleanedNote, requiredTodo, optionalTodo, alreadyGood, includeOptionalTidying);
 
         return new OutgoingEmail(recipients, subject, text, html);
+    }
+
+    public static OutgoingEmail BuildPlantHealthHoldEmail(
+        NurserySettings settings,
+        string trayCode,
+        string? place,
+        string recordedBy,
+        string findings,
+        IReadOnlyList<string> relatedTrays,
+        IReadOnlyList<string> recipients,
+        TimeProvider clock)
+    {
+        var nursery = Clean(settings.NurseryName) ?? "Your nursery";
+        var when = FormatMoment(clock.GetUtcNow(), clock);
+        var where = string.IsNullOrWhiteSpace(place) ? trayCode : $"{trayCode} ({place})";
+        var subject = Cap($"{nursery}: plant health hold recorded on {trayCode}", MaxSubjectLength);
+
+        var text = new StringBuilder();
+        text.AppendLine("Hello,");
+        text.AppendLine();
+        text.AppendLine(CultureInfo.InvariantCulture, $"{recordedBy} put {where} on a plant health hold on {when}.");
+        text.AppendLine(CultureInfo.InvariantCulture, $"What they saw: {findings}");
+        if (relatedTrays.Count > 0)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"Related trays also held: {string.Join(", ", relatedTrays)}.");
+        }
+
+        text.AppendLine();
+        text.AppendLine("Keep these plants isolated. Do not move, sell or treat them without instructions from APHA.");
+        text.AppendLine("Report suspected notifiable pests or diseases straight away to APHA on 0300 1000 313, then record the call details on the tray in Hortiplanner.");
+
+        var html = new StringBuilder();
+        html.Append("<p style=\"margin:0 0 12px;\">Hello,</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;\"><strong>{Encode(recordedBy)}</strong> put <strong>{Encode(where)}</strong> on a plant health hold on {Encode(when)}.</p>");
+        html.Append("<div style=\"margin:0 0 14px;padding:12px 14px;border:1px solid #d9b6b2;border-radius:8px;background:#fdf4f3;\">");
+        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 6px;font-weight:700;color:#a3261b;\">What was seen</p><p style=\"margin:0;\">{Encode(findings)}</p>");
+        html.Append("</div>");
+        if (relatedTrays.Count > 0)
+        {
+            html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;\"><strong>Related trays also held:</strong> {Encode(string.Join(", ", relatedTrays))}.</p>");
+        }
+
+        html.Append("<p style=\"margin:0 0 10px;\">Keep these plants isolated. Do not move, sell or treat them without instructions from APHA.</p>");
+        html.Append("<p style=\"margin:0;\">Report suspected notifiable pests or diseases straight away to APHA on <strong>0300 1000 313</strong>, then record the call details on the tray in Hortiplanner.</p>");
+        return new OutgoingEmail(recipients, subject, text.ToString().TrimEnd(), WrapHtmlLayout(nursery, $"Plant health hold on {trayCode}", html.ToString()));
     }
 
     public static OutgoingEmail BuildAlertDigestEmail(
@@ -79,7 +125,7 @@ internal static class EmailContentBuilder
         var generated = FormatMoment(clock.GetUtcNow(), clock);
         var subject = alerts.Count == 0 && report.ActionNeededCount == 0 && report.AttentionCount == 0
             ? Cap($"{nursery}: Hortiplanner digest (all clear)", MaxSubjectLength)
-            : Cap($"{nursery}: Hortiplanner alerts and inspection digest", MaxSubjectLength);
+            : Cap($"{nursery}: Hortiplanner alerts and {(report.PassportsOn ? "inspection" : "records")} digest", MaxSubjectLength);
 
         var attentionChecks = report.Checks.Where(check => !string.Equals(check.Status, "Pass", StringComparison.Ordinal)).ToList();
         var text = BuildDigestText(nursery, generated, alerts, report, attentionChecks);
@@ -88,10 +134,20 @@ internal static class EmailContentBuilder
         return new OutgoingEmail(recipients, subject, text, html);
     }
 
+    // Without UK plant passports there's no inspection to get ready for, only the nursery's own records to keep straight.
+    private static string ChecklistName(InspectionReadinessEndpoints.InspectionReadinessReport report) =>
+        report.PassportsOn ? "APHA inspection checklist" : "Nursery records checklist";
+
+    private static string ChecklistOpening(InspectionReadinessEndpoints.InspectionReadinessReport report) =>
+        report.PassportsOn ? "Here is the APHA plant health inspection checklist for" : "Here is the nursery records checklist for";
+
+    private static string ToDoHeading(InspectionReadinessEndpoints.InspectionReadinessReport report) =>
+        report.PassportsOn ? "Needs doing before the inspection" : "Needs doing";
+
     private static string BuildInspectionText(
         string nursery,
         string greeting,
-        string? registrationNumber,
+        InspectionReadinessEndpoints.InspectionReadinessReport report,
         string generated,
         string? note,
         List<InspectionReadinessEndpoints.InspectionCheck> requiredTodo,
@@ -102,10 +158,10 @@ internal static class EmailContentBuilder
         var text = new StringBuilder();
         text.AppendLine(greeting);
         text.AppendLine();
-        text.AppendLine(CultureInfo.InvariantCulture, $"Here is the APHA plant health inspection checklist for {nursery}, generated on {generated}.");
-        if (!string.IsNullOrWhiteSpace(registrationNumber))
+        text.AppendLine(CultureInfo.InvariantCulture, $"{ChecklistOpening(report)} {nursery}, generated on {generated}.");
+        if (Clean(report.RegistrationNumber) is { } registrationNumber)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"APHA operator number: {registrationNumber.Trim()}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"APHA operator number: {registrationNumber}");
         }
 
         if (note is not null)
@@ -115,7 +171,7 @@ internal static class EmailContentBuilder
             text.AppendLine(note);
         }
 
-        AppendTextSection(text, "Needs doing before the inspection", requiredTodo, includeItems: true);
+        AppendTextSection(text, ToDoHeading(report), requiredTodo, includeItems: true);
         if (includeOptionalTidying)
         {
             AppendTextSection(text, "Worth tidying up", optionalTodo, includeItems: true);
@@ -128,7 +184,7 @@ internal static class EmailContentBuilder
     private static string BuildInspectionHtml(
         string nursery,
         string greeting,
-        string? registrationNumber,
+        InspectionReadinessEndpoints.InspectionReadinessReport report,
         string generated,
         string? note,
         List<InspectionReadinessEndpoints.InspectionCheck> requiredTodo,
@@ -138,11 +194,11 @@ internal static class EmailContentBuilder
     {
         var html = new StringBuilder();
         html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;\">{Encode(greeting)}</p>");
-        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;\">Here is the APHA plant health inspection checklist for <strong>{Encode(nursery)}</strong>, checked on {Encode(generated)}.</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;\">{ChecklistOpening(report)} <strong>{Encode(nursery)}</strong>, checked on {Encode(generated)}.</p>");
 
-        if (!string.IsNullOrWhiteSpace(registrationNumber))
+        if (Clean(report.RegistrationNumber) is { } registrationNumber)
         {
-            html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;color:#4f5d4e;\">APHA operator number: <strong>{Encode(registrationNumber.Trim())}</strong></p>");
+            html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;color:#4f5d4e;\">APHA operator number: <strong>{Encode(registrationNumber)}</strong></p>");
         }
 
         if (note is not null)
@@ -153,15 +209,18 @@ internal static class EmailContentBuilder
             html.Append("</div>");
         }
 
-        AppendHtmlSection(html, "Needs doing before the inspection", requiredTodo, "#a3261b", "#fdf4f3", includeItems: true, "All required inspection checks are currently clear.");
+        AppendHtmlSection(html, ToDoHeading(report), requiredTodo, "#a3261b", "#fdf4f3", includeItems: true, "All required checks in Hortiplanner are currently clear.");
         if (includeOptionalTidying)
         {
             AppendHtmlSection(html, "Worth tidying up", optionalTodo, "#944420", "#fcf8ee", includeItems: true, "No optional tidy-up items are waiting.");
         }
 
         AppendHtmlSection(html, "Already in good shape", alreadyGood, "#245c34", "#f2f7f1", includeItems: false, "Nothing has passed yet.");
-        return WrapHtmlLayout(nursery, "APHA inspection checklist", html.ToString());
+        return WrapHtmlLayout(nursery, ChecklistName(report), html.ToString());
     }
+
+    private static string ToReviewHeading(InspectionReadinessEndpoints.InspectionReadinessReport report) =>
+        report.PassportsOn ? "Inspection checks to review" : "Records to review";
 
     private static string BuildDigestText(
         string nursery,
@@ -173,9 +232,9 @@ internal static class EmailContentBuilder
         var text = new StringBuilder();
         text.AppendLine("Hello,");
         text.AppendLine();
-        text.AppendLine(CultureInfo.InvariantCulture, $"Here is your Hortiplanner alert and inspection readiness digest for {nursery} ({generated}).");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Here is your Hortiplanner {(report.PassportsOn ? "alert and inspection readiness" : "alert and records")} digest for {nursery} ({generated}).");
         text.AppendLine();
-        text.AppendLine(CultureInfo.InvariantCulture, $"Inspection readiness: {report.ReadyCount} ready, {report.AttentionCount} needing attention, {report.ActionNeededCount} needing action.");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Hortiplanner checks: {report.ReadyCount} clear, {report.AttentionCount} worth checking, {report.ActionNeededCount} needing action.");
         text.AppendLine();
         text.AppendLine("Needs a look:");
         if (alerts.Count == 0)
@@ -193,7 +252,7 @@ internal static class EmailContentBuilder
         if (attentionChecks.Count > 0)
         {
             text.AppendLine();
-            text.AppendLine("Inspection checks to review:");
+            text.AppendLine(CultureInfo.InvariantCulture, $"{ToReviewHeading(report)}:");
             foreach (var check in attentionChecks)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"- {check.Title} ({check.Priority}): {check.Summary}");
@@ -213,10 +272,10 @@ internal static class EmailContentBuilder
     {
         var html = new StringBuilder();
         html.Append("<p style=\"margin:0 0 12px;\">Hello,</p>");
-        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 14px;\">Here is your Hortiplanner alert and inspection readiness digest for <strong>{Encode(nursery)}</strong> ({Encode(generated)}).</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 14px;\">Here is your Hortiplanner {(report.PassportsOn ? "alert and inspection readiness" : "alert and records")} digest for <strong>{Encode(nursery)}</strong> ({Encode(generated)}).</p>");
         html.Append("<div style=\"margin:0 0 16px;padding:12px 14px;border:1px solid #e2ddd0;border-radius:8px;background:#faf8f2;\">");
-        html.Append("<p style=\"margin:0 0 4px;font-weight:700;\">Inspection readiness summary</p>");
-        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0;\">{report.ReadyCount} ready, {report.AttentionCount} needing attention, {report.ActionNeededCount} needing action.</p>");
+        html.Append("<p style=\"margin:0 0 4px;font-weight:700;\">Hortiplanner checks summary</p>");
+        html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0;\">{report.ReadyCount} clear, {report.AttentionCount} worth checking, {report.ActionNeededCount} needing action.</p>");
         html.Append("</div>");
         html.Append("<h2 style=\"margin:16px 0 8px;font-size:16px;color:#18261c;\">Needs a look</h2>");
         if (alerts.Count == 0)
@@ -235,10 +294,10 @@ internal static class EmailContentBuilder
 
         if (attentionChecks.Count > 0)
         {
-            AppendHtmlSection(html, "Inspection checks to review", attentionChecks, "#944420", "#fcf8ee", includeItems: true, "All inspection checks are clear.");
+            AppendHtmlSection(html, ToReviewHeading(report), attentionChecks, "#944420", "#fcf8ee", includeItems: true, "All checks are clear.");
         }
 
-        return WrapHtmlLayout(nursery, "Alerts and inspection digest", html.ToString());
+        return WrapHtmlLayout(nursery, report.PassportsOn ? "Alerts and inspection digest" : "Alerts and records digest", html.ToString());
     }
 
     private static void AppendTextSection(

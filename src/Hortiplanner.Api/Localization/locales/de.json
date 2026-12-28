@@ -1,0 +1,962 @@
+{
+  "list.two": "{a} und {b}",
+  "list.three": "{a}, {b} und {c}",
+  "list.more": "{a}, {b} und {rest}",
+  "list.andSeparator": " und ",
+  "age.justNow": "gerade eben",
+  "age.minutesAgo": {
+    "one": "vor 1 Minute",
+    "other": "vor {count} Minuten"
+  },
+  "age.hoursAgo": {
+    "one": "vor 1 Stunde",
+    "other": "vor {count} Stunden"
+  },
+  "age.daysAgo": {
+    "one": "vor 1 Tag",
+    "other": "vor {count} Tagen"
+  },
+  "units.packet": {
+    "one": "Tüte",
+    "other": "Tüten"
+  },
+  "units.seed": {
+    "one": "Samenkorn",
+    "other": "Samen"
+  },
+  "units.grams": "g",
+  "units.pot": "Topf",
+  "common.staff": "Team",
+  "common.tray": "Schale",
+  "common.noPlaceRecorded": "Kein Standort erfasst",
+  "work.seedOnly": "Schalen können nicht in einem Saatgutlager oder einer Saatgutbox stehen. Wähle einen anderen Standort.",
+  "work.plantHealthHold": "Für diese Pflanzen gilt eine Pflanzengesundheitssperre. Halte sie isoliert und kontaktiere die APHA, bevor du sie umstellst, verkaufst oder behandelst.",
+  "work.notForSaleSold": "Diese Pflanzen sind für Schauzwecke, Samengewinnung oder den Eigenbedarf markiert und können nicht als verkauft erfasst werden.",
+  "work.notForSaleReady": "Diese Pflanzen sind für Schauzwecke, Samengewinnung oder den Eigenbedarf markiert und können nicht als verkaufsfertig markiert werden.",
+  "trayLayout.halfSeedTray": "eine halbe Saatschale",
+  "trayLayout.halfModuleTray": "eine halbe Multitopfplatte mit {cells} Zellen",
+  "trayLayout.seedTrays": {
+    "one": "{amount} Saatschale",
+    "other": "{amount} Saatschalen"
+  },
+  "trayLayout.moduleTrays": {
+    "one": "{amount} Multitopfplatte mit {cells} Zellen",
+    "other": "{amount} Multitopfplatten mit {cells} Zellen"
+  },
+  "trayLayout.inLayout": "In {trays}",
+  "trayLayout.inLayoutCells": "In {trays} Zellen",
+  "trayLayout.cellsUsedIn": {
+    "one": "{used} Zelle in {trays} belegt",
+    "other": "{used} Zellen in {trays} belegt"
+  },
+  "alerts.backupsStopped.title": "Die Datensicherungen laufen möglicherweise nicht mehr",
+  "alerts.backupsStopped.why": "Die Daten der Gärtnerei sind nicht geschützt, bis das behoben ist.",
+  "alerts.backupsNeverHeard.title": "Hortiplanner hat noch keine Rückmeldung von den Datensicherungen erhalten",
+  "alerts.backupsNeverHeard.why": "Bitte prüfe, ob die Daten der Gärtnerei gesichert werden.",
+  "alerts.jobsLate.title": {
+    "one": "1 Aufgabe ist überfällig",
+    "other": "{count} Aufgaben sind überfällig"
+  },
+  "alerts.jobsLate.why": {
+    "one": "Sie war vor mehr als {days} Tagen fällig und wurde noch nicht abgehakt.",
+    "other": "Jede war vor mehr als {days} Tagen fällig und wurde noch nicht abgehakt."
+  },
+  "alerts.jobsDue.title": {
+    "one": "1 Aufgabe ist fällig",
+    "other": "{count} Aufgaben sind fällig"
+  },
+  "alerts.jobsDue.why": {
+    "one": "Sie steht unter Arbeit erfassen und kann nach Erledigung abgehakt werden.",
+    "other": "Sie stehen unter Arbeit erfassen und können nach Erledigung abgehakt werden."
+  },
+  "alerts.plantHealthHold.title": {
+    "one": "1 Schale steht unter Pflanzengesundheitssperre",
+    "other": "{count} Schalen stehen unter Pflanzengesundheitssperre"
+  },
+  "alerts.plantHealthHold.why": "Halte gesperrte Pflanzen isoliert und prüfe das Register, bevor du sie umstellst oder verkaufst.",
+  "alerts.cropHealthCheckDue.title": {
+    "one": "1 Schale braucht eine Pflanzengesundheitskontrolle",
+    "other": "{count} Schalen brauchen eine Pflanzengesundheitskontrolle"
+  },
+  "alerts.cropHealthCheckDue.why": "Prüfe {places}. In diesen Schalen stehen Pflanzen, die in den letzten {days} Tagen nicht kontrolliert wurden.",
+  "alerts.operatorMissingBoth.title": "Registriernummer und Verlängerungsdatum für Pflanzengesundheit fehlen",
+  "alerts.operatorMissingBoth.why": "Trage deine Registriernummer und das Datum der Zulassungsverlängerung unter Einstellungen, Gärtnereidaten ein, bevor du Pflanzenpässe ausstellst.",
+  "alerts.operatorMissingReg.title": "Deine Registriernummer für Pflanzengesundheit fehlt",
+  "alerts.operatorMissingReg.why": "Trage deine Registriernummer für Pflanzengesundheit unter Einstellungen, Gärtnereidaten ein, damit Teil B auf UK Plant Passports gedruckt werden kann.",
+  "alerts.operatorMissingRenewal.title": "Das Verlängerungsdatum deiner Zulassung fehlt",
+  "alerts.operatorMissingRenewal.why": "Erfasse unter Einstellungen, Gärtnereidaten, wann deine Zulassung für Pflanzenpässe verlängert wird.",
+  "alerts.authorisation.title": "Deine Pflanzengesundheitszulassung muss verlängert werden",
+  "alerts.authorisation.whyOverdue": "Sie war am {day} fällig. Trage nach der Verlängerung das nächste Datum unter Gärtnereidaten ein.",
+  "alerts.authorisation.whyToday": "Sie ist heute fällig. Trage nach der Verlängerung das nächste Datum unter Gärtnereidaten ein.",
+  "alerts.authorisation.whySoon": {
+    "one": "Sie ist am {day} fällig, also in 1 Tag. Vereinbare die Prüfung und trage danach das nächste Datum unter Gärtnereidaten ein.",
+    "other": "Sie ist am {day} fällig, also in {count} Tagen. Vereinbare die Prüfung und trage danach das nächste Datum unter Gärtnereidaten ein."
+  },
+  "alerts.batchesNoCost.title": {
+    "one": "Für 1 Charge fehlen noch die Kosten",
+    "other": "Für {count} Chargen fehlen noch die Kosten"
+  },
+  "alerts.batchesNoCost.why": {
+    "one": "Niemand hat eingetragen, was das Saatgut oder die Pflanzen gekostet haben, sodass kein Ergebnis berechnet werden kann. Trage die Kosten ein oder gib an, dass sie unbekannt sind.",
+    "other": "Niemand hat eingetragen, was Saatgut oder Pflanzen gekostet haben, sodass kein Ergebnis berechnet werden kann. Trage die Kosten ein oder gib an, dass sie unbekannt sind."
+  },
+  "alerts.invoicesOverdue.title": {
+    "one": "1 Rechnung ist überfällig",
+    "other": "{count} Rechnungen sind überfällig"
+  },
+  "alerts.invoicesOverdue.why": {
+    "one": "Sie ist noch nicht als bezahlt markiert und war am {day} fällig.",
+    "other": "Sie sind noch nicht als bezahlt markiert. Die älteste war am {day} fällig."
+  },
+  "alerts.notCountedLong.title": {
+    "one": "1 Schale mit Sämlingen wurde seit drei Wochen nicht gezählt",
+    "other": "{count} Schalen mit Sämlingen wurden seit drei Wochen nicht gezählt"
+  },
+  "alerts.notCountedLong.why": "Wir wissen, was ausgesät wurde, aber nicht, wie viele Pflanzen aufgelaufen sind. Zähle sie beim Pikieren oder kurz zwischendurch, damit die Zahlen stimmen.",
+  "alerts.readyTooLong.title": {
+    "one": "1 Schale ist seit über vier Wochen verkaufsfertig",
+    "other": "{count} Schalen sind seit über vier Wochen verkaufsfertig"
+  },
+  "alerts.readyTooLong.why": {
+    "one": "Sie wurde vor mehr als vier Wochen als verkaufsfertig markiert. Vielleicht muss sie verkauft, umgetopft oder preislich geprüft werden.",
+    "other": "Sie wurden vor mehr als vier Wochen als verkaufsfertig markiert. Vielleicht müssen sie verkauft, umgetopft oder preislich geprüft werden."
+  },
+  "alerts.seedSowBy.title": {
+    "one": "1 Samentüte erreicht bald die Aussaatfrist oder hat sie überschritten",
+    "other": "{count} Samentüten erreichen bald die Aussaatfrist oder haben sie überschritten"
+  },
+  "alerts.seedSowBy.whyExpired": "Bei einem Teil des Saatguts im Saatgutlager ist das Aussaatdatum vorbei. Prüfe, ob sich die Aussaat noch lohnt, oder kennzeichne es als entsorgt.",
+  "alerts.seedSowBy.whySoon": "Bei einem Teil des Saatguts im Saatgutlager läuft das Aussaatdatum in den nächsten 30 Tagen ab. Sieh im Saatgutlager nach, was als Nächstes ausgesät werden soll.",
+  "alerts.seedPassportMissing.bothTitle": {
+    "one": "1 zugekaufte Charge oder ein Saatgutlos braucht einen eingegangenen Pflanzenpass",
+    "other": "{count} zugekaufte Chargen und Saatgutlose brauchen einen eingegangenen Pflanzenpass"
+  },
+  "alerts.seedPassportMissing.bothWhy": "Für diese zugekauften Pflanzen und regulierten Samen ist noch kein eingegangener britischer Pflanzenpass erfasst.",
+  "alerts.seedPassportMissing.boughtInTitle": {
+    "one": "1 zugekaufte Charge braucht einen eingegangenen Pflanzenpass",
+    "other": "{count} zugekaufte Chargen brauchen einen eingegangenen Pflanzenpass"
+  },
+  "alerts.seedPassportMissing.boughtInWhy": "Für zugekaufte Pflanzen zum Anpflanzen muss ein eingegangener britischer Pflanzenpass erfasst sein.",
+  "alerts.seedPassportMissing.seedTitle": {
+    "one": "1 Saatgutlos braucht einen eingegangenen Pflanzenpass",
+    "other": "{count} Saatgutlose brauchen einen eingegangenen Pflanzenpass"
+  },
+  "alerts.seedPassportMissing.seedWhy": "Diese Samen stehen auf der GB-Pflanzenpassliste, und es ist noch kein eingegangener Pass erfasst.",
+  "alerts.batchProvenanceGap.title": {
+    "one": "Bei 1 aktiven Charge fehlen Lieferant oder Rechnung",
+    "other": "Bei {count} aktiven Chargen fehlen Lieferant oder Rechnung"
+  },
+  "alerts.batchProvenanceGap.why": "Nach den Pflanzengesundheitsregeln musst du festhalten, wer deine Pflanzen geliefert hat und aus welchem Land sie stammen. Eine verknüpfte Lieferantenrechnung oder Samentüte hilft bei Kosten und Ordnung.",
+  "alerts.batchProvenanceGap.whyPlain": "Trag ein, wer deine Pflanzen geliefert hat und aus welchem Land sie kommen, damit du sie bei Problemen zurückverfolgen kannst. Wenn du eine Lieferantenrechnung oder Samentüte verknüpfst, werden auch die Kosten ergänzt.",
+  "alerts.botanicalNamesMissing.title": {
+    "one": "1 wachsende Pflanze braucht einen vollständigen botanischen Namen",
+    "other": "{count} wachsende Pflanzen brauchen einen vollständigen botanischen Namen"
+  },
+  "alerts.botanicalNamesMissing.why": "Teil A des UK Plant Passport verlangt Gattung und Art oder Gattung gefolgt von sp. Öffne Fehlende Daten, um sie automatisch zu ergänzen.",
+  "alerts.xylellaChecksMissing.title": {
+    "one": "Bei 1 Pflanze ist noch nicht angegeben, ob sie ein Xylella-Wirt ist",
+    "other": "Bei {count} Pflanzen ist noch nicht angegeben, ob sie Xylella-Wirte sind"
+  },
+  "alerts.xylellaChecksMissing.whyGrowing": "Gib vor dem Ausstellen von UK Plant Passports für jede Pflanze an, ob sie Xylella fastidiosa tragen kann, auch für die, die gerade wachsen.",
+  "alerts.xylellaChecksMissing.whyCatalogue": "Gib für jede Pflanze im Katalog schon jetzt an, ob sie Xylella fastidiosa tragen kann.",
+  "alerts.seedDetailsMissing.unmatchedTitle": {
+    "one": "Bei 1 ausgesäten Samentüte müssen Angaben geprüft werden",
+    "other": "Bei {count} ausgesäten Samentüten müssen Angaben geprüft werden"
+  },
+  "alerts.seedDetailsMissing.balanceTitle": {
+    "one": "Bei 1 Samentüte muss der Restbestand geprüft werden",
+    "other": "Bei {count} Samentüten müssen die Restbestände geprüft werden"
+  },
+  "alerts.seedDetailsMissing.unmatchedWhy": {
+    "one": "Bei einer ausgesäten Samentüte muss der Restbestand geprüft oder eine Pflanze zugeordnet werden. Öffne Fehlende Daten, um das in einem Schritt zu erledigen.",
+    "other": "Bei einigen ausgesäten Samentüten müssen Restbestände geprüft oder Pflanzen zugeordnet werden. Öffne Fehlende Daten, um sie in einem Schritt zu aktualisieren."
+  },
+  "alerts.seedDetailsMissing.balanceWhy": {
+    "one": "Ein Teil dieser Tüte wurde ausgesät, ohne die Menge zu messen. Öffne Fehlende Daten, um den Rest zu bestätigen.",
+    "other": "Teile dieser Tüten wurden ausgesät, ohne die Menge zu messen. Öffne Fehlende Daten, um die Reste zu bestätigen."
+  },
+  "alerts.climate.sensorInPlace": "{sensor} in {place}",
+  "alerts.climate.otherPlace": {
+    "one": "1 weiterer Standort",
+    "other": "{count} weitere Standorte"
+  },
+  "alerts.climate.otherSensor": {
+    "one": "1 weiterer Sensor",
+    "other": "{count} weitere Sensoren"
+  },
+  "alerts.climate.frostTitleOne": "Frostgefahr in {place}",
+  "alerts.climate.frostTitleMany": {
+    "one": "Frostgefahr an 1 Standort",
+    "other": "Frostgefahr an {count} Standorten"
+  },
+  "alerts.climate.frostWhyOne": "{place} liegt bei {temp}, gemessen {age}. Prüfe Heizungen und Vlies.",
+  "alerts.climate.frostWhyMany": "{places} liegen bei 2 °C oder darunter, am kältesten ist {coldest} mit {temp}, gemessen {age}. Prüfe Heizungen und Vlies.",
+  "alerts.climate.hotTitleOne": "Hohe Temperatur in {place}",
+  "alerts.climate.hotTitleMany": {
+    "one": "Hohe Temperatur an 1 Standort",
+    "other": "Hohe Temperatur an {count} Standorten"
+  },
+  "alerts.climate.hotWhyOne": "{place} erreichte {temp}, gemessen {age}. Prüfe Lüftung und Bewässerung.",
+  "alerts.climate.hotWhyMany": "{places} erreichten 38 °C oder mehr, am wärmsten ist {hottest} mit {temp}, gemessen {age}. Prüfe Lüftung und Bewässerung.",
+  "alerts.climate.staleTitle": {
+    "one": "1 Klimasensor hat sich nicht gemeldet",
+    "other": "{count} Klimasensoren haben sich nicht gemeldet"
+  },
+  "alerts.climate.staleWhyOne": "{sensor} hat zuletzt {age} einen Messwert gesendet. Prüfe Stromversorgung und Verbindung.",
+  "alerts.climate.staleWhyMany": "{sensors} haben seit über {hours} Stunden keinen Messwert gesendet; der älteste ({oldest}) meldete sich zuletzt {age}. Prüfe Stromversorgung und Verbindungen.",
+  "passportOrigin.raisedHere": "Sie wurden hier aus Saatgut oder Stecklingen angezogen und gelten daher als in Großbritannien gezogen.",
+  "passportOrigin.boughtInGb": "Sie wurden aus Großbritannien zugekauft.",
+  "passportOrigin.uncheckedOverYear": "Bei dieser Pflanze ist nicht angegeben, ob sie ein Xylella-Wirt ist, daher wird sie wie einer behandelt. Sie steht seit über einem Jahr hier und gilt jetzt als in Großbritannien gezogen.",
+  "passportOrigin.uncheckedUnderYear": "Bei dieser Pflanze ist nicht angegeben, ob sie ein Xylella-Wirt ist, daher wird sie wie einer behandelt. GB darf erst nach einem Jahr hier angegeben werden, bis dahin bleibt es bei {country}.",
+  "passportOrigin.xylellaOverYear": "Ein Xylella-Wirt ist seit über einem Jahr hier und gilt nun als in Großbritannien gezogen.",
+  "passportOrigin.xylellaUnderYear": "Ein Xylella-Wirt erhält GB erst nach einem Jahr vor Ort und behält bis dahin {country}.",
+  "passportOrigin.planeOverYear": "Eine Platane (Wirt von Ceratocystis platani) ist seit über einem Jahr hier und gilt nun als in Großbritannien gezogen.",
+  "passportOrigin.planeUnderYear": "Eine Platane (Wirt von Ceratocystis platani) erhält GB erst nach einem Jahr vor Ort und behält bis dahin {country}.",
+  "passportOrigin.pottedOnHere": "Sie wurden hier umgetopft oder pikiert und gelten daher als in Großbritannien weiterkultiviert.",
+  "passportOrigin.underCoverConfirmed": "Es wurde ein aktives Wachstum über mindestens zwei zusammenhängende Wochen unter Schutz bestätigt; sie gelten daher als in Großbritannien weiterkultiviert.",
+  "passportOrigin.underCoverConfirm": "Aktives Wachstum wurde nicht für mindestens zwei Wochen ohne Unterbrechung unter Glas oder Folie bestätigt, daher bleibt es bei {country}.",
+  "passportOrigin.outsideConfirmed": "Es wurde ein aktives Wachstum über mindestens vier zusammenhängende Wochen im Freiland bestätigt; sie gelten daher als in Großbritannien weiterkultiviert.",
+  "passportOrigin.outsideConfirm": "Aktives Wachstum wurde nicht für mindestens vier Wochen ohne Unterbrechung im Freien bestätigt, daher bleibt es bei {country}.",
+  "passportOrigin.notGrownOn": "Sie wurden hier noch nicht weiterkultiviert und behalten daher {country}.",
+  "passportDraft.partAMissing": "Teil A erfordert einen botanischen Namen mit Gattung und Art oder Gattung gefolgt von sp. Ergänze ihn unter Pflanzen.",
+  "passportDraft.partDMissing": "Teil D erfordert einen anerkannten zweibuchstabigen ISO-Ländercode. Korrigiere das Herkunftsland der Charge.",
+  "passportDraft.partBMissing": "Die Pflanzengesundheits-Registrierungsnummer der Gärtnerei für Teil B ist nicht eingetragen. Der Inhaber trägt sie unter Einstellungen, Gärtnereidaten ein.",
+  "passportDraft.partBMissingOwner": "Deine Pflanzengesundheits-Registrierungsnummer für Teil B ist noch nicht eingetragen. Trage sie unter Einstellungen, Gärtnereidaten ein.",
+  "passportDraft.notCounted": "Zähle diese Pflanzen zuerst, denn ein Pflanzenpass gibt an, wie viele Pflanzen er umfasst.",
+  "passportDraft.noneInTray": "Keine dieser Pflanzen befindet sich in dieser Schale.",
+  "passportDraft.authorisationMissing": "Das Verlängerungsdatum deiner Pflanzengesundheitszulassung ist noch nicht erfasst. Trage es unter Einstellungen, Gärtnereidaten ein, sobald es bekannt ist.",
+  "passportDraft.authorisationExpired": "Das Verlängerungsdatum deiner Pflanzengesundheitszulassung ist am {day} abgelaufen. Prüfe bei eDomero, ob sie noch gilt, und aktualisiere Einstellungen, Gärtnereidaten oder bestätige unten, dass sie heute gültig ist.",
+  "readiness.operator.title": "Betriebsregistrierung",
+  "readiness.operator.failBoth": "Deine Registriernummer für Pflanzengesundheit und das Datum der Zulassungsverlängerung sind noch nicht erfasst.",
+  "readiness.operator.failReg": "Deine Registriernummer für Pflanzengesundheit ist noch nicht erfasst.",
+  "readiness.operator.failExpired": "Das Verlängerungsdatum deiner Pflanzengesundheitszulassung ist am {day} abgelaufen.",
+  "readiness.operator.warnDue": "Registriert als Betrieb {partB}; die Verlängerung der Zulassung ist am {day} fällig.",
+  "readiness.operator.warnMissingDate": "Registriert als Betrieb {partB}, aber das Verlängerungsdatum der Zulassung ist noch nicht erfasst.",
+  "readiness.operator.pass": "Nach deinen Angaben ist der Betrieb {partB} bis {day} zugelassen.",
+  "readiness.operator.itemRegMissingLabel": "Registriernummer für Pflanzengesundheit fehlt",
+  "readiness.operator.itemRegMissingDetail": "Trage deine Registriernummer für Pflanzengesundheit unter Einstellungen, Gärtnereidaten ein.",
+  "readiness.operator.itemDateMissingLabel": "Verlängerungsdatum der Zulassung fehlt",
+  "readiness.operator.itemDateMissingDetail": "Erfasse unter Einstellungen, Gärtnereidaten, wann deine Zulassung für Pflanzenpässe verlängert wird.",
+  "readiness.operator.itemOverdueLabel": "Verlängerung der Zulassung überfällig",
+  "readiness.operator.itemOverdueDetail": "Das Verlängerungsdatum war der {day}. Vereinbare deine Prüfung und aktualisiere das Datum nach der Verlängerung.",
+  "readiness.operator.itemDueSoonLabel": "Verlängerung der Zulassung bald fällig",
+  "readiness.operator.itemDueTodayDetail": "Deine Pflanzengesundheitszulassung wird heute verlängert. Trage danach das nächste Verlängerungsdatum ein.",
+  "readiness.operator.itemDueDaysDetail": {
+    "one": "Deine Pflanzengesundheitszulassung wird am {day} verlängert, also in 1 Tag.",
+    "other": "Deine Pflanzengesundheitszulassung wird am {day} verlängert, also in {count} Tagen."
+  },
+  "readiness.health.title": "Pflanzengesundheitskontrollen",
+  "readiness.health.passEmpty": "Es gibt keine aktiven Gärtnereischalen.",
+  "readiness.health.passAll": "Für die Pflanzen in allen aktiven Schalen gibt es eine aktuelle Pflanzengesundheitskontrolle.",
+  "readiness.health.dueDetail": "Prüfe die Pflanzen in dieser Schale. Manche wurden hier in den letzten {days} Tagen nicht kontrolliert.",
+  "readiness.health.dueSummary": {
+    "one": "1 Schale braucht eine Pflanzengesundheitskontrolle.",
+    "other": "{count} Schalen brauchen eine Pflanzengesundheitskontrolle."
+  },
+  "readiness.health.heldItemLabel": "Schale {code}",
+  "readiness.health.heldItemDetail": "Unter Pflanzengesundheitssperre. Halte diese Pflanzen isoliert und kontaktiere die APHA, bevor du sie umstellst, verkaufst oder behandelst.",
+  "readiness.health.heldSummary": {
+    "one": "1 Schale steht derzeit unter Pflanzengesundheitssperre.",
+    "other": "{count} Schalen stehen derzeit unter Pflanzengesundheitssperre."
+  },
+  "readiness.xylella.title": "Angaben zu Xylella-Wirten",
+  "readiness.xylella.hostNote": {
+    "one": " 1 bestätigter Xylella-Wirt wächst derzeit ({names}).",
+    "other": " {count} bestätigte Xylella-Wirte wachsen derzeit ({names})."
+  },
+  "readiness.xylella.andMore": "{names} und weitere",
+  "readiness.xylella.itemGrowing": "Wächst gerade in aktiven Schalen, aber es ist noch nicht angegeben, ob die Pflanze ein Xylella-Wirt ist.",
+  "readiness.xylella.itemCatalogue": "Steht im Pflanzenkatalog, aber es ist noch nicht angegeben, ob die Pflanze ein Xylella-Wirt ist.",
+  "readiness.xylella.summaryGrowing": {
+    "one": "Bei 1 Pflanze ist noch nicht angegeben, ob sie ein Xylella-Wirt ist, gerade wachsende mitgezählt.{hostNote}",
+    "other": "Bei {count} Pflanzen ist noch nicht angegeben, ob sie Xylella-Wirte sind, gerade wachsende mitgezählt.{hostNote}"
+  },
+  "readiness.xylella.summaryCatalogue": {
+    "one": "Bei 1 Pflanze im Katalog ist noch nicht angegeben, ob sie ein Xylella-Wirt ist.{hostNote}",
+    "other": "Bei {count} Pflanzen im Katalog ist noch nicht angegeben, ob sie Xylella-Wirte sind.{hostNote}"
+  },
+  "readiness.xylella.passItemDetail": "Als Xylella-Wirt angegeben und gerade in Kultur. Halte die Prüfungen vor der Weitergabe und die Nachweise über ein Jahr Standzeit bereit.",
+  "readiness.xylella.passSummary": "Bei jeder aktiven Pflanze ist angegeben, ob sie ein Xylella-Wirt ist oder nicht.{hostNote}",
+  "readiness.botanical.title": "Botanische Namen bei wachsenden Chargen",
+  "readiness.botanical.itemMissing": "Der botanische Name fehlt. Trage Gattung und Art unter Pflanzen ein, damit UK Plant Passports ausgestellt werden können.",
+  "readiness.botanical.itemOneWord": "Der botanische Name „{name}“ besteht nur aus einem Wort. Ergänze Art oder „sp.“ unter Pflanzen.",
+  "readiness.botanical.failSummary": {
+    "one": "1 aktive Charge braucht einen vollständigen botanischen Namen (Gattung und Art) für Teil A eines UK Plant Passport.",
+    "other": "{count} aktive Chargen brauchen einen vollständigen botanischen Namen (Gattung und Art) für Teil A eines UK Plant Passport."
+  },
+  "readiness.botanical.passSummary": "Jede aktive wachsende Charge hat einen vollständigen botanischen Namen für Teil A eines UK Plant Passport.",
+  "readiness.passports.title": "Eingegangene Pflanzenpässe",
+  "readiness.passports.reviewNote": {
+    "one": " 1 weiteres Saatgutlos muss geprüft werden, um die Passregeln zu klären.",
+    "other": " {count} weitere Saatgutlose müssen geprüft werden, um die Passregeln zu klären."
+  },
+  "readiness.passports.boughtInCount": {
+    "one": "1 zugekaufte Charge",
+    "other": "{count} zugekaufte Chargen"
+  },
+  "readiness.passports.regulatedSeedCount": {
+    "one": "1 reguliertes Saatgutlos",
+    "other": "{count} regulierte Saatgutlose"
+  },
+  "readiness.passports.failBoth": "Für {boughtIn} und {seed} fehlt ein eingegangener Pflanzenpass.{reviewNote}",
+  "readiness.passports.failBoughtIn": {
+    "one": "Für 1 zugekaufte Pflanzencharge fehlt ein eingegangener Pflanzenpass.{reviewNote}",
+    "other": "Für {count} zugekaufte Pflanzenchargen fehlt ein eingegangener Pflanzenpass.{reviewNote}"
+  },
+  "readiness.passports.failSeed": {
+    "one": "Für 1 reguliertes Saatgutlos fehlt ein eingegangener Pflanzenpass.{reviewNote}",
+    "other": "Für {count} regulierte Saatgutlose fehlt ein eingegangener Pflanzenpass.{reviewNote}"
+  },
+  "readiness.passports.warnUnmatched": {
+    "one": "1 Samentüte muss einer Pflanze zugeordnet werden, um zu klären, ob ein eingegangener Pflanzenpass nötig ist.",
+    "other": "{count} Samentüten müssen einer Pflanze zugeordnet werden, um zu klären, ob ein eingegangener Pflanzenpass nötig ist."
+  },
+  "readiness.passports.warnReview": {
+    "one": "Bei 1 Saatgutlos müssen die Pflanzendaten geprüft werden, um zu klären, ob ein eingegangener Pflanzenpass nötig ist.",
+    "other": "Bei {count} Saatgutlosen müssen die Pflanzendaten geprüft werden, um zu klären, ob ein eingegangener Pflanzenpass nötig ist."
+  },
+  "readiness.passports.passSummary": "Für alle zugekauften Pflanzenchargen und geregelten Saatgutlose liegt ein gültiger eingegangener Pflanzenpass oder ein Pflanzengesundheitszeugnis vor.",
+  "readiness.passports.seedItemWithSupplier": "Braucht vor dem Aussäen oder Umstellen einen eingegangenen GB-Pflanzenpass von {supplier}.",
+  "readiness.passports.seedItemBare": "Braucht vor dem Aussäen oder Umstellen einen eingegangenen GB-Pflanzenpass.",
+  "readiness.passports.reviewRegulatedHint": "Sieht nach einer regulierten Kultur aus. Ordne sie im Saatgutlager einer Pflanze zu, um zu prüfen, ob ein Eingangspass nötig ist.",
+  "readiness.passports.reviewUnmatched": "Noch keiner Pflanze zugeordnet. Ordne sie im Saatgutlager zu, um die Pflanzenpassregeln zu prüfen.",
+  "readiness.passports.reviewBroadBean": "Prüfe, ob dieses Ackerbohnensaatgut zur Gemüseaussaat gedacht ist und einen eingegangenen Pflanzenpass braucht.",
+  "readiness.passports.reviewBotanical": "Trage den vollständigen botanischen Artnamen bei der Pflanze ein, um zu klären, ob zugekauftes Saatgut einen Eingangspass braucht.",
+  "readiness.provenance.title": "Lieferant und Herkunft der Chargen",
+  "readiness.provenance.passEmpty": "Bei keiner wachsenden Charge fehlen Angaben zu Lieferant oder Herkunft.",
+  "readiness.provenance.failSummary": {
+    "one": "Bei 1 wachsenden Charge fehlen Angaben zu Lieferant, Herkunft oder Rechnung.",
+    "other": "Bei {count} wachsenden Chargen fehlen Angaben zu Lieferant, Herkunft oder Rechnung."
+  },
+  "readiness.provenance.passAll": "Jede aktive Charge hat vollständige Angaben zu Lieferant, Herkunft und Rechnung.",
+  "readiness.provenance.reasonMissingSupplier": "Lieferant fehlt",
+  "readiness.provenance.reasonNoSeedOrInvoice": "nicht mit Saatgut oder einer Lieferantenrechnung verknüpft",
+  "readiness.provenance.reasonMissingInvoice": "Verknüpfung mit der Lieferantenrechnung fehlt",
+  "readiness.provenance.reasonMissingOrigin": "Herkunftsland fehlt",
+  "readiness.provenance.contextSupplier": "Lieferant: {supplier}",
+  "readiness.provenance.contextLot": "Los: {lot}",
+  "readiness.provenance.itemDetail": "{reasons}{context}. Verknüpfe dies unter Produktion.",
+  "readiness.receipts.title": "Belege zu Lieferantenrechnungen",
+  "readiness.receipts.itemWithRef": "Gekauft am {day} (Rechnung {reference}), ohne angehängtes Beleg-PDF oder Foto.",
+  "readiness.receipts.itemBare": "Gekauft am {day}, ohne angehängtes Beleg-PDF oder Foto.",
+  "readiness.receipts.warnSummary": {
+    "one": "Bei 1 Lieferantenrechnung fehlt der Beleg als PDF oder Foto.",
+    "other": "Bei {count} Lieferantenrechnungen fehlt der Beleg als PDF oder Foto."
+  },
+  "readiness.receipts.passSummary": "Bei jeder aktiven Lieferantenrechnung liegt der Beleg als PDF oder Foto vor.",
+  "readiness.seedBalances.title": "Restbestandsprüfungen im Saatgutlager",
+  "readiness.seedBalances.itemDetail": "Ohne verbrauchte Saatgutmenge ausgesät; der Restbestand (bis zu {amount} {unit}) muss bestätigt werden.",
+  "readiness.seedBalances.warnSummary": {
+    "one": "1 Saatgutlos hat nach einer ungemessenen Aussaat einen unsicheren Restbestand.",
+    "other": "{count} Saatgutlose haben nach einer ungemessenen Aussaat einen unsicheren Restbestand."
+  },
+  "readiness.seedBalances.passSummary": "Alle aktiven Saatgutlose im Lager haben geklärte Restbestände.",
+  "timeline.input.stage": "Verbrauchsmaterial",
+  "timeline.input.amountEstimated": "Etwa {amount} {unit}",
+  "timeline.input.amountExact": "{amount} {unit}",
+  "timeline.input.amountUnknown": "Menge unbekannt",
+  "timeline.batchCode": "Charge {code}",
+  "timeline.batchesCodes": "Chargen {codes}",
+  "timeline.containerCode": "Behälter {label}",
+  "timeline.gap.stage": "Fehlende Daten",
+  "timeline.gap.delta": "Fehlende Verknüpfung",
+  "timeline.gap.missingPlant": "Diese Samentüte ist noch keiner Pflanze zugeordnet",
+  "timeline.gap.missingOrigin": "Ursprungsland für Pflanzenpässe fehlt",
+  "timeline.gap.missingInvoice": "Noch keine Lieferantenrechnung verknüpft",
+  "timeline.gap.missingOther": "Noch keine Lieferantenrechnung oder Samentüte verknüpft",
+  "timeline.gap.detailSeedInvoice": "Verknüpfe eine Lieferantenrechnung oder Samentüte, oder bestätige, dass es eigenes oder übriges Saatgut ohne Rechnung war.",
+  "timeline.gap.detailBoughtInInvoice": "Verknüpfe diese zugekaufte Charge mit ihrer Lieferantenrechnung, damit Herkunft und Kosten vollständig bleiben.",
+  "timeline.gap.detailOther": "Ergänze, woher das kommt, damit deine Unterlagen zu Pflanzenpässen vollständig bleiben.",
+  "timeline.purchase.stage": "Lieferantenrechnung",
+  "timeline.purchase.deltaLinked": "Verknüpfte Rechnung",
+  "timeline.purchase.detailWithCosts": "Rechnung {reference} · Netto {net} + MwSt. {vat}",
+  "timeline.purchase.referenceFallback": "erfasst",
+  "timeline.purchase.detailNoCosts": "Verknüpfte Lieferantenrechnung erfasst",
+  "timeline.purchase.headlineBare": "Auf Lieferantenrechnung gekauft",
+  "timeline.purchase.headlineFrom": "Gekauft bei {supplier}",
+  "timeline.seedStock.stage": "Saatgutlager",
+  "timeline.seedStock.ownSavedBare": "Selbst geerntetes Saatgut",
+  "timeline.seedStock.ownSavedFrom": "Selbst geerntetes Saatgut aus Charge {code}",
+  "timeline.seedStock.storedIn": "Gelagert in {place}",
+  "timeline.seedStock.lot": "Los {reference}",
+  "timeline.seedStock.sowBy": "Aussaat bis {monthYear}",
+  "timeline.seedStock.seedsPerPacket": {
+    "one": "{count} Samen pro Tüte",
+    "other": "{count} Samen pro Tüte"
+  },
+  "timeline.seedStock.headlineOwnSaved": "{amount} {unit} selbst geerntetes Saatgut erfasst",
+  "timeline.seedStock.headlineBought": "{amount} {unit} ins Saatgutlager gelegt",
+  "timeline.seedStock.deltaDiscarded": "Entsorgt",
+  "timeline.seedStock.deltaFinished": "Aufgebraucht",
+  "timeline.seedStock.deltaCheckPacket": "Tüte prüfen",
+  "timeline.seedStock.deltaCheckBalance": "Bestand prüfen",
+  "timeline.seedStock.deltaLeft": "{amount} {unit} übrig",
+  "timeline.seedAdj.stage": "Saatgutkorrektur",
+  "timeline.seedAdj.finishLot": "Saatgutlos als aufgebraucht markiert",
+  "timeline.seedAdj.finishPacket": "Samentüte als aufgebraucht markiert",
+  "timeline.seedAdj.discard": "Restliches Saatgut entsorgt",
+  "timeline.seedAdj.confirm": "Restlichen Saatgutbestand bestätigt",
+  "timeline.seedAdj.adjust": "Saatgutbestand angepasst",
+  "timeline.seedAdj.amountWithUnit": "{amount} {unit}",
+  "timeline.event.uncountedRest": "Rest der Ausgangsschale ungezählt gelassen",
+  "timeline.event.alreadyGrowingStage": "War schon in Kultur",
+  "timeline.event.startDateUnknown": "Startdatum unbekannt",
+  "timeline.event.alreadyGrowingSeedHeadline": {
+    "one": "{count} aus Samen gezogene, schon wachsende Pflanze in {target} eingetragen",
+    "other": "{count} aus Samen gezogene, schon wachsende Pflanzen in {target} eingetragen"
+  },
+  "timeline.event.alreadyGrowingBoughtHeadline": {
+    "one": "{count} zugekaufte, schon wachsende Pflanze in {target} eingetragen",
+    "other": "{count} zugekaufte, schon wachsende Pflanzen in {target} eingetragen"
+  },
+  "timeline.event.alreadyGrowingCuttingsHeadline": {
+    "one": "{count} aus Stecklingen gezogene, schon wachsende Pflanze in {target} eingetragen",
+    "other": "{count} aus Stecklingen gezogene, schon wachsende Pflanzen in {target} eingetragen"
+  },
+  "timeline.event.alreadyGrowingHeadline": {
+    "one": "{count} schon wachsende Pflanze in {target} eingetragen",
+    "other": "{count} schon wachsende Pflanzen in {target} eingetragen"
+  },
+  "timeline.event.arrivedStage": "Eingetroffen",
+  "timeline.event.arrivedHeadline": {
+    "one": "{count} Pflanze in {target} angenommen",
+    "other": "{count} Pflanzen in {target} angenommen"
+  },
+  "timeline.event.arrivedDelta": {
+    "one": "+{count} Pflanze",
+    "other": "+{count} Pflanzen"
+  },
+  "timeline.event.cuttingsStage": "Stecklinge",
+  "timeline.event.cuttingsHeadline": {
+    "one": "{count} Steckling in {target} gesteckt",
+    "other": "{count} Stecklinge in {target} gesteckt"
+  },
+  "timeline.event.cuttingsDelta": {
+    "one": "+{count} Steckling",
+    "other": "+{count} Stecklinge"
+  },
+  "timeline.event.germinatedStage": "Gekeimt",
+  "timeline.event.germinatedHeadlineQty": {
+    "one": "Gekeimt: {count} Sämling",
+    "other": "Gekeimt: {count} Sämlinge"
+  },
+  "timeline.event.germinatedHeadlineBare": "Keimung bei {target} erfasst",
+  "timeline.event.germinatedDelta": "{qty} aufgelaufen",
+  "timeline.event.prickedOutStage": "Pikiert",
+  "timeline.event.prickedOutHeadlineQty": {
+    "one": "{count} Sämling pikiert",
+    "other": "{count} Sämlinge pikiert"
+  },
+  "timeline.event.prickedOutHeadlineBare": "{target} pikiert",
+  "timeline.event.movedDelta": "{qty} umgestellt",
+  "timeline.event.pottedOnStage": "Umgetopft",
+  "timeline.event.pottedOnHeadlineInto": "In {potSize} umgetopft",
+  "timeline.event.pottedOnHeadlineBare": "Umgetopft",
+  "timeline.event.pottedOnDelta": "{qty} getopft",
+  "timeline.event.movedStage": "Umgestellt",
+  "timeline.event.movedHeadlineTo": "{target} nach {location} umgesetzt",
+  "timeline.event.movedHeadlineBare": "{target} umgestellt",
+  "timeline.event.containerFallback": "Behälter",
+  "timeline.event.lossStage": "Verlust",
+  "timeline.event.lossHeadlineQty": {
+    "one": "Verlust von {count} Pflanze erfasst",
+    "other": "Verlust von {count} Pflanzen erfasst"
+  },
+  "timeline.event.lossHeadlineBare": "Verlust bei {target} erfasst",
+  "timeline.event.lossDelta": "-{qty} verloren",
+  "timeline.event.lossReasonDetail": "Grund: {reason}",
+  "timeline.event.splitStage": "Geteilt",
+  "timeline.event.splitHeadlineQty": {
+    "one": "{count} Pflanze aus {target} abgeteilt",
+    "other": "{count} Pflanzen aus {target} abgeteilt"
+  },
+  "timeline.event.splitHeadlineBare": "Behälter {target} geteilt",
+  "timeline.event.creditStage": "Gutschrift",
+  "timeline.event.creditHeadline": {
+    "one": "{count} Pflanze per Gutschrift zurück im Bestand",
+    "other": "{count} Pflanzen per Gutschrift zurück im Bestand"
+  },
+  "timeline.event.creditDelta": "+{qty} zurück",
+  "timeline.event.soldStage": "Verkauft",
+  "timeline.event.soldHeadline": {
+    "one": "{count} Pflanze verkauft",
+    "other": "{count} Pflanzen verkauft"
+  },
+  "timeline.event.soldDelta": "-{qty} verkauft",
+  "timeline.event.countedStage": "Gezählt",
+  "timeline.event.roughCountHeadline": "Schätzung angepasst ({delta})",
+  "timeline.event.roughCountDeltaZero": "Schätzung",
+  "timeline.event.stockCountHeadline": "Bestandszählung angepasst ({delta})",
+  "timeline.event.stockCountDeltaZero": "Geprüft",
+  "timeline.event.treatedStage": "Behandelt",
+  "timeline.event.treatedHeadlineBare": "Behandlung auf {target} angewendet",
+  "timeline.event.treatedHeadlineWith": "{target} mit {product} behandelt",
+  "timeline.event.treatedArea": "Bereich: {area}",
+  "timeline.inspector.whoAndOn": "Anweisung des Inspektors ({who}, {on})",
+  "timeline.inspector.who": "Anweisung des Inspektors ({who})",
+  "timeline.inspector.on": "Anweisung des Inspektors ({on})",
+  "timeline.inspector.bare": "Anweisung des Kontrolleurs",
+  "timeline.inspector.whoAndOnNote": "Anweisung des Inspektors ({who}, {on}): {note}",
+  "timeline.inspector.whoNote": "Anweisung des Inspektors ({who}): {note}",
+  "timeline.inspector.onNote": "Anweisung des Inspektors ({on}): {note}",
+  "timeline.inspector.bareNote": "Anweisung des Inspektors: {note}",
+  "timeline.event.healthHoldStage": "Sperre",
+  "timeline.event.healthHoldHeadline": "Verdacht auf Schädling oder Krankheit bei {target}",
+  "timeline.event.healthHoldDelta": "Gesperrt",
+  "timeline.event.healthClearedStage": "Sperre aufgehoben",
+  "timeline.event.healthClearedHeadline": "Pflanzengesundheitssperre bei {target} aufgehoben",
+  "timeline.event.healthClearedDelta": "Freigegeben",
+  "timeline.event.healthCheckStage": "Kontrolle",
+  "timeline.event.healthClearHeadline": "Pflanzengesundheitskontrolle bei {target} ohne Befund",
+  "timeline.event.healthClearDelta": "Ohne Befund",
+  "timeline.event.healthMinorHeadline": "Kleines Pflanzengesundheitsproblem bei {target}",
+  "timeline.event.healthMinorDelta": "Kleines Problem",
+  "timeline.event.healthBareHeadline": "Pflanzengesundheitskontrolle bei {target}",
+  "timeline.event.readyStage": "Verkaufsfertig",
+  "timeline.event.readyHeadline": "{target} als verkaufsfertig markiert",
+  "timeline.event.noteStage": "Notiz",
+  "timeline.event.noteHeadline": "Notiz bei {target} erfasst",
+  "timeline.event.workStage": "Arbeit",
+  "timeline.event.workHeadline": "{target} aktualisiert",
+  "timeline.lossReason.FailedToGerminate": "Nicht gekeimt",
+  "timeline.lossReason.DampingOff": "Umfallkrankheit",
+  "timeline.lossReason.Pest": "Schädling",
+  "timeline.lossReason.Disease": "Krankheit",
+  "timeline.lossReason.Frost": "Frost",
+  "timeline.lossReason.Other": "Sonstiges",
+  "timeline.sown.stage": "Ausgesät",
+  "timeline.sown.headline": "In {target} ausgesät",
+  "timeline.sown.deltaSeeds": {
+    "one": "{count} Korn",
+    "other": "{count} Körner"
+  },
+  "timeline.sown.deltaAboutSeeds": {
+    "one": "Etwa {count} Samen",
+    "other": "Etwa {count} Samen"
+  },
+  "timeline.sown.deltaGrams": "{amount} g",
+  "timeline.sown.wholePackets": {
+    "one": "{count} ganze Tüte",
+    "other": "{count} ganze Tüten"
+  },
+  "timeline.sown.wholePacket": "Ganze Tüte",
+  "timeline.sown.halfPacket": "Halbe Tüte",
+  "timeline.sown.partPacket": "Teil einer Tüte",
+  "timeline.sown.packetSays": "Auf der Tüte steht {text}",
+  "timeline.cost.stage": "Kosten",
+  "timeline.cost.beforeVat": "Ohne MwSt.",
+  "timeline.cost.withVat": "Mit MwSt.",
+  "timeline.cost.recorded": "Kosten ({kind}) erfasst",
+  "timeline.cost.detail": "Charge {code} · {vatLabel} {amount}",
+  "timeline.seedOrigin.stage": "Saatgutherkunft",
+  "timeline.seedOrigin.ownSeed": "Selbst geerntetes oder übriges Saatgut bestätigt",
+  "timeline.seedOrigin.noInvoice": "Ohne Lieferantenrechnung erfasst",
+  "timeline.seedOrigin.costUnknown": "Kosten unbekannt",
+  "timeline.seedOrigin.detailFree": "Charge {code} · Ohne Lieferantenrechnung erfasst",
+  "timeline.seedOrigin.detailUnknown": "Charge {code} · Von Kosten- und Gewinnzahlen ausgeschlossen",
+  "timeline.passport.issuedHeadlineTo": {
+    "one": "Pass für {count} Pflanze an {recipient} ausgestellt",
+    "other": "Pass für {count} Pflanzen an {recipient} ausgestellt"
+  },
+  "timeline.passport.issuedHeadlineBare": {
+    "one": "Pass für {count} Pflanze ausgestellt",
+    "other": "Pass für {count} Pflanzen ausgestellt"
+  },
+  "timeline.passport.voidedStage": "UK Plant Passport (nicht verwendet)",
+  "timeline.passport.voidedHeadlineTo": {
+    "one": "Pass als nicht verwendet markiert ({count} Pflanze, {recipient})",
+    "other": "Pass als nicht verwendet markiert ({count} Pflanzen, {recipient})"
+  },
+  "timeline.passport.voidedHeadlineBare": {
+    "one": "Pass als nicht verwendet markiert ({count} Pflanze)",
+    "other": "Pass als nicht verwendet markiert ({count} Pflanzen)"
+  },
+  "timeline.passport.voidedDetailDated": "Als nicht verwendet markiert am {day}: {reason} · Teil A {partA} · Ursprung {partD}",
+  "timeline.passport.voidedDetailBare": "Als nicht verwendet markiert: {reason} · Teil A {partA} · Ursprung {partD}",
+  "timeline.passport.issuedDetail": "Teil A {partA} · Herkunft {partD}",
+  "timeline.passport.receivedStage": "Lieferantenpass",
+  "timeline.passport.receivedHeadline": "Pass für {partA} eingegangen",
+  "timeline.passport.receivedDetailLot": "Los {partC} · {status}",
+  "inputs.alreadyLinkedPotSizes": "Dieser Artikel ist schon mit den Topfgrößen verknüpft.",
+  "inputs.alreadyAddedConsumables": "Dieser Artikel ist schon beim Verbrauchsmaterial erfasst.",
+  "inputs.alreadyInStock": "Dieser Artikel ist schon auf Lager. Lade die Lieferantenrechnung neu, um es zu prüfen.",
+  "inputs.stockCountChanged": "Der Lagerbestand hat sich geändert. Prüfe ihn, bevor du diese Töpfe hinzufügst.",
+  "inputs.potCountTooHigh": "Prüfe die Anzahl der Töpfe oder gib für diese Größe eine neue Zählung ein.",
+  "inputs.nameInUse": "Dieser Name wird schon verwendet. Ergänze Lieferant oder Datum, um die beiden Lose zu unterscheiden.",
+  "inputs.requestConflict": "Diese Angaben wurden schon mit einer anderen Antwort gesendet.",
+  "seedStock.linkedToPurchaseOwnSaved": "Eine Samentüte mit verknüpfter Lieferantenrechnung kann nicht als eigenes Saatgut markiert werden.",
+  "seedStock.provenanceCycle": "Wähle eine Ausgangscharge, die nicht aus dieser Samentüte oder einer daraus gesäten Charge stammt.",
+  "seedStock.syncRequiresPackets": "Nur in Tüten gezähltes Saatgut kann die Menge auf der Lieferantenrechnung ändern.",
+  "seedStock.syncWholePackets": "Verknüpfte Rechnungsmengen müssen ganze Tüten sein.",
+  "seedStock.notLinkedToActivePurchase": "Diese Samentüte ist mit keiner aktiven Lieferantenrechnung verknüpft.",
+  "seedStock.linkedPurchaseVoided": "Die verknüpfte Lieferantenrechnung wurde schon storniert oder ersetzt.",
+  "seedStock.setAsideCost": "Dieses Saatgut wurde aus dem Bestand genommen, als sein Posten auf der Lieferantenrechnung geändert, storniert oder als nicht für die Gärtnerei markiert wurde. Deshalb lassen sich keine Kosten eintragen.",
+  "seedStock.notForNursery": "Dieser Artikel ist als nicht für die Gärtnerei markiert, daher kommt sein Saatgut nicht ins Saatgutlager.",
+  "seedStock.setAsideLink": "Dieses Saatgut wurde aus dem Lager genommen, als die Zeile der Lieferantenrechnung geändert, storniert oder als nicht für die Gärtnerei markiert wurde. Daher lässt es sich nicht mit einer Lieferantenrechnung verknüpfen.",
+  "seedStock.ownSavedLink": "Selbst geerntetes Saatgut kann nicht mit einer Lieferantenrechnung verknüpft werden.",
+  "timeline.ledger.startedWith": "Begonnen mit {amount} {unit}",
+  "timeline.ledger.usageUnmeasured": "Verbrauch nicht gemessen",
+  "timeline.ledger.packetSingle": "Tüte {index} von {total}",
+  "timeline.ledger.packetRange": "Tüten {from} bis {to} von {total}",
+  "timeline.ledger.packetFraction": "{used} von {total} Tüten",
+  "timeline.ledger.usedUp": "0 übrig (aufgebraucht)",
+  "assistant.lengthCutSuffix": "\n\n(Diese Antwort wurde durch das Antwortlimit des Modells abgeschnitten. Frag nach, wenn ich fortfahren soll.)",
+  "assistant.lengthLimitFallback": "Das Modell hat sein Antwortlimit erreicht, bevor die Antwort fertig war. Bitte stelle eine kürzere oder gezieltere Frage.",
+  "assistant.emptyAnswerFallback": "Es gab keine Antwort. Bitte versuche es noch einmal.",
+  "assistant.tooManyTurnsFallback": "Dafür waren mehr Nachschlageschritte nötig, als eine einzelne Frage erlaubt. Bitte stelle eine gezieltere Frage.",
+  "assistant.screenNames": "Record work = Arbeit erfassen; Production = Produktion; Seed store = Saatgutlager; Plants = Pflanzen; Places = Standorte; Selling = Verkauf; Buying = Einkauf; Plant passports = Pflanzenpässe; Money and figures = Finanzen und Zahlen; Jobs = Aufgaben; Trays & bulk work = Schalen & Sammelarbeiten; Trace a batch = Charge verfolgen; Pot sizes = Topfgrößen; Consumables = Verbrauchsmaterial; Mother plants = Mutterpflanzen; Climate = Klima; Trade invoices = Kundenrechnungen; Customers = Kunden; Supplier invoices = Lieferantenrechnungen; Suppliers = Lieferanten; Where we stand = Unser Stand; Plant health register = Pflanzengesundheitsregister; Consignments = Lieferungen; Treatments list = Behandlungsliste; Money = Finanzen; Figures = Zahlen; Costs to fill in = Fehlende Kosten; My account = Mein Konto; Your data and privacy = Deine Daten und Datenschutz; About Hortiplanner = Über Hortiplanner; Nursery details = Gärtnereidaten; Email & alerts = E-Mail & Hinweise; Features = Funktionen; Map = Karte; AI assistant = KI-Assistent; Sensors = Sensoren; API access = API-Zugang; Data and backups = Daten und Backups; Printers = Drucker; Label rolls = Etikettenrollen; Labels = Etiketten; Staff = Team; Signing in = Anmeldung; Shared devices = Gemeinsame Geräte; New = Neu; More = Mehr; Needs a look = Bitte prüfen; Settings = Einstellungen; Ask Hortiplanner = Hortiplanner fragen; Edit batch = Charge bearbeiten",
+  "labels.stockTooSmall": "Das Etikett ist zu klein für diesen Pass. Wähle ein größeres.",
+  "list.andMore": {
+    "one": "{names} und 1 weitere",
+    "other": "{names} und {count} weitere"
+  },
+  "list.andMorePlaces": {
+    "one": "{names} und noch 1 Standort",
+    "other": "{names} und noch {count} Standorte"
+  },
+  "standing.declarations.pestPlan.title": "Schriftlicher Plan für Verdacht auf Schädlinge und Krankheiten",
+  "standing.declarations.pestPlan.detail": "Wer die APHA anruft (0300 1000 313) und wie betroffene Pflanzen isoliert werden, wenn ein meldepflichtiger Schädling oder eine meldepflichtige Krankheit vermutet wird.",
+  "standing.declarations.contactPerson.title": "Benannte Ansprechperson für Pflanzengesundheit",
+  "standing.declarations.contactPerson.detail": "Wer für die Pflanzengesundheit und den Kontakt zu Inspektoren der APHA zuständig ist.",
+  "standing.declarations.staffTraining.title": "Schulung des Teams zur Pflanzengesundheit",
+  "standing.declarations.staffTraining.detail": "Alle, die mit Pflanzen arbeiten, wissen, auf welche Schädlinge und Krankheiten sie achten und was sie bei einem verdächtigen Fund tun sollen.",
+  "standing.declarations.criticalPoints.title": "Kritische Stellen, an denen Schädlinge eindringen könnten",
+  "standing.declarations.criticalPoints.detail": "Geprüft, wo Schädlinge oder Krankheiten in die Gärtnerei gelangen könnten, etwa bei zugekauften Jungpflanzen, Saatgutlieferungen und Versandtischen.",
+  "standing.declarations.registrationUpdated.title": "Jährliche Prüfung der Registrierungsdaten bei der APHA (30. April)",
+  "standing.declarations.registrationUpdated.detail": "Registrierungsdaten, Gelände und Pflanzenarten für dieses Jahr bei der APHA bestätigt.",
+  "standing.received.asked": "Du hast den Lieferanten am {day} gefragt.",
+  "standing.unplacedTrays": "Schalen ohne Standort",
+  "common.unknownTray": "Unbekannte Schale",
+  "standing.hold.tray": "{tray} ist unter Pflanzengesundheitssperre.",
+  "standing.hold.trayInPlace": "{tray} ({place}) ist unter Pflanzengesundheitssperre.",
+  "standing.hold.trayAndRelated": {
+    "one": "{tray} (und 1 verbundene Schale) ist unter Pflanzengesundheitssperre.",
+    "other": "{tray} (und {count} verbundene Schalen) ist unter Pflanzengesundheitssperre."
+  },
+  "standing.hold.trayInPlaceAndRelated": {
+    "one": "{tray} ({place}, und 1 verbundene Schale) ist unter Pflanzengesundheitssperre.",
+    "other": "{tray} ({place}, und {count} verbundene Schalen) ist unter Pflanzengesundheitssperre."
+  },
+  "standing.hold.aphaContacted": "Die APHA wurde am {day} informiert.",
+  "standing.hold.contactApha": "Halte die Pflanzen isoliert und rufe die APHA unter 0300 1000 313 an.",
+  "standing.hold.why": "Bei Verdacht auf meldepflichtige Schädlinge oder Krankheiten müssen die Pflanzen isoliert und der APHA gemeldet werden, bevor sie bewegt oder verkauft werden (Verordnung 2016/2031, Artikel 14).",
+  "standing.hold.action": "Schritte zur Sperre öffnen",
+  "standing.registration.whyOrHomeGardeners": "Jeder Betrieb, der britische Pflanzenpässe ausstellt, muss bei der APHA als Unternehmer registriert sein. Wenn du nur persönlich an Hobbygärtner verkaufst, trage das in den Gärtnereidaten ein (Verordnung 2016/2031, Artikel 65 Absatz 3 Buchstabe a).",
+  "standing.registration.why": "Jeder Betrieb, der britische Pflanzenpässe ausstellt, muss bei der APHA als Unternehmer registriert sein.",
+  "standing.registration.missing": "Deine Registriernummer für Pflanzengesundheit ist noch nicht erfasst.",
+  "standing.registration.add": "In den Gärtnereidaten eintragen",
+  "standing.registration.unconfirmed": "Du hast noch nicht bestätigt, dass die APHA dich zum Ausstellen britischer Pflanzenpässe ermächtigt hat.",
+  "standing.registration.unconfirmedWhy": "Die Registrierung als Unternehmer ist etwas anderes als die Ermächtigung der APHA, britische Pflanzenpässe auszustellen.",
+  "standing.registration.confirm": "In den Gärtnereidaten bestätigen",
+  "standing.registration.question": "Hat dich die APHA zum Ausstellen britischer Pflanzenpässe ermächtigt?",
+  "standing.registration.questionWhy": "Du hast schon Pässe ausgestellt und kannst das weiter tun. Bestätige deine Ermächtigung durch die APHA, damit deine Unterlagen stimmen.",
+  "standing.registration.answer": "In den Gärtnereidaten beantworten",
+  "standing.registration.overdue": "Der Termin zur Erneuerung deiner APHA-Ermächtigung für Pflanzenpässe war am {day}.",
+  "standing.registration.overdueWhy": "Die Ermächtigung zum Ausstellen britischer Pflanzenpässe wird jedes Jahr bei der APHA erneuert.",
+  "standing.registration.update": "In den Gärtnereidaten aktualisieren",
+  "standing.consignment.wentYesterday.unnamed": {
+    "one": "1 Pflanze ging gestern ohne Pflanzenpass an {recipient}.",
+    "other": "{count} Pflanzen gingen gestern ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.wentYesterday.oneKind": {
+    "one": "{count} {plant} ging gestern ohne Pflanzenpass an {recipient}.",
+    "other": "{count} {plant} gingen gestern ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.wentYesterday.severalKinds": {
+    "one": "{count} Pflanze ({plant} und {more} weitere) ging gestern ohne Pflanzenpass an {recipient}.",
+    "other": "{count} Pflanzen ({plant} und {more} weitere) gingen gestern ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.wentOn.unnamed": {
+    "one": "1 Pflanze ging am {day} ohne Pflanzenpass an {recipient}.",
+    "other": "{count} Pflanzen gingen am {day} ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.wentOn.oneKind": {
+    "one": "{count} {plant} ging am {day} ohne Pflanzenpass an {recipient}.",
+    "other": "{count} {plant} gingen am {day} ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.wentOn.severalKinds": {
+    "one": "{count} Pflanze ({plant} und {more} weitere) ging am {day} ohne Pflanzenpass an {recipient}.",
+    "other": "{count} Pflanzen ({plant} und {more} weitere) gingen am {day} ohne Pflanzenpass an {recipient}."
+  },
+  "standing.consignment.goToday.unnamed": {
+    "one": "1 Pflanze geht heute an {recipient} und braucht vorher noch einen Pflanzenpass.",
+    "other": "{count} Pflanzen gehen heute an {recipient} und brauchen vorher noch einen Pflanzenpass."
+  },
+  "standing.consignment.goToday.oneKind": {
+    "one": "{count} {plant} geht heute an {recipient} und braucht vorher noch einen Pflanzenpass.",
+    "other": "{count} {plant} gehen heute an {recipient} und brauchen vorher noch einen Pflanzenpass."
+  },
+  "standing.consignment.goToday.severalKinds": {
+    "one": "{count} Pflanze ({plant} und {more} weitere) geht heute an {recipient} und braucht vorher noch einen Pflanzenpass.",
+    "other": "{count} Pflanzen ({plant} und {more} weitere) gehen heute an {recipient} und brauchen vorher noch einen Pflanzenpass."
+  },
+  "standing.consignment.why": "Bevor geregelte Pflanzen an einen Betrieb, für eine online, telefonisch oder per Post eingegangene Bestellung oder an einen anderen, mehr als 10 Meilen (16 km) entfernten Standort gehen, muss ein britischer Pflanzenpass angebracht sein (Verordnung 2016/2031, Artikel 88).",
+  "standing.consignment.seeWhatToDo": "Ansehen, was zu tun ist",
+  "standing.consignment.open": "Lieferung öffnen",
+  "standing.received.plantsFrom": "{plants} von {supplier} kamen ohne Pflanzenpass an.",
+  "standing.received.plants": "{plants} kamen ohne Pflanzenpass an.",
+  "standing.received.seedFrom": "Saatgut für {plant} von {supplier} kam ohne Pflanzenpass an.",
+  "standing.received.seed": "Saatgut für {plant} kam ohne Pflanzenpass an.",
+  "standing.received.plantsWhy": "Zu zugekauften Pflanzen zum Anpflanzen musst du den britischen Pflanzenpass (bei Direkteinfuhr das Pflanzengesundheitszeugnis) drei Jahre aufbewahren (Verordnung 2016/2031, Artikel 69).",
+  "standing.received.seedWhy": "Zu geregeltem Saatgut (etwa Tomate, Paprika, Zwiebel, Lauch, Erbse, Bohne und einjährige Sonnenblume) musst du den britischen Pflanzenpass drei Jahre aufbewahren (Verordnung 2016/2031, Artikel 69).",
+  "standing.received.recordOrAsk": "Pass erfassen oder Lieferanten fragen",
+  "standing.received.recordOrAskAgain": "Pass erfassen oder noch einmal fragen",
+  "standing.received.openPacket": "Samentüte öffnen",
+  "standing.botanical.needed": {
+    "one": "1 wachsende Pflanze braucht für britische Pflanzenpässe einen vollständigen botanischen Namen ({names}).",
+    "other": "{count} wachsende Pflanzen brauchen für britische Pflanzenpässe einen vollständigen botanischen Namen ({names})."
+  },
+  "standing.xylella.unmarked": {
+    "one": "Bei 1 wachsenden Pflanze ist noch nicht angegeben, ob sie ein Xylella-Wirt ist ({names}).",
+    "other": "Bei {count} wachsenden Pflanzen ist noch nicht angegeben, ob sie Xylella-Wirte sind ({names})."
+  },
+  "standing.botanical.why": "Teil A eines britischen Pflanzenpasses muss den botanischen Namen der Pflanze zeigen (Gattung und Art oder Gattung mit „sp.“).",
+  "standing.botanical.add": "Botanische Namen ergänzen",
+  "standing.xylella.why": "Besonders gefährdete Wirte von Xylella fastidiosa müssen ein ganzes Jahr in Großbritannien stehen, bevor im britischen Pflanzenpass GB als Ursprungsland stehen darf.",
+  "standing.xylella.mark": "Xylella-Wirte markieren",
+  "standing.provenance.missing.supplierAndOrigin": "Bei {plant} ({batch}) fehlen Lieferant und Ursprungsland für die Rückverfolgbarkeit.",
+  "standing.provenance.missing.supplier": "Bei {plant} ({batch}) fehlt der Lieferant für die Rückverfolgbarkeit.",
+  "standing.provenance.missing.origin": "Bei {plant} ({batch}) fehlt das Ursprungsland für die Rückverfolgbarkeit.",
+  "standing.provenance.missingSeveral": {
+    "one": "Bei 1 wachsenden Charge fehlen Lieferant oder Ursprungsland ({plant}, {batch}).",
+    "other": "Bei {count} wachsenden Chargen fehlen Lieferant oder Ursprungsland (darunter {plant}, {batch})."
+  },
+  "standing.provenance.why": "Nach den Pflanzengesundheitsregeln musst du drei Jahre lang nachweisen können, wer Pflanzen zum Anpflanzen geliefert hat und aus welchem Land sie stammen (Verordnung 2016/2031, Artikel 69).",
+  "standing.provenance.add": "Fehlende Daten ergänzen",
+  "standing.comingUp.checkRegistration": "Registrierungsdaten bei der APHA prüfen",
+  "standing.comingUp.checkRegistrationDetail": "Bestätige jedes Jahr bis zum 30. April bei der APHA deine Kontaktdaten, Gelände und Pflanzenarten.",
+  "standing.comingUp.renew": "Erneuere deine Ermächtigung für Pflanzenpässe",
+  "standing.comingUp.renewDetail": "Vereinbare den jährlichen APHA-Termin zur Erneuerung deiner Ermächtigung rechtzeitig.",
+  "standing.comingUp.recordRenewal": "Trage den Erneuerungstermin deiner Ermächtigung ein",
+  "standing.comingUp.recordRenewalDetail": "Trage den Erneuerungstermin unter Einstellungen, Gärtnereidaten ein, damit Hortiplanner dich rechtzeitig erinnern kann.",
+  "standing.comingUp.ownerJob": "Erinnerung für den Inhaber.",
+  "standing.exempt.sentence": "Du hast angegeben, dass du nur persönlich an Hobbygärtner verkaufst. Deshalb brauchst du keine APHA-Registriernummer, solange du nicht an Betriebe oder online, telefonisch oder per Post verkaufst oder Pflanzen mehr als 10 Meilen (16 km) weit bringst.",
+  "standing.exempt.why": "Nach Verordnung 2016/2031, Artikel 65(3)(a) brauchen Gärtnereien, die nur persönlich an Hobbygärtner verkaufen, keine Registrierung als Unternehmer. Registriere dich bei der APHA und ergänze die Gärtnereidaten, bevor du an Betriebe oder online, telefonisch oder per Post verkaufst oder Pflanzen mehr als 10 Meilen (16 km) weit bringst.",
+  "standing.checks.due": {
+    "one": "1 Schale hatte in den letzten {days} Tagen keine Pflanzengesundheitskontrolle ({places}).",
+    "other": "{count} Schalen hatten in den letzten {days} Tagen keine Pflanzengesundheitskontrolle ({places})."
+  },
+  "standing.checks.why": "Eine Kontrolle alle 14 Tage ist eine Planungshilfe, um Schädlinge früh zu entdecken. Gesetzlich vorgeschrieben ist eine Untersuchung vor dem Ausstellen eines Pflanzenpasses.",
+  "standing.checks.action": "Pflanzengesundheit prüfen",
+  "standing.receipts.missing": {
+    "one": "Bei 1 Lieferantenrechnung fehlt der Beleg als PDF oder Foto.",
+    "other": "Bei {count} Lieferantenrechnungen fehlt der Beleg als PDF oder Foto."
+  },
+  "standing.receipts.why": "Mit angehängten Belegen bleiben Kosten- und Steuerunterlagen zusammen.",
+  "standing.receipts.open": "Einkauf öffnen",
+  "standing.seedBalances.unconfirmed": {
+    "one": "Bei 1 ausgesäten Samentüte ist der Restbestand noch zu bestätigen.",
+    "other": "Bei {count} ausgesäten Samentüten ist der Restbestand noch zu bestätigen."
+  },
+  "standing.seedBalances.why": "Wenn du bestätigst, was in angebrochenen Tüten übrig ist, stimmen Saatgutlager und Chargenkosten.",
+  "standing.seedBalances.check": "Tüten prüfen",
+  "standing.catalogueXylella.unmarked": {
+    "one": "Bei 1 Pflanze in deiner Liste (derzeit nicht in Kultur) ist noch nicht angegeben, ob sie ein Xylella-Wirt ist.",
+    "other": "Bei {count} Pflanzen in deiner Liste (derzeit nicht in Kultur) ist noch nicht angegeben, ob sie Xylella-Wirte sind."
+  },
+  "standing.catalogueXylella.why": "Wenn du das vorab angibst, sparst du dir die Prüfung beim Aussäen oder Zukaufen.",
+  "standing.catalogueXylella.mark": "Pflanzen in der Liste markieren",
+  "readiness.operator.failUnconfirmed": "Du hast die APHA-Zulassung zum Ausstellen britischer Pflanzenpässe noch nicht bestätigt.",
+  "readiness.operator.why": "Jede Gärtnerei, die britische Pflanzenpässe ausstellt, muss bei der APHA registriert und von ihr ermächtigt sein.",
+  "readiness.operator.renewalWhy": "Die Ermächtigung für Pflanzenpässe wird jedes Jahr bei der APHA erneuert.",
+  "readiness.operator.itemUnconfirmedLabel": "APHA-Ermächtigung für Pflanzenpässe nicht bestätigt",
+  "readiness.operator.itemUnconfirmedDetail": "Die Registrierung als Unternehmer ist etwas anderes als die Ermächtigung, britische Pflanzenpässe auszustellen. Bestätige deine Ermächtigung unter Einstellungen, Gärtnereidaten.",
+  "readiness.consignments.why": "Bevor geregelte Pflanzen an einen Betrieb, für eine online, telefonisch oder per Post eingegangene Bestellung oder an einen anderen, mehr als 10 Meilen (16 km) entfernten Standort gehen, muss ein britischer Pflanzenpass angebracht sein.",
+  "readiness.consignments.title": "Pässe für ausgehende Lieferungen",
+  "readiness.consignments.passSummary": "Jede Lieferung bis einschließlich heute, die einen Pass braucht, hat einen, oder es ist erfasst, was danach unternommen wurde.",
+  "readiness.consignments.itemToday": "Geht heute und braucht noch einen Pflanzenpass, bevor die Pflanzen das Haus verlassen.",
+  "readiness.consignments.itemLabel": "Lieferung {number} an {recipient}",
+  "readiness.consignments.itemWent": "Ging am {day} ohne Pflanzenpass. Kontaktiere deinen Pflanzengesundheitsinspektor und erfasse, was unternommen wurde.",
+  "readiness.consignments.itemReference": "Lieferung {number}",
+  "readiness.consignments.failSummary": {
+    "one": "Bei 1 Lieferung fehlt ein britischer Pflanzenpass.",
+    "other": "Bei {count} Lieferungen fehlt ein britischer Pflanzenpass."
+  },
+  "readiness.holds.why": "Bei Verdacht auf meldepflichtige Schädlinge oder Krankheiten müssen die Pflanzen isoliert und der APHA gemeldet werden, bevor sie bewegt oder verkauft werden.",
+  "readiness.holds.title": "Pflanzengesundheitssperren",
+  "readiness.holds.passSummary": "Es gibt keine aktiven Pflanzengesundheitssperren.",
+  "readiness.health.why": "Eine Kontrolle alle 14 Tage ist eine Planungshilfe, um Schädlinge und Krankheiten früh zu entdecken. Gesetzlich vorgeschrieben ist eine Untersuchung vor dem Ausstellen eines Pflanzenpasses.",
+  "readiness.xylella.why": "Besonders gefährdete Wirte von Xylella fastidiosa müssen ein ganzes Jahr in Großbritannien stehen, bevor im Pass GB als Ursprungsland stehen darf.",
+  "readiness.botanical.why": "Teil A eines britischen Pflanzenpasses muss den botanischen Namen der Pflanze zeigen.",
+  "readiness.passports.why": "Zu zugekauften Pflanzen zum Anpflanzen und geregeltem Saatgut musst du den britischen Pflanzenpass (bei Direkteinfuhr das Pflanzengesundheitszeugnis) drei Jahre aufbewahren.",
+  "readiness.passports.reviewWhy": "Gib an, zu welcher Pflanze jedes gekaufte Saatgut gehört, damit Hortiplanner prüfen kann, ob ein Pass mitkommen musste.",
+  "readiness.passports.passWhy": "Zu zugekauften Pflanzen zum Anpflanzen und geregeltem Saatgut musst du den britischen Pflanzenpass drei Jahre aufbewahren.",
+  "readiness.provenance.whyAndInvoices": "Nach den Pflanzengesundheitsregeln musst du drei Jahre lang nachweisen können, wer Pflanzen zum Anpflanzen geliefert hat und aus welchem Land sie stammen. Die Verknüpfung mit einer Lieferantenrechnung hilft bei den Kosten.",
+  "readiness.provenance.why": "Nach den Pflanzengesundheitsregeln musst du drei Jahre lang nachweisen können, wer Pflanzen zum Anpflanzen geliefert hat und aus welchem Land sie stammen.",
+  "readiness.provenance.invoiceWhy": "Der Lieferant ist erfasst. Die Verknüpfung jeder Charge mit einer Lieferantenrechnung hilft bei Kosten und Rückverfolgung.",
+  "readiness.provenance.warnSummary": {
+    "one": "Bei 1 aktiven Charge ist der Lieferant erfasst, aber noch keine Lieferantenrechnung verknüpft.",
+    "other": "Bei {count} aktiven Chargen ist der Lieferant erfasst, aber noch keine Lieferantenrechnung verknüpft."
+  },
+  "readiness.passports.boughtInNeededFrom": "Zugekaufte Pflanzen brauchen einen eingegangenen GB-Pflanzenpass von {supplier}.",
+  "readiness.passports.boughtInNeeded": "Zugekaufte Pflanzen brauchen einen eingegangenen GB-Pflanzenpass.",
+  "readiness.passports.boughtInRecord": "Erfasse ihn unter „Fehlende Daten“ oder bei der Charge.",
+  "readiness.passports.askedSupplier": "Am {day} beim Lieferanten angefragt.",
+  "alerts.consignmentPassports.title": {
+    "one": "{count} Lieferung hat keinen Pflanzenpass",
+    "other": "{count} Lieferungen haben keinen Pflanzenpass"
+  },
+  "alerts.consignmentPassports.whyWent": "Lieferung {number} an {recipient} ging am {day} ohne Pflanzenpass raus. Unter Lieferungen siehst du, was zu tun ist.",
+  "alerts.consignmentPassports.whyToday": "Lieferung {number} an {recipient} geht heute raus und braucht noch einen Pflanzenpass, bevor die Pflanzen losgehen.",
+  "alerts.consignmentPassports.whySeveral": "Darunter Lieferung {number} an {recipient} ({day}). Stelle unter Lieferungen die heute fälligen Pässe aus oder halte fest, was bei früheren Lücken unternommen wurde.",
+  "alerts.operatorUnconfirmed.title": "Zulassung der APHA für Pflanzenpässe bestätigen",
+  "alerts.operatorUnconfirmed.why": "Die Registrierung als Unternehmer ist etwas anderes als die Zulassung, britische Pflanzenpässe auszustellen. Bestätige deine Zulassung unter Einstellungen, Gärtnereidaten.",
+  "resolve.wholePacket": "Eine ganze Tüte",
+  "resolve.halfPacket": "Eine halbe Tüte",
+  "resolve.partPacket": "Ein Teil einer Tüte",
+  "resolve.boughtInPlants": "Zugekaufte Pflanzen ({batch})",
+  "resolve.aboutSeeds": {
+    "one": "Etwa 1 Samen",
+    "other": "Etwa {count} Samen"
+  },
+  "passportDraft.receivedMissing": "Für diese Pflanzen ist kein Pass des Lieferanten erfasst. Frag beim Lieferanten danach, bevor du sie weitergibst.",
+  "passportDraft.oakWarning": "Eichen (Quercus) mit einem Stammumfang ab 8 cm, die in die meisten Teile Großbritanniens gehen, brauchen einen britischen Pflanzenpass vom Typ PFA mit dem Schädlingscode THAUPR. Hortiplanner druckt nur gewöhnliche britische Pflanzenpässe, keine PFA-Pässe.",
+  "passportDraft.unconfirmed": "Du hast noch nicht bestätigt, dass die APHA dich zum Ausstellen britischer Pflanzenpässe zugelassen hat. Bestätige das vor dem Ausstellen unter Einstellungen, Gärtnereidaten.",
+  "holdDetails.passport": "Pflanzenpass ({batch})",
+  "holdDetails.consignment": "Lieferung {number}",
+  "holdDetails.noPassport": "Kein Pflanzenpass",
+  "holdDetails.somePassport": "Einige Pflanzen hatten keinen Pflanzenpass",
+  "holdDetails.invoice": "Rechnung {number}",
+  "holdDetails.invoiceCredited": "Rechnung {number} (gutgeschrieben)",
+  "consignments.tradeSale": "Pflanzen, die an einen anderen Betrieb gehen, brauchen einen britischen Pflanzenpass.",
+  "consignments.distanceSale": "Pflanzen, die online, telefonisch oder per Post bestellt werden, brauchen einen britischen Pflanzenpass, auch wenn du sie selbst zu einem Hobbygärtner bringst.",
+  "consignments.overTenMiles": "Pflanzen, die mehr als 10 Meilen (16 km) zwischen eigenen Standorten oder an einen anderen registrierten Betrieb gehen, brauchen einen britischen Pflanzenpass.",
+  "consignments.withinTenMiles": "Zwischen eigenen Standorten im Umkreis von 10 Meilen (16 km) unter derselben Registrierung ist kein Pass nötig.",
+  "consignments.inPerson": "Persönlich an Hobbygärtner verkaufte Pflanzen brauchen keinen Pass. Garten- und Landschaftsbauer, Gärtner, Läden, Gemeinden und gemeinnützige Vereine zählen als Betrieb, auch wenn sie abholen.",
+  "consignments.tooLate": "Diese Pflanzen gingen am {day} raus. Ein Pflanzenpass muss sie begleiten, deshalb lässt er sich jetzt nicht mehr ausstellen. Frag deinen Pflanzenschutzinspektor, was zu tun ist.",
+  "consignments.otherRecipient": {
+    "one": "Rechnung {invoices} geht an {customers} und nicht an {recipient}. Prüfe den Empfänger, falls das keine Lieferung an Dritte ist.",
+    "other": "Die Rechnungen {invoices} gehen an {customers} und nicht an {recipient}. Prüfe den Empfänger, falls das keine Lieferung an Dritte ist."
+  },
+  "consignments.neverSent": "Diese Pflanzen sind als nie verschickt markiert, daher ist kein Pflanzenpass nötig.",
+  "consignments.alreadyHasPassport": "Dieses Paket hat schon einen Pass.",
+  "consignments.heldByOne": "Lieferung {number} hält Pflanzen aus diesen Schalen mit einem gültigen Pass zurück. Markiere den Pass als nicht verwendet, falls sie nie verschickt wurde.",
+  "consignments.heldBySeveral": "Die Lieferungen {numbers} halten Pflanzen aus diesen Schalen mit gültigen Pässen zurück.",
+  "consignments.tooFewPlants": "In den Schalen sind weniger Pflanzen, als die Lieferung braucht.",
+  "consignments.invoiceCancelled": "Eine Rechnung für Pflanzen in diesem Paket wurde storniert.",
+  "consignments.batchDetailsMissing": "Zu einer der Chargen fehlen Angaben.",
+  "buying.keepAsSundries": "Artikel, die mit Verbrauchsmaterial oder Topfgrößen verknüpft sind, bleiben Kleinmaterial der Gärtnerei.",
+  "buying.markedItemInUse": "Eine Charge oder ausgesätes Saatgut stammt von einem Artikel, der als nicht für die Gärtnerei markiert ist. Markieren lassen sich nur Artikel, die nicht zum Bestand der Gärtnerei gehören.",
+  "buying.alreadySown": {
+    "one": "Du hast schon {count} Tüte von „{item}“ ausgesät.",
+    "other": "Du hast schon {count} Tüten von „{item}“ ausgesät."
+  },
+  "buying.needsAtLeast": {
+    "one": "Dieser Einkauf braucht mindestens 1 Tüte.",
+    "other": "Dieser Einkauf braucht mindestens {count} Tüten."
+  },
+  "buying.suppliesInUse": "Zu dieser Lieferantenrechnung gehört Material im Bestand. Nimm es unter Verbrauchsmaterial aus dem Gebrauch, bevor du sie stornierst.",
+  "buying.potsLinked": "Entferne die Topfverknüpfungen dieser Lieferantenrechnung, bevor du sie stornierst.",
+  "buying.batchStarted": "Aus dieser Rechnung wurde eine Charge begonnen, daher lässt sie sich nicht stornieren. Ändere die Rechnung, wenn sie falsch ist, oder markiere die Artikel, die nicht für die Gärtnerei sind.",
+  "buying.seedSown": "Saatgut aus dieser Rechnung wurde ausgesät, daher lässt sie sich nicht stornieren. Ändere die Rechnung, wenn sie falsch ist, oder markiere die Artikel, die nicht für die Gärtnerei sind.",
+  "buying.seedHeld": "Saatgut aus dieser Rechnung ist noch im Saatgutlager, und auf keinem anderen Exemplar der Rechnung gibt es passenden Bestand. Markiere stattdessen die Artikel, die nicht für die Gärtnerei sind, oder ändere die Rechnung, wenn sie falsch ist.",
+  "buying.itemPotsLinked": "Entferne die Topfverknüpfung, bevor du diesen Artikel ausnimmst.",
+  "buying.itemInConsumables": "Dieser Artikel ist mit Verbrauchsmaterial verknüpft und zählt daher zum Bestand der Gärtnerei.",
+  "buying.itemBatchStarted": "Aus diesem Artikel wurde eine Charge begonnen. Er gehört zum Bestand der Gärtnerei und lässt sich nicht als nicht für die Gärtnerei markieren.",
+  "buying.itemSeedSown": "Saatgut aus diesem Artikel wurde ausgesät. Er gehört zum Bestand der Gärtnerei und lässt sich nicht als nicht für die Gärtnerei markieren.",
+  "selling.nurseryDetailsMissing": "Trag unter Einstellungen, Gärtnereidaten Name, Adresse und USt-IdNr. der Gärtnerei ein, bevor du eine Rechnung mit MwSt. ausstellst.",
+  "selling.nurseryNameMissing": "Trag Name und Adresse der Gärtnerei unter Einstellungen, Gärtnereidaten ein, bevor du eine Rechnung ausstellst.",
+  "selling.notForSale": "Mindestens eine gewählte Charge ist für Schau, Saatgutgewinnung oder Eigenbedarf bestimmt und kann nicht auf eine Kundenrechnung.",
+  "labels.passportNotUsed": "Dieser Pflanzenpass wurde am {day} als nicht verwendet markiert und lässt sich nicht drucken. Stelle einen neuen Pflanzenpass aus, wenn die Pflanzen noch rausgehen.",
+  "labels.packagePassportNotUsed": "Dieser Paketpass wurde am {day} als nicht verwendet markiert und lässt sich nicht drucken. Öffne die Lieferung und stelle einen neuen Pflanzenpass aus, wenn das Paket noch rausgeht.",
+  "work.batchHasSales": "Für diese Charge sind schon Verkäufe erfasst, daher lässt sie sich nicht auf Schau, Saatgutgewinnung oder Eigenbedarf umstellen.",
+  "work.batchHasPassports": "Für diese Charge wurden schon UK Plant Passports ausgestellt, daher lässt sie sich nicht auf Schau, Saatgutgewinnung oder Eigenbedarf umstellen.",
+  "work.batchIsReady": "Eine Schale dieser Charge ist als verkaufsfertig markiert. Mach das zuerst rückgängig, bevor du den Zweck änderst.",
+  "figures.ownSeedAndCuttings": "Eigenes Saatgut und eigene Stecklinge",
+  "figures.notKnown": "Unbekannt",
+  "passwords.empty": "Bitte gib ein Passwort ein.",
+  "passwords.ownerTooShort": "Das Passwort eines Inhabers muss mindestens 12 Zeichen lang sein.",
+  "passwords.tooShort": "Ein Passwort muss mindestens 8 Zeichen lang sein.",
+  "passwords.tooCommon": "Dieses Passwort ist zu leicht zu erraten. Wähle etwas weniger Gewöhnliches, zum Beispiel drei Alltagswörter.",
+  "passwords.yourName": "Nimm nicht deinen Namen als Passwort.",
+  "passwords.nurseryName": "Nimm nicht den Namen der Gärtnerei als Passwort.",
+  "passwords.notAccepted": "Dieses Passwort wurde nicht angenommen. Bitte wähle ein anderes.",
+  "accounts.teamNotMade": "Das Konto für das Gärtnerei-Team konnte nicht angelegt werden.",
+  "features.off": "Ausgeschaltet",
+  "features.offDetail": "Dieser Teil von Hortiplanner ist ausgeschaltet. Der Inhaber kann ihn unter Einstellungen, Funktionen einschalten.",
+  "assistant.someoneWhoLeft": "Jemand, der nicht mehr da ist",
+  "assistant.someone": "Jemand",
+  "assistant.openRouterUnreachable": "OpenRouter ist nicht erreichbar",
+  "email.settingsWrong": "Diese E-Mail-Einstellungen stimmen so nicht.",
+  "email.passwordAgain": "Gib das SMTP-Passwort noch einmal ein, wenn du den Mailserver oder den Benutzernamen änderst oder die Verschlüsselung ausschaltest, oder lösche das gespeicherte Passwort.",
+  "email.hostTooLong": "Der Name des SMTP-Servers ist zu lang.",
+  "email.portRange": "Der SMTP-Port muss zwischen 1 und 65535 liegen.",
+  "email.security": "Wähle StartTls, SslOnConnect oder None als SMTP-Sicherheit.",
+  "email.usernameTooLong": "Der SMTP-Benutzername ist zu lang.",
+  "email.senderNameTooLong": "Der Absendername darf höchstens 120 Zeichen lang sein.",
+  "email.frequency": "Wähle für die Übersicht „Täglich“ oder „Wöchentlich“.",
+  "email.senderAddress": "Gib eine gültige Absenderadresse ein.",
+  "email.digestNeedsRecipient": "Füge mindestens eine Empfängeradresse hinzu, bevor du regelmäßige Übersichten einschaltest.",
+  "email.digestListTooLong": "Die Empfängerliste für die Übersicht ist zu lang.",
+  "email.testAddress": "Gib eine gültige E-Mail-Adresse für die Testnachricht ein.",
+  "email.testFailed": "Die Test-E-Mail konnte nicht gesendet werden.",
+  "email.checkRecipients": "Prüfe die Angaben zum E-Mail-Empfänger.",
+  "email.checklistFailed": "Die E-Mail mit der Checkliste konnte nicht gesendet werden.",
+  "email.needsRecipient": "Füge mindestens eine Empfängeradresse hinzu.",
+  "email.noteTooLong": "Die persönliche Nachricht muss kürzer als 1.000 Zeichen sein.",
+  "email.recipientNameTooLong": "Der Empfängername muss kürzer als 120 Zeichen sein.",
+  "email.digestRecipientFirst": "Füge zuerst mindestens eine Empfängeradresse für die Übersicht hinzu.",
+  "email.digestFailed": "Die Übersicht konnte nicht gesendet werden.",
+  "email.notSetUp": "Der E-Mail-Versand ist noch nicht eingerichtet. Trage deinen Mailserver unter Einstellungen, E-Mail & Hinweise ein.",
+  "email.digestAddressesWrong": "Diese E-Mail-Adressen für die Übersicht stimmen so nicht: {addresses}.",
+  "email.addressesWrong": "Diese E-Mail-Adressen stimmen so nicht: {addresses}.",
+  "email.digestMost": {
+    "one": "Gib höchstens 1 Empfängeradresse für die Übersicht an.",
+    "other": "Gib höchstens {count} Empfängeradressen für die Übersicht an."
+  },
+  "email.sendMost": {
+    "one": "Sende an höchstens 1 E-Mail-Adresse auf einmal.",
+    "other": "Sende an höchstens {count} E-Mail-Adressen auf einmal."
+  },
+  "emailFailure.turnedOff": "Der E-Mail-Versand ist auf diesem Server ausgeschaltet.",
+  "emailFailure.notSetUp": "Der E-Mail-Versand ist noch nicht eingerichtet.",
+  "emailFailure.noRecipient": "Es fehlt mindestens eine Empfängeradresse.",
+  "emailFailure.signIn": "Der Mailserver hat Benutzername oder Passwort abgelehnt.",
+  "emailFailure.secureConnection": "Mit dem Mailserver kam keine sichere Verbindung zustande. Prüfe Port und Sicherheitseinstellung.",
+  "emailFailure.unexpectedReply": "Der Mailserver hat unerwartet geantwortet. Prüfe Serveradresse, Port und Sicherheitseinstellung.",
+  "emailFailure.unreachable": "Der Mailserver war nicht erreichbar. Prüfe Serveradresse und Port.",
+  "emailFailure.tooSlow": "Der Mailserver hat zu lange nicht geantwortet. Prüfe Serveradresse, Port und Firewall.",
+  "emailFailure.other": "Die E-Mail konnte nicht über den Mailserver gesendet werden. Prüfe die E-Mail-Einstellungen und versuche es erneut.",
+  "emailFailure.rejected": "Der Mailserver hat die Nachricht abgelehnt ({code}). Prüfe Absenderadresse und Empfänger.",
+  "askAbout.photoOfTray": "ein Foto von Schale {tray}",
+  "askAbout.photoOfPlant": "ein Foto einer Pflanze",
+  "askAbout.photo": "ein Foto von {name}",
+  "askAbout.tray": "Schale {tray}",
+  "askAbout.batch": "Charge {batch}",
+  "import.tooLong": {
+    "one": "{column} ist länger als 1 Zeichen.",
+    "other": "{column} ist länger als {count} Zeichen."
+  },
+  "import.empty": "{column} ist leer.",
+  "import.yesNo": "Bei {column} muss „yes“ oder „no“ stehen, nicht „{value}“.",
+  "import.wholeNumber": "Bei {column} muss eine ganze Zahl von {least} bis {most} stehen, nicht „{value}“.",
+  "import.vatRate": "Bei {column} muss „standard“, „reduced“ oder „zero“ stehen, nicht „{value}“.",
+  "import.earlierRow": "{name} steht auch schon in einer früheren Zeile.",
+  "labels.sheet": {
+    "one": "{count} pro Blatt, {width} × {height} mm (wie {like})",
+    "other": "{count} pro Blatt, {width} × {height} mm (wie {like})"
+  },
+  "import.columns.commonName": "Gebräuchlicher Name",
+  "import.columns.variety": "Sorte",
+  "import.columns.botanicalName": "Botanischer Name",
+  "import.columns.category": "Kategorie",
+  "import.columns.position": "Standort",
+  "import.columns.watering": "Gießen",
+  "import.columns.hardiness": "Winterhärte",
+  "import.columns.xylellaHost": "Xylella-Wirt",
+  "import.columns.protectedVariety": "Geschützte Sorte",
+  "import.columns.vatBand": "MwSt.-Satz",
+  "import.columns.name": "Name",
+  "import.columns.contactName": "Kontakt",
+  "import.columns.phone": "Telefon",
+  "import.columns.email": "E-Mail",
+  "import.columns.address": "Adresse",
+  "import.columns.accountReference": "Kundennummer",
+  "import.columns.supplies": "Liefert",
+  "import.columns.typicalLeadTimeDays": "Lieferzeit (Tage)",
+  "import.columns.passportRegistrationNumber": "Passregistrierung",
+  "import.columns.otherRegistrations": "Weitere Registrierungen",
+  "import.columns.notes": "Notizen",
+  "import.columns.vatNumber": "USt-IdNr.",
+  "receivedPassports.confirmCopied": "Kreuze das Kästchen an, um zu bestätigen, dass du diese Angaben vom Pflanzenpass-Etikett des Lieferanten abgeschrieben hast."
+}

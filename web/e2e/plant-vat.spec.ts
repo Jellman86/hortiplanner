@@ -161,7 +161,7 @@ test("an invoice line for a plant starts at the plant's own VAT rate", async ({
     .locator(".sidebar")
     .getByRole("button", { name: "Selling", exact: true })
     .click();
-  await page.getByRole("button", { name: "New invoice" }).click();
+  await page.getByRole("button", { name: "New trade invoice" }).click();
 
   const what = page.locator("label.line-plant select").first();
   const vat = page.locator("label.line-vat select").first();

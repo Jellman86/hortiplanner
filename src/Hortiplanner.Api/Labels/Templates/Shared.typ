@@ -2,7 +2,7 @@
 // person typed arrives in data.json and is only ever placed as text, so none of it can run.
 
 #let data = json("data.json")
-#let item = data.item
+#let item = data.at("item", default: none)
 #let style = data.style
 #let width = float(sys.inputs.width) * 1mm
 #let height = float(sys.inputs.height) * 1mm
@@ -83,13 +83,13 @@
 
 /// The QR code beside the words, or above them on an upright label. Its squares are a whole number
 /// of printer dots, and it brings its own white border, which a scanner needs.
-#let with-qr(body) = layout(space => {
+#let with-qr(body, qr-file: "qr.svg", modules: none) = layout(space => {
   let upright = space.height > space.width * 1.2
   let room = if upright { calc.min(space.width, space.height * 0.5) } else { calc.min(space.height, space.width * 0.5) }
-  let modules = data.at("qrModules", default: 29)
-  let dots = calc.floor(room / (modules * dot))
-  let side = if dots >= 1 { modules * dots * dot } else { room }
-  let code = image("qr.svg", width: side, height: side)
+  let qr-modules = if modules != none and modules > 0 { modules } else { data.at("qrModules", default: 29) }
+  let dots = calc.floor(room / (qr-modules * dot))
+  let side = if dots >= 1 { qr-modules * dots * dot } else { room }
+  let code = image(qr-file, width: side, height: side)
 
   if upright {
     grid(rows: (side, 1fr), row-gutter: 1mm, align(center, code), pad(x: 2.5mm, bottom: 1.5mm, body))
@@ -119,5 +119,36 @@
   for copy in range(data.copies) {
     if copy > 0 { pagebreak() }
     body
+  }
+}
+
+/// Renders either a batch of items (one page each, for A4 sticker sheets) or a single item repeated `data.copies` times.
+#let sheet-items(margin: 2mm, render) = {
+  let edge = snap(margin)
+  set page(
+    width: width,
+    height: height,
+    margin: (
+      left: edge + safe-left,
+      right: edge + safe-right,
+      top: edge + safe-top,
+      bottom: edge + safe-bottom,
+    ),
+  )
+  set text(font: serif, lang: "en", region: "GB", hyphenate: false, fill: black)
+  set par(leading: 0.38em, spacing: 0.55em, justify: false)
+  set block(spacing: 0.45em)
+
+  let entries = data.at("items", default: none)
+  if entries != none {
+    for (idx, entry) in entries.enumerate() {
+      if idx > 0 { pagebreak() }
+      render(entry)
+    }
+  } else {
+    for copy in range(data.copies) {
+      if copy > 0 { pagebreak() }
+      render((item: data.item, qrFile: "qr.svg", qrModules: data.at("qrModules", default: 29)))
+    }
   }
 }

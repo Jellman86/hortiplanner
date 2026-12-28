@@ -246,7 +246,7 @@ describe("readNotes", () => {
     );
     expect(unmatched.tone).toBe("caution");
     expect(unmatched.toCheck).toContain(
-      "The invoice looks as if it's from Larkspur Seeds, but that doesn't match one supplier in your list, so please choose the supplier yourself.",
+      "The invoice looks as if it's from Larkspur Seeds, which isn't in your suppliers yet. You can add them right here or choose another supplier.",
     );
     expect(unmatched.toCheck).toContain(
       "Its VAT is at the standard rate, so please change the rate if the invoice shows a different one.",

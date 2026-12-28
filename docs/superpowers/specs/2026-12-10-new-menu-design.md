@@ -1,5 +1,7 @@
 # One "+ New" for starting things, and a plant health check wizard
 
+> **Status: Historical (implemented in `v0.2.0`).** See [docs/spec.md](../../spec.md) for current behaviour.
+
 ## Why
 
 Staff couldn't find the bench plant health check: it is only reached from a place's page, so you have to know it lives there. More broadly, the only "start something" button in the app is **New batch**, but most work starts somewhere else: an invoice, a health check, a treatment, a sale. The owner wants one front door for starting most things, each leading into its own step-by-step flow ("this should be the start of the flow for most things"), and left the shape to us. Early screens here have been rough, so this change has an explicit UI review (below).

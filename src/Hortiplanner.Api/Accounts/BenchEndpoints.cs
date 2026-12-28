@@ -9,7 +9,7 @@ namespace Hortiplanner.Api.Accounts;
 
 internal static class BenchEndpoints
 {
-    private const string StationClaim = "bench_station";
+    internal const string StationClaim = "bench_station";
 
     private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(5);
 
@@ -22,7 +22,10 @@ internal static class BenchEndpoints
 
         var bench = app.MapGroup("/api/bench").RequireAuthorization(AccountServices.BenchPolicy).RequireFeature(NurseryFeature.BenchStations);
         bench.MapGet("/people", ListPeopleAsync).Produces<List<Person>>();
-        bench.MapPost("/sign-in", SignInAsync);
+        bench.MapPost("/sign-in", SignInAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status423Locked);
         bench.MapPost("/leave", LeaveAsync);
     }
 
@@ -66,6 +69,8 @@ internal static class BenchEndpoints
             AccountServices.BenchScheme,
             new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = true });
+        // An active station is recognised by its station cookie, so clear any personal device cookie here.
+        RecognisedDevice.Clear(context);
 
         return TypedResults.NoContent();
     }
@@ -158,7 +163,7 @@ internal static class BenchEndpoints
     }
 
     /// <summary>Why a PIN is refused, or null when it's right.</summary>
-    private static async Task<IResult?> RefusePinAsync(AppUser person, string pin, UserManager<AppUser> users, IPasswordHasher<AppUser> hasher)
+    private static async Task<IResult?> RefusePinAsync(AppUser person, string? pin, UserManager<AppUser> users, IPasswordHasher<AppUser> hasher)
     {
         if (person.PinHash is not { } pinHash)
         {
@@ -168,6 +173,11 @@ internal static class BenchEndpoints
         if (await users.IsLockedOutAsync(person))
         {
             return TypedResults.StatusCode(StatusCodes.Status423Locked);
+        }
+
+        if (string.IsNullOrWhiteSpace(pin))
+        {
+            return TypedResults.Unauthorized();
         }
 
         if (hasher.VerifyHashedPassword(person, pinHash, pin) == PasswordVerificationResult.Failed)
@@ -197,5 +207,5 @@ internal static class BenchEndpoints
 
     internal sealed record Person(Guid Id, string Name, DateTimeOffset? PictureAt);
 
-    internal sealed record BenchSignInRequest(Guid UserId, string Pin);
+    internal sealed record BenchSignInRequest(Guid UserId, string? Pin);
 }

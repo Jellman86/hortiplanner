@@ -79,24 +79,8 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .Select(row => new BatchCount(row.BatchId, row.Quantity, row.NotCounted))
             .ToList();
 
-        // Ordered by when the work happened, so events arriving late from an offline device fall into place.
-        // A correction stands where the work it replaces stood.
-        var events = db.Events
-            .Where(e => e.ContainerId == containerId && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .OrderByDescending(e => e.CorrectsEventId == null ? e.OccurredAt : db.Events.Where(o => o.Id == e.CorrectsEventId).Select(o => o.OccurredAt).First())
-            .ThenByDescending(e => e.RecordedAt);
-
-        var locationId = await events
-            .Where(e => e.LocationId != null)
-            .Select(e => e.LocationId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var potSizeId = await events
-            .Where(e => e.PotSizeId != null)
-            .Select(e => e.PotSizeId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return new ContainerState(contents, locationId, potSizeId);
+        var placement = (await GetPlacementsAsync([containerId], cancellationToken)).GetValueOrDefault(containerId);
+        return new ContainerState(contents, placement?.LocationId, placement?.PotSizeId);
     }
 
     /// <summary>Whether a batch in a container was sown without a count and hasn't been counted since.</summary>
@@ -151,32 +135,60 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
     /// <summary>Every batch in every container that still has plants, or was sown and hasn't been counted yet.</summary>
     public Task<List<ContainerStock>> GetStockAsync(CancellationToken cancellationToken) =>
-        SumStockAsync(containerId: null, batchIds: null, cancellationToken);
+        SumStockAsync(containerId: null, containerIds: null, batchIds: null, cancellationToken);
 
     /// <summary>Live stock rows scoped to one set of batches so detail reads do not scan the whole nursery.</summary>
     public Task<List<ContainerStock>> GetStockForBatchesAsync(Guid[] batchIds, CancellationToken cancellationToken) =>
-        batchIds.Length == 0 ? Task.FromResult(new List<ContainerStock>()) : SumStockAsync(containerId: null, batchIds, cancellationToken);
+        batchIds.Length == 0 ? Task.FromResult(new List<ContainerStock>()) : SumStockAsync(containerId: null, containerIds: null, batchIds, cancellationToken);
+
+    /// <summary>Live stock rows scoped to one set of containers, e.g. when printing a sheet of tray labels.</summary>
+    public Task<List<ContainerStock>> GetStockForContainersAsync(Guid[] containerIds, CancellationToken cancellationToken) =>
+        containerIds.Length == 0 ? Task.FromResult(new List<ContainerStock>()) : SumStockAsync(containerId: null, containerIds, batchIds: null, cancellationToken);
 
     /// <summary>Where each container is and what pot size it's in, as its events have left it.</summary>
     public async Task<Dictionary<Guid, ContainerPlacement>> GetPlacementsAsync(List<Guid> containerIds, CancellationToken cancellationToken)
     {
-        var events = await db.Events
+        if (containerIds.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await db.Events
+            .AsNoTracking()
             .Where(e => e.ContainerId != null
                 && containerIds.Contains(e.ContainerId.Value)
                 && (e.LocationId != null || e.PotSizeId != null)
                 && !db.Events.Any(c => c.CorrectsEventId == e.Id))
-            .OrderByDescending(e => e.CorrectsEventId == null ? e.OccurredAt : db.Events.Where(o => o.Id == e.CorrectsEventId).Select(o => o.OccurredAt).First())
-            .ThenByDescending(e => e.RecordedAt)
-            .Select(e => new { ContainerId = e.ContainerId!.Value, e.LocationId, e.PotSizeId })
+            .Select(e => new { e.Id, ContainerId = e.ContainerId!.Value, e.Type, e.CorrectsEventId, e.OccurredAt, e.RecordedAt, e.LocationId, e.PotSizeId })
             .ToListAsync(cancellationToken);
 
-        return events
+        var correctedIds = rows.Select(e => e.CorrectsEventId).OfType<Guid>().Distinct().ToArray();
+        var originals = correctedIds.Length == 0
+            ? []
+            : await EventHistory.ResolveOriginalsAsync(correctedIds, db, cancellationToken);
+
+        var trayIds = (await db.Containers.AsNoTracking()
+            .Where(container => containerIds.Contains(container.Id) && container.Kind == ContainerKind.Tray)
+            .Select(container => container.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        return rows
+            .Select(e =>
+            {
+                var (effectiveType, effectiveAt) = EventHistory.ResolveEffective(e.Type, e.CorrectsEventId, e.OccurredAt, originals);
+                return (e.Id, e.ContainerId, At: effectiveAt, Rank: EventHistory.KindRank(effectiveType), e.RecordedAt, e.LocationId, e.PotSizeId);
+            })
             .GroupBy(e => e.ContainerId)
             .ToDictionary(
                 group => group.Key,
-                group => new ContainerPlacement(
-                    group.Select(e => e.LocationId).FirstOrDefault(id => id != null),
-                    group.Select(e => e.PotSizeId).FirstOrDefault(id => id != null)));
+                group =>
+                {
+                    var ordered = group.ToList();
+                    ordered.Sort((a, b) => EventHistory.Compare(b.At, b.Rank, b.RecordedAt, b.Id, a.At, a.Rank, a.RecordedAt, a.Id));
+                    return new ContainerPlacement(
+                        ordered.Select(e => e.LocationId).FirstOrDefault(id => id != null),
+                        trayIds.Contains(group.Key) ? null : ordered.Select(e => e.PotSizeId).FirstOrDefault(id => id != null));
+                });
     }
 
     /// <summary>What a stock count recorded, or null for counts made before counts kept their figure.</summary>
@@ -231,9 +243,9 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
         foreach (var key in keys)
         {
-            if (await SettleAsync(newEvent, key, cancellationToken) < 0)
+            if (await SettleAsync(newEvent, key, cancellationToken) is { } stockProblem)
             {
-                return AppendResult.BelowZero;
+                return stockProblem;
             }
         }
 
@@ -394,14 +406,28 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .Concat(newEvent.ContainerId is { } id ? [id] : [])
             .Distinct()
             .ToList();
+        if (containers.Count == 0)
+        {
+            return null;
+        }
+
+        var eventIds = await db.Events.AsNoTracking()
+            .Where(e => e.ContainerId != null && containers.Contains(e.ContainerId.Value))
+            .Select(e => e.Id)
+            .Union(db.EventLines.AsNoTracking()
+                .Where(line => containers.Contains(line.ContainerId))
+                .Select(line => line.EventId))
+            .ToListAsync(cancellationToken);
+        if (eventIds.Count == 0)
+        {
+            return null;
+        }
 
         var candidates = await db.Events.AsNoTracking().Include(e => e.Lines)
-            .Where(e => !db.Events.Any(c => c.CorrectsEventId == e.Id)
-                && (e.CorrectsEventId == null || e.Lines.Any() || e.LocationId != null)
-                && ((e.ContainerId != null && containers.Contains(e.ContainerId.Value)) || e.Lines.Any(line => containers.Contains(line.ContainerId))))
+            .Where(e => eventIds.Contains(e.Id) && !db.Events.Any(c => c.CorrectsEventId == e.Id))
             .ToListAsync(cancellationToken);
         (DateTimeOffset At, bool PutPlantsIn)? first = null;
-        foreach (var candidate in candidates)
+        foreach (var candidate in candidates.Where(e => e.CorrectsEventId is null || e.Lines.Count > 0 || e.LocationId is not null))
         {
             var resolved = await EventHistory.ResolveAsync(candidate, db, cancellationToken);
             if (first is null || resolved.At < first.Value.At)
@@ -427,21 +453,22 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
         return true;
     }
 
-    /// <summary>Work timed by a device whose clock is out is put back on the server's clock, and never in the future.</summary>
-    private void PutOnServerClock(Event newEvent)
+    /// <summary>Adjusts a client-supplied timestamp for device clock skew without allowing future times.</summary>
+    internal DateTimeOffset AdjustToServerClock(DateTimeOffset occurredAt)
     {
         var now = clock.GetUtcNow();
 
         if (device?.Skew is { } skew && skew.Duration() > DeviceClock.Tolerance)
         {
-            newEvent.OccurredAt += skew;
+            occurredAt += skew;
         }
 
-        if (newEvent.OccurredAt > now + ClockAllowance)
-        {
-            newEvent.OccurredAt = now;
-        }
+        return occurredAt > now + ClockAllowance ? now : occurredAt;
     }
+
+    /// <summary>Work timed by a device whose clock is out is put back on the server's clock, and never in the future.</summary>
+    private void PutOnServerClock(Event newEvent) =>
+        newEvent.OccurredAt = AdjustToServerClock(newEvent.OccurredAt);
 
     /// <summary>A resend of the same work, or a clash with different work under the same identifier.</summary>
     public async Task LockRequestAsync(Guid id, CancellationToken cancellationToken) =>
@@ -525,12 +552,13 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
     /// <summary>
     /// Makes every stock count of one batch in one container still hold with the new event in place, adding
-    /// the difference to the new event as adjustments, and returns the stock that results.
+    /// the difference to the new event as adjustments, and returns any stock refusal.
     /// </summary>
-    private async Task<int> SettleAsync(Event newEvent, StockKey key, CancellationToken cancellationToken)
+    private async Task<AppendResult?> SettleAsync(Event newEvent, StockKey key, CancellationToken cancellationToken)
     {
         var ignoring = newEvent.CorrectsEventId;
-        var changes = await ChangesAsync(key, ignoring, cancellationToken);
+        var before = await ChangesAsync(key, ignoring: null, cancellationToken);
+        var changes = ignoring is null ? new List<TimedChange>(before) : await ChangesAsync(key, ignoring, cancellationToken);
 
         changes.AddRange(newEvent.Lines
             .Where(line => line.ContainerId == key.ContainerId && line.BatchId == key.BatchId)
@@ -569,7 +597,46 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             changes.Add(new TimedChange(count.At, difference));
         }
 
-        return changes.Sum(change => change.Quantity);
+        if (changes.Sum(change => change.Quantity) < 0)
+        {
+            return AppendResult.BelowZero;
+        }
+
+        return WorsensNegativeBalance(before, changes) ? AppendResult.BelowZeroBeforeCount : null;
+    }
+
+    /// <summary>
+    /// Whether putting this event in place creates or deepens a negative balance at any moment before a later count
+    /// absorbs it. Comparing against the prior timeline leaves trays with older bad history usable afterwards.
+    /// </summary>
+    private static bool WorsensNegativeBalance(List<TimedChange> before, List<TimedChange> after)
+    {
+        var beforeByTime = before.GroupBy(change => change.At).OrderBy(group => group.Key).Select(group => (At: group.Key, Delta: group.Sum(change => change.Quantity))).ToList();
+        var afterByTime = after.GroupBy(change => change.At).OrderBy(group => group.Key).Select(group => (At: group.Key, Delta: group.Sum(change => change.Quantity))).ToList();
+
+        int bi = 0, ai = 0, balBefore = 0, balAfter = 0;
+        while (bi < beforeByTime.Count || ai < afterByTime.Count)
+        {
+            var next = bi < beforeByTime.Count && (ai >= afterByTime.Count || beforeByTime[bi].At <= afterByTime[ai].At)
+                ? beforeByTime[bi].At
+                : afterByTime[ai].At;
+            if (bi < beforeByTime.Count && beforeByTime[bi].At == next)
+            {
+                balBefore += beforeByTime[bi++].Delta;
+            }
+
+            if (ai < afterByTime.Count && afterByTime[ai].At == next)
+            {
+                balAfter += afterByTime[ai++].Delta;
+            }
+
+            if (balAfter < 0 && balAfter < balBefore)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Every change to one batch in one container still in effect, with when it takes effect.</summary>
@@ -674,18 +741,22 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     }
 
     private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, CancellationToken cancellationToken) =>
-        await SumStockAsync(containerId, batchIds: null, cancellationToken);
+        await SumStockAsync(containerId, containerIds: null, batchIds: null, cancellationToken);
 
-    private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken)
+    private async Task<List<ContainerStock>> SumStockAsync(Guid? containerId, Guid[]? containerIds, Guid[]? batchIds, CancellationToken cancellationToken)
     {
         var lines = await ActiveLines(ignoring: null)
-            .Where(line => (containerId == null || line.ContainerId == containerId) && (batchIds == null || batchIds.Contains(line.BatchId)))
+            .Where(line => (containerId == null || line.ContainerId == containerId)
+                && (containerIds == null || containerIds.Contains(line.ContainerId))
+                && (batchIds == null || batchIds.Contains(line.BatchId)))
             .GroupBy(line => new { line.ContainerId, line.BatchId })
             .Select(group => new ContainerStock(group.Key.ContainerId, group.Key.BatchId, group.Sum(line => line.QuantityChange)))
             .ToListAsync(cancellationToken);
 
         var adjustments = await ActiveAdjustments(ignoring: null)
-            .Where(adjustment => (containerId == null || adjustment.ContainerId == containerId) && (batchIds == null || batchIds.Contains(adjustment.BatchId)))
+            .Where(adjustment => (containerId == null || adjustment.ContainerId == containerId)
+                && (containerIds == null || containerIds.Contains(adjustment.ContainerId))
+                && (batchIds == null || batchIds.Contains(adjustment.BatchId)))
             .GroupBy(adjustment => new { adjustment.ContainerId, adjustment.BatchId })
             .Select(group => new ContainerStock(group.Key.ContainerId, group.Key.BatchId, group.Sum(adjustment => adjustment.QuantityChange)))
             .ToListAsync(cancellationToken);
@@ -698,7 +769,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
         // Sown without a count, or the rest left uncounted: there, but how many nobody knows yet. Plants put back since,
         // as when one of two sizes of tray is undone, join those nobody has counted rather than standing for them all.
-        var notCounted = await NotCountedAsync(containerId, batchIds, cancellationToken);
+        var notCounted = await NotCountedAsync(containerId, containerIds, batchIds, cancellationToken);
 
         return [.. counted.Where(row => !notCounted.Contains(new StockKey(row.ContainerId, row.BatchId))),
             .. notCounted.Select(key => new ContainerStock(key.ContainerId, key.BatchId, 0, NotCounted: true))];
@@ -709,11 +780,11 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     /// that have not been counted there since and were not all lost.
     /// </summary>
     private Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, CancellationToken cancellationToken) =>
-        NotCountedAsync(containerId, batchIds: null, cancellationToken);
+        NotCountedAsync(containerId, containerIds: null, batchIds: null, cancellationToken);
 
-    private async Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken)
+    private async Task<HashSet<StockKey>> NotCountedAsync(Guid? containerId, Guid[]? containerIds, Guid[]? batchIds, CancellationToken cancellationToken)
     {
-        var candidates = await LoadUncountedCandidatesAsync(containerId, batchIds, cancellationToken);
+        var candidates = await LoadUncountedCandidatesAsync(containerId, containerIds, batchIds, cancellationToken);
         if (candidates.Count == 0)
         {
             return [];
@@ -729,7 +800,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .ToArray();
         var originals = correctedIds.Length == 0
             ? []
-            : await ResolveOriginalMetaAsync(correctedIds, cancellationToken);
+            : await EventHistory.ResolveOriginalsAsync(correctedIds, db, cancellationToken);
 
         return ComputeStillUncounted(candidates, settled, originals);
     }
@@ -756,9 +827,10 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
         string Payload,
         List<Guid> Batches);
 
-    private Task<List<UncountedCandidate>> LoadUncountedCandidatesAsync(Guid? containerId, Guid[]? batchIds, CancellationToken cancellationToken) =>
+    private Task<List<UncountedCandidate>> LoadUncountedCandidatesAsync(Guid? containerId, Guid[]? containerIds, Guid[]? batchIds, CancellationToken cancellationToken) =>
         ActiveLines(ignoring: null)
             .Where(line => (containerId == null || line.ContainerId == containerId)
+                && (containerIds == null || containerIds.Contains(line.ContainerId))
                 && (batchIds == null || batchIds.Contains(line.BatchId)))
             .Join(
                 db.Events.AsNoTracking().Where(e =>
@@ -784,7 +856,8 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
             .Where(row => row.QuantityChange == 0
                 || (row.EventContainerId != null
                     && row.EventContainerId.Value != row.LineContainerId
-                    && row.QuantityChange < 0))
+                    && row.QuantityChange < 0
+                    && EF.Functions.JsonContains(row.Payload, """{"uncountedRemaining":true}""")))
             .Select(row => new UncountedCandidate(
                 row.LineContainerId,
                 row.BatchId,
@@ -821,7 +894,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
     private static HashSet<StockKey> ComputeStillUncounted(
         List<UncountedCandidate> candidates,
         List<SettledCandidate> settled,
-        Dictionary<Guid, OriginalEventMeta> originals)
+        Dictionary<Guid, EventHistory.OriginalMeta> originals)
     {
         var stateEvents = new Dictionary<StockKey, List<(DateTimeOffset At, DateTimeOffset RecordedAt, Guid Id, bool Uncounted)>>();
 
@@ -838,7 +911,7 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
         foreach (var row in candidates)
         {
-            var (effectiveType, effectiveAt) = ResolveEffective(row.Type, row.CorrectsEventId, row.OccurredAt, originals);
+            var (effectiveType, effectiveAt) = EventHistory.ResolveEffective(row.Type, row.CorrectsEventId, row.OccurredAt, originals);
             var entersUncounted = (effectiveType == EventType.Sown && row.QuantityChange == 0)
                 || (effectiveType is EventType.PrickedOut or EventType.PottedOn
                     && row.EventContainerId != null
@@ -865,13 +938,13 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
 
     private static void AddSettledStates(
         List<SettledCandidate> settled,
-        Dictionary<Guid, OriginalEventMeta> originals,
+        Dictionary<Guid, EventHistory.OriginalMeta> originals,
         Dictionary<StockKey, List<(DateTimeOffset At, DateTimeOffset RecordedAt, Guid Id, bool Uncounted)>> stateEvents,
         Action<StockKey, DateTimeOffset, DateTimeOffset, Guid, bool> addState)
     {
         foreach (var work in settled)
         {
-            var (effectiveType, effectiveAt) = ResolveEffective(work.Type, work.CorrectsEventId, work.OccurredAt, originals);
+            var (effectiveType, effectiveAt) = EventHistory.ResolveEffective(work.Type, work.CorrectsEventId, work.OccurredAt, originals);
 
             if (effectiveType == EventType.StockCounted && CountOf(work.Payload) is { } count)
             {
@@ -889,60 +962,6 @@ internal sealed class EventStore(HortiplannerDbContext db, TimeProvider clock, D
                 }
             }
         }
-    }
-
-    private static (EventType Type, DateTimeOffset OccurredAt) ResolveEffective(
-        EventType type,
-        Guid? correctsEventId,
-        DateTimeOffset occurredAt,
-        Dictionary<Guid, OriginalEventMeta> originals) =>
-        type == EventType.Corrected && correctsEventId is { } cid && originals.TryGetValue(cid, out var orig)
-            ? (orig.Type, orig.OccurredAt)
-            : (type, occurredAt);
-
-    private sealed record OriginalEventMeta(EventType Type, DateTimeOffset OccurredAt);
-
-    private async Task<Dictionary<Guid, OriginalEventMeta>> ResolveOriginalMetaAsync(Guid[] seedIds, CancellationToken cancellationToken)
-    {
-        var resolved = new Dictionary<Guid, OriginalEventMeta>();
-        var raw = new Dictionary<Guid, (EventType Type, DateTimeOffset OccurredAt, Guid? CorrectsEventId)>();
-        var frontier = seedIds;
-        while (frontier.Length > 0)
-        {
-            var rows = await db.Events.AsNoTracking()
-                .Where(e => frontier.Contains(e.Id))
-                .Select(e => new { e.Id, e.Type, e.OccurredAt, e.CorrectsEventId })
-                .ToListAsync(cancellationToken);
-            var next = new List<Guid>();
-            foreach (var r in rows)
-            {
-                raw[r.Id] = (r.Type, r.OccurredAt, r.CorrectsEventId);
-                if (r.Type == EventType.Corrected && r.CorrectsEventId is { } parent && !raw.ContainsKey(parent))
-                {
-                    next.Add(parent);
-                }
-            }
-
-            frontier = [.. next.Distinct()];
-        }
-
-        foreach (var id in seedIds)
-        {
-            var curId = id;
-            var seen = new HashSet<Guid>();
-            while (raw.TryGetValue(curId, out var node))
-            {
-                if (node.Type != EventType.Corrected || node.CorrectsEventId is not { } parent || !seen.Add(curId))
-                {
-                    resolved[id] = new OriginalEventMeta(node.Type, node.OccurredAt);
-                    break;
-                }
-
-                curId = parent;
-            }
-        }
-
-        return resolved;
     }
 
     /// <summary>Whether a loss from an uncounted tray was all of them, which ends it.</summary>

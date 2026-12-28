@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hortiplanner.Api.Work;
@@ -62,7 +63,7 @@ internal static class TrayLayout
     }
 
     /// <summary>How the trays were filled, including the original count when known. Null with no layout.</summary>
-    internal static string? Describe(decimal? trays, int? cellsPerTray, int? cellsUsed)
+    internal static string? Describe(decimal? trays, int? cellsPerTray, int? cellsUsed, string lang = AppLanguage.English)
     {
         if (trays is not { } count)
         {
@@ -71,17 +72,45 @@ internal static class TrayLayout
 
         var whole = decimal.Floor(count);
         var half = count != whole;
-        var amount = whole == 0 ? "half a" : whole.ToString("0", CultureInfo.InvariantCulture) + (half ? "½" : "");
-        var kind = cellsPerTray is null ? "seed tray" : "module tray";
-        var plural = count > 1 ? "s" : "";
-        if (cellsPerTray is { } size && cellsUsed is { } used)
+        var traysText = FormatTrayPhrase(count, whole, half, cellsPerTray, lang);
+
+        if (cellsPerTray is not null && cellsUsed is { } used)
         {
-            var unit = used == 1 ? "cell" : "cells";
-            var usedText = used.ToString("N0", CultureInfo.GetCultureInfo("en-GB"));
-            return FormattableString.Invariant($"{usedText} {unit} used in {amount} {kind}{plural} of {size}");
+            return ServerText.Plural(
+                lang,
+                "trayLayout.cellsUsedIn",
+                used,
+                ("used", AppLanguage.FormatGroupedInt(used, lang)),
+                ("trays", traysText));
         }
 
-        var cells = cellsPerTray is { } each ? $" of {each.ToString(CultureInfo.InvariantCulture)} cells" : "";
-        return $"In {amount} {kind}{plural}{cells}";
+        return ServerText.Format(
+            lang,
+            cellsPerTray is not null ? "trayLayout.inLayoutCells" : "trayLayout.inLayout",
+            ("trays", traysText));
+    }
+
+    private static string FormatTrayPhrase(decimal count, decimal whole, bool half, int? cellsPerTray, string lang)
+    {
+        if (whole == 0)
+        {
+            return cellsPerTray is { } halfCells
+                ? ServerText.Format(lang, "trayLayout.halfModuleTray", ("cells", halfCells.ToString(CultureInfo.InvariantCulture)))
+                : ServerText.Get(lang, "trayLayout.halfSeedTray");
+        }
+
+        var amount = whole.ToString("0", CultureInfo.InvariantCulture) + (half ? "½" : string.Empty);
+        if (cellsPerTray is { } size)
+        {
+            return ServerText.PluralDecimal(
+                lang,
+                "trayLayout.moduleTrays",
+                count,
+                "0.##",
+                ("amount", amount),
+                ("cells", size.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        return ServerText.PluralDecimal(lang, "trayLayout.seedTrays", count, "0.##", ("amount", amount));
     }
 }

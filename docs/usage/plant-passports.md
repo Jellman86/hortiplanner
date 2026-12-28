@@ -1,67 +1,221 @@
-# UK Plant Passports and plant health
+# Plant passports and plant health
 
-Hortiplanner helps small nurseries in England and Wales keep UK Plant Passport traceability and plant health records as part of daily production work.
+This guide helps you follow the plant health rules in England and Wales. Most of it is for the owner.
+
+Scotland and Northern Ireland have different rules, and Hortiplanner doesn't cover them. Nothing here is legal advice. If you aren't sure, ask APHA.
+
+In these guides, "open **Where we stand**" means press **More** and then **Where we stand** on a phone. On a computer, press **Plant passports** on the left first.
+
+## The words you'll meet
+
+- APHA is the Animal and Plant Health Agency. It's the part of government that looks after plant health, and sends inspectors.
+- A UK plant passport is a small label that travels with plants. It says what they are, who sold them and where they were grown.
+- Registering is telling APHA who you are and what you grow. They give you a registration number.
+- Being authorised means APHA has said you may make your own plant passports. It's a separate step from registering.
+- A consignment is one lot of plants sent to one customer.
+
+## Do you need plant passports?
+
+You need one when you:
+
+- sell plants to a business, such as a garden centre, a landscaper, a council or a shop;
+- sell plants online, by phone or by post, to anybody, even if you deliver them yourself;
+- move plants more than 10 miles to another site of your own, or to a site with its own registration.
+
+You don't need one when an ordinary customer comes to you and buys plants for their own garden.
+
+If you never need one, or your nursery isn't in the UK, you can hide this part. Open **Settings**, press **Features**, and switch off **UK plant passports**. This also hides plant health checks and consignments. Your spray records stay, in **Treatments list** under **Plants**. You can't switch it off while any plants are on hold.
+
+## Set up plant passports
+
+Do this once, before you send your first plants.
+
+1. Register with APHA, then ask them to authorise you. **Issuing passports guide (GOV.UK)**, in Nursery details, takes you to the official steps.
+2. Open **Settings** and press **Nursery details**.
+3. Type your **Plant health registration number**.
+4. Say whether you sell to businesses, or online, by phone or by post.
+5. Under **Are you authorised by APHA to issue UK plant passports?**, choose the answer that's true today.
+6. Under **Plant health authorisation renews on**, press **Choose a date** and pick the date on your APHA letter.
+7. Press **Save details**.
+
+Hortiplanner won't make a plant passport until you've said that APHA has authorised you.
+
+## Where we stand
+
+**Where we stand** is one page that shows whether your plant health records are up to date.
+
+1. Open **Where we stand**.
+2. Start at the top. These are things the law asks you to do.
+3. Press **Why?** beside one if you'd like to know more.
+4. Press the button under it. It takes you to the right screen.
+
+When there's nothing left, you'll see "None of the legal duties we check need doing today".
+
+Further down the page there are more headings. If one is closed, press it to open it.
+
+- **Coming up** shows dates to remember.
+- **Good practice** shows things that are sensible but aren't the law.
+- **What you've told us** has yearly checks that only you can answer. Press **Confirm for this year** beside each one that's true.
+- **What we don't check** lists the rules Hortiplanner doesn't cover.
+
+If plants ever leave without a passport, you'll also see **Past gaps**. It keeps a note of what you did about it.
+
+![The Where we stand page when nothing needs doing. What is coming up is listed below.](../images/where-we-stand-desktop-light.png)
+
+To send the list to someone, press **Email this checklist**. Email has to be [set up first](../setup/configuration.md#email--alerts).
+
+## Record a supplier's plant passport
+
+When you buy plants, there should be a plant passport on the label or on the tray. You have to keep a record of it.
+
+1. Find the tray, and press **Plant passports** under **Care and records**. On a phone, press **More actions** first.
+2. Press **Add a received passport**.
+3. Choose **Yes, copy it from the supplier's label**.
+4. Choose the supplier.
+5. Copy each part from their label. They're marked A, B, C and D.
+6. Tick **I copied this from the supplier's plant passport label**.
+7. Press **Save passport**.
+
+If there wasn't one, choose **No, I've asked the supplier for it**. Hortiplanner keeps the date, and the passport stays on your list until it arrives.
+
+Plants you bring in from abroad yourself come with a phytosanitary certificate instead. Choose **Came with a phytosanitary certificate (direct import)** and copy its number and date. If you copied it wrongly, trace the batch or open the seed packet, and press **Correct this certificate**. Put in the right number and date, say why you're changing it, and press **Save the correction**. The old number stays in the register.
+
+Some seed needs a passport as well, such as tomato, pepper, onion, pea and bean seed. For seed, open the packet in the Seed store and press **Record received passport**. Seed you saved from your own plants doesn't need one.
+
+## Make a plant passport
+
+You can make a passport for plants from one tray, or for an order with several plants in it. It has to be made on or before the day the plants leave. The law doesn't allow late ones.
+
+### For plants from one tray
+
+1. Find the tray, and press **Plant passports** under **Care and records**. On a phone, press **More actions** first.
+2. Press **Issue a passport**.
+3. Check the passport on the screen. If something's missing, a message says what to do.
+4. Say how many plants it covers, and who they're **Going to**.
+5. Look at the plants. If they're healthy, tick the box that says you've examined them.
+6. Press **Issue passport**.
+7. Press **Print passport**, and put the label with the plants.
+
+### For an order
+
+1. Open **Consignments** and press **Send plants**.
+2. Say how the plants are going, such as **To a business**.
+3. Choose who they're **Going to**, and the day they're going.
+4. Choose the tray, and how many plants.
+5. If there's more in the same box, press **Add another tray**. If there's a second box, press **Add another package**.
+6. Press **Record the consignment**.
+7. Check the passport shown for the first package.
+8. Look at the plants. If they're healthy, tick the box that says you've examined them.
+9. Press **Issue its passport**, then **Print the passport**.
+10. Do the same for each package.
+
+This doesn't take the plants off your trays. Press **Sold** on the tray, or choose the tray when you write the [trade invoice](selling-and-money.md#write-an-invoice).
 
 > [!NOTE]
-> Rules in this release target England and Wales (APHA / Defra). Scotland has a separate plant health authority and is not yet verified.
+> Some plants for growing on, such as plugs, liners, seed and cuttings, also need a separate document from you as the supplier. The screen tells you when. A passport doesn't replace it.
 
-## Received plant passports
+### Where the plants were grown
 
-When you buy in plants or GB regulated seed (such as tomato, pepper, chilli, annual sunflower *Helianthus annuus*, onion, leek, runner/French/broad bean, garden pea, turnip, swede, oilseed, white mustard, sweet chestnut *Castanea*, flax, lucerne, soya or potato seed):
+Part D of a passport is the country the plants were grown in. Hortiplanner works this out from your records. Bought-in plants keep the country they came from until they've grown here for long enough.
 
-- **New batch** prompts for the supplier's received UK Plant Passport fields (botanical name, supplier registration number, traceability code where shown, and ISO 3166-1 alpha-2 country of origin) for both bought-in plants and GB regulated seeds, while staying optional at batch creation so staff aren't held up at the bench. Missing received passports for bought-in plants and regulated seeds then surface in **Needs a look**, **Missing details** and **Inspection readiness** for the owner to record.
-- Supplier invoice lines and seed stock descriptions carrying explicit plant passport blocks (such as `(PP A:...)` or `(PLANT PASSPORT ...)`) or regulated botanical names are flagged automatically as requiring a received passport, while non-regulated genera such as *Lathyrus* sweet peas avoid false alarms.
-- While Plant passports is on, **Plants** and each plant's card mark *Xylella* hosts and GB regulated seed species, the plant form keeps **Botanical name** editable when adding from search, and Hortiplanner automatically sets **Xylella host** whenever a plant has a clear botanical name on creation, editing, species linking, botanical enrichment, CSV import or MCP updates (setting **Yes** for *Coffea*, *Lavandula*, *Nerium*, *Rosmarinus*, *Olea europaea*, *Polygala myrtifolia*, *Prunus dulcis* and *Salvia rosmarinus*, **No** for clear non-hosts, and leaving only plants with missing or ambiguous botanical names such as `Salvia sp.` or `Prunus sp.` unchecked). The **Needs a look** bell surfaces missing APHA registration, crop health checks, holds, botanical names, and remaining unchecked Xylella items alongside filtered **Missing details** actions (including one-tap **Auto-fill botanical names**, **Auto-check Xylella hosts**, and bulk confirmation for non-high-risk Xylella checks). Filtering **Missing details** to **Passports**, **Botanical names**, or **Xylella checks** also opens an expandable plain-English guide explaining the legal rule, official GOV.UK and Defra links, and (for **Xylella checks**) offline photos of leaf scorch, dieback, and the meadow froghopper vector alongside APHA reporting details (`0300 1000 313`).
-- Plants linked only to a genus record (`Genus sp.`) or single-word name keep **Match to a specific species** open on their plant card so you can upgrade them later.
-- Structural checks catch malformed botanical names or invalid country codes before saving.
-- Received-passport records are stored permanently and linked to the originating batch or seed stock entry. Even if you later edit a batch's description, the received passport keeps what was printed on the supplier's passport.
-- **Seed marketing and packer numbers vs UK Plant Passports:** most flower and non-regulated vegetable seed packets do not carry a UK Plant Passport. Commercial vegetable seed packets carry an APHA seed packer or merchant number (under the Seed Marketing Regulations for England and Wales) and a seed lot reference number. Keep a supplier's seed packer or marketing number under **Other registration numbers** on the supplier's record (never in a plant passport's **Part B**), and keep the packet's lot code under **Lot or reference** in **Seed store** or on the batch. For GB regulated seeds bought to grow on commercially (such as tomato, pepper, onion, leek, peas, beans or annual *Helianthus annuus*), a UK Plant Passport is still required alongside any seed-marketing details; a seed packer number does not replace one.
-- **Own-saved seed:** under UK APHA rules, no received supplier plant passport exists for seed harvested from your own plants. Marking a seed lot as **Saved from our own plants** (and optionally linking its **Parent batch**) suppresses received-passport alerts across **Seed store**, **Needs a look**, **Lifecycles**, and **Inspection readiness**, even for regulated species such as *Solanum lycopersicum* or *Capsicum annuum*. Plants grown from own-saved seed for trade or distance sale still follow regular crop health checks and carry your nursery's own UK Plant Passport with Part D `GB`.
-- **Display or seed saving vs personal use batches:** batches marked **Display or seed saving** stay included in your 14-day crop health checks because they live on the nursery and can host pests or diseases, though they cannot be marked ready or sold. Batches marked **Personal use** are kept out of commercial **Inspection readiness**, **Missing details**, and missing-cost queues unless changed back to **For sale**.
+If you see a question about growing time, only tick it if you're sure. If you leave it empty, the passport shows the country they came from.
 
-## Issuing plant passports and country-of-origin rules
+### If you make a passport by mistake
 
-When issuing a UK Plant Passport (either from a tray or across a multi-package consignment under **Plant passports** > **Consignments**):
+Only the owner can do this.
 
-- Hortiplanner derives the country of origin at issue time from the batch's lineage and growth history in Great Britain, applying:
-  - the 2-week indoor growth rule and 4-week outdoor growth rule (with active-growth confirmation where required), and
-  - the 1-year growth rules for regulated *Xylella* host genera and plane trees (*Platanus*).
-- Issued passports are kept for at least 3 years and include printable labels and **Package passport previews** for single-species or multi-species packages.
-- Make sure your nursery's passport registration number and renewal date are set under **Settings** > **Nursery details**. If your recorded authorisation renewal date has passed, Hortiplanner warns you and requires confirmation that your authorisation is current before issuing a tray or package passport.
-- Consignment and passport issue screens remind you that ornamental propagating material and specified fruit or vegetable propagating material also need a separate supplier document.
+1. Find the passport. It's on the tray, or on the consignment.
+2. Press **Mark not used**.
+3. Say why, and press **Save as not used**.
 
-## Consignments and packages
+Then you can make a new one. The old one stays in your records, marked as not used.
 
-Under **Plant passports** > **Consignments**:
+If the passport is on a consignment, do this before the plants leave or on the day they go. After that day, Hortiplanner counts the passport as gone with the plants, and you can't mark it as not used.
 
-1. Create a consignment for a trade buyer, distance-sale shipment, in-person sale or movement to another of your own sites, and add the packages and batches going out.
-2. For movements to another of your own sites, choose whether the sites are within 10 miles under the same registration (no passport needed) or more than 10 miles apart or under another registration (UK Plant Passport needed).
-3. Hortiplanner checks automatically which items require a UK Plant Passport and blocks creating consignments from trays on a plant health hold.
-4. Preview each package's passport layout (combining multiple species onto one package passport where appropriate) and print the passport labels. If a package passport needs several pages, choose **Open the PDF instead** and print all pages from the existing record.
+If the plants stayed with you after all, open the consignment, press **These plants never went**, say why, and press **Confirm plants never went**. Hortiplanner marks its passports as not used at the same time.
 
-## Tray examinations and notifiable-pest holds
+### If the date sent is wrong
 
-- Record routine or targeted plant health examinations directly on a tray. Choose **I found no plant health concerns**, **I found a minor problem** (an everyday issue such as aphids, mildew or damping off, which needs a note but puts nothing on hold), or **I suspect a pest or disease that must be reported**.
-- **Check the trays in one or more places:** choose **+ New**, then **Plant health check**. The owner can also choose **Check plant health** on the crop health reminder. Under **Where are you checking?**, scan a place’s label or tick the places to check. Choosing a greenhouse includes the benches inside it and lists each tray once. Staff can start from **+ New** or open a place’s page and choose **Check plant health here**. Starting from a place skips this step.
-- **What did you find?** Each tray, pot group, bench lot or garden bed starts as **No concerns**. Choose **Minor problem** or **I suspect a notifiable pest or disease** for affected trays and write what you saw. You can give every tray the same answer, then change any that differ. **Use this note on** copies a note to trays that still need one.
-- **Check and save.** Read the summary and save the check. Each tray gets its own examination in the register. Any tray that could not be saved stays listed so you can retry without creating duplicate examinations. You need a signal to save. Existing holds stay in place until the owner records the inspector’s clearance on the tray’s page. For a suspected notifiable pest or disease, follow the on-screen instructions to report it to APHA.
-- Minor problems show on the tray's timeline and in the **Plant health register** as "Minor problem noted, not notifiable", so they're kept apart from notifiable reports.
-- If you suspect a notifiable pest or disease, place a **suspected notifiable-pest hold** on the tray. Hortiplanner flags the affected tray and any other trays holding those batches or their descendants, blocking moves, potting on, pricking out, treatments, marking ready, tray sales, trade invoices, consignments and passport issue until the owner explicitly clears the hold. Counting, recording losses (such as destroying infected stock), adding notes and releasing the hold remain available.
+1. Open **Consignments** and press the one to change.
+2. Press **Change the date sent**.
+3. Choose the right day. You can say why you're changing it.
+4. Press **Save date sent**.
 
-### Which trays still need checking?
+If the plants have a passport, you can only choose a day from when it was issued up to today. Hortiplanner keeps the old date, so an inspector can see it was changed.
 
-The owner’s bell and **Inspection readiness** check the current batches in each active nursery tray. A check in one greenhouse leaves other trays due. Open the crop health details to see the tray labels and places. Check the plants there using **Check plant health here**. Holds stay visible alongside checks due elsewhere.
+### If plants left without a passport
 
-Hortiplanner uses 14 days as a reminder. This is a planning aid. Examine crops at the times appropriate to the plant and pest risk, and carry out the examination required before passport issue. A routine check records which batches were present. A clear result or minor problem counts for those batches in that tray. Issuing a passport or recording the release of a hold does not replace a routine check. Personal batches are excluded.
+1. Open **Consignments** and press the one that was missed.
+2. If you put in the wrong date, press **Correct the date sent**.
+3. If the plants never left, press **These plants never went**.
+4. If they did leave, ring APHA on 0300 1000 313 and ask what to do. Then press **Record what was done** and write down what they told you.
 
-## Tracing and the Plant health register
+## If you suspect a serious pest or disease
 
-Both tools are owner-only:
+Do this for anything unusual, or anything you think has to be reported.
 
-- **Trace a batch** (reached from **Production** > **Trace a batch**, from a tray, or from the register): search by batch code, tray label, plant name, seed lot or reference number, supplier name or registration number (both plant passport and seed-marketing/packer numbers), supplier passport code, or recipient customer to follow a plant's complete lineage forward and backward, including all multi-generation descendant batches propagated from it, their remaining locations and their customers, alongside photos, corrections, examinations, and issued passports.
-- **Plant health register** (under **Plant passports** > **Plant health register**): starts with what an inspector asks for. Choose the dates (the last three years to begin with), then **Print the register** or **Trace a batch**. On a phone, **Choose other dates** opens the date boxes. The counts of **Passports issued**, **Passports received** and **Examinations** take you to each list, and each list downloads as a spreadsheet (CSV). Your APHA registration number, authorisation and renewal date sit below the counts, with **Update in Nursery details**. If the registration is missing or its renewal needs attention, that moves to the top.
-- **Inspection readiness** (inside **Plant passports** > **Plant health register**): a short summary says how many things there are to do. A plant health hold or an overdue crop check stays in view, with **See which trays**. Choose **Show the checklist** for every check, **Refresh** and **Email this checklist**. It runs live pre-inspection checks across operator registration and renewal dates, crop health examinations and active holds (including sibling and descendant trays covered by a hold), Xylella host checks, botanical names on active growing batches, received plant passports on both bought-in plant batches and regulated seed lots (plus matched or sown seed lots needing review, without warning on unmatched non-regulated packets sitting unsown in **Seed store**), batch supplier/origin/invoice provenance (respecting confirmed own or leftover seed without an invoice), attached supplier invoice receipts, and unconfirmed seed stock balances. The **Needs a look** bell tracks the same owner compliance gaps alongside direct **Missing details** fixes, and **Send inspection checklist by email** emails a clear, sorted checklist to yourself or colleagues once outgoing mail is configured under **Settings** > **Email & alerts**.
+1. Don't move, sell or treat the plants. Keep them away from the others.
+2. Find the tray, and press **Plant health check**.
+3. Choose **I suspect a pest or disease that must be reported.**
+4. Write down what you saw.
+5. Press **Save and put the plants on hold**.
+6. Ring APHA on 0300 1000 313.
 
-![Trace a batch report showing batch origin, supplier registration, received and issued passports, cost summary, and work history](../images/trace-batch-desktop-light.png)
+Hortiplanner now stops anyone moving or selling that tray, or any other tray from the same batch.
 
-![Plant health register showing date filters, print button, issued and received passport sections, and CSV export buttons](../images/plant-health-register-desktop-light.png)
+There are four steps to follow. To see them, open the tray and press **Open Plant health**. When you've rung APHA, press **Record that APHA was contacted** there, and put in what they said.
+
+If an inspector tells you to move or treat the plants, the owner can still record it. Press **Move** or **Treated** as usual, and tick the box that says the inspector told you to. Then put in the inspector's name and what they said.
+
+### When the inspector says it's all right
+
+Only the owner can do this.
+
+1. Open the tray where the problem was first recorded.
+2. Press **Plant health check**.
+3. Choose **The plant health inspector has cleared the hold.**
+4. Write down who cleared it and what they said.
+5. Press **Save the clearance**.
+
+If it was a false alarm, choose **This hold was recorded by mistake (false alarm).** instead. Say why, then press **End hold as recorded by mistake**.
+
+## Check your plants regularly
+
+Hortiplanner reminds you when a tray hasn't been checked for 14 days. That isn't the law. It's a sensible gap for most plants, and some need checking more often.
+
+[Check plants for pests and diseases](daily-work.md#check-plants-for-pests-and-diseases) shows how. You also need to look at plants just before you make a passport for them.
+
+## When an inspector visits
+
+1. Open **Where we stand**.
+2. At the top of the page, press **An inspector is here**.
+
+You'll see buttons for everything they're likely to ask for.
+
+### Show the plant health register
+
+The register lists every passport you've made or received, and every check you've done. You have to keep these for three years.
+
+1. Open **Plant health register**.
+2. Choose the dates. It starts with **Last 3 years**.
+3. Press **Print the register**, or press **Download as a spreadsheet (CSV)** beside one of the lists.
+
+### Follow a batch from start to finish
+
+1. Open **Plant health register** and press **Trace a batch**.
+2. Type a batch code, a plant, a supplier or a customer.
+3. Press **Find**, and press the batch.
+
+You'll see where the plants came from, everything done to them, where they are now and who they went to. What the batch cost stays hidden unless you press **Show what it cost and took**.
+
+### Show your spray records
+
+If you use plant protection products, such as pesticides, the law asks you to keep a record of each use for three years. Everything you save with **Treated** goes into this list.
+
+1. Open **Plant health register**.
+2. Press **Treatments list**.
+3. Press **Print**, or press **Download as a spreadsheet (CSV)**.
+
+## Changes planned for 2028
+
+The government plans to replace UK plant passports with EU ones from 1 March 2028. This will mean a new label and a new authorisation. Look at the GOV.UK link under **What we don't check** from time to time.

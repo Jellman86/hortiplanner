@@ -11,7 +11,14 @@ const customer = {
   vatNumber: null,
 };
 
+const trayId = "0193a6f0-0000-7000-8000-0000000000c1";
+const batchId = "0193a6f0-0000-7000-8000-0000000000b1";
+const plantId = "0193a6f0-0000-7000-8000-0000000000a1";
+const potSizeId = "0193a6f0-0000-7000-8000-0000000000d1";
+
 interface Server {
+  /** Whether there's a plant with a price and a tray of it to sell from. */
+  growing: boolean;
   customers: unknown[];
   vatNumber: string | null;
   invoices: Record<string, unknown>[];
@@ -37,6 +44,7 @@ const summary = (id: string, overrides: Record<string, unknown> = {}) => ({
 /** Stands in for the server: the nursery's details, its customers, and what happens to an invoice sent. */
 async function standIn(page: Page, overrides: Partial<Server> = {}) {
   const server: Server = {
+    growing: false,
     customers: [customer],
     vatNumber: "GB123456789",
     invoices: [],
@@ -109,6 +117,49 @@ async function standIn(page: Page, overrides: Partial<Server> = {}) {
       "/api/customers": server.customers,
       "/api/invoices": server.invoices,
     };
+    if (server.growing) {
+      data["/api/pot-sizes"] = [{ id: potSizeId, name: "9cm" }];
+      data["/api/plants"] = [
+        {
+          id: plantId,
+          commonName: "Foxglove",
+          variety: null,
+          botanicalName: "Digitalis purpurea",
+          xylellaHost: false,
+          protectedVariety: false,
+          vatBand: "Standard",
+          archived: false,
+          prices: [{ potSizeId, price: 4.5 }],
+          hasPhoto: false,
+        },
+      ];
+      data["/api/production"] = [
+        {
+          containerId: trayId,
+          labelCode: "C000001",
+          batchId,
+          traceabilityCode: "B000001",
+          plantId,
+          commonName: "Foxglove",
+          variety: null,
+          botanicalName: "Digitalis purpurea",
+          quantity: 20,
+          stage: "Ready",
+          stageSince: "2026-12-01",
+          locationName: "Bench 1",
+          potSizeName: "9cm",
+          supplierName: null,
+          hasPhoto: false,
+          locationId: null,
+          notCounted: false,
+          sown: null,
+          purpose: "ForSale",
+          containerKind: "PotGroup",
+          trays: null,
+          cellsPerTray: null,
+        },
+      ];
+    }
     await route.fulfill({ json: Object.hasOwn(data, path) ? data[path] : [] });
   });
   page.on("dialog", (dialog) => void dialog.accept());
@@ -119,14 +170,27 @@ async function standIn(page: Page, overrides: Partial<Server> = {}) {
 async function openInvoices(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "Invoices", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Trade invoices", exact: true })
+    .click();
   await expect(
-    page.getByRole("heading", { name: "Invoices", exact: true }),
+    page.getByRole("heading", { name: "Trade invoices", exact: true }),
   ).toBeVisible();
 }
 
+/** What an invoice asks before it's issued. */
+const question = (page: Page) =>
+  page.getByRole("group", { name: /^Issue this invoice for/ });
+
+/** Presses Issue invoice, then agrees to what it asks. */
+async function issueInvoice(page: Page) {
+  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await expect(question(page)).toBeFocused();
+  await question(page).getByRole("button", { name: "Issue invoice" }).click();
+}
+
 async function writeInvoice(page: Page) {
-  await page.getByRole("button", { name: "New invoice" }).click();
+  await page.getByRole("button", { name: "New trade invoice" }).click();
   await page.getByLabel("Description").fill("Mixed herbs");
   await page.getByLabel("Price each (£)").fill("10");
 }
@@ -141,18 +205,18 @@ test("an invoice whose reply was lost is never issued twice", async ({
   await writeInvoice(page);
   // Nursery details has all an invoice must show, so nothing is asked for.
   await expect(page.getByText(/filled in yet/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await issueInvoice(page);
   await expect(page.getByRole("alert")).toBeVisible();
 
   // Changed before trying again, so it isn't the invoice the server already has.
   await page.getByLabel("Quantity").fill("2");
-  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await issueInvoice(page);
 
   await expect(page.getByRole("alert")).toContainText(
     "Invoice 0007 was already issued the first time, before your latest changes",
   );
   await expect(
-    page.getByRole("heading", { name: "Invoices", exact: true }),
+    page.getByRole("heading", { name: "Trade invoices", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Invoice 0007: £12.00")).toBeVisible();
   expect(server.sent[0].id).toBe(server.sent[1].id);
@@ -167,11 +231,61 @@ test("cancelling after a lost reply shows the invoice that was issued", async ({
   await standIn(page, { replies: ["lost"] });
   await openInvoices(page);
   await writeInvoice(page);
-  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await issueInvoice(page);
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   await expect(page.getByText("Invoice 0007: £12.00")).toBeVisible();
+});
+
+test("an invoice line about a plant has to say which tray it comes from", async ({
+  page,
+}) => {
+  const server = await standIn(page, { growing: true });
+  await openInvoices(page);
+  await page.getByRole("button", { name: "New trade invoice" }).click();
+  await page.getByLabel("From the plant list").selectOption("Foxglove, 9cm");
+  await page.getByLabel("Quantity").fill("6");
+  const tray = page.getByLabel("Which tray are these from?");
+  const issue = page.getByRole("button", { name: "Issue invoice" });
+
+  // Nobody has said, so nothing is asked yet and nothing is sent.
+  await issue.click();
+  await expect(tray).toBeFocused();
+  await expect(question(page)).toHaveCount(0);
+
+  await tray.selectOption("C000001 · 9cm · 20 in the tray · Bench 1");
+  await issue.click();
+  await expect(question(page)).toBeFocused();
+  await expect(question(page)).toContainText(
+    "6 plants will come off tray C000001.",
+  );
+  await expect(question(page)).toContainText(
+    "You can't change it once it's issued, only cancel it with a credit note.",
+  );
+  await expectAccessible(page, "Asking before an invoice is issued");
+
+  // Changing the invoice takes the question away, so nobody agrees to something else.
+  await page.getByLabel("Quantity").fill("7");
+  await expect(question(page)).toHaveCount(0);
+  await tray.selectOption("Don't change any tray's count");
+  await issue.click();
+  await expect(question(page)).toContainText(
+    "No plants will come off your trays.",
+  );
+  await question(page).getByRole("button", { name: "Go back" }).click();
+  await expect(question(page)).toHaveCount(0);
+  expect(server.sent).toHaveLength(0);
+
+  await tray.selectOption("C000001 · 9cm · 20 in the tray · Bench 1");
+  await issueInvoice(page);
+  await expect.poll(() => server.sent.length).toBe(1);
+  expect(server.sent[0].lines).toMatchObject([
+    { quantity: 7, containerId: trayId, batchId },
+  ]);
+  expect(Object.keys((server.sent[0].lines as object[])[0])).not.toContain(
+    "noTray",
+  );
 });
 
 test("a missing VAT number is asked for without losing what was written", async ({
@@ -202,7 +316,7 @@ test("a missing VAT number is asked for without losing what was written", async 
 test("with no customers, New invoice offers to add one", async ({ page }) => {
   await standIn(page, { customers: [] });
   await openInvoices(page);
-  await page.getByRole("button", { name: "New invoice" }).click();
+  await page.getByRole("button", { name: "New trade invoice" }).click();
 
   await expect(page.getByLabel("Description")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Issue invoice" })).toHaveCount(
@@ -220,7 +334,11 @@ test("cancelling an invoice names the credit note and the invoice", async ({
 }) => {
   await standIn(page, { invoices: [summary("first")] });
   await openInvoices(page);
-  await page.getByRole("button", { name: "Cancel the invoice" }).click();
+  await page
+    .locator(".narrow-only")
+    .getByRole("button", { name: /^More/ })
+    .click();
+  await page.getByRole("button", { name: /Cancel invoice 0007/ }).click();
 
   await expect(page.getByRole("status")).toContainText(
     "Credit note 0008 cancels invoice 0007",

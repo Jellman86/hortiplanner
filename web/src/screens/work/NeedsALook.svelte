@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import PageHeader from "../PageHeader.svelte";
   import Bell from "@lucide/svelte/icons/bell";
   import Bug from "@lucide/svelte/icons/bug";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
@@ -19,8 +20,10 @@
   import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
   import { helpCopy } from "../../lib/helpCopy";
+  import { formatNumber, formatTimeUk, i18n } from "../../lib/i18n";
   import type { LifecycleRef } from "../../lib/lifecycles";
   import {
+    alertDestination,
     alertMeta,
     levelClass,
     type Alert,
@@ -54,6 +57,7 @@
     alerts,
     isOwner = false,
     initialTab = "alerts",
+    initialFilter = "all",
     onGo,
     onOpenTray,
     onOpenLifecycle,
@@ -63,6 +67,7 @@
     alerts: Alert[];
     isOwner?: boolean;
     initialTab?: "alerts" | "resolve";
+    initialFilter?: ResolveFilter;
     onGo: (where: string) => void;
     onOpenTray?: (containerLabel: string) => void;
     onOpenLifecycle?: (ref: LifecycleRef) => void;
@@ -70,7 +75,7 @@
   } = $props();
 
   let tab = $derived<"alerts" | "resolve">(initialTab);
-  let resolveFilter = $state<ResolveFilter>("all");
+  let resolveFilter = $derived<ResolveFilter>(initialFilter);
   let resolveCount = $state(0);
 
   async function refreshResolveCount() {
@@ -97,13 +102,13 @@
     }
 
     const when = new Date(needs.checkedAt);
-    const time = when.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const time = formatTimeUk(when, i18n.locale);
     return isoDay(when) === isoDay(new Date())
       ? time
-      : `${dayLabel(isoDay(when))} at ${time}`;
+      : i18n.t(i18n.m.common.dates.dayAt, {
+          day: dayLabel(isoDay(when)),
+          time,
+        });
   });
 
   function resolveFilterForAlert(kind: string): ResolveFilter {
@@ -127,7 +132,7 @@
       tab = "resolve";
       return;
     }
-    onGo(alert.kind === "CropHealthCheckDue" ? "health-check" : alert.where);
+    onGo(alertDestination(alert));
   }
 
   const urgentAlerts = $derived(
@@ -180,12 +185,12 @@
 {/snippet}
 
 <main class="page-wide needs-page stack">
-  <h1>Needs a look</h1>
+  <PageHeader title={i18n.m.home.needs.heading} />
 
   <div
     class="segmented two needs-tabs"
     role="group"
-    aria-label="Needs a look view"
+    aria-label={i18n.m.home.needs.viewAria}
   >
     <button
       type="button"
@@ -193,9 +198,11 @@
       use:tooltip={helpCopy.resolve.alertsTab}
       onclick={() => (tab = "alerts")}
     >
-      Alerts
+      {i18n.m.home.needs.alertsTab}
       {#if alerts.length > 0}
-        <span class="tab-count">{alerts.length}</span>
+        <span class="tab-count">
+          {formatNumber(alerts.length, i18n.locale)}
+        </span>
       {/if}
     </button>
     <button
@@ -207,9 +214,9 @@
         tab = "resolve";
       }}
     >
-      Missing details
+      {i18n.m.home.needs.missingDetailsTab}
       {#if resolveCount > 0}
-        <span class="tab-count">{resolveCount}</span>
+        <span class="tab-count">{formatNumber(resolveCount, i18n.locale)}</span>
       {/if}
     </button>
   </div>
@@ -226,15 +233,15 @@
   {:else}
     {#if needs.failed && !needs.offline && alerts.length === 0}
       <p class="problem" role="alert">
-        This list couldn't be checked just now. Please try again in a minute.
+        {i18n.m.home.needs.checkFailed}
       </p>
     {/if}
 
     {#if needs.offline}
       <p class="card notice">
         {checked
-          ? `This list was last checked at ${checked}, and there's no signal to check it again.`
-          : "This list needs a signal."}
+          ? i18n.t(i18n.m.home.needs.offlineCheckedAt, { checked })
+          : i18n.m.home.needs.offlineNeedsSignal}
       </p>
     {/if}
 
@@ -243,9 +250,11 @@
         <div class="needs-groups">
           <section class="needs-group" aria-labelledby="needs-urgent-heading">
             <div class="needs-group-head">
-              <h2 id="needs-urgent-heading">Needs attention</h2>
+              <h2 id="needs-urgent-heading">
+                {i18n.m.home.needs.needsAttention}
+              </h2>
               <span class="needs-group-count" aria-hidden="true">
-                {urgentAlerts.length}
+                {formatNumber(urgentAlerts.length, i18n.locale)}
               </span>
             </div>
             <div class="needs-list">
@@ -257,9 +266,9 @@
 
           <section class="needs-group" aria-labelledby="needs-tidy-heading">
             <div class="needs-group-head">
-              <h2 id="needs-tidy-heading">Housekeeping</h2>
+              <h2 id="needs-tidy-heading">{i18n.m.home.needs.housekeeping}</h2>
               <span class="needs-group-count" aria-hidden="true">
-                {tidyAlerts.length}
+                {formatNumber(tidyAlerts.length, i18n.locale)}
               </span>
             </div>
             <div class="needs-list">
@@ -278,7 +287,11 @@
       {/if}
     {:else if needs.loaded}
       <div class="stack">
-        <p class="note-empty muted">Nothing needs a look just now.</p>
+        <p class="note-empty muted">
+          {isOwner
+            ? i18n.m.home.needs.nothingNeedsALook
+            : i18n.m.home.needs.nothingNeedsALookStaff}
+        </p>
         {#if resolveCount > 0}
           <div>
             <button
@@ -289,7 +302,9 @@
                 tab = "resolve";
               }}
             >
-              Open Missing details ({resolveCount})
+              {i18n.t(i18n.m.home.needs.openMissingDetails, {
+                count: formatNumber(resolveCount, i18n.locale),
+              })}
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>

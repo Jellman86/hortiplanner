@@ -1,10 +1,11 @@
 <script lang="ts">
-  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import { formatSeedAmount, seedUnitLabel } from "../../lib/seedStock";
   import { attempt, type Schemas } from "../../lib/types";
+  import FormFooter from "../FormFooter.svelte";
 
   let {
     stockId,
@@ -22,18 +23,27 @@
     onCancel: () => void;
   } = $props();
 
+  type AdjustReasonKey = "extra" | "recount" | "spilt" | "other";
+
   let direction = $state<"add" | "remove">("add");
   let amountText = $state("1");
-  let reason = $state("Extra packet found");
+  let reason = $state<AdjustReasonKey>("extra");
   let customNote = $state("");
   let problem = $state("");
   let confirmingClose = $state<"Finish" | "Discard" | null>(null);
 
-  const presetReasons = [
-    "Extra packet found",
-    "Recount correction",
-    "Spilt or damaged seed",
-    "Other reason",
+  // Stored adjustment reasons stay in canonical English so database notes never depend on UI language.
+  const storedReasonNotes: Record<AdjustReasonKey, string> = {
+    extra: "Extra packet found",
+    recount: "Recount correction",
+    spilt: "Spilt or damaged seed",
+    other: "Stock count adjustment",
+  };
+  const presetReasonKeys: AdjustReasonKey[] = [
+    "extra",
+    "recount",
+    "spilt",
+    "other",
   ];
 
   const parsedDelta = $derived.by(() => {
@@ -84,14 +94,11 @@
               ? error.problem
               : "";
           if (response.status === 409 && problemCode === "BelowZero") {
-            problem =
-              "That reduction is more than the remaining stock left on this seed lot.";
+            problem = i18n.m.production.seedStock.adjust.belowZeroError;
           } else if (response.status === 409 && problemCode === "LotClosed") {
-            problem =
-              "Finished or discarded seed stock cannot be adjusted further.";
+            problem = i18n.m.production.seedStock.adjust.lotClosedError;
           } else {
-            problem =
-              "Could not save that adjustment. Check the amount and try again.";
+            problem = i18n.m.production.seedStock.adjust.saveFailed;
           }
         },
         (msg) => (problem = msg),
@@ -103,25 +110,28 @@
 
   function saveAdjustment(event: SubmitEvent) {
     event.preventDefault();
+    const a = i18n.m.production.seedStock.adjust;
     if (parsedDelta === null) {
-      problem = "Please enter a positive amount to adjust.";
+      problem = a.positiveAmountError;
       return;
     }
     if (previewRemaining < 0) {
-      problem =
-        "That reduction is more than the remaining stock left on this seed lot.";
+      problem = a.belowZeroError;
       return;
     }
+    const baseNote = storedReasonNotes[reason];
     const note =
-      reason === "Other reason"
-        ? customNote.trim() || "Stock count adjustment"
+      reason === "other"
+        ? customNote.trim() || baseNote
         : customNote.trim()
-          ? `${reason}: ${customNote.trim()}`
-          : reason;
+          ? `${baseNote}: ${customNote.trim()}`
+          : baseNote;
     const msg =
       parsedDelta > 0
-        ? `Added ${formatSeedAmount(parsedDelta, unit)} to seed stock.`
-        : `Removed ${formatSeedAmount(Math.abs(parsedDelta), unit)} from seed stock.`;
+        ? i18n.t(a.addedNotice, { amount: formatSeedAmount(parsedDelta, unit) })
+        : i18n.t(a.removedNotice, {
+            amount: formatSeedAmount(Math.abs(parsedDelta), unit),
+          });
     void submitKind("Adjust", parsedDelta, note, msg);
   }
 </script>
@@ -136,7 +146,7 @@
       aria-pressed={direction === "add"}
       onclick={() => (direction = "add")}
     >
-      Add stock (+)
+      {i18n.m.production.seedStock.adjust.addStockBtn}
     </button>
     <button
       type="button"
@@ -144,13 +154,15 @@
       aria-pressed={direction === "remove"}
       onclick={() => (direction = "remove")}
     >
-      Take off (-)
+      {i18n.m.production.seedStock.adjust.takeOffBtn}
     </button>
   </div>
 
   <div class="adjust-grid">
     <label>
-      Amount ({seedUnitLabel(unit, 2)})
+      {i18n.t(i18n.m.production.seedStock.adjust.amountUnitLabel, {
+        unit: seedUnitLabel(unit, 2),
+      })}
       <input
         type="text"
         inputmode="decimal"
@@ -160,41 +172,42 @@
       />
     </label>
     <label>
-      Reason
+      {i18n.m.production.seedStock.adjust.reasonLabel}
       <select bind:value={reason}>
-        {#each presetReasons as option (option)}
-          <option value={option}>{option}</option>
+        {#each presetReasonKeys as key (key)}
+          <option value={key}>
+            {i18n.m.production.seedStock.adjust.reasons[key]}
+          </option>
         {/each}
       </select>
     </label>
     <label class="adjust-full">
-      Note (optional)
+      {i18n.m.production.seedStock.adjust.noteOptionalLabel}
       <input
         type="text"
         maxlength="200"
         bind:value={customNote}
-        placeholder="Any extra context for this change"
+        placeholder={i18n.m.production.seedStock.adjust.notePlaceholder}
       />
     </label>
   </div>
 
   <p class="muted" style="margin: 0">
-    New remaining balance:
+    {i18n.m.production.seedStock.adjust.newRemainingBalance}
     <strong>
       {formatSeedAmount(Math.max(0, previewRemaining), unit)}
-    </strong>{#if previewRemaining < 0}
-      (cannot go below 0){/if}
+    </strong>
+    {#if previewRemaining < 0}
+      {i18n.m.production.seedStock.adjust.cannotGoBelowZero}{/if}
   </p>
 
   {#if confirmingClose}
     <div class="adjust-close-confirm">
       <p style="margin: 0">
         {#if confirmingClose === "Finish"}
-          Mark this seed lot as finished? This closes the lot and cannot be
-          undone.
+          {i18n.m.production.seedStock.adjust.confirmFinishText}
         {:else}
-          Mark the remaining seed as discarded? This closes the lot and cannot
-          be undone.
+          {i18n.m.production.seedStock.adjust.confirmDiscardText}
         {/if}
       </p>
       <div class="row">
@@ -212,24 +225,24 @@
                 "Finish",
                 null,
                 "Marked finished",
-                "Seed lot marked finished.",
+                i18n.m.production.seedStock.adjust.markedFinishedDone,
               );
             } else if (closingKind === "Discard") {
               void submitKind(
                 "Discard",
                 null,
                 "Remaining seed discarded",
-                "Remaining seed discarded.",
+                i18n.m.production.seedStock.adjust.markedDiscardedDone,
               );
             }
           }}
         >
           {#if confirmingClose === "Finish"}
             <CheckCircle2 size={15} aria-hidden="true" />
-            Confirm finished
+            {i18n.m.production.seedStock.adjust.confirmFinishedBtn}
           {:else}
             <Trash2 size={15} aria-hidden="true" />
-            Confirm discard
+            {i18n.m.production.seedStock.adjust.confirmDiscardBtn}
           {/if}
         </button>
         <button
@@ -238,7 +251,7 @@
           disabled={busy}
           onclick={() => (confirmingClose = null)}
         >
-          Keep open
+          {i18n.m.production.seedStock.adjust.keepOpen}
         </button>
       </div>
     </div>
@@ -246,21 +259,13 @@
 
   <div class="row adjust-actions">
     <button
-      type="submit"
-      class="compact-btn"
-      disabled={busy || parsedDelta === null || previewRemaining < 0}
-    >
-      <ArrowUpDown size={15} aria-hidden="true" />
-      Save adjustment
-    </button>
-    <button
       type="button"
       class="secondary compact-btn"
       disabled={busy}
       onclick={() => (confirmingClose = "Finish")}
     >
       <CheckCircle2 size={15} aria-hidden="true" />
-      Mark lot finished
+      {i18n.m.production.seedStock.adjust.markLotFinished}
     </button>
     <button
       type="button"
@@ -269,17 +274,19 @@
       onclick={() => (confirmingClose = "Discard")}
     >
       <Trash2 size={15} aria-hidden="true" />
-      Mark as discarded
-    </button>
-    <button
-      type="button"
-      class="secondary compact-btn"
-      disabled={busy}
-      onclick={onCancel}
-    >
-      Cancel
+      {i18n.m.production.seedStock.detail.markAsDiscarded}
     </button>
   </div>
+
+  <FormFooter
+    primaryLabel={i18n.m.production.seedStock.adjust.saveAdjustment}
+    primaryType="submit"
+    saving={busy}
+    primaryDisabled={parsedDelta === null || previewRemaining < 0}
+    cancelLabel={i18n.m.common.cancel}
+    cancelDisabled={busy}
+    {onCancel}
+  />
 </form>
 
 <style>

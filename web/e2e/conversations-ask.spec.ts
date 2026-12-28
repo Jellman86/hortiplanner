@@ -251,7 +251,9 @@ test("conversations are kept, carried on, renamed, reopened and deleted on a pho
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

@@ -1,6 +1,8 @@
 # Hortiplanner mobile workflows and record accuracy
 
-Reviewed against dev f16b393 on 22 December 2026. Start here after a handover. This is a delivery plan. Unchecked items are proposals or findings awaiting verification. The screenshots are design examples with synthetic records. They are not evidence of implemented features.
+> **Status: Historical (partially implemented in PRs #228 to #236 on `dev`, and superseded by the 25 December 2026 full application review, issue #237).** Do not use unchecked boxes below as an active to-do list. The query-benchmarking background note (`#116`) remains for reference only; see [docs/spec.md](../../spec.md) and [CHANGELOG.md](../../../CHANGELOG.md) for current behaviour.
+
+Reviewed against dev f16b393 on 22 December 2026. The screenshots under `docs/images/mobile-review/` are design examples with synthetic records, not evidence of implemented features.
 
 ## How to pick up the work
 

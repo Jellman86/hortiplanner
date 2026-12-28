@@ -1,13 +1,22 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import PageHeader from "../PageHeader.svelte";
   import { api } from "../../api/client";
   import { momentLabel } from "../../lib/dates";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
   import { attempt, type Schemas } from "../../lib/types";
+  import LoadError from "../LoadError.svelte";
+  import Loading from "../work/Loading.svelte";
   import ClearRecords from "./ClearRecords.svelte";
   import ImportSpreadsheet from "./ImportSpreadsheet.svelte";
+  import { i18n } from "../../lib/i18n";
 
   let { onBack }: { onBack: () => void } = $props();
 
+  const loader = createLoader(
+    i18n.m.settings.dataAndBackups.backupDetailsCouldntBeLoadedJust,
+  );
   let backups = $state<Schemas["BackupHealth"] | null>(null);
   let demo = $state<Schemas["DemoStatus"] | null>(null);
   let loading = $state(false);
@@ -16,12 +25,27 @@
 
   const setProblem = (message: string) => (problem = message);
 
-  async function load() {
-    backups = (await api.GET("/api/backups/status")).data ?? null;
-    demo = (await api.GET("/api/demo")).data ?? null;
+  async function load(reset = false) {
+    await loader.run(
+      async () => {
+        const [backupRes, demoRes] = await Promise.all([
+          api.GET("/api/backups/status"),
+          api.GET("/api/demo"),
+        ]);
+        backups = expectLoaded(
+          backupRes,
+          i18n.m.settings.dataAndBackups.backupDetailsCouldntBeLoadedJust,
+        );
+        demo = expectLoaded(
+          demoRes,
+          i18n.m.settings.dataAndBackups.backupDetailsCouldntBeLoadedJust,
+        );
+      },
+      { reset },
+    );
   }
 
-  onMount(() => void attempt(load, setProblem));
+  onMount(() => void load());
 
   const loadExampleData = () =>
     attempt(async () => {
@@ -29,9 +53,11 @@
 
       try {
         const { response } = await api.POST("/api/demo/load");
-        problem = response.ok ? "" : "The example data couldn't be loaded.";
+        problem = response.ok
+          ? ""
+          : i18n.m.settings.dataAndBackups.theExampleDataCouldntBeLoaded;
         saved = response.ok
-          ? "The example data has been loaded. Have a look round, because every screen has something in it now."
+          ? i18n.m.settings.dataAndBackups.theExampleDataHasBeenLoaded
           : "";
         await load();
       } finally {
@@ -41,101 +67,114 @@
 </script>
 
 <main>
-  <h1>Data and backups</h1>
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  {#if saved}<p class="card done" role="status">{saved}</p>{/if}
+  <PageHeader title={i18n.m.settings.dataAndBackups.dataAndBackups} />
+  {#if loader.loading}
+    <Loading text={i18n.m.settings.dataAndBackups.checkingBackupsAndData} />
+  {:else if loader.failed}
+    <LoadError message={loader.problem} onRetry={() => void load(true)} />
+  {:else}
+    {#if loader.reloadFailed}
+      <LoadError message={loader.problem} onRetry={() => void load()} />
+    {/if}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if saved}<p class="card done" role="status">{saved}</p>{/if}
 
-  <div class="split even">
-    <section>
-      <div class="form-card stack">
-        <h2 class="form-heading">Backups</h2>
-        {#if !backups}
-          <p class="muted">Checking…</p>
-        {:else if !backups.known}
-          <p>Hortiplanner hasn't heard from its backups yet.</p>
-          <p class="muted">
-            On a new server that's expected until the first hourly backup has
-            run. If it carries on, ask whoever looks after the server.
-          </p>
-        {:else}
-          {#if backups.healthy}
-            <p class="backup-ok" role="status">Backups are running.</p>
-          {:else}
-            <p class="problem" role="alert">
-              Backups may have stopped. Records aren't being protected until
-              this is fixed, so tell whoever looks after the server.
-            </p>
-          {/if}
-          <dl class="facts">
-            <dt>Last backup</dt>
-            <dd>
-              {backups.lastDumpAt ? momentLabel(backups.lastDumpAt) : "None"}
-            </dd>
-            <dt>Last copied away</dt>
-            <dd>
-              {backups.lastTransferAt
-                ? momentLabel(backups.lastTransferAt)
-                : "None"}
-            </dd>
-          </dl>
-          <p class="muted">
-            The server backs Hortiplanner up and copies the backup to another
-            computer. If either is more than a couple of hours late, the home
-            screen says so.
-          </p>
-        {/if}
-      </div>
-
-      <div class="form-card stack">
-        <h2 class="form-heading">Take everything out</h2>
-        <p class="muted">
-          This downloads every record at once, as a spreadsheet file for each of
-          plants, batches, trays, all the work done, purchases, invoices,
-          passports, consignments and more. Photos stay in the backups.
-        </p>
-        <a class="button secondary" href="/api/export" download>
-          Download everything
-        </a>
-      </div>
-    </section>
-
-    <section class="stack">
-      <ImportSpreadsheet
-        onDone={(message) => {
-          saved = message;
-          problem = "";
-        }}
-      />
-      {#if demo?.canClear}
+    <div class="split even">
+      <section>
         <div class="form-card stack">
-          <h2 class="form-heading">Example data</h2>
-          <p class="muted">
-            This adds made-up plants, batches, places, suppliers, purchases and
-            invoices, so you can see every screen filled in before real records
-            go in.
-          </p>
-          {#if demo.available}
-            <button disabled={loading} onclick={loadExampleData}>
-              Load example data
-            </button>
-          {:else}
+          <h2 class="form-heading">{i18n.m.settings.dataAndBackups.backups}</h2>
+          {#if !backups}
+            <p class="muted">{i18n.m.settings.dataAndBackups.checking}</p>
+          {:else if !backups.known}
             <p>
-              Hortiplanner already has plants or batches in it, so example data
-              can't be added. Start afresh below to empty it first.
+              {i18n.m.settings.dataAndBackups
+                .hortiplannerHasntHeardFromItsBackups}
+            </p>
+            <p class="muted">
+              {i18n.m.settings.dataAndBackups.onANewServerThatsExpected}
+            </p>
+          {:else}
+            {#if backups.healthy}
+              <p class="backup-ok" role="status">
+                {i18n.m.settings.dataAndBackups.backupsAreRunning}
+              </p>
+            {:else}
+              <p class="problem" role="alert">
+                {i18n.m.settings.dataAndBackups
+                  .backupsMayHaveStoppedRecordsArent}
+              </p>
+            {/if}
+            <dl class="facts">
+              <dt>{i18n.m.settings.dataAndBackups.lastBackup}</dt>
+              <dd>
+                {backups.lastDumpAt
+                  ? momentLabel(backups.lastDumpAt)
+                  : i18n.m.settings.dataAndBackups.none}
+              </dd>
+              <dt>{i18n.m.settings.dataAndBackups.lastCopiedAway}</dt>
+              <dd>
+                {backups.lastTransferAt
+                  ? momentLabel(backups.lastTransferAt)
+                  : i18n.m.settings.dataAndBackups.none}
+              </dd>
+            </dl>
+            <p class="muted">
+              {i18n.m.settings.dataAndBackups.theServerBacksHortiplannerUpAnd}
             </p>
           {/if}
         </div>
 
-        <ClearRecords />
-      {:else if demo}
-        <p class="muted">
-          Hortiplanner is keeping real records, so example data and starting
-          afresh are switched off. Plant passport records have to be kept for
-          three years.
-        </p>
-      {/if}
-    </section>
-  </div>
+        <div class="form-card stack">
+          <h2 class="form-heading">
+            {i18n.m.settings.dataAndBackups.takeEverythingOut}
+          </h2>
+          <p class="muted">
+            {i18n.m.settings.dataAndBackups.thisDownloadsEveryRecordAtOnce}
+          </p>
+          <a class="button secondary" href="/api/export" download>
+            {i18n.m.settings.dataAndBackups.downloadEverything}
+          </a>
+        </div>
+      </section>
 
-  <button class="back mobile-only" onclick={onBack}>Back</button>
+      <section class="stack">
+        <ImportSpreadsheet
+          onDone={(message) => {
+            saved = message;
+            problem = "";
+          }}
+        />
+        {#if demo?.canClear}
+          <div class="form-card stack">
+            <h2 class="form-heading">
+              {i18n.m.settings.dataAndBackups.exampleData}
+            </h2>
+            <p class="muted">
+              {i18n.m.settings.dataAndBackups.thisAddsMadeUpPlantsBatches}
+            </p>
+            {#if demo.available}
+              <button disabled={loading} onclick={loadExampleData}>
+                {i18n.m.settings.dataAndBackups.loadExampleData}
+              </button>
+            {:else}
+              <p>
+                {i18n.m.settings.dataAndBackups
+                  .hortiplannerAlreadyHasPlantsOrBatches}
+              </p>
+            {/if}
+          </div>
+
+          <ClearRecords />
+        {:else if demo}
+          <p class="muted">
+            {i18n.m.settings.dataAndBackups.hortiplannerIsKeepingRealRecordsSo}
+          </p>
+        {/if}
+      </section>
+    </div>
+  {/if}
+
+  <button class="back mobile-only" onclick={onBack}>
+    {i18n.m.common.back}
+  </button>
 </main>

@@ -203,7 +203,7 @@ describe("alert presentation helpers", () => {
         "Soon",
         "resolve",
         "link-2",
-        "Link seed lots and invoices",
+        "Say where they came from",
         true,
       ],
       [
@@ -219,7 +219,7 @@ describe("alert presentation helpers", () => {
         "Soon",
         "invoices",
         "receipt",
-        "View overdue invoices",
+        "View overdue trade invoices",
         true,
       ],
       [

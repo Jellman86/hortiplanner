@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  batchPhotoUrl,
   bumpPlantPhoto,
   cataloguePhotoUrl,
+  plantOwnPhotoUrl,
   plantPhotoUrl,
   plantThumbUrl,
 } from "./photo";
@@ -35,6 +37,17 @@ describe("photo addresses", () => {
     );
     expect(cataloguePhotoUrl("p1", "Medium")).toBe(
       "/api/catalogue-photos/p1?size=Medium",
+    );
+  });
+
+  it("asks for batch and plant strip photos whole, or at a thumbnail size", () => {
+    expect(batchPhotoUrl("b1")).toBe("/api/batch-photos/b1");
+    expect(batchPhotoUrl("b1", "Small")).toBe(
+      "/api/batch-photos/b1?size=Small",
+    );
+    expect(plantOwnPhotoUrl("pp1")).toBe("/api/plant-photos/pp1");
+    expect(plantOwnPhotoUrl("pp1", "Small")).toBe(
+      "/api/plant-photos/pp1?size=Small",
     );
   });
 });

@@ -1,13 +1,26 @@
 <script lang="ts">
   import Camera from "@lucide/svelte/icons/camera";
+  import RotateCw from "@lucide/svelte/icons/rotate-cw";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
-  import { api } from "../../api/client";
+  import { api, sessionEnded } from "../../api/client";
   import {
+    pendingPhotoHeading,
     photoCaption,
     photoKinds,
     type BatchPhotoKind,
   } from "../../lib/batchPhotos";
-  import { shrinkPhoto } from "../../lib/photo";
+  import { i18n } from "../../lib/i18n";
+  import {
+    addPendingPhoto,
+    getPendingPhoto,
+    pendingPhotosFor,
+    removePendingPhoto,
+    updatePendingPhoto,
+  } from "../../lib/pendingPhotos.svelte";
+  import { batchPhotoUrl, shrinkPhoto } from "../../lib/photo";
+  import { activeOwner } from "../../lib/queue";
+  import { photoTimeoutMs, withTimeout } from "../../lib/timeout";
   import { aboutPhoto, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
   import type { Schemas } from "../../lib/types";
@@ -19,7 +32,7 @@
     containerId = null,
     kinds = [],
     emptyText = null,
-    of = "this batch",
+    of,
     askWith = {},
     onAsk,
     onAdded,
@@ -46,22 +59,27 @@
 
   let photos = $state<Photo[]>([]);
   let viewing = $state<Photo | null>(null);
-  let adding = $state(false);
   let loaded = $state(false);
   let problem = $state("");
   let dialog = $state<HTMLDialogElement>();
 
+  const owner = activeOwner();
+  const subjectOf = $derived(of ?? i18n.m.tray.photos.thisBatch);
+  const pendingList = $derived(pendingPhotosFor(batchId, owner, containerId));
+  const uploadingAny = $derived(pendingList.some((item) => item.uploading));
   const choices = $derived(
     photoKinds.filter((choice) => kinds.includes(choice.kind)),
   );
 
   async function load() {
-    photos =
-      (
-        await api.GET("/api/batches/{id}/photos", {
-          params: { path: { id: batchId } },
-        })
-      ).data ?? [];
+    const { data, response } = await api.GET("/api/batches/{id}/photos", {
+      params: { path: { id: batchId } },
+    });
+    if (!response.ok || !data) {
+      problem = i18n.m.tray.photos.loadFailed;
+      return;
+    }
+    photos = data;
     loaded = true;
   }
 
@@ -73,6 +91,76 @@
     }
   });
 
+  async function uploadPending(id: string) {
+    const current = getPendingPhoto(id);
+    if (!current || current.uploading) {
+      return;
+    }
+
+    updatePendingPhoto(id, { uploading: true, problem: "" });
+    problem = "";
+
+    try {
+      const at = current.containerId
+        ? `&containerId=${current.containerId}`
+        : "";
+      const response = await withTimeout(photoTimeoutMs, (signal) =>
+        fetch(
+          `/api/batches/${current.batchId}/photos?kind=${current.kind}${at}`,
+          {
+            method: "POST",
+            headers: current.owner
+              ? { "X-Expected-Actor": current.owner }
+              : undefined,
+            body: current.blob,
+            signal,
+          },
+        ),
+      );
+
+      let problemCode: string | null = null;
+      if (response.status === 409) {
+        try {
+          const body = (await response.json()) as { problem?: string };
+          problemCode = body.problem ?? null;
+        } catch {
+          problemCode = null;
+        }
+      }
+
+      if (response.ok) {
+        const saved = (await response.json()) as { id: string };
+        removePendingPhoto(id);
+        onAdded?.(saved.id);
+        await load().catch(() => {});
+      } else if (response.status === 401 || problemCode === "actor_mismatch") {
+        updatePendingPhoto(id, {
+          uploading: false,
+          problem: i18n.m.tray.photos.signedOutSave,
+        });
+        window.dispatchEvent(new Event(sessionEnded));
+      } else if (response.status === 413 || response.status === 415) {
+        removePendingPhoto(id);
+        problem = i18n.m.tray.photos.smallerFile;
+      } else if (response.status >= 500 || response.status === 408) {
+        updatePendingPhoto(id, {
+          uploading: false,
+          problem: i18n.m.tray.photos.saveOfflineKeepOpen,
+        });
+      } else {
+        updatePendingPhoto(id, {
+          uploading: false,
+          problem: i18n.m.tray.photos.saveRetry,
+        });
+      }
+    } catch {
+      updatePendingPhoto(id, {
+        uploading: false,
+        problem: i18n.m.tray.photos.saveOfflineKeepOpen,
+      });
+    }
+  }
+
   async function add(event: Event, kind: BatchPhotoKind) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -81,29 +169,31 @@
       return;
     }
 
-    adding = true;
     problem = "";
-
+    let addedId: string;
     try {
-      const at = containerId ? `&containerId=${containerId}` : "";
-      const response = await fetch(
-        `/api/batches/${batchId}/photos?kind=${kind}${at}`,
-        { method: "POST", body: await shrinkPhoto(file) },
-      );
-      problem = response.ok ? "" : "That photo couldn't be saved.";
-
-      if (response.ok) {
-        const saved = (await response.json()) as { id: string };
-        onAdded?.(saved.id);
-      }
-
-      await load();
+      const blob = await shrinkPhoto(file);
+      addedId = addPendingPhoto({
+        owner,
+        batchId,
+        containerId,
+        trayLabel: askWith.trayLabel ?? null,
+        kind,
+        blob,
+      }).id;
     } catch {
-      problem = "That photo couldn't be saved. Check the connection.";
+      problem = i18n.m.tray.photos.readFailed;
+      return;
     } finally {
-      adding = false;
       input.value = "";
     }
+
+    await uploadPending(addedId);
+  }
+
+  function discardPending(id: string) {
+    removePendingPhoto(id);
+    problem = "";
   }
 
   function view(photo: Photo) {
@@ -117,7 +207,7 @@
   }
 
   async function remove(photo: Photo) {
-    if (!confirm("Remove this photo? It can't be brought back.")) {
+    if (!confirm(i18n.m.tray.photos.removeConfirm)) {
       return;
     }
 
@@ -125,7 +215,7 @@
       const response = await fetch(`/api/batch-photos/${photo.id}`, {
         method: "DELETE",
       });
-      problem = response.ok ? "" : "That photo couldn't be removed.";
+      problem = response.ok ? "" : i18n.m.tray.photos.removeFailed;
 
       if (response.ok) {
         onRemoved?.(photo.id);
@@ -134,7 +224,7 @@
       close();
       await load();
     } catch {
-      problem = "That photo couldn't be removed. Check the connection.";
+      problem = i18n.m.tray.photos.removeOffline;
     }
   }
 </script>
@@ -143,11 +233,11 @@
   <p class="note-empty muted">{emptyText}</p>
 {/if}
 {#if photos.length > 0}
-  <ol class="photo-strip" aria-label="Photos of this batch">
+  <ol class="photo-strip" aria-label={i18n.m.tray.photos.stripAria}>
     {#each photos as photo (photo.id)}
       <li>
         <button class="photo-strip-item" onclick={() => view(photo)}>
-          <img src="/api/batch-photos/{photo.id}" alt="" loading="lazy" />
+          <img src={batchPhotoUrl(photo.id, "Small")} alt="" loading="lazy" />
           <span>{photoCaption(photo)}</span>
         </button>
       </li>
@@ -159,15 +249,15 @@
   class="photo-viewer"
   bind:this={dialog}
   onclose={() => (viewing = null)}
-  aria-label="Photo"
+  aria-label={i18n.m.tray.photos.dialogAria}
 >
   {#if viewing}
     <img src="/api/batch-photos/{viewing.id}" alt={photoCaption(viewing)} />
     <p><strong>{photoCaption(viewing)}</strong></p>
     <div class="row">
-      <button onclick={close}>Close</button>
+      <button onclick={close}>{i18n.m.common.close}</button>
       <AskAboutButton
-        about={aboutPhoto(of, {
+        about={aboutPhoto(subjectOf, {
           ...askWith,
           photoId: viewing.id,
           photoUrl: `/api/batch-photos/${viewing.id}`,
@@ -178,31 +268,83 @@
       />
       {#if viewing.canRemove}
         <button class="secondary danger" onclick={() => remove(viewing!)}>
-          Remove this photo
+          {i18n.m.tray.photos.removeButton}
         </button>
       {/if}
     </div>
   {/if}
 </dialog>
 
+{#each pendingList as item (item.id)}
+  <div class="card pending-photo stack tight">
+    <div class="pending-photo-head">
+      <img class="pending-photo-thumb" src={item.previewUrl} alt="" />
+      <div class="stack tight">
+        <strong>{pendingPhotoHeading(item.kind)}</strong>
+        {#if item.uploading}
+          <p class="muted" role="status">{i18n.m.tray.photos.saving}</p>
+        {:else if item.problem}
+          <p class="problem" role="alert">{item.problem}</p>
+        {/if}
+      </div>
+    </div>
+    <div class="row">
+      <button
+        type="button"
+        disabled={item.uploading}
+        onclick={() => void uploadPending(item.id)}
+      >
+        <RotateCw size={16} aria-hidden="true" />
+        {i18n.m.common.tryAgain}
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        disabled={item.uploading}
+        onclick={() => discardPending(item.id)}
+      >
+        <Trash2 size={16} aria-hidden="true" />
+        {i18n.m.tray.photos.discardPhoto}
+      </button>
+    </div>
+  </div>
+{/each}
+
 {#if choices.length > 0}
   <fieldset class="stack tight batch-photo-add">
-    <legend class="field-label">Add a photo</legend>
+    <legend class="field-label">{i18n.m.tray.photos.addLegend}</legend>
     <div class="card-grid">
       {#each choices as choice (choice.kind)}
-        <label class="photo-choice" aria-disabled={adding}>
+        <label class="photo-choice" aria-disabled={uploadingAny}>
           <span class="plant-thumb placeholder"><Camera size={22} /></span>
           <span>{choice.label}</span>
           <input
             type="file"
             accept="image/*"
-            disabled={adding}
+            disabled={uploadingAny}
             onchange={(event) => add(event, choice.kind)}
           />
         </label>
       {/each}
     </div>
-    {#if adding}<p class="muted" role="status">Saving the photo…</p>{/if}
   </fieldset>
 {/if}
 {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+
+<style>
+  .pending-photo-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .pending-photo-thumb {
+    width: 4rem;
+    height: 4rem;
+    flex: none;
+    object-fit: cover;
+    border-radius: 0.4rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+</style>

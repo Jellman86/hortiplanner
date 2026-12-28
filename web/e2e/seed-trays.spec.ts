@@ -69,11 +69,16 @@ test("a seed tray shows the seed that went in, not that it hasn't been counted",
     .getByRole("navigation", { name: "Phone" })
     .getByRole("button", { name: "Production" })
     .click();
-  await page.getByRole("button", { name: "Tools" }).click();
+  await page
+    .locator("main")
+    .getByRole("button", { name: "More", exact: true })
+    .click();
   await page.getByRole("button", { name: "Trays & bulk work" }).click();
 
   await expect(page.getByText("About 200 seeds of Cornflower")).toBeVisible();
   await expect(page.getByText("Half a packet of Foxglove")).toBeVisible();
+  const traysFilters = page.getByRole("button", { name: /^Filters/ });
+  if (await traysFilters.isVisible()) await traysFilters.click();
   await expect(page.getByText("40 + 2 trays").first()).toBeVisible();
   await expect(page.getByText(/not counted/i)).toHaveCount(0);
 

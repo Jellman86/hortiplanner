@@ -128,6 +128,7 @@ describe("timeAtStage", () => {
   it.each([
     ["2026-11-09T09:00:00Z", "today"],
     ["2026-11-08T09:00:00Z", "1 day"],
+    ["2026-11-08T21:00:00Z", "1 day"],
     ["2026-10-30T09:00:00Z", "10 days"],
     [null, ""],
   ])("for %s says %s", (since, expected) => {

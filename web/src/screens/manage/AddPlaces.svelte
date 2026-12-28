@@ -12,6 +12,8 @@
   import { attempt } from "../../lib/types";
   import { helpCopy } from "../../lib/helpCopy";
   import { tooltip } from "../../lib/tooltip.svelte";
+  import FormFooter from "../FormFooter.svelte";
+  import { i18n } from "../../lib/i18n";
 
   // Adds a place, or a numbered row of them such as Bench 1 to Bench 12. A single place is handed back, so it can be
   // drawn on the map next.
@@ -19,16 +21,23 @@
     places,
     inside = null,
     onAdded,
+    onCancel,
   }: {
     places: Place[];
     inside?: string | null;
     onAdded: (added: AddedPlace | null) => void | Promise<void>;
+    onCancel?: () => void;
   } = $props();
 
   const container = $derived(places.find((p) => p.id === inside));
+  const hasAnyPlaces = $derived(places.some((p) => !p.archived));
   let kind = $state<PlaceKind>(
     untrack(() =>
-      container && seedOnly(container.kind) ? "SeedBox" : "Bench",
+      container && seedOnly(container.kind)
+        ? "SeedBox"
+        : !inside && !places.some((p) => !p.archived)
+          ? "Site"
+          : "Bench",
     ),
   );
   let parentId = $state("");
@@ -53,27 +62,47 @@
   function namePlaceholder(selectedKind: PlaceKind, numbered: boolean): string {
     switch (selectedKind) {
       case "Site":
-        return "Main site";
+        return i18n.m.places.addPlaces.mainSite;
       case "Greenhouse":
-        return numbered ? "Greenhouse" : "Greenhouse 1";
+        return numbered
+          ? i18n.m.places.addPlaces.greenhouse
+          : i18n.m.places.addPlaces.greenhouse1;
       case "Polytunnel":
-        return numbered ? "Polytunnel" : "Polytunnel 1";
+        return numbered
+          ? i18n.m.places.addPlaces.polytunnel
+          : i18n.m.places.addPlaces.polytunnel1;
       case "Bench":
-        return numbered ? "Bench" : "Bench 1";
+        return numbered
+          ? i18n.m.places.addPlaces.bench
+          : i18n.m.places.addPlaces.bench1;
       case "Bay":
-        return numbered ? "Bay" : "Bay 1";
+        return numbered
+          ? i18n.m.places.addPlaces.bay
+          : i18n.m.places.addPlaces.bay1;
       case "StandingBed":
-        return numbered ? "Bed" : "Bed 1";
+        return numbered
+          ? i18n.m.places.addPlaces.bed
+          : i18n.m.places.addPlaces.bed1;
       case "ColdFrame":
-        return numbered ? "Cold frame" : "Cold frame 1";
+        return numbered
+          ? i18n.m.places.addPlaces.coldFrame
+          : i18n.m.places.addPlaces.coldFrame1;
       case "SalesArea":
-        return numbered ? "Sales area" : "Sales area";
+        return numbered
+          ? i18n.m.places.addPlaces.salesArea
+          : i18n.m.places.addPlaces.salesArea;
       case "Area":
-        return numbered ? "Area" : "Yard";
+        return numbered
+          ? i18n.m.places.addPlaces.area
+          : i18n.m.places.addPlaces.yard;
       case "SeedStore":
-        return numbered ? "Seed cupboard" : "Seed cupboard";
+        return numbered
+          ? i18n.m.places.addPlaces.seedCupboard
+          : i18n.m.places.addPlaces.seedCupboard;
       case "SeedBox":
-        return numbered ? "Box" : "Box 1";
+        return numbered
+          ? i18n.m.places.addPlaces.box
+          : i18n.m.places.addPlaces.box1;
     }
   }
 
@@ -93,23 +122,26 @@
   function explain(status: number) {
     problem =
       status === 409
-        ? "There's already a place with that name there."
+        ? i18n.m.places.addPlaces.theresAlreadyAPlaceWithThat
         : several
-          ? "Please check the name and the numbers (up to 50 at once)."
-          : "Please check the name and where it belongs.";
+          ? i18n.m.places.addPlaces.pleaseCheckTheNameAndThe
+          : i18n.m.places.addPlaces.pleaseCheckTheNameAndWhere;
   }
+
+  const defaultPrefix = $derived(namePlaceholder(kind, true));
 
   const add = (event: SubmitEvent) => {
     event.preventDefault();
 
     return attempt(async () => {
+      const prefix = name.trim() || defaultPrefix;
       const { data, response } =
         several && parent
           ? await api.POST("/api/locations/several", {
               body: {
                 kind,
                 parentId: parent,
-                prefix: name,
+                prefix,
                 from: Number(from),
                 to: Number(to),
               },
@@ -134,8 +166,11 @@
 </script>
 
 <form class="stack" onsubmit={add}>
+  {#if !inside && !hasAnyPlaces}
+    <p class="muted">{i18n.m.places.addPlaces.startWithTheSiteSuchAs}</p>
+  {/if}
   <label>
-    Type
+    {i18n.m.places.addPlaces.type}
     <select bind:value={kind} onchange={() => (parentId = "")}>
       {#each kinds as option (option.kind)}
         <option value={option.kind}>{option.label}</option>
@@ -143,17 +178,17 @@
     </select>
   </label>
   {#if kind === "SeedBox" && !choices.length}
-    <p class="muted">Add a seed store first so the box has somewhere to go.</p>
+    <p class="muted">{i18n.m.places.addPlaces.addASeedStoreFirstSo}</p>
   {/if}
   {#if !inside && kind !== "Site"}
     <label>
-      Inside
+      {i18n.m.places.addPlaces.inside}
       <select
         bind:value={parentId}
         required
         use:tooltip={helpCopy.terms.placeHierarchy}
       >
-        <option value="">Choose…</option>
+        <option value="">{i18n.m.places.addPlaces.choose}</option>
         {#each choices as choice (choice.id)}
           <option value={choice.id}>{choice.path}</option>
         {/each}
@@ -161,32 +196,49 @@
     </label>
   {/if}
   <label>
-    {several ? "Name before the number" : "Name"}
+    {several
+      ? i18n.m.places.addPlaces.nameBeforeTheNumber
+      : i18n.m.places.addPlaces.name}
     <input
       bind:value={name}
-      required
+      required={!(several && kind !== "Site")}
       placeholder={namePlaceholder(kind, several)}
     />
   </label>
   {#if kind !== "Site"}
     <label class="tick">
-      <input type="checkbox" bind:checked={several} onchange={numberFromName} /> Add
-      several, numbered
+      <input type="checkbox" bind:checked={several} onchange={numberFromName} />
+      {i18n.m.places.addPlaces.addSeveralNumbered}
     </label>
   {/if}
   {#if several && kind !== "Site"}
     <div class="field-grid">
-      <label>From <input type="number" min="0" bind:value={from} /></label>
-      <label>To <input type="number" min="0" bind:value={to} /></label>
+      <label>
+        {i18n.m.places.addPlaces.from}
+        <input type="number" min="0" bind:value={from} />
+      </label>
+      <label>
+        {i18n.m.places.addPlaces.to}
+        <input type="number" min="0" bind:value={to} />
+      </label>
     </div>
     <p class="muted">
-      This adds {name || "Bench"}
-      {from} to {name || "Bench"}
-      {to}.
+      {i18n.t(i18n.m.places.addPlaces.thisAddsTo, {
+        name: name.trim() || defaultPrefix,
+        from,
+        to,
+      })}
     </p>
   {/if}
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-  <button type="submit" disabled={kind === "SeedBox" && !choices.length}>
-    {several && kind !== "Site" ? "Add these places" : "Add this place"}
-  </button>
+  <FormFooter
+    primaryLabel={several && kind !== "Site"
+      ? i18n.m.places.addPlaces.addThesePlaces
+      : i18n.m.places.addPlaces.addThisPlace}
+    primaryType="submit"
+    primaryDisabled={kind === "SeedBox" && !choices.length}
+    cancelLabel={onCancel ? i18n.m.common.cancel : ""}
+    {onCancel}
+    {problem}
+    quiet
+  />
 </form>

@@ -5,16 +5,26 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../api/client";
+  import { formatNumber, i18n } from "../../lib/i18n";
   import {
     rememberPlaces,
     rememberPotSizes,
     rememberedPlaces,
     rememberedPotSizes,
   } from "../../lib/offline";
-  import { recordWork } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
+  import { withRecordedDay } from "../../lib/workDays";
+  import { lookupTimeoutMs, withTimeout } from "../../lib/timeout";
   import { trayPlaces, type Place } from "../../lib/places";
   import { nextPotSize, quantityPresets } from "../../lib/tray";
-  import { layoutForRequest, trayLayoutShort } from "../../lib/trayLayout";
+  import {
+    lastCellSize,
+    layoutForRequest,
+    suggestedTrays,
+    trayLayoutShort,
+    trayLayoutShortLower,
+    typedCellSize,
+  } from "../../lib/trayLayout";
   import {
     missingFromSize,
     mostTraySizes,
@@ -36,22 +46,31 @@
     work,
     type WorkRequest,
   } from "../../lib/work";
+  import LoadError from "../LoadError.svelte";
   import ActionFrame from "./ActionFrame.svelte";
+  import FormFooter from "../FormFooter.svelte";
   import BatchChoice from "./BatchChoice.svelte";
+  import InlineAddPotSize from "./InlineAddPotSize.svelte";
   import Stepper from "./Stepper.svelte";
   import TrayLayoutPicker from "./TrayLayoutPicker.svelte";
 
   let {
     container,
     when,
+    workDay,
+    onChangeDay,
     type,
+    isOwner = false,
     onDone,
     onCancel,
   }: {
     container: Schemas["ContainerResponse"];
     /** When the work was done, if not just now. */
     when?: string;
+    workDay?: string;
+    onChangeDay?: (day: string) => void;
     type: "PottedOn" | "PrickedOut";
+    isOwner?: boolean;
     onDone: (
       message: string,
       eventId: string,
@@ -70,12 +89,13 @@
   let kind = $state<Schemas["ContainerKind"]>("PotGroup");
   let problem = $state("");
   let busy = $state(false);
+  const screenWork = useScreenWork();
 
-  const verb = $derived(type === "PottedOn" ? "Potted on" : "Pricked out");
-  const verbing = $derived(type === "PottedOn" ? "pot on" : "prick out");
   // Over a total of several sizes, which is added up rather than asked for.
   const allTaken = $derived(
-    `Plants ${type === "PottedOn" ? "potted on" : "pricked out"} altogether`,
+    type === "PottedOn"
+      ? i18n.m.work.transfer.allTakenPotOn
+      : i18n.m.work.transfer.allTakenPrickOut,
   );
   const line = $derived(
     container.contents.find((item) => item.batchId === chosen) ??
@@ -86,10 +106,23 @@
   const counting = $derived(line.notCounted || !!line.rough);
   // Usually the whole lot moves on, into the next size up. From a rough guess, start from the guess.
   const usual = $derived(line.notCounted ? 1 : Number(line.quantity));
+  // One tray after another usually goes into the same size of module tray, so pricking out starts with the last one.
+  function firstSize(quantity: number): TraySize {
+    const cellsPerTray = type === "PrickedOut" ? lastCellSize() : null;
+    return newTraySize({
+      quantity,
+      modules: type === "PrickedOut",
+      cellsPerTray,
+      customCellSize: typedCellSize(cellsPerTray),
+      trays: suggestedTrays(quantity, cellsPerTray),
+    });
+  }
+
   // Nearly always one size of tray. With more, each has its own count and label, and one is open at a time.
-  let sizes = $state<TraySize[]>([
-    newTraySize({ quantity: untrack(() => usual) }),
-  ]);
+  let sizes = $state<TraySize[]>([untrack(() => firstSize(usual))]);
+  // With the size already known, the trays and the place take one line each until someone presses Change.
+  let brief = $state(untrack(() => sizes[0].cellsPerTray != null));
+  let placeShut = $state(true);
   let filling = $state(0);
   const severalSizes = $derived(sizes.length > 1);
   const quantity = $derived(plantsIn(sizes));
@@ -99,8 +132,11 @@
   const tooMany = $derived(Math.max(0, quantity - limit));
   const tooManyWords = $derived(
     counting
-      ? "You can move up to 1,000,000 plants at a time. Check the counts."
-      : `That's ${tooMany} more than the ${line.quantity} here. Take some plants off one of the tray sizes.`,
+      ? i18n.m.work.transfer.limitMillion
+      : i18n.t(i18n.m.work.transfer.tooManyOverLimit, {
+          over: formatNumber(tooMany, i18n.locale),
+          available: formatNumber(Number(line.quantity), i18n.locale),
+        }),
   );
   // A different destination takes a single count. Keep the tray drafts if someone switches back.
   let other = $state(newTraySize());
@@ -113,7 +149,9 @@
     void line.batchId;
     const start = usual;
     untrack(() => {
-      sizes = [newTraySize({ quantity: start })];
+      sizes = [firstSize(start)];
+      brief = kind === "Tray" && sizes[0].cellsPerTray != null;
+      placeShut = true;
       editing = true;
       answer = null;
       asked = false;
@@ -121,6 +159,13 @@
       leftEntry = null;
       filling = 0;
     });
+  });
+
+  // The tray picker does this once it's open.
+  $effect(() => {
+    if (!brief) return;
+    const trays = suggestedTrays(sizes[0].quantity, sizes[0].cellsPerTray);
+    untrack(() => (sizes[0].trays = trays));
   });
 
   // For a tray nobody counted: none left, leave the rest uncounted, or estimate roughly how many are left.
@@ -137,6 +182,9 @@
   const countEventId = crypto.randomUUID();
 
   let potSizesUnavailable = $state(false);
+  let potSizesFromDevice = $state(false);
+  let placesFromDevice = $state(false);
+  let placesFailed = $state(false);
   let loading = $state(true);
 
   // Pricking out usually goes into a tray of modules; potting on into a group of pots.
@@ -149,17 +197,31 @@
   });
 
   async function loadPlaces() {
+    placesFromDevice = false;
+    placesFailed = false;
     let all: Place[];
     try {
-      const { data } = await api.GET("/api/locations");
-      if (Array.isArray(data)) {
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/locations", { signal }),
+      );
+      if (response.ok && Array.isArray(data)) {
         rememberPlaces(data);
         all = data;
       } else {
         all = rememberedPlaces() as Place[];
+        if (all.length > 0) {
+          placesFromDevice = true;
+        } else {
+          placesFailed = true;
+        }
       }
     } catch {
       all = rememberedPlaces() as Place[];
+      if (all.length > 0) {
+        placesFromDevice = true;
+      } else {
+        placesFailed = true;
+      }
     }
     places = trayPlaces(all);
     chosenLocationId =
@@ -169,21 +231,44 @@
         : "";
   }
 
+  async function reloadPotSizesAfterAdd(createdId: string) {
+    try {
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/pot-sizes", { signal }),
+      );
+      if (response.ok && Array.isArray(data)) {
+        rememberPotSizes(data);
+        potSizes = data;
+        potSizesUnavailable = false;
+        potSizesFromDevice = false;
+        potSizeId = createdId;
+      }
+    } catch {
+      problem = i18n.m.work.transfer.potSizesRefreshFailed;
+    }
+  }
+
   async function loadPots() {
     loading = true;
     potSizesUnavailable = false;
+    const currentPotSizeId =
+      container.kind === "Tray" ? null : container.potSizeId;
+    potSizesFromDevice = false;
     try {
-      const { data } = await api.GET("/api/pot-sizes");
-      if (Array.isArray(data)) {
+      const { data, response } = await withTimeout(lookupTimeoutMs, (signal) =>
+        api.GET("/api/pot-sizes", { signal }),
+      );
+      if (response.ok && Array.isArray(data)) {
         rememberPotSizes(data);
         potSizes = data;
-        potSizeId = nextPotSize(potSizes, container.potSizeId);
+        potSizeId = nextPotSize(potSizes, currentPotSizeId);
         return;
       }
       const saved = rememberedPotSizes();
       if (saved.length > 0) {
         potSizes = saved;
-        potSizeId = nextPotSize(potSizes, container.potSizeId);
+        potSizesFromDevice = true;
+        potSizeId = nextPotSize(potSizes, currentPotSizeId);
         return;
       }
       potSizesUnavailable = true;
@@ -191,7 +276,8 @@
       const saved = rememberedPotSizes();
       if (saved.length > 0) {
         potSizes = saved;
-        potSizeId = nextPotSize(potSizes, container.potSizeId);
+        potSizesFromDevice = true;
+        potSizeId = nextPotSize(potSizes, currentPotSizeId);
       } else {
         potSizesUnavailable = true;
       }
@@ -205,7 +291,16 @@
     if (counting) return [24, 40, 60, 84];
     const rest =
       Number(line.quantity) - quantity + (sizes[index]?.quantity ?? 0);
-    return rest > 0 ? [{ label: `The rest (${rest})`, value: rest }] : [];
+    return rest > 0
+      ? [
+          {
+            label: i18n.t(i18n.m.work.transfer.theRestPreset, {
+              count: formatNumber(rest, i18n.locale),
+            }),
+            value: rest,
+          },
+        ]
+      : [];
   }
 
   async function focus(part: string) {
@@ -228,11 +323,19 @@
     filling = index;
     editing = true;
     const size = sizes[index];
-    void focus(
-      size.invalidEntry != null || size.quantity < 1 || tooMany
-        ? `count-${index}`
-        : "layout",
-    );
+    const inCount = size.invalidEntry != null || size.quantity < 1 || tooMany;
+    if (!inCount) brief = false;
+    void focus(inCount ? `count-${index}` : "layout");
+  }
+
+  function changeTrays() {
+    brief = false;
+    void focus("size-0");
+  }
+
+  function changePlace() {
+    placeShut = false;
+    void focus("place");
   }
 
   function saveSize() {
@@ -281,6 +384,10 @@
       other = newTraySize({ quantity: Math.max(1, Math.min(limit, quantity)) });
     }
     kind = next;
+    if (kind !== "Tray" && brief) {
+      brief = false;
+      void focus("into");
+    }
     if (kind === "Tray" && !severalSizes) editing = true;
   }
 
@@ -288,7 +395,7 @@
   async function record() {
     if (busy) return;
     asked = true;
-    if (loading || potSizesUnavailable) {
+    if (kind !== "Tray" && (loading || potSizesUnavailable)) {
       void focus("connection");
       return;
     }
@@ -321,7 +428,7 @@
           batchId: line.batchId,
           quantity: first.quantity,
           containerKind: kind,
-          potSizeId: potSizeId || null,
+          potSizeId: kind === "Tray" ? null : potSizeId || null,
           locationId: chosenLocationId || null,
           leftInTray: counting ? left : null,
           leftRough,
@@ -345,12 +452,47 @@
       ),
       pending,
     );
-    const outcome = await recordWork(pending);
+    const m = i18n.m.work.transfer;
+    const plants = plantName(line.commonName, line.variety);
+    const movedCount = plantsIn(moving);
+    const movedCountText =
+      i18n.locale === "en"
+        ? String(movedCount)
+        : formatNumber(movedCount, i18n.locale);
+    const message = i18n.t(
+      type === "PottedOn" ? m.queuedPotOn : m.queuedPrickOut,
+      { count: movedCountText, plant: plants },
+    );
+    const remainingWords = (() => {
+      if (!counting) {
+        const remaining = Number(line.quantity) - movedCount;
+        if (remaining > 0) {
+          return i18n.plural(m.remainingCounted, remaining, {
+            code: container.labelCode,
+          });
+        }
+        return "";
+      }
+      if (leftRough && left !== null && left > 0) {
+        return i18n.plural(m.remainingRough, left, {
+          code: container.labelCode,
+        });
+      }
+      if (keepUncounted) {
+        return i18n.t(m.remainingSome, { code: container.labelCode });
+      }
+      return "";
+    })();
+    const queuedDescription = workDay
+      ? withRecordedDay(message, workDay)
+      : message;
+    const outcome = await screenWork.record(pending, queuedDescription);
+
+    if (!screenWork.isOpen()) {
+      return;
+    }
 
     if (isRecorded(outcome)) {
-      const plants = plantName(line.commonName, line.variety);
-      const message = `${verb} ${plantsIn(moving)} ${plants}`;
-
       if (outcome.kind === "stored") {
         const labels = [
           outcome.labelCode ?? "",
@@ -358,23 +500,68 @@
         ];
         onDone(
           others.length > 0
-            ? `${message} into ${sizes.length} tray sizes.${countedSinceNote(outcome)}`
-            : `${message}. New label: ${outcome.labelCode}.${countedSinceNote(outcome)}`,
+            ? i18n.t(
+                type === "PottedOn"
+                  ? m.donePotOnMultiStored
+                  : m.donePrickOutMultiStored,
+                {
+                  count: movedCountText,
+                  plant: plants,
+                  sizes: formatNumber(sizes.length, i18n.locale),
+                  remaining: remainingWords,
+                  countedNote: countedSinceNote(outcome),
+                },
+              )
+            : i18n.t(
+                type === "PottedOn"
+                  ? m.donePotOnSingleStored
+                  : m.donePrickOutSingleStored,
+                {
+                  count: movedCountText,
+                  plant: plants,
+                  remaining: remainingWords,
+                  label: outcome.labelCode ?? "",
+                  countedNote: countedSinceNote(outcome),
+                },
+              ),
           outcome.eventId,
           outcome.labelCode,
           others.length > 0
             ? sizes.map((size, index) => ({
                 eventId: index === 0 ? outcome.eventId : size.eventId,
                 labelCode: labels[index] ?? "",
-                words: `${size.quantity} ${size.quantity === 1 ? "plant" : "plants"} in ${traySizeWords(size).trays.replace(/^Half/, "half")}`,
+                words: i18n.plural(m.madeTrayWords, size.quantity, {
+                  trays:
+                    trayLayoutShortLower(size.trays, size.cellsPerTray) ??
+                    traySizeWords(size).trays,
+                }),
               }))
             : undefined,
         );
       } else {
         onDone(
           others.length > 0
-            ? `${message} into ${sizes.length} tray sizes. The new labels will be ready once this sends.`
-            : `${message}. Its new label will be ready once this sends.`,
+            ? i18n.t(
+                type === "PottedOn"
+                  ? m.donePotOnMultiQueued
+                  : m.donePrickOutMultiQueued,
+                {
+                  count: movedCountText,
+                  plant: plants,
+                  sizes: formatNumber(sizes.length, i18n.locale),
+                  remaining: remainingWords,
+                },
+              )
+            : i18n.t(
+                type === "PottedOn"
+                  ? m.donePotOnSingleQueued
+                  : m.donePrickOutSingleQueued,
+                {
+                  count: movedCountText,
+                  plant: plants,
+                  remaining: remainingWords,
+                },
+              ),
           outcome.eventId,
         );
       }
@@ -384,15 +571,48 @@
       void focus("failure");
     }
   }
+
+  const allSizesParts = $derived.by(() => {
+    const m = i18n.m.work.transfer;
+    const qtyText =
+      i18n.locale === "en"
+        ? String(quantity)
+        : formatNumber(quantity, i18n.locale);
+    const sizesText = formatNumber(sizes.length, i18n.locale);
+    if (tooMany) {
+      return i18n.parts(m.allSizesTooMany, {
+        quantity: qtyText,
+        sizes: sizesText,
+        over: formatNumber(tooMany, i18n.locale),
+      });
+    }
+    if (!counting) {
+      return quantity === limit
+        ? i18n.parts(m.allSizesNoneLeft, {
+            quantity: qtyText,
+            sizes: sizesText,
+          })
+        : i18n.parts(m.allSizesLeaving, {
+            quantity: qtyText,
+            sizes: sizesText,
+            left: formatNumber(limit - quantity, i18n.locale),
+          });
+    }
+    return i18n.parts(m.allSizesPlain, {
+      quantity: qtyText,
+      sizes: sizesText,
+    });
+  });
 </script>
 
 {#snippet addButton()}
   {#if sizes.length < mostTraySizes}
     <button type="button" class="secondary" id={`${id}-add`} onclick={addSize}>
-      <Plus size={18} aria-hidden="true" /> Add another tray size
+      <Plus size={18} aria-hidden="true" />
+      {i18n.m.work.transfer.addAnotherTraySize}
     </button>
   {:else}
-    <p>You can use up to six tray sizes at a time.</p>
+    <p>{i18n.m.work.transfer.maxTraySizesNote}</p>
   {/if}
 {/snippet}
 
@@ -403,8 +623,8 @@
       ? null
       : size.quantity < 1
         ? !counting && presetsFor(index).length === 0
-          ? "Every plant already has a tray. Take some off another size first."
-          : "Say how many plants go into these trays."
+          ? i18n.m.work.transfer.everyPlantHasTray
+          : i18n.m.work.trayLayoutPicker.sayHowManyPlants
         : multiple && tooMany
           ? tooManyWords
           : null}
@@ -418,8 +638,10 @@
   >
     <p id={`${id}-plants`} class="size-question">
       {multiple
-        ? "How many plants go into these?"
-        : `How many did you ${verbing}?`}
+        ? i18n.m.work.transfer.howManyIntoThese
+        : type === "PottedOn"
+          ? i18n.m.work.transfer.howManyPotOn
+          : i18n.m.work.transfer.howManyPrickOut}
     </p>
     <Stepper
       bind:value={size.quantity}
@@ -437,69 +659,181 @@
   </div>
 {/snippet}
 
-<ActionFrame
-  title={type === "PottedOn" ? "Pot on" : "Prick out"}
-  problem=""
-  {onCancel}
-  {container}
->
-  <div class="transfer stack" inert={busy} aria-busy={busy}>
-    <BatchChoice lines={container.contents} bind:selected={chosen} />
-    {#if loading || potSizesUnavailable}
-      <div id={`${id}-connection`} tabindex="-1" class="stack" role="alert">
-        {#if loading}
-          <p>We're getting the pot sizes.</p>
+{#snippet countingNote()}
+  {#if counting}
+    <p>
+      {line.rough
+        ? i18n.t(i18n.m.work.transfer.roughCountIntro, {
+            count: formatNumber(Number(line.quantity), i18n.locale),
+          })
+        : i18n.m.work.transfer.uncountedIntro}
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet destination()}
+  <div class="destination">
+    <label>
+      {i18n.m.work.transfer.goingIntoLabel}
+      <select id={`${id}-into`} value={kind} onchange={kindChanged}>
+        <option value="PotGroup">
+          {i18n.m.work.startBatch.containerKinds.PotGroup}
+        </option>
+        <option value="Tray">
+          {i18n.m.work.startBatch.containerKinds.Tray}
+        </option>
+        <option value="BenchLot">
+          {i18n.m.work.startBatch.containerKinds.BenchLot}
+        </option>
+        <option value="GardenBed">
+          {i18n.m.work.startBatch.containerKinds.GardenBed}
+        </option>
+      </select>
+    </label>
+    {#if kind !== "Tray" && !loading && !potSizesUnavailable && potSizes.length === 0}
+      <div class="stack tight">
+        <span class="field-label">
+          {i18n.m.work.transfer.newPotSizeLabel}
+        </span>
+        {#if isOwner}
+          <InlineAddPotSize onAdded={reloadPotSizesAfterAdd} />
         {:else}
-          <p class="problem">
-            We couldn't get the pot sizes. Check your connection and try again.
-          </p>
-          <button type="button" class="secondary" onclick={loadPots}>
-            Try again
-          </button>
+          <p class="muted">{i18n.m.work.transfer.noPotSizesStaff}</p>
         {/if}
       </div>
-    {/if}
-    <div class="destination">
+    {:else if kind !== "Tray"}
       <label>
-        Going into
-        <select value={kind} onchange={kindChanged}>
-          <option value="PotGroup">Group of pots</option>
-          <option value="Tray">Tray</option>
-          <option value="BenchLot">Bench lot</option>
-          <option value="GardenBed">Garden bed</option>
-        </select>
-      </label>
-      <label>
-        New pot size
+        {i18n.m.work.transfer.newPotSizeLabel}
         <select bind:value={potSizeId}>
           {#each potSizes as size (size.id)}
             <option value={size.id}>{size.name}</option>
           {/each}
         </select>
       </label>
-      <label>
-        Place
-        <select bind:value={chosenLocationId}>
-          <option value="">
-            {container.locationName
-              ? `Keep current place (${container.locationName})`
-              : "Same as current tray"}
-          </option>
-          {#each places as place (place.id)}
-            <option value={place.id}>{place.label}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-    {#if counting}
-      <p>
-        {line.rough
-          ? `There were about ${line.quantity} here. Count the plants you moved.`
-          : "Count the plants you moved as you go."}
-      </p>
     {/if}
-    {#if kind === "Tray"}
-      <div class="sizes" role="group" aria-label="Tray sizes">
+    <label>
+      {i18n.m.work.transfer.placeLabel}
+      <select id={`${id}-place`} bind:value={chosenLocationId}>
+        <option value="">
+          {container.locationName
+            ? i18n.t(i18n.m.work.transfer.keepCurrentPlace, {
+                place: container.locationName,
+              })
+            : i18n.m.work.transfer.sameAsCurrentTray}
+        </option>
+        {#each places as place (place.id)}
+          <option value={place.id}>{place.label}</option>
+        {/each}
+      </select>
+    </label>
+  </div>
+  {#if placesFailed}
+    <LoadError
+      message={i18n.m.work.transfer.placesFailed}
+      onRetry={() => void loadPlaces()}
+    />
+  {:else if placesFromDevice}
+    <LoadError
+      message={i18n.m.work.transfer.placesFromDevice}
+      onRetry={() => void loadPlaces()}
+    />
+  {/if}
+  {#if potSizesFromDevice}
+    <LoadError
+      message={i18n.m.work.transfer.potSizesFromDevice}
+      onRetry={() => void loadPots()}
+    />
+  {/if}
+  {#if !loading && !potSizesUnavailable && potSizes.length > 0 && kind === "PotGroup" && !potSizeId}
+    <p class="caution">{i18n.m.work.transfer.noPotSizeCostWarning}</p>
+  {/if}
+{/snippet}
+
+<ActionFrame
+  title={type === "PottedOn"
+    ? i18n.m.work.transfer.potOnTitle
+    : i18n.m.work.transfer.prickOutTitle}
+  problem=""
+  {onCancel}
+  {container}
+  {busy}
+  {when}
+  {workDay}
+  {onChangeDay}
+  hideBack
+>
+  <div class="transfer stack" inert={busy} aria-busy={busy}>
+    <BatchChoice lines={container.contents} bind:selected={chosen} />
+    {#if kind !== "Tray" && (loading || potSizesUnavailable)}
+      <div id={`${id}-connection`} tabindex="-1" class="stack" role="alert">
+        {#if loading}
+          <p>{i18n.m.work.transfer.loadingPotSizes}</p>
+        {:else}
+          <p class="problem">{i18n.m.work.transfer.potSizesUnavailable}</p>
+          <button type="button" class="secondary" onclick={loadPots}>
+            {i18n.m.common.tryAgain}
+          </button>
+        {/if}
+      </div>
+    {/if}
+    {#if brief}
+      {@render countingNote()}
+      <section
+        class="size open brief"
+        aria-label={i18n.m.work.transfer.traySizesAria}
+      >
+        {@render count(sizes[0], 0)}
+      </section>
+      <section class="size line">
+        <div class="line-words">
+          <strong data-testid="same-size">
+            {trayLayoutShort(sizes[0].trays, sizes[0].cellsPerTray)}
+          </strong>
+          <span class="muted">{i18n.m.work.transfer.sameSizeAsLast}</span>
+        </div>
+        <button
+          type="button"
+          class="secondary"
+          aria-label={i18n.m.work.transfer.changeTraysAria}
+          onclick={changeTrays}
+        >
+          <Pencil size={16} aria-hidden="true" />
+          {i18n.m.common.change}
+        </button>
+      </section>
+      {#if placeShut}
+        <section class="size line">
+          <div class="line-words">
+            {#if container.locationName}
+              <strong>{container.locationName}</strong>
+            {/if}
+            <span class="muted">{i18n.m.work.transfer.staysInPlace}</span>
+          </div>
+          <button
+            type="button"
+            class="secondary"
+            aria-label={i18n.m.work.transfer.changePlaceAria}
+            onclick={changePlace}
+          >
+            <Pencil size={16} aria-hidden="true" />
+            {i18n.m.common.change}
+          </button>
+        </section>
+      {:else}
+        {@render destination()}
+      {/if}
+    {:else}
+      {@render destination()}
+      {@render countingNote()}
+    {/if}
+    {#if brief}
+      <!-- Its count and trays are above. -->
+    {:else if kind === "Tray"}
+      <div
+        class="sizes"
+        role="group"
+        aria-label={i18n.m.work.transfer.traySizesAria}
+      >
         {#each sizes as size, index (size.eventId)}
           {@const open = editing && index === filling}
           {@const words = traySizeWords(size)}
@@ -514,26 +848,34 @@
                 tabindex="-1"
                 aria-describedby={!open ? `${id}-summary-${index}` : undefined}
               >
-                Tray size {index + 1}
+                {i18n.t(i18n.m.work.transfer.traySizeHeading, {
+                  number: formatNumber(index + 1, i18n.locale),
+                })}
               </h2>
               {#if !open}
                 <button
                   type="button"
                   class="secondary"
-                  aria-label="Change tray size {index + 1}"
+                  aria-label={i18n.t(i18n.m.work.transfer.changeTraySizeAria, {
+                    number: formatNumber(index + 1, i18n.locale),
+                  })}
                   onclick={() => openSize(index)}
                 >
-                  <Pencil size={16} aria-hidden="true" /> Change
+                  <Pencil size={16} aria-hidden="true" />
+                  {i18n.m.common.change}
                 </button>
               {/if}
               {#if severalSizes}
                 <button
                   type="button"
                   class="secondary"
-                  aria-label="Remove tray size {index + 1}"
+                  aria-label={i18n.t(i18n.m.work.transfer.removeTraySizeAria, {
+                    number: formatNumber(index + 1, i18n.locale),
+                  })}
                   onclick={() => removeSize(index)}
                 >
-                  <Trash2 size={16} aria-hidden="true" /> Remove
+                  <Trash2 size={16} aria-hidden="true" />
+                  {i18n.m.common.remove}
                 </button>
               {/if}
             </div>
@@ -552,7 +894,8 @@
               </div>
               <div class="size-actions">
                 <button type="button" class="secondary" onclick={saveSize}>
-                  <Check size={16} aria-hidden="true" /> Save this tray size
+                  <Check size={16} aria-hidden="true" />
+                  {i18n.m.work.transfer.finishTraySize}
                 </button>
                 {@render addButton()}
               </div>
@@ -560,8 +903,10 @@
               <div class="size-words" id={`${id}-summary-${index}`}>
                 {#if size.invalidEntry == null}
                   <strong>
-                    {size.quantity}
-                    {size.quantity === 1 ? "plant" : "plants"}
+                    {i18n.plural(
+                      i18n.m.work.transfer.plantsCount,
+                      size.quantity,
+                    )}
                   </strong>
                 {/if}
                 <span>
@@ -584,12 +929,11 @@
       {#if !editing}
         <div class="size-actions">{@render addButton()}</div>
       {/if}
-      <p class="muted">Nothing is recorded until you press Done.</p>
       {#if severalSizes}
         <div class="stack" aria-live="polite" aria-atomic="true">
           {#if sizes.some((size) => size.invalidEntry != null)}
             <p class="size-warning">
-              Check the number of plants in each size before you continue.
+              {i18n.m.work.transfer.checkCountsBeforeContinue}
             </p>
           {:else}
             <p>{allTaken}</p>
@@ -598,22 +942,22 @@
               class:over={tooMany > 0}
               data-testid="all-sizes"
             >
-              <strong>{quantity}</strong> in {sizes.length} tray sizes{#if tooMany},
-                which is {tooMany} too many{:else if !counting}{quantity ===
-                limit
-                  ? ", with none left here"
-                  : `, leaving ${limit - quantity} here`}{/if}
+              {#each allSizesParts as part, idx (idx)}
+                {#if part.key === "quantity"}
+                  <strong>{part.text}</strong>
+                {:else}
+                  {part.text}
+                {/if}
+              {/each}
             </p>
             <p class="muted">
-              You'll get {sizes.length} new labels, one for each tray size.
+              {i18n.plural(i18n.m.work.transfer.newLabelsNote, sizes.length)}
             </p>
           {/if}
         </div>
       {/if}
     {:else}
-      <p class="muted">
-        If you're using seed or module trays, choose Tray under Going into.
-      </p>
+      <p class="muted">{i18n.m.work.transfer.chooseTrayHint}</p>
       {@render count(moving[0], 0)}
     {/if}
     {#if counting}
@@ -626,7 +970,7 @@
         aria-describedby={missingTrayAnswer ? `${id}-left-hint` : undefined}
       >
         <p class="size-question" id={`${id}-left-question`}>
-          Any left in the tray?
+          {i18n.m.work.transfer.anyLeftQuestion}
         </p>
         <div class="segmented left-in-tray">
           <button
@@ -634,30 +978,29 @@
             aria-pressed={answer === "none"}
             onclick={() => (answer = "none")}
           >
-            None left
+            {i18n.m.work.transfer.noneLeft}
           </button>
           <button
             type="button"
             aria-pressed={answer === "some-uncounted"}
             onclick={() => (answer = "some-uncounted")}
           >
-            Leave uncounted
+            {i18n.m.work.transfer.leaveUncounted}
           </button>
           <button
             type="button"
             aria-pressed={answer === "some-rough"}
             onclick={() => (answer = "some-rough")}
           >
-            Roughly how many
+            {i18n.m.work.transfer.roughlyHowMany}
           </button>
         </div>
         {#if missingTrayAnswer}
           <p class="size-warning" role="alert" id={`${id}-left-hint`}>
-            Choose one of these to say what is left in the tray, then press Done
-            again.
+            {i18n.m.work.transfer.missingLeftAnswer}
           </p>
         {:else if leftRough}
-          <p>Roughly how many are left?</p>
+          <p>{i18n.m.work.transfer.roughlyHowManyLeft}</p>
           <Stepper
             bind:value={leftCount}
             bind:invalidEntry={leftEntry}
@@ -674,7 +1017,18 @@
       >
         {problem}
       </p>{/if}
-    <button disabled={busy} onclick={record}>Done</button>
+    <FormFooter
+      primaryLabel={i18n.m.common.done}
+      saving={busy}
+      onPrimary={record}
+      cancelLabel={i18n.m.common.cancel}
+      cancelDisabled={busy}
+      {onCancel}
+      narrow={brief}
+      status={kind === "Tray"
+        ? i18n.m.work.transfer.nothingRecordedUntilDone
+        : ""}
+    />
   </div>
 </ActionFrame>
 
@@ -705,6 +1059,25 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
+  }
+  .size.brief {
+    max-width: 32rem;
+  }
+  .size.line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    max-width: 32rem;
+  }
+  .line-words {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .size.line button {
+    width: auto;
+    min-height: 2.75rem;
   }
   .size.open {
     border-color: var(--accent);
@@ -755,9 +1128,6 @@
   }
   .size-question {
     font-weight: 600;
-  }
-  .count :global(.stepper-buttons) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .count :global(.stepper .row) {
     display: flex;

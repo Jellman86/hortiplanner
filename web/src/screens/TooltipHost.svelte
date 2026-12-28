@@ -5,6 +5,7 @@
     dismissIfOutside,
     handleTooltipScroll,
     hideTooltip,
+    notePress,
     tooltipState,
   } from "../lib/tooltip.svelte";
 
@@ -81,6 +82,10 @@
     };
   }
 
+  const shown = $derived(
+    tooltipState.open && !!tooltipState.rect && !!tooltipState.text,
+  );
+
   const position = $derived.by(() => {
     void viewportTick;
     if (!tooltipState.open || !tooltipState.rect) {
@@ -91,6 +96,7 @@
       anchor: tooltipState.rect,
       tooltipWidth: measured.width,
       tooltipHeight: measured.height,
+      side: tooltipState.side,
       ...metrics,
     });
   });
@@ -102,6 +108,7 @@
     const trigger = tooltipState.trigger;
     void tooltipState.rect;
     void tooltipState.text;
+    void tooltipState.name;
 
     if (!el || !open) {
       promotedTrigger = null;
@@ -157,12 +164,20 @@
 
   onMount(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      notePress("key");
       if (event.key === "Escape" && tooltipState.open) {
         event.preventDefault();
         hideTooltip();
       }
     };
     const onScroll = (event: Event) => {
+      // Reading on down a long tip isn't leaving it.
+      if (
+        hostEl &&
+        event.target instanceof Node &&
+        hostEl.contains(event.target)
+      )
+        return;
       handleTooltipScroll(event);
     };
     const onResize = () => {
@@ -186,6 +201,7 @@
       viewportTick += 1;
     };
     const onPointerDown = (event: PointerEvent) => {
+      notePress("pointer");
       dismissIfOutside(event.target, hostEl);
     };
 
@@ -208,7 +224,7 @@
   });
 </script>
 
-{#if tooltipState.open && tooltipState.rect && tooltipState.text}
+{#snippet tip()}
   <div
     bind:this={hostEl}
     id={tooltipState.id}
@@ -220,9 +236,21 @@
     style:top="{position.top}px"
     style:left="{position.left}px"
   >
+    {#if tooltipState.name}
+      <!-- A screen reader has already said the button's name. -->
+      <strong class="hp-tooltip-name" aria-hidden="true">
+        {tooltipState.name}
+      </strong>
+    {/if}
     {tooltipState.text}
   </div>
-{/if}
+{/snippet}
+
+<!-- A tip opened by tapping its ? is read out when it appears, as the person's place on the page doesn't move to it. -->
+<div aria-live="polite">
+  {#if shown && tooltipState.source === "tap"}{@render tip()}{/if}
+</div>
+{#if shown && tooltipState.source !== "tap"}{@render tip()}{/if}
 
 <style>
   .hp-tooltip {
@@ -234,6 +262,7 @@
     width: max-content;
     height: auto;
     max-width: min(19rem, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
     padding: 0.55rem 0.78rem;
     border: 1px solid color-mix(in srgb, var(--border) 78%, var(--line));
     border-radius: var(--radius);
@@ -246,13 +275,18 @@
     line-height: 1.45;
     text-align: left;
     white-space: normal;
-    overflow: visible;
+    overflow: hidden auto;
     overflow-wrap: break-word;
+    overscroll-behavior: contain;
     pointer-events: none;
   }
 
   .hp-tooltip.is-interactive {
     pointer-events: auto;
+  }
+
+  .hp-tooltip-name {
+    display: block;
   }
 
   @media print {

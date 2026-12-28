@@ -55,7 +55,9 @@ it("uses the words on the screen for stages and filters", () => {
       seedOnly: true,
       showVoided: false,
     }),
-  ).toBe("Filtered to unpaid purchases, seed purchases, searching 'compost'");
+  ).toBe(
+    "Filtered to unpaid supplier invoices, seed supplier invoices, searching 'compost'",
+  );
 });
 
 it("says nothing about a purchase the owner doesn't share with Ask Hortiplanner", () => {

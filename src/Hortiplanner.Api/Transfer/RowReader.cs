@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 
 namespace Hortiplanner.Api.Transfer;
 
@@ -43,7 +44,7 @@ internal sealed class RowReader(IReadOnlyDictionary<string, string?> values, Imp
 
         if (value.Length > field.Longest)
         {
-            Problems.Add($"{field.Label} is longer than {field.Longest} letters.");
+            Problems.Add(ServerText.SayCount("import.tooLong", field.Longest, ("column", field.Label)));
             return null;
         }
 
@@ -56,7 +57,7 @@ internal sealed class RowReader(IReadOnlyDictionary<string, string?> values, Imp
 
         if (value is null && Problems.Count == 0)
         {
-            Problems.Add($"{ImportFields.Find(kind, key).Label} is empty.");
+            Problems.Add(ServerText.Say("import.empty", ("column", ImportFields.Find(kind, key).Label)));
         }
 
         return value;
@@ -81,7 +82,7 @@ internal sealed class RowReader(IReadOnlyDictionary<string, string?> values, Imp
             return false;
         }
 
-        Problems.Add($"{ImportFields.Find(kind, key).Label} should be yes or no, not \"{value}\".");
+        Problems.Add(ServerText.Say("import.yesNo", ("column", ImportFields.Find(kind, key).Label), ("value", value)));
         return null;
     }
 
@@ -99,7 +100,7 @@ internal sealed class RowReader(IReadOnlyDictionary<string, string?> values, Imp
             return number;
         }
 
-        Problems.Add($"{ImportFields.Find(kind, key).Label} should be a whole number from {least} to {most}, not \"{value}\".");
+        Problems.Add(ServerText.Say("import.wholeNumber", ("column", ImportFields.Find(kind, key).Label), ("least", least), ("most", most), ("value", value)));
         return null;
     }
 
@@ -117,7 +118,7 @@ internal sealed class RowReader(IReadOnlyDictionary<string, string?> values, Imp
             return band;
         }
 
-        Problems.Add($"{ImportFields.Find(kind, key).Label} should be standard, reduced or zero, not \"{value}\".");
+        Problems.Add(ServerText.Say("import.vatRate", ("column", ImportFields.Find(kind, key).Label), ("value", value)));
         return null;
     }
 }

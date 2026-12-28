@@ -74,6 +74,33 @@ public sealed class FeatureTests(PostgresFixture database)
         Assert.Single((await nursery.Owner.GetFromJsonAsync<JsonElement>(Route("/api/sensors"), Cancellation)).EnumerateArray());
     }
 
+    /// <summary>A hold goes on stopping moves and sales, so the screens that release it can't be hidden first.</summary>
+    [Fact]
+    public async Task Plant_passports_stay_on_until_every_plant_health_hold_is_released()
+    {
+        await using var nursery = await TwoPersonNursery.CreateAsync(database);
+        var plant = Json(await PostForTextAsync(nursery.Owner, "/api/plants", new { commonName = "Geranium", botanicalName = "Geranium wallichianum" })).GetProperty("id").GetGuid();
+        var tray = Json(await PostForTextAsync(nursery.Owner, "/api/batches", new { eventId = Guid.NewGuid(), plantId = plant, quantity = 20, source = "SeedLot", originCountry = "GB", containerKind = "Tray" })).GetProperty("containerId").GetGuid();
+        var health = $"/api/containers/{tray}/plant-health";
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Staff, health, new { eventId = Guid.NewGuid(), outcome = "Suspected", findings = "Unusual leaf spotting." }));
+
+        using (var refused = await nursery.Owner.PutAsJsonAsync(Route("/api/settings/features/Passports"), new { on = false }, Cancellation))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal("PlantHealthHold", (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("problem").GetString());
+        }
+
+        Assert.True((await FeaturesAsync(nursery.Owner))["Passports"]);
+        Assert.Equal(HttpStatusCode.NoContent, await SetAsync(nursery.Owner, "Jobs", on: false));
+
+        var holdId = (await nursery.Owner.GetFromJsonAsync<JsonElement>(Route(health), Cancellation)).GetProperty("releaseHoldId").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, await PostStatusAsync(nursery.Owner, health, new { eventId = Guid.NewGuid(), outcome = "Released", releaseKind = "Mistake", findings = "Wind scorch.", holdId }));
+        Assert.Equal(HttpStatusCode.NoContent, await SetAsync(nursery.Owner, "Passports", on: false));
+
+        // Spray records are kept by law whether or not the nursery uses plant passports.
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(nursery.Owner, "/api/treatments"));
+    }
+
     [Theory]
     [InlineData("PlacesMap", "/api/locations/map")]
     [InlineData("Passports", "/api/consignments")]

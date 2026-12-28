@@ -16,19 +16,34 @@ internal static class AccountEndpoints
     {
         var setup = app.MapGroup("/api/setup").AllowAnonymous();
         setup.MapGet("/status", GetSetupStatusAsync);
-        setup.MapPost("/passkey-options", GetSetupPasskeyOptionsAsync);
-        setup.MapPost("/complete", CompleteSetupAsync);
-        setup.MapPost("/complete-with-password", CompleteSetupWithPasswordAsync);
+        setup.MapPost("/passkey-options", GetSetupPasskeyOptionsAsync)
+            .Produces<SetupRefused>(StatusCodes.Status403Forbidden);
+        setup.MapPost("/complete", CompleteSetupAsync)
+            .Produces<SetupRefused>(StatusCodes.Status403Forbidden);
+        setup.MapPost("/complete-with-password", CompleteSetupWithPasswordAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<CommonPasswordValidator.PasswordRefused>(StatusCodes.Status400BadRequest)
+            .Produces<SetupRefused>(StatusCodes.Status403Forbidden);
 
         var account = app.MapGroup("/api/account");
         account.MapPost("/passkey-options", GetSignInPasskeyOptionsAsync).AllowAnonymous();
         account.MapPost("/sign-in", SignInAsync).AllowAnonymous();
         account.MapPost("/sign-out", SignOutAsync);
+        account.MapPost("/sign-out-everywhere", SignOutEverywhereAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status403Forbidden);
         account.MapGet("/me", GetCurrentUserAsync);
     }
 
-    private static async Task<SetupStatus> GetSetupStatusAsync(UserManager<AppUser> users, CancellationToken cancellationToken) =>
-        new(!await users.Users.AnyAsync(cancellationToken));
+    private static async Task<SetupStatus> GetSetupStatusAsync(
+        UserManager<AppUser> users,
+        IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var needsSetup = !await users.Users.AnyAsync(cancellationToken);
+        var setupCodeConfigured = needsSetup && !string.IsNullOrEmpty(configuration["Setup:Token"]);
+        return new SetupStatus(needsSetup, setupCodeConfigured);
+    }
 
     private static async Task<IResult> GetSetupPasskeyOptionsAsync(
         SetupOptionsRequest request,
@@ -37,9 +52,9 @@ internal static class AccountEndpoints
         IConfiguration configuration,
         CancellationToken cancellationToken)
     {
-        if (!await SetupIsOpenAsync(request.Token, users, configuration, cancellationToken))
+        if (await CheckSetupRefusalAsync(request.Token, users, configuration, cancellationToken) is { } refusal)
         {
-            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return RefusedSetup(refusal);
         }
 
         var name = request.Name.Trim();
@@ -73,14 +88,14 @@ internal static class AccountEndpoints
         // Makes a second simultaneous attempt wait, then find setup already done.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(7302001)", cancellationToken);
 
-        if (!await SetupIsOpenAsync(request.Token, users, configuration, cancellationToken))
+        if (await CheckSetupRefusalAsync(request.Token, users, configuration, cancellationToken) is { } refusal)
         {
-            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return RefusedSetup(refusal);
         }
 
-        var attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential.GetRawText());
+        var attestation = await PasskeyReplies.CheckNewAsync(signIn, request.Credential);
 
-        if (!attestation.Succeeded)
+        if (attestation is not { Succeeded: true })
         {
             return TypedResults.BadRequest();
         }
@@ -115,9 +130,9 @@ internal static class AccountEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(7302001)", cancellationToken);
 
-        if (!await SetupIsOpenAsync(request.Token, users, configuration, cancellationToken))
+        if (await CheckSetupRefusalAsync(request.Token, users, configuration, cancellationToken) is { } refusal)
         {
-            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return RefusedSetup(refusal);
         }
 
         var name = request.Name.Trim();
@@ -132,7 +147,7 @@ internal static class AccountEndpoints
 
         if (!created.Succeeded)
         {
-            return TypedResults.BadRequest();
+            return TypedResults.BadRequest(CommonPasswordValidator.DescribeFailure(created));
         }
 
         await roles.CreateAsync(new IdentityRole<Guid>(AccountServices.OwnerRole));
@@ -151,9 +166,12 @@ internal static class AccountEndpoints
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn)
     {
-        var assertion = await signIn.PerformPasskeyAssertionAsync(request.Credential.GetRawText());
+        if (await PasskeyReplies.CheckSignInAsync(signIn, request.Credential) is not { } assertion)
+        {
+            return TypedResults.BadRequest();
+        }
 
-        if (!assertion.Succeeded || await users.IsLockedOutAsync(assertion.User))
+        if (!assertion.Succeeded || assertion.User.ArchivedAt is not null || assertion.User.IsTeamAccount)
         {
             return TypedResults.Unauthorized();
         }
@@ -170,10 +188,32 @@ internal static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<IResult> SignOutEverywhereAsync(
+        ClaimsPrincipal user,
+        UserManager<AppUser> users,
+        SignInManager<AppUser> signIn)
+    {
+        if (await users.GetUserAsync(user) is not { IsTeamAccount: false } person)
+        {
+            return TypedResults.Forbid();
+        }
+
+        await users.UpdateSecurityStampAsync(person);
+        await signIn.SignOutAsync();
+        return TypedResults.NoContent();
+    }
+
     // A PIN at a bench station is enough for recording work, not for the owner's settings.
-    private static async Task<CurrentUser> GetCurrentUserAsync(ClaimsPrincipal user, UserManager<AppUser> users, HortiplannerDbContext db, CancellationToken cancellationToken)
+    private static async Task<CurrentUser> GetCurrentUserAsync(
+        ClaimsPrincipal user,
+        HttpContext context,
+        UserManager<AppUser> users,
+        RecognisedDevice recognised,
+        HortiplannerDbContext db,
+        CancellationToken cancellationToken)
     {
         var person = await users.GetUserAsync(user);
+        recognised.MarkIfSignedInBefore(context, user, person);
         var id = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var pictureAt = await db.PersonPictures.Where(picture => picture.UserId == id).Select(picture => (DateTimeOffset?)picture.UpdatedAt).FirstOrDefaultAsync(cancellationToken);
 
@@ -185,20 +225,35 @@ internal static class AccountEndpoints
             pictureAt);
     }
 
-    private static async Task<bool> SetupIsOpenAsync(
+    private static async Task<string?> CheckSetupRefusalAsync(
         string token,
         UserManager<AppUser> users,
         IConfiguration configuration,
         CancellationToken cancellationToken)
     {
-        var expected = configuration["Setup:Token"];
+        // Check whether setup is already finished first so nothing leaks once an owner exists.
+        if (await users.Users.AnyAsync(cancellationToken))
+        {
+            return "SetupClosed";
+        }
 
-        return !string.IsNullOrEmpty(expected)
-            && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(expected))
-            && !await users.Users.AnyAsync(cancellationToken);
+        var expected = configuration["Setup:Token"];
+        if (string.IsNullOrEmpty(expected))
+        {
+            return "SetupCodeNotSet";
+        }
+
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(expected))
+            ? null
+            : "WrongSetupCode";
     }
 
-    internal sealed record SetupStatus(bool NeedsSetup);
+    private static IResult RefusedSetup(string problem) =>
+        Results.Json(new SetupRefused(problem), statusCode: StatusCodes.Status403Forbidden);
+
+    internal sealed record SetupStatus(bool NeedsSetup, bool SetupCodeConfigured);
+
+    internal sealed record SetupRefused(string Problem);
 
     internal sealed record SetupOptionsRequest(string Token, string Name);
 

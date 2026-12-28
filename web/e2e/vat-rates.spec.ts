@@ -86,7 +86,7 @@ test("a new VAT rate is confirmed, kept, and offered on invoices", async ({
       ],
       "/api/settings/nursery": {
         name: "Croft View",
-        address: null,
+        address: "1 Croft Lane",
         phone: null,
         email: null,
         website: null,
@@ -160,7 +160,7 @@ test("a new VAT rate is confirmed, kept, and offered on invoices", async ({
     .locator(".sidebar")
     .getByRole("button", { name: "Selling", exact: true })
     .click();
-  await page.getByRole("button", { name: "New invoice" }).click();
+  await page.getByRole("button", { name: "New trade invoice" }).click();
   const vat = page.locator("label.line-vat select").first();
   await expect(vat.locator("option:checked")).toHaveText("Standard, 17.5%");
 
@@ -170,8 +170,11 @@ test("a new VAT rate is confirmed, kept, and offered on invoices", async ({
     .selectOption({ label: "Hilltop" });
   await page.getByLabel("Description").fill("Mixed perennials");
   await page.getByLabel("Price each (£)").fill("4.50");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Issue invoice" }).click();
+  await page
+    .getByRole("group", { name: /^Issue this invoice for/ })
+    .getByRole("button", { name: "Issue invoice" })
+    .click();
   await expect(
     page.getByText(
       "The VAT rates changed while you were writing this invoice. Please check the VAT on each line and issue it again.",

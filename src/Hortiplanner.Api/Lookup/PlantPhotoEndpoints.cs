@@ -229,9 +229,16 @@ internal static class PlantPhotoEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> GetAsync(Guid id, HttpContext context, HortiplannerDbContext db, CancellationToken cancellationToken) =>
-        await db.PlantPhotos.AsNoTracking().FirstOrDefaultAsync(photo => photo.Id == id, cancellationToken) is { } photo
-            ? SpeciesEndpoints.Picture(context, photo.Content, photo.ContentType, permanent: true)
+    private static async Task<IResult> GetAsync(Guid id, PictureSize? size, HttpContext context, HortiplannerDbContext db, PictureSizes sizes, CancellationToken cancellationToken) =>
+        !PictureSizes.IsKnown(size) ? TypedResults.BadRequest()
+        : await db.PlantPhotos.AnyAsync(photo => photo.Id == id, cancellationToken)
+            ? await sizes.ServeAsync(
+                context,
+                $"plant-photo-{id}",
+                size,
+                permanent: true,
+                token => db.PlantPhotos.AsNoTracking().Where(photo => photo.Id == id).Select(photo => new ImageFile(photo.Content, photo.ContentType)).FirstOrDefaultAsync(token),
+                cancellationToken)
             : TypedResults.NotFound();
 
     /// <summary>

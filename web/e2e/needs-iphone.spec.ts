@@ -90,7 +90,7 @@ test("staff see their own items under Needs a look on Record work", async ({
     page.locator(".home-start-col .recent strong").first(),
   ).toHaveText("Water the seedlings");
   await expect(page.locator(".home-start-col h2")).toHaveText([
-    "Needs attention",
+    "Sort first",
     "Jobs due",
     "Needs a look",
   ]);

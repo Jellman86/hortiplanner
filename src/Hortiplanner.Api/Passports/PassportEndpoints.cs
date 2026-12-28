@@ -1,8 +1,10 @@
-using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
+using Hortiplanner.Api.Production;
 using Hortiplanner.Api.Settings;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +31,52 @@ internal static class PassportEndpoints
         var passports = app.MapGroup("/api/passports").RequireFeature(NurseryFeature.Passports);
         passports.MapGet("/", ListAsync);
         passports.MapPost("/", IssueAsync).Produces<PassportIssued>(StatusCodes.Status201Created).Produces<PassportRefused>(StatusCodes.Status409Conflict);
+        passports.MapPost("/{id:guid}/not-used", MarkNotUsedAsync).RequireAuthorization(AccountServices.OwnerPolicy).Produces<PassportRefused>(StatusCodes.Status409Conflict);
+    }
+
+    internal static string MissingReceivedPassportWarningText =>
+        ServerText.Say("passportDraft.receivedMissing");
+
+    /// <summary>True when the owner confirmed APHA authorisation to issue passports, or an existing nursery already has issued records before this flag existed.</summary>
+    internal static async Task<bool> IsAuthorisedToIssueAsync(NurserySettings settings, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (string.Equals(settings.PassportAuthorisationStatus, "Yes", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return settings.PassportAuthorisationStatus is null
+            && await db.IssuedPassports.AsNoTracking().AnyAsync(cancellationToken);
+    }
+
+    internal static string? PestFreeAreaWarningFor(string? botanicalName) =>
+        botanicalName?.TrimStart().StartsWith("Quercus", StringComparison.OrdinalIgnoreCase) == true
+            ? ServerText.Say("passportDraft.oakWarning")
+            : null;
+
+    internal static async Task<bool> HasMissingReceivedPassportAsync(Batch batch, string? commonName, string? botanicalName, HortiplannerDbContext db, CancellationToken cancellationToken)
+    {
+        if (batch.Source == BatchSource.BoughtIn)
+        {
+            return string.IsNullOrWhiteSpace(batch.PhytosanitaryCertificateNumber)
+                && !await db.Set<ReceivedPassport>().AsNoTracking()
+                    .AnyAsync(p => p.BatchId == batch.Id && p.Status != ReceivedPassportStatus.NoLongerValid, cancellationToken);
+        }
+
+        if (batch.Source == BatchSource.SeedLot && batch.SeedStockId is { } sid)
+        {
+            var stock = await db.SeedStock.AsNoTracking().FirstOrDefaultAsync(item => item.Id == sid, cancellationToken);
+            if (stock is not null
+                && !stock.OwnSavedSeed
+                && string.IsNullOrWhiteSpace(stock.PhytosanitaryCertificateNumber)
+                && SeedPassportRules.Evaluate(botanicalName, commonName, stock.Description, stock.Notes) == SeedPassportRequirement.Required)
+            {
+                return !await db.Set<ReceivedPassport>().AsNoTracking()
+                    .AnyAsync(p => (p.SeedStockId == sid || p.BatchId == batch.Id) && p.Status != ReceivedPassportStatus.NoLongerValid, cancellationToken);
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -47,19 +95,21 @@ internal static class PassportEndpoints
     }
 
     /// <summary>Everything a passport would say for plants of this batch in this tray, and anything stopping it.</summary>
-    private static async Task<IResult> DraftAsync(Guid id, Guid containerId, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<IResult> DraftAsync(Guid id, Guid containerId, HttpContext http, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var draft = await MakeDraftAsync(id, containerId, db, store, clock, cancellationToken);
+        var forOwner = http.User.IsInRole(AccountServices.OwnerRole) && http.User.FindFirst(AccountServices.BenchSessionClaim) is null;
+        var draft = await MakeDraftAsync(id, containerId, db, store, clock, cancellationToken, lang: AppLanguage.Resolve(http), forOwner: forOwner);
         return draft is null ? TypedResults.NotFound() : TypedResults.Ok(draft);
     }
 
     /// <param name="sold">Plants already invoiced from the tray: their passport comes from the tray's history, though they've left it.</param>
-    internal static async Task<IssueDraft?> MakeDraftAsync(Guid id, Guid containerId, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken, bool sold = false, bool activeGrowthConfirmed = false)
+    /// <param name="forOwner">Whether it's the owner reading, who can add a missing registration number for themselves.</param>
+    internal static async Task<IssueDraft?> MakeDraftAsync(Guid id, Guid containerId, HortiplannerDbContext db, EventStore store, TimeProvider clock, CancellationToken cancellationToken, bool sold = false, bool activeGrowthConfirmed = false, string lang = AppLanguage.English, bool forOwner = false)
     {
         var found = await db.Batches
             .AsNoTracking()
             .Where(batch => batch.Id == id)
-            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { Batch = batch, plant.BotanicalName, plant.XylellaHost })
+            .Join(db.Plants, batch => batch.PlantId, plant => plant.Id, (batch, plant) => new { Batch = batch, plant.CommonName, plant.BotanicalName, plant.XylellaHost })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (found is null || !await db.Containers.AnyAsync(container => container.Id == containerId, cancellationToken))
@@ -70,60 +120,73 @@ internal static class PassportEndpoints
         var settings = await db.GetNurserySettingsAsync(cancellationToken);
         var here = (await store.GetContainerStateAsync(containerId, cancellationToken)).Contents.FirstOrDefault(line => line.BatchId == id);
         var available = here?.Quantity ?? 0;
-        var origin = PassportOrigin.Decide((await FactsAsync(found.Batch, found.BotanicalName, found.XylellaHost, containerId, db, clock, cancellationToken)) with { ActiveGrowthConfirmed = activeGrowthConfirmed });
+        var origin = PassportOrigin.Decide((await FactsAsync(found.Batch, found.BotanicalName, found.XylellaHost, containerId, db, clock, cancellationToken)) with { ActiveGrowthConfirmed = activeGrowthConfirmed }, lang);
         var partA = found.BotanicalName?.Trim();
         var partB = PartB(settings.RegistrationNumber);
+        var problems = await DraftProblemsAsync(id, containerId, partA, partB, origin.Country, settings, sold, here?.NotCounted == true, available, db, lang, forOwner, cancellationToken);
+        var (authorisationNeedsConfirmation, authorisationWarning) = CheckAuthorisation(settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), lang);
+        var missingReceived = await HasMissingReceivedPassportAsync(found.Batch, found.CommonName, found.BotanicalName, db, cancellationToken);
 
+        return new IssueDraft(
+            partA, partB, found.Batch.TraceabilityCode, origin.Country, origin.Rule, available, found.XylellaHost, problems,
+            origin.NeedsActiveGrowthConfirmation, await PropagatingAsync(found.Batch, containerId, db, cancellationToken),
+            authorisationNeedsConfirmation, authorisationWarning,
+            missingReceived, missingReceived ? MissingReceivedPassportWarningText : null, PestFreeAreaWarningFor(found.BotanicalName));
+    }
+
+    private static async Task<List<string>> DraftProblemsAsync(
+        Guid batchId, Guid containerId, string? partA, string? partB, string originCountry, NurserySettings settings,
+        bool sold, bool notCounted, int available, HortiplannerDbContext db, string lang, bool forOwner, CancellationToken cancellationToken)
+    {
         var problems = new List<string>();
         var holds = await PlantHealth.HoldsAsync(db, cancellationToken);
-        if (await PlantHealth.CoversAsync(holds, containerId, [id], db, cancellationToken))
+        if (await PlantHealth.CoversAsync(holds, containerId, [batchId], db, cancellationToken))
         {
-            problems.Add(PlantHealth.HoldProblem);
+            problems.Add(ServerText.Get(lang, "work.plantHealthHold"));
         }
 
         if (!PassportParts.Botanical(partA))
         {
-            problems.Add("Part A needs a botanical name with genus and species, or genus followed by sp. Add it under Plants.");
+            problems.Add(ServerText.Get(lang, "passportDraft.partAMissing"));
         }
 
-        if (!PassportParts.Country(origin.Country))
+        if (!PassportParts.Country(originCountry))
         {
-            problems.Add("Part D needs a recognised two-letter ISO country code. Correct the batch's country of origin.");
+            problems.Add(ServerText.Get(lang, "passportDraft.partDMissing"));
         }
+
         if (partB is null)
         {
-            problems.Add("The nursery's plant health registration number, for part B, isn't set. The owner adds it under Settings, Nursery details.");
+            problems.Add(ServerText.Get(lang, forOwner ? "passportDraft.partBMissingOwner" : "passportDraft.partBMissing"));
+        }
+        else if (!await IsAuthorisedToIssueAsync(settings, db, cancellationToken))
+        {
+            problems.Add(ServerText.Get(lang, "passportDraft.unconfirmed"));
         }
 
-        if (sold)
+        if (!sold && notCounted)
         {
-            // Gone from the tray on an invoice: nothing there to count.
+            problems.Add(ServerText.Get(lang, "passportDraft.notCounted"));
         }
-        else if (here?.NotCounted == true)
+        else if (!sold && available <= 0)
         {
-            problems.Add("Count these plants first, because a passport says how many it covers.");
-        }
-        else if (available <= 0)
-        {
-            problems.Add("None of these plants are in this tray.");
+            problems.Add(ServerText.Get(lang, "passportDraft.noneInTray"));
         }
 
-        var (authorisationNeedsConfirmation, authorisationWarning) = CheckAuthorisation(settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
-
-        return new IssueDraft(partA, partB, found.Batch.TraceabilityCode, origin.Country, origin.Rule, available, found.XylellaHost, problems, origin.NeedsActiveGrowthConfirmation, await PropagatingAsync(found.Batch, containerId, db, cancellationToken), authorisationNeedsConfirmation, authorisationWarning);
+        return problems;
     }
 
-    internal static (bool NeedsConfirmation, string? Warning) CheckAuthorisation(NurserySettings settings, DateOnly today)
+    internal static (bool NeedsConfirmation, string? Warning) CheckAuthorisation(NurserySettings settings, DateOnly today, string lang = AppLanguage.English)
     {
         if (settings.AuthorisationRenewsOn is not { } renewsOn)
         {
-            return (false, "Your plant health authorisation renewal date isn't recorded yet. Add it under Settings, Nursery details once you know it.");
+            return (false, ServerText.Get(lang, "passportDraft.authorisationMissing"));
         }
 
         if (renewsOn < today)
         {
-            var day = renewsOn.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
-            return (true, $"Your plant health authorisation renewal date passed on {day}. Check it is still current on eDomero and update Settings, Nursery details, or confirm below that it is valid today.");
+            var day = AppLanguage.FormatShortDate(renewsOn, lang);
+            return (true, ServerText.Format(lang, "passportDraft.authorisationExpired", ("day", day)));
         }
 
         return (false, null);
@@ -131,11 +194,13 @@ internal static class PassportEndpoints
 
     internal static async Task<bool> PropagatingAsync(Batch batch, Guid containerId, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
-        var potted = await db.Events.AnyAsync(e => e.ContainerId == containerId && !db.Events.Any(c => c.CorrectsEventId == e.Id)
-            && (e.Type == EventType.PottedOn || e.Type == EventType.Ready), cancellationToken);
-        if (batch.Source is BatchSource.SeedLot or BatchSource.Cuttings && !potted)
+        if (batch.Source is BatchSource.SeedLot or BatchSource.Cuttings)
         {
-            return true;
+            var stage = (await ProductionEndpoints.FindStagesAsync([containerId], db, cancellationToken)).GetValueOrDefault(containerId)?.Stage;
+            if (stage is not (ProductionStage.PottedOn or ProductionStage.Ready))
+            {
+                return true;
+            }
         }
         var sizeNames = await db.Events.Where(e => e.ContainerId == containerId && e.PotSizeId != null)
             .Join(db.PotSizes, e => e.PotSizeId, size => size.Id, (e, size) => size.Name).ToListAsync(cancellationToken);
@@ -351,15 +416,88 @@ internal static class PassportEndpoints
     private static string? Refusal(IssuePassportRequest request, IssueDraft draft) =>
         draft.Problems.Count > 0 ? "CannotIssue"
         : draft.AuthorisationNeedsConfirmation && !request.AuthorisationConfirmed ? "AuthorisationUnconfirmed"
+        : draft.MissingReceivedPassportNeedsConfirmation && !request.MissingReceivedPassportConfirmed ? "MissingReceivedPassportUnconfirmed"
         : request.Quantity > draft.Available ? "TooMany"
         : request.ExpectedPartD is { } shown && !string.Equals(shown, draft.PartD, StringComparison.Ordinal) ? "Changed"
         : null;
+
+    private static async Task<IResult> MarkNotUsedAsync(Guid id, VoidPassportRequest request, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var reason = Clean(request.Reason);
+        var date = request.Date ?? today;
+        if (reason is null || reason.Length > 500 || date > today)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var consignmentId = await db.IssuedPassports
+            .Where(item => item.Id == id && item.PackageId != null)
+            .Join(db.Set<ConsignmentPackage>(), item => item.PackageId, package => package.Id, (_, package) => (Guid?)package.ConsignmentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (consignmentId is { } locking)
+        {
+            await ConsignmentEndpoints.LockConsignmentAsync(locking, db, cancellationToken);
+        }
+
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM issued_passports WHERE id = {0} FOR UPDATE", [id], cancellationToken);
+        var passport = await db.IssuedPassports.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (passport is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (passport.VoidedAt is not null)
+        {
+            return TypedResults.Conflict(new PassportRefused("AlreadyVoided"));
+        }
+
+        var toVoid = passport.PackageId is { } packageId
+            ? await db.IssuedPassports.Where(item => item.PackageId == packageId && item.VoidedAt == null).ToListAsync(cancellationToken)
+            : [passport];
+        var consignment = consignmentId is { } sentWith
+            ? await db.Consignments.AsNoTracking().FirstOrDefaultAsync(item => item.Id == sentWith, cancellationToken)
+            : null;
+        if (NotUsedRefusal(toVoid, date, consignment, today) is { } refused)
+        {
+            return refused;
+        }
+
+        MarkNotUsed(toVoid, date, reason, user, clock);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// A passport can't have been out of use before it was made, and one whose plants have gone was used. The day the
+    /// plants go is left open, because a consignment can still be cancelled that day.
+    /// </summary>
+    internal static IResult? NotUsedRefusal(List<IssuedPassport> passports, DateOnly date, Consignment? consignment, DateOnly today) =>
+        passports.Exists(passport => date < passport.IssuedOn) ? TypedResults.BadRequest()
+        : consignment is { NotSentAt: null } && consignment.SentOn < today ? TypedResults.Conflict(new PassportRefused("AlreadySent"))
+        : null;
+
+    internal static void MarkNotUsed(List<IssuedPassport> passports, DateOnly date, string reason, ClaimsPrincipal user, TimeProvider clock)
+    {
+        var now = clock.GetUtcNow();
+        var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        foreach (var passport in passports)
+        {
+            passport.VoidedAt = now;
+            passport.VoidedOn = date;
+            passport.VoidedBy = userId;
+            passport.VoidReason = reason;
+        }
+    }
 
     private static IssuedPassport Passport(IssuePassportRequest request, IssueDraft draft, string issuedTo, Guid examinationId, Guid userId, TimeProvider clock) => new()
     {
         Id = request.PassportId,
         RequestFingerprint = RequestFingerprint.For(request),
         ActiveGrowthConfirmed = request.ActiveGrowthConfirmed,
+        MissingReceivedPassportConfirmed = request.MissingReceivedPassportConfirmed,
         BatchId = request.BatchId,
         ContainerId = request.ContainerId,
         Quantity = request.Quantity,
@@ -427,7 +565,9 @@ internal static class PassportEndpoints
                 passport.OriginRule,
                 owner || passport.IssuedBy == userId ? passport.IssuedTo : null,
                 passport.IssuedOn,
-                db.Users.Where(person => person.Id == passport.IssuedBy).Select(person => person.UserName).FirstOrDefault()))
+                db.Users.Where(person => person.Id == passport.IssuedBy).Select(person => person.UserName).FirstOrDefault(),
+                passport.VoidedOn,
+                passport.VoidReason))
             .ToListAsync(cancellationToken);
     }
 
@@ -445,7 +585,10 @@ internal static class PassportEndpoints
         bool NeedsActiveGrowthConfirmation = false,
         bool PropagatingMaterial = false,
         bool AuthorisationNeedsConfirmation = false,
-        string? AuthorisationWarning = null);
+        string? AuthorisationWarning = null,
+        bool MissingReceivedPassportNeedsConfirmation = false,
+        string? MissingReceivedPassportWarning = null,
+        string? PestFreeAreaWarning = null);
 
     /// <param name="Examined">That the plants were examined just now and found fit to move.</param>
     /// <param name="Findings">What the examination found, if more than "no pests or diseases seen".</param>
@@ -462,7 +605,10 @@ internal static class PassportEndpoints
         string? Findings,
         string? ExpectedPartD = null,
         bool ActiveGrowthConfirmed = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AuthorisationConfirmed = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AuthorisationConfirmed = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool MissingReceivedPassportConfirmed = false);
+
+    internal sealed record VoidPassportRequest(string Reason, DateOnly? Date = null);
 
     internal sealed record PassportIssued(Guid Id);
 
@@ -480,5 +626,7 @@ internal static class PassportEndpoints
         string OriginRule,
         string? IssuedTo,
         DateOnly IssuedOn,
-        string? IssuedBy);
+        string? IssuedBy,
+        DateOnly? VoidedOn = null,
+        string? VoidReason = null);
 }

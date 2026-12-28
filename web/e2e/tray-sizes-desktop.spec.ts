@@ -15,7 +15,9 @@ for (const action of ["Prick out", "Pot on"] as const) {
       await openTransfer(page, action);
       await moduleTrays(page).click();
       await cellsOf(page, 104).click();
-      const save = page.getByRole("button", { name: "Save this tray size" });
+      const save = page.getByRole("button", {
+        name: "Finish with this tray size",
+      });
       await expect(save).toBeVisible();
       await save.press("Enter");
       await page

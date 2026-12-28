@@ -21,4 +21,10 @@ internal sealed class AppUser : IdentityUser<Guid>
 
     /// <summary>Set when someone leaves. They are kept so that older records still name them.</summary>
     public DateTimeOffset? ArchivedAt { get; set; }
+
+    /// <summary>Set when the owner removes a leaver's personal details, even when statutory records keep their name.</summary>
+    public DateTimeOffset? ErasedAt { get; set; }
+
+    /// <summary>Set when this person puts away the first-run setup or welcome card on Record work.</summary>
+    public DateTimeOffset? WelcomeCardDismissedAt { get; set; }
 }

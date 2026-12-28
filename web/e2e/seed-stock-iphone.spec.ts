@@ -239,7 +239,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Seed store" }).click();
 
-  await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seed store" })).toBeVisible();
   const stockList = page.locator(".stock-card");
   await expect(stockList.getByText("Tomato 'Moneymaker'")).toBeVisible();
   await expect(stockList.getByText("Needs a passport")).toBeVisible();
@@ -251,9 +251,7 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
     page.getByText("2 packets left", { exact: true }).last(),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Link to a purchase invoice" })
-    .click();
+  await page.getByRole("button", { name: "Say where it came from" }).click();
   const invoice = page.getByRole("button", { name: /INV-123/ });
   await invoice.click();
   await expectSelectedHoverContrast(invoice);
@@ -264,8 +262,21 @@ test("seed stock purchase check, passport recording and sowing drawdown work at 
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Record received passport" }).click();
+  await expect(
+    page.getByText(
+      "Tick the box above to confirm you copied this from the supplier's plant passport label before saving.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save passport" }),
+  ).toBeDisabled();
+  await page.getByLabel("Part B (supplier registration)").fill("UK-12345");
+  await page.getByLabel("Part D (country of origin)").fill("GB");
+  await page
+    .getByLabel("I copied this from the supplier's plant passport label.")
+    .check();
   await page.getByRole("button", { name: "Save passport" }).click();
-  await expect(page.getByText("Passport held")).toBeVisible();
+  await expect(page.getByText("Passport kept on file")).toBeVisible();
 
   await page.getByRole("button", { name: "Sow from this" }).click();
   await expect(page.getByRole("heading", { name: "How many?" })).toBeVisible();
@@ -613,7 +624,7 @@ test("enriched desktop seed stock list renders plant thumbnails, calm unmatched 
     .getByRole("button", { name: "Seed store", exact: true })
     .click();
 
-  await expect(page.getByRole("heading", { name: "Seed stock" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seed store" })).toBeVisible();
   const table = page.locator(".stock-grid").first();
   await expect(table).toBeVisible();
 
@@ -662,7 +673,7 @@ test("enriched desktop seed stock list renders plant thumbnails, calm unmatched 
 
   // Open lifecycle directly from the desktop list row.
   await tomatoRow.getByRole("button", { name: "More", exact: true }).click();
-  await tomatoRow.getByRole("button", { name: "Open lifecycle" }).click();
+  await tomatoRow.getByRole("button", { name: "See history" }).click();
   await expect(
     page.getByRole("list", { name: "Crop lifecycle timeline" }),
   ).toBeVisible();
@@ -679,7 +690,9 @@ test("enriched desktop seed stock list renders plant thumbnails, calm unmatched 
     page.getByRole("heading", { name: "Tomato 'Moneymaker'" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Back to plants" }),
+    page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Plants" }),
   ).toBeVisible();
 
   // Return to Seed store and start a batch prefilled from stock.
@@ -693,4 +706,271 @@ test("enriched desktop seed stock list renders plant thumbnails, calm unmatched 
   await expect(
     page.getByRole("button", { name: "Half", exact: true }),
   ).toBeVisible();
+});
+
+test("set-aside seed stock hides link and cost buttons while manually discarded stock keeps them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const setAsideId = "00000000-0000-0000-0000-000000000901";
+  const manualDiscardId = "00000000-0000-0000-0000-000000000902";
+  const base = {
+    plantId: null,
+    plantName: null,
+    botanicalName: null,
+    purchaseId: "00000000-0000-0000-0000-000000000910",
+    purchaseLineId: "00000000-0000-0000-0000-000000000911",
+    supplierId: null,
+    supplierName: "Meadowbank Seeds",
+    locationId: null,
+    locationName: null,
+    unit: "Packets",
+    initialAmount: 1,
+    remainingAmount: 0,
+    usedAmount: 0,
+    remainingUncertain: false,
+    status: "Discarded",
+    batchCount: 0,
+    unitLocked: false,
+    seedsPerPacket: null,
+    packetSays: null,
+    sourceReference: null,
+    sowBy: null,
+    originCountry: "GB",
+    supplierDocumentRef: "INV-900",
+    notes: null,
+    financialVoided: true,
+    passportRequirement: "NotRequired",
+    hasValidPassport: false,
+    netCost: null,
+    vat: null,
+    costAnswer: null,
+    acquiredOn: null,
+    createdAt: "2026-12-01T09:00:00Z",
+    isClosed: true,
+    balanceConfirmed: false,
+    ownSavedSeed: false,
+  };
+  const setAsideStock = {
+    ...base,
+    id: setAsideId,
+    description: "Set Aside Tomato Seed",
+    setAside: true,
+  };
+  const manualStock = {
+    ...base,
+    id: manualDiscardId,
+    description: "Manually Discarded Basil Seed",
+    setAside: false,
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/account/me") {
+      return route.fulfill({
+        json: {
+          id: "owner-1",
+          name: "Sam",
+          isOwner: true,
+          isTeam: false,
+          pictureAt: null,
+        },
+      });
+    }
+    if (path === "/api/bench/people") return route.fulfill({ json: null });
+    if (path === "/api/settings/features") {
+      return route.fulfill({
+        json: ["Purchases", "Costs"].map((feature) => ({ feature, on: true })),
+      });
+    }
+    if (path === "/api/backups/status")
+      return route.fulfill({ json: { known: true, healthy: true } });
+    if (path === "/api/seed-stock") {
+      return route.fulfill({
+        json:
+          url.searchParams.get("includeFinished") === "true"
+            ? [setAsideStock, manualStock]
+            : [],
+      });
+    }
+    if (path === `/api/seed-stock/${setAsideId}`) {
+      return route.fulfill({
+        json: {
+          item: setAsideStock,
+          batches: [],
+          adjustments: [],
+          passports: [],
+        },
+      });
+    }
+    if (path === `/api/seed-stock/${manualDiscardId}`) {
+      return route.fulfill({
+        json: {
+          item: manualStock,
+          batches: [],
+          adjustments: [],
+          passports: [],
+        },
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Seed store", exact: true }).click();
+  const seedFilters = page.getByRole("button", { name: /^Filters/ });
+  await expect(seedFilters).toBeVisible();
+  await seedFilters.click();
+  await page.getByRole("button", { name: /^Finished/ }).click();
+
+  // Set-aside lot: shows the set-aside explanation, hides Link and Set cost.
+  const setAsideCard = page.locator(".stock-card", {
+    hasText: "Set Aside Tomato Seed",
+  });
+  await setAsideCard.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Open details" }).click();
+  await expect(
+    page.getByText(
+      "The linked supplier invoice was changed or voided, so this unused seed was taken out of stock.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Say where it came from" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Set cost" })).toHaveCount(0);
+
+  // Manually discarded lot: does NOT say taken out of stock because of a purchase change, keeps Link and Set cost.
+  await page.getByRole("button", { name: "Back to Seed store" }).click();
+  await expect(seedFilters).toBeVisible();
+  await seedFilters.click();
+  await page.getByRole("button", { name: /^Finished/ }).click();
+  const manualCard = page.locator(".stock-card", {
+    hasText: "Manually Discarded Basil Seed",
+  });
+  await manualCard.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Open details" }).click();
+  await expect(page.getByText("taken out of stock")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Say where it came from" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set cost" })).toBeVisible();
+});
+
+test("on a phone Open lifecycle matches the width of adjacent action buttons in seed details", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stockId = "00000000-0000-0000-0000-000000000811";
+  const stock = {
+    id: stockId,
+    plantId: null,
+    plantName: null,
+    botanicalName: null,
+    description: "Removed Tomato Seed",
+    purchaseId: "00000000-0000-0000-0000-000000000812",
+    purchaseLineId: "00000000-0000-0000-0000-000000000813",
+    supplierId: "00000000-0000-0000-0000-000000000814",
+    supplierName: "Moles Seeds",
+    locationId: null,
+    locationName: null,
+    unit: "Packets",
+    initialAmount: 1,
+    remainingAmount: 0,
+    usedAmount: 0,
+    remainingUncertain: false,
+    status: "Discarded",
+    batchCount: 0,
+    unitLocked: false,
+    seedsPerPacket: null,
+    packetSays: null,
+    sourceReference: null,
+    sowBy: null,
+    originCountry: "GB",
+    supplierDocumentRef: "INV-811",
+    notes: null,
+    financialVoided: true,
+    setAside: true,
+    ownSavedSeed: false,
+    passportRequirement: "NotRequired",
+    hasValidPassport: false,
+    netCost: 3.5,
+    vat: 0,
+    costAnswer: null,
+    acquiredOn: "2026-12-01",
+    createdAt: "2026-12-01T09:00:00Z",
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/account/me") {
+      return route.fulfill({
+        json: {
+          id: "owner-1",
+          name: "Sam",
+          isOwner: true,
+          isTeam: false,
+          pictureAt: null,
+        },
+      });
+    }
+    if (path === "/api/bench/people") return route.fulfill({ json: null });
+    if (path === "/api/assistant/status") {
+      return route.fulfill({
+        json: { canAsk: false, setUp: false, readsImages: false, spent: null },
+      });
+    }
+    if (path === "/api/settings/features") {
+      return route.fulfill({
+        json: ["Purchases", "Costs"].map((feature) => ({ feature, on: true })),
+      });
+    }
+    if (path === "/api/backups/status") {
+      return route.fulfill({ json: { known: true, healthy: true } });
+    }
+    if (path === "/api/seed-stock") {
+      return route.fulfill({
+        json: url.searchParams.get("includeFinished") === "true" ? [stock] : [],
+      });
+    }
+    if (path === `/api/seed-stock/${stockId}`) {
+      return route.fulfill({
+        json: { item: stock, batches: [], adjustments: [], passports: [] },
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Seed store", exact: true }).click();
+  const seedFilters = page.getByRole("button", { name: /^Filters/ });
+  await expect(seedFilters).toBeVisible();
+  await seedFilters.click();
+  await page.getByRole("button", { name: /^Finished/ }).click();
+  const card = page.locator(".stock-card", { hasText: "Removed Tomato Seed" });
+  await card.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Open details" }).click();
+
+  const editBtn = page.getByRole("button", { name: "Edit details" });
+  const lifecycleBtn = page.getByRole("button", { name: "See history" });
+  const purchaseBtn = page.getByRole("button", {
+    name: "Open supplier invoice",
+  });
+  await expect(editBtn).toBeVisible();
+  await expect(lifecycleBtn).toBeVisible();
+  await expect(purchaseBtn).toBeVisible();
+
+  const editBox = await editBtn.boundingBox();
+  const lifecycleBox = await lifecycleBtn.boundingBox();
+  const purchaseBox = await purchaseBtn.boundingBox();
+  expect(editBox).not.toBeNull();
+  expect(lifecycleBox).not.toBeNull();
+  expect(purchaseBox).not.toBeNull();
+  expect(Math.abs(lifecycleBox!.width - editBox!.width)).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs(lifecycleBox!.width - purchaseBox!.width),
+  ).toBeLessThanOrEqual(2);
 });

@@ -81,6 +81,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/confirm-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
+                };
+                /** @description Locked */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{id}/picture": {
         parameters: {
             query?: never;
@@ -239,7 +306,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -391,7 +460,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    size?: components["schemas"]["PictureSize"];
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -1384,6 +1455,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/production/bench-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BenchCounts"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/consumables": {
         parameters: {
             query?: never;
@@ -1643,6 +1749,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batches/{id}/missing-passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MissingPassportRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seed-stock/{id}/missing-passport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MissingPassportRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trace": {
         parameters: {
             query?: never;
@@ -1791,6 +1993,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/where-we-stand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WhereWeStandReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/compliance-declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDeclarationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceDeclarationItem"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff-home-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StaffHomeHealth"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/email": {
         parameters: {
             query?: never;
@@ -1845,6 +2163,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["EmailActionProblem"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
                     };
                 };
             };
@@ -2395,12 +2722,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SetupRefused"];
+                    };
                 };
             };
         };
@@ -2432,12 +2761,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SetupRefused"];
+                    };
                 };
             };
         };
@@ -2469,12 +2800,30 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordRefused"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupRefused"];
+                    };
                 };
             };
         };
@@ -2587,6 +2936,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/me": {
         parameters: {
             query?: never;
@@ -2678,6 +3067,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
                 };
             };
         };
@@ -2823,8 +3221,29 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Locked */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2963,8 +3382,40 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordRefused"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
+                };
+                /** @description Locked */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3275,6 +3726,15 @@ export interface paths {
                         "application/json": components["schemas"]["SaveRefused"];
                     };
                 };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
+                };
             };
         };
         post?: never;
@@ -3332,6 +3792,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["StaffCreated"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordRefused"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
                     };
                 };
             };
@@ -3405,12 +3883,30 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordRefused"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
                 };
             };
         };
@@ -3440,12 +3936,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
                 };
             };
         };
@@ -3528,6 +4026,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
                 };
                 /** @description Not Found */
                 404: {
@@ -3647,6 +4154,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/{id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EraseStaffResult"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerChangeRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/sign-in-settings": {
         parameters: {
             query?: never;
@@ -3687,12 +4256,21 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CredentialCheckRefused"];
+                    };
                 };
             };
         };
@@ -3733,6 +4311,52 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["QrCode"];
                     };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InviteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InviteDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3838,8 +4462,24 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordRefused"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4248,8 +4888,22 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Locked */
+                423: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6234,6 +6888,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/containers/{id}/plant-health/apha-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AphaReportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRecorded"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRecorded"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/containers/{id}/sold": {
         parameters: {
             query?: never;
@@ -6305,6 +7018,7 @@ export interface paths {
                 query?: {
                     limit?: number | string;
                     everyone?: boolean;
+                    skip?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -6384,6 +7098,80 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treatments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TreatmentRecord"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treatments/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8361,8 +9149,86 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FeatureRefused"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/getting-started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
                 /** @description OK */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GettingStartedStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/getting-started/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8370,7 +9236,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9421,6 +10286,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportPrintRefused"];
+                    };
+                };
             };
         };
         put?: never;
@@ -9597,6 +10471,15 @@ export interface paths {
                         "application/json": components["schemas"]["PassportCreated"];
                     };
                 };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedPassportRefused"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -9696,6 +10579,47 @@ export interface paths {
                         "application/json": components["schemas"]["PassportIssued"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passports/{id}/not-used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidPassportRequest"];
+                };
+            };
+            responses: {
                 /** @description Conflict */
                 409: {
                     headers: {
@@ -10010,6 +10934,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/consignments/{id}/sent-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeSentOnRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consignments/{id}/late-passport-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LatePassportActionRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consignments/{id}/not-sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["NotSentRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/consignments/{id}/packages/{packageId}/passport-draft": {
         parameters: {
             query?: never;
@@ -10072,6 +11119,48 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PackagePassportRequest"];
+                };
+            };
+            responses: {
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PassportRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/consignments/{id}/packages/{packageId}/passport/not-used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    packageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidPassportRequest"];
                 };
             };
             responses: {
@@ -11371,7 +12460,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -11488,7 +12580,42 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerDeleteRefused"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -11877,6 +13004,19 @@ export interface components {
             hasTune: boolean;
             tuneOn: boolean;
         };
+        ActiveHoldSummary: {
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+            place: null | string;
+            /** Format: date-time */
+            startedAt: string;
+            findings: null | string;
+            /** Format: int32 */
+            relatedTrayCount: number | string;
+            /** Format: date */
+            aphaReportedOn: null | string;
+        };
         AddOwnPasskeyRequest: {
             credential: components["schemas"]["JsonElement"];
         };
@@ -11955,6 +13095,26 @@ export interface components {
             changed: boolean;
             first: boolean;
             reachesBack: boolean;
+        };
+        AphaReportRequest: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            holdId: string;
+            reportedBy: string;
+            /** Format: date */
+            reportedOn: string;
+            reference?: null | string;
+            notes?: null | string;
+        };
+        AphaReportSummary: {
+            reportedBy: string;
+            /** Format: date */
+            reportedOn: string;
+            reference: null | string;
+            notes: null | string;
+            /** Format: date-time */
+            recordedAt: string;
         };
         ApiTokenCreatedResponse: {
             /** Format: uuid */
@@ -12161,6 +13321,8 @@ export interface components {
             /** @default false */
             seedStockRemainingUncertain: boolean;
             purpose?: components["schemas"]["BatchPurpose"];
+            /** @default false */
+            startDateUnknown: boolean;
         };
         BatchLinkResult: {
             /** Format: uuid */
@@ -12221,7 +13383,7 @@ export interface components {
             packetShare: null | components["schemas"]["PacketShare"];
             packetSays: null | string;
             /** Format: date-time */
-            startedAt: string;
+            startedAt: null | string;
             supplier: null | components["schemas"]["TraceSupplier"];
             purchase: null | components["schemas"]["TracePurchase"];
             parent: null | components["schemas"]["TraceBatchLink"];
@@ -12235,18 +13397,59 @@ export interface components {
             totals: components["schemas"]["TraceTotals"];
             purpose?: components["schemas"]["BatchPurpose"];
             descendants?: null | components["schemas"]["TraceDescendant"][];
+            phytosanitaryCertificateNumber?: null | string;
+            /** Format: date */
+            phytosanitaryCertificateDate?: null | string;
+            /** Format: date */
+            supplierPassportAskedOn?: null | string;
+            supplierPassportAskedNote?: null | string;
+            /** @default false */
+            startDateUnknown: boolean;
+            deliveries?: null | components["schemas"]["OnwardRecipient"][];
+            certificateChanges?: null | components["schemas"]["CertificateChange"][];
+        };
+        BenchCounts: {
+            /** Format: int32 */
+            buyingWaitingCount: number | string;
+            /** Format: int32 */
+            loggedInvoiceCount: number | string;
+            /** Format: int32 */
+            seedStoreCount: number | string;
+            /** Format: int32 */
+            uncertainSeedCount: number | string;
+            /** Format: int32 */
+            growingTrayCount: number | string;
+            /** Format: int32 */
+            readyTrayCount: number | string;
         };
         BenchSignInRequest: {
             /** Format: uuid */
             userId: string;
-            pin: string;
+            pin: null | string;
         };
         /** @enum {unknown} */
         CataloguePhotoEntry: "PotSize" | "Location";
+        CertificateChange: {
+            previousNumber: null | string;
+            /** Format: date */
+            previousDate: null | string;
+            newNumber: null | string;
+            /** Format: date */
+            newDate: null | string;
+            reason: null | string;
+            /** Format: date-time */
+            changedAt: string;
+            changedBy: null | string;
+        };
         ChangePlaceKindRequest: {
             kind: components["schemas"]["LocationKind"];
             /** Format: uuid */
             parentId: null | string;
+        };
+        ChangeSentOnRequest: {
+            /** Format: date */
+            sentOn: string;
+            reason?: null | string;
         };
         ClearRecordsRequest: {
             confirmation: null | string;
@@ -12281,6 +13484,14 @@ export interface components {
             /** Format: double */
             humidity: null | number | string;
         };
+        ComingUpItem: {
+            /** Format: date */
+            date: string;
+            title: string;
+            basis: string;
+            detail: string;
+            target: string;
+        };
         CompleteInviteRequest: {
             /** Format: uuid */
             userId: string;
@@ -12292,6 +13503,19 @@ export interface components {
             userId: string;
             token: string;
             password: string;
+        };
+        ComplianceDeclarationItem: {
+            key: string;
+            title: string;
+            description: string;
+            /** Format: date */
+            confirmedOn: null | string;
+            confirmedBy: null | string;
+            note: null | string;
+            confirmedThisYear: boolean;
+        };
+        ConfirmPasswordRequest: {
+            password: null | string;
         };
         ConfirmSeedBalanceRequest: {
             /** Format: uuid */
@@ -12332,6 +13556,17 @@ export interface components {
             /** @default false */
             overTenMiles: boolean;
             recipientWarning?: null | string;
+            /** Format: date */
+            latePassportActionDate?: null | string;
+            latePassportActionNote?: null | string;
+            latePassportRecordedBy?: null | string;
+            /** Format: date-time */
+            latePassportRecordedAt?: null | string;
+            /** Format: date-time */
+            notSentAt?: null | string;
+            notSentBy?: null | string;
+            notSentReason?: null | string;
+            sentOnChanges?: null | components["schemas"]["DateChange"][];
         };
         /** @enum {unknown} */
         ConsignmentKind: "TradeSale" | "DistanceSale" | "InPerson" | "OwnSite";
@@ -12375,6 +13610,10 @@ export interface components {
             packagesPassported: number | string;
             /** @default false */
             overTenMiles: boolean;
+            /** Format: date */
+            latePassportActionDate?: null | string;
+            /** Format: date-time */
+            notSentAt?: null | string;
         };
         ContainerCreated: {
             /** Format: uuid */
@@ -12408,6 +13647,9 @@ export interface components {
             costMissing: boolean;
             sownOriginally?: null | components["schemas"]["SeedSown"];
             purpose?: components["schemas"]["BatchPurpose"];
+            botanicalName?: null | string;
+            /** @default false */
+            missingReceivedPassport: boolean;
         };
         ContainerResponse: {
             /** Format: uuid */
@@ -12559,6 +13801,10 @@ export interface components {
             name: null | string;
             canWrite: boolean;
         };
+        CredentialCheckRefused: {
+            problem: string;
+            hasPassword: boolean;
+        };
         Credited: {
             text: string;
             source: string;
@@ -12578,6 +13824,9 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        CustomerDeleteRefused: {
+            problem: string;
+        };
         CustomerRequest: {
             name: string;
             address: null | string;
@@ -12594,6 +13843,18 @@ export interface components {
             phone: null | string;
             vatNumber: null | string;
             archived: boolean;
+            /** @default false */
+            canDelete: boolean;
+        };
+        DateChange: {
+            /** Format: date */
+            before: string;
+            /** Format: date */
+            after: string;
+            /** Format: date-time */
+            changedAt: string;
+            changedBy: null | string;
+            reason: null | string;
         };
         DemoStatus: {
             available: boolean;
@@ -12737,6 +13998,11 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        EraseStaffResult: {
+            nameKeptForPassports: boolean;
+            /** Format: int32 */
+            conversationsRemoved: number | string;
+        };
         /** @enum {unknown} */
         EventType: "Sown" | "Received" | "CuttingsTaken" | "Germinated" | "PrickedOut" | "PottedOn" | "Moved" | "Lost" | "Split" | "Treated" | "Examined" | "Sold" | "StockCounted" | "Corrected" | "Note" | "Ready";
         ExternalSignInOptions: {
@@ -12761,6 +14027,9 @@ export interface components {
         };
         FeatureChange: {
             on: boolean;
+        };
+        FeatureRefused: {
+            problem: string;
         };
         FeatureState: {
             feature: components["schemas"]["NurseryFeature"];
@@ -12794,6 +14063,23 @@ export interface components {
             /** @default false */
             onlyIfSown: boolean;
         };
+        GettingStartedStatus: {
+            dismissed: boolean;
+            steps: null | components["schemas"]["GettingStartedSteps"];
+        };
+        GettingStartedSteps: {
+            nurseryDetailsDone: boolean;
+            passportsDecided: boolean;
+            placesDone: boolean;
+            potSizesDone: boolean;
+            stockStarted: boolean;
+            firstBatchDone: boolean;
+            nurseryName: null | string;
+            address: null | string;
+            registrationNumber: null | string;
+            passportsOn: boolean;
+            sellsTradeOrDistance: null | boolean;
+        };
         GroupFigures: {
             name: string;
             /** Format: int32 */
@@ -12806,6 +14092,11 @@ export interface components {
             survivalRate: null | number | string;
             /** @default false */
             germinationApproximate: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            adjusted: number | string;
         };
         GroupMoney: {
             name: string;
@@ -12816,6 +14107,13 @@ export interface components {
         };
         HealthResponse: {
             status: string;
+        };
+        HeldTraySummary: {
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+            place: null | string;
+            isOrigin: boolean;
         };
         HistoryEntry: {
             /** Format: uuid */
@@ -12899,6 +14197,10 @@ export interface components {
             count: number | string;
             where: string;
             items: components["schemas"]["InspectionCheckItem"][];
+            /** @default GoodPractice */
+            basis: string;
+            why?: null | string;
+            sourceUrl?: null | string;
         };
         InspectionCheckItem: {
             label: string;
@@ -12920,9 +14222,21 @@ export interface components {
             /** Format: date */
             authorisationRenewsOn: null | string;
             checks: components["schemas"]["InspectionCheck"][];
+            passportsOn: boolean;
+        };
+        InspectorInstruction: {
+            who: string;
+            /** Format: date */
+            instructedOn: string;
+            note: string;
         };
         InviteCreated: {
             token: string;
+        };
+        InviteDetails: {
+            inviteeName: string;
+            nurseryName: null | string;
+            inviterName: null | string;
         };
         InviteRequest: {
             /** Format: uuid */
@@ -12995,6 +14309,8 @@ export interface components {
             lines: components["schemas"]["InvoiceLineRequest"][];
             /** Format: uuid */
             id?: null | string;
+            /** Format: date */
+            suppliedOn?: null | string;
         };
         InvoiceSummary: {
             /** Format: uuid */
@@ -13053,6 +14369,10 @@ export interface components {
             /** @default false */
             authorisationNeedsConfirmation: boolean;
             authorisationWarning?: null | string;
+            /** @default false */
+            missingReceivedPassportNeedsConfirmation: boolean;
+            missingReceivedPassportWarning?: null | string;
+            pestFreeAreaWarning?: null | string;
         };
         IssuePassportRequest: {
             /** Format: uuid */
@@ -13073,6 +14393,8 @@ export interface components {
             activeGrowthConfirmed: boolean;
             /** @default false */
             authorisationConfirmed: boolean;
+            /** @default false */
+            missingReceivedPassportConfirmed: boolean;
         };
         IssueRefused: {
             problem: string;
@@ -13095,6 +14417,12 @@ export interface components {
             firstDue: string;
             /** Format: uuid */
             locationId: null | string;
+            /** Format: int32 */
+            yearlyMonth?: null | number | string;
+            /** Format: int32 */
+            yearlyDay?: null | number | string;
+            /** @default false */
+            ownerOnly: boolean;
         };
         JobSummary: {
             /** Format: uuid */
@@ -13114,6 +14442,12 @@ export interface components {
             due: boolean;
             /** Format: int32 */
             daysLate: number | string;
+            /** Format: int32 */
+            yearlyMonth?: null | number | string;
+            /** Format: int32 */
+            yearlyDay?: null | number | string;
+            /** @default false */
+            ownerOnly: boolean;
         };
         JsonElement: unknown;
         KindTotals: {
@@ -13281,6 +14615,11 @@ export interface components {
             fieldOrder?: null | string[];
             isSensible?: boolean;
         };
+        LatePassportActionRequest: {
+            /** Format: date */
+            actionDate: string;
+            note: string;
+        };
         LifecycleBatch: {
             /** Format: uuid */
             batchId: string;
@@ -13290,7 +14629,7 @@ export interface components {
             plantName: string;
             source: components["schemas"]["BatchSource"];
             /** Format: date-time */
-            startedAt: string;
+            startedAt: null | string;
             /** Format: double */
             seedStockUsed: null | number | string;
             originCountry: string;
@@ -13315,6 +14654,8 @@ export interface components {
             /** Format: int32 */
             sownQuantity?: null | number | string;
             purpose?: components["schemas"]["BatchPurpose"];
+            /** @default false */
+            startDateUnknown: boolean;
         };
         LifecycleBranchChip: {
             /** Format: uuid */
@@ -13426,7 +14767,7 @@ export interface components {
             traceabilityCodes: string[];
             containerLabels: string[];
             /** Format: date-time */
-            startedAt: string;
+            startedAt: null | string;
             /** Format: date-time */
             latestActivityAt: string;
             /** @default false */
@@ -13443,6 +14784,8 @@ export interface components {
             places?: null | components["schemas"]["LifecyclePlace"][];
             /** @default false */
             onPlantHealthHold: boolean;
+            /** @default false */
+            startDateUnknown: boolean;
         };
         LifecycleTimelineItem: {
             id: string;
@@ -13664,6 +15007,15 @@ export interface components {
             /** @default true */
             canLinkSource: boolean;
         };
+        MissingPassportRequest: {
+            action: string;
+            /** Format: date */
+            askedOn?: null | string;
+            note?: null | string;
+            certificateNumber?: null | string;
+            /** Format: date */
+            certificateDate?: null | string;
+        };
         ModelChoice: {
             id: string;
             name: string;
@@ -13721,6 +15073,18 @@ export interface components {
             notForNurseryLeftOutNet: number | string;
             /** @default false */
             countsNotForNursery: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            rolling12MonthsIncome: number | string;
+            /** @default None */
+            vatThresholdLevel: string;
+            taxYearMonths?: null | components["schemas"]["MonthFigures"][];
+            /** Format: date */
+            taxYearStart?: null | string;
+            /** Format: date */
+            taxYearEnd?: null | string;
         };
         MoneyTotals: {
             taken: components["schemas"]["MoneyPair"];
@@ -13753,7 +15117,7 @@ export interface components {
             /** Format: int32 */
             round: number | string;
             /** Format: date-time */
-            startedAt: string;
+            startedAt: null | string;
         };
         MotherDetails: {
             /** Format: uuid */
@@ -13801,6 +15165,7 @@ export interface components {
             occurredAt: string;
             /** Format: uuid */
             locationId: string;
+            inspectorInstruction?: null | components["schemas"]["InspectorInstruction"];
         };
         NameRequest: {
             name: string;
@@ -13819,6 +15184,9 @@ export interface components {
         NotKnownRequest: {
             batchIds: null | string[];
         };
+        NotSentRequest: {
+            reason?: null | string;
+        };
         NurseryDetails: {
             name: null | string;
             address: null | string;
@@ -13836,9 +15204,35 @@ export interface components {
             /** @default false */
             setsRenewal: boolean;
             countNotForNurserySpending?: null | boolean;
+            /** @default false */
+            clearRegistrationNumber: boolean;
+            paymentDetails?: null | string;
+            passportAuthorisationStatus?: null | string;
+            /** @default false */
+            setsAuthorisationStatus: boolean;
+            sellsTradeOrDistance?: null | boolean;
+            /** @default false */
+            setsTradeOrDistance: boolean;
         };
         /** @enum {unknown} */
         NurseryFeature: "Climate" | "PlacesMap" | "Passports" | "MotherPlants" | "Jobs" | "Invoices" | "Purchases" | "BatchPhotos" | "BenchStations" | "Assistant" | "Costs" | "TraySales";
+        OnwardRecipient: {
+            /** Format: date */
+            date: string;
+            recipient: string;
+            /** Format: int32 */
+            quantity: number | string;
+            reference: string;
+            /** @default false */
+            credited: boolean;
+            /** Format: int32 */
+            consignmentNumber?: null | number | string;
+            /** @default false */
+            withoutPassport: boolean;
+            billedTo?: null | string;
+            passportCodes?: null | string[];
+            invoiceNumbers?: null | (number | string)[];
+        };
         OtherSizeCreated: {
             /** Format: uuid */
             eventId: string;
@@ -13879,6 +15273,7 @@ export interface components {
             number: number | string;
             lines: components["schemas"]["PackageLineDetails"][];
             passport: null | components["schemas"]["PackagePassport"];
+            voidedPassports?: null | components["schemas"]["VoidedPackagePassport"][];
         };
         PackageLineDetails: {
             /** Format: uuid */
@@ -13908,6 +15303,12 @@ export interface components {
             authorisationNeedsConfirmation: boolean;
             authorisationWarning?: null | string;
             recipientWarning?: null | string;
+            /** @default false */
+            missingReceivedPassportNeedsConfirmation: boolean;
+            missingReceivedPassportWarning?: null | string;
+            pestFreeAreaWarning?: null | string;
+            /** @default false */
+            needsNurseryDetails: boolean;
         };
         PackagePassportLine: {
             partA: string;
@@ -13925,6 +15326,8 @@ export interface components {
             previewFingerprint?: null | string;
             /** @default false */
             authorisationConfirmed: boolean;
+            /** @default false */
+            missingReceivedPassportConfirmed: boolean;
         };
         PackageRequest: {
             lines: components["schemas"]["ConsignmentLineRequest"][];
@@ -13980,6 +15383,10 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        PassportPrintRefused: {
+            problem: string;
+            message: string;
+        };
         PassportRefused: {
             problem: string;
         };
@@ -13992,6 +15399,8 @@ export interface components {
             issued: components["schemas"]["RegisterIssued"][];
             received: components["schemas"]["RegisterReceived"][];
             examinations: components["schemas"]["RegisterExamination"][];
+            phytosanitaryCertificates: null | components["schemas"]["RegisterPhytosanitaryCertificate"][];
+            certificateChanges: components["schemas"]["RegisterCertificateChange"][];
         };
         PassportRequest: {
             /** Format: uuid */
@@ -14007,6 +15416,8 @@ export interface components {
             partE: null | string;
             /** Format: uuid */
             seedStockId?: null | string;
+            /** @default false */
+            copiedFromLabelConfirmed: boolean;
         };
         PassportResponse: {
             /** Format: uuid */
@@ -14045,11 +15456,32 @@ export interface components {
             /** Format: date */
             issuedOn: string;
             issuedBy: null | string;
+            /** Format: date */
+            voidedOn?: null | string;
+            voidReason?: null | string;
+        };
+        PasswordRefused: {
+            problem: string;
+            detail: string;
         };
         PasswordSignInRequest: {
             /** Format: uuid */
-            userId: string;
-            password: string;
+            userId: null | string;
+            password: null | string;
+            name?: null | string;
+        };
+        PastGapItem: {
+            /** Format: uuid */
+            consignmentId: string;
+            /** Format: int32 */
+            number: number | string;
+            sentTo: string;
+            /** Format: date */
+            sentOn: string;
+            /** Format: date */
+            actionDate: string;
+            actionNote: string;
+            recordedBy: null | string;
         };
         PerPlant: {
             /** Format: int32 */
@@ -14191,6 +15623,16 @@ export interface components {
             survivalRate: null | number | string;
             /** @default false */
             germinationApproximate: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sold: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            growingNow: number | string;
         };
         PlantFromSpecies: {
             /** Format: uuid */
@@ -14220,11 +15662,22 @@ export interface components {
             findings: null | string;
             /** Format: uuid */
             holdId?: null | string;
+            releaseKind?: null | string;
         };
         PlantHealthStatus: {
             onHold: boolean;
             /** Format: uuid */
             releaseHoldId: null | string;
+            /** Format: uuid */
+            originContainerId?: null | string;
+            originTrayCode?: null | string;
+            /** Format: date-time */
+            holdStartedAt?: null | string;
+            holdFindings?: null | string;
+            relatedTrays?: null | components["schemas"]["HeldTraySummary"][];
+            onwardRecipients?: null | components["schemas"]["OnwardRecipient"][];
+            aphaReport?: null | components["schemas"]["AphaReportSummary"];
+            ownerName?: null | string;
         };
         PlantMatch: {
             /** Format: uuid */
@@ -14497,6 +15950,7 @@ export interface components {
         };
         PrintProblem: {
             problem: string;
+            message?: null | string;
         };
         PrintRequest: {
             kind: components["schemas"]["LabelKind"];
@@ -14603,6 +16057,10 @@ export interface components {
             shared: boolean;
             equally: boolean;
             share: components["schemas"]["MoneyPair"];
+            /** @default false */
+            otherBatches: boolean;
+            /** @default false */
+            seedRemaining: boolean;
         };
         PutAwayRefused: {
             problem: string;
@@ -14640,6 +16098,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             contentType: string;
+        };
+        ReceivedPassportRefused: {
+            problem: string;
+            message: string;
         };
         /** @enum {unknown} */
         ReceivedPassportStatus: "Held" | "UsedUp" | "NoLongerValid";
@@ -14685,9 +16147,12 @@ export interface components {
             /** Format: uuid */
             supplierId: null | string;
             originCountry: string;
+            purpose: components["schemas"]["BatchPurpose"];
             /** Format: uuid */
             motherPlantId?: null | string;
             motherPlant?: null | string;
+            /** Format: uuid */
+            seedStockId?: null | string;
         };
         RecordInput: {
             /** Format: uuid */
@@ -14701,6 +16166,23 @@ export interface components {
             /** @default true */
             estimated: boolean;
         };
+        RegisterCertificateChange: {
+            previousNumber: string;
+            /** Format: date */
+            previousDate: null | string;
+            newNumber: null | string;
+            /** Format: date */
+            newDate: null | string;
+            reason: null | string;
+            /** Format: date-time */
+            changedAt: string;
+            changedBy: string;
+            /** Format: uuid */
+            batchId: null | string;
+            batchCode: string;
+            plantName: string;
+            supplier: null | string;
+        };
         RegisterExamination: {
             /** Format: uuid */
             id: string;
@@ -14711,12 +16193,16 @@ export interface components {
             examinedBy: string;
             findings: string;
             forPassport: boolean;
+            /** @default Routine */
+            kind: string;
         };
         RegisterIssued: {
             /** Format: uuid */
             id: string;
             /** Format: date */
             issuedOn: string;
+            /** Format: date */
+            sentOn: string;
             issuedTo: string;
             /** Format: int32 */
             quantity: number | string;
@@ -14742,12 +16228,29 @@ export interface components {
             issuedBy: string;
             boughtFrom: null | string;
             supplierPassportCodes: null | string;
+            /** Format: date */
+            voidedOn: null | string;
+            voidReason: null | string;
+            voidedBy: null | string;
+            sentOnChanges: components["schemas"]["DateChange"][];
         };
         RegisterOperator: {
             nurseryName: null | string;
             registrationNumber: null | string;
             /** Format: date */
             authorisationRenewsOn: null | string;
+            passportAuthorisationStatus?: null | string;
+        };
+        RegisterPhytosanitaryCertificate: {
+            /** Format: date */
+            certificateDate: string;
+            certificateNumber: string;
+            supplier: null | string;
+            /** Format: uuid */
+            batchId: null | string;
+            batchCode: string;
+            plantName: string;
+            originCountry: string;
         };
         RegisterReceived: {
             /** Format: uuid */
@@ -14856,6 +16359,9 @@ export interface components {
             suggestedBotanicalName?: null | string;
             /** @default false */
             xylellaHighRisk: boolean;
+            /** Format: date */
+            supplierPassportAskedOn?: null | string;
+            supplierPassportAskedNote?: null | string;
         };
         ResolveQueueResponse: {
             /** Format: int32 */
@@ -15003,6 +16509,7 @@ export interface components {
             batches: components["schemas"]["SeedStockBatchItem"][];
             adjustments: components["schemas"]["SeedStockAdjustmentItem"][];
             passports: components["schemas"]["SeedStockPassportItem"][];
+            certificateChanges: components["schemas"]["CertificateChange"][];
         };
         SeedStockPassportItem: {
             /** Format: uuid */
@@ -15082,6 +16589,14 @@ export interface components {
             /** Format: uuid */
             parentBatchId?: null | string;
             parentBatchCode?: null | string;
+            /** @default false */
+            setAside: boolean;
+            /** Format: date */
+            supplierPassportAskedOn?: null | string;
+            supplierPassportAskedNote?: null | string;
+            phytosanitaryCertificateNumber?: null | string;
+            /** Format: date */
+            phytosanitaryCertificateDate?: null | string;
             locationPath?: null | string;
             picture?: null | components["schemas"]["SeedPicture"];
         };
@@ -15134,7 +16649,7 @@ export interface components {
         };
         SetOwnPasswordRequest: {
             currentPassword: null | string;
-            newPassword: string;
+            newPassword: null | string;
         };
         SetOwnPinRequest: {
             pin: string;
@@ -15170,8 +16685,12 @@ export interface components {
             name: string;
             password: string;
         };
+        SetupRefused: {
+            problem: string;
+        };
         SetupStatus: {
             needsSetup: boolean;
+            setupCodeConfigured: boolean;
         };
         SheetLayout: {
             id: string;
@@ -15260,6 +16779,25 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        StaffDuePlace: {
+            name: string;
+            /** Format: int32 */
+            trayCount: number | string;
+        };
+        StaffHoldTray: {
+            /** Format: uuid */
+            containerId: string;
+            labelCode: string;
+            place: null | string;
+        };
+        StaffHomeHealth: {
+            /** Format: int32 */
+            duePlacesCount: number | string;
+            /** Format: int32 */
+            dueTraysCount: number | string;
+            duePlaces: components["schemas"]["StaffDuePlace"][];
+            activeHolds: components["schemas"]["StaffHoldTray"][];
+        };
         StaffMember: {
             /** Format: uuid */
             id: string;
@@ -15274,6 +16812,12 @@ export interface components {
             hasTune: boolean;
             /** Format: date-time */
             pictureAt: null | string;
+            /** @default false */
+            hasPassportRecords: boolean;
+            /** @default false */
+            detailsRemoved: boolean;
+            /** @default false */
+            nameReplaced: boolean;
         };
         StartBatchRequest: {
             /** Format: uuid */
@@ -15324,6 +16868,9 @@ export interface components {
             trays?: null | number | string;
             /** Format: int32 */
             cellsPerTray?: null | number | string;
+            startingStage?: null | components["schemas"]["ProductionStage"];
+            /** @default false */
+            startDateUnknown: boolean;
         };
         /** @enum {unknown} */
         StartedIn: "ThisYear" | "LastYear" | "All";
@@ -15546,6 +17093,9 @@ export interface components {
             partC: string;
             partD: string;
             originRule: string;
+            /** Format: date */
+            voidedOn?: null | string;
+            voidReason?: null | string;
         };
         TraceMatch: {
             /** Format: uuid */
@@ -15555,7 +17105,9 @@ export interface components {
             variety: null | string;
             source: components["schemas"]["BatchSource"];
             /** Format: date-time */
-            startedAt: string;
+            startedAt: null | string;
+            /** @default false */
+            startDateUnknown: boolean;
         };
         TraceMother: {
             /** Format: uuid */
@@ -15666,6 +17218,23 @@ export interface components {
             doses: string[];
             areas: string[];
         };
+        TreatmentRecord: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: date-time */
+            treatedAt: string;
+            trayCode: null | string;
+            crop: string;
+            product: string;
+            mappNumber: null | string;
+            dose: string;
+            area: string;
+            recordedBy: string;
+            inspectorWho?: null | string;
+            /** Format: date */
+            inspectorInstructedOn?: null | string;
+            inspectorNote?: null | string;
+        };
         TreatmentRequest: {
             /** Format: uuid */
             eventId: string;
@@ -15674,9 +17243,15 @@ export interface components {
             product: string;
             dose: string;
             area: string;
+            inspectorInstruction?: null | components["schemas"]["InspectorInstruction"];
+            mappNumber?: null | string;
         };
         TuneSwitch: {
             on: boolean;
+        };
+        UpdateDeclarationRequest: {
+            key: string;
+            note: null | string;
         };
         UpdateSeedStockRequest: {
             description: string;
@@ -15741,8 +17316,46 @@ export interface components {
             reduced: number | string;
             changes: components["schemas"]["VatRateHistory"][];
         };
+        VoidedPackagePassport: {
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            voidedOn: null | string;
+            voidReason: null | string;
+        };
+        VoidPassportRequest: {
+            reason: string;
+            /** Format: date */
+            date?: null | string;
+        };
         VoidRequest: {
             reason: null | string;
+        };
+        WhereWeStandItem: {
+            id: string;
+            kind: string;
+            sentence: string;
+            basis: string;
+            why: string;
+            ruleUrl: null | string;
+            target: string;
+            targetId: null | string;
+            actionLabel: string;
+        };
+        WhereWeStandReport: {
+            /** Format: date-time */
+            checkedAt: string;
+            nurseryName: null | string;
+            registrationNumber: null | string;
+            passportAuthorisationStatus: null | string;
+            /** Format: date */
+            authorisationRenewsOn: null | string;
+            needsDoingToday: components["schemas"]["WhereWeStandItem"][];
+            comingUp: components["schemas"]["ComingUpItem"][];
+            goodPractice: components["schemas"]["WhereWeStandItem"][];
+            declarations: components["schemas"]["ComplianceDeclarationItem"][];
+            pastGaps: components["schemas"]["PastGapItem"][];
+            activeHolds: components["schemas"]["ActiveHoldSummary"][];
         };
         WorkRecorded: {
             /** Format: uuid */

@@ -83,30 +83,9 @@ internal sealed class LabelPrinter(IConfiguration configuration)
 
         try
         {
-            var drawn = new byte[jobs.Count][];
-            var size = new Output("svg", sheet.WidthMm, sheet.HeightMm, null);
-
-            var unique = Enumerable.Range(0, jobs.Count).GroupBy(index => JsonSerializer.Serialize(jobs[index]), StringComparer.Ordinal);
-            // Identical labels share one render, including when they fill several sheets.
-            await Parallel.ForEachAsync(
-                unique,
-                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
-                async (group, token) =>
-                {
-                    var label = await RenderAsync(jobs[group.First()], size, 1, token);
-                    foreach (var index in group)
-                    {
-                        drawn[index] = label;
-                    }
-                });
-
-            for (var index = 0; index < drawn.Length; index++)
-            {
-                await File.WriteAllBytesAsync(Path.Join(directory.FullName, $"label-{index}.svg"), drawn[index], cancellationToken);
-            }
-
+            var files = await RenderSheetLabelsAsync(jobs, new Output("svg", sheet.WidthMm, sheet.HeightMm, null), directory.FullName, cancellationToken);
             var pages = LabelSheets.Lay(sheet, jobs.Count, startAt)
-                .Select(page => page.Select(cell => new { x = cell.X, y = cell.Y, w = sheet.WidthMm, h = sheet.HeightMm, file = $"label-{cell.Index}.svg" }))
+                .Select(page => page.Select(cell => new { x = cell.X, y = cell.Y, w = sheet.WidthMm, h = sheet.HeightMm, file = files[cell.Index] }))
                 .ToList();
 
             var template = Path.Join(directory.FullName, "sheet.typ");
@@ -125,6 +104,141 @@ internal sealed class LabelPrinter(IConfiguration configuration)
             directory.Delete(recursive: true);
         }
     }
+
+    private async Task<string[]> RenderSheetLabelsAsync(
+        IReadOnlyList<LabelJob> jobs,
+        Output size,
+        string sheetDirectory,
+        CancellationToken cancellationToken)
+    {
+        var files = new string[jobs.Count];
+        // Identical labels share one render, including when they fill several sheets.
+        var uniqueGroups = Enumerable.Range(0, jobs.Count)
+            .GroupBy(index => JsonSerializer.Serialize(jobs[index]), StringComparer.Ordinal)
+            .Select((group, uniqueIndex) => (UniqueIndex: uniqueIndex, Job: jobs[group.First()], Slots: group.ToList()))
+            .ToList();
+
+        foreach (var batch in uniqueGroups
+            .Where(entry => SupportsBatchSvg(entry.Job.Kind))
+            .GroupBy(entry => (entry.Job.Kind, ContextKey: JsonSerializer.Serialize(entry.Job.Context))))
+        {
+            var items = batch.ToList();
+            var rendered = await RenderBatchSvgsAsync(items[0].Job.Kind, items[0].Job.Context, items.ConvertAll(entry => entry.Job), size, cancellationToken);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var fileName = $"unique-{items[i].UniqueIndex}.svg";
+                await File.WriteAllBytesAsync(Path.Join(sheetDirectory, fileName), rendered[i], cancellationToken);
+                foreach (var slot in items[i].Slots)
+                {
+                    files[slot] = fileName;
+                }
+            }
+        }
+
+        var singleGroups = uniqueGroups.Where(entry => !SupportsBatchSvg(entry.Job.Kind)).ToList();
+        if (singleGroups.Count > 0)
+        {
+            await Parallel.ForEachAsync(
+                singleGroups,
+                new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken },
+                async (entry, token) =>
+                {
+                    var label = await RenderAsync(entry.Job, size, 1, token);
+                    var fileName = $"unique-{entry.UniqueIndex}.svg";
+                    await File.WriteAllBytesAsync(Path.Join(sheetDirectory, fileName), label, token);
+                    foreach (var slot in entry.Slots)
+                    {
+                        files[slot] = fileName;
+                    }
+                });
+        }
+
+        return files;
+    }
+
+    private static bool SupportsBatchSvg(LabelKind kind) =>
+        kind is LabelKind.ContainerLabel or LabelKind.PlaceLabel or LabelKind.PlantLabel;
+
+    /// <summary>Renders all unique labels of one kind in a single Typst invocation, one SVG page per label.</summary>
+    private async Task<byte[][]> RenderBatchSvgsAsync(
+        LabelKind kind,
+        LabelContext context,
+        List<LabelJob> jobs,
+        Output output,
+        CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("hortiplanner-labels-");
+
+        try
+        {
+            var template = Path.Join(directory.FullName, "label.typ");
+            var logo = await WriteLogoAsync(directory.FullName, context, cancellationToken);
+            var items = await WriteBatchItemsAsync(directory.FullName, jobs, cancellationToken);
+            var payload = BuildBatchPayload(items, context, logo);
+
+            await File.WriteAllTextAsync(template, await ReadTemplateAsync(kind.ToString(), cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, $"{Shared}.typ"), await ReadTemplateAsync(Shared, cancellationToken), cancellationToken);
+            await File.WriteAllTextAsync(Path.Join(directory.FullName, "data.json"), JsonSerializer.Serialize(payload), cancellationToken);
+
+            await RunTypstAsync(output, directory.FullName, template, Path.Join(directory.FullName, "label-{p}.svg"), cancellationToken);
+
+            var result = new byte[jobs.Count][];
+            for (var index = 0; index < jobs.Count; index++)
+            {
+                result[index] = await File.ReadAllBytesAsync(Path.Join(directory.FullName, $"label-{index + 1}.svg"), cancellationToken);
+            }
+
+            return result;
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static async Task<List<object>> WriteBatchItemsAsync(string directory, List<LabelJob> jobs, CancellationToken cancellationToken)
+    {
+        var items = new List<object>(jobs.Count);
+        for (var index = 0; index < jobs.Count; index++)
+        {
+            var qrFile = string.Empty;
+            var qrModules = 0;
+            if (jobs[index].QrText is { } qrText)
+            {
+                var qr = Qr(qrText);
+                qrFile = $"qr-{index}.svg";
+                qrModules = qr.Modules;
+                await File.WriteAllTextAsync(Path.Join(directory, qrFile), qr.Svg, cancellationToken);
+            }
+
+            items.Add(new { item = jobs[index].Data, qrFile, qrModules });
+        }
+
+        return items;
+    }
+
+    private static object BuildBatchPayload(List<object> items, LabelContext context, string logo) => new
+    {
+        items,
+        copies = 1,
+        nursery = context.NurseryName ?? string.Empty,
+        logo,
+        qrModules = 0,
+        style = new
+        {
+            layout = context.Style.Layout.ToString(),
+            showLogo = context.Style.ShowLogo && logo.Length > 0,
+            showNurseryName = context.Style.ShowNurseryName && !string.IsNullOrWhiteSpace(context.NurseryName),
+            showBotanical = context.Style.ShowBotanical,
+            showPrice = context.Style.ShowPrice,
+            showCare = context.Style.ShowCare,
+            safeLeft = context.Style.UnprintableLeftMm,
+            safeRight = context.Style.UnprintableRightMm,
+            safeTop = context.Style.UnprintableTopMm,
+            safeBottom = context.Style.UnprintableBottomMm,
+            fieldOrder = context.Style.FieldOrder,
+        },
+    };
 
     private async Task<byte[]> RenderAsync(LabelJob job, Output output, int copies, CancellationToken cancellationToken)
     {

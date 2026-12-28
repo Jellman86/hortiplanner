@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 export type PendingPhoto = { photoId: string; blob: Blob };
 
 export async function uploadPacket(stockId: string, photo: PendingPhoto) {
@@ -7,10 +9,10 @@ export async function uploadPacket(stockId: string, photo: PendingPhoto) {
   );
   if (response.ok) return "";
   if (response.status === 409)
-    return "There may already be 30 photos. Remove one before adding another.";
+    return i18n.m.production.packetPhoto.limitReached;
   if (response.status === 415 || response.status === 413)
-    return "Choose a smaller JPEG, PNG or WebP photo.";
-  return "The photo couldn't be saved. Please try again.";
+    return i18n.m.production.packetPhoto.chooseSmaller;
+  return i18n.m.production.packetPhoto.saveFailed;
 }
 
 export function toDataUrl(blob: Blob) {

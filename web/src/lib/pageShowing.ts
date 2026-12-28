@@ -3,15 +3,28 @@ import type { LifecycleStageFilter } from "./lifecycles";
 import { filtersShowing } from "./pageContext.svelte";
 import { stageLabel, type Stage } from "./production";
 import type { SeedStockFilter } from "./seedStock";
+import { i18n } from "./i18n";
 
 const lifecycleStages: Record<LifecycleStageFilter, string | null> = {
   all: null,
-  seed: "in the seed store",
-  sown: "sown",
-  germinated: "germinated",
-  growing: "growing",
-  ready: "ready to sell",
-  sold: "sold",
+  get seed() {
+    return i18n.m.ask.pageShowing.inTheSeedStore;
+  },
+  get sown() {
+    return i18n.m.ask.pageShowing.sown;
+  },
+  get germinated() {
+    return i18n.m.ask.pageShowing.germinated;
+  },
+  get growing() {
+    return i18n.m.ask.pageShowing.growing;
+  },
+  get ready() {
+    return i18n.m.ask.pageShowing.readyToSell;
+  },
+  get sold() {
+    return i18n.m.ask.pageShowing.sold;
+  },
 };
 
 export function lifecyclesShowing({
@@ -30,9 +43,10 @@ export function lifecyclesShowing({
   return filtersShowing(
     [
       lifecycleStages[stage],
-      place && `growing in ${place} and the places inside it`,
-      gapsOnly && "with gaps in their records",
-      includeFinished && "including finished crops",
+      place &&
+        i18n.t(i18n.m.ask.pageShowing.growingInAndThePlacesInside, { place }),
+      gapsOnly && i18n.m.ask.pageShowing.withGapsInTheirRecords,
+      includeFinished && i18n.m.ask.pageShowing.includingFinishedCrops,
     ],
     query,
   );
@@ -49,9 +63,9 @@ export function seedStockShowing({
 }) {
   return filtersShowing(
     [
-      filter === "needs-checking" && "needs checking",
-      filter === "finished" && "finished seed",
-      location && `in ${location}`,
+      filter === "needs-checking" && i18n.m.ask.pageShowing.needsChecking,
+      filter === "finished" && i18n.m.ask.pageShowing.finishedSeed,
+      location && i18n.t(i18n.m.ask.pageShowing.in, { location }),
     ],
     query,
   );
@@ -75,10 +89,13 @@ export function productionShowing({
   )?.shortLabel;
   return filtersShowing(
     [
-      stage && stageLabel(stage).toLowerCase(),
-      place && `in ${place}`,
-      supplier && `from ${supplier}`,
-      purposeLabel && `for ${purposeLabel.toLowerCase()}`,
+      stage && i18n.inSentence(stageLabel(stage)),
+      place && i18n.t(i18n.m.ask.pageShowing.in, { location: place }),
+      supplier && i18n.t(i18n.m.ask.pageShowing.from, { supplier }),
+      purposeLabel &&
+        i18n.t(i18n.m.ask.pageShowing.for, {
+          purposeLabel: i18n.inSentence(purposeLabel),
+        }),
     ],
     text,
   );
@@ -89,7 +106,7 @@ export function productionShowing({
  * those with Ask Hortiplanner.
  */
 export const purchasePage = (title: string, shared: boolean) =>
-  shared ? title : "Buying";
+  shared ? title : i18n.m.ask.pageShowing.buying;
 
 /** How purchases are filtered, or null when the owner doesn't share buying records with Ask Hortiplanner. */
 export function purchasesShowing({
@@ -111,9 +128,9 @@ export function purchasesShowing({
 
   return filtersShowing(
     [
-      unpaidOnly && "unpaid purchases",
-      seedOnly && "seed purchases",
-      showVoided && "including voided purchases",
+      unpaidOnly && i18n.m.ask.pageShowing.unpaidSupplierInvoices,
+      seedOnly && i18n.m.ask.pageShowing.seedSupplierInvoices,
+      showVoided && i18n.m.ask.pageShowing.includingVoidedSupplierInvoices,
     ],
     query,
   );

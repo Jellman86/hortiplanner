@@ -5,6 +5,7 @@
     type ArchivableList,
     type Archived,
   } from "../../lib/archive";
+  import { i18n } from "../../lib/i18n";
   import { attempt } from "../../lib/types";
 
   let {
@@ -38,19 +39,17 @@
         });
 
         if (response.status === 409) {
-          problem =
-            "There's already an active entry with that name. Rename or stop using the current one before restoring this one.";
+          problem = i18n.m.production.archive.restoreConflict;
           return;
         }
 
         if (response.status === 400 && list === "locations") {
-          problem =
-            "This place sits inside another place that is no longer used. Restore the place it belongs in first.";
+          problem = i18n.m.production.archive.restoreParentArchived;
           return;
         }
 
         if (!response.ok) {
-          problem = "That couldn't be restored. Please try again.";
+          problem = i18n.m.production.archive.restoreFailed;
           return;
         }
 
@@ -65,7 +64,7 @@
 
 {#if open}
   <section class="stack archived">
-    <h2>No longer used</h2>
+    <h2>{i18n.m.production.archive.noLongerUsedHeading}</h2>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     {#each entries as entry (entry.id)}
       <div class="card recent">
@@ -76,12 +75,14 @@
             disabled={restoringId !== null}
             onclick={() => bringBack(entry)}
           >
-            {restoringId === entry.id ? "Restoring…" : "Use again"}
+            {restoringId === entry.id
+              ? i18n.m.production.archive.restoring
+              : i18n.m.production.archive.useAgain}
           </button>
         </div>
       </div>
     {:else}
-      <p class="muted">There's nothing here at the moment.</p>
+      <p class="muted">{i18n.m.production.archive.nothingHere}</p>
     {/each}
     <button
       class="link-button"
@@ -90,12 +91,13 @@
         problem = "";
       }}
     >
-      Hide these
+      {i18n.m.production.archive.hideThese}
     </button>
   </section>
 {:else}
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   <button class="link-button" onclick={show}>
-    <Archive size={16} aria-hidden="true" />Show ones no longer used
+    <Archive size={16} aria-hidden="true" />{i18n.m.production.archive
+      .showArchived}
   </button>
 {/if}

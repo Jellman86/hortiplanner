@@ -27,7 +27,7 @@ h3 {
 }
 
 h1 {
-  font-size: 1.7rem;
+  font-size: min(1.7rem, 10.5vw);
   letter-spacing: -0.02em;
 }
 
@@ -60,12 +60,12 @@ legend {
   padding: 0;
 }
 
-input,
+input:not([type="checkbox"], [type="radio"]),
 select {
   width: 100%;
   min-height: var(--target);
   padding: 0 0.8rem;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, var(--line));
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
@@ -76,8 +76,30 @@ select {
     box-shadow 0.12s ease;
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.35rem;
+  height: 1.35rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
 input[type="file"] {
   padding: 0.5rem;
+}
+
+/* A hint or choice that is too long for its box ends in dots, rather than halfway through a letter. */
+input,
+select {
+  text-overflow: ellipsis;
+}
+
+/* German joins words together, so one word can be wider than a phone's button. */
+:lang(de) :is(button, .pill, .badge, th, h1, h2, h3) {
+  hyphens: auto;
 }
 
 /* The browser's own placeholder grey is too faint to read on these backgrounds. */
@@ -92,6 +114,7 @@ a.button {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  max-width: 100%;
   min-height: var(--target);
   padding: 0.5rem 1.05rem;
   border: 1px solid var(--primary);
@@ -102,6 +125,7 @@ a.button {
   font-weight: 650;
   text-align: center;
   text-decoration: none;
+  overflow-wrap: break-word;
   cursor: pointer;
   box-shadow:
     var(--shadow),
@@ -131,7 +155,7 @@ a.button:hover {
 button.secondary,
 a.button.secondary,
 button[aria-pressed="false"] {
-  border-color: color-mix(in srgb, var(--border) 68%, var(--line));
+  border-color: var(--border);
   background: var(--surface);
   color: var(--text);
 }
@@ -208,7 +232,8 @@ textarea:focus-visible {
 
 /* A new screen's heading takes focus so reading starts there. It isn't a control,
    so it gets no ring. */
-h1[tabindex="-1"]:focus {
+h1[tabindex="-1"]:focus,
+form[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -244,6 +269,7 @@ a {
 
 .card.recent {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -428,9 +454,19 @@ a {
   gap: 0.5rem;
 }
 
+.row:empty {
+  display: none;
+}
+
+.row > * {
+  max-width: 100%;
+}
+
 .row button,
 .row a.button {
-  flex: 1 1 8rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* An icon keeps its size when a button's words wrap. */
@@ -498,7 +534,7 @@ a {
 
 .actions {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
@@ -545,6 +581,7 @@ a {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
+  flex-shrink: 0;
   gap: 0.75rem;
   min-height: var(--target);
   padding: 0.55rem 0.75rem;
@@ -586,15 +623,16 @@ button.plant-card:hover:not(:disabled),
   opacity: 0;
 }
 
+/* The ? stays beside its heading, however many lines the heading takes. */
 .heading-with-help {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 0.45rem;
 }
 
 .heading-with-help h2,
 .heading-with-help h3 {
+  min-width: 0;
   margin: 0;
 }
 
@@ -761,6 +799,17 @@ textarea:focus-visible {
 
 .facts dd {
   font-weight: 600;
+}
+
+/* An answer that is a sentence sits under its name and takes the whole line, or it would run down a thin column. */
+.facts .fact-sentence {
+  grid-column: 1 / -1;
+}
+
+.facts dd.fact-sentence {
+  padding-top: 0;
+  border-top: 0;
+  font-weight: 400;
 }
 
 .plant-note {
@@ -958,15 +1007,18 @@ button.place-row:hover:not(:disabled) {
    Each kind of measure keeps its own floret colour wherever it's charted. */
 .bar-list {
   display: grid;
-  grid-template-columns: minmax(6rem, max-content) 1fr;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
   gap: 0.5rem 0.75rem;
   align-items: center;
   margin: 0;
+  min-width: 0;
 }
 
 .bar-list dt {
   color: var(--text);
   font-size: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .bar-list dd {
@@ -980,11 +1032,25 @@ button.place-row:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
+.bar-list .bar-track {
+  flex: 1 1 2rem;
+  min-width: 1.5rem;
+  display: flex;
+  align-items: center;
+}
+
 .bar-list .bar {
   height: 14px;
   min-width: 2px;
   border-radius: 0 4px 4px 0;
   background: var(--chart-1);
+}
+
+.bar-list .bar-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: break-word;
 }
 
 .bar-list.series-2 .bar {
@@ -1008,10 +1074,12 @@ button.place-row:hover:not(:disabled) {
 }
 
 .stat-tile {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0.9rem 1.05rem;
+  min-width: 0;
+  padding: clamp(0.7rem, 2.5vw, 0.9rem) clamp(0.7rem, 2.5vw, 1.05rem);
   border: 0;
   border-radius: 0;
   background: var(--surface);
@@ -1078,9 +1146,10 @@ button.stat-tile-button:focus-visible {
 
 .stat-tile strong {
   font-family: var(--heading);
-  font-size: 1.75rem;
+  font-size: clamp(1.1rem, 13.5cqi, 1.75rem);
   line-height: 1.12;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .stat-tile span {
@@ -1127,14 +1196,17 @@ button.stat-tile-button:focus-visible {
 /* A plant's figures on a phone: names and numbers in two columns. */
 .figure-facts {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   justify-content: start;
   gap: 0.15rem 1rem;
   margin: 0;
+  min-width: 0;
 }
 
 .figure-facts dt {
   color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .figure-facts dd {
@@ -1253,6 +1325,7 @@ button.stat-tile-button:focus-visible {
 
 .print-button {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 
@@ -1318,7 +1391,49 @@ button.stat-tile-button:focus-visible {
   min-width: 7rem;
 }
 
-/* Tables, for wide screens. */
+/* Tables, for wide screens. A faded edge signals when columns continue off-screen. */
+.table-scroll-shell {
+  position: relative;
+  max-width: 100%;
+}
+
+.table-scroll-shell.fit {
+  width: fit-content;
+  min-width: min(100%, 28rem);
+}
+
+.table-scroll-shell::before,
+.table-scroll-shell::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 2rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+  border-radius: 0.75rem;
+}
+
+.table-scroll-shell::before {
+  left: 1px;
+  background: linear-gradient(to right, var(--surface), transparent);
+}
+
+.table-scroll-shell::after {
+  right: 1px;
+  background: linear-gradient(to left, var(--surface), transparent);
+}
+
+.table-scroll-shell.can-scroll-left::before {
+  opacity: 1;
+}
+
+.table-scroll-shell.can-scroll-right::after {
+  opacity: 1;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -1462,11 +1577,24 @@ button.sort-button:hover:not(:disabled) {
 
 .visually-hidden {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+label:has(> .visually-hidden) {
+  position: relative;
+}
+
+code {
+  overflow-wrap: anywhere;
 }
 
 .action-for {
@@ -1502,14 +1630,17 @@ label.tick {
   min-height: 2.75rem;
 }
 
-.bottom-nav span {
-  font-size: 0.72rem;
+.bottom-nav > button > span:last-child {
+  font-size: min(0.72rem, 12px);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 /* The smallest phones, or a small one zoomed in: labels may wrap rather than push the bar off the screen. */
 @media (max-width: 339px) {
-  .bottom-nav span {
+  .bottom-nav > button > span:last-child {
     white-space: normal;
   }
 }
@@ -1520,13 +1651,14 @@ label.tick {
 }
 
 .card.recent > :first-child {
-  flex: 1 1 12rem;
+  flex: 1 1 min(12rem, 100%);
   min-width: 0;
 }
 
 .card.recent .row {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
   margin-left: auto;
 }
 
@@ -1668,6 +1800,22 @@ label.tick {
     "history";
 }
 
+/* Single-batch trays put the plant in the heading instead of a separate card, so drop the empty grid track. */
+@media (max-width: 899.98px) {
+  .tray-layout:not(:has(> .tray-details)) {
+    grid-template-areas:
+      "actions"
+      "history";
+  }
+
+  .tray-layout:not(:has(> .tray-details)):has(> .tray-extras) {
+    grid-template-areas:
+      "actions"
+      "extras"
+      "history";
+  }
+}
+
 .tray-extras h2 {
   margin: 0;
   font-size: 1.05rem;
@@ -1711,7 +1859,7 @@ label.tick {
 }
 
 .other-actions {
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
 }
 
 .timeline {
@@ -1962,11 +2110,11 @@ label.tick {
 }
 
 .form-actions button[type="submit"] {
-  flex: 2;
+  flex: 2 1 auto;
 }
 
 .form-actions button.secondary {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .note-form label {
@@ -1982,10 +2130,18 @@ label.tick {
 }
 
 .note-empty {
-  padding: 0.55rem 0.85rem;
-  border: 1px dashed var(--border);
-  border-radius: 0.75rem;
-  text-align: center;
+  margin: 0;
+  padding: 1.05rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: start;
+}
+
+.card > .note-empty {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .plant-actions {
@@ -2168,10 +2324,10 @@ label.tick {
 
 .segmented button[aria-pressed="true"],
 .segmented button[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
-  background: var(--surface);
+  border-color: var(--accent);
+  background: var(--accent);
   box-shadow: 0 1px 3px rgb(24 38 28 / 12%);
-  color: var(--text);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -2189,67 +2345,10 @@ label.tick {
   width: 6rem;
   height: 6rem;
   margin: 1rem auto 0;
-  object-fit: contain;
 }
 
-/* App icon chooser in My account: two across on a narrow phone, five across (two neat rows of five) on wider screens. */
-.app-icon-section {
-  max-width: 38rem;
-}
-
-.app-icon-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-}
-
-@media (min-width: 640px) {
-  .app-icon-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-button.app-icon-choice {
-  flex-direction: column;
-  gap: 0.45rem;
-  min-height: 0;
-  padding: 0.7rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.82rem;
-  font-weight: 600;
-  box-shadow: var(--shadow);
-}
-
-button.app-icon-choice:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--surface-subtle);
-  color: var(--text);
-  box-shadow: var(--shadow-lift);
-}
-
-button.app-icon-choice[aria-pressed="true"],
-button.app-icon-choice[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
-  box-shadow: inset 0 0 0 1px var(--primary);
-  color: var(--text);
-}
-
-.app-icon-art {
-  display: inline-grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-}
-
-.app-icon-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 5px rgb(24 38 28 / 14%));
+.hero-logo + h1 {
+  text-align: center;
 }
 
 .stepper {
@@ -2266,8 +2365,13 @@ button.app-icon-choice[aria-pressed="true"]:hover:not(:disabled) {
 
 .stepper-buttons {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
+}
+
+.stepper-buttons button {
+  min-width: 0;
+  padding-inline: 0.35rem;
 }
 
 .camera {

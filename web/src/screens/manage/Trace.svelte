@@ -1,6 +1,7 @@
 <script lang="ts">
   import { describePage } from "../../lib/pageContext.svelte";
   import HubNav from "../HubNav.svelte";
+  import CertificateCorrection from "./CertificateCorrection.svelte";
   import TraceCost from "./TraceCost.svelte";
   import { aboutBatch, type AskAbout } from "../../lib/assistant.svelte";
   import AskAboutButton from "../AskAboutButton.svelte";
@@ -8,21 +9,33 @@
   import { isOn } from "../../lib/features.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Printer from "@lucide/svelte/icons/printer";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../../api/client";
-  import { dayLabel, momentLabel } from "../../lib/dates";
+  import { expectLoaded } from "../../lib/loadState";
+  import { createLoader } from "../../lib/loader.svelte";
+  import LoadError from "../LoadError.svelte";
+  import PageHeader from "../PageHeader.svelte";
+  import ShowMore from "../ShowMore.svelte";
+  import Loading from "../work/Loading.svelte";
+  import { dayLabel } from "../../lib/dates";
   import { isoDay } from "../../lib/days";
+  import { i18n } from "../../lib/i18n";
   import {
+    certificateChangeLine,
     containerOf,
     correctionValue,
+    deliveryWords,
     describeStep,
+    inspectorDayLabel,
+    inspectorMomentLabel,
+    inspectorReport,
+    inspectorSeedOnly,
     originRows,
     passportStatusLabels,
-    sourceLabels,
     stillGrowing,
     type BatchTrace,
   } from "../../lib/trace";
-  import { measured, seedOnly } from "../../lib/sowing";
+  import { measured } from "../../lib/sowing";
   import { attempt, type Schemas } from "../../lib/types";
   import PrintButton from "../PrintButton.svelte";
   import BatchPhotos from "../work/BatchPhotos.svelte";
@@ -47,9 +60,15 @@
 
   let query = $state("");
   let matches = $state<Schemas["TraceMatch"][]>([]);
+  let shownCount = $state(25);
   let searched = $state(false);
   let loaded = $state(false);
   let trace = $state<BatchTrace | null>(null);
+  let traceProblem = $state("");
+  let traceRetryable = $state(false);
+  let traceRequest = 0;
+  let reportHeading = $state<HTMLHeadingElement>();
+  const visibleMatches = $derived(matches.slice(0, shownCount));
   // Sales recorded from a tray, as invoices' sales are listed: how many, from which tray, and when.
   const traySales = $derived(
     trace?.steps.filter(
@@ -59,11 +78,21 @@
     ) ?? [],
   );
 
-  crumbs(() => (trace ? [{ label: `Batch ${trace.traceabilityCode}` }] : []));
-  let problem = $state("");
+  crumbs(() =>
+    trace
+      ? [
+          {
+            label: i18n.t(i18n.m.production.trace.batchCrumb, {
+              code: trace.traceabilityCode,
+            }),
+          },
+        ]
+      : [],
+  );
 
   const now = new Date();
-  const setProblem = (message: string) => (problem = message);
+
+  const loader = createLoader(() => i18n.m.production.trace.loadFailed);
 
   let searching = 0;
   const find = (event?: SubmitEvent) => {
@@ -71,60 +100,89 @@
     const text = query;
     event?.preventDefault();
 
-    return attempt(async () => {
-      const result =
-        (await api.GET("/api/trace", { params: { query: { q: text } } }))
-          .data ?? [];
-      if (token !== searching || query !== text) return;
-      matches = result;
-      searched = text.trim().length > 0;
-      loaded = true;
-    }, setProblem);
+    return loader.run(
+      async () => {
+        const result = expectLoaded(
+          await api.GET("/api/trace", { params: { query: { q: text } } }),
+          i18n.m.production.trace.loadFailed,
+        );
+        if (token !== searching || query !== text) return;
+        matches = result;
+        shownCount = 25;
+        searched = text.trim().length > 0;
+        loaded = true;
+      },
+      { reset: true },
+    );
   };
 
   onMount(() => void find());
 
+  async function loadTrace(id: string) {
+    const seq = ++traceRequest;
+    trace = null;
+    traceProblem = "";
+    traceRetryable = false;
+    await attempt(
+      async () => {
+        const { data, response } = await api.GET("/api/batches/{id}/trace", {
+          params: { path: { id } },
+        });
+        if (seq !== traceRequest || batchId !== id) return;
+        if (response.ok && data) {
+          trace = data;
+          void tick().then(() => reportHeading?.focus({ preventScroll: true }));
+          return;
+        }
+        trace = null;
+        if (response.status === 404) {
+          traceProblem = i18n.m.production.trace.notFound;
+          traceRetryable = false;
+        } else {
+          traceProblem = i18n.m.production.trace.reportLoadFailed;
+          traceRetryable = true;
+        }
+      },
+      (message) => {
+        if (seq === traceRequest && batchId === id) {
+          traceProblem = message;
+          traceRetryable = true;
+        }
+      },
+    );
+  }
+
   $effect(() => {
     const id = batchId;
-    let current = true;
-    trace = null;
-
     if (id) {
-      void attempt(
-        async () => {
-          const { data, response } = await api.GET("/api/batches/{id}/trace", {
-            params: { path: { id } },
-          });
-          if (!current) return;
-          trace = data ?? null;
-          problem = response.ok ? "" : "That batch couldn't be found.";
-        },
-        (message) => {
-          if (current) setProblem(message);
-        },
-      );
+      void loadTrace(id);
+    } else {
+      trace = null;
+      traceProblem = "";
+      traceRetryable = false;
     }
-    return () => {
-      current = false;
-    };
   });
 
   const xylella = (host: boolean | null) =>
-    host === true ? "Yes" : host === false ? "No" : "Not checked";
+    host === true
+      ? inspectorReport.xylellaYes
+      : host === false
+        ? inspectorReport.xylellaNo
+        : inspectorReport.xylellaUnknown;
 
   const origin = $derived(trace ? originRows(trace, now) : []);
   const subject = $derived(
     batchId && trace ? aboutBatch(batchId, trace.traceabilityCode) : null,
   );
   describePage(() => ({
-    page: subject?.title ?? "Traceability",
+    page: subject?.title ?? i18n.m.ask.page.traceability,
     about: subject,
     showing: null,
   }));
 </script>
 
 {#if batchId}
-  <main>
+  <main class="page-wide">
     <div class="detail-top no-print">
       <button
         type="button"
@@ -132,38 +190,50 @@
         onclick={() => onChoose(null)}
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to trace a batch
+        {i18n.m.production.trace.backToTrace}
       </button>
     </div>
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if traceProblem && traceRetryable}
+      <LoadError
+        message={traceProblem}
+        onRetry={() => batchId && void loadTrace(batchId)}
+      />
+    {:else if traceProblem}
+      <p class="problem" role="alert">{traceProblem}</p>
+    {/if}
     {#if trace}
-      <header class="plant-title">
-        <h1>Batch {trace.traceabilityCode}</h1>
-        <p>
-          <strong>
-            {plantName(trace.plant.commonName, trace.plant.variety)}
-          </strong>
-          {#if trace.plant.botanicalName}<span class="plant-botanical">
-              · <em>{trace.plant.botanicalName}</em>
-            </span>{/if}
-        </p>
+      <header class="plant-title trace-report-head">
+        <div class="trace-report-title">
+          <h1 tabindex="-1" bind:this={reportHeading}>
+            {inspectorReport.batchHeading(trace.traceabilityCode)}
+          </h1>
+          <p>
+            <strong>
+              {plantName(trace.plant.commonName, trace.plant.variety)}
+            </strong>
+            {#if trace.plant.botanicalName}<span class="plant-botanical">
+                · <em>{trace.plant.botanicalName}</em>
+              </span>{/if}
+          </p>
+        </div>
+        <div class="row no-print trace-report-actions">
+          {#if batchId}
+            <AskAboutButton about={subject!} {onAsk} />
+          {/if}
+          <button
+            type="button"
+            class="secondary trace-print no-print"
+            onclick={() => window.print()}
+          >
+            <Printer size={16} aria-hidden="true" />{i18n.m.production.trace
+              .printReport}
+          </button>
+        </div>
       </header>
-
-      <div class="row no-print">
-        <button
-          class="link-button trace-print no-print"
-          onclick={() => window.print()}
-        >
-          <Printer size={16} aria-hidden="true" />Print this report
-        </button>
-        {#if batchId}
-          <AskAboutButton about={subject!} {onAsk} />
-        {/if}
-      </div>
 
       <div class="split trace">
         <section class="stack">
-          <h2>Where it came from</h2>
+          <h2>{inspectorReport.whereItCameFrom}</h2>
           <dl class="facts card">
             {#each origin as row (row.label)}
               <dt>{row.label}</dt>
@@ -171,12 +241,14 @@
                 {row.value}
               </dd>
             {/each}
-            <dt>Xylella host</dt>
-            <dd>{xylella(trace.plant.xylellaHost ?? null)}</dd>
+            {#if isOn("Passports")}
+              <dt>{inspectorReport.xylellaHost}</dt>
+              <dd>{xylella(trace.plant.xylellaHost ?? null)}</dd>
+            {/if}
           </dl>
           {#if trace.parent}
             <p>
-              Grown from batch
+              {inspectorReport.grownFromBatch}
               <button
                 class="link-button"
                 onclick={() => onChoose(trace!.parent!.id)}
@@ -187,11 +259,56 @@
           {/if}
 
           {#if isOn("Passports")}
-            <h2>Plant passports received</h2>
+            <h2>{inspectorReport.passportsReceivedHeading}</h2>
+            {#if trace.phytosanitaryCertificateNumber}
+              <div class="card stack tight">
+                <strong>
+                  {inspectorReport.phytoTitle(
+                    trace.phytosanitaryCertificateNumber,
+                  )}
+                </strong>
+                <span class="muted">
+                  {trace.phytosanitaryCertificateDate
+                    ? inspectorReport.phytoDirectImportDated(
+                        inspectorDayLabel(
+                          trace.phytosanitaryCertificateDate,
+                          now,
+                        ),
+                      )
+                    : inspectorReport.phytoDirectImport}
+                </span>
+                <CertificateCorrection
+                  number={trace.phytosanitaryCertificateNumber}
+                  date={trace.phytosanitaryCertificateDate ?? null}
+                  batchId={trace.id}
+                  onSaved={() => loadTrace(trace!.id)}
+                />
+              </div>
+            {/if}
+            {#if trace.certificateChanges?.length}
+              <div class="card stack tight">
+                <h3>{inspectorReport.certificateChangesHeading}</h3>
+                <ul class="plain-list">
+                  {#each trace.certificateChanges as change (change.changedAt)}
+                    <li>{certificateChangeLine(change, now)}</li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+            {#if trace.supplierPassportAskedOn && trace.receivedPassports.length === 0 && !trace.phytosanitaryCertificateNumber}
+              <p class="caution">
+                {inspectorReport.askedSupplier(
+                  inspectorDayLabel(trace.supplierPassportAskedOn, now),
+                  trace.supplierPassportAskedNote,
+                )}
+              </p>
+            {/if}
             <div class="passport-list">
               {#each trace.receivedPassports as passport, index (index)}
                 <PassportCard
-                  caption="Passport received from {passport.supplierName}"
+                  caption={inspectorReport.passportReceivedCaption(
+                    passport.supplierName,
+                  )}
                   partA={passport.partA}
                   partB={passport.partB}
                   partC={passport.partC}
@@ -199,62 +316,79 @@
                   partE={passport.partE}
                 >
                   <span>
-                    <strong>{passportStatusLabels[passport.status]}</strong> ·
-                    from
-                    {passport.supplierName}, {dayLabel(
-                      passport.receivedOn,
-                      now,
+                    <strong>
+                      {passportStatusLabels[passport.status]}
+                    </strong>{inspectorReport.passportReceivedFoot(
+                      passport.supplierName,
+                      inspectorDayLabel(passport.receivedOn, now),
                     )}
                   </span>
                 </PassportCard>
               {:else}
                 <p class="note-empty muted">
-                  No passports were received with this batch.
+                  {inspectorReport.noPassportsReceived}
                 </p>
               {/each}
             </div>
 
-            <h2>Plant passports issued</h2>
+            <h2>{inspectorReport.passportsIssuedHeading}</h2>
             <div class="passport-list">
               {#each trace.issuedPassports as passport (passport.id)}
                 <div class="stack tight">
                   <PassportCard
-                    caption="Passport issued to {passport.issuedTo}"
+                    caption={inspectorReport.passportIssuedCaption(
+                      passport.issuedTo,
+                    )}
                     partA={passport.partA}
                     partB={passport.partB}
                     partC={passport.partC}
                     partD={passport.partD}
                   >
                     <span>
-                      {passport.quantity} to {passport.issuedTo}, {dayLabel(
-                        passport.issuedOn,
-                        now,
-                      )}, from {passport.labelCode}
+                      {inspectorReport.passportIssuedFoot(
+                        passport.quantity,
+                        passport.issuedTo,
+                        inspectorDayLabel(passport.issuedOn, now),
+                        passport.labelCode,
+                      )}
                     </span>
-                    <span class="muted">D: {passport.originRule}</span>
+                    <span class="muted">
+                      {inspectorReport.originRulePrefix(passport.originRule)}
+                    </span>
+                    {#if passport.voidedOn}
+                      <span class="badge">{inspectorReport.notUsedBadge}</span>
+                      <span class="muted">
+                        {inspectorReport.markedNotUsed(
+                          inspectorDayLabel(passport.voidedOn, now),
+                          passport.voidReason,
+                        )}
+                      </span>
+                    {/if}
                   </PassportCard>
-                  <div class="no-print">
-                    <PrintButton
-                      href="/api/labels/passports/{passport.id}"
-                      label="Print again"
-                    />
-                  </div>
+                  {#if !passport.voidedOn}
+                    <div class="no-print">
+                      <PrintButton
+                        href="/api/labels/passports/{passport.id}"
+                        label={i18n.m.production.trace.printAgain}
+                      />
+                    </div>
+                  {/if}
                 </div>
               {:else}
                 <p class="note-empty muted">
-                  No passports have been issued for this batch.
+                  {inspectorReport.noPassportsIssued}
                 </p>
               {/each}
             </div>
           {/if}
 
-          <h2>Now</h2>
+          <h2>{inspectorReport.nowHeading}</h2>
           <dl class="facts card">
-            <dt>Still growing</dt>
+            <dt>{inspectorReport.stillGrowingLabel}</dt>
             <dd>{trace.totals.now}</dd>
-            <dt>Lost</dt>
+            <dt>{inspectorReport.lostLabel}</dt>
             <dd>{trace.totals.lost}</dd>
-            <dt>Sold</dt>
+            <dt>{inspectorReport.soldLabel}</dt>
             <dd>{trace.totals.sold}</dd>
           </dl>
           {#each stillGrowing(trace) as container (container.labelCode)}
@@ -266,50 +400,57 @@
                 <strong>
                   {container.notCounted
                     ? measured(trace)
-                      ? `${seedOnly(trace)} sown in ${container.labelCode}`
-                      : `Sown in ${container.labelCode}, amount not known`
-                    : `${container.now} in ${container.labelCode}`}
+                      ? inspectorReport.sownInMeasured(
+                          inspectorSeedOnly(trace),
+                          container.labelCode,
+                        )
+                      : inspectorReport.sownInUnknown(container.labelCode)
+                    : inspectorReport.nowInContainer(
+                        container.now,
+                        container.labelCode,
+                      )}
                 </strong>
-                <em>{container.place ?? "No place recorded"}</em>
+                <em>{container.place ?? inspectorReport.noPlaceRecorded}</em>
               </span>
             </button>
           {/each}
         </section>
 
         <section class="stack">
-          <h2>Where it went</h2>
-          {#each trace.sales as sale (sale.invoiceId)}
+          <h2>{inspectorReport.whereItWentHeading}</h2>
+          {#each trace.deliveries ?? [] as delivery, index (index)}
             <div class="card stack tight">
-              <strong>{sale.quantity} to {sale.customerName}</strong>
+              <strong>
+                {inspectorReport.wentTo(delivery.quantity, delivery.recipient)}
+              </strong>
               <span class="muted">
-                Invoice {sale.number}, {dayLabel(
-                  sale.issuedOn,
-                  now,
-                )}{sale.cancelled ? " · cancelled by a credit note" : ""}
+                {deliveryWords(delivery, isOn("Passports"), now)}
               </span>
             </div>
           {:else}
             {#if traySales.length === 0}
               <p class="note-empty muted">
-                Nothing from this batch has been sold yet.
+                {inspectorReport.nothingSoldYet}
               </p>
             {/if}
           {/each}
           {#each traySales as sale (sale.eventId)}
             <div class="card stack tight">
               <strong>
-                {Math.abs(Number(sale.quantity ?? 0))} sold from {sale.labelCode ??
-                  "a tray"}
+                {inspectorReport.soldFromTray(
+                  Math.abs(Number(sale.quantity ?? 0)),
+                  sale.labelCode,
+                )}
               </strong>
               <span class="muted">
-                {momentLabel(sale.occurredAt, now)}{sale.corrected
-                  ? " · corrected"
+                {inspectorMomentLabel(sale.occurredAt, now)}{sale.corrected
+                  ? inspectorReport.correctedSuffix
                   : ""}
               </span>
             </div>
           {/each}
           {#if trace.descendants && trace.descendants.length > 0}
-            <h3>Propagated batches</h3>
+            <h3>{inspectorReport.propagatedBatchesHeading}</h3>
             <div class="stack tight">
               {#each trace.descendants as descendant (descendant.id)}
                 <div class="card stack tight">
@@ -325,18 +466,21 @@
                       {plantName(descendant.commonName, descendant.variety)}
                     </strong>
                     {#if Number(descendant.depth) > 1 && descendant.parentCode}
-                      <span class="muted">from {descendant.parentCode}</span>
+                      <span class="muted">
+                        {inspectorReport.fromParentCode(descendant.parentCode)}
+                      </span>
                     {/if}
                   </div>
                   <span class="muted">
                     {descendant.notCounted
-                      ? "Growing (not counted yet)"
+                      ? inspectorReport.descendantGrowingUncounted
                       : Number(descendant.now) > 0
-                        ? `${descendant.now} still growing`
-                        : "None left in trays"}{descendant.places.length > 0
+                        ? inspectorReport.descendantStillGrowing(descendant.now)
+                        : inspectorReport.descendantNoneLeft}{descendant.places
+                      .length > 0
                       ? ` · ${descendant.places.join(", ")}`
                       : ""}{descendant.recipients.length > 0
-                      ? ` · Went to ${descendant.recipients.join(", ")}`
+                      ? inspectorReport.descendantWentTo(descendant.recipients)
                       : ""}
                   </span>
                 </div>
@@ -344,7 +488,7 @@
             </div>
           {:else if trace.children.length > 0}
             <p>
-              Split into batch{trace.children.length > 1 ? "es" : ""}
+              {inspectorReport.splitIntoBatch(trace.children.length > 1)}
               {#each trace.children as child, index (child.id)}{index > 0
                   ? ", "
                   : " "}<button
@@ -361,7 +505,7 @@
           {/if}
 
           {#if trace.corrections.length > 0}
-            <h2>Corrections to its details</h2>
+            <h2>{inspectorReport.correctionsHeading}</h2>
             <ol class="timeline">
               {#each trace.corrections as correction, index (index)}
                 <li>
@@ -370,7 +514,7 @@
                     {correctionValue(correction, "after")}
                   </span>
                   <span class="muted credit">
-                    {momentLabel(
+                    {inspectorMomentLabel(
                       correction.changedAt,
                       now,
                     )}{correction.changedBy ? `, ${correction.changedBy}` : ""}
@@ -381,99 +525,154 @@
           {/if}
 
           {#if isOn("BatchPhotos")}
-            <h2>Photos</h2>
+            <h2>{inspectorReport.photosHeading}</h2>
             {#key trace.id}<BatchPhotos
                 batchId={trace.id}
-                emptyText="Nobody has taken a photo of this batch yet."
+                emptyText={inspectorReport.noPhotos}
                 of={plantName(trace.plant.commonName, trace.plant.variety)}
                 askWith={{ plantId: trace.plant.id }}
                 {onAsk}
               />{/key}
           {/if}
 
-          <h2>What was done to it</h2>
+          <h2>{inspectorReport.whatWasDoneHeading}</h2>
           <ol class="timeline">
             {#each trace.steps as step (step.eventId)}
               <li>
                 <span class="timeline-what">{describeStep(step)}</span>
                 <span class="muted credit">
-                  {momentLabel(step.occurredAt, now)}{step.recordedBy
+                  {inspectorMomentLabel(step.occurredAt, now)}{step.recordedBy
                     ? `, ${step.recordedBy}`
                     : ""}{containerOf(step)
                     ? ` · ${containerOf(step)}`
-                    : ""}{step.corrected ? " · corrected" : ""}
+                    : ""}{step.corrected ? inspectorReport.correctedSuffix : ""}
                 </span>
               </li>
             {/each}
           </ol>
-          <p class="muted">Work that was undone is left out.</p>
+          <p class="muted">{inspectorReport.undoneLeftOut}</p>
         </section>
       </div>
     {/if}
   </main>
 {:else}
-  <main>
-    <h1>Trace a batch</h1>
+  <main class="page-wide">
+    <PageHeader
+      title={i18n.m.production.trace.title}
+      helpTopic={i18n.m.production.trace.helpTopic}
+      helpText={i18n.m.production.trace.helpText}
+    />
     <HubNav page="trace" />
-    <p class="muted">
-      This shows where a batch came from, every passport received with it, what
-      was done to it and who bought it, which is what a plant health inspector
-      asks to see. Find a batch by its code, a tray or pot it has been in, the
-      plant, the seed lot number from the packet, the supplier, or who the
-      plants went to.
-    </p>
-    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#if traceProblem && traceRetryable}
+      <LoadError
+        message={traceProblem}
+        onRetry={() => batchId && void loadTrace(batchId)}
+      />
+    {:else if traceProblem}
+      <p class="problem" role="alert">{traceProblem}</p>
+    {/if}
     <form class="row trace-search" onsubmit={find}>
-      <label class="grow">
-        Batch, tray, plant, seed lot, supplier or customer <input
+      <label class="grow trace-search-field">
+        {i18n.m.production.trace.searchLabel}
+        <input
           bind:value={query}
           autocomplete="off"
-          placeholder="B000012"
+          placeholder={i18n.m.production.trace.searchPlaceholder}
           aria-describedby="trace-search-hint"
         />
       </label>
-      <button type="submit">Find</button>
+      <button type="submit" class="trace-find-btn">{i18n.m.common.find}</button>
     </form>
     <p class="muted trace-search-hint" id="trace-search-hint">
-      You can also search by a supplier's plant passport number, or by their
-      seed packer or seed marketing registration number.
+      {i18n.m.production.trace.searchHint}
     </p>
 
-    {#if !searched && matches.length > 0}
-      <h2>Newest batches</h2>
+    {#if loader.loading}
+      <Loading text={i18n.m.production.trace.loadingBatches} />
+    {:else if loader.failed}
+      <LoadError message={loader.problem} onRetry={() => void find()} />
+    {:else}
+      {#if !searched && matches.length > 0}
+        <h2>{i18n.m.production.trace.newestBatchesHeading}</h2>
+      {/if}
+      {#if loaded && matches.length === 0}
+        <p class="note-empty muted">
+          {searched
+            ? i18n.m.production.trace.noBatchMatches
+            : i18n.m.production.trace.noBatchesYet}
+        </p>
+      {/if}
+      <ul class="place-tree batch-grid">
+        {#each visibleMatches as match (match.batchId)}
+          <li>
+            <button class="place-row" onclick={() => onChoose(match.batchId)}>
+              <span class="plant-names">
+                <strong>
+                  {match.traceabilityCode} · {plantName(
+                    match.commonName,
+                    match.variety,
+                  )}
+                </strong>
+                <em>
+                  {i18n.m.production.trace.sourceLabels[match.source]}, {match.startedAt
+                    ? dayLabel(isoDay(new Date(match.startedAt)), now)
+                    : i18n.m.production.trace.startDateNotKnownLower}
+                </em>
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <ShowMore
+        total={matches.length}
+        shown={visibleMatches.length}
+        noun={i18n.m.production.trace.batchesNoun}
+        onMore={() => (shownCount += 25)}
+      />
     {/if}
-    {#if loaded && matches.length === 0}
-      <p class="note-empty muted">
-        {searched ? "No batch matches that." : "There are no batches yet."}
-      </p>
-    {/if}
-    <ul class="place-tree batch-grid">
-      {#each matches as match (match.batchId)}
-        <li>
-          <button class="place-row" onclick={() => onChoose(match.batchId)}>
-            <span class="plant-names">
-              <strong>
-                {match.traceabilityCode} · {plantName(
-                  match.commonName,
-                  match.variety,
-                )}
-              </strong>
-              <em>
-                {sourceLabels[match.source]}, {dayLabel(
-                  isoDay(new Date(match.startedAt)),
-                  now,
-                )}
-              </em>
-            </span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-    <button class="back" onclick={onBack}>Back</button>
+    <button class="back mobile-only" onclick={onBack}>
+      {i18n.m.common.back}
+    </button>
   </main>
 {/if}
 
 <style>
+  .trace-report-head {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
+  .trace-report-title {
+    min-width: 0;
+    flex: 1 1 16rem;
+  }
+
+  .trace-report-actions {
+    flex: 0 1 auto;
+    align-items: center;
+  }
+
+  .trace-search {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .trace-search-field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  :global(.with-sidebar) form.trace-search button.trace-find-btn,
+  form.trace-search button.trace-find-btn {
+    flex: 0 0 auto;
+    align-self: flex-end;
+    width: auto;
+  }
+
   /* Long registration lists and lot numbers wrap inside their column on a phone rather than pushing the card wider. */
   .origin-value {
     min-width: 0;

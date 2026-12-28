@@ -138,7 +138,41 @@ public sealed class StaffTests(PostgresFixture database)
         await SetUpOwnerAsync(owner, ownerKey);
         var id = await AddStaffAsync(owner);
 
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(phone, "/api/invites/details", new { userId = id, token = "made-up" }));
         Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync(phone, "/api/invites/passkey-options", new { userId = id, token = "made-up" }));
+    }
+
+    [Fact]
+    public async Task A_valid_invitation_returns_nursery_and_owner_names()
+    {
+        await using var app = await CreateAppAsync(database);
+        using var owner = Client(app);
+        using var phone = Client(app);
+        using var ownerKey = new TestAuthenticator();
+        await SetUpOwnerAsync(owner, ownerKey);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            await PutStatusAsync(owner, "/api/settings/nursery", new
+            {
+                name = "Meadowbrook Nursery",
+                address = "1 Lane",
+                phone = (string?)null,
+                email = (string?)null,
+                website = (string?)null,
+                registrationNumber = (string?)null,
+                vatNumber = (string?)null,
+                hasLogo = false,
+                vatRegistered = false,
+                paymentTermsDays = 30,
+            }));
+
+        var id = await AddStaffAsync(owner, "Alex Moss");
+        var token = await InviteAsync(owner, id);
+
+        var details = Json(await PostForTextAsync(phone, "/api/invites/details", new { userId = id, token }));
+        Assert.Equal("Alex Moss", details.GetProperty("inviteeName").GetString());
+        Assert.Equal("Meadowbrook Nursery", details.GetProperty("nurseryName").GetString());
+        Assert.Equal("Sam Fielding", details.GetProperty("inviterName").GetString());
     }
 
     [Fact]

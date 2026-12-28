@@ -38,9 +38,12 @@ test("a new batch starts from the top of Production and from Record work", async
     .getByRole("button", { name: "Production" })
     .click();
   await expect(page.getByRole("heading", { name: "Production" })).toBeVisible();
-  await button(page, "New plant lifecycle").click();
+  await button(page, "Add seed or batch").first().click();
   await expect(
-    page.getByRole("heading", { name: "New plant lifecycle" }),
+    page.getByRole("heading", {
+      name: "Add seed or batch",
+      exact: true,
+    }),
   ).toBeVisible();
   await button(page, "Start cuttings or a batch directly").click();
   await page

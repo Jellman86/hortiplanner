@@ -86,12 +86,12 @@ internal static partial class AssistantTools
             climate = context.FeaturesOff.Contains(NurseryFeature.Climate) ? null : await PlaceClimateAsync(within, id, context),
             jobs = context.FeaturesOff.Contains(NurseryFeature.Jobs)
                 ? null
-                : (await JobEndpoints.ListAsync(context.Db, context.Clock, context.Cancellation))
+                : (await JobEndpoints.ListAsync(context.Db, context.Clock, context.IsOwner, context.Cancellation))
                     .Where(job => job.LocationId is { } at && within.Contains(at))
                     .Take(MostRows)
-                    .Select(job => new { job.Title, job.Notes, job.EveryDays, nextDue = job.NextDue.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")), place = job.LocationName, job.Due, job.DaysLate }),
-            recentLosses = await RecentWorkAsync(EventType.Lost, trays, context, payload => new { reason = Field(payload, "reason"), all = EventStore.LostAll(payload) }),
-            recentTreatments = await RecentWorkAsync(EventType.Treated, trays, context, payload => new { product = Field(payload, "product"), dose = Field(payload, "dose"), area = Field(payload, "area") }),
+                    .Select(job => ShapeJob(job, context.IsOwner)),
+            recentLosses = await RecentWorkAsync(EventType.Lost, trays, context, LossDetails),
+            recentTreatments = await RecentWorkAsync(EventType.Treated, trays, context, TreatmentDetails),
         };
     }
 
@@ -179,7 +179,7 @@ internal static partial class AssistantTools
         };
     }
 
-    private static async Task<object> RecentWorkAsync(EventType type, HashSet<Guid> trays, ToolContext context, Func<string, object> describe)
+    private static async Task<object> RecentWorkAsync(EventType type, HashSet<Guid> trays, ToolContext context, Func<string, IReadOnlyList<string>, object> describe)
     {
         var since = context.Clock.GetUtcNow().AddDays(-RecentDays);
         var work = await context.Db.Events.AsNoTracking()
@@ -192,6 +192,8 @@ internal static partial class AssistantTools
             .Take(MostRows)
             .Select(item => new
             {
+                item.Id,
+                item.ContainerId,
                 item.OccurredAt,
                 item.Payload,
                 Tray = context.Db.Containers.Where(tray => tray.Id == item.ContainerId).Select(tray => tray.LabelCode).FirstOrDefault(),
@@ -199,12 +201,16 @@ internal static partial class AssistantTools
             })
             .ToListAsync(context.Cancellation);
 
+        var treated = type == EventType.Treated
+            ? await TreatedPlants.NamesAsync([.. work.Select(item => new TreatedPlants.Treatment(item.Id, item.ContainerId, item.OccurredAt, item.Payload))], context.Db, context.Cancellation)
+            : [];
+
         return work.Select(item => new
         {
             when = item.OccurredAt.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB")),
             tray = item.Tray,
             change = item.Change,
-            details = describe(item.Payload),
+            details = describe(item.Payload, treated.GetValueOrDefault(item.Id, [])),
         });
     }
 

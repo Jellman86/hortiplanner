@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import type { AskSession } from "../../lib/askSession.svelte";
   import { dollars, type AskSource } from "../../lib/assistant.svelte";
+  import { i18n } from "../../lib/i18n";
   import AskAnswer from "./AskAnswer.svelte";
   import {
     canOpenSource,
@@ -74,20 +75,19 @@
       {#if line.role === "user"}
         <p class="ask-question">{line.text}</p>
         {#if line.askedFrom}
-          <p class="muted ask-asked-from">Asked from {line.askedFrom}.</p>
+          <p class="muted ask-asked-from">
+            {i18n.t(i18n.m.ask.lines.askedFrom, { page: line.askedFrom })}
+          </p>
         {/if}
         {#if line.photoCount && !line.photos?.length}
           <p class="muted">
-            {line.photoCount === 1
-              ? "You sent a photo with this question."
-              : `You sent ${line.photoCount} photos with this question.`}
-            Hortiplanner doesn't keep photos.
+            {i18n.plural(i18n.m.ask.lines.sentPhotos, line.photoCount)}
           </p>
         {/if}
         {#if line.photos?.length}
           <div class="ask-photos">
             {#each line.photos as photo, photoIndex (photoIndex)}
-              <img src={photo} alt="Sent with the question" />
+              <img src={photo} alt={i18n.m.ask.lines.sentPhotoAlt} />
             {/each}
           </div>
         {/if}
@@ -99,13 +99,15 @@
           />
           {#if line.sources?.length}
             <div class="ask-looked" class:mobile-only={sourcesOnPhonesOnly}>
-              <span class="muted">It looked at</span>
+              <span class="muted">{i18n.m.ask.lines.itLookedAt}</span>
               {@render sourceList(line.sources)}
             </div>
           {/if}
           {#if line.cost != null}
             <span class="muted ask-cost">
-              This answer cost {dollars(line.cost)}.
+              {i18n.t(i18n.m.ask.lines.answerCost, {
+                cost: dollars(line.cost),
+              })}
             </span>
           {/if}
         </div>
@@ -115,7 +117,7 @@
   {#if session.busy}
     <li class="ask-line assistant">
       <p class="ask-answer card muted" role="status">
-        Looking through the records…
+        {i18n.m.ask.lines.lookingThroughRecords}
       </p>
     </li>
   {/if}

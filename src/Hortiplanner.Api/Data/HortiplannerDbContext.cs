@@ -104,6 +104,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
     public DbSet<Consignment> Consignments => Set<Consignment>();
 
+    public DbSet<RecordCorrection> RecordCorrections => Set<RecordCorrection>();
+
     public DbSet<NurseryJobDone> JobsDone => Set<NurseryJobDone>();
 
     public DbSet<NurserySettings> NurserySettings => Set<NurserySettings>();
@@ -141,7 +143,26 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         !await NurserySettings.AnyAsync(settings => settings.FeaturesOff.Contains(feature), cancellationToken);
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
-        options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
+        options.UseNpgsql(WithJitDisabled(connectionString)).UseSnakeCaseNamingConvention();
+
+    /// <summary>
+    /// PostgreSQL's JIT compiler often spends longer compiling medium-sized nursery queries than running them.
+    /// Turn it off per connection unless the connection string already sets a JIT option.
+    /// </summary>
+    internal static string WithJitDisabled(string connectionString)
+    {
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+        if (string.IsNullOrWhiteSpace(builder.Options))
+        {
+            builder.Options = "-c jit=off";
+        }
+        else if (!builder.Options.Contains("jit=", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.Options = $"{builder.Options} -c jit=off";
+        }
+
+        return builder.ConnectionString;
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -185,6 +206,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         ConfigureJobsAndMothers(modelBuilder);
         ConfigureAssistant(modelBuilder);
         ConfigureConsignments(modelBuilder);
+        ConfigureRecordCorrections(modelBuilder);
         ConfigureReviewRecords(modelBuilder);
         ConfigureSensors(modelBuilder);
         ConfigurePurchases(modelBuilder);
@@ -206,6 +228,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Status).HasConversion<string>();
+            entity.Property(e => e.CopiedFromLabelConfirmed).HasDefaultValue(false);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.BatchId);
             entity.HasIndex(e => e.SeedStockId);
@@ -233,6 +256,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.Unit).HasConversion<string>();
             entity.Property(e => e.InitialAmount).HasPrecision(10, 3);
             entity.Property(e => e.OwnSavedSeed).HasDefaultValue(false);
+            entity.Property(e => e.SupplierPassportAskedNote).HasMaxLength(500);
+            entity.Property(e => e.PhytosanitaryCertificateNumber).HasMaxLength(100);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.PurchaseLineId).IsUnique().HasFilter("purchase_line_id IS NOT NULL");
             entity.HasIndex(e => e.PlantId);
@@ -244,6 +269,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.ParentBatchId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.PhytosanitaryCertificateRecordedBy).OnDelete(DeleteBehavior.Restrict);
         });
         ConfigureSeedStockLedger(modelBuilder);
     }
@@ -303,10 +329,14 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.ToTable("consignments", table => table.HasCheckConstraint("ck_consignments_kind", $"kind IN ({kinds})"));
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>();
+            entity.Property(e => e.LatePassportActionNote).HasMaxLength(1000);
+            entity.Property(e => e.NotSentReason).HasMaxLength(500);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.Number).IsUnique();
             entity.HasOne<Customer>().WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.LatePassportRecordedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.NotSentBy).OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(e => e.Packages).WithOne().HasForeignKey(e => e.ConsignmentId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -330,6 +360,27 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
 
         modelBuilder.Entity<IssuedPassport>().HasOne<ConsignmentPackage>().WithMany().HasForeignKey(e => e.PackageId).OnDelete(DeleteBehavior.Restrict);
     }
+
+    private static void ConfigureRecordCorrections(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<RecordCorrection>(entity =>
+        {
+            entity.ToTable("record_corrections", table =>
+            {
+                table.HasCheckConstraint("ck_record_corrections_subject", "num_nonnulls(consignment_id, batch_id, seed_stock_id) = 1");
+                table.HasCheckConstraint("ck_record_corrections_date_sent", "consignment_id IS NULL OR (previous_date IS NOT NULL AND new_date IS NOT NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PreviousNumber).HasMaxLength(100);
+            entity.Property(e => e.NewNumber).HasMaxLength(100);
+            entity.Property(e => e.Reason).HasMaxLength(500);
+            entity.HasIndex(e => e.ConsignmentId);
+            entity.HasIndex(e => e.BatchId);
+            entity.HasIndex(e => e.SeedStockId);
+            entity.HasOne<Consignment>().WithMany().HasForeignKey(e => e.ConsignmentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.CorrectedBy).OnDelete(DeleteBehavior.Restrict);
+        });
 
     private static void ConfigureSensors(ModelBuilder modelBuilder)
     {
@@ -436,8 +487,13 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
     {
         modelBuilder.Entity<NurseryJob>(entity =>
         {
-            entity.ToTable("jobs", table => table.HasCheckConstraint("ck_jobs_every_days", "every_days BETWEEN 1 AND 365"));
+            entity.ToTable("jobs", table =>
+            {
+                table.HasCheckConstraint("ck_jobs_every_days", "every_days BETWEEN 1 AND 365");
+                table.HasCheckConstraint("ck_jobs_yearly", "(yearly_month IS NULL AND yearly_day IS NULL) OR (yearly_month BETWEEN 1 AND 12 AND yearly_day BETWEEN 1 AND 31)");
+            });
             entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.OwnerOnly).HasDefaultValue(false);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -481,6 +537,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
                 table.HasCheckConstraint("ck_issued_passports_part_d", "part_d ~ '^[A-Z]{2}$'");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.MissingReceivedPassportConfirmed).HasDefaultValue(false);
+            entity.Property(e => e.VoidReason).HasMaxLength(500);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.BatchId);
             entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.BatchId).OnDelete(DeleteBehavior.Restrict);
@@ -489,6 +547,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             // One examination of a tray stands behind each of its batches in a package.
             entity.HasOne<Event>().WithMany().HasForeignKey(e => e.ExaminationEventId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.IssuedBy).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.VoidedBy).OnDelete(DeleteBehavior.Restrict);
         });
 
     private static void ConfigurePurchases(ModelBuilder modelBuilder)
@@ -606,12 +665,16 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.EmailFromName).HasMaxLength(120);
             entity.Property(e => e.EmailDigestFrequency).HasMaxLength(16);
             entity.Property(e => e.EmailDigestRecipients).HasMaxLength(1000);
+            entity.Property(e => e.PaymentDetails).HasMaxLength(1000);
+            entity.Property(e => e.PassportAuthorisationStatus).HasMaxLength(30);
+            entity.Property(e => e.ComplianceDeclarations).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint("ck_nursery_settings_single", "id = 1");
                 table.HasCheckConstraint("ck_nursery_settings_email_smtp_port", "email_smtp_port IS NULL OR (email_smtp_port BETWEEN 1 AND 65535)");
                 table.HasCheckConstraint("ck_nursery_settings_email_smtp_security", "email_smtp_security IS NULL OR email_smtp_security IN ('StartTls', 'SslOnConnect', 'None')");
                 table.HasCheckConstraint("ck_nursery_settings_email_digest_frequency", "email_digest_frequency IS NULL OR email_digest_frequency IN ('Daily', 'Weekly')");
+                table.HasCheckConstraint("ck_nursery_settings_passport_auth", "passport_authorisation_status IS NULL OR passport_authorisation_status IN ('Yes', 'NotYet', 'NotSure')");
             });
         });
     }
@@ -683,6 +746,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         {
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>();
+            entity.Property(e => e.SellerPaymentDetails).HasMaxLength(1000);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.Number).IsUnique();
             entity.HasIndex(e => e.CreditsInvoiceId).IsUnique();
@@ -963,7 +1027,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
         {
             entity.ToTable("email_deliveries", table =>
             {
-                table.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest')");
+                table.HasCheckConstraint("ck_email_deliveries_kind", "kind IN ('Test', 'InspectionReadiness', 'AlertDigest', 'PlantHealthHold')");
                 table.HasCheckConstraint("ck_email_deliveries_status", "status IN ('Sent', 'Failed')");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
@@ -1009,6 +1073,8 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.Property(e => e.PacketShare).HasConversion<string>();
             entity.Property(e => e.SownAmount).HasPrecision(10, 3);
             entity.Property(e => e.SeedStockUsed).HasPrecision(10, 3);
+            entity.Property(e => e.SupplierPassportAskedNote).HasMaxLength(500);
+            entity.Property(e => e.PhytosanitaryCertificateNumber).HasMaxLength(100);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.TraceabilityCode).IsUnique();
             entity.HasIndex(e => e.SeedStockId);
@@ -1017,6 +1083,7 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Batch>().WithMany().HasForeignKey(e => e.ParentBatchId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PurchaseLine>().WithMany().HasForeignKey(e => e.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<SeedStock>().WithMany().HasForeignKey(e => e.SeedStockId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(e => e.PhytosanitaryCertificateRecordedBy).OnDelete(DeleteBehavior.Restrict);
         });
     }
 
@@ -1050,6 +1117,13 @@ internal sealed class HortiplannerDbContext(DbContextOptions<HortiplannerDbConte
             entity.HasOne<Container>().WithMany().HasForeignKey(e => e.ContainerId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Location>().WithMany().HasForeignKey(e => e.LocationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<PotSize>().WithMany().HasForeignKey(e => e.PotSizeId).OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.RecordedBy, e.RecordedAt, e.Id })
+                .IsDescending(false, true, true)
+                .HasDatabaseName("ix_events_recorded_by_recorded_at_id");
+            entity.HasIndex(e => new { e.RecordedAt, e.Id })
+                .IsDescending(true, true)
+                .HasDatabaseName("ix_events_recorded_at_id");
 
             // One-to-one, so an event can be reversed only once and counts cannot be adjusted twice.
             entity.HasOne<Event>()

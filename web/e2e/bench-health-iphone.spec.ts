@@ -155,7 +155,7 @@ test("a whole bench is checked at once, with problems noted on single trays", as
     name: "What you found on C000103",
   });
   const suspected = chilli.getByRole("button", {
-    name: "I suspect a notifiable pest or disease",
+    name: "I suspect a serious pest or disease that must be reported",
   });
   const wordsThatDoNotFit = await suspected.evaluate((button) => {
     const label = button.firstChild!;
@@ -195,10 +195,19 @@ test("a whole bench is checked at once, with problems noted on single trays", as
   await page.getByRole("button", { name: "Next" }).click();
   await expect(
     page.getByText(
-      "3 trays checked: 1 with no concerns, 1 minor problem (aphids on the new growth on C000102) and 1 suspected notifiable pest or disease (leaf scorch on several plants on C000103).",
+      "3 trays checked: 1 with no concerns, 1 minor problem (aphids on the new growth on C000102) and 1 suspected serious pest or disease that must be reported (leaf scorch on several plants on C000103).",
     ),
   ).toBeVisible();
   await expect(page.getByText(/Report what you found to APHA/)).toBeVisible();
+  await expect(
+    page.getByText(
+      "Tick the box above to confirm you've looked at the plants before saving.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Save the check for 3 trays" }),
+  ).toBeDisabled();
+  await page.getByLabel("I've looked at the plants in these places.").check();
   await expectAccessible(page, "A bench plant health check, before saving");
   await page
     .getByRole("button", { name: "Save the check for 3 trays" })
@@ -231,7 +240,9 @@ test("a whole bench is checked at once, with problems noted on single trays", as
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });
@@ -275,6 +286,12 @@ test("every tray can be marked at once, given one note, and the odd one changed 
     .click();
   await expectAccessible(page, "A bench check with every tray marked at once");
   await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByText(
+      "Tick the box above to confirm you've looked at the plants before saving.",
+    ),
+  ).toBeVisible();
+  await page.getByLabel("I've looked at the plants in these places.").check();
   await page
     .getByRole("button", { name: "Save the check for 3 trays" })
     .click();

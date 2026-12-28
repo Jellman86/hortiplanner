@@ -10,6 +10,7 @@
     type ImportField,
   } from "../../lib/spreadsheet";
   import { attempt, type Schemas } from "../../lib/types";
+  import { formatList, i18n } from "../../lib/i18n";
 
   // Plants, suppliers or customers brought in from a spreadsheet saved as CSV. Its columns are matched to
   // Hortiplanner's, every row is checked, and nothing is saved while any row has a problem.
@@ -17,10 +18,25 @@
 
   type Kind = Schemas["ImportKind"];
 
-  const kinds: { kind: Kind; label: string; one: string }[] = [
-    { kind: "Plants", label: "Plants", one: "plant" },
-    { kind: "Suppliers", label: "Suppliers", one: "supplier" },
-    { kind: "Customers", label: "Customers", one: "customer" },
+  const kinds: { kind: Kind; label: string }[] = [
+    {
+      kind: "Plants",
+      get label() {
+        return i18n.m.settings.importSpreadsheet.plants;
+      },
+    },
+    {
+      kind: "Suppliers",
+      get label() {
+        return i18n.m.settings.importSpreadsheet.suppliers;
+      },
+    },
+    {
+      kind: "Customers",
+      get label() {
+        return i18n.m.settings.importSpreadsheet.customers;
+      },
+    },
   ];
 
   let catalogue = $state<Schemas["ImportKindFields"][]>([]);
@@ -44,16 +60,20 @@
 
   onMount(() => {
     fieldsLoaded = attempt(async () => {
-      catalogue = (await api.GET("/api/import/fields")).data ?? [];
+      const { data, response } = await api.GET("/api/import/fields");
+      if (!response.ok || !data) {
+        problem =
+          i18n.m.settings.importSpreadsheet
+            .theSpreadsheetColumnsCouldntBeLoaded;
+        return;
+      }
+      catalogue = data;
     }, setProblem);
   });
 
   const fields = $derived<ImportField[]>(
     catalogue.find((item) => item.kind === kind)?.fields ?? [],
   );
-  const one = $derived(kinds.find((item) => item.kind === kind)!.one);
-  const counted = (count: number | string, what = "") =>
-    `${count} ${what}${one}${Number(count) === 1 ? "" : "s"}`;
   const rows = $derived(
     mappedRows(body, matched).filter((row) => !leftOut.includes(row.row)),
   );
@@ -96,8 +116,7 @@
     await fieldsLoaded;
 
     if (all.length < 2) {
-      problem =
-        "That file has no rows under its headings. Save the spreadsheet as CSV and try again.";
+      problem = i18n.m.settings.importSpreadsheet.thatFileHasNoRowsUnder;
       header = [];
       body = [];
       return;
@@ -124,12 +143,16 @@
           result = data;
           problem =
             response.status === 409
-              ? "Some of these were added by someone else just now. Please check them again."
+              ? i18n.m.settings.importSpreadsheet.someOfTheseWereAddedBy
               : "";
 
           if (data.saved) {
             onDone(
-              `${counted(data.adding)} ${Number(data.adding) === 1 ? "was" : "were"} brought in from ${fileName}.`,
+              i18n.plural(
+                i18n.m.settings.importSpreadsheet.broughtIn[kind],
+                data.adding,
+                { file: fileName },
+              ),
             );
             header = [];
             body = [];
@@ -138,8 +161,9 @@
         } else {
           problem =
             response.status === 400
-              ? "Up to 2,000 rows can be brought in at once."
-              : "Those rows couldn't be checked. Please try again.";
+              ? i18n.m.settings.importSpreadsheet.upTo2000RowsCan
+              : i18n.m.settings.importSpreadsheet
+                  .thoseRowsCouldntBeCheckedPlease;
         }
       } finally {
         busy = false;
@@ -158,14 +182,16 @@
 </script>
 
 <div class="form-card stack">
-  <h2 class="form-heading">Bring in from a spreadsheet</h2>
+  <h2 class="form-heading">
+    {i18n.m.settings.importSpreadsheet.bringInFromASpreadsheet}
+  </h2>
   <p class="muted">
-    Save the spreadsheet as CSV first (in Excel, Numbers or Google Sheets:
-    Export or Download, then CSV). The first row should be the column headings.
-    Anything already recorded is left as it is.
+    {i18n.m.settings.importSpreadsheet.saveTheSpreadsheetAsCsvFirst}
   </p>
   <fieldset class="day-picker">
-    <legend class="field-label">What's in it?</legend>
+    <legend class="field-label">
+      {i18n.m.settings.importSpreadsheet.whatsInIt}
+    </legend>
     <div class="segmented">
       {#each kinds as item (item.kind)}
         <button
@@ -181,7 +207,7 @@
   </fieldset>
   <label class="file-link">
     <FileUp size={16} aria-hidden="true" />
-    Choose the spreadsheet (CSV)
+    {i18n.m.settings.importSpreadsheet.chooseTheSpreadsheetCsv}
     <input
       type="file"
       accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
@@ -191,14 +217,18 @@
 
   {#if header.length > 0}
     <p>
-      <strong>{fileName}</strong> has {body.length} row{body.length === 1
-        ? ""
-        : "s"}. Check which column each heading goes in.
+      {#each i18n.pluralParts( i18n.m.settings.importSpreadsheet.fileHasRows, body.length, { file: fileName } ) as part, index (index)}{#if part.key === "file"}<strong>
+            {part.text}
+          </strong>{:else}{part.text}{/if}{/each}
     </p>
     <div class="field-grid">
       {#each shown as field (field.key)}
         <label>
-          {field.label}{field.required ? "" : " (optional)"}
+          {field.required
+            ? field.label
+            : i18n.t(i18n.m.settings.importSpreadsheet.optional, {
+                field: field.label,
+              })}
           <select
             value={columnOf(field.key)}
             onchange={(event) => {
@@ -209,9 +239,16 @@
               result = null;
             }}
           >
-            <option value={-1}>Not in the spreadsheet</option>
+            <option value={-1}>
+              {i18n.m.settings.importSpreadsheet.notInTheSpreadsheet}
+            </option>
             {#each header as name, index (index)}
-              <option value={index}>{name || `Column ${index + 1}`}</option>
+              <option value={index}>
+                {name ||
+                  i18n.t(i18n.m.settings.importSpreadsheet.column, {
+                    index: index + 1,
+                  })}
+              </option>
             {/each}
           </select>
         </label>
@@ -223,19 +260,28 @@
         class="link-button"
         onclick={() => (showAll = true)}
       >
-        Match more columns ({fields.length - shown.length} more)
+        {i18n.t(i18n.m.settings.importSpreadsheet.matchMoreColumnsMore, {
+          count: fields.length - shown.length,
+        })}
       </button>
     {/if}
     {#if missing.length > 0}
       <p class="problem">
-        Choose the column for {missing.map((field) => field.label).join(", ")}.
+        {i18n.t(i18n.m.settings.importSpreadsheet.chooseTheColumnFor, {
+          missing: formatList(
+            missing.map((field) => field.label),
+            i18n.locale,
+          ),
+        })}
       </p>
     {/if}
     {#if leftOut.length > 0}
       <p class="muted">
-        {leftOut.length === 1 ? "Row" : "Rows"}
-        {leftOut.join(", ")}
-        {leftOut.length === 1 ? "is" : "are"} being left out.
+        {i18n.plural(
+          i18n.m.settings.importSpreadsheet.rowsLeftOut,
+          leftOut.length,
+          { rows: leftOut.join(", ") },
+        )}
       </p>
     {/if}
   {/if}
@@ -246,25 +292,35 @@
     <div class="card stack tight" role="status">
       <p>
         <strong>
-          {counted(result.adding, "new ")}{result.problems.length > 0
-            ? ", but nothing will be saved until every row is right"
-            : " to bring in"}.
+          {i18n.plural(
+            result.problems.length > 0
+              ? i18n.m.settings.importSpreadsheet.notYet[kind]
+              : i18n.m.settings.importSpreadsheet.toBringIn[kind],
+            result.adding,
+          )}
         </strong>
         {#if result.alreadyThere.length > 0}
-          {result.alreadyThere.length === 1
-            ? "1 is already recorded and will be left as it is."
-            : `${result.alreadyThere.length} are already recorded and will be left as they are.`}
+          {i18n.plural(
+            i18n.m.settings.importSpreadsheet.areAlreadyRecordedAndWillBe,
+            result.alreadyThere.length,
+          )}
         {/if}
       </p>
       {#if result.problems.length > 0}
         <ul class="plain-list">
           {#each result.problems as item (item.row)}
-            <li><strong>Row {item.row}:</strong> {item.problem}</li>
+            <li>
+              <strong>
+                {i18n.t(i18n.m.settings.importSpreadsheet.row, {
+                  row: item.row,
+                })}
+              </strong>
+              {item.problem}
+            </li>
           {/each}
         </ul>
         <p class="muted">
-          Put them right in the spreadsheet and choose it again, or leave those
-          rows out.
+          {i18n.m.settings.importSpreadsheet.putThemRightInTheSpreadsheet}
         </p>
       {/if}
     </div>
@@ -274,18 +330,21 @@
     <div class="row">
       {#if result && result.problems.length > 0}
         <button disabled={busy} onclick={leaveOutProblems}>
-          Leave out those rows
+          {i18n.m.settings.importSpreadsheet.leaveOutThoseRows}
         </button>
       {:else if result && Number(result.adding) > 0}
         <button disabled={busy} onclick={() => send(true)}>
-          Bring in {counted(result.adding)}
+          {i18n.plural(
+            i18n.m.settings.importSpreadsheet.bringIn[kind],
+            result.adding,
+          )}
         </button>
       {:else}
         <button
           disabled={busy || missing.length > 0 || rows.length === 0}
           onclick={() => send(false)}
         >
-          Check the rows
+          {i18n.m.settings.importSpreadsheet.checkTheRows}
         </button>
       {/if}
     </div>

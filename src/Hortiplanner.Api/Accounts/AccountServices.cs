@@ -44,7 +44,7 @@ internal static class AccountServices
     public const string SignInMethodClaim = "hortiplanner:sign_in_method";
     public const string CredentialCheckedAtClaim = "hortiplanner:credential_checked_at";
 
-    public static Task SignInAsync(SignInManager<AppUser> signIn, AppUser person, string method)
+    public static async Task SignInAsync(SignInManager<AppUser> signIn, AppUser person, string method)
     {
         var claims = new List<Claim> { new(SignInMethodClaim, method) };
         if (SignInRules.IsPersonalMethod(method))
@@ -53,7 +53,11 @@ internal static class AccountServices
             claims.Add(new Claim(CredentialCheckedAtClaim, clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
         }
 
-        return signIn.SignInWithClaimsAsync(person, isPersistent: true, claims);
+        await signIn.SignInWithClaimsAsync(person, isPersistent: true, claims);
+        if (!person.IsTeamAccount)
+        {
+            signIn.Context.RequestServices.GetRequiredService<RecognisedDevice>().Mark(signIn.Context, person.Id);
+        }
     }
 
     public static Task RenewSignInAsync(SignInManager<AppUser> signIn, AppUser person, ClaimsPrincipal current) =>
@@ -162,6 +166,9 @@ internal static class AccountServices
 
     public static IServiceCollection AddHortiplannerAccounts(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddProxyForwarding(configuration);
+        services.AddSingleton<PasswordSignInThrottle>();
+        services.AddSingleton<RecognisedDevice>();
         ConfigureKeyRing(services, configuration);
         var authentication = AddAuthenticationSchemes(services);
         AddExternalSignIn(authentication, services);
@@ -193,6 +200,7 @@ internal static class AccountServices
         services.AddIdentityCore<AppUser>(ConfigureIdentity)
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<HortiplannerDbContext>()
+            .AddPasswordValidator<CommonPasswordValidator>()
             .AddSignInManager()
             .AddDefaultTokenProviders();
 

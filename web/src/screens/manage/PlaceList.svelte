@@ -11,6 +11,7 @@
     type Place,
   } from "../../lib/places";
   import { attempt } from "../../lib/types";
+  import { i18n } from "../../lib/i18n";
 
   let {
     places,
@@ -136,13 +137,16 @@
         if (!response.ok) {
           problem =
             response.status === 409 && !error?.problem
-              ? "There’s already a place with that name there."
-              : "This place can’t go there. Choose another place or reload the list.";
+              ? i18n.m.places.placeList.theresAlreadyAPlaceWithThat
+              : i18n.m.places.placeList.thisPlaceCantGoThereChoose;
           return;
         }
         dialog.close();
         source = null;
-        message = `You moved ${from.name} into ${whole(target)}.`;
+        message = i18n.t(i18n.m.places.placeList.youMovedInto, {
+          name: from.name,
+          target: whole(target),
+        });
         await onMoved();
         await tick();
         list
@@ -183,8 +187,10 @@
         <button
           class="icon-button grip"
           type="button"
-          aria-label="Move {whole(place)}"
-          title="Drag to move, or choose a destination"
+          aria-label={i18n.t(i18n.m.places.placeList.move, {
+            place: whole(place),
+          })}
+          title={i18n.m.places.placeList.dragToMoveOrChooseA}
           onpointerdown={press}
           onpointermove={(e) => slide(e, place)}
           onpointerup={release}
@@ -216,17 +222,17 @@
 >
   {#if source}
     <form class="stack" onsubmit={move}>
-      <h2 id="move-title">Move {whole(source)}</h2>
+      <h2 id="move-title">
+        {i18n.t(i18n.m.places.placeList.move, { place: whole(source) })}
+      </h2>
       {#if choices.length}
         <p>
-          This moves the place itself, so its trays and everything inside it go
-          with it. To move only trays, open the place and choose Move trays
-          here.
+          {i18n.m.places.placeList.thisMovesThePlaceItselfSo}
         </p>
         <label>
-          Move into
+          {i18n.m.places.placeList.moveInto}
           <select bind:value={destination} required>
-            <option value="">Choose a place</option>
+            <option value="">{i18n.m.places.placeList.chooseAPlace}</option>
             {#each choices as item (item.id)}
               <option value={item.id}>
                 {whole(item)} · {item.labelCode}
@@ -235,13 +241,14 @@
           </select>
         </label>
       {:else}
-        <p>There’s nowhere else to move this place yet.</p>
+        <p>{i18n.m.places.placeList.theresNowhereElseToMoveThis}</p>
       {/if}
       {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
       <div class="form-actions">
         {#if choices.length}
           <button type="submit" disabled={busy || !allowed.has(destination)}>
-            <FolderInput size={16} aria-hidden="true" />Move this place
+            <FolderInput size={16} aria-hidden="true" />{i18n.m.places.placeList
+              .moveThisPlace}
           </button>
         {/if}
         <button
@@ -250,7 +257,7 @@
           disabled={busy}
           onclick={() => dialog.close()}
         >
-          Cancel
+          {i18n.m.common.cancel}
         </button>
       </div>
     </form>

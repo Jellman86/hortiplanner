@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../api/client";
+  import { i18n } from "../../lib/i18n";
   import { rememberedPlaces } from "../../lib/offline";
   import { trayPlaces, type Place } from "../../lib/places";
-  import { recordWork } from "../../lib/queue";
+  import { useScreenWork } from "../../lib/screenWork";
   import type { Schemas } from "../../lib/types";
   import { isRecorded, outcomeProblem, work } from "../../lib/work";
 
@@ -21,16 +22,22 @@
   let moving = $state<string | null>(null);
   let destination = $state("");
   let busy = $state(false);
+  const screenWork = useScreenWork();
   let message = $state("");
   let problem = $state("");
 
   const placeName = (tray: Tray) =>
     places.find((place) => place.id === tray.locationId)?.label ??
     tray.locationName ??
-    "No place recorded";
+    i18n.m.work.batchWhere.noPlaceRecorded;
 
   async function loadTrays() {
-    const rows = (await api.GET("/api/production")).data ?? [];
+    const { data, response } = await api.GET("/api/production");
+    if (!response.ok || !data) {
+      problem = i18n.m.work.batchWhere.loadFailed;
+      return;
+    }
+    const rows = data;
 
     // One entry per tray, however many lines of this batch it holds.
     trays = rows.filter(
@@ -45,9 +52,13 @@
 
   onMount(async () => {
     try {
-      places = trayPlaces(
-        (await api.GET("/api/locations")).data ?? ([] as Place[]),
-      );
+      const { data, response } = await api.GET("/api/locations");
+      if (response.ok && data) {
+        places = trayPlaces(data as Place[]);
+      } else {
+        places = trayPlaces(rememberedPlaces() as Place[]);
+        problem = i18n.m.work.batchWhere.placesFromDevice;
+      }
       await loadTrays();
     } catch {
       places = trayPlaces(rememberedPlaces() as Place[]);
@@ -58,19 +69,30 @@
     const place = places.find((item) => item.id === destination);
 
     if (!place) {
-      problem = "Choose where it's going.";
+      problem = i18n.m.work.batchWhere.chooseDestination;
       return;
     }
 
     busy = true;
     problem = "";
-    const outcome = await recordWork(
+    const outcome = await screenWork.record(
       work.move(tray.containerId, { locationId: place.id }),
+      i18n.t(i18n.m.work.batchWhere.movedWaiting, {
+        code: tray.labelCode,
+        place: place.label,
+      }),
     );
     busy = false;
 
+    if (!screenWork.isOpen()) {
+      return;
+    }
+
     if (isRecorded(outcome)) {
-      message = `Moved ${tray.labelCode} to ${place.label}.`;
+      message = i18n.t(i18n.m.work.batchWhere.movedDone, {
+        code: tray.labelCode,
+        place: place.label,
+      });
       moving = null;
       destination = "";
 
@@ -85,60 +107,67 @@
   }
 </script>
 
-{#if trays.length > 0}
+{#if trays.length > 0 || problem}
   <section class="stack tight" aria-labelledby="batch-where">
-    <h2 class="form-heading" id="batch-where">Where it is</h2>
+    <h2 class="form-heading" id="batch-where">
+      {i18n.m.work.batchWhere.heading}
+    </h2>
     {#if message}<p class="card done" role="status">{message}</p>{/if}
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <ul class="plain-list stack tight">
-      {#each trays as tray (tray.containerId)}
-        <li class="card stack tight">
-          <span><strong>{tray.labelCode}</strong> · {placeName(tray)}</span>
-          {#if moving === tray.containerId}
-            <label>
-              Move to <select bind:value={destination}>
-                <option value="">Choose…</option>
-                {#each places.filter((place) => place.id !== tray.locationId) as place (place.id)}
-                  <option value={place.id}>{place.label}</option>
-                {/each}
-              </select>
-            </label>
-            <div class="row">
-              <button
-                type="button"
-                disabled={busy || !destination}
-                onclick={() => move(tray)}
-              >
-                Move it
-              </button>
+    {#if trays.length > 0}
+      <ul class="plain-list stack tight">
+        {#each trays as tray (tray.containerId)}
+          <li class="card stack tight">
+            <span><strong>{tray.labelCode}</strong> · {placeName(tray)}</span>
+            {#if moving === tray.containerId}
+              <label>
+                {i18n.m.work.batchWhere.moveToLabel}
+                <select bind:value={destination}>
+                  <option value="">
+                    {i18n.m.work.batchWhere.choosePlaceholder}
+                  </option>
+                  {#each places.filter((place) => place.id !== tray.locationId) as place (place.id)}
+                    <option value={place.id}>{place.label}</option>
+                  {/each}
+                </select>
+              </label>
+              <div class="row">
+                <button
+                  type="button"
+                  disabled={busy || !destination}
+                  onclick={() => move(tray)}
+                >
+                  {i18n.m.work.batchWhere.moveIt}
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => {
+                    moving = null;
+                    destination = "";
+                    problem = "";
+                  }}
+                >
+                  {i18n.m.common.cancel}
+                </button>
+              </div>
+            {:else}
               <button
                 type="button"
                 class="secondary"
                 onclick={() => {
-                  moving = null;
+                  moving = tray.containerId;
                   destination = "";
-                  problem = "";
+                  message = "";
                 }}
               >
-                Cancel
+                {i18n.m.work.batchWhere.move}
               </button>
-            </div>
-          {:else}
-            <button
-              type="button"
-              class="secondary"
-              onclick={() => {
-                moving = tray.containerId;
-                destination = "";
-                message = "";
-              }}
-            >
-              Move
-            </button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    <p class="muted">A move is saved straight away.</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <p class="muted">{i18n.m.work.batchWhere.savedStraightAway}</p>
+    {/if}
   </section>
 {/if}

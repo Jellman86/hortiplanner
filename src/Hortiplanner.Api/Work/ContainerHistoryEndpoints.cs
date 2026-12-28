@@ -22,17 +22,32 @@ internal static class ContainerHistoryEndpoints
     /// <summary>Newest first. Work that has been undone is shown as undone rather than hidden.</summary>
     internal static async Task<List<HistoryEntry>> HistoryAsync(Guid id, HortiplannerDbContext db, CancellationToken cancellationToken)
     {
+        var touchedIds = await db.Events.AsNoTracking()
+            .Where(e => e.ContainerId == id)
+            .Select(e => e.Id)
+            .Union(db.EventLines.AsNoTracking()
+                .Where(line => line.ContainerId == id)
+                .Select(line => line.EventId))
+            .ToListAsync(cancellationToken);
+        if (touchedIds.Count == 0)
+        {
+            return [];
+        }
+
         var rows = await db.Events
             .AsNoTracking()
-            .Where(e => e.Type != EventType.Corrected && (e.ContainerId == id || e.Lines.Any(line => line.ContainerId == id)))
+            .Where(e => touchedIds.Contains(e.Id) && e.Type != EventType.Corrected)
             .OrderByDescending(e => e.OccurredAt)
+            .ThenByDescending(e => e.Type == EventType.Moved ? EventHistory.RankMove : EventHistory.RankRow)
             .ThenByDescending(e => e.RecordedAt)
+            .ThenByDescending(e => e.Id)
             .Take(LongestHistory)
             .Select(e => new
             {
                 e.Id,
                 e.Type,
                 e.OccurredAt,
+                e.RecordedAt,
                 RecordedBy = db.Users.Where(user => user.Id == e.RecordedBy).Select(user => user.UserName).FirstOrDefault(),
                 Quantity = e.Lines.Where(line => line.ContainerId == id).Sum(line => (int?)line.QuantityChange),
                 e.LocationId,
@@ -42,13 +57,31 @@ internal static class ContainerHistoryEndpoints
             })
             .ToListAsync(cancellationToken);
 
+        rows.Sort((a, b) => EventHistory.Compare(
+            b.OccurredAt, EventHistory.KindRank(b.Type), b.RecordedAt, b.Id,
+            a.OccurredAt, EventHistory.KindRank(a.Type), a.RecordedAt, a.Id));
+
         var paths = await PlacePaths.LoadAsync(db, cancellationToken);
-        var sownEventIds = rows
-            .Where(row => row.Type == EventType.Sown && (row.Quantity is null or 0))
-            .Select(row => row.Id)
-            .Distinct()
-            .ToArray();
-        var sownByEvent = sownEventIds.Length == 0
+        var sownByEvent = await LoadSownByEventAsync(
+            rows.Where(row => row.Type == EventType.Sown && (row.Quantity is null or 0)).Select(row => row.Id).Distinct().ToArray(),
+            db,
+            cancellationToken);
+
+        return rows.ConvertAll(row => new HistoryEntry(
+            row.Id,
+            row.Type,
+            row.OccurredAt,
+            row.RecordedBy,
+            row.Quantity,
+            row.LocationId is { } locationId ? paths.GetValueOrDefault(locationId) : null,
+            row.PotSizeName,
+            JsonSerializer.Deserialize<JsonElement>(row.Payload),
+            row.Undone,
+            sownByEvent.GetValueOrDefault(row.Id)));
+    }
+
+    private static async Task<Dictionary<Guid, SeedSown?>> LoadSownByEventAsync(Guid[] sownEventIds, HortiplannerDbContext db, CancellationToken cancellationToken) =>
+        sownEventIds.Length == 0
             ? []
             : (await db.EventLines
                 .AsNoTracking()
@@ -67,19 +100,6 @@ internal static class ContainerHistoryEndpoints
                     var row = group.First();
                     return SeedSown.For(true, row.SownAs, row.SownAmount, row.PacketShare, row.PacketSays);
                 });
-
-        return rows.ConvertAll(row => new HistoryEntry(
-            row.Id,
-            row.Type,
-            row.OccurredAt,
-            row.RecordedBy,
-            row.Quantity,
-            row.LocationId is { } locationId ? paths.GetValueOrDefault(locationId) : null,
-            row.PotSizeName,
-            JsonSerializer.Deserialize<JsonElement>(row.Payload),
-            row.Undone,
-            sownByEvent.GetValueOrDefault(row.Id)));
-    }
 
     /// <summary>Products, doses and areas used before, most recent first, so they can be chosen rather than typed.</summary>
     private static async Task<TreatmentChoices> TreatmentChoicesAsync(HortiplannerDbContext db, CancellationToken cancellationToken)

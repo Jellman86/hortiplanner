@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Hortiplanner.Api.Accounts;
 using Hortiplanner.Api.Data;
+using Hortiplanner.Api.Localization;
 using Hortiplanner.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,11 +57,19 @@ internal static class AssistantConversations
         return db.AssistantConversations.Where(conversation => conversation.OwnerId == ownerId && conversation.UpdatedAt >= since);
     }
 
-    private static async Task<List<ConversationSummary>> ListAsync(ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken) =>
-        await Mine(db, user, clock)
+    private static async Task<List<ConversationSummary>> ListAsync(ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var kept = await Mine(db, user, clock)
             .OrderByDescending(conversation => conversation.UpdatedAt)
             .Select(conversation => new ConversationSummary(conversation.Id, conversation.Title, conversation.UpdatedAt, conversation.AboutKind, conversation.AboutLabel))
             .ToListAsync(cancellationToken);
+
+        return kept.ConvertAll(conversation => conversation with { AboutLabel = AboutLabel(conversation.AboutKind, conversation.AboutLabel) });
+    }
+
+    /// <summary>What a conversation is about, in the reader's language. It is kept in English, and records keep the names people gave them.</summary>
+    private static string? AboutLabel(string? kind, string? label) =>
+        kind is "photo" or "tray" or "batch" ? ServerText.InCurrentLanguage($"askAbout.{kind}", label) : label;
 
     private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal user, HortiplannerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
@@ -79,7 +88,7 @@ internal static class AssistantConversations
             conversation.Title,
             conversation.UpdatedAt,
             conversation.AboutKind,
-            conversation.AboutLabel,
+            AboutLabel(conversation.AboutKind, conversation.AboutLabel),
             messages.ConvertAll(message => new SavedMessage(
                 message.Id,
                 message.Role,

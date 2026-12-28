@@ -191,7 +191,9 @@ test("a plant's family tree shows its ranks and relatives on a phone", async ({
   );
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
   await page.setViewportSize({ width: 390, height: 900 });
@@ -203,11 +205,15 @@ test("a plant's family tree shows its ranks and relatives on a phone", async ({
     page.getByText("This plant isn't matched to a species yet"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Lavender" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Lavender", exact: true }),
+  ).toBeVisible();
 
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
     ),
   ).toBe(true);
 });

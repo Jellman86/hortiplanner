@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import type { Schemas } from "./types";
 import type { TrayToCheck } from "./healthCheck";
 
@@ -7,26 +8,20 @@ export type BenchChoice = Extract<
   "Clear" | "MinorProblem" | "Suspected"
 >;
 
-const trays = (count: number) => `${count} tray${count === 1 ? "" : "s"}`;
-
 /** What a bench check saved, in a sentence or two, and what is still to save. */
 export function benchCheckResult(
   saved: { trays: number; minor: number; held: number },
   left: number,
+  isOwner = true,
 ): string {
+  const m = i18n.m.work.healthCheck;
   const parts = [
-    saved.trays > 0
-      ? `The plant health check is saved for ${trays(saved.trays)}.`
-      : "",
-    saved.minor > 0
-      ? `${saved.minor === 1 ? "A minor problem was" : `${saved.minor} minor problems were`} noted.`
-      : "",
+    saved.trays > 0 ? i18n.plural(m.resultSaved, saved.trays) : "",
+    saved.minor > 0 ? i18n.plural(m.resultMinor, saved.minor) : "",
     saved.held > 0
-      ? `${saved.held === 1 ? "1 tray is" : `${saved.held} trays are`} now on a plant health hold, so report ${saved.held === 1 ? "it" : "them"} to APHA on 0300 1000 313.`
+      ? i18n.plural(isOwner ? m.resultHeldOwner : m.resultHeldStaff, saved.held)
       : "",
-    left > 0
-      ? `${left === 1 ? "1 tray couldn’t be saved and is" : `${left} trays couldn’t be saved and are`} still listed, so try again when you have a signal.`
-      : "",
+    left > 0 ? i18n.plural(m.resultLeft, left) : "",
   ].filter(Boolean);
   return parts.join(" ");
 }
@@ -57,6 +52,7 @@ export async function saveBenchChecks(
     body: PlantHealthRequest,
   ) => Promise<{ ok: boolean; status: number }>,
 ): Promise<{ done: string[]; trays: number; minor: number; held: number }> {
+  const m = i18n.m.work.healthCheck;
   const result = { done: [] as string[], trays: 0, minor: 0, held: 0 };
 
   for (const check of checks) {
@@ -85,13 +81,10 @@ export async function saveBenchChecks(
         if (check.outcome === "Suspected") result.held += 1;
       } else {
         check.problem =
-          response.status === 404
-            ? "This tray couldn’t be found. It may have been emptied or moved since the list opened."
-            : "This tray’s examination couldn’t be saved. Please check the note and try again.";
+          response.status === 404 ? m.trayNotFoundError : m.traySaveFailedError;
       }
     } catch {
-      check.problem =
-        "There’s no connection, so this tray hasn’t been saved yet.";
+      check.problem = m.trayOfflineError;
     }
   }
 

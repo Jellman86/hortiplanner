@@ -82,3 +82,18 @@ export const cataloguePhotoUrl = (
   size
     ? `/api/catalogue-photos/${photoId}?size=${size}`
     : `/api/catalogue-photos/${photoId}`;
+
+/** A photo of a batch, whole, or as a smaller copy for a thumbnail strip. */
+export const batchPhotoUrl = (photoId: string, size?: PictureSize): string =>
+  size
+    ? `/api/batch-photos/${photoId}?size=${size}`
+    : `/api/batch-photos/${photoId}`;
+
+/** One of a plant's own photos, whole, or as a smaller copy for a thumbnail strip. */
+export const plantOwnPhotoUrl = (
+  photoId: string,
+  size?: PictureSize,
+): string =>
+  size
+    ? `/api/plant-photos/${photoId}?size=${size}`
+    : `/api/plant-photos/${photoId}`;

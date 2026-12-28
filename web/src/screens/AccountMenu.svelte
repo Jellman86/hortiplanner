@@ -3,6 +3,7 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import type { Me } from "../lib/boot";
   import { helpCopy } from "../lib/helpCopy";
+  import { i18n } from "../lib/i18n";
   import { themes, type Theme } from "../lib/theme";
   import { tooltip } from "../lib/tooltip.svelte";
   import Avatar from "./Avatar.svelte";
@@ -42,7 +43,7 @@
 <button
   class="icon-button topbar-person"
   popovertarget="account-panel"
-  aria-label="Your account, signed in as {me.name}"
+  aria-label={i18n.t(i18n.m.nav.accountMenu.triggerAria, { name: me.name })}
   use:tooltip={open ? "" : helpCopy.topbar.account}
 >
   <Avatar id={me.id} name={me.name} pictureAt={me.pictureAt} size={26} />
@@ -54,14 +55,17 @@
   popover
   bind:this={panel}
   ontoggle={(event) => (open = event.newState === "open")}
-  aria-label="Your account"
+  aria-label={i18n.m.nav.accountMenu.panelAria}
 >
-  <p>You're signed in as {me.name}.</p>
+  <p>{i18n.t(i18n.m.nav.accountMenu.signedInAs, { name: me.name })}</p>
   <button class="secondary" onclick={() => then(onAccount)}>
-    <UserRound size={16} aria-hidden="true" /> Go to My account
+    <UserRound size={16} aria-hidden="true" />
+    {i18n.m.nav.accountMenu.goToAccount}
   </button>
   <div class="stack tight">
-    <p class="account-panel-heading" id="account-appearance">Appearance</p>
+    <p class="account-panel-heading" id="account-appearance">
+      {i18n.m.nav.accountMenu.appearance}
+    </p>
     <div class="segmented" role="group" aria-labelledby="account-appearance">
       {#each choices as choice (choice.theme)}
         <button
@@ -76,6 +80,8 @@
   </div>
   <button class="secondary" onclick={() => then(onFinished)}>
     <LogOut size={16} aria-hidden="true" />
-    {me.isTeam ? "Sign in as yourself" : "Sign out"}
+    {me.isTeam
+      ? i18n.m.nav.accountMenu.signInAsYourself
+      : i18n.m.nav.accountMenu.signOut}
   </button>
 </div>

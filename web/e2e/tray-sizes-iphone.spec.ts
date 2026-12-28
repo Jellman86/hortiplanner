@@ -12,22 +12,29 @@ import {
 
 // Pricking out and potting on into trays on a phone, where every question is in one long column above the bottom bar.
 
-/** On the screen, with none of it behind the bar along the bottom. */
-async function expectClearOfBar(page: Page, target: Locator) {
+/** The target is wholly on the screen, above the bottom bar and, unless it's in it, the finishing bar. */
+async function expectClearOfBar(
+  page: Page,
+  target: Locator,
+  inFinishingBar = false,
+) {
   await expect(async () => {
-    const [box, bar] = await Promise.all([
+    const [box, bar, finish] = await Promise.all([
       target.boundingBox(),
       page.locator(".bottom-nav").boundingBox(),
+      page.locator("main .form-footer").boundingBox(),
     ]);
     expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(
+      inFinishingBar ? bar!.y : Math.min(bar!.y, finish!.y),
+    );
   }).toPass({ timeout: 3_000 });
 }
 
 const add = (page: Page) =>
   page.getByRole("button", { name: "Add another tray size" });
 const save = (page: Page) =>
-  page.getByRole("button", { name: "Save this tray size" });
+  page.getByRole("button", { name: "Finish with this tray size" });
 const done = (page: Page) => page.getByRole("button", { name: "Done" });
 const sizes = (page: Page) => page.getByRole("group", { name: "Tray sizes" });
 const anyLeft = (page: Page) =>
@@ -95,7 +102,7 @@ for (const action of ["Prick out", "Pot on"] as Transfer[]) {
     );
 
     await done(page).scrollIntoViewIfNeeded();
-    await expectClearOfBar(page, done(page));
+    await expectClearOfBar(page, done(page), true);
     await done(page).click();
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]).toMatchObject({
@@ -111,16 +118,27 @@ for (const action of ["Prick out", "Pot on"] as Transfer[]) {
   }) => {
     const sent = await standInTray(page, "uncounted", { delay: 300 });
     await openTransfer(page, action);
+    if (action === "Prick out") {
+      await expect(moduleTrays(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("New pot size")).toHaveCount(0);
+    }
     await page.getByRole("button", { name: "24", exact: true }).first().click();
+    await expect(page.getByTestId("quantity")).toHaveText("24");
+    if (action === "Prick out") {
+      await cellsOf(page, 40).click();
+    }
 
-    // The question comes after the tray sizes and before Done.
-    const [tray, question, last] = await Promise.all([
-      sizes(page).boundingBox(),
-      anyLeft(page).boundingBox(),
-      done(page).boundingBox(),
-    ]);
-    expect(question!.y).toBeGreaterThanOrEqual(tray!.y + tray!.height);
-    expect(last!.y).toBeGreaterThanOrEqual(question!.y + question!.height);
+    // The question comes after the tray sizes, and before Done once the page is scrolled down to where Done rests.
+    await expect(async () => {
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const [tray, question, last] = await Promise.all([
+        sizes(page).boundingBox(),
+        anyLeft(page).boundingBox(),
+        done(page).boundingBox(),
+      ]);
+      expect(question!.y).toBeGreaterThanOrEqual(tray!.y + tray!.height);
+      expect(last!.y).toBeGreaterThanOrEqual(question!.y + question!.height);
+    }).toPass({ timeout: 3_000 });
 
     await expect(done(page)).toBeEnabled();
     await done(page).click();
@@ -140,7 +158,9 @@ for (const action of ["Prick out", "Pot on"] as Transfer[]) {
       button.click();
       button.click();
     });
-    await expect(page.getByRole("status")).toContainText("24 Cosmos");
+    await expect(
+      page.getByRole("status").filter({ hasText: "24 Cosmos" }),
+    ).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       quantity: 24,
@@ -217,14 +237,94 @@ test("a typed count and a custom module size survive changing cards and destinat
   });
 });
 
-test("a missing pot size list can be retried without losing a tray", async ({
+test("pricking out into trays works without pot sizes and sends no pot size", async ({
+  page,
+}) => {
+  const sent = await standInTray(page, 128, { potSizes: () => false });
+  await openTransfer(page, "Prick out");
+  await expect(moduleTrays(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("New pot size")).toHaveCount(0);
+  await expect(page.getByText(/couldn't get the pot sizes/)).toHaveCount(0);
+  await cellsOf(page, 104).click();
+  await done(page).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    type: "PrickedOut",
+    containerKind: "Tray",
+    potSizeId: null,
+    quantity: 128,
+    cellsPerTray: 104,
+  });
+});
+
+test("the next tray starts with the size the last one went into", async ({
+  page,
+}) => {
+  const sent = await standInTray(page, 128);
+  const sameSize = page.getByTestId("same-size");
+  await openTransfer(page, "Prick out");
+  await expect(sameSize).toHaveCount(0);
+  await cellsOf(page, 104).click();
+  await done(page).click();
+  await expect.poll(() => sent.length).toBe(1);
+
+  // Nothing to choose this time: the count, the trays, the place and Done.
+  await openTransfer(page, "Prick out");
+  await expect(sameSize).toContainText("104");
+  await expect(
+    page.getByText("This is the same size as the last tray."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("These plants stay in the same place."),
+  ).toBeVisible();
+  await expect(moduleTrays(page)).toHaveCount(0);
+  await expect(page.getByLabel("Going into")).toHaveCount(0);
+  expect(await sidewaysScroll(page)).toBe(0);
+  await expectAccessible(page, "Pricking out into the same size of tray");
+
+  // The number of trays follows the count.
+  await expect(sameSize).toContainText("1½ module trays");
+  await page.getByRole("button", { name: "Half (64)" }).click();
+  await expect(sameSize).toContainText("1 module tray");
+  await done(page).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({
+    quantity: 64,
+    trays: 1,
+    cellsPerTray: 104,
+    leftInTray: null,
+  });
+
+  // Both lines open to the usual questions.
+  await openTransfer(page, "Prick out");
+  await page
+    .getByRole("button", { name: "Change where these plants go" })
+    .click();
+  await expect(page.locator("main").getByLabel("Place")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Change the tray size or number of trays" })
+    .click();
+  await expect(cellsOf(page, 104)).toHaveAttribute("aria-pressed", "true");
+  await cellsOf(page, 40).click();
+  await done(page).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toMatchObject({ quantity: 128, cellsPerTray: 40 });
+});
+
+test("a missing pot size list can be retried without losing a pot-on count", async ({
   page,
 }) => {
   let online = false;
   const sent = await standInTray(page, 128, { potSizes: () => online });
-  await openTransfer(page, "Prick out");
+  await page.goto("/");
+  await page.getByLabel("Scan a label").fill("C000001");
+  await page.getByLabel("Scan a label").press("Enter");
+  await page.getByRole("heading", { name: "C000001" }).waitFor();
+  const start = page.getByRole("button", { name: "Pot on", exact: true });
+  if (!(await start.isVisible()))
+    await page.getByRole("button", { name: /^More actions/ }).click();
+  await start.click();
   await expect(page.getByText(/couldn't get the pot sizes/)).toBeVisible();
-  await save(page).click();
   await done(page).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "pot sizes" }),
@@ -233,7 +333,11 @@ test("a missing pot size list can be retried without losing a tray", async ({
   online = true;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByLabel("New pot size")).toContainText("9cm");
-  await expect(sizes(page)).toContainText("128 plants");
   await done(page).click();
   await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({
+    type: "PottedOn",
+    containerKind: "PotGroup",
+    quantity: 128,
+  });
 });
